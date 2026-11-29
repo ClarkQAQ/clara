@@ -93,6 +93,7 @@ func cloneCatalogModels(values []Model) []Model {
 			schedule.Rules = slices.Clone(schedule.Rules)
 			for j := range schedule.Rules {
 				schedule.Rules[j].Weekdays = slices.Clone(schedule.Rules[j].Weekdays)
+				schedule.Rules[j].TimeRanges = slices.Clone(schedule.Rules[j].TimeRanges)
 			}
 			price.WeeklySchedule = &schedule
 		}

@@ -16,7 +16,10 @@ import (
 
 func TestWeeklyPriceAtRequestStart(t *testing.T) {
 	schedule, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
-		{Name: "  \u5de5\u4f5c\u65e5  ", Weekdays: []int32{5, 1, 3}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+		{
+			Name: "  \u5de5\u4f5c\u65e5  ", Weekdays: []int32{5, 1, 3}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4",
+			StartTime: "08:00", EndTime: "09:00", TimeRanges: []WeeklyPriceTimeRange{{StartTime: "12:00", EndTime: "13:00"}},
+		},
 		{Weekdays: []int32{2, 4, 6}, StartTime: "17:00", EndTime: "22:00", Input: "5", Output: "6"},
 	}})
 	if err != nil {
@@ -24,6 +27,9 @@ func TestWeeklyPriceAtRequestStart(t *testing.T) {
 	}
 	if schedule.Timezone != "Asia/Shanghai" || !slices.Equal(schedule.Rules[0].Weekdays, []int32{1, 3, 5}) {
 		t.Fatalf("normalized schedule: %+v", schedule)
+	}
+	if rule := schedule.Rules[0]; rule.StartTime != "" || rule.EndTime != "" || len(rule.TimeRanges) != 0 {
+		t.Fatalf("all-day rule retained time ranges: %+v", rule)
 	}
 	base := Price{Name: "Default price", Currency: "CNY", Input: "1", CacheRead: "0.5", Output: "2"}
 	fullDay := Price{Name: "\u5de5\u4f5c\u65e5", Currency: "CNY", Input: "3", CacheRead: "0.25", Output: "4"}
@@ -60,7 +66,10 @@ func TestWeeklyPriceAtRequestStart(t *testing.T) {
 
 func TestWeeklyPriceAcrossMidnight(t *testing.T) {
 	schedule, err := normalizeWeeklyPriceSchedule(&WeeklyPriceSchedule{Timezone: "UTC", Rules: []WeeklyPriceRule{
-		{Weekdays: []int32{7}, StartTime: "23:00", EndTime: "01:00", Input: "2", Output: "2"},
+		{
+			Weekdays: []int32{5, 7}, Input: "2", Output: "2",
+			TimeRanges: []WeeklyPriceTimeRange{{StartTime: "08:00", EndTime: "10:00"}, {StartTime: "23:00", EndTime: "01:00"}},
+		},
 		{Weekdays: []int32{1}, StartTime: "01:00", EndTime: "02:00", Input: "3", Output: "3"},
 	}})
 	if err != nil {
@@ -71,6 +80,13 @@ func TestWeeklyPriceAcrossMidnight(t *testing.T) {
 		at   string
 		want string
 	}{
+		{"2026-01-02T08:00:00Z", "2"},
+		{"2026-01-02T10:00:00Z", "1"},
+		{"2026-01-03T08:00:00Z", "1"},
+		{"2026-01-04T07:59:59Z", "1"},
+		{"2026-01-04T08:00:00Z", "2"},
+		{"2026-01-04T09:59:59Z", "2"},
+		{"2026-01-04T10:00:00Z", "1"},
 		{"2026-01-04T22:59:59Z", "1"},
 		{"2026-01-04T23:00:00Z", "2"},
 		{"2026-01-05T00:59:59Z", "2"},
@@ -131,8 +147,20 @@ func TestRejectInvalidWeeklyPriceSchedules(t *testing.T) {
 		{name: "invalid price", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, AllDay: true, Input: "1", CacheRead: "-1", Output: "2"}}, want: "model_pricing_rule_price_invalid"},
 		{name: "unrecognized time", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "7:00", EndTime: "08:00", Input: "1", Output: "2"}}, want: "model_pricing_times_invalid"},
 		{name: "equal times", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, StartTime: "07:00", EndTime: "07:00", Input: "1", Output: "2"}}, want: "model_pricing_times_invalid"},
+		{name: "missing times", rules: []WeeklyPriceRule{{Weekdays: []int32{1}, Input: "1", Output: "2"}}, want: "model_pricing_times_invalid"},
+		{name: "incomplete second range", rules: []WeeklyPriceRule{{
+			Weekdays: []int32{1}, Input: "1", Output: "2",
+			TimeRanges: []WeeklyPriceTimeRange{{StartTime: "07:00", EndTime: "08:00"}, {StartTime: "09:00"}},
+		}}, want: "model_pricing_times_invalid"},
+		{name: "ranges within one rule overlap", rules: []WeeklyPriceRule{{
+			Weekdays: []int32{1}, Input: "1", Output: "2",
+			TimeRanges: []WeeklyPriceTimeRange{{StartTime: "07:00", EndTime: "10:00"}, {StartTime: "09:00", EndTime: "11:00"}},
+		}}, want: "model_pricing_overlap"},
 		{name: "overnight overlap", rules: []WeeklyPriceRule{
-			{Weekdays: []int32{7}, StartTime: "23:00", EndTime: "01:00", Input: "1", Output: "2"},
+			{
+				Weekdays: []int32{7}, Input: "1", Output: "2",
+				TimeRanges: []WeeklyPriceTimeRange{{StartTime: "08:00", EndTime: "10:00"}, {StartTime: "23:00", EndTime: "01:00"}},
+			},
 			{Weekdays: []int32{1}, AllDay: true, Input: "1", Output: "2"},
 		}, want: "model_pricing_overlap"},
 	} {
@@ -169,7 +197,7 @@ func TestWeeklyPriceConfigVersions(t *testing.T) {
 	fixed := save(Model{ID: "weekly", Price: &base})
 	value := fixed
 	value.Price = &Price{Input: base.Input, CacheRead: base.CacheRead, Output: base.Output, WeeklySchedule: &WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
-		{Weekdays: []int32{3, 1}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+		{Weekdays: []int32{3, 1}, StartTime: "08:00", EndTime: "10:00", Input: "3", CacheRead: "0.25", Output: "4"},
 	}}}
 	weekly := save(value)
 	if fixed.PriceVersion == 0 || weekly.PriceVersion <= fixed.PriceVersion {
@@ -191,9 +219,38 @@ func TestWeeklyPriceConfigVersions(t *testing.T) {
 	if value.PriceVersion != weekly.PriceVersion {
 		t.Fatalf("saving identical prices changed version: %d to %d", weekly.PriceVersion, value.PriceVersion)
 	}
+	rule := &value.Price.WeeklySchedule.Rules[0]
+	rule.TimeRanges = []WeeklyPriceTimeRange{{StartTime: rule.StartTime, EndTime: rule.EndTime}}
+	rule.StartTime, rule.EndTime = "", ""
+	value = save(value)
+	if value.PriceVersion != weekly.PriceVersion || !equalJSON(value.Price, weekly.Price) {
+		t.Fatalf("saving legacy price with a single time range changed pricing: %+v", value.Price)
+	}
+	ranges := []WeeklyPriceTimeRange{{StartTime: "08:00", EndTime: "10:00"}, {StartTime: "16:00", EndTime: "18:00"}}
+	value.Price.WeeklySchedule.Rules[0].TimeRanges = ranges
+	multiple := save(value)
+	if multiple.PriceVersion <= weekly.PriceVersion || !slices.Equal(multiple.Price.WeeklySchedule.Rules[0].TimeRanges, ranges) {
+		t.Fatalf("saving multiple time ranges: %+v", multiple)
+	}
+	version, err = database.ModelPrice.Get(ctx, multiple.PriceVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fromVersion = Price{}
+	if err := json.Unmarshal([]byte(version.Price), &fromVersion); err != nil || !equalJSON(&fromVersion, multiple.Price) {
+		t.Fatalf("stored multi-range version: %s, %v", version.Price, err)
+	}
+	fromDB, err = modelConfig(ctx, database.Client, multiple.ID)
+	if err != nil || !equalJSON(fromDB.Price, multiple.Price) {
+		t.Fatalf("stored multi-range model: %+v, %v", fromDB.Price, err)
+	}
+	value = save(fromDB)
+	if value.PriceVersion != multiple.PriceVersion {
+		t.Fatalf("saving identical ranges changed version: %d to %d", multiple.PriceVersion, value.PriceVersion)
+	}
 	value.Price = &base
 	preserved := save(value)
-	if preserved.PriceVersion != weekly.PriceVersion || !equalJSON(preserved.Price, weekly.Price) {
+	if preserved.PriceVersion != multiple.PriceVersion || !equalJSON(preserved.Price, multiple.Price) {
 		t.Fatalf("saving with no schedule changed pricing: %+v", preserved.Price)
 	}
 	value = preserved
@@ -201,7 +258,7 @@ func TestWeeklyPriceConfigVersions(t *testing.T) {
 	clearing.WeeklySchedule = &WeeklyPriceSchedule{}
 	value.Price = &clearing
 	cleared := save(value)
-	if cleared.PriceVersion <= weekly.PriceVersion || !equalJSON(cleared.Price, fixed.Price) {
+	if cleared.PriceVersion <= multiple.PriceVersion || !equalJSON(cleared.Price, fixed.Price) {
 		t.Fatalf("clearing schedule: %+v", cleared)
 	}
 	cleared.Price = nil

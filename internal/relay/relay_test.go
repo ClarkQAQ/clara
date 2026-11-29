@@ -163,7 +163,10 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 		assertRequestBody(t, service.logs, entry.Sequence, "output", "saved", out.Body.String())
 	}
 	fixture.Price = &Price{Currency: "USD", Input: "1", Output: "2", WeeklySchedule: &WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
-		{Name: "\u6d3b\u52a8\u4ef7", Weekdays: []int32{1, 2, 3, 4, 5, 6, 7}, AllDay: true, Input: "3", CacheRead: "0.25", Output: "4"},
+		{
+			Name: "\u6d3b\u52a8\u4ef7", Weekdays: []int32{1, 2, 3, 4, 5, 6, 7}, Input: "3", CacheRead: "0.25", Output: "4",
+			TimeRanges: []WeeklyPriceTimeRange{{StartTime: "00:00", EndTime: "12:00"}, {StartTime: "12:00", EndTime: "00:00"}},
+		},
 	}}}
 	scheduled, err := service.PutModel(ctx, audit.Actor{}, fixture)
 	if err != nil {

@@ -143,11 +143,17 @@ func asModelPrice(price *relay.Price, currency string) *v1.ModelPrice {
 	if schedule := price.WeeklySchedule; schedule != nil {
 		out.WeeklySchedule = &v1.WeeklyModelPriceSchedule{Timezone: schedule.Timezone}
 		for _, rule := range schedule.Rules {
-			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, &v1.WeeklyModelPriceRule{
-				Name:     rule.Name,
-				Weekdays: rule.Weekdays, AllDay: rule.AllDay, StartTime: rule.StartTime, EndTime: rule.EndTime,
+			outRule := &v1.WeeklyModelPriceRule{
+				Name: rule.Name, Weekdays: rule.Weekdays, AllDay: rule.AllDay,
 				Input: rule.Input, CacheRead: rule.CacheRead, Output: rule.Output,
-			})
+			}
+			for _, timeRange := range rule.TimedRanges() {
+				outRule.TimeRanges = append(outRule.TimeRanges, &v1.WeeklyModelPriceTimeRange{StartTime: timeRange.StartTime, EndTime: timeRange.EndTime})
+			}
+			if len(outRule.TimeRanges) == 1 {
+				outRule.StartTime, outRule.EndTime = outRule.TimeRanges[0].StartTime, outRule.TimeRanges[0].EndTime
+			}
+			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, outRule)
 		}
 	}
 	return out
@@ -161,10 +167,14 @@ func modelPriceInput(price *v1.ModelPrice) *relay.Price {
 	if schedule := price.WeeklySchedule; schedule != nil {
 		out.WeeklySchedule = &relay.WeeklyPriceSchedule{Timezone: schedule.Timezone}
 		for _, rule := range schedule.Rules {
-			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, relay.WeeklyPriceRule{
+			outRule := relay.WeeklyPriceRule{
 				Name: rule.GetName(), Weekdays: rule.GetWeekdays(), AllDay: rule.GetAllDay(), StartTime: rule.GetStartTime(), EndTime: rule.GetEndTime(),
 				Input: rule.GetInput(), CacheRead: rule.GetCacheRead(), Output: rule.GetOutput(),
-			})
+			}
+			for _, timeRange := range rule.GetTimeRanges() {
+				outRule.TimeRanges = append(outRule.TimeRanges, relay.WeeklyPriceTimeRange{StartTime: timeRange.GetStartTime(), EndTime: timeRange.GetEndTime()})
+			}
+			out.WeeklySchedule.Rules = append(out.WeeklySchedule.Rules, outRule)
 		}
 	}
 	return out

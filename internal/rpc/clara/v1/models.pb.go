@@ -614,16 +614,71 @@ func (x *ReasoningLevel) GetDisplayName() string {
 	return ""
 }
 
+// WeeklyModelPriceTimeRange describes a local time range on each selected weekday.
+type WeeklyModelPriceTimeRange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Inclusive local start time in HH:mm format.
+	StartTime string `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	// Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day.
+	EndTime       string `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WeeklyModelPriceTimeRange) Reset() {
+	*x = WeeklyModelPriceTimeRange{}
+	mi := &file_clara_v1_models_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WeeklyModelPriceTimeRange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WeeklyModelPriceTimeRange) ProtoMessage() {}
+
+func (x *WeeklyModelPriceTimeRange) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_models_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WeeklyModelPriceTimeRange.ProtoReflect.Descriptor instead.
+func (*WeeklyModelPriceTimeRange) Descriptor() ([]byte, []int) {
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *WeeklyModelPriceTimeRange) GetStartTime() string {
+	if x != nil {
+		return x.StartTime
+	}
+	return ""
+}
+
+func (x *WeeklyModelPriceTimeRange) GetEndTime() string {
+	if x != nil {
+		return x.EndTime
+	}
+	return ""
+}
+
 // WeeklyModelPriceRule sets prices per million tokens for recurring weekday time ranges.
 type WeeklyModelPriceRule struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ISO weekday number, where 1 is Monday and 7 is Sunday.
 	Weekdays []int32 `protobuf:"varint,1,rep,packed,name=weekdays,proto3" json:"weekdays,omitempty"`
-	// Whether to cover entire selected days. All-day rules omit start and end times.
+	// Whether to cover entire selected days. All-day rules omit time ranges.
 	AllDay bool `protobuf:"varint,2,opt,name=all_day,json=allDay,proto3" json:"all_day,omitempty"`
-	// Inclusive local start time in HH:mm format.
+	// Legacy inclusive local start time in HH:mm format. Used when time_ranges is empty.
 	StartTime string `protobuf:"bytes,3,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	// Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day.
+	// Legacy exclusive local end time in HH:mm format. Used when time_ranges is empty.
 	EndTime string `protobuf:"bytes,4,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	// Price per million input tokens as a decimal string.
 	Input string `protobuf:"bytes,5,opt,name=input,proto3" json:"input,omitempty"`
@@ -632,14 +687,16 @@ type WeeklyModelPriceRule struct {
 	// Price per million output tokens as a decimal string.
 	Output string `protobuf:"bytes,7,opt,name=output,proto3" json:"output,omitempty"`
 	// Period name, saved in the request's pricing snapshot.
-	Name          string `protobuf:"bytes,8,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,8,opt,name=name,proto3" json:"name,omitempty"`
+	// Local time ranges applied on each selected weekday. Timed rules require at least one range.
+	TimeRanges    []*WeeklyModelPriceTimeRange `protobuf:"bytes,9,rep,name=time_ranges,json=timeRanges,proto3" json:"time_ranges,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WeeklyModelPriceRule) Reset() {
 	*x = WeeklyModelPriceRule{}
-	mi := &file_clara_v1_models_proto_msgTypes[8]
+	mi := &file_clara_v1_models_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +708,7 @@ func (x *WeeklyModelPriceRule) String() string {
 func (*WeeklyModelPriceRule) ProtoMessage() {}
 
 func (x *WeeklyModelPriceRule) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[8]
+	mi := &file_clara_v1_models_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +721,7 @@ func (x *WeeklyModelPriceRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeeklyModelPriceRule.ProtoReflect.Descriptor instead.
 func (*WeeklyModelPriceRule) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{8}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WeeklyModelPriceRule) GetWeekdays() []int32 {
@@ -723,6 +780,13 @@ func (x *WeeklyModelPriceRule) GetName() string {
 	return ""
 }
 
+func (x *WeeklyModelPriceRule) GetTimeRanges() []*WeeklyModelPriceTimeRange {
+	if x != nil {
+		return x.TimeRanges
+	}
+	return nil
+}
+
 // WeeklyModelPriceSchedule describes a model's recurring weekly pricing.
 type WeeklyModelPriceSchedule struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -736,7 +800,7 @@ type WeeklyModelPriceSchedule struct {
 
 func (x *WeeklyModelPriceSchedule) Reset() {
 	*x = WeeklyModelPriceSchedule{}
-	mi := &file_clara_v1_models_proto_msgTypes[9]
+	mi := &file_clara_v1_models_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +812,7 @@ func (x *WeeklyModelPriceSchedule) String() string {
 func (*WeeklyModelPriceSchedule) ProtoMessage() {}
 
 func (x *WeeklyModelPriceSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[9]
+	mi := &file_clara_v1_models_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +825,7 @@ func (x *WeeklyModelPriceSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WeeklyModelPriceSchedule.ProtoReflect.Descriptor instead.
 func (*WeeklyModelPriceSchedule) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{9}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WeeklyModelPriceSchedule) GetTimezone() string {
@@ -799,7 +863,7 @@ type ModelPrice struct {
 
 func (x *ModelPrice) Reset() {
 	*x = ModelPrice{}
-	mi := &file_clara_v1_models_proto_msgTypes[10]
+	mi := &file_clara_v1_models_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -811,7 +875,7 @@ func (x *ModelPrice) String() string {
 func (*ModelPrice) ProtoMessage() {}
 
 func (x *ModelPrice) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[10]
+	mi := &file_clara_v1_models_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -824,7 +888,7 @@ func (x *ModelPrice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelPrice.ProtoReflect.Descriptor instead.
 func (*ModelPrice) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{10}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ModelPrice) GetCurrency() string {
@@ -910,7 +974,7 @@ type ManagedModel struct {
 
 func (x *ManagedModel) Reset() {
 	*x = ManagedModel{}
-	mi := &file_clara_v1_models_proto_msgTypes[11]
+	mi := &file_clara_v1_models_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -922,7 +986,7 @@ func (x *ManagedModel) String() string {
 func (*ManagedModel) ProtoMessage() {}
 
 func (x *ManagedModel) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[11]
+	mi := &file_clara_v1_models_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -935,7 +999,7 @@ func (x *ManagedModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManagedModel.ProtoReflect.Descriptor instead.
 func (*ManagedModel) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{11}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ManagedModel) GetId() string {
@@ -1059,7 +1123,7 @@ type ListModelChannelsRequest struct {
 
 func (x *ListModelChannelsRequest) Reset() {
 	*x = ListModelChannelsRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[12]
+	mi := &file_clara_v1_models_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1071,7 +1135,7 @@ func (x *ListModelChannelsRequest) String() string {
 func (*ListModelChannelsRequest) ProtoMessage() {}
 
 func (x *ListModelChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[12]
+	mi := &file_clara_v1_models_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1084,7 +1148,7 @@ func (x *ListModelChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListModelChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{12}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{13}
 }
 
 // ListModelChannelsResponse returns the current model channel configurations.
@@ -1098,7 +1162,7 @@ type ListModelChannelsResponse struct {
 
 func (x *ListModelChannelsResponse) Reset() {
 	*x = ListModelChannelsResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[13]
+	mi := &file_clara_v1_models_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1174,7 @@ func (x *ListModelChannelsResponse) String() string {
 func (*ListModelChannelsResponse) ProtoMessage() {}
 
 func (x *ListModelChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[13]
+	mi := &file_clara_v1_models_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1187,7 @@ func (x *ListModelChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListModelChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{13}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListModelChannelsResponse) GetChannels() []*ModelChannel {
@@ -1144,7 +1208,7 @@ type PutModelChannelRequest struct {
 
 func (x *PutModelChannelRequest) Reset() {
 	*x = PutModelChannelRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[14]
+	mi := &file_clara_v1_models_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1156,7 +1220,7 @@ func (x *PutModelChannelRequest) String() string {
 func (*PutModelChannelRequest) ProtoMessage() {}
 
 func (x *PutModelChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[14]
+	mi := &file_clara_v1_models_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1169,7 +1233,7 @@ func (x *PutModelChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutModelChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutModelChannelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{14}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PutModelChannelRequest) GetChannel() *ModelChannel {
@@ -1190,7 +1254,7 @@ type PutModelChannelResponse struct {
 
 func (x *PutModelChannelResponse) Reset() {
 	*x = PutModelChannelResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[15]
+	mi := &file_clara_v1_models_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +1266,7 @@ func (x *PutModelChannelResponse) String() string {
 func (*PutModelChannelResponse) ProtoMessage() {}
 
 func (x *PutModelChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[15]
+	mi := &file_clara_v1_models_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +1279,7 @@ func (x *PutModelChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutModelChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutModelChannelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{15}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PutModelChannelResponse) GetChannel() *ModelChannel {
@@ -1236,7 +1300,7 @@ type DeleteModelChannelRequest struct {
 
 func (x *DeleteModelChannelRequest) Reset() {
 	*x = DeleteModelChannelRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[16]
+	mi := &file_clara_v1_models_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1312,7 @@ func (x *DeleteModelChannelRequest) String() string {
 func (*DeleteModelChannelRequest) ProtoMessage() {}
 
 func (x *DeleteModelChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[16]
+	mi := &file_clara_v1_models_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1325,7 @@ func (x *DeleteModelChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteModelChannelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{16}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteModelChannelRequest) GetId() string {
@@ -1280,7 +1344,7 @@ type DeleteModelChannelResponse struct {
 
 func (x *DeleteModelChannelResponse) Reset() {
 	*x = DeleteModelChannelResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[17]
+	mi := &file_clara_v1_models_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1292,7 +1356,7 @@ func (x *DeleteModelChannelResponse) String() string {
 func (*DeleteModelChannelResponse) ProtoMessage() {}
 
 func (x *DeleteModelChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[17]
+	mi := &file_clara_v1_models_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1305,7 +1369,7 @@ func (x *DeleteModelChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteModelChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteModelChannelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{17}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{18}
 }
 
 // ListManagedModelsRequest lists managed models as an administrator.
@@ -1317,7 +1381,7 @@ type ListManagedModelsRequest struct {
 
 func (x *ListManagedModelsRequest) Reset() {
 	*x = ListManagedModelsRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[18]
+	mi := &file_clara_v1_models_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1393,7 @@ func (x *ListManagedModelsRequest) String() string {
 func (*ListManagedModelsRequest) ProtoMessage() {}
 
 func (x *ListManagedModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[18]
+	mi := &file_clara_v1_models_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1406,7 @@ func (x *ListManagedModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagedModelsRequest.ProtoReflect.Descriptor instead.
 func (*ListManagedModelsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{18}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{19}
 }
 
 // ListManagedModelsResponse returns managed models and the deployment's billing currency.
@@ -1358,7 +1422,7 @@ type ListManagedModelsResponse struct {
 
 func (x *ListManagedModelsResponse) Reset() {
 	*x = ListManagedModelsResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[19]
+	mi := &file_clara_v1_models_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1370,7 +1434,7 @@ func (x *ListManagedModelsResponse) String() string {
 func (*ListManagedModelsResponse) ProtoMessage() {}
 
 func (x *ListManagedModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[19]
+	mi := &file_clara_v1_models_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1383,7 +1447,7 @@ func (x *ListManagedModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListManagedModelsResponse.ProtoReflect.Descriptor instead.
 func (*ListManagedModelsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{19}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListManagedModelsResponse) GetModels() []*ManagedModel {
@@ -1411,7 +1475,7 @@ type PutManagedModelRequest struct {
 
 func (x *PutManagedModelRequest) Reset() {
 	*x = PutManagedModelRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[20]
+	mi := &file_clara_v1_models_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1487,7 @@ func (x *PutManagedModelRequest) String() string {
 func (*PutManagedModelRequest) ProtoMessage() {}
 
 func (x *PutManagedModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[20]
+	mi := &file_clara_v1_models_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1500,7 @@ func (x *PutManagedModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutManagedModelRequest.ProtoReflect.Descriptor instead.
 func (*PutManagedModelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{20}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PutManagedModelRequest) GetModel() *ManagedModel {
@@ -1457,7 +1521,7 @@ type PutManagedModelResponse struct {
 
 func (x *PutManagedModelResponse) Reset() {
 	*x = PutManagedModelResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[21]
+	mi := &file_clara_v1_models_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1469,7 +1533,7 @@ func (x *PutManagedModelResponse) String() string {
 func (*PutManagedModelResponse) ProtoMessage() {}
 
 func (x *PutManagedModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[21]
+	mi := &file_clara_v1_models_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1482,7 +1546,7 @@ func (x *PutManagedModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutManagedModelResponse.ProtoReflect.Descriptor instead.
 func (*PutManagedModelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{21}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PutManagedModelResponse) GetModel() *ManagedModel {
@@ -1503,7 +1567,7 @@ type DeleteManagedModelRequest struct {
 
 func (x *DeleteManagedModelRequest) Reset() {
 	*x = DeleteManagedModelRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[22]
+	mi := &file_clara_v1_models_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1515,7 +1579,7 @@ func (x *DeleteManagedModelRequest) String() string {
 func (*DeleteManagedModelRequest) ProtoMessage() {}
 
 func (x *DeleteManagedModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[22]
+	mi := &file_clara_v1_models_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1528,7 +1592,7 @@ func (x *DeleteManagedModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteManagedModelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteManagedModelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{22}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteManagedModelRequest) GetId() string {
@@ -1547,7 +1611,7 @@ type DeleteManagedModelResponse struct {
 
 func (x *DeleteManagedModelResponse) Reset() {
 	*x = DeleteManagedModelResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[23]
+	mi := &file_clara_v1_models_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1559,7 +1623,7 @@ func (x *DeleteManagedModelResponse) String() string {
 func (*DeleteManagedModelResponse) ProtoMessage() {}
 
 func (x *DeleteManagedModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[23]
+	mi := &file_clara_v1_models_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1572,7 +1636,7 @@ func (x *DeleteManagedModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteManagedModelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteManagedModelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{23}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{24}
 }
 
 // DiscoverChannelModelsRequest queries an upstream model catalog using a channel configuration.
@@ -1588,7 +1652,7 @@ type DiscoverChannelModelsRequest struct {
 
 func (x *DiscoverChannelModelsRequest) Reset() {
 	*x = DiscoverChannelModelsRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[24]
+	mi := &file_clara_v1_models_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1600,7 +1664,7 @@ func (x *DiscoverChannelModelsRequest) String() string {
 func (*DiscoverChannelModelsRequest) ProtoMessage() {}
 
 func (x *DiscoverChannelModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[24]
+	mi := &file_clara_v1_models_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1613,7 +1677,7 @@ func (x *DiscoverChannelModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverChannelModelsRequest.ProtoReflect.Descriptor instead.
 func (*DiscoverChannelModelsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{24}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DiscoverChannelModelsRequest) GetChannel() *ModelChannel {
@@ -1645,7 +1709,7 @@ type DiscoverChannelModelsResponse struct {
 
 func (x *DiscoverChannelModelsResponse) Reset() {
 	*x = DiscoverChannelModelsResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[25]
+	mi := &file_clara_v1_models_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1721,7 @@ func (x *DiscoverChannelModelsResponse) String() string {
 func (*DiscoverChannelModelsResponse) ProtoMessage() {}
 
 func (x *DiscoverChannelModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[25]
+	mi := &file_clara_v1_models_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1734,7 @@ func (x *DiscoverChannelModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoverChannelModelsResponse.ProtoReflect.Descriptor instead.
 func (*DiscoverChannelModelsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{25}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DiscoverChannelModelsResponse) GetModels() []string {
@@ -1717,7 +1781,7 @@ type RoutingOption struct {
 
 func (x *RoutingOption) Reset() {
 	*x = RoutingOption{}
-	mi := &file_clara_v1_models_proto_msgTypes[26]
+	mi := &file_clara_v1_models_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1729,7 +1793,7 @@ func (x *RoutingOption) String() string {
 func (*RoutingOption) ProtoMessage() {}
 
 func (x *RoutingOption) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[26]
+	mi := &file_clara_v1_models_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1742,7 +1806,7 @@ func (x *RoutingOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoutingOption.ProtoReflect.Descriptor instead.
 func (*RoutingOption) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{26}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RoutingOption) GetValue() string {
@@ -1815,7 +1879,7 @@ type ListRoutingOptionsRequest struct {
 
 func (x *ListRoutingOptionsRequest) Reset() {
 	*x = ListRoutingOptionsRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[27]
+	mi := &file_clara_v1_models_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1827,7 +1891,7 @@ func (x *ListRoutingOptionsRequest) String() string {
 func (*ListRoutingOptionsRequest) ProtoMessage() {}
 
 func (x *ListRoutingOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[27]
+	mi := &file_clara_v1_models_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +1904,7 @@ func (x *ListRoutingOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutingOptionsRequest.ProtoReflect.Descriptor instead.
 func (*ListRoutingOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{27}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListRoutingOptionsRequest) GetKind() string {
@@ -1900,7 +1964,7 @@ type ListRoutingOptionsResponse struct {
 
 func (x *ListRoutingOptionsResponse) Reset() {
 	*x = ListRoutingOptionsResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[28]
+	mi := &file_clara_v1_models_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1912,7 +1976,7 @@ func (x *ListRoutingOptionsResponse) String() string {
 func (*ListRoutingOptionsResponse) ProtoMessage() {}
 
 func (x *ListRoutingOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[28]
+	mi := &file_clara_v1_models_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1925,7 +1989,7 @@ func (x *ListRoutingOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutingOptionsResponse.ProtoReflect.Descriptor instead.
 func (*ListRoutingOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{28}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListRoutingOptionsResponse) GetOptions() []*RoutingOption {
@@ -1967,7 +2031,7 @@ type RevealModelChannelValueRequest struct {
 
 func (x *RevealModelChannelValueRequest) Reset() {
 	*x = RevealModelChannelValueRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[29]
+	mi := &file_clara_v1_models_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1979,7 +2043,7 @@ func (x *RevealModelChannelValueRequest) String() string {
 func (*RevealModelChannelValueRequest) ProtoMessage() {}
 
 func (x *RevealModelChannelValueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[29]
+	mi := &file_clara_v1_models_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1992,7 +2056,7 @@ func (x *RevealModelChannelValueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealModelChannelValueRequest.ProtoReflect.Descriptor instead.
 func (*RevealModelChannelValueRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{29}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RevealModelChannelValueRequest) GetChannelId() string {
@@ -2056,7 +2120,7 @@ type RevealModelChannelValueResponse struct {
 
 func (x *RevealModelChannelValueResponse) Reset() {
 	*x = RevealModelChannelValueResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[30]
+	mi := &file_clara_v1_models_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2068,7 +2132,7 @@ func (x *RevealModelChannelValueResponse) String() string {
 func (*RevealModelChannelValueResponse) ProtoMessage() {}
 
 func (x *RevealModelChannelValueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[30]
+	mi := &file_clara_v1_models_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2081,7 +2145,7 @@ func (x *RevealModelChannelValueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevealModelChannelValueResponse.ProtoReflect.Descriptor instead.
 func (*RevealModelChannelValueResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{30}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RevealModelChannelValueResponse) GetValue() string {
@@ -2108,7 +2172,7 @@ type SwitchManagedModelUpstreamRequest struct {
 
 func (x *SwitchManagedModelUpstreamRequest) Reset() {
 	*x = SwitchManagedModelUpstreamRequest{}
-	mi := &file_clara_v1_models_proto_msgTypes[31]
+	mi := &file_clara_v1_models_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2120,7 +2184,7 @@ func (x *SwitchManagedModelUpstreamRequest) String() string {
 func (*SwitchManagedModelUpstreamRequest) ProtoMessage() {}
 
 func (x *SwitchManagedModelUpstreamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[31]
+	mi := &file_clara_v1_models_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2133,7 +2197,7 @@ func (x *SwitchManagedModelUpstreamRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SwitchManagedModelUpstreamRequest.ProtoReflect.Descriptor instead.
 func (*SwitchManagedModelUpstreamRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{31}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SwitchManagedModelUpstreamRequest) GetModelId() string {
@@ -2175,7 +2239,7 @@ type SwitchManagedModelUpstreamResponse struct {
 
 func (x *SwitchManagedModelUpstreamResponse) Reset() {
 	*x = SwitchManagedModelUpstreamResponse{}
-	mi := &file_clara_v1_models_proto_msgTypes[32]
+	mi := &file_clara_v1_models_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2187,7 +2251,7 @@ func (x *SwitchManagedModelUpstreamResponse) String() string {
 func (*SwitchManagedModelUpstreamResponse) ProtoMessage() {}
 
 func (x *SwitchManagedModelUpstreamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_models_proto_msgTypes[32]
+	mi := &file_clara_v1_models_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2200,7 +2264,7 @@ func (x *SwitchManagedModelUpstreamResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SwitchManagedModelUpstreamResponse.ProtoReflect.Descriptor instead.
 func (*SwitchManagedModelUpstreamResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_models_proto_rawDescGZIP(), []int{32}
+	return file_clara_v1_models_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SwitchManagedModelUpstreamResponse) GetModel() *ManagedModel {
@@ -2263,7 +2327,11 @@ const file_clara_v1_models_proto_rawDesc = "" +
 	"\bkey_name\x18\x05 \x01(\tR\akeyName\"I\n" +
 	"\x0eReasoningLevel\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\tR\x05level\x12!\n" +
-	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"\xe6\x01\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"U\n" +
+	"\x19WeeklyModelPriceTimeRange\x12\x1d\n" +
+	"\n" +
+	"start_time\x18\x01 \x01(\tR\tstartTime\x12\x19\n" +
+	"\bend_time\x18\x02 \x01(\tR\aendTime\"\xac\x02\n" +
 	"\x14WeeklyModelPriceRule\x12\x1a\n" +
 	"\bweekdays\x18\x01 \x03(\x05R\bweekdays\x12\x17\n" +
 	"\aall_day\x18\x02 \x01(\bR\x06allDay\x12\x1d\n" +
@@ -2274,7 +2342,9 @@ const file_clara_v1_models_proto_rawDesc = "" +
 	"\n" +
 	"cache_read\x18\x06 \x01(\tR\tcacheRead\x12\x16\n" +
 	"\x06output\x18\a \x01(\tR\x06output\x12\x12\n" +
-	"\x04name\x18\b \x01(\tR\x04name\"l\n" +
+	"\x04name\x18\b \x01(\tR\x04name\x12D\n" +
+	"\vtime_ranges\x18\t \x03(\v2#.clara.v1.WeeklyModelPriceTimeRangeR\n" +
+	"timeRanges\"l\n" +
 	"\x18WeeklyModelPriceSchedule\x12\x1a\n" +
 	"\btimezone\x18\x01 \x01(\tR\btimezone\x124\n" +
 	"\x05rules\x18\x02 \x03(\v2\x1e.clara.v1.WeeklyModelPriceRuleR\x05rules\"\xd6\x01\n" +
@@ -2389,7 +2459,7 @@ func file_clara_v1_models_proto_rawDescGZIP() []byte {
 	return file_clara_v1_models_proto_rawDescData
 }
 
-var file_clara_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_clara_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_clara_v1_models_proto_goTypes = []any{
 	(*ModelOption)(nil),                        // 0: clara.v1.ModelOption
 	(*ListModelsRequest)(nil),                  // 1: clara.v1.ListModelsRequest
@@ -2399,57 +2469,59 @@ var file_clara_v1_models_proto_goTypes = []any{
 	(*ModelChannel)(nil),                       // 5: clara.v1.ModelChannel
 	(*ModelCandidate)(nil),                     // 6: clara.v1.ModelCandidate
 	(*ReasoningLevel)(nil),                     // 7: clara.v1.ReasoningLevel
-	(*WeeklyModelPriceRule)(nil),               // 8: clara.v1.WeeklyModelPriceRule
-	(*WeeklyModelPriceSchedule)(nil),           // 9: clara.v1.WeeklyModelPriceSchedule
-	(*ModelPrice)(nil),                         // 10: clara.v1.ModelPrice
-	(*ManagedModel)(nil),                       // 11: clara.v1.ManagedModel
-	(*ListModelChannelsRequest)(nil),           // 12: clara.v1.ListModelChannelsRequest
-	(*ListModelChannelsResponse)(nil),          // 13: clara.v1.ListModelChannelsResponse
-	(*PutModelChannelRequest)(nil),             // 14: clara.v1.PutModelChannelRequest
-	(*PutModelChannelResponse)(nil),            // 15: clara.v1.PutModelChannelResponse
-	(*DeleteModelChannelRequest)(nil),          // 16: clara.v1.DeleteModelChannelRequest
-	(*DeleteModelChannelResponse)(nil),         // 17: clara.v1.DeleteModelChannelResponse
-	(*ListManagedModelsRequest)(nil),           // 18: clara.v1.ListManagedModelsRequest
-	(*ListManagedModelsResponse)(nil),          // 19: clara.v1.ListManagedModelsResponse
-	(*PutManagedModelRequest)(nil),             // 20: clara.v1.PutManagedModelRequest
-	(*PutManagedModelResponse)(nil),            // 21: clara.v1.PutManagedModelResponse
-	(*DeleteManagedModelRequest)(nil),          // 22: clara.v1.DeleteManagedModelRequest
-	(*DeleteManagedModelResponse)(nil),         // 23: clara.v1.DeleteManagedModelResponse
-	(*DiscoverChannelModelsRequest)(nil),       // 24: clara.v1.DiscoverChannelModelsRequest
-	(*DiscoverChannelModelsResponse)(nil),      // 25: clara.v1.DiscoverChannelModelsResponse
-	(*RoutingOption)(nil),                      // 26: clara.v1.RoutingOption
-	(*ListRoutingOptionsRequest)(nil),          // 27: clara.v1.ListRoutingOptionsRequest
-	(*ListRoutingOptionsResponse)(nil),         // 28: clara.v1.ListRoutingOptionsResponse
-	(*RevealModelChannelValueRequest)(nil),     // 29: clara.v1.RevealModelChannelValueRequest
-	(*RevealModelChannelValueResponse)(nil),    // 30: clara.v1.RevealModelChannelValueResponse
-	(*SwitchManagedModelUpstreamRequest)(nil),  // 31: clara.v1.SwitchManagedModelUpstreamRequest
-	(*SwitchManagedModelUpstreamResponse)(nil), // 32: clara.v1.SwitchManagedModelUpstreamResponse
+	(*WeeklyModelPriceTimeRange)(nil),          // 8: clara.v1.WeeklyModelPriceTimeRange
+	(*WeeklyModelPriceRule)(nil),               // 9: clara.v1.WeeklyModelPriceRule
+	(*WeeklyModelPriceSchedule)(nil),           // 10: clara.v1.WeeklyModelPriceSchedule
+	(*ModelPrice)(nil),                         // 11: clara.v1.ModelPrice
+	(*ManagedModel)(nil),                       // 12: clara.v1.ManagedModel
+	(*ListModelChannelsRequest)(nil),           // 13: clara.v1.ListModelChannelsRequest
+	(*ListModelChannelsResponse)(nil),          // 14: clara.v1.ListModelChannelsResponse
+	(*PutModelChannelRequest)(nil),             // 15: clara.v1.PutModelChannelRequest
+	(*PutModelChannelResponse)(nil),            // 16: clara.v1.PutModelChannelResponse
+	(*DeleteModelChannelRequest)(nil),          // 17: clara.v1.DeleteModelChannelRequest
+	(*DeleteModelChannelResponse)(nil),         // 18: clara.v1.DeleteModelChannelResponse
+	(*ListManagedModelsRequest)(nil),           // 19: clara.v1.ListManagedModelsRequest
+	(*ListManagedModelsResponse)(nil),          // 20: clara.v1.ListManagedModelsResponse
+	(*PutManagedModelRequest)(nil),             // 21: clara.v1.PutManagedModelRequest
+	(*PutManagedModelResponse)(nil),            // 22: clara.v1.PutManagedModelResponse
+	(*DeleteManagedModelRequest)(nil),          // 23: clara.v1.DeleteManagedModelRequest
+	(*DeleteManagedModelResponse)(nil),         // 24: clara.v1.DeleteManagedModelResponse
+	(*DiscoverChannelModelsRequest)(nil),       // 25: clara.v1.DiscoverChannelModelsRequest
+	(*DiscoverChannelModelsResponse)(nil),      // 26: clara.v1.DiscoverChannelModelsResponse
+	(*RoutingOption)(nil),                      // 27: clara.v1.RoutingOption
+	(*ListRoutingOptionsRequest)(nil),          // 28: clara.v1.ListRoutingOptionsRequest
+	(*ListRoutingOptionsResponse)(nil),         // 29: clara.v1.ListRoutingOptionsResponse
+	(*RevealModelChannelValueRequest)(nil),     // 30: clara.v1.RevealModelChannelValueRequest
+	(*RevealModelChannelValueResponse)(nil),    // 31: clara.v1.RevealModelChannelValueResponse
+	(*SwitchManagedModelUpstreamRequest)(nil),  // 32: clara.v1.SwitchManagedModelUpstreamRequest
+	(*SwitchManagedModelUpstreamResponse)(nil), // 33: clara.v1.SwitchManagedModelUpstreamResponse
 }
 var file_clara_v1_models_proto_depIdxs = []int32{
 	7,  // 0: clara.v1.ModelOption.reasoning_levels:type_name -> clara.v1.ReasoningLevel
 	0,  // 1: clara.v1.ListModelsResponse.models:type_name -> clara.v1.ModelOption
 	3,  // 2: clara.v1.ModelChannel.keys:type_name -> clara.v1.ModelChannelKey
 	4,  // 3: clara.v1.ModelChannel.headers:type_name -> clara.v1.ModelChannelHeader
-	8,  // 4: clara.v1.WeeklyModelPriceSchedule.rules:type_name -> clara.v1.WeeklyModelPriceRule
-	9,  // 5: clara.v1.ModelPrice.weekly_schedule:type_name -> clara.v1.WeeklyModelPriceSchedule
-	6,  // 6: clara.v1.ManagedModel.candidates:type_name -> clara.v1.ModelCandidate
-	10, // 7: clara.v1.ManagedModel.price:type_name -> clara.v1.ModelPrice
-	7,  // 8: clara.v1.ManagedModel.reasoning_levels:type_name -> clara.v1.ReasoningLevel
-	26, // 9: clara.v1.ManagedModel.active_target:type_name -> clara.v1.RoutingOption
-	5,  // 10: clara.v1.ListModelChannelsResponse.channels:type_name -> clara.v1.ModelChannel
-	5,  // 11: clara.v1.PutModelChannelRequest.channel:type_name -> clara.v1.ModelChannel
-	5,  // 12: clara.v1.PutModelChannelResponse.channel:type_name -> clara.v1.ModelChannel
-	11, // 13: clara.v1.ListManagedModelsResponse.models:type_name -> clara.v1.ManagedModel
-	11, // 14: clara.v1.PutManagedModelRequest.model:type_name -> clara.v1.ManagedModel
-	11, // 15: clara.v1.PutManagedModelResponse.model:type_name -> clara.v1.ManagedModel
-	5,  // 16: clara.v1.DiscoverChannelModelsRequest.channel:type_name -> clara.v1.ModelChannel
-	26, // 17: clara.v1.ListRoutingOptionsResponse.options:type_name -> clara.v1.RoutingOption
-	11, // 18: clara.v1.SwitchManagedModelUpstreamResponse.model:type_name -> clara.v1.ManagedModel
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	8,  // 4: clara.v1.WeeklyModelPriceRule.time_ranges:type_name -> clara.v1.WeeklyModelPriceTimeRange
+	9,  // 5: clara.v1.WeeklyModelPriceSchedule.rules:type_name -> clara.v1.WeeklyModelPriceRule
+	10, // 6: clara.v1.ModelPrice.weekly_schedule:type_name -> clara.v1.WeeklyModelPriceSchedule
+	6,  // 7: clara.v1.ManagedModel.candidates:type_name -> clara.v1.ModelCandidate
+	11, // 8: clara.v1.ManagedModel.price:type_name -> clara.v1.ModelPrice
+	7,  // 9: clara.v1.ManagedModel.reasoning_levels:type_name -> clara.v1.ReasoningLevel
+	27, // 10: clara.v1.ManagedModel.active_target:type_name -> clara.v1.RoutingOption
+	5,  // 11: clara.v1.ListModelChannelsResponse.channels:type_name -> clara.v1.ModelChannel
+	5,  // 12: clara.v1.PutModelChannelRequest.channel:type_name -> clara.v1.ModelChannel
+	5,  // 13: clara.v1.PutModelChannelResponse.channel:type_name -> clara.v1.ModelChannel
+	12, // 14: clara.v1.ListManagedModelsResponse.models:type_name -> clara.v1.ManagedModel
+	12, // 15: clara.v1.PutManagedModelRequest.model:type_name -> clara.v1.ManagedModel
+	12, // 16: clara.v1.PutManagedModelResponse.model:type_name -> clara.v1.ManagedModel
+	5,  // 17: clara.v1.DiscoverChannelModelsRequest.channel:type_name -> clara.v1.ModelChannel
+	27, // 18: clara.v1.ListRoutingOptionsResponse.options:type_name -> clara.v1.RoutingOption
+	12, // 19: clara.v1.SwitchManagedModelUpstreamResponse.model:type_name -> clara.v1.ManagedModel
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_models_proto_init() }
@@ -2460,8 +2532,8 @@ func file_clara_v1_models_proto_init() {
 	file_clara_v1_models_proto_msgTypes[3].OneofWrappers = []any{}
 	file_clara_v1_models_proto_msgTypes[4].OneofWrappers = []any{}
 	file_clara_v1_models_proto_msgTypes[5].OneofWrappers = []any{}
-	file_clara_v1_models_proto_msgTypes[28].OneofWrappers = []any{}
-	file_clara_v1_models_proto_msgTypes[29].OneofWrappers = []any{
+	file_clara_v1_models_proto_msgTypes[29].OneofWrappers = []any{}
+	file_clara_v1_models_proto_msgTypes[30].OneofWrappers = []any{
 		(*RevealModelChannelValueRequest_KeyId)(nil),
 		(*RevealModelChannelValueRequest_HeaderName)(nil),
 	}
@@ -2471,7 +2543,7 @@ func file_clara_v1_models_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_models_proto_rawDesc), len(file_clara_v1_models_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { createRuleDraft, defaultPricingTimezone, type PriceDraft, type RuleDraft, type TokenPrices } from './admin-model-pricing-values'
+import { createRuleDraft, createTimeRangeDraft, defaultPricingTimezone, type PriceDraft, type RuleDraft, type TimeRangeDraft, type TokenPrices } from './admin-model-pricing-values'
 import { AsyncSelect } from './dropdown'
 import { ChipSelect, Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
 import { SettingsGroup } from './settings-components'
+import { TooltipButton } from './tooltip'
 import './admin-model-pricing.css'
 
 const timezones = Intl.supportedValuesOf?.('timeZone') ?? []
@@ -46,6 +47,31 @@ function TokenPriceFields({ prices, change, base = false }: {
   </div>
 }
 
+function RuleTimeRanges({ ranges, ruleIndex, change }: {
+  ranges: TimeRangeDraft[]
+  ruleIndex: number
+  change: (ranges: TimeRangeDraft[]) => void
+}) {
+  function editRange(id: number, values: Partial<Omit<TimeRangeDraft, 'id'>>) {
+    change(ranges.map(range => range.id === id ? { ...range, ...values } : range))
+  }
+  return <>
+    {ranges.map((range, index) => <div className="model-price-time-range" key={range.id} role="group" aria-label={`时间段 ${index + 1}`}>
+      <label>开始时间
+        <input type="time" required value={range.startTime} onChange={event => editRange(range.id, { startTime: event.target.value })} />
+      </label>
+      <label>{range.endTime && range.startTime && range.endTime < range.startTime ? '结束时间（次日）' : '结束时间'}
+        <input type="time" required value={range.endTime} onChange={event => editRange(range.id, { endTime: event.target.value })} />
+      </label>
+      {ranges.length > 1 && <TooltipButton className="icon danger" tooltip="移除时间段" label={`移除计价区间 ${ruleIndex + 1} 的时间段 ${index + 1}`}
+        onClick={() => change(ranges.filter(item => item.id !== range.id))}><TrashIcon aria-hidden="true" /></TooltipButton>}
+    </div>)}
+    <button type="button" className="chip" onClick={() => change([...ranges, createTimeRangeDraft()])}>
+      <PlusIcon aria-hidden="true" />添加时间段
+    </button>
+  </>
+}
+
 export function ModelPriceEditor({ currency, draft, change }: {
   currency: string
   draft: PriceDraft
@@ -81,7 +107,7 @@ export function ModelPriceEditor({ currency, draft, change }: {
     </SettingsGroup>
     {draft.enabled && <SettingsGroup className="config-section admin-form-group" title="周期价格" headingLevel="h3" actions={
         <button type="button" className="chip" onClick={() => change({ ...draft, rules: [...draft.rules, createRuleDraft()] })}>
-          <PlusIcon aria-hidden="true" />添加时段
+          <PlusIcon aria-hidden="true" />添加区间
         </button>
     }>
       {draft.rules.length > 0 && <>
@@ -91,25 +117,19 @@ export function ModelPriceEditor({ currency, draft, change }: {
             placeholder="选择时区" sourceKey="pricing-timezones" load={searchTimezones}
             change={option => change({ ...draft, timezone: option.value })} />
         </div>
-        {draft.rules.map((rule, index) => <div className="model-price-rule" key={rule.id} role="group" aria-label={`计价时段 ${index + 1}`}>
+        {draft.rules.map((rule, index) => <div className="model-price-rule" key={rule.id} role="group" aria-label={`计价区间 ${index + 1}`}>
           <div className="config-heading">
             <ChipSelect label="星期" options={weekdays} value={rule.weekdays.map(String)}
               change={days => editRule(rule.id, { weekdays: days.map(Number) })} />
-            <button type="button" className="icon danger" title="移除时段" aria-label={`移除计价时段 ${index + 1}`}
+            <button type="button" className="icon danger" title="移除区间" aria-label={`移除计价区间 ${index + 1}`}
               onClick={() => change({ ...draft, rules: draft.rules.filter(item => item.id !== rule.id) })}><TrashIcon /></button>
           </div>
           <label>区间名称
             <input value={rule.name} required onChange={event => editRule(rule.id, { name: event.target.value })} />
           </label>
           <Switch label="全天" checked={rule.allDay} onChange={event => editRule(rule.id, { allDay: event.target.checked })} />
-          {!rule.allDay && <div className="config-grid">
-            <label>开始时间
-              <input type="time" required value={rule.startTime} onChange={event => editRule(rule.id, { startTime: event.target.value })} />
-            </label>
-            <label>{rule.endTime && rule.startTime && rule.endTime < rule.startTime ? '结束时间（次日）' : '结束时间'}
-              <input type="time" required value={rule.endTime} onChange={event => editRule(rule.id, { endTime: event.target.value })} />
-            </label>
-          </div>}
+          {!rule.allDay && <RuleTimeRanges ranges={rule.timeRanges} ruleIndex={index}
+            change={timeRanges => editRule(rule.id, { timeRanges })} />}
           <TokenPriceFields prices={rule} change={values => editRule(rule.id, values)} />
         </div>)}
       </>}

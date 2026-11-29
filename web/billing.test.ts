@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
-import { createModelPriceDraft, modelPriceInput } from './src/admin-model-pricing-values'
+import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './src/admin-model-pricing-values'
 import { billingDurationSetting, billingSettingsInput } from './src/admin-settings-values'
 import { billingAmountLabel, billingBalanceLabel } from './src/billing-display'
 import { ModelPriceSchema } from './src/rpc/clara/v1/models_pb'
@@ -18,6 +18,40 @@ test('legacy model pricing shows interval names and saves custom names', () => {
   const input = modelPriceInput(draft)
   expect(input?.name).toBe('\u5DE5\u4F5C\u65E5')
   expect(input?.weeklySchedule?.rules[0]).toMatchObject({name: '\u5468\u672B\u4F18\u60E0', weekdays: [5, 6]})
+})
+
+test('legacy model pricing can add a second time range to the same rule', () => {
+  const draft = createModelPriceDraft(create(ModelPriceSchema, {
+    input: '1', output: '2',
+    weeklySchedule: { timezone: 'UTC', rules: [{
+      name: 'Off-peak', weekdays: [1, 5], input: '0.5', output: '1', startTime: '06:00', endTime: '08:00',
+    }] },
+  }))
+  const [rule] = draft.rules
+  expect(rule.timeRanges).toMatchObject([{ startTime: '06:00', endTime: '08:00' }])
+
+  rule.timeRanges.push(createTimeRangeDraft({ startTime: '22:30', endTime: '02:00' }))
+  expect(rule.timeRanges[0].id).not.toBe(rule.timeRanges[1].id)
+  expect(modelPriceInput(draft)?.weeklySchedule?.rules).toEqual([{
+    name: 'Off-peak', weekdays: [1, 5], allDay: false, input: '0.5', cacheRead: '', output: '1',
+    timeRanges: [{ startTime: '06:00', endTime: '08:00' }, { startTime: '22:30', endTime: '02:00' }],
+  }])
+})
+
+test('all-day model pricing does not save the time range draft', () => {
+  const timeRanges = [{ startTime: '06:00', endTime: '08:00' }, { startTime: '22:30', endTime: '02:00' }]
+  const draft = createModelPriceDraft(create(ModelPriceSchema, {
+    input: '1', output: '2',
+    weeklySchedule: { rules: [{
+      name: 'Off-peak', weekdays: [1], input: '0.5', output: '1', timeRanges,
+    }] },
+  }))
+  const [rule] = draft.rules
+  rule.allDay = true
+  expect(modelPriceInput(draft)?.weeklySchedule?.rules[0]).toMatchObject({ allDay: true, timeRanges: [] })
+
+  rule.allDay = false
+  expect(modelPriceInput(draft)?.weeklySchedule?.rules[0].timeRanges).toEqual(timeRanges)
 })
 
 test('subscription tiers preserve stable IDs, reset periods, and amount precision', () => {
