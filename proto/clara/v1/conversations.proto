@@ -983,6 +983,8 @@ message GetConversationContextRequest {
   optional int64 before = 3;
   // Context version returned by the first read. Supply with before when reading older pages.
   optional int64 version = 4;
+  // Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
+  bool summary_only = 5;
 }
 
 // A current working context snapshot or a page of older messages from the same snapshot.

@@ -38,6 +38,7 @@ import (
 	"clara-cloud/internal/runtimesettings"
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/speech"
+	"clara-cloud/internal/websearch"
 	"clara-code/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -68,6 +69,8 @@ type Service struct {
 	runningConversations map[string]bool
 	Speech               *speech.Client
 	SpeechRuntime        *speech.Runtime
+	WebSearch            *websearch.Client
+	WebFetchEnabled      bool
 	DB                   *entstore.Store
 	Blobs                *blob.Store
 	Calendar             *calendar.Service

@@ -7017,6 +7017,10 @@
         "followupMode": {
           "type": "string",
           "description": "Default mode when sending a follow-up during execution, either steer or queue."
+        },
+        "showContextUsage": {
+          "type": "boolean",
+          "description": "Whether to show context usage in the composer. Defaults to true when omitted."
         }
       },
       "description": "Message composer preferences for the current account."
@@ -9087,6 +9091,10 @@
           "type": "string",
           "format": "int64",
           "description": "Context version returned by the first read. Supply with before when reading older pages."
+        },
+        "summaryOnly": {
+          "type": "boolean",
+          "description": "Return runtime estimates and recent usage without previews or a cursor. Omit before and version."
         }
       },
       "description": "Inspects the working context or reads older messages from the same context version."

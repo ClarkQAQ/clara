@@ -37,6 +37,7 @@ import (
 	"clara-cloud/internal/secret"
 	"clara-cloud/internal/server"
 	"clara-cloud/internal/speech"
+	"clara-cloud/internal/websearch"
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
@@ -168,6 +169,15 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if len(cfg.BillingCurrency) != 3 || strings.ContainsFunc(cfg.BillingCurrency, func(c rune) bool { return c < 'A' || c > 'Z' }) {
 		return errors.New("BILLING_CURRENCY must be explicitly set to a three-letter currency code")
 	}
+	webSearch, err := websearch.New(websearch.Config{
+		Provider:        cfg.WebSearchProvider,
+		OpenSERPBaseURL: cfg.WebSearchOpenSERPBaseURL,
+		DeepSeekBaseURL: cfg.WebSearchDeepSeekBaseURL,
+		DeepSeekAPIKey:  cfg.WebSearchDeepSeekAPIKey,
+	})
+	if err != nil {
+		return fmt.Errorf("configure web search: %w", err)
+	}
 	if err := os.MkdirAll(cfg.DataRoot, 0700); err != nil {
 		return err
 	}
@@ -240,6 +250,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
 	agents := agent.New(database, objects, devices, nil, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings
+	agents.WebSearch = webSearch
+	agents.WebFetchEnabled = cfg.WebSearchFetchEnabled
 	personalCalendar := calendar.New(database)
 	if err := personalCalendar.ReindexSearch(ctx); err != nil {
 		return fmt.Errorf("reindex calendar search: %w", err)

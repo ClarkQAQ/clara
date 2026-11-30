@@ -379,9 +379,11 @@ func (x *SidebarSettings) GetChatType() string {
 type ComposerSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Default mode when sending a follow-up during execution, either steer or queue.
-	FollowupMode  string `protobuf:"bytes,1,opt,name=followup_mode,json=followupMode,proto3" json:"followup_mode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FollowupMode string `protobuf:"bytes,1,opt,name=followup_mode,json=followupMode,proto3" json:"followup_mode,omitempty"`
+	// Whether to show context usage in the composer. Defaults to true when omitted.
+	ShowContextUsage *bool `protobuf:"varint,2,opt,name=show_context_usage,json=showContextUsage,proto3,oneof" json:"show_context_usage,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ComposerSettings) Reset() {
@@ -419,6 +421,13 @@ func (x *ComposerSettings) GetFollowupMode() string {
 		return x.FollowupMode
 	}
 	return ""
+}
+
+func (x *ComposerSettings) GetShowContextUsage() bool {
+	if x != nil && x.ShowContextUsage != nil {
+		return *x.ShowContextUsage
+	}
+	return false
 }
 
 // Replaces composer preferences using the current version.
@@ -1658,9 +1667,11 @@ const file_clara_v1_preferences_proto_rawDesc = "" +
 	"\x11show_empty_groups\x18\x04 \x01(\bR\x0fshowEmptyGroups\x12-\n" +
 	"\x12manual_initialized\x18\x05 \x01(\bR\x11manualInitialized\x12,\n" +
 	"\x12hide_project_chats\x18\x06 \x01(\bR\x10hideProjectChats\x12\x1b\n" +
-	"\tchat_type\x18\a \x01(\tR\bchatType\"7\n" +
+	"\tchat_type\x18\a \x01(\tR\bchatType\"\x81\x01\n" +
 	"\x10ComposerSettings\x12#\n" +
-	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\"q\n" +
+	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\x121\n" +
+	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01B\x15\n" +
+	"\x13_show_context_usage\"q\n" +
 	"\x1dUpdateComposerSettingsRequest\x126\n" +
 	"\bcomposer\x18\x01 \x01(\v2\x1a.clara.v1.ComposerSettingsR\bcomposer\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"Y\n" +
@@ -1819,6 +1830,7 @@ func file_clara_v1_preferences_proto_init() {
 		return
 	}
 	file_clara_v1_knowledge_spaces_proto_init()
+	file_clara_v1_preferences_proto_msgTypes[3].OneofWrappers = []any{}
 	file_clara_v1_preferences_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

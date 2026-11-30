@@ -255,6 +255,15 @@
   gap: 6px;
   flex: none;
 }
+.composer-model-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.composer-model-tools .model-trigger {
+  max-width: min(100%, 45vw);
+}
 .composer-plan-mode {
   display: inline-flex;
   align-items: center;
@@ -413,8 +422,8 @@
     font-size: .85rem;
     padding-inline: 10px;
   }
-  .composer .model-trigger {
-    max-width: min(60vw, 330px);
+  .composer-model-tools .model-trigger {
+    max-width: min(100%, 60vw, 330px);
   }
 }
 
@@ -475,13 +484,13 @@
 .composer[data-compact='true'][data-expanded='true'] textarea {
   margin-bottom: 12px;
 }
-.composer[data-compact='true'] .model-anchor {
+.composer[data-compact='true'] .composer-model-tools {
   grid-area: model;
   align-self: end;
 }
 .composer[data-compact='true'] .model-trigger {
   min-height: 36px;
-  max-width: 150px;
+  max-width: min(100%, 150px);
   padding-inline: 6px;
 }
 .composer[data-compact='true'] .send {
@@ -490,7 +499,7 @@
 }
 @media (max-width: 760px) {
   .composer[data-compact='true'] .model-trigger {
-    max-width: min(90px, 24vw);
+    max-width: min(100%, 90px, 24vw);
     gap: 3px;
   }
 }

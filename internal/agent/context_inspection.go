@@ -65,6 +65,14 @@ type ContextTool struct {
 }
 
 func (s *Service) InspectContext(ctx context.Context, account, conversation string, choice *ModelSelection, before, version *int64) (ContextInspection, error) {
+	return s.inspectContext(ctx, account, conversation, choice, before, version, false)
+}
+
+func (s *Service) InspectContextSummary(ctx context.Context, account, conversation string, choice *ModelSelection) (ContextInspection, error) {
+	return s.inspectContext(ctx, account, conversation, choice, nil, nil, true)
+}
+
+func (s *Service) inspectContext(ctx context.Context, account, conversation string, choice *ModelSelection, before, version *int64, summaryOnly bool) (ContextInspection, error) {
 	var inspection ContextInspection
 	if conversation == "" || (before == nil) != (version == nil) || before != nil && *before < 2 {
 		return inspection, ErrInvalid
@@ -77,7 +85,9 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	if err := inspection.setMessagePage(refs.project(state.History), before); err != nil {
+	if summaryOnly {
+		inspection.MessageCount = int64(len(state.History))
+	} else if err := inspection.setMessagePage(refs.project(state.History), before); err != nil {
 		return ContextInspection{}, err
 	}
 	if before != nil {
@@ -142,7 +152,16 @@ func (s *Service) InspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	if err := inspection.setPrompt(p, p.withLive(refs.project(withoutLegacyFinishCalls(request))), next, language); err != nil {
+	definitions := make([]model.ToolInfo, 0, len(p.tools))
+	for _, tool := range p.tools {
+		definitions = append(definitions, tool.Info())
+	}
+	if !summaryOnly {
+		if err := inspection.setPromptPreviews(p.base, next, definitions); err != nil {
+			return ContextInspection{}, err
+		}
+	}
+	if err := inspection.setUsageEstimates(p.withLive(refs.project(withoutLegacyFinishCalls(request))), definitions, language); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil
@@ -249,16 +268,13 @@ func (s *Service) inspectionModel(ctx context.Context, j *job, explicit bool) (m
 	return language, nil
 }
 
-func (out *ContextInspection) setPrompt(p requestPrompt, request []model.Message, window prompt.Window, language model.LanguageModel) error {
-	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleDeveloper, Text: p.base})
+func (out *ContextInspection) setPromptPreviews(base string, window prompt.Window, definitions []model.ToolInfo) error {
+	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleDeveloper, Text: base})
 	for _, fragment := range window.Snapshot {
 		out.addPrompt(fragment)
 	}
 
-	definitions := make([]model.ToolInfo, 0, len(p.tools))
-	for _, tool := range p.tools {
-		info := tool.Info()
-		definitions = append(definitions, info)
+	for _, info := range definitions {
 		input := info.InputSchema
 		if input == nil {
 			input = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required}
@@ -286,7 +302,10 @@ func (out *ContextInspection) setPrompt(p requestPrompt, request []model.Message
 		out.Tools = append(out.Tools, detail)
 	}
 	slices.SortFunc(out.Tools, func(a, b ContextTool) int { return cmp.Compare(a.Name, b.Name) })
+	return nil
+}
 
+func (out *ContextInspection) setUsageEstimates(request []model.Message, definitions []model.ToolInfo, language model.LanguageModel) error {
 	budget := modelCompactor(language)
 	if limits, ok := language.(interface {
 		ModelLimits() (int64, int64, []string)

@@ -12,6 +12,7 @@ import (
 	v1 "clara-cloud/internal/rpc/clara/v1"
 	"clara-cloud/internal/testutil"
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestComposerPreferencesAndQueueRPC(t *testing.T) {
@@ -41,6 +42,9 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if result.Msg.Preferences.ComposerVersion != 1 || result.Msg.Preferences.Composer.FollowupMode != "queue" || result.Msg.Preferences.AppearanceVersion != 0 {
 		t.Fatal("composer setting was not independent")
 	}
+	if result.Msg.Preferences.Composer.ShowContextUsage != nil {
+		t.Fatal("legacy composer preferences should leave context usage at its default")
+	}
 	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "steer"}}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale preference accepted: %v", err)
@@ -63,6 +67,39 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	}
 	if updated.Msg.Preferences.Composer.FollowupMode != "queue" || updated.Msg.Preferences.ComposerVersion != 1 {
 		t.Fatal("appearance overwrote composer")
+	}
+	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(false)}, Version: 1,
+	}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage == nil || settings.GetShowContextUsage() || settings.FollowupMode != "queue" {
+		t.Fatalf("disabling context usage changed other composer preferences: %v", settings)
+	}
+	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(true)}, Version: 1,
+	}, token))
+	if connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("stale context usage update accepted: %v", err)
+	}
+	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "steer"}, Version: 2,
+	}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage == nil || settings.GetShowContextUsage() || settings.FollowupMode != "steer" {
+		t.Fatalf("old client overwrote context usage preference: %v", settings)
+	}
+	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowContextUsage: proto.Bool(true)}, Version: 3,
+	}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings := result.Msg.Preferences.Composer; !settings.GetShowContextUsage() || settings.FollowupMode != "steer" {
+		t.Fatalf("re-enabling context usage changed other composer preferences: %v", settings)
 	}
 	c, err := agents.Create(ctx, owner.ID, "", false)
 	if err != nil {

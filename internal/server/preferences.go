@@ -110,17 +110,32 @@ func (s *Server) GetPreferences(ctx context.Context, req *connect.Request[v1.Get
 }
 
 func (s *Server) savePreference(ctx context.Context, account, field string, version int64, value proto.Message) (*v1.Preferences, error) {
-	raw, err := protojson.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
 	var result *v1.Preferences
-	err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+	err := s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.Auth.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
 		if err := tx.AccountPreference.Create().SetAccountID(account).
 			OnConflictColumns(accountpreference.FieldAccountID).Ignore().Exec(ctx); err != nil {
+			return err
+		}
+		saved := value
+		if composer, ok := value.(*v1.ComposerSettings); ok && composer.ShowContextUsage == nil {
+			current, err := readPreferences(ctx, tx.Client(), account)
+			if err != nil {
+				return err
+			}
+			if current.ComposerVersion != version {
+				return errPreferencesConflict
+			}
+			if current.Composer != nil {
+				merged := proto.CloneOf(composer)
+				merged.ShowContextUsage = current.Composer.ShowContextUsage
+				saved = merged
+			}
+		}
+		raw, err := protojson.Marshal(saved)
+		if err != nil {
 			return err
 		}
 		update := tx.AccountPreference.Update().Where(accountpreference.AccountIDEQ(account))
