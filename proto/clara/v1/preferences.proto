@@ -76,6 +76,8 @@ message SidebarSettings {
 message ComposerSettings {
   // Default mode when sending a follow-up during execution, either steer or queue.
   string followup_mode = 1;
+  // Whether to show context usage in the composer. Defaults to true when omitted.
+  optional bool show_context_usage = 2;
 }
 
 // Replaces composer preferences using the current version.

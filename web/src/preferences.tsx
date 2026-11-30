@@ -189,9 +189,11 @@ function cachedAppearance(account: string) {
   return a
 }
 
+type ComposerChanges = Partial<Pick<ComposerSettings, 'followupMode' | 'showContextUsage'>>
+
 type Preferences = {
   composer: ComposerSettings
-  setComposer: (mode: string) => Promise<void>
+  setComposer: (changes: ComposerChanges) => Promise<void>
   composerSaving: boolean
   deleteConversationFiles: boolean
   setDeleteConversationFiles: (checked: boolean) => void
@@ -427,13 +429,14 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       sidebarWriting.current = false
     }
   }
-  async function setComposer(mode: string) {
-    if (composerWriting.current || !['steer', 'queue'].includes(mode)) return
+  async function setComposer(changes: ComposerChanges) {
+    if (composerWriting.current) return
+    const value = create(ComposerSettingsSchema, {...composer, ...changes})
     composerWriting.current = true
     setComposerSaving(true)
     request.current++
     try {
-      const result = await api.updateComposerSettings({composer: create(ComposerSettingsSchema, {followupMode:mode}), version:composerVersion.current})
+      const result = await api.updateComposerSettings({composer: value, version:composerVersion.current})
       if (!alive.current) return
       composerVersion.current = result.preferences!.composerVersion
       setComposerState(result.preferences!.composer ?? defaultComposer())

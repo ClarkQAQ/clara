@@ -688,6 +688,7 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 		tools = append(tools, s.calendarReadTools(j.account)...)
 		tools = append(tools, s.calendarWriteTools(j)...)
 	}
+	tools = append(tools, s.webTools()...)
 	if planMode {
 		tools = tool.PlanTools(tools)
 	}
@@ -779,6 +780,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		if s.Calendar != nil {
 			childTools = append(childTools, s.calendarReadTools(j.account)...)
 		}
+		childTools = append(childTools, s.webTools()...)
 		names := make([]string, 0, len(childTools))
 		for _, item := range childTools {
 			names = append(names, item.Info().Name)

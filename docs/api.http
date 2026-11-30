@@ -2888,6 +2888,7 @@ Authorization: Bearer {{token}}
 # modelSelection (clara.v1.ModelSelection) — Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
 # before (optional int64) — Exclusive upper bound on message indexes. For older pages, use next_before together with version.
 # version (optional int64) — Context version returned by the first read. Supply with before when reading older pages.
+# summaryOnly (bool) — Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
 # @name GetConversationContext
 POST {{host}}/clara.v1.CloudService/GetConversationContext
 Content-Type: application/json
@@ -2900,7 +2901,8 @@ Authorization: Bearer {{token}}
   "modelSelection": {
     "alias": "<alias>",
     "effort": "<effort>"
-  }
+  },
+  "summaryOnly": false
 }
 
 # Manages team Wiki pages, membership, collaborative editing, and invitations.

@@ -6,7 +6,7 @@ export function useComposerLayout(form: RefObject<HTMLFormElement | null>, input
     const container = form.current
     const textarea = input.current
     if (!container || !textarea) return
-    const controls = Array.from(container.querySelectorAll<HTMLElement>('.composer-start-tools, .model-anchor, .send'))
+    const controls = Array.from(container.querySelectorAll<HTMLElement>('.composer-start-tools, .composer-model-tools, .send'))
     let frame = 0
 
     function resize() {

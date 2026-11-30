@@ -6117,7 +6117,9 @@ type GetConversationContextRequest struct {
 	// Exclusive upper bound on message indexes. For older pages, use next_before together with version.
 	Before *int64 `protobuf:"varint,3,opt,name=before,proto3,oneof" json:"before,omitempty"`
 	// Context version returned by the first read. Supply with before when reading older pages.
-	Version       *int64 `protobuf:"varint,4,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	Version *int64 `protobuf:"varint,4,opt,name=version,proto3,oneof" json:"version,omitempty"`
+	// Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
+	SummaryOnly   bool `protobuf:"varint,5,opt,name=summary_only,json=summaryOnly,proto3" json:"summary_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6178,6 +6180,13 @@ func (x *GetConversationContextRequest) GetVersion() int64 {
 		return *x.Version
 	}
 	return 0
+}
+
+func (x *GetConversationContextRequest) GetSummaryOnly() bool {
+	if x != nil {
+		return x.SummaryOnly
+	}
+	return false
 }
 
 // A current working context snapshot or a page of older messages from the same snapshot.
@@ -7403,12 +7412,13 @@ const file_clara_v1_conversations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x15.clara.v1.ClaraActionR\x06action\"R\n" +
 	"\x14ControlClaraResponse\x12:\n" +
-	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xc5\x01\n" +
+	"\fconversation\x18\x01 \x01(\v2\x16.clara.v1.ConversationR\fconversation\"\xe8\x01\n" +
 	"\x1dGetConversationContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12A\n" +
 	"\x0fmodel_selection\x18\x02 \x01(\v2\x18.clara.v1.ModelSelectionR\x0emodelSelection\x12\x1b\n" +
 	"\x06before\x18\x03 \x01(\x03H\x00R\x06before\x88\x01\x01\x12\x1d\n" +
-	"\aversion\x18\x04 \x01(\x03H\x01R\aversion\x88\x01\x01B\t\n" +
+	"\aversion\x18\x04 \x01(\x03H\x01R\aversion\x88\x01\x01\x12!\n" +
+	"\fsummary_only\x18\x05 \x01(\bR\vsummaryOnlyB\t\n" +
 	"\a_beforeB\n" +
 	"\n" +
 	"\b_version\"\xb6\x04\n" +

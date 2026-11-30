@@ -74,6 +74,7 @@ import { ClaraReceipt, ClaraTyping } from './clara-chat-status'
 import { useClaraReceipts, type ReceiptText } from './clara-receipts'
 import { ComposerActions, type ComposerActionsHandle, type ComposerCommand, type ComposerSearchPriority } from './composer-actions'
 import { composerAttachmentName, composerUploadBatch, maxComposerAttachments, transferFiles } from './composer-attachments'
+import { ComposerContextUsage } from './composer-context-usage'
 import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
@@ -1054,8 +1055,8 @@ function editComposerSearch(search: ComposerSearch, text: string, caret: number,
   }
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, quickActions = false, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, docked = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision }: {
-  conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, quickActions = false, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, docked = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision }: {
+  conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void; contextUsageRevision?: string
   queueReceipt?: (id: string) => ReceiptText | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
   clearReply?: () => void; stop?: () => Promise<void>; stopLabel?: string; stopping?: boolean; forceQueue?: boolean
@@ -1458,8 +1459,14 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         void addFiles(files)
       }} />
       <span className="composer-spacer" />
-      <ModelPicker ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} iconOnly={docked}
-        onTriggerOpen={() => dismissActions()} />
+      <div className="composer-model-tools">
+        {preferencesReady && composerPreference.showContextUsage !== false && pageActive && visible && !hideComposer && !suspended &&
+          <ComposerContextUsage conversation={conversationId} choice={choice} revision={contextUsageRevision}
+            homeLimit={conversationId ? undefined : catalog?.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))?.contextWindow}
+            onPin={() => {modelPicker.current?.close();dismissActions()}} />}
+        <ModelPicker ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} iconOnly={docked}
+          onTriggerOpen={() => dismissActions()} />
+      </div>
       <TooltipButton className="send" label={buttonLabel} side="above"
         data-stopping={stopping || undefined}
         data-sync-pending={!stopping && hasContent && knowledgePending ? true : undefined}
@@ -2017,6 +2024,12 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const questionOpen = showQuestions && !!synchronousQuestion
   const outputs = messages.filter(message => message.role === 'assistant' && message.attachment).slice(-4)
   const planMode = !conversation.clara && (timelineMode ?? conversation.planMode)
+  const finishedTurn = useMemo(() => turns.reduce<Turn | undefined>((latest, turn) =>
+    turn.finishedAt > (latest?.finishedAt ?? 0n) ? turn : latest, undefined), [turns])
+  const lastContextOperation = contextOperations.at(-1)
+  const lastModelCall = running && events.findLast(event => event.kind === 'model.end' && event.turnId === running.id)
+  const contextUsageRevision = connectionEpoch ? [connectionEpoch, timelineRevision, planMode, running?.id, running?.state,
+    finishedTurn?.id, finishedTurn?.finishedAt, lastContextOperation?.id, lastContextOperation?.state, lastModelCall?.sequence].join(':') : undefined
   const supportsBranchAndGoal = !conversation.clara && !conversation.temporary
   const canEditChat = !conversation.locked && !conversation.archived && online
   const rewriteDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || !!queue?.messages.length || changingPlan || retrying
@@ -2613,7 +2626,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dock ? knowledgeContext?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision}
+        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} showAlongsidePlan={asynchronousQuestions.length > 0} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dock ? knowledgeContext?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
           plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
           queueReceipt={conversation.clara ? id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined} : undefined}

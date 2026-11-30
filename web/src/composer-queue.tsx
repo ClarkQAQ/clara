@@ -3,6 +3,7 @@ import { CornerDownRight, ListEnd, MoreHorizontal, Pause, Pencil, Play, Trash2 }
 import type { MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
 import { ClaraReceipt } from './clara-chat-status'
 import type { ReceiptText } from './clara-receipts'
+import { Switch } from './form-controls'
 import { usePersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 import { SettingRow, SettingsGroup } from './settings-components'
@@ -58,7 +59,7 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
             setMenu('')
             action('withdraw', item)
           }}><Pencil />编辑消息</button>}
-          <button type="button" role="menuitem" disabled={composerSaving} onClick={() => {setMenu('');void setComposer(composer.followupMode === 'queue' ? 'steer' : 'queue').catch(report)}}><ListEnd />{composer.followupMode === 'queue' ? '停用队列模式' : '启用队列模式'}</button>
+          <button type="button" role="menuitem" disabled={composerSaving} onClick={() => {setMenu('');void setComposer({followupMode: composer.followupMode === 'queue' ? 'steer' : 'queue'}).catch(report)}}><ListEnd />{composer.followupMode === 'queue' ? '停用队列模式' : '启用队列模式'}</button>
         </div>}
       </div>
     </div>)}</div>
@@ -72,8 +73,12 @@ export function ComposerSettings({report}: {report: (reason: unknown) => void}) 
       <div className="segments" role="group" aria-label="后续消息处理方式">
         {([['queue', '排队'], ['steer', '引导']] as const).map(([mode, label]) => <button type="button" key={mode}
           aria-pressed={composer.followupMode === mode} disabled={!ready || composerSaving}
-          onClick={() => void setComposer(mode).catch(report)}>{label}</button>)}
+          onClick={() => void setComposer({followupMode: mode}).catch(report)}>{label}</button>)}
       </div>
+    </SettingRow>
+    <SettingRow label="显示上下文用量">
+      <Switch label="显示上下文用量" visuallyHiddenLabel checked={composer.showContextUsage !== false}
+        disabled={!ready || composerSaving} onChange={event => void setComposer({showContextUsage: event.currentTarget.checked}).catch(report)} />
     </SettingRow>
   </SettingsGroup>
 }

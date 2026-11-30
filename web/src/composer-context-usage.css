@@ -1,0 +1,107 @@
+.composer-context-trigger {
+  border-radius: 50%;
+}
+
+.composer-context-trigger[aria-expanded='true'] {
+  background: var(--control);
+}
+
+.composer-context-ring {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--context-fill), var(--edge) 0);
+  mask-image: radial-gradient(circle closest-side, transparent 71%, #000 74%);
+}
+
+.composer-context-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px #0003;
+  color: var(--foreground);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 1rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.composer-context-heading,
+.composer-context-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.composer-context-heading strong {
+  font-weight: 600;
+}
+
+.composer-context-heading span,
+.composer-context-caption span,
+.composer-context-recent dl,
+.composer-context-status {
+  color: var(--text-secondary);
+}
+
+.composer-context-bar {
+  height: 5px;
+  margin: 10px 0 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--context-fill), var(--edge) 0);
+}
+
+.composer-context-recent {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.composer-context-recent dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  margin: 8px 0 0;
+}
+
+.composer-context-recent dd {
+  margin: 0;
+  text-align: end;
+}
+
+.composer-context-status {
+  margin-top: 8px;
+}
+
+.composer-context-status button {
+  text-decoration: underline;
+}
+
+[data-reduced-motion='false'] .composer-context-popover {
+  opacity: 0;
+  transition: opacity 100ms ease-in, display 100ms allow-discrete, overlay 100ms allow-discrete;
+}
+
+[data-reduced-motion='false'] .composer-context-popover:popover-open {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 140ms ease-out, translate 140ms ease-out;
+}
+
+@starting-style {
+  [data-reduced-motion='false'] .composer-context-popover:popover-open {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+  [data-reduced-motion='false'] .composer-context-popover[data-above='true']:popover-open {
+    translate: 0 4px;
+  }
+}

@@ -17,7 +17,15 @@ func (s *Server) GetConversationContext(ctx context.Context, req *connect.Reques
 	if selection := req.Msg.ModelSelection; selection != nil {
 		choice = &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort}
 	}
-	snapshot, err := s.Agents.InspectContext(ctx, account.ID, req.Msg.Id, choice, req.Msg.Before, req.Msg.Version)
+	var snapshot agent.ContextInspection
+	if req.Msg.SummaryOnly {
+		if req.Msg.Before != nil || req.Msg.Version != nil {
+			return nil, s.rpcError(ctx, agent.ErrInvalid)
+		}
+		snapshot, err = s.Agents.InspectContextSummary(ctx, account.ID, req.Msg.Id, choice)
+	} else {
+		snapshot, err = s.Agents.InspectContext(ctx, account.ID, req.Msg.Id, choice, req.Msg.Before, req.Msg.Version)
+	}
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
