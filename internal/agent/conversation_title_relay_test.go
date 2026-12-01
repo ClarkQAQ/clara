@@ -19,6 +19,11 @@ import (
 
 func useTestModelRelay(t *testing.T, s *Service, endpoint, protocol string, efforts ...string) {
 	t.Helper()
+	useTestModelRelayWithModel(t, s, endpoint, protocol, relay.Model{Efforts: efforts})
+}
+
+func useTestModelRelayWithModel(t *testing.T, s *Service, endpoint, protocol string, model relay.Model) {
+	t.Helper()
 	ctx := t.Context()
 	gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{}, s.Log)
 	if err != nil {
@@ -31,10 +36,10 @@ func useTestModelRelay(t *testing.T, s *Service, endpoint, protocol string, effo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := gateway.PutModel(ctx, audit.Actor{}, relay.Model{
-		ID: "fixture", InternalEnabled: true, Efforts: efforts,
-		Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "fixture"}},
-	}); err != nil {
+	model.ID = "fixture"
+	model.InternalEnabled = true
+	model.Candidates = []relay.Candidate{{ChannelID: channel.ID, Model: "fixture"}}
+	if _, err := gateway.PutModel(ctx, audit.Actor{}, model); err != nil {
 		t.Fatal(err)
 	}
 	s.ResolveModel = gateway.AgentModel
