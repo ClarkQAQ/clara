@@ -108,6 +108,9 @@ func (r *ResidentRuntime) setMessageReaction(ctx context.Context, tx *ent.Tx, ac
 	err = tx.ClaraMessageReaction.Create().SetMessageID(target).SetUserEmoji(state.UserEmoji).
 		SetClaraEmoji(state.ClaraEmoji).SetVersion(state.Version).
 		OnConflictColumns(claramessagereaction.FieldMessageID).UpdateNewValues().Exec(ctx)
+	if err == nil {
+		entstore.MarkChangeAfterCommit(ctx, tx)
+	}
 	return state, err
 }
 

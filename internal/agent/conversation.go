@@ -18,6 +18,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/id"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
@@ -67,6 +68,9 @@ func (s *Service) SetPlanMode(ctx context.Context, account, conversation string,
 		}
 		if err := tx.Conversation.UpdateOneID(conversation).SetPlanMode(enabled).Exec(ctx); err != nil {
 			return err
+		}
+		if item.PlanMode != enabled {
+			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !item.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)

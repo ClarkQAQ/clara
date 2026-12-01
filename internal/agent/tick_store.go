@@ -13,6 +13,7 @@ import (
 	"clara-cloud/ent/agenttickrun"
 	"clara-cloud/ent/agentticksubscription"
 	"clara-cloud/ent/residentagent"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/id"
 	"clara-cloud/internal/websearch"
 )
@@ -223,6 +224,7 @@ func (s *Service) PutTickSubscription(ctx context.Context, account string, value
 		}
 		saved = tickSubscriptionValue(row)
 		scheduled = true
+		entstore.MarkChangeAfterCommit(ctx, tx)
 		return tx.ResidentAgent.UpdateOneID(agent.ID).SetTickScheduleBase(at).SetTickNextAt(at).Exec(ctx)
 	})
 	if err == nil && scheduled {
@@ -247,6 +249,7 @@ func (s *Service) DeleteTickSubscription(ctx context.Context, account, subscript
 		if err := tx.AgentTickSubscription.DeleteOneID(row.ID).Exec(ctx); err != nil {
 			return err
 		}
+		entstore.MarkChangeAfterCommit(ctx, tx)
 		return deleteTickObservation(ctx, tx, row.AgentID, tickSubscriptionClueKey(row.ID))
 	})
 }

@@ -12,24 +12,29 @@ import (
 	"clara-cloud/ent/agenttickrun"
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/agent/prompts"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 )
 
-const reportTickToolName = "report_tick"
+const (
+	reportTickToolName            = "report_tick"
+	updateHeartbeatMemoryToolName = "update_heartbeat_memory"
+)
 
 type tickOrganizationReport struct {
 	Summary          string
-	Memory           *string
 	NextAfter        time.Duration
 	CheckedFollowIDs []string
 }
 
 type tickResidentResult struct {
 	tickOrganizationReport
-	Acted bool
+	Memory       *string
+	MemoryReason string
+	Acted        bool
 }
 
 // The caller holds the conversation lock.
@@ -59,7 +64,7 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	j.researchCleanup = newResearchTaskCleanup(ctx)
 	defer func() { j.researchCleanup.finish(ctx, err) }()
 	tools, cwd := s.assembleTools(j)
-	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval))
+	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval), updateHeartbeatMemoryTool(&result))
 	instruction, err := renderTickPrompt(input, tools)
 	if err != nil {
 		return result, err
@@ -87,7 +92,10 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	if language == nil {
 		return result, relay.ErrModel
 	}
-	if err := s.streamModel(ctx, j, state, language, tools, cwd, residentRole); err != nil {
+	ctx, committed := entstore.TrackCommittedChanges(ctx)
+	err = s.streamModel(ctx, j, state, language, tools, cwd, residentRole)
+	result.Acted = committed.Load()
+	if err != nil {
 		return result, err
 	}
 	if !state.Complete {
@@ -122,29 +130,21 @@ func renderTickPrompt(input tickResidentInput, tools []tool.Tool) (string, error
 
 func reportTickTool(report *tickOrganizationReport, interval time.Duration) tool.Tool {
 	return tool.Func(tool.Definition{Name: reportTickToolName,
-		Description: "Optionally report completed heartbeat work. Provide a short summary for the run history, a complete updated heartbeat memory for future personal Agent chats, the IDs of follows you actually checked, or the delay in seconds before the next heartbeat. Omit memory to keep existing heartbeat memory or send an empty string to clear it. The delay cannot exceed the configured heartbeat interval.",
+		Description: "Optionally report completed heartbeat work. Provide a short summary for the run history, the IDs of follows you actually checked, or the delay in seconds before the next heartbeat. The delay cannot exceed the configured heartbeat interval.",
 		Effects:     []tool.Effect{tool.EffectState},
 	}, func(_ context.Context, input struct {
 		Summary          *string  `json:"summary,omitempty"`
-		Memory           *string  `json:"memory,omitempty"`
 		NextAfterSeconds *int64   `json:"next_after_seconds,omitempty"`
 		CheckedFollowIDs []string `json:"checked_follow_ids,omitempty" description:"IDs of follow targets you actually checked during this heartbeat."`
 	}) (tool.Result, error) {
 		if input.Summary != nil && len(*input.Summary) > 8192 {
 			return tool.ErrorResult("Keep the heartbeat summary under 8192 bytes."), nil
 		}
-		if input.Memory != nil && len(*input.Memory) > 64<<10 {
-			return tool.ErrorResult("Keep the heartbeat memory under 64 KiB."), nil
-		}
 		if input.NextAfterSeconds != nil && (*input.NextAfterSeconds <= 0 || *input.NextAfterSeconds > int64(interval/time.Second)) {
 			return tool.ErrorResult("The requested delay must be positive and within the configured heartbeat interval."), nil
 		}
 		if input.Summary != nil {
 			report.Summary = strings.TrimSpace(*input.Summary)
-		}
-		if input.Memory != nil {
-			memory := strings.TrimSpace(*input.Memory)
-			report.Memory = &memory
 		}
 		if input.NextAfterSeconds != nil {
 			report.NextAfter = time.Duration(*input.NextAfterSeconds) * time.Second
@@ -159,9 +159,35 @@ func reportTickTool(report *tickOrganizationReport, interval time.Duration) tool
 	})
 }
 
-func tickToolHasPersistentEffect(call model.ToolCall) bool {
+func normalizeHeartbeatMemory(memory string) string {
+	memory = strings.ReplaceAll(memory, "\r\n", "\n")
+	return strings.TrimSpace(strings.ReplaceAll(memory, "\r", "\n"))
+}
+
+func updateHeartbeatMemoryTool(result *tickResidentResult) tool.Tool {
+	return tool.Func(tool.Definition{Name: updateHeartbeatMemoryToolName,
+		Description: "Optionally stage a substantive change to durable heartbeat memory. Provide the complete revised memory and a short reason describing the lasting fact, preference, or continuing matter that changed. Send an empty memory string to clear it deliberately. Routine summaries belong in report_tick. The staged memory is saved when the heartbeat completes successfully.",
+		Effects:     []tool.Effect{tool.EffectState},
+	}, func(_ context.Context, input struct {
+		Memory string `json:"memory" description:"Complete revised durable heartbeat memory. Use an empty string to clear it."`
+		Reason string `json:"reason" description:"Short description of what changed and why it is worth remembering."`
+	}) (tool.Result, error) {
+		if len(input.Memory) > 64<<10 {
+			return tool.ErrorResult("Keep the heartbeat memory under 64 KiB."), nil
+		}
+		reason := strings.TrimSpace(input.Reason)
+		if reason == "" || len(reason) > 8192 {
+			return tool.ErrorResult("Provide a heartbeat memory change reason of 1 to 8192 bytes."), nil
+		}
+		memory := normalizeHeartbeatMemory(input.Memory)
+		result.Memory, result.MemoryReason = &memory, reason
+		return tool.TextResult("Staged memory for heartbeat completion."), nil
+	})
+}
+
+func tickToolMayNeedRecovery(call model.ToolCall) bool {
 	switch call.Name {
-	case "pwd", "update_plan", reportTickToolName:
+	case "pwd", "update_plan", reportTickToolName, updateHeartbeatMemoryToolName, faceExpressionToolName:
 		return false
 	case "manage_conversations", "manage_tick_subscriptions":
 		var input struct{ Action string }

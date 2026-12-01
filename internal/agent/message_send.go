@@ -317,13 +317,16 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				return err
 			}
 		}
-		_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
+		if _, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
 			ConversationID: owner, TurnID: run, Kind: "message", Body: result.ID, CreatedAt: now(),
-		})
-		if err == nil && binding == nil {
+		}); err != nil {
+			return err
+		}
+		entstore.MarkChangeAfterCommit(ctx, tx)
+		if binding == nil {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
-		return err
+		return nil
 	})
 	return result, err
 }

@@ -3,12 +3,14 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/accountpreference"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/sidebargroup"
+	"clara-cloud/internal/db/entstore"
 )
 
 type SidebarOrder struct {
@@ -36,6 +38,16 @@ func (s *Service) ReorderProjectSidebar(ctx context.Context, account string, ver
 		if order.FromAgent {
 			if err := validateProjectSidebarOrder(ctx, tx, account, order); err != nil {
 				return err
+			}
+		}
+		if len(order.ProjectIDs) > 0 && entstore.TrackingCommittedChanges(ctx) {
+			before, err := tx.SidebarGroup.Query().Where(sidebargroup.AccountIDEQ(account)).
+				Order(ent.Asc(sidebargroup.FieldPosition, sidebargroup.FieldID)).IDs(ctx)
+			if err != nil {
+				return err
+			}
+			if !slices.Equal(before, order.ProjectIDs) {
+				entstore.MarkChangeAfterCommit(ctx, tx)
 			}
 		}
 		if err := setProjectSidebarPositions(order.ProjectIDs, func(id string, position int64) error {
@@ -98,6 +110,15 @@ func sidebarConversations(tx *ent.Tx, account string) *ent.ConversationQuery {
 }
 
 func setProjectSidebarConversationPositions(ctx context.Context, tx *ent.Tx, account string, ids []string) error {
+	if len(ids) > 0 && entstore.TrackingCommittedChanges(ctx) {
+		before, err := sidebarConversations(tx, account).Order(ent.Asc(conversation.FieldManualOrder, conversation.FieldID)).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.Equal(before, ids) {
+			entstore.MarkChangeAfterCommit(ctx, tx)
+		}
+	}
 	return setProjectSidebarPositions(ids, func(id string, position int64) error {
 		return tx.Conversation.UpdateOneID(id).Where(conversation.AccountIDEQ(account), conversation.KindEQ(conversation.KindOrdinary),
 			conversation.ArchivedEQ(false), conversation.TemporaryEQ(false)).SetManualOrder(position).Exec(ctx)
@@ -133,6 +154,11 @@ func setProjectSidebarSort(ctx context.Context, tx *ent.Tx, account, sort string
 		settings = map[string]json.RawMessage{
 			"showPinned": json.RawMessage("true"), "showGroups": json.RawMessage("true"), "showEmptyGroups": json.RawMessage("true"),
 		}
+	}
+	var previousSort string
+	_ = json.Unmarshal(settings["sort"], &previousSort)
+	if (previousSort == "manual") != (sort == "manual") {
+		entstore.MarkChangeAfterCommit(ctx, tx)
 	}
 	settings["sort"] = json.RawMessage(strconv.Quote(sort))
 	if sort == "manual" {

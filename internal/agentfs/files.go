@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/device"
 	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
@@ -295,17 +296,55 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 		item, err := f.namespace().Stat(ctx, name)
 		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
-		item, err := files.WriteFile(ctx, corefs.Path(target.Path), body, options)
+		item, err := writeRemoteFile(ctx, files, corefs.Path(target.Path), body, options)
 		item.Path = remotePath(target.Alias, item.Path.String())
 		return item, err
 	})
+}
+
+func writeRemoteFile(ctx context.Context, files corefs.FS, name corefs.Path, body []byte, options corefs.WriteOptions) (corefs.Entry, error) {
+	if !entstore.TrackingCommittedChanges(ctx) {
+		return files.WriteFile(ctx, name, body, options)
+	}
+	changed := !options.Overwrite
+	var before corefs.Entry
+	var existed bool
+	if options.Overwrite {
+		var err error
+		before, err = files.Stat(ctx, name)
+		existed = err == nil
+		switch {
+		case errs.IsCode(err, errs.CodeNotFound):
+			changed = true
+		case existed && before.Size != int64(len(body)):
+			changed = true
+		case existed && !before.IsDir && len(body) > 0:
+			previous, err := files.ReadFile(ctx, name, int64(len(body)))
+			changed = err == nil && !bytes.Equal(previous, body)
+		}
+	}
+	item, err := files.WriteFile(ctx, name, body, options)
+	if err == nil && (changed || existed && (before.Mode != item.Mode || before.IsLink != item.IsLink)) {
+		entstore.MarkCommittedChange(ctx)
+	}
+	return item, err
 }
 
 func (f Files) MkdirAll(ctx context.Context, value corefs.Path, mode fs.FileMode) error {
 	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
 		return struct{}{}, f.namespace().Mkdir(ctx, name, mode, true)
 	}, func(files corefs.FS, target Target) (struct{}, error) {
-		return struct{}{}, files.MkdirAll(ctx, corefs.Path(target.Path), mode)
+		name := corefs.Path(target.Path)
+		var missing bool
+		if entstore.TrackingCommittedChanges(ctx) {
+			_, err := files.Stat(ctx, name)
+			missing = errs.IsCode(err, errs.CodeNotFound)
+		}
+		err := files.MkdirAll(ctx, name, mode)
+		if err == nil && missing {
+			entstore.MarkCommittedChange(ctx)
+		}
+		return struct{}{}, err
 	})
 	return err
 }
@@ -314,7 +353,11 @@ func (f Files) Remove(ctx context.Context, value corefs.Path, options corefs.Rem
 	_, err := access(ctx, f, value, func(name string) (struct{}, error) {
 		return struct{}{}, f.namespace().Remove(ctx, name, options.Recursive)
 	}, func(files corefs.FS, target Target) (struct{}, error) {
-		return struct{}{}, files.Remove(ctx, corefs.Path(target.Path), options)
+		err := files.Remove(ctx, corefs.Path(target.Path), options)
+		if err == nil {
+			entstore.MarkCommittedChange(ctx)
+		}
+		return struct{}{}, err
 	})
 	return err
 }
@@ -333,7 +376,14 @@ func (f Files) Rename(ctx context.Context, from, to corefs.Path) error {
 		if destination.Scheme != source.Scheme || destination.Alias != source.Alias {
 			return struct{}{}, errors.New("use copy for cross-device operations")
 		}
-		return struct{}{}, files.Rename(ctx, corefs.Path(source.Path), corefs.Path(destination.Path))
+		name := corefs.Path(source.Path)
+		err := files.Rename(ctx, name, corefs.Path(destination.Path))
+		if err == nil && entstore.TrackingCommittedChanges(ctx) && source.Path != destination.Path {
+			if _, err := files.Stat(ctx, name); errs.IsCode(err, errs.CodeNotFound) {
+				entstore.MarkCommittedChange(ctx)
+			}
+		}
+		return struct{}{}, err
 	})
 	return err
 }

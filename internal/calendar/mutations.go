@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"reflect"
 	"strings"
 
 	"clara-cloud/ent"
@@ -148,6 +149,7 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 		if err != nil {
 			return Mutation{}, err
 		}
+		entstore.MarkChangeAfterCommit(ctx, tx)
 		return Mutation{ID: row.ID, Version: row.Version}, nil
 	}
 	row, err := tx.CalendarEntry.Query().Where(calendarentry.AccountIDEQ(account), calendarentry.IDEQ(request.ID)).Only(ctx)
@@ -164,14 +166,19 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 	ownerAndVersion := calendarentry.And(calendarentry.AccountIDEQ(account), calendarentry.VersionEQ(row.Version))
 	if request.Action == deleteEntry {
 		err := tx.CalendarEntry.DeleteOneID(row.ID).Where(ownerAndVersion).Exec(ctx)
+		if err == nil {
+			entstore.MarkChangeAfterCommit(ctx, tx)
+		}
 		return result, versionedWriteError(err)
 	}
 	update := tx.CalendarEntry.UpdateOneID(row.ID).Where(ownerAndVersion).AddVersion(1).SetUpdatedAt(now)
+	changed := true
 	switch request.Action {
 	case updateEntry:
 		if Kind(row.Kind) != request.Data.Kind {
 			return Mutation{}, invalid("calendar_kind_changed", "The entry type must match the original entry")
 		}
+		changed = !reflect.DeepEqual(calendarEntry(row).Data, request.Data)
 		applyEntryData(update.Mutation(), request.Data)
 	case completeTask:
 		if row.Kind != calendarentry.KindTask {
@@ -186,7 +193,13 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 			update.ClearCompletedAt()
 		}
 	}
-	return result, versionedWriteError(update.Exec(ctx))
+	if err := update.Exec(ctx); err != nil {
+		return result, versionedWriteError(err)
+	}
+	if changed {
+		entstore.MarkChangeAfterCommit(ctx, tx)
+	}
+	return result, nil
 }
 
 func versionedWriteError(err error) error {

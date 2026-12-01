@@ -302,6 +302,7 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 			return nil, err
 		}
 	}
+	entstore.MarkChangeAfterCommit(ctx, tx)
 	return value, nil
 }
 
@@ -324,7 +325,7 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 		if manager && value.Archived && (archived == nil || *archived || title != nil) {
 			return ErrArchived
 		}
-		previousTitle := value.Title
+		previous := *value
 		if title != nil {
 			value.Title = strings.TrimSpace(*title)
 			if value.Title == "" || len([]rune(value.Title)) > 120 {
@@ -374,8 +375,12 @@ func (s *Service) Update(ctx context.Context, account, conversation string, titl
 			SetHideDetails(value.HideDetails).SetUpdatedAt(value.UpdatedAt).SetMeta(value.Meta).Exec(ctx); err != nil {
 			return err
 		}
-		if err := s.recordPersonalAgentNameChange(ctx, tx, value, previousTitle); err != nil {
+		if err := s.recordPersonalAgentNameChange(ctx, tx, value, previous.Title); err != nil {
 			return err
+		}
+		if previous.Title != value.Title || previous.Archived != value.Archived || previous.HideDetails != value.HideDetails ||
+			(len(metaPatch) > 0 && !equalConversationMeta(previous.Meta, value.Meta)) {
+			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
@@ -471,6 +476,7 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 		if err := tx.Conversation.DeleteOneID(conversation).Exec(ctx); err != nil {
 			return err
 		}
+		entstore.MarkChangeAfterCommit(ctx, tx)
 		if value.Temporary {
 			if err := tx.ConversationCreateRequest.Update().Where(conversationcreaterequest.AccountIDEQ(account),
 				conversationcreaterequest.ConversationIDEQ(conversation), conversationcreaterequest.TemporaryEQ(true)).
@@ -832,6 +838,9 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 			return nil
 		}
 		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind)}
+		if activeRun.State != run.StateStopping {
+			entstore.MarkChangeAfterCommit(ctx, tx)
+		}
 		if activeRun.State == run.StateQueued {
 			return s.stopQueuedTurn(ctx, tx, j)
 		}

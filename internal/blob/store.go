@@ -530,7 +530,8 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if !existing {
 			return s.createFiles(ctx, tx, account, []fileEntry{entry})
 		}
-		if err := s.overwriteFile(ctx, tx, entry); err != nil {
+		changed := digest != source.SHA256 && digest != source.SHA512 || previous.Mode != mode
+		if err := s.overwriteFile(ctx, tx, entry, changed); err != nil {
 			return err
 		}
 		if previous.digest != nil && digest != key {
@@ -702,13 +703,15 @@ func (s *ScopedStore) SetMetadata(ctx context.Context, account, name string, mod
 		if err != nil {
 			return err
 		}
+		oldMode, oldModified := entry.Mode, entry.Modified.UnixMilli()
 		if mode != nil {
 			entry.Mode = (entry.Mode &^ fs.ModePerm) | mode.Perm()
 		}
 		if modified != nil {
 			entry.Modified = *modified
 		}
-		return s.overwriteFile(ctx, tx, entry)
+		changed := entry.Mode != oldMode || entry.Modified.UnixMilli() != oldModified
+		return s.overwriteFile(ctx, tx, entry, changed)
 	})
 }
 
