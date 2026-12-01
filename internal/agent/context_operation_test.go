@@ -4,7 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +17,7 @@ import (
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/ent/contextoperation"
 	"clara-cloud/internal/channel/wire"
+	"clara-cloud/internal/relay"
 	"clara-code/pkg/model"
 )
 
@@ -39,6 +44,51 @@ func seedManualContext(t *testing.T, s *Service, clara bool) (*ent.Conversation,
 		t.Fatal(err)
 	}
 	return c, history
+}
+
+func TestManualClaraCompressionUsesRelayOutputLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		maxOutput int64
+	}{
+		{name: "provider default"},
+		{name: "configured model limit", maxOutput: 8192},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			c, _ := seedManualContext(t, s, true)
+			const summary = "The earlier task is complete. The latest task remains open."
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var input map[string]json.RawMessage
+				if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+					t.Error(err)
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				limit, present := input["max_output_tokens"]
+				if tc.maxOutput == 0 {
+					if present {
+						t.Errorf("max_output_tokens = %s, want field omitted", limit)
+					}
+				} else if string(limit) != strconv.FormatInt(tc.maxOutput, 10) {
+					t.Errorf("max_output_tokens = %q, want %d", limit, tc.maxOutput)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"id":"resp_compact","object":"response","model":"fixture","status":"completed","output":[{"id":"msg_summary","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":%q,"annotations":[]}]}],"usage":{"input_tokens":8,"output_tokens":10,"total_tokens":18}}`, summary)
+			}))
+			t.Cleanup(upstream.Close)
+			useTestModelRelayWithModel(t, s, upstream.URL, "responses", relay.Model{MaxOutput: tc.maxOutput})
+			if err := s.Compress(ctx, "one", c.ID); err != nil {
+				t.Fatal(err)
+			}
+			saved, err := workingContext(ctx, s.DB.Client, c.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			requirePromptText(t, string(saved.History), `"kind":"handoff"`, summary, "latest context")
+		})
+	}
 }
 
 func TestManualContextOperationQueue(t *testing.T) {

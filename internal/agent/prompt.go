@@ -60,6 +60,8 @@ func (m contextCompactionModel) Generate(ctx context.Context, call model.Call) (
 		call.Prompt = slices.Clone(call.Prompt)
 		call.Prompt[0].Role = model.MessageRoleDeveloper
 	}
+	// Let the relay apply the selected model's output limit.
+	call.MaxOutputTokens = nil
 	return m.LanguageModel.Generate(ctx, call)
 }
 
