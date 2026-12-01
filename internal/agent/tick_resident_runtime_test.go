@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
+	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/blob"
@@ -289,6 +291,89 @@ func TestTickResidentHeartbeatUsesNormalMessageSendAndReportsFollow(t *testing.T
 	follows, err := s.ListTickSubscriptions(ctx, "one")
 	if err != nil || len(follows) != 1 || follows[0].LastCheckedAt != status.Runs[0].FinishedAt {
 		t.Fatalf("heartbeat did not record the follow check: %+v, %v", follows, err)
+	}
+}
+
+func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
+	const memory = "Prefer brief replies."
+	const summary = "Routine check complete. No new feedback or requests."
+	for _, test := range []struct {
+		name, tool, input, output, state, reason, contents string
+	}{
+		{name: "read shell", tool: "exec_command", input: `{"cmd":"cat /mnt/space/heartbeat.txt"}`, output: "original",
+			state: "discarded", reason: "no_update", contents: "original"},
+		{name: "temporary shell file", tool: "exec_command", input: `{"cmd":"printf scratch > /tmp/heartbeat.txt"}`, output: "Exit 0",
+			state: "discarded", reason: "no_update", contents: "original"},
+		{name: "unchanged durable file", tool: "exec_command", input: `{"cmd":"printf original > /mnt/space/heartbeat.txt"}`, output: "Exit 0",
+			state: "discarded", reason: "no_update", contents: "original"},
+		{name: "failed shell", tool: "exec_command", input: `{"cmd":"exit 1"}`, output: "Exit 1",
+			state: "discarded", reason: "no_update", contents: "original"},
+		{name: "brief expression", tool: faceExpressionToolName, input: `{"expression":"gentle"}`, output: `"emitted"`,
+			state: "discarded", reason: "no_update", contents: "original"},
+		{name: "durable shell write", tool: "exec_command", input: `{"cmd":"printf updated > /mnt/space/heartbeat.txt"}`, output: "Exit 0",
+			state: "committed", reason: "organization_completed", contents: "updated"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s, _, at := testAgentTickOwner(t)
+			ctx := t.Context()
+			if err := s.DB.ResidentAgent.Update().Where(residentagent.AccountIDEQ("one")).SetTickMemory(memory).SetTickContextVersion(7).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			store := s.Blobs.Scope(blob.Space)
+			if err := store.Write(ctx, "one", "/heartbeat.txt", []byte("original"), 0644, false, true); err != nil {
+				t.Fatal(err)
+			}
+			s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+				switch step {
+				case 1:
+					return webFixtureCall(test.tool, test.input), nil
+				case 2:
+					requirePromptText(t, memoryToolResult(t, call, test.tool), test.output)
+					return webFixtureCall(reportTickToolName, `{"summary":"`+summary+`"}`), nil
+				default:
+					return residentTextStream(""), nil
+				}
+			}}
+			claim := requireTickClaim(t, s, "heartbeat-activity", at+s.agentTickInterval().Milliseconds())
+			s.executeAgentTick(ctx, ctx, claim)
+			status, err := s.ListAgentTicks(ctx, "one", 0)
+			if err != nil || len(status.Runs) != 1 || status.Memory != memory || status.ContextVersion != 7 {
+				t.Fatalf("routine summary affected memory: %+v, %v", status, err)
+			}
+			result := status.Runs[0]
+			if result.State != test.state || result.Reason != test.reason || result.OrganizationSummary != summary {
+				t.Fatalf("unexpected heartbeat outcome: %+v", result)
+			}
+			read, err := store.Read(ctx, "one", "/heartbeat.txt")
+			if err != nil || string(read) != test.contents {
+				t.Fatalf("stored contents = %q, %v", read, err)
+			}
+		})
+	}
+}
+
+func TestTickResidentKeepsAcceptedSendWhenLoopFails(t *testing.T) {
+	s, chat, at := testAgentTickOwner(t)
+	ctx := t.Context()
+	claim := requireTickClaim(t, s, "heartbeat-send-before-failure", at+s.agentTickInterval().Milliseconds())
+	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1:
+			return webFixtureCall(updateHeartbeatMemoryToolName, `{"memory":"Prefer plain text.","reason":"New reply preference."}`), nil
+		case 2:
+			return webFixtureCall("message_send", `{"channel":"web","text":"An important update."}`), nil
+		default:
+			return nil, errors.New("fixture model failed after sending")
+		}
+	}}
+	s.executeAgentTick(ctx, ctx, claim)
+	status, err := s.ListAgentTicks(ctx, "one", 0)
+	if err != nil || len(status.Runs) != 1 || status.Runs[0].State != "failed" || status.ContextVersion != 0 || status.Memory != "" {
+		t.Fatalf("failed Tick committed pending memory: %+v, %v", status, err)
+	}
+	row, err := s.DB.Message.Query().Where(message.ConversationIDEQ(chat.ID), message.TurnIDEQ(claim.input.ID), message.RoleEQ("assistant")).Only(ctx)
+	if err != nil || row.Body != "An important update." || row.DeliveryState != "delivered" {
+		t.Fatalf("accepted send disappeared after error: %+v, %v", row, err)
 	}
 }
 

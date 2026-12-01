@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -35,11 +36,53 @@ func TestCalendarPersistence(t *testing.T) {
 			t.Run("search and pagination", func(t *testing.T) { exerciseSearch(t, svc) })
 			t.Run("legacy location receipts", func(t *testing.T) { exerciseLegacyLocationReceipts(t, svc) })
 			t.Run("legacy location search reindex", func(t *testing.T) { exerciseLocationSearchReindex(t, svc) })
+			t.Run("committed change receipts", func(t *testing.T) { exerciseCommittedChanges(t, svc) })
 			t.Run("task scopes and overdue deadlines", func(t *testing.T) { exerciseTaskScopes(t, svc) })
 			t.Run("overdue pagination", func(t *testing.T) { exerciseOverduePagination(t, svc) })
 			t.Run("concurrent mutations", func(t *testing.T) { exerciseConcurrentMutations(t, svc) })
 		})
 	}
+}
+
+func exerciseCommittedChanges(t *testing.T, svc *Service) {
+	const owner = "receipt-owner"
+	addAccount(t, svc, owner)
+	check := func(operation string, wantChanged bool, wantErr error, call func(context.Context) (Mutation, error)) Mutation {
+		t.Helper()
+		ctx, changed := entstore.TrackCommittedChanges(t.Context())
+		result, err := call(ctx)
+		if !errors.Is(err, wantErr) || changed.Load() != wantChanged {
+			t.Fatalf("%s: state changed = %v, want %v, result = %+v, error = %v, want %v", operation, changed.Load(), wantChanged, result, err, wantErr)
+		}
+		return result
+	}
+	data := EntryData{Kind: KindTask, Title: "Follow up", DueAt: at(t, "2026-03-08T01:00:00Z")}
+	createTask := func(ctx context.Context) (Mutation, error) { return svc.Create(ctx, owner, "create", data) }
+	created := check("create", true, nil, createTask)
+	if replayed := check("replay", false, nil, createTask); replayed != created {
+		t.Fatalf("create replay = %+v, want %+v", replayed, created)
+	}
+	noop := check("same entry data", false, nil, func(ctx context.Context) (Mutation, error) {
+		sameTime := *data.DueAt
+		return svc.Update(ctx, owner, "same", created.ID, created.Version, EntryData{Kind: KindTask, Title: "  Follow up  ", DueAt: &sameTime})
+	})
+	if noop.Version != created.Version+1 {
+		t.Fatalf("same-value edit changed the public versioning behavior: %+v", noop)
+	}
+	check("stale revision", false, ErrConflict, func(ctx context.Context) (Mutation, error) {
+		return svc.SetCompleted(ctx, owner, "stale", created.ID, created.Version, true)
+	})
+	completed := check("complete", true, nil, func(ctx context.Context) (Mutation, error) {
+		return svc.SetCompleted(ctx, owner, "complete", created.ID, noop.Version, true)
+	})
+	if repeat := check("complete again", false, nil, func(ctx context.Context) (Mutation, error) {
+		return svc.SetCompleted(ctx, owner, "repeat", created.ID, completed.Version, true)
+	}); repeat != completed {
+		t.Fatalf("repeated completion = %+v, want %+v", repeat, completed)
+	}
+	check("delete", true, nil, func(ctx context.Context) (Mutation, error) {
+		return svc.Delete(ctx, owner, "delete", created.ID, completed.Version)
+	})
 }
 
 func addAccount(t *testing.T, svc *Service, account string) {

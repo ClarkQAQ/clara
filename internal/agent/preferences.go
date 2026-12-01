@@ -17,6 +17,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/db/entstore"
 	_ "golang.org/x/image/webp"
 )
 
@@ -35,7 +36,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		if value.Locked && (prefs.Title != nil || prefs.Color != nil || prefs.ModelAlias != nil || prefs.Effort != nil || prefs.AvatarPath != nil) {
 			return ErrLocked
 		}
-		previousTitle := value.Title
+		previous := *value
 		if prefs.Title != nil {
 			title := strings.TrimSpace(*prefs.Title)
 			if len([]rune(title)) < 1 || len([]rune(title)) > 120 {
@@ -105,8 +106,12 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		if err != nil {
 			return err
 		}
-		if err := s.recordPersonalAgentNameChange(ctx, tx, out, previousTitle); err != nil {
+		if err := s.recordPersonalAgentNameChange(ctx, tx, out, previous.Title); err != nil {
 			return err
+		}
+		if previous.Title != out.Title || previous.Color != out.Color || previous.Pinned != out.Pinned ||
+			previous.ModelAlias != out.ModelAlias || previous.ReasoningEffort != out.ReasoningEffort || previous.AvatarPath != out.AvatarPath {
+			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)

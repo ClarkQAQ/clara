@@ -353,6 +353,7 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		if err := tx.QuestionWait.UpdateOneID(request.ID).SetResolvedAt(now()).SetAnswers(string(raw)).Exec(ctx); err != nil {
 			return err
 		}
+		entstore.MarkChangeAfterCommit(ctx, tx)
 		if err := questionResolutionEvent(ctx, s.DB, tx, conversation, turn, "question.answered", sequence, clean); err != nil {
 			return err
 		}

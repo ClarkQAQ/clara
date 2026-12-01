@@ -22,7 +22,9 @@ Use web_fetch if opening an original source would help you verify a result.
 {{end}}{{if .MessageSend}}
 Use message_send for anything genuinely worth the user's attention. Choose a suitable available channel and use Web if there is no better destination.
 {{end}}
-Use report_tick if you want to show a short result in the run history, update or clear heartbeat memory, record the IDs of follows you actually checked, or request an earlier heartbeat. Keep useful source references with retained notes when they would help on a later check. Treat this as an optional report. Supply the complete revised entry when updating heartbeat memory, and respect the user's instructions and manually maintained memory.
+Use report_tick if you want to show a short result in the run history, record the IDs of follows you actually checked, or request an earlier heartbeat. Put routine check results and timestamps, temporary status, and recaps of completed actions in the run summary.
+
+Use update_heartbeat_memory only when there is a substantive addition, correction, or removal worth remembering across runs. Retain lasting preferences, verified facts, and continuing matters. Preserve relevant source references. Supply the complete revised memory and explain what changed in the reason. Respect the user's instructions and manually maintained memory. Leave heartbeat memory alone when you only reviewed existing information or have a routine update for the run history.
 {{- end}}
 
 {{define "tick-organization-memory" -}}

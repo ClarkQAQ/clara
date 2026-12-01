@@ -507,6 +507,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				SetTargetID(conversation).SetTargetTitle(c.Title).SetMessageID(result.MessageID).SetCreatedAt(created).Exec(ctx); err != nil {
 				return err
 			}
+			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		var turn string
 		turn, err = activeRunID(ctx, tx.Client(), conversation)
@@ -830,6 +831,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				return ErrBusy
 			}
 		}
+		changed := false
 		switch action {
 		case "resume":
 			if c.Paused {
@@ -841,6 +843,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(false).Exec(ctx); err != nil {
 				return err
 			}
+			changed = c.QueuePaused
 		case "steer", "remove", "withdraw":
 			var item *Submission
 			for i := range q.Messages {
@@ -873,9 +876,11 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				if err != nil && !ent.IsNotFound(err) {
 					return err
 				}
-				if err := tx.Submission.Update().Where(sub.KeyEQ(message)).SetMode(sub.ModeSteer).Exec(ctx); err != nil {
+				updated, err := tx.Submission.Update().Where(sub.KeyEQ(message), sub.ModeNEQ(sub.ModeSteer)).SetMode(sub.ModeSteer).Save(ctx)
+				if err != nil {
 					return err
 				}
+				changed = updated > 0 || c.QueuePaused
 				if err := s.attachSubmission(ctx, tx, c, message, turn); err != nil {
 					return err
 				}
@@ -886,6 +891,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				if err := removeSubmissions(ctx, tx, conversation, message); err != nil {
 					return err
 				}
+				changed = true
 				if action == "withdraw" {
 					result.Withdrawn = item
 				}
@@ -899,6 +905,9 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		result.Queue, err = ReadQueue(ctx, tx, conversation)
 		if err != nil {
 			return err
+		}
+		if changed || len(result.Queue.Messages) != len(q.Messages) {
+			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		if request != "" {
 			raw, err := json.Marshal(result)

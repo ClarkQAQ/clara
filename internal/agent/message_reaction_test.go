@@ -7,6 +7,7 @@ import (
 	"clara-cloud/ent/claramessagereaction"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
+	"clara-cloud/internal/db/entstore"
 	"clara-code/pkg/model"
 )
 
@@ -21,18 +22,19 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 	j := nextJob(t, s, c.ID)
 	reaction := s.Clara.reactionTool(j)
 	reference := input.MessageID
-	call := func(id, value string, wantError bool) {
+	call := func(id, value string, wantError, wantChanged bool) {
 		t.Helper()
+		ctx, changed := entstore.TrackCommittedChanges(ctx)
 		params, err := json.Marshal(map[string]string{"message_id": reference, "emoji": value})
 		if err != nil {
 			t.Fatal(err)
 		}
 		got, err := reaction.Run(ctx, model.ToolCall{ID: id, Input: string(params)})
-		if err != nil || got.IsError != wantError {
-			t.Fatalf("reaction %q: %+v, %v", value, got, err)
+		if err != nil || got.IsError != wantError || changed.Load() != wantChanged {
+			t.Fatalf("reaction %q: %+v, %v, changed = %v, want %v", value, got, err, changed.Load(), wantChanged)
 		}
 	}
-	call("set", "👍", true)
+	call("set", "👍", true, false)
 	if _, err := s.begin(ctx, j); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +43,7 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 		_, err := s.Clara.SetUserMessageReaction(ctx, "one", c.ID, input.MessageID, "😂")
 		userReaction <- err
 	}()
-	call("set", "👍", false)
+	call("set", "👍", false, true)
 	if err := <-userReaction; err != nil {
 		t.Fatal(err)
 	}
@@ -50,17 +52,17 @@ func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {
 		t.Fatal(err)
 	}
 	reference = messageReference(row)
-	call("set", "👍", false)
-	call("set", "👎", true)
-	call("same", "👍", false)
+	call("set", "👍", false, false)
+	call("set", "👎", true, false)
+	call("same", "👍", false, false)
 	reactionState := s.DB.ClaraMessageReaction.Query().Where(claramessagereaction.HasMessageWith(message.KeyEQ(input.MessageID)))
 	state, err := reactionState.Clone().Only(ctx)
 	if err != nil || state.UserEmoji != "😂" || state.ClaraEmoji != "👍" {
 		t.Fatalf("both reactions: %+v %v", state, err)
 	}
 	countTest(t, 2, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ("message.reaction")))
-	call("clear", "", false)
-	call("set", "👍", false)
+	call("clear", "", false, true)
+	call("set", "👍", false, false)
 	state, err = reactionState.Clone().Only(ctx)
 	if err != nil || state.UserEmoji != "😂" || state.ClaraEmoji != "" {
 		t.Fatalf("cleared Clara reaction: %+v %v", state, err)

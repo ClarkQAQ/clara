@@ -1194,10 +1194,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return tool.PlanOnly(toolCtx, info, call)
 			}
 			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
-				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction && j.tick == nil) {
+				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
 			}
-			if j.tick != nil && !tickToolHasPersistentEffect(call) {
+			if j.tick != nil && !tickToolMayNeedRecovery(call) {
 				return nil
 			}
 			state.Effects[call.ID] = true
@@ -1218,11 +1218,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			saved := model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata}
 			state.saveToolResult(saved)
-			if j.tick != nil && state.Effects[result.ToolCallID] {
-				if _, failed := result.Result.(model.ToolResultOutputContentError); !failed {
-					j.tick.Acted = true
-				}
-			}
 			switch result.ToolName {
 			case "message_send":
 				state.recordAcceptedReply(saved)

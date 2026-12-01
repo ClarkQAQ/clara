@@ -217,7 +217,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 				if err := s.updateNodeIndex(ctx, tx, item); err != nil {
 					return err
 				}
-				if err := s.recordChange(ctx, tx, account, "create", item, ""); err != nil {
+				if err := s.recordChange(ctx, tx, account, "create", item, "", true); err != nil {
 					return err
 				}
 			}
@@ -226,7 +226,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 	return nil
 }
 
-func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry) error {
+func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry, changed bool) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetSearchText(entry.text).
 		SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Save(ctx)
@@ -236,7 +236,7 @@ func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileE
 	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
 		return err
 	}
-	return s.recordChange(ctx, tx, item.AccountID, "write", item, "")
+	return s.recordChange(ctx, tx, item.AccountID, "write", item, "", changed)
 }
 
 func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntry) error {
@@ -247,7 +247,7 @@ func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntr
 	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
 		return err
 	}
-	return s.recordChange(ctx, tx, item.AccountID, "move", item, entry.oldPath)
+	return s.recordChange(ctx, tx, item.AccountID, "move", item, entry.oldPath, true)
 }
 
 func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name string) error {
@@ -259,7 +259,7 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 		return err
 	}
 	if root != nil {
-		if err := s.recordChange(ctx, tx, account, "remove", root, ""); err != nil {
+		if err := s.recordChange(ctx, tx, account, "remove", root, "", true); err != nil {
 			return err
 		}
 	}

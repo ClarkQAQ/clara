@@ -18,6 +18,7 @@ import (
 	"clara-code/pkg/model"
 	"clara-code/pkg/tool"
 	corefs "clara-code/pkg/tool/fs"
+	"clara-code/pkg/tool/fs/memory"
 )
 
 func workspaceStore(t *testing.T) (*blob.Store, string) {
@@ -111,6 +112,68 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 	}
 	if _, err := store.Read(ctx, "two", "/output/response.txt"); err != fs.ErrNotExist {
 		t.Fatalf("cross-account read: %v", err)
+	}
+}
+
+func TestCommandRecordsCommittedWorkspaceChanges(t *testing.T) {
+	ctx := t.Context()
+	store, _ := workspaceStore(t)
+	if err := store.Write(ctx, "one", "/before.txt", []byte("original"), 0644, false, false); err != nil {
+		t.Fatal(err)
+	}
+	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
+	for _, test := range []struct {
+		name, script, exit string
+		changed            bool
+	}{
+		{name: "read", script: "cat before.txt", exit: "0"},
+		{name: "temporary mount", script: "echo temp >/tmp/heartbeat-test", exit: "0"},
+		{name: "failed command", script: "cat missing.txt", exit: "1"},
+		{name: "identical overwrite", script: "printf original >before.txt", exit: "0"},
+		{name: "same mode", script: "chmod 644 before.txt", exit: "0"},
+		{name: "changed mode", script: "chmod 600 before.txt", exit: "0", changed: true},
+		{name: "real overwrite", script: "printf updated >before.txt", exit: "0", changed: true},
+		{name: "write before nonzero exit", script: "echo partial >after.txt; exit 1", exit: "1", changed: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tracked, changed := entstore.TrackCommittedChanges(ctx)
+			input, err := json.Marshal(Command{Script: test.script})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := shell.Run(tracked, model.ToolCall{Input: string(input)})
+			if err != nil || !strings.HasPrefix(result.Content, "Exit "+test.exit+"\n") {
+				t.Fatalf("command = %+v, %v", result, err)
+			}
+			if changed.Load() != test.changed {
+				t.Fatalf("committed change = %t, want %t", changed.Load(), test.changed)
+			}
+		})
+	}
+}
+
+func TestRemoteFileWriteRecordsContentOrModeChanges(t *testing.T) {
+	remote := memory.New()
+	ctx := t.Context()
+	const name corefs.Path = "/reference.txt"
+	for _, test := range []struct {
+		name, body                  string
+		mode                        fs.FileMode
+		overwrite, wantErr, changed bool
+	}{
+		{name: "create with overwrite enabled", body: "alpha", mode: 0644, overwrite: true, changed: true},
+		{name: "same data", body: "alpha", mode: 0644, overwrite: true},
+		{name: "failed create", body: "omega", mode: 0644, wantErr: true},
+		{name: "different bytes of same size", body: "omega", mode: 0644, overwrite: true, changed: true},
+		{name: "different mode", body: "omega", mode: 0600, overwrite: true, changed: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tracked, changed := entstore.TrackCommittedChanges(ctx)
+			_, err := writeRemoteFile(tracked, remote, name, []byte(test.body), corefs.WriteOptions{Mode: test.mode, Overwrite: test.overwrite})
+			if (err != nil) != test.wantErr || changed.Load() != test.changed {
+				t.Fatalf("write error = %v, committed change = %t, want error = %t, change = %t", err, changed.Load(), test.wantErr, test.changed)
+			}
+		})
 	}
 }
 

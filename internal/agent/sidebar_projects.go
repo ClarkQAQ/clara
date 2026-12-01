@@ -18,6 +18,7 @@ import (
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/apperror"
 	"clara-cloud/internal/blob"
+	"clara-cloud/internal/db/entstore"
 	"clara-cloud/internal/id"
 	"entgo.io/ent/dialect"
 )
@@ -175,16 +176,26 @@ func (s *Service) PutProject(ctx context.Context, account, projectID string, ver
 				return err
 			}
 		}
-		previousFolder := project.WorkspaceFolderID
+		previous := *project
 		if err := s.applyProjectPatch(ctx, tx, project, patch, creating); err != nil {
 			return err
 		}
 		if creating {
+			entstore.MarkChangeAfterCommit(ctx, tx)
 			return insertProject(ctx, tx, project)
 		}
-		if project.WorkspaceFolderID != previousFolder {
+		if project.WorkspaceFolderID != previous.WorkspaceFolderID {
 			if err := s.rebaseProjectConversations(ctx, tx, account, projectID, project); err != nil {
 				return err
+			}
+		}
+		if entstore.TrackingCommittedChanges(ctx) {
+			before, beforeErr := ProjectKnowledgeReferences(&previous)
+			after, afterErr := ProjectKnowledgeReferences(project)
+			if previous.Title != project.Title || previous.Icon != project.Icon || previous.Color != project.Color ||
+				previous.Pinned != project.Pinned || previous.Collapsed != project.Collapsed ||
+				previous.WorkspaceFolderID != project.WorkspaceFolderID || beforeErr != nil || afterErr != nil || !slices.Equal(before, after) {
+				entstore.MarkChangeAfterCommit(ctx, tx)
 			}
 		}
 		return tx.SidebarGroup.UpdateOneID(projectID).SetTitle(project.Title).SetCollapsed(project.Collapsed).
@@ -291,6 +302,7 @@ func (s *Service) DeleteProject(ctx context.Context, account, projectID string, 
 		if err := blob.DeleteProjectInstructions(ctx, tx, account, projectID); err != nil {
 			return err
 		}
+		entstore.MarkChangeAfterCommit(ctx, tx)
 		return tx.SidebarGroup.DeleteOneID(projectID).Exec(ctx)
 	})
 }
@@ -342,6 +354,7 @@ func (s *Service) MoveProjectConversation(ctx context.Context, account, conversa
 			if err := s.RebaseProjectContext(ctx, tx, chat.ID, project); err != nil {
 				return err
 			}
+			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		if len(ids) != 0 && !slices.Contains(ids, chat.ID) {
 			return ErrProjectSettingsInvalid

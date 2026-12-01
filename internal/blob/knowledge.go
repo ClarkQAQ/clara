@@ -60,7 +60,7 @@ func (w *KnowledgeWriter) Replace(name string, content []byte) error {
 	}
 	old := *entry.digest
 	entry.digest, entry.text, entry.Modified = &key, searchableBytes(content), time.UnixMilli(now)
-	if err := w.store.overwriteFile(w.ctx, w.tx, entry); err != nil {
+	if err := w.store.overwriteFile(w.ctx, w.tx, entry, true); err != nil {
 		return err
 	}
 	return w.store.releaseBlobs(w.ctx, w.tx, []string{old}, now)

@@ -331,18 +331,26 @@ func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result 
 			reason, organizationState = tickFailureReason(runErr), "failed"
 			updateRun.SetOrganizationReason(reason)
 		default:
-			memoryChanged := result.Memory != nil && *result.Memory != agent.TickMemory
+			var memory string
+			if result.Memory != nil {
+				memory = normalizeHeartbeatMemory(*result.Memory)
+			}
+			memoryChanged := result.Memory != nil && memory != normalizeHeartbeatMemory(agent.TickMemory)
+			summary := result.Summary
 			if memoryChanged {
-				updateAgent.SetTickMemory(*result.Memory).AddTickContextVersion(1)
+				updateAgent.SetTickMemory(memory).AddTickContextVersion(1)
 				updateRun.SetContextVersion(agent.TickContextVersion + 1)
+				if summary == "" {
+					summary = result.MemoryReason
+				}
 			}
 			if memoryChanged || result.Acted {
 				state, reason = agenttickrun.StateCommitted, "organization_completed"
 			}
-			if state == agenttickrun.StateCommitted || result.Summary != "" || checked > 0 {
+			if state == agenttickrun.StateCommitted || summary != "" || checked > 0 {
 				organizationState = "completed"
 			}
-			updateRun.SetOrganizationSummary(result.Summary)
+			updateRun.SetOrganizationSummary(summary)
 			next = result.NextAfter
 		}
 		updateAgent.SetTickNextAt(agentTickNextAt(at, claim.input.Interval, next, pending))

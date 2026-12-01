@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"clara-cloud/ent"
+	"clara-cloud/internal/db/entstore"
 )
 
 func encodeMeta(meta map[string]any) (json.RawMessage, error) {
@@ -56,8 +58,9 @@ func (s *ScopedStore) patchMeta(ctx context.Context, tx *ent.Tx, account, name s
 	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
 		return Entry{}, err
 	}
+	previous, _ := encodeMeta(current.Meta)
 	current.Meta, current.MetaRevision = meta, item.MetaRevision
-	return current.Entry, s.recordChange(ctx, tx, account, "meta", item, "")
+	return current.Entry, s.recordChange(ctx, tx, account, "meta", item, "", !bytes.Equal(previous, encoded))
 }
 
 func mergeMeta(current, patch map[string]any) map[string]any {
@@ -77,7 +80,7 @@ func mergeMeta(current, patch map[string]any) map[string]any {
 	return updated
 }
 
-func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, operation string, entry *ent.File, oldPath string) error {
+func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, operation string, entry *ent.File, oldPath string, changed bool) error {
 	if s.kind == sharedSkillSnapshot {
 		return nil
 	}
@@ -92,6 +95,9 @@ func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, ope
 	}
 	if err := insert.Exec(ctx); err != nil {
 		return err
+	}
+	if changed {
+		entstore.MarkChangeAfterCommit(ctx, tx)
 	}
 	s.db.NotifyStorageAfterCommit(tx, account)
 	return nil

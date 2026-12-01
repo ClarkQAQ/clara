@@ -85,26 +85,28 @@ func TestAgentTickConditionalCommit(t *testing.T) {
 		t.Fatalf("next Tick references %d instead of the previous completion at %d", second.input.BaselineAt, finish)
 	}
 	finish = status.NextAt + 250
-	memory := "Prefer concise troubleshooting steps."
-	retained := tickResidentResult{tickOrganizationReport: tickOrganizationReport{
-		Memory: &memory, Summary: "Recorded a reply preference.", NextAfter: 2 * status.Interval,
-	}}
+	memory := "Prefer concise troubleshooting steps.\nInclude a reproduction when relevant."
+	retained := tickResidentResult{
+		Memory: &memory, MemoryReason: "Recorded a reply preference.",
+		tickOrganizationReport: tickOrganizationReport{NextAfter: 2 * status.Interval},
+	}
 	for range 2 {
 		if err := s.finishAgentTick(ctx, second, retained, nil, finish); err != nil {
 			t.Fatal(err)
 		}
 	}
 	status = requireTickStatus(t, s, finish+status.Interval.Milliseconds(), 1, "committed", "organization_completed")
-	if status.Memory != memory || status.Runs[0].OrganizationSummary != retained.Summary || len(status.Runs) != 2 {
+	if status.Memory != memory || status.Runs[0].OrganizationSummary != retained.MemoryReason || len(status.Runs) != 2 {
 		t.Fatalf("Tick did not commit once: %+v", status)
 	}
 
 	third := requireTickClaim(t, s, "tick-3", status.NextAt)
 	finish = status.NextAt + 500
 	stagedMemory := "Uncommitted update."
-	staged := tickResidentResult{tickOrganizationReport: tickOrganizationReport{
-		Memory: &stagedMemory, Summary: "Uncommitted summary.", NextAfter: time.Minute,
-	}}
+	staged := tickResidentResult{
+		Memory: &stagedMemory, MemoryReason: "Uncommitted memory reason.",
+		tickOrganizationReport: tickOrganizationReport{Summary: "Uncommitted summary.", NextAfter: time.Minute},
+	}
 	if err := s.finishAgentTick(ctx, third, staged, context.DeadlineExceeded, finish); err != nil {
 		t.Fatal(err)
 	}
@@ -115,12 +117,23 @@ func TestAgentTickConditionalCommit(t *testing.T) {
 
 	fourth := requireTickClaim(t, s, "tick-4", status.NextAt)
 	finish = status.NextAt + 500
+	reformatted := "  " + strings.ReplaceAll(memory, "\n", "\r\n") + "\n"
+	if err := s.finishAgentTick(ctx, fourth, tickResidentResult{Memory: &reformatted, MemoryReason: "Reformatted."}, nil, finish); err != nil {
+		t.Fatal(err)
+	}
+	status = requireTickStatus(t, s, finish+status.Interval.Milliseconds(), 1, "discarded", "no_update")
+	if status.Memory != memory || status.Runs[0].OrganizationSummary != "" {
+		t.Fatalf("whitespace created a memory revision: %+v", status)
+	}
+
+	fifth := requireTickClaim(t, s, "tick-5", status.NextAt)
+	finish = status.NextAt + 500
 	cleared := ""
-	if err := s.finishAgentTick(ctx, fourth, tickResidentResult{tickOrganizationReport: tickOrganizationReport{Memory: &cleared}}, nil, finish); err != nil {
+	if err := s.finishAgentTick(ctx, fifth, tickResidentResult{Memory: &cleared, MemoryReason: "Withdrawn preference."}, nil, finish); err != nil {
 		t.Fatal(err)
 	}
 	status = requireTickStatus(t, s, finish+status.Interval.Milliseconds(), 2, "committed", "organization_completed")
-	if status.Memory != "" || status.Runs[0].OrganizationState != "completed" {
+	if status.Memory != "" || status.Runs[0].OrganizationState != "completed" || status.Runs[0].OrganizationSummary != "Withdrawn preference." {
 		t.Fatalf("Tick did not clear memory: %+v", status)
 	}
 
@@ -387,7 +400,7 @@ func TestAgentTickOrganizationWithoutWeb(t *testing.T) {
 	}
 	call := spy.calls[3]
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "Example preference")
-	if promptTool(call, reportTickToolName) || strings.Contains(promptLayerText(call, model.MessageRoleUser), "This is your heartbeat") {
+	if promptTool(call, reportTickToolName) || promptTool(call, updateHeartbeatMemoryToolName) || strings.Contains(promptLayerText(call, model.MessageRoleUser), "This is your heartbeat") {
 		t.Fatal("Tick-specific tool or request survived into the foreground chat")
 	}
 }
