@@ -47,7 +47,7 @@ func (s *Server) GetClara(ctx context.Context, req *connect.Request[v1.GetClaraR
 		if resident.Paused {
 			result.State = "paused"
 		}
-		active, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), run.KindEQ(run.KindClara),
+		active, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), run.KindEQ(run.KindClara), run.BackgroundTickEQ(false),
 			run.Or(run.StateIn(run.StateRunning, run.StateQueued, run.StateStopping), run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))).
 			Select(run.FieldState).All(ctx)
 		if err != nil {

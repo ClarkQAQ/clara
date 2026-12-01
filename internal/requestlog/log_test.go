@@ -195,6 +195,29 @@ func TestBodyRetentionLimitAndClear(t *testing.T) {
 	finish(disabled, nil)
 	verify(disabled, "input", "disabled", "")
 	verify(disabled, "output", "disabled", "")
+	omitted, limit, err := logs.StartObserved(ctx, Entry{}, Body{State: StateOmitted, Format: JSONFormat, Data: []byte("omitted")}, false)
+	if err != nil || limit != 0 {
+		t.Fatalf("start omitted: %v %v", limit, err)
+	}
+	finish(omitted, nil)
+	for _, direction := range []string{"input", "output"} {
+		body, err := logs.Body(ctx, omitted, direction)
+		if err != nil || body.State != StateOmitted || body.Format != "" || len(body.Data) != 0 {
+			t.Fatalf("omitted %s body: state %s, format %s, bytes %d, error %v", direction, body.State, body.Format, len(body.Data), err)
+		}
+	}
+	if err := root.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{StateIncomplete, StateInvalidJSON} {
+		invalid, limit, err := logs.StartObserved(ctx, Entry{}, Body{State: state, Data: []byte("12345")}, true)
+		if err != nil || limit != 4 {
+			t.Fatalf("start %s: %v %v", state, limit, err)
+		}
+		finish(invalid, &Body{State: StateNoFinal})
+		verify(invalid, "input", state, "")
+		verify(invalid, "output", StateNoFinal, "")
+	}
 	if err := root.Write(ctx, func(tx *ent.Tx) error {
 		_, err := logs.Clear(ctx, tx, 0, time.Now().Add(time.Hour).UnixMilli())
 		return err

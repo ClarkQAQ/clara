@@ -598,6 +598,12 @@ func nextQueuedSubmission(ctx context.Context, tx *ent.Tx, conversation string) 
 }
 
 func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, message, turn string) error {
+	if turn != "" && chat.Kind == conv.KindClara {
+		tick, err := isBackgroundTickRun(ctx, tx.Client(), turn)
+		if err != nil || tick {
+			return err
+		}
+	}
 	item, err := tx.Submission.Query().Where(queuedSubmissions(chat.ID)...).Where(sub.KeyEQ(message)).Only(ctx)
 	if err != nil {
 		return err

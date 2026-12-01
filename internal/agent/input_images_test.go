@@ -192,7 +192,7 @@ func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
 	}
 	for _, entry := range entries[:2] {
 		body, err := logs.Body(ctx, entry.ID, "input")
-		if err != nil || body.State != "unavailable" || len(body.Data) != 0 {
+		if err != nil || body.State != requestlog.StateOmitted || len(body.Data) != 0 {
 			t.Fatalf("image request body was retained: state = %q, size = %d, error = %v", body.State, len(body.Data), err)
 		}
 	}

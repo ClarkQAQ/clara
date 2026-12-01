@@ -210,9 +210,11 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool
 				return tool.Result{}, ErrInvalid
 			}
 			value := target.String()
-			err = s.DB.Conversation.Update().Where(conv.IDEQ(j.conversation), conv.AccountIDEQ(j.account)).SetCwd(value).Exec(ctx)
-			if err != nil {
-				return tool.Result{}, err
+			if j.tick == nil {
+				err = s.DB.Conversation.Update().Where(conv.IDEQ(j.conversation), conv.AccountIDEQ(j.account)).SetCwd(value).Exec(ctx)
+				if err != nil {
+					return tool.Result{}, err
+				}
 			}
 			set(value)
 			return tool.TextResult(value), nil

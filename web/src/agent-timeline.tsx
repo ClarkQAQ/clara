@@ -490,17 +490,21 @@ const feedbackOptions = [
   {value: MessageFeedback.NEGATIVE, label: '回复不佳', icon: ThumbDownIcon, selectedIcon: ThumbDownFilledIcon},
 ]
 
+function FeedbackOptions({value, busy, select, close}: FeedbackActionProps & {close: () => void}) {
+  return feedbackOptions.map(({value: option, label, icon: Icon}) => {
+    const selected = value === option
+    return <button key={option} type="button" className="nav-row feedback-option" aria-pressed={selected} disabled={busy} onClick={() => {
+      close()
+      select(selected ? MessageFeedback.UNSPECIFIED : option)
+    }}><Icon />{label}{selected && <CheckIcon className="feedback-menu-check" />}</button>
+  })
+}
+
 export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   const SelectedIcon = feedbackOptions.find(option => option.value === value)?.selectedIcon
   const icon = SelectedIcon ? <SelectedIcon /> : <span className="feedback-action-icons" aria-hidden="true"><ThumbUpIcon /><ThumbDownIcon /></span>
   return <MessageActionMenu label="评价回复" menuLabel="回复评价" className="feedback-menu" icon={icon} pressed={!!SelectedIcon} busy={busy} focusFirst>
-    {close => feedbackOptions.map(({value: option, label, icon: Icon}) => {
-      const selected = value === option
-      return <button key={option} type="button" className="nav-row" aria-pressed={selected} onClick={() => {
-        close(true)
-        select(selected ? MessageFeedback.UNSPECIFIED : option)
-      }}><Icon />{label}{selected && <CheckIcon className="feedback-menu-check" />}</button>
-    })}
+    {close => <FeedbackOptions value={value} busy={busy} select={select} close={() => close(true)} />}
   </MessageActionMenu>
 }
 
@@ -530,6 +534,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
         close()
         reaction.onOpenChange(true)
       }}><FaceSlightlySmilingPlus aria-hidden="true" />添加表情</button>}
+      {side && feedback && <FeedbackOptions {...feedback} close={() => close(true)} />}
       {!attachment && branch && <button type="button" className="nav-row" onClick={() => {close(); branch()}}><BranchIcon />分支到新聊天</button>}
     </>}
   </MessageActionMenu>

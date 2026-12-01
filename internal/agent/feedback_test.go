@@ -17,6 +17,7 @@ import (
 	"clara-cloud/ent/run"
 	"clara-cloud/ent/submission"
 	"clara-cloud/internal/config"
+	"clara-code/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -343,6 +344,95 @@ func checkConcurrentMessageFeedbackKeepsLatestRevision(t *testing.T, s *Service)
 
 func TestMessageFeedbackAuthorizationAndRollback(t *testing.T) {
 	forEachFeedbackService(t, checkMessageFeedbackAuthorizationAndRollback)
+}
+
+func TestPersonalAgentFeedbackInMessageSearch(t *testing.T) {
+	forEachFeedbackService(t, func(t *testing.T, s *Service) {
+		ctx := t.Context()
+		personal, err := s.Clara.Ensure(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		submitTest(t, s, personal.ID, "Please keep replies short", "steer")
+		job := nextJob(t, s, personal.ID)
+		state, err := s.begin(ctx, job)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.receive(ctx, job, state); err != nil {
+			t.Fatal(err)
+		}
+		reply, err := s.Clara.SendOutput(ctx, "one", personal.ID, job.turn, "reply", SendOutput{Channel: "web", Text: "Understood."})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ordinary := ordinaryTest(t, s)
+		other, err := s.Create(ctx, "two", "Other account", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, chat := range []*ent.Conversation{ordinary, other} {
+			if err := s.DB.Message.Create().SetKey(chat.ID).SetConversationID(chat.ID).SetTurnID("").
+				SetRole("assistant").SetBody("Ordinary reply").SetCreatedAt(now()).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		rate := func(account, conversation, key string, rating int64) int64 {
+			t.Helper()
+			revision, err := s.SetMessageFeedback(ctx, account, conversation, key, rating)
+			if err != nil || revision <= 0 {
+				t.Fatalf("rating %s = %d, %v", key, revision, err)
+			}
+			return revision
+		}
+		rate("two", other.ID, other.ID, feedbackPositive)
+		first := rate("one", personal.ID, reply.ID, feedbackPositive)
+		second := rate("one", ordinary.ID, ordinary.ID, feedbackNegative)
+		third := rate("one", personal.ID, reply.ID, feedbackNone)
+		if again := rate("one", personal.ID, reply.ID, feedbackNone); again != third || !(first < second && second < third) {
+			t.Fatalf("feedback revisions = %d, %d, %d, %d", first, second, third, again)
+		}
+		countTest(t, 0, s.DB.MessageFeedback.Query().Where(messagefeedback.MessageIDEQ(reply.ID)))
+		change, err := s.DB.Event.Get(ctx, third)
+		if err != nil || change.Kind != "feedback" || change.ConversationID != personal.ID {
+			t.Fatalf("feedback event = %+v, %v", change, err)
+		}
+		if _, err := s.SetMessageFeedback(ctx, "two", personal.ID, reply.ID, feedbackPositive); !ent.IsNotFound(err) {
+			t.Fatalf("cross-account feedback = %v", err)
+		}
+
+		search := func(params string) SearchPage {
+			t.Helper()
+			out, err := s.searchTool("one", personal.ID).Run(ctx, model.ToolCall{Input: params})
+			if err != nil || out.IsError {
+				t.Fatalf("search %s = %s, %v", params, out.Content, err)
+			}
+			var page SearchPage
+			if err := json.Unmarshal([]byte(out.Content), &page); err != nil {
+				t.Fatal(err)
+			}
+			return page
+		}
+		latest := search(`{"scope":"all","feedback":"changed","limit":1}`)
+		if !latest.HasMore || len(latest.Messages) != 1 || latest.Messages[0].Owner != personal.ID ||
+			latest.Messages[0].Feedback != "cleared" || latest.Messages[0].FeedbackRevision != third ||
+			latest.Messages[0].FeedbackUpdatedAt != change.CreatedAt {
+			t.Fatalf("latest search feedback = %+v", latest)
+		}
+		older := search(fmt.Sprintf(`{"scope":"all","feedback_before_revision":%d}`, third))
+		if older.HasMore || len(older.Messages) != 1 || older.Messages[0].Owner != ordinary.ID || older.Messages[0].Feedback != "negative" {
+			t.Fatalf("older search feedback = %+v", older)
+		}
+		changes := search(fmt.Sprintf(`{"scope":"all","feedback_after_revision":%d}`, first))
+		if changes.HasMore || len(changes.Messages) != 2 || changes.Messages[0].FeedbackRevision != second || changes.Messages[1].FeedbackRevision != third {
+			t.Fatalf("incremental search feedback = %+v", changes)
+		}
+		nearby := search(fmt.Sprintf(`{"scope":"all","owner_id":%q,"around_seq":%d}`, personal.ID, latest.Messages[0].Sequence))
+		if len(nearby.Messages) != 2 || nearby.Messages[0].Text != "Please keep replies short" || nearby.Messages[1].Feedback != "cleared" {
+			t.Fatalf("surrounding messages = %+v", nearby)
+		}
+	})
 }
 
 func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *Service) {

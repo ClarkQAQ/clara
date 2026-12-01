@@ -145,7 +145,7 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			}
 			for _, direction := range []string{"input", "output"} {
 				body, err := logs.Body(ctx, sequence, direction)
-				if err != nil || body.State != "unavailable" || len(body.Data) != 0 {
+				if err != nil || body.State != requestlog.StateOmitted || len(body.Data) != 0 {
 					t.Fatalf("%s body was not omitted: state = %q, size = %d, error = %v", direction, body.State, len(body.Data), err)
 				}
 			}

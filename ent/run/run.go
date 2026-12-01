@@ -36,6 +36,8 @@ const (
 	FieldPlanMode = "plan_mode"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
+	// FieldBackgroundTick holds the string denoting the background_tick field in the database.
+	FieldBackgroundTick = "background_tick"
 	// FieldSequence holds the string denoting the sequence field in the database.
 	FieldSequence = "sequence"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
@@ -110,6 +112,7 @@ var Columns = []string{
 	FieldReasoningEffort,
 	FieldPlanMode,
 	FieldKind,
+	FieldBackgroundTick,
 	FieldSequence,
 }
 
@@ -134,6 +137,8 @@ var (
 	DefaultModelAlias string
 	// DefaultReasoningEffort holds the default value on creation for the "reasoning_effort" field.
 	DefaultReasoningEffort string
+	// DefaultBackgroundTick holds the default value on creation for the "background_tick" field.
+	DefaultBackgroundTick bool
 	// SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
 	SequenceValidator func(int64) error
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -247,6 +252,11 @@ func ByPlanMode(opts ...sql.OrderTermOption) OrderOption {
 // ByKind orders the results by the kind field.
 func ByKind(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByBackgroundTick orders the results by the background_tick field.
+func ByBackgroundTick(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBackgroundTick, opts...).ToFunc()
 }
 
 // BySequence orders the results by the sequence field.

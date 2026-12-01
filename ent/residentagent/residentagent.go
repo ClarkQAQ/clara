@@ -18,14 +18,32 @@ const (
 	FieldAccountID = "account_id"
 	// FieldPaused holds the string denoting the paused field in the database.
 	FieldPaused = "paused"
+	// FieldTickNextAt holds the string denoting the tick_next_at field in the database.
+	FieldTickNextAt = "tick_next_at"
+	// FieldTickScheduleBase holds the string denoting the tick_schedule_base field in the database.
+	FieldTickScheduleBase = "tick_schedule_base"
+	// FieldTickContextVersion holds the string denoting the tick_context_version field in the database.
+	FieldTickContextVersion = "tick_context_version"
+	// FieldTickFindings holds the string denoting the tick_findings field in the database.
+	FieldTickFindings = "tick_findings"
+	// FieldTickMemory holds the string denoting the tick_memory field in the database.
+	FieldTickMemory = "tick_memory"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
 	EdgeConversation = "conversation"
 	// EdgeResidentEvents holds the string denoting the resident_events edge name in mutations.
 	EdgeResidentEvents = "resident_events"
+	// EdgeTickRuns holds the string denoting the tick_runs edge name in mutations.
+	EdgeTickRuns = "tick_runs"
+	// EdgeTickSubscriptions holds the string denoting the tick_subscriptions edge name in mutations.
+	EdgeTickSubscriptions = "tick_subscriptions"
+	// EdgeTickObservations holds the string denoting the tick_observations edge name in mutations.
+	EdgeTickObservations = "tick_observations"
 	// ResidentEventFieldID holds the string denoting the ID field of the ResidentEvent.
 	ResidentEventFieldID = "sequence"
+	// AgentTickRunFieldID holds the string denoting the ID field of the AgentTickRun.
+	AgentTickRunFieldID = "sequence"
 	// Table holds the table name of the residentagent in the database.
 	Table = "resident_agents"
 	// AccountTable is the table that holds the account relation/edge.
@@ -49,6 +67,27 @@ const (
 	ResidentEventsInverseTable = "resident_events"
 	// ResidentEventsColumn is the table column denoting the resident_events relation/edge.
 	ResidentEventsColumn = "agent_id"
+	// TickRunsTable is the table that holds the tick_runs relation/edge.
+	TickRunsTable = "agent_tick_runs"
+	// TickRunsInverseTable is the table name for the AgentTickRun entity.
+	// It exists in this package in order to avoid circular dependency with the "agenttickrun" package.
+	TickRunsInverseTable = "agent_tick_runs"
+	// TickRunsColumn is the table column denoting the tick_runs relation/edge.
+	TickRunsColumn = "agent_id"
+	// TickSubscriptionsTable is the table that holds the tick_subscriptions relation/edge.
+	TickSubscriptionsTable = "agent_tick_subscriptions"
+	// TickSubscriptionsInverseTable is the table name for the AgentTickSubscription entity.
+	// It exists in this package in order to avoid circular dependency with the "agentticksubscription" package.
+	TickSubscriptionsInverseTable = "agent_tick_subscriptions"
+	// TickSubscriptionsColumn is the table column denoting the tick_subscriptions relation/edge.
+	TickSubscriptionsColumn = "agent_id"
+	// TickObservationsTable is the table that holds the tick_observations relation/edge.
+	TickObservationsTable = "agent_tick_observations"
+	// TickObservationsInverseTable is the table name for the AgentTickObservation entity.
+	// It exists in this package in order to avoid circular dependency with the "agenttickobservation" package.
+	TickObservationsInverseTable = "agent_tick_observations"
+	// TickObservationsColumn is the table column denoting the tick_observations relation/edge.
+	TickObservationsColumn = "agent_id"
 )
 
 // Columns holds all SQL columns for residentagent fields.
@@ -57,6 +96,11 @@ var Columns = []string{
 	FieldConversationID,
 	FieldAccountID,
 	FieldPaused,
+	FieldTickNextAt,
+	FieldTickScheduleBase,
+	FieldTickContextVersion,
+	FieldTickFindings,
+	FieldTickMemory,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -72,6 +116,14 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultPaused holds the default value on creation for the "paused" field.
 	DefaultPaused bool
+	// DefaultTickNextAt holds the default value on creation for the "tick_next_at" field.
+	DefaultTickNextAt int64
+	// DefaultTickScheduleBase holds the default value on creation for the "tick_schedule_base" field.
+	DefaultTickScheduleBase int64
+	// DefaultTickContextVersion holds the default value on creation for the "tick_context_version" field.
+	DefaultTickContextVersion int64
+	// DefaultTickMemory holds the default value on creation for the "tick_memory" field.
+	DefaultTickMemory string
 )
 
 // OrderOption defines the ordering options for the ResidentAgent queries.
@@ -95,6 +147,26 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 // ByPaused orders the results by the paused field.
 func ByPaused(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPaused, opts...).ToFunc()
+}
+
+// ByTickNextAt orders the results by the tick_next_at field.
+func ByTickNextAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickNextAt, opts...).ToFunc()
+}
+
+// ByTickScheduleBase orders the results by the tick_schedule_base field.
+func ByTickScheduleBase(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickScheduleBase, opts...).ToFunc()
+}
+
+// ByTickContextVersion orders the results by the tick_context_version field.
+func ByTickContextVersion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickContextVersion, opts...).ToFunc()
+}
+
+// ByTickMemory orders the results by the tick_memory field.
+func ByTickMemory(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickMemory, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.
@@ -124,6 +196,48 @@ func ByResidentEvents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newResidentEventsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByTickRunsCount orders the results by tick_runs count.
+func ByTickRunsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTickRunsStep(), opts...)
+	}
+}
+
+// ByTickRuns orders the results by tick_runs terms.
+func ByTickRuns(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTickRunsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTickSubscriptionsCount orders the results by tick_subscriptions count.
+func ByTickSubscriptionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTickSubscriptionsStep(), opts...)
+	}
+}
+
+// ByTickSubscriptions orders the results by tick_subscriptions terms.
+func ByTickSubscriptions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTickSubscriptionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTickObservationsCount orders the results by tick_observations count.
+func ByTickObservationsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTickObservationsStep(), opts...)
+	}
+}
+
+// ByTickObservations orders the results by tick_observations terms.
+func ByTickObservations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTickObservationsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newAccountStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -143,5 +257,26 @@ func newResidentEventsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ResidentEventsInverseTable, ResidentEventFieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ResidentEventsTable, ResidentEventsColumn),
+	)
+}
+func newTickRunsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TickRunsInverseTable, AgentTickRunFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TickRunsTable, TickRunsColumn),
+	)
+}
+func newTickSubscriptionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TickSubscriptionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TickSubscriptionsTable, TickSubscriptionsColumn),
+	)
+}
+func newTickObservationsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TickObservationsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TickObservationsTable, TickObservationsColumn),
 	)
 }

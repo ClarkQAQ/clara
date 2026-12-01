@@ -147,6 +147,115 @@ var (
 			},
 		},
 	}
+	// AgentTickObservationsColumns holds the columns for the "agent_tick_observations" table.
+	AgentTickObservationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "clue_key", Type: field.TypeString},
+		{Name: "sources", Type: field.TypeJSON},
+		{Name: "agent_id", Type: field.TypeInt64},
+	}
+	// AgentTickObservationsTable holds the schema information for the "agent_tick_observations" table.
+	AgentTickObservationsTable = &schema.Table{
+		Name:       "agent_tick_observations",
+		Columns:    AgentTickObservationsColumns,
+		PrimaryKey: []*schema.Column{AgentTickObservationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_tick_observations_resident_agents_tick_observations",
+				Columns:    []*schema.Column{AgentTickObservationsColumns[3]},
+				RefColumns: []*schema.Column{ResidentAgentsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agenttickobservation_agent_id_clue_key",
+				Unique:  true,
+				Columns: []*schema.Column{AgentTickObservationsColumns[3], AgentTickObservationsColumns[1]},
+			},
+		},
+	}
+	// AgentTickRunsColumns holds the columns for the "agent_tick_runs" table.
+	AgentTickRunsColumns = []*schema.Column{
+		{Name: "sequence", Type: field.TypeInt64, Increment: true},
+		{Name: "key", Type: field.TypeString, Unique: true},
+		{Name: "trigger", Type: field.TypeEnum, Enums: []string{"scheduled", "subscription"}},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"running", "discarded", "committed", "failed", "interrupted"}},
+		{Name: "reason", Type: field.TypeString, Default: ""},
+		{Name: "organization_state", Type: field.TypeString, Default: ""},
+		{Name: "organization_summary", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "organization_reason", Type: field.TypeString, Default: ""},
+		{Name: "web_reason", Type: field.TypeString, Default: ""},
+		{Name: "scheduled_at", Type: field.TypeInt64},
+		{Name: "started_at", Type: field.TypeInt64},
+		{Name: "finished_at", Type: field.TypeInt64, Default: 0},
+		{Name: "context_version", Type: field.TypeInt64, Default: 0},
+		{Name: "checked", Type: field.TypeInt, Default: 0},
+		{Name: "findings", Type: field.TypeJSON, Nullable: true},
+		{Name: "message_id", Type: field.TypeString, Default: ""},
+		{Name: "agent_id", Type: field.TypeInt64},
+	}
+	// AgentTickRunsTable holds the schema information for the "agent_tick_runs" table.
+	AgentTickRunsTable = &schema.Table{
+		Name:       "agent_tick_runs",
+		Columns:    AgentTickRunsColumns,
+		PrimaryKey: []*schema.Column{AgentTickRunsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_tick_runs_resident_agents_tick_runs",
+				Columns:    []*schema.Column{AgentTickRunsColumns[16]},
+				RefColumns: []*schema.Column{ResidentAgentsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agent_tick_history",
+				Unique:  false,
+				Columns: []*schema.Column{AgentTickRunsColumns[16], AgentTickRunsColumns[0]},
+			},
+			{
+				Name:    "agent_tick_active",
+				Unique:  true,
+				Columns: []*schema.Column{AgentTickRunsColumns[16]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state='running'",
+				},
+			},
+		},
+	}
+	// AgentTickSubscriptionsColumns holds the columns for the "agent_tick_subscriptions" table.
+	AgentTickSubscriptionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "target", Type: field.TypeString},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
+		{Name: "updated_at", Type: field.TypeInt64},
+		{Name: "last_attempt_at", Type: field.TypeInt64, Default: 0},
+		{Name: "last_checked_at", Type: field.TypeInt64, Default: 0},
+		{Name: "requested", Type: field.TypeBool, Default: true},
+		{Name: "agent_id", Type: field.TypeInt64},
+	}
+	// AgentTickSubscriptionsTable holds the schema information for the "agent_tick_subscriptions" table.
+	AgentTickSubscriptionsTable = &schema.Table{
+		Name:       "agent_tick_subscriptions",
+		Columns:    AgentTickSubscriptionsColumns,
+		PrimaryKey: []*schema.Column{AgentTickSubscriptionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_tick_subscriptions_resident_agents_tick_subscriptions",
+				Columns:    []*schema.Column{AgentTickSubscriptionsColumns[7]},
+				RefColumns: []*schema.Column{ResidentAgentsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agent_tick_subscription_order",
+				Unique:  false,
+				Columns: []*schema.Column{AgentTickSubscriptionsColumns[7], AgentTickSubscriptionsColumns[6], AgentTickSubscriptionsColumns[4], AgentTickSubscriptionsColumns[0]},
+			},
+		},
+	}
 	// AuditEntriesColumns holds the columns for the "audit_entries" table.
 	AuditEntriesColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
@@ -1896,6 +2005,11 @@ var (
 	ResidentAgentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "paused", Type: field.TypeBool, Default: false},
+		{Name: "tick_next_at", Type: field.TypeInt64, Default: 0},
+		{Name: "tick_schedule_base", Type: field.TypeInt64, Default: 0},
+		{Name: "tick_context_version", Type: field.TypeInt64, Default: 0},
+		{Name: "tick_findings", Type: field.TypeJSON, Nullable: true},
+		{Name: "tick_memory", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "account_id", Type: field.TypeString, Unique: true},
 		{Name: "conversation_id", Type: field.TypeString, Unique: true},
 	}
@@ -1907,15 +2021,22 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "resident_agents_accounts_resident_agents",
-				Columns:    []*schema.Column{ResidentAgentsColumns[2]},
+				Columns:    []*schema.Column{ResidentAgentsColumns[7]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "resident_agents_conversations_resident_agents",
-				Columns:    []*schema.Column{ResidentAgentsColumns[3]},
+				Columns:    []*schema.Column{ResidentAgentsColumns[8]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "resident_tick_schedule",
+				Unique:  false,
+				Columns: []*schema.Column{ResidentAgentsColumns[2], ResidentAgentsColumns[0]},
 			},
 		},
 	}
@@ -1995,6 +2116,7 @@ var (
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
 		{Name: "plan_mode", Type: field.TypeBool, Nullable: true},
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"ordinary", "clara"}},
+		{Name: "background_tick", Type: field.TypeBool, Default: false},
 		{Name: "sequence", Type: field.TypeInt64},
 		{Name: "conversation_id", Type: field.TypeString},
 	}
@@ -2006,7 +2128,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "runs_conversations_runs",
-				Columns:    []*schema.Column{RunsColumns[12]},
+				Columns:    []*schema.Column{RunsColumns[13]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2015,12 +2137,12 @@ var (
 			{
 				Name:    "run_conversation_id_sequence",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[12], RunsColumns[11]},
+				Columns: []*schema.Column{RunsColumns[13], RunsColumns[12]},
 			},
 			{
 				Name:    "active_run",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[12]},
+				Columns: []*schema.Column{RunsColumns[13]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state IN ('queued', 'running', 'stopping')",
 				},
@@ -2028,7 +2150,7 @@ var (
 			{
 				Name:    "context_finished_runs",
 				Unique:  false,
-				Columns: []*schema.Column{RunsColumns[12], RunsColumns[5]},
+				Columns: []*schema.Column{RunsColumns[13], RunsColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						RunsColumns[5].Name: true,
@@ -2884,6 +3006,9 @@ var (
 		AccountPreferencesTable,
 		AgentContextsTable,
 		AgentContextRunUsageTable,
+		AgentTickObservationsTable,
+		AgentTickRunsTable,
+		AgentTickSubscriptionsTable,
 		AuditEntriesTable,
 		AuditSettingsTable,
 		AutomationsTable,
@@ -2983,6 +3108,18 @@ func init() {
 	AgentContextRunUsageTable.ForeignKeys[1].RefTable = RunsTable
 	AgentContextRunUsageTable.Annotation = &entsql.Annotation{
 		Table: "agent_context_run_usage",
+	}
+	AgentTickObservationsTable.ForeignKeys[0].RefTable = ResidentAgentsTable
+	AgentTickObservationsTable.Annotation = &entsql.Annotation{
+		Table: "agent_tick_observations",
+	}
+	AgentTickRunsTable.ForeignKeys[0].RefTable = ResidentAgentsTable
+	AgentTickRunsTable.Annotation = &entsql.Annotation{
+		Table: "agent_tick_runs",
+	}
+	AgentTickSubscriptionsTable.ForeignKeys[0].RefTable = ResidentAgentsTable
+	AgentTickSubscriptionsTable.Annotation = &entsql.Annotation{
+		Table: "agent_tick_subscriptions",
 	}
 	AuditEntriesTable.Annotation = &entsql.Annotation{
 		Table: "audit_entries",

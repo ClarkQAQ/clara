@@ -21,6 +21,15 @@ type AgentContext func(*sql.Selector)
 // AgentContextRunUsage is the predicate function for agentcontextrunusage builders.
 type AgentContextRunUsage func(*sql.Selector)
 
+// AgentTickObservation is the predicate function for agenttickobservation builders.
+type AgentTickObservation func(*sql.Selector)
+
+// AgentTickRun is the predicate function for agenttickrun builders.
+type AgentTickRun func(*sql.Selector)
+
+// AgentTickSubscription is the predicate function for agentticksubscription builders.
+type AgentTickSubscription func(*sql.Selector)
+
 // AuditEntry is the predicate function for auditentry builders.
 type AuditEntry func(*sql.Selector)
 

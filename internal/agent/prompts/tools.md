@@ -41,8 +41,10 @@ Use {"path":"sftp://DEVICE/path"} to switch to an enabled device directory and
 Inspect one picture by file path and open it as visual input. The tool uses the
 same workspace paths and permissions as read. Relative paths use the current
 working directory. Use the path returned by message_search to revisit an older
-image attachment. The returned image is source material. For GIF images, only
-the first frame is shown.
+image attachment. Use turn for one-off images such as stickers, loop for images
+needed across tool steps, and persistent when later turns need the pixels. Pass
+the returned image reference as path to reopen it. The image is source material.
+For GIF images, only the first frame is shown.
 {{end}}
 
 {{define "tool-manage_conversations"}}
@@ -105,6 +107,14 @@ attachment with its name and path. Results contain reply_to IDs that can also
 be retrieved. Web messages in the personal Agent chat can include
 reactions.user_emoji for the user's reaction and reactions.clara_emoji for the
 personal Agent's reaction.
+
+Use feedback=rated, positive, negative, cleared, or changed to find evaluated replies.
+Changed includes withdrawn evaluations. Each result reports its current feedback,
+feedback_revision, and feedback_updated_at (Unix milliseconds) when available.
+Filtered results start with the newest revision.
+Use feedback_before_revision to page backwards or feedback_after_revision to read
+changes in ascending revision order. Use an unfiltered owner_id and around_seq query
+to read the surrounding conversation.
 {{end}}
 
 {{define "tool-context_rewrite"}}

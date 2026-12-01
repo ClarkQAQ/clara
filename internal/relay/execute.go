@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"clara-cloud/ent"
 	"clara-cloud/internal/billing"
@@ -151,22 +152,25 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if identity, lookupErr := s.DB.AccountProfile(ctx, account); lookupErr == nil {
 		accountName = identity.Label()
 	}
-	input := requestlog.Body{Data: raw, Format: r.Header.Get("Content-Type"), State: "saved"}
-	if input.Format == "" {
-		input.Format = "application/json"
-	}
-	if readErr != nil {
-		input.State = "incomplete"
+	socketOut, _ := w.(*socketWriter)
+	omitBodies := ctx.Value(omitRequestBodies{}) != nil
+	var input requestlog.Body
+	switch {
+	case omitBodies:
+		input.State = requestlog.StateOmitted
+	case socketOut != nil:
+		input = jsonLogBody(socketOut.input, MaxRequestBodyBytes)
+	case readErr != nil:
+		input.State = requestlog.StateIncomplete
 		var tooLarge *http.MaxBytesError
 		if errors.As(readErr, &tooLarge) {
-			input.State = "too_large"
+			input.State = requestlog.StateTooLarge
 		}
+	case valid && utf8.Valid(raw):
+		input = requestlog.Body{State: requestlog.StateSaved, Format: requestlog.JSONFormat, Data: raw}
+	default:
+		input = jsonLogBody(raw, MaxRequestBodyBytes)
 	}
-	socketOut, _ := w.(*socketWriter)
-	if socketOut != nil {
-		input = requestlog.Body{Data: socketOut.input, Format: "application/json", State: "saved"}
-	}
-	omitBodies := ctx.Value(omitRequestBodies{}) != nil
 	entry := requestlog.Entry{
 		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
 		Started: startedAt, PriceVersion: value.PriceVersion, Price: price,
@@ -197,13 +201,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var captured *requestlog.Capture
 	var privateResponse bool
 	privateResponseTools, _ := ctx.Value(privateResponseToolKey{}).([]string)
-	if bodyLimit > 0 {
+	if bodyLimit > 0 && socketOut == nil {
 		captured = requestlog.NewCapture(true, bodyLimit)
-		if socketOut != nil {
-			socketOut.capture = captured
-		} else {
-			w = captureWriter{w, captured}
-		}
+		w = captureWriter{w, captured}
 	}
 	var streaming bool
 	_ = json.Unmarshal(payload["stream"], &streaming)
@@ -231,6 +231,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var usage *requestlog.Usage
 	var successful *requestlog.Upstream
 	var tps *float64
+	var finalAttempt *attemptWriter
 	defer func() {
 		if socketOut != nil && socketOut.err == nil {
 			socketOut.err = socketOut.finish()
@@ -264,14 +265,25 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		defer s.requestSpeeds.Delete(logID)
 		var output *requestlog.Body
-		if captured != nil {
-			format := w.Header().Get("Content-Type")
-			if socketOut != nil {
-				format = "application/x-ndjson"
+		if bodyLimit > 0 {
+			var body requestlog.Body
+			switch {
+			case privateResponse:
+				body.State = requestlog.StatePrivate
+			case socketOut != nil && len(socketOut.finalError) > 0:
+				body = jsonLogBody(socketOut.finalError, bodyLimit)
+			case finalAttempt != nil && finalAttempt.stream():
+				body = finalAttempt.streamLogBody()
+			case captured != nil:
+				body = captured.Body("")
+				if body.State == requestlog.StateSaved {
+					body = jsonLogBody(body.Data, bodyLimit)
+				}
+			default:
+				body.State = requestlog.StateNoFinal
 			}
-			body := captured.Body(format)
-			if privateResponse {
-				body = requestlog.Body{State: "unavailable"}
+			if state == "canceled" && (body.State == requestlog.StateEmpty || body.State == requestlog.StateNoFinal) {
+				body.State = requestlog.StateInterrupted
 			}
 			output = &body
 		}
@@ -440,7 +452,11 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		tap := newAttemptWriter(w, alias)
-		if captured != nil && internal && family == "responses" {
+		tap.logLimit = bodyLimit
+		if bodyLimit > 0 && family == "completions" {
+			tap.logCompletion = newChatLogCompletion(bodyLimit)
+		}
+		if bodyLimit > 0 && internal && family == "responses" {
 			tap.privateResponseTools = privateResponseTools
 		}
 		if wallet != nil && family == "completions" && native && streaming {
@@ -501,6 +517,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		logAttempt(position, attempt, false)
 		state = result.state
 		if state == "canceled" {
+			if tap.committed {
+				finalAttempt = tap
+			}
 			return
 		}
 		if result.retry && tap.committed && !tap.failed && tap.stream() {
@@ -514,6 +533,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			fail(status, "upstream_error", message)
 			return
 		}
+		finalAttempt = tap
 		tap.commit()
 		if tap.writeErr != nil {
 			state, successful, tps = "canceled", nil, nil

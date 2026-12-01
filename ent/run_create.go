@@ -142,6 +142,20 @@ func (_c *RunCreate) SetKind(v run.Kind) *RunCreate {
 	return _c
 }
 
+// SetBackgroundTick sets the "background_tick" field.
+func (_c *RunCreate) SetBackgroundTick(v bool) *RunCreate {
+	_c.mutation.SetBackgroundTick(v)
+	return _c
+}
+
+// SetNillableBackgroundTick sets the "background_tick" field if the given value is not nil.
+func (_c *RunCreate) SetNillableBackgroundTick(v *bool) *RunCreate {
+	if v != nil {
+		_c.SetBackgroundTick(*v)
+	}
+	return _c
+}
+
 // SetSequence sets the "sequence" field.
 func (_c *RunCreate) SetSequence(v int64) *RunCreate {
 	_c.mutation.SetSequence(v)
@@ -293,6 +307,10 @@ func (_c *RunCreate) defaults() {
 		v := run.DefaultReasoningEffort
 		_c.mutation.SetReasoningEffort(v)
 	}
+	if _, ok := _c.mutation.BackgroundTick(); !ok {
+		v := run.DefaultBackgroundTick
+		_c.mutation.SetBackgroundTick(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -333,6 +351,9 @@ func (_c *RunCreate) check() error {
 		if err := run.KindValidator(v); err != nil {
 			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "Run.kind": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.BackgroundTick(); !ok {
+		return &ValidationError{Name: "background_tick", err: errors.New(`ent: missing required field "Run.background_tick"`)}
 	}
 	if _, ok := _c.mutation.Sequence(); !ok {
 		return &ValidationError{Name: "sequence", err: errors.New(`ent: missing required field "Run.sequence"`)}
@@ -425,6 +446,10 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(run.FieldKind, field.TypeEnum, value)
 		_node.Kind = value
+	}
+	if value, ok := _c.mutation.BackgroundTick(); ok {
+		_spec.SetField(run.FieldBackgroundTick, field.TypeBool, value)
+		_node.BackgroundTick = value
 	}
 	if value, ok := _c.mutation.Sequence(); ok {
 		_spec.SetField(run.FieldSequence, field.TypeInt64, value)
@@ -735,6 +760,18 @@ func (u *RunUpsert) UpdateKind() *RunUpsert {
 	return u
 }
 
+// SetBackgroundTick sets the "background_tick" field.
+func (u *RunUpsert) SetBackgroundTick(v bool) *RunUpsert {
+	u.Set(run.FieldBackgroundTick, v)
+	return u
+}
+
+// UpdateBackgroundTick sets the "background_tick" field to the value that was provided on create.
+func (u *RunUpsert) UpdateBackgroundTick() *RunUpsert {
+	u.SetExcluded(run.FieldBackgroundTick)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -965,6 +1002,20 @@ func (u *RunUpsertOne) SetKind(v run.Kind) *RunUpsertOne {
 func (u *RunUpsertOne) UpdateKind() *RunUpsertOne {
 	return u.Update(func(s *RunUpsert) {
 		s.UpdateKind()
+	})
+}
+
+// SetBackgroundTick sets the "background_tick" field.
+func (u *RunUpsertOne) SetBackgroundTick(v bool) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.SetBackgroundTick(v)
+	})
+}
+
+// UpdateBackgroundTick sets the "background_tick" field to the value that was provided on create.
+func (u *RunUpsertOne) UpdateBackgroundTick() *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateBackgroundTick()
 	})
 }
 
@@ -1365,6 +1416,20 @@ func (u *RunUpsertBulk) SetKind(v run.Kind) *RunUpsertBulk {
 func (u *RunUpsertBulk) UpdateKind() *RunUpsertBulk {
 	return u.Update(func(s *RunUpsert) {
 		s.UpdateKind()
+	})
+}
+
+// SetBackgroundTick sets the "background_tick" field.
+func (u *RunUpsertBulk) SetBackgroundTick(v bool) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.SetBackgroundTick(v)
+	})
+}
+
+// UpdateBackgroundTick sets the "background_tick" field to the value that was provided on create.
+func (u *RunUpsertBulk) UpdateBackgroundTick() *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateBackgroundTick()
 	})
 }
 

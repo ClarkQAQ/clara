@@ -77,7 +77,19 @@ export function RequestDetail({entry,account,close}: {
   </Dialog>
 }
 
-const bodyStates:Record<string,string>={disabled:'正文记录已关闭',too_large:'超过大小上限',unavailable:'旧记录没有正文',interrupted:'请求中断，输出正文未保存',incomplete:'输入正文未完整送达',pending:'请求进行中，结束后可查看输出正文'}
+const bodyStates:Partial<Record<string,string>>={
+  pending:'等待最终输出',
+  disabled:'正文记录已关闭',
+  too_large:'正文超过大小上限',
+  unavailable:'未记录正文，原因未知',
+  interrupted:'请求中断，输出正文未保存',
+  incomplete:'输入正文未完整送达',
+  omitted:'此请求已省略正文',
+  private:'涉及私密内容，未记录正文',
+  empty:'正文为空',
+  invalid_json:'正文 JSON 无法解析',
+  no_final:'未获得最终 JSON',
+}
 function LogBody({entry,direction}: {entry:RequestLog;direction:'input'|'output'}) {
   const panel=usePanel(signal=>api.getRequestLogBody({sequence:entry.sequence,direction},{signal}),String(direction==='output'?entry.finishedAt:entry.sequence))
   const body=panel.data
@@ -92,17 +104,19 @@ function LogBody({entry,direction}: {entry:RequestLog;direction:'input'|'output'
       <div className="panel-actions">
         <small className="subtle">{body.format} · {formatBytes(BigInt(body.body.byteLength))}</small>
         <button className="chip" type="button" onClick={()=>{
-          const url=URL.createObjectURL(new Blob([Uint8Array.from(body.body)]))
+          const format=body.format.split(';',1)[0].trim().toLowerCase()
+          const extension=format==='application/json'?'json':'txt'
+          const url=URL.createObjectURL(new Blob([Uint8Array.from(body.body)],{type:body.format}))
           const anchor=document.createElement('a')
           anchor.href=url
-          anchor.download=direction+'-'+entry.sequence+'.txt'
+          anchor.download=direction+'-'+entry.sequence+'.'+extension
           anchor.click()
           window.setTimeout(()=>URL.revokeObjectURL(url),1000)
         }}><DownloadIcon />下载原文</button>
       </div>
       {content?<TextPreview value={content} bounded />:
         <small className="subtle">{content===''?'正文为空':'二进制正文可下载查看'}</small>}
-    </>:body&&<small className="subtle">{bodyStates[body.state]??body.state}</small>}
+    </>:body&&<small className="subtle">{bodyStates[body.state]??bodyStates.unavailable}</small>}
   </>
 }
 

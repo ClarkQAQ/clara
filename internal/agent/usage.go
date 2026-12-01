@@ -81,7 +81,8 @@ func readLatestContextUsage(ctx context.Context, client *ent.Client, conversatio
 	if err != nil {
 		return nil, err
 	}
-	latest, err := client.Run.Query().Where(run.ConversationIDEQ(conversation), run.SequenceGT(chat.ContextFloor), run.FinishedAtGT(0)).
+	latest, err := client.Run.Query().Where(run.ConversationIDEQ(conversation), run.BackgroundTickEQ(false),
+		run.SequenceGT(chat.ContextFloor), run.FinishedAtGT(0)).
 		Order(ent.Desc(run.FieldFinishedAt, run.FieldSequence)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil

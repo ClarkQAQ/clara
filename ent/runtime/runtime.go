@@ -6,6 +6,8 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/accountpreference"
 	"clara-cloud/ent/agentcontext"
+	"clara-cloud/ent/agenttickrun"
+	"clara-cloud/ent/agentticksubscription"
 	"clara-cloud/ent/apikey"
 	"clara-cloud/ent/auditentry"
 	"clara-cloud/ent/auditsetting"
@@ -153,6 +155,70 @@ func init() {
 	agentcontextDescHistory := agentcontextFields[3].Descriptor()
 	// agentcontext.DefaultHistory holds the default value on creation for the history field.
 	agentcontext.DefaultHistory = agentcontextDescHistory.Default.([]byte)
+	agenttickrunFields := schema.AgentTickRun{}.Fields()
+	_ = agenttickrunFields
+	// agenttickrunDescReason is the schema descriptor for reason field.
+	agenttickrunDescReason := agenttickrunFields[5].Descriptor()
+	// agenttickrun.DefaultReason holds the default value on creation for the reason field.
+	agenttickrun.DefaultReason = agenttickrunDescReason.Default.(string)
+	// agenttickrunDescOrganizationState is the schema descriptor for organization_state field.
+	agenttickrunDescOrganizationState := agenttickrunFields[6].Descriptor()
+	// agenttickrun.DefaultOrganizationState holds the default value on creation for the organization_state field.
+	agenttickrun.DefaultOrganizationState = agenttickrunDescOrganizationState.Default.(string)
+	// agenttickrunDescOrganizationSummary is the schema descriptor for organization_summary field.
+	agenttickrunDescOrganizationSummary := agenttickrunFields[7].Descriptor()
+	// agenttickrun.DefaultOrganizationSummary holds the default value on creation for the organization_summary field.
+	agenttickrun.DefaultOrganizationSummary = agenttickrunDescOrganizationSummary.Default.(string)
+	// agenttickrunDescOrganizationReason is the schema descriptor for organization_reason field.
+	agenttickrunDescOrganizationReason := agenttickrunFields[8].Descriptor()
+	// agenttickrun.DefaultOrganizationReason holds the default value on creation for the organization_reason field.
+	agenttickrun.DefaultOrganizationReason = agenttickrunDescOrganizationReason.Default.(string)
+	// agenttickrunDescWebReason is the schema descriptor for web_reason field.
+	agenttickrunDescWebReason := agenttickrunFields[9].Descriptor()
+	// agenttickrun.DefaultWebReason holds the default value on creation for the web_reason field.
+	agenttickrun.DefaultWebReason = agenttickrunDescWebReason.Default.(string)
+	// agenttickrunDescFinishedAt is the schema descriptor for finished_at field.
+	agenttickrunDescFinishedAt := agenttickrunFields[12].Descriptor()
+	// agenttickrun.DefaultFinishedAt holds the default value on creation for the finished_at field.
+	agenttickrun.DefaultFinishedAt = agenttickrunDescFinishedAt.Default.(int64)
+	// agenttickrunDescContextVersion is the schema descriptor for context_version field.
+	agenttickrunDescContextVersion := agenttickrunFields[13].Descriptor()
+	// agenttickrun.DefaultContextVersion holds the default value on creation for the context_version field.
+	agenttickrun.DefaultContextVersion = agenttickrunDescContextVersion.Default.(int64)
+	// agenttickrunDescChecked is the schema descriptor for checked field.
+	agenttickrunDescChecked := agenttickrunFields[14].Descriptor()
+	// agenttickrun.DefaultChecked holds the default value on creation for the checked field.
+	agenttickrun.DefaultChecked = agenttickrunDescChecked.Default.(int)
+	// agenttickrunDescMessageID is the schema descriptor for message_id field.
+	agenttickrunDescMessageID := agenttickrunFields[16].Descriptor()
+	// agenttickrun.DefaultMessageID holds the default value on creation for the message_id field.
+	agenttickrun.DefaultMessageID = agenttickrunDescMessageID.Default.(string)
+	agentticksubscriptionFields := schema.AgentTickSubscription{}.Fields()
+	_ = agentticksubscriptionFields
+	// agentticksubscriptionDescTarget is the schema descriptor for target field.
+	agentticksubscriptionDescTarget := agentticksubscriptionFields[2].Descriptor()
+	// agentticksubscription.TargetValidator is a validator for the "target" field. It is called by the builders before save.
+	agentticksubscription.TargetValidator = agentticksubscriptionDescTarget.Validators[0].(func(string) error)
+	// agentticksubscriptionDescRevision is the schema descriptor for revision field.
+	agentticksubscriptionDescRevision := agentticksubscriptionFields[3].Descriptor()
+	// agentticksubscription.DefaultRevision holds the default value on creation for the revision field.
+	agentticksubscription.DefaultRevision = agentticksubscriptionDescRevision.Default.(int64)
+	// agentticksubscriptionDescLastAttemptAt is the schema descriptor for last_attempt_at field.
+	agentticksubscriptionDescLastAttemptAt := agentticksubscriptionFields[5].Descriptor()
+	// agentticksubscription.DefaultLastAttemptAt holds the default value on creation for the last_attempt_at field.
+	agentticksubscription.DefaultLastAttemptAt = agentticksubscriptionDescLastAttemptAt.Default.(int64)
+	// agentticksubscriptionDescLastCheckedAt is the schema descriptor for last_checked_at field.
+	agentticksubscriptionDescLastCheckedAt := agentticksubscriptionFields[6].Descriptor()
+	// agentticksubscription.DefaultLastCheckedAt holds the default value on creation for the last_checked_at field.
+	agentticksubscription.DefaultLastCheckedAt = agentticksubscriptionDescLastCheckedAt.Default.(int64)
+	// agentticksubscriptionDescRequested is the schema descriptor for requested field.
+	agentticksubscriptionDescRequested := agentticksubscriptionFields[7].Descriptor()
+	// agentticksubscription.DefaultRequested holds the default value on creation for the requested field.
+	agentticksubscription.DefaultRequested = agentticksubscriptionDescRequested.Default.(bool)
+	// agentticksubscriptionDescID is the schema descriptor for id field.
+	agentticksubscriptionDescID := agentticksubscriptionFields[0].Descriptor()
+	// agentticksubscription.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	agentticksubscription.IDValidator = agentticksubscriptionDescID.Validators[0].(func(string) error)
 	auditentryFields := schema.AuditEntry{}.Fields()
 	_ = auditentryFields
 	// auditentryDescActorName is the schema descriptor for actor_name field.
@@ -963,6 +1029,22 @@ func init() {
 	residentagentDescPaused := residentagentFields[3].Descriptor()
 	// residentagent.DefaultPaused holds the default value on creation for the paused field.
 	residentagent.DefaultPaused = residentagentDescPaused.Default.(bool)
+	// residentagentDescTickNextAt is the schema descriptor for tick_next_at field.
+	residentagentDescTickNextAt := residentagentFields[4].Descriptor()
+	// residentagent.DefaultTickNextAt holds the default value on creation for the tick_next_at field.
+	residentagent.DefaultTickNextAt = residentagentDescTickNextAt.Default.(int64)
+	// residentagentDescTickScheduleBase is the schema descriptor for tick_schedule_base field.
+	residentagentDescTickScheduleBase := residentagentFields[5].Descriptor()
+	// residentagent.DefaultTickScheduleBase holds the default value on creation for the tick_schedule_base field.
+	residentagent.DefaultTickScheduleBase = residentagentDescTickScheduleBase.Default.(int64)
+	// residentagentDescTickContextVersion is the schema descriptor for tick_context_version field.
+	residentagentDescTickContextVersion := residentagentFields[6].Descriptor()
+	// residentagent.DefaultTickContextVersion holds the default value on creation for the tick_context_version field.
+	residentagent.DefaultTickContextVersion = residentagentDescTickContextVersion.Default.(int64)
+	// residentagentDescTickMemory is the schema descriptor for tick_memory field.
+	residentagentDescTickMemory := residentagentFields[8].Descriptor()
+	// residentagent.DefaultTickMemory holds the default value on creation for the tick_memory field.
+	residentagent.DefaultTickMemory = residentagentDescTickMemory.Default.(string)
 	residenteventFields := schema.ResidentEvent{}.Fields()
 	_ = residenteventFields
 	// residenteventDescMessageID is the schema descriptor for message_id field.
@@ -999,8 +1081,12 @@ func init() {
 	runDescReasoningEffort := runFields[9].Descriptor()
 	// run.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	run.DefaultReasoningEffort = runDescReasoningEffort.Default.(string)
+	// runDescBackgroundTick is the schema descriptor for background_tick field.
+	runDescBackgroundTick := runFields[12].Descriptor()
+	// run.DefaultBackgroundTick holds the default value on creation for the background_tick field.
+	run.DefaultBackgroundTick = runDescBackgroundTick.Default.(bool)
 	// runDescSequence is the schema descriptor for sequence field.
-	runDescSequence := runFields[12].Descriptor()
+	runDescSequence := runFields[13].Descriptor()
 	// run.SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
 	run.SequenceValidator = runDescSequence.Validators[0].(func(int64) error)
 	// runDescID is the schema descriptor for id field.

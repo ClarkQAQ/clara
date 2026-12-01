@@ -55,43 +55,46 @@ var (
 )
 
 type Service struct {
-	Settings             *runtimesettings.Store
-	Clara                *ResidentRuntime
-	AutomationSecrets    *secret.Box
-	QuotaTokensPerMonth  int64
-	RelayBilling         bool
-	ResolveModel         func(context.Context, string, string, string) (model.LanguageModel, error)
-	SelectModel          func(context.Context, *ent.Tx, string, string) (string, error)
-	ListModels           func(context.Context) ([]relay.Model, string, error)
-	ChannelTyping        func(context.Context, string, string)
-	AwaitChannelDelivery func(context.Context, string, string, string) string
-	QuotaConcurrentTurns int
-	runningConversations map[string]bool
-	Speech               *speech.Client
-	SpeechRuntime        *speech.Runtime
-	WebSearch            *websearch.Client
-	WebFetchEnabled      bool
-	DB                   *entstore.Store
-	Blobs                *blob.Store
-	Calendar             *calendar.Service
-	Knowledge            *knowledge.Service
-	Devices              *device.Service
-	Model                model.LanguageModel
-	MaxTurns             int
-	Log                  *slog.Logger
-	wake                 chan struct{}
-	titleWake            chan struct{}
-	mu                   sync.Mutex
-	active               map[string]context.CancelFunc
-	activeAccounts       map[string]string
-	stoppingTurns        map[string]job
-	stoppingContexts     map[string]string
-	workers              sync.WaitGroup
-	contextCancels       map[string]context.CancelFunc
-	contextWorkers       sync.WaitGroup
-	contextClosing       bool
-	titleConversation    string
-	titleCancel          context.CancelFunc
+	Settings              *runtimesettings.Store
+	Clara                 *ResidentRuntime
+	AutomationSecrets     *secret.Box
+	ImageReferenceSecrets *secret.Box
+	TickInterval          time.Duration
+	QuotaTokensPerMonth   int64
+	RelayBilling          bool
+	ResolveModel          func(context.Context, string, string, string) (model.LanguageModel, error)
+	SelectModel           func(context.Context, *ent.Tx, string, string) (string, error)
+	ListModels            func(context.Context) ([]relay.Model, string, error)
+	ChannelTyping         func(context.Context, string, string)
+	AwaitChannelDelivery  func(context.Context, string, string, string) string
+	QuotaConcurrentTurns  int
+	runningConversations  map[string]bool
+	Speech                *speech.Client
+	SpeechRuntime         *speech.Runtime
+	WebSearch             *websearch.Client
+	WebFetchEnabled       bool
+	DB                    *entstore.Store
+	Blobs                 *blob.Store
+	Calendar              *calendar.Service
+	Knowledge             *knowledge.Service
+	Devices               *device.Service
+	Model                 model.LanguageModel
+	MaxTurns              int
+	Log                   *slog.Logger
+	wake                  chan struct{}
+	tickWake              chan struct{}
+	titleWake             chan struct{}
+	mu                    sync.Mutex
+	active                map[string]context.CancelFunc
+	activeAccounts        map[string]string
+	stoppingTurns         map[string]job
+	stoppingContexts      map[string]string
+	workers               sync.WaitGroup
+	contextCancels        map[string]context.CancelFunc
+	contextWorkers        sync.WaitGroup
+	contextClosing        bool
+	titleConversation     string
+	titleCancel           context.CancelFunc
 }
 
 func New(database *entstore.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
@@ -101,6 +104,7 @@ func New(database *entstore.Store, blobs *blob.Store, devices *device.Service, l
 	s := &Service{DB: database, Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
 		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), runningConversations: make(map[string]bool)}
 	s.titleWake = make(chan struct{}, 1)
+	s.tickWake = make(chan struct{}, 1)
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
 	s.contextCancels = make(map[string]context.CancelFunc)
 	s.stoppingTurns = make(map[string]job)
@@ -600,16 +604,16 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
-		queueChannel := role == "channel" && (stopping || value.QueuePaused)
-		if (stopping && !queueChannel) || (role == "goal" && value.QueuePaused) {
+		queueInput := role == "channel" && (stopping || value.QueuePaused)
+		if (stopping && !queueInput) || (role == "goal" && value.QueuePaused) {
 			return ErrBusy
 		}
 		rewriting, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Exist(ctx)
 		if err != nil {
 			return err
 		}
-		deferredChannel := queueChannel || (rewriting && binding != "" && value.Kind == "clara")
-		if rewriting && !deferredChannel {
+		deferredInput := queueInput || (rewriting && binding != "" && value.Kind == "clara")
+		if rewriting && !deferredInput {
 			return ErrBusy
 		}
 		if approve {
@@ -622,7 +626,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
-		if blocked && !value.Paused && !queueChannel {
+		if blocked && !value.Paused && !queueInput {
 			return ErrConfirmation
 		}
 		if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
@@ -655,10 +659,10 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			}
 			value.ReasoningEffort = selection.Effort
 		}
-		if !deferredChannel {
+		if !deferredInput {
 			turn, err = activeRunID(ctx, tx.Client(), conversation)
 		}
-		if !deferredChannel && ent.IsNotFound(err) {
+		if !deferredInput && ent.IsNotFound(err) {
 			if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 				active, err := activeRunCount(ctx, tx.Client(), account)
 				if err != nil {
@@ -691,6 +695,16 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		} else if err != nil {
 			return err
 		}
+		if turn != "" && value.Kind == "clara" {
+			tick, err := isBackgroundTickRun(ctx, tx.Client(), turn)
+			if err != nil {
+				return err
+			}
+			if tick {
+				turn, deferredInput = "", true
+				queueInput = role != "channel"
+			}
+		}
 		captured, err := s.captureInputFiles(ctx, tx, value, "", messageID, "", files)
 		if err != nil {
 			return err
@@ -715,12 +729,16 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
-		if queueChannel {
+		if queueInput {
+			mode := submission.ModeSteer
+			if role == "channel" {
+				mode = submission.ModeQueue
+			}
 			err = tx.Submission.Create().SetKey(messageID).SetConversationID(conversation).SetRole(role).
 				SetBody(text).SetDraft(text).SetReplyTo(reply).SetAttachments(attachments).SetKnowledgeContext(incoming.KnowledgeContext).
-				SetMode(submission.ModeQueue).SetStatus(submission.StatusQueued).SetCreatedAt(createdAt).
+				SetMode(mode).SetStatus(submission.StatusQueued).SetCreatedAt(createdAt).
 				SetModelAlias(alias).SetReasoningEffort(value.ReasoningEffort).SetPlanMode(value.PlanMode).Exec(ctx)
-		} else if deferredChannel {
+		} else if deferredInput {
 			err = addResidentInput(ctx, tx, incoming, "")
 		} else {
 			err = addRunInput(ctx, tx, incoming, turn, false)
@@ -769,7 +787,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err := setConversationTitleFallback(ctx, tx, conversation, text, files); err != nil {
 			return err
 		}
-		if queueChannel {
+		if queueInput {
 			return queueChanged(ctx, s.DB, tx, conversation)
 		}
 		if err := tx.Conversation.UpdateOneID(conversation).SetUpdatedAt(now()).Exec(ctx); err != nil {
@@ -803,7 +821,7 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		if c.Archived {
 			return ErrArchived
 		}
-		activeRun, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState()).Only(ctx)
+		activeRun, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState(), run.BackgroundTickEQ(false)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}
@@ -960,6 +978,9 @@ func (s *Service) Emit(ctx context.Context, conversation, turn, kind, body strin
 }
 
 func (s *Service) emitRunning(ctx context.Context, j job, kind, body string) error {
+	if j.tick != nil {
+		return ctx.Err()
+	}
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockConversation(ctx, tx, j.conversation); err != nil {
 			return ent.MaskNotFound(err)
@@ -982,6 +1003,10 @@ func dispatchableRunState() predicate.Run {
 
 func activeRunID(ctx context.Context, client *ent.Client, conversation string) (string, error) {
 	return client.Run.Query().Where(run.ConversationIDEQ(conversation), dispatchableRunState()).OnlyID(ctx)
+}
+
+func isBackgroundTickRun(ctx context.Context, client *ent.Client, turn string) (bool, error) {
+	return client.Run.Query().Where(run.IDEQ(turn), run.BackgroundTickEQ(true)).Exist(ctx)
 }
 
 func conversationStopping(ctx context.Context, tx *ent.Tx, conversation string) (bool, error) {

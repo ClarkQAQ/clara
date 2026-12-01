@@ -183,7 +183,7 @@ service CloudService {
   rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
   // ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
   rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
-  // SetMessageFeedback sets or clears current-account feedback on an ordinary conversation message.
+  // SetMessageFeedback sets or clears current-account feedback on an assistant reply.
   rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);
   // ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
   //
@@ -299,6 +299,14 @@ service CloudService {
   rpc GetAutomationInboxToken(GetAutomationInboxTokenRequest) returns (GetAutomationInboxTokenResponse);
   // RotateAutomationInboxToken rotates an HTTP automation inbox token.
   rpc RotateAutomationInboxToken(RotateAutomationInboxTokenRequest) returns (RotateAutomationInboxTokenResponse);
+  // ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+  rpc ListAgentTicks(ListAgentTicksRequest) returns (ListAgentTicksResponse);
+  // ListTickSubscriptions lists the current account's topics and links to monitor.
+  rpc ListTickSubscriptions(ListTickSubscriptionsRequest) returns (ListTickSubscriptionsResponse);
+  // PutTickSubscription saves a subscription and schedules it for checking.
+  rpc PutTickSubscription(PutTickSubscriptionRequest) returns (PutTickSubscriptionResponse);
+  // DeleteTickSubscription removes the specified subscription from future checks.
+  rpc DeleteTickSubscription(DeleteTickSubscriptionRequest) returns (DeleteTickSubscriptionResponse);
   // ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
   rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
   // PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.

@@ -1629,6 +1629,767 @@ func (x *RotateAutomationInboxTokenResponse) GetToken() string {
 	return ""
 }
 
+// TickSubscription is a topic or URL followed by the personal Agent.
+type TickSubscription struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Subscription ID. Leave empty to create a subscription.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Search topic or absolute HTTP or HTTPS URL.
+	Target string `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	// Last successful check reported by the Agent, in Unix milliseconds. Zero before the first check.
+	LastCheckedAt int64 `protobuf:"varint,3,opt,name=last_checked_at,json=lastCheckedAt,proto3" json:"last_checked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TickSubscription) Reset() {
+	*x = TickSubscription{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TickSubscription) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TickSubscription) ProtoMessage() {}
+
+func (x *TickSubscription) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TickSubscription.ProtoReflect.Descriptor instead.
+func (*TickSubscription) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *TickSubscription) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TickSubscription) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *TickSubscription) GetLastCheckedAt() int64 {
+	if x != nil {
+		return x.LastCheckedAt
+	}
+	return 0
+}
+
+// AgentTickFinding is a finding retained by a legacy web check.
+type AgentTickFinding struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Summary       string                 `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
+	Url           string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentTickFinding) Reset() {
+	*x = AgentTickFinding{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentTickFinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentTickFinding) ProtoMessage() {}
+
+func (x *AgentTickFinding) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentTickFinding.ProtoReflect.Descriptor instead.
+func (*AgentTickFinding) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *AgentTickFinding) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *AgentTickFinding) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *AgentTickFinding) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+// AgentTickDelivery is an outgoing message batch accepted during a heartbeat.
+type AgentTickDelivery struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Message ID of the batch root in the personal Agent's chat.
+	MessageId string `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// Display label of the destination channel.
+	Channel string `protobuf:"bytes,2,opt,name=channel,proto3" json:"channel,omitempty"`
+	// Current delivery state. It can change after the run finishes.
+	State         string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentTickDelivery) Reset() {
+	*x = AgentTickDelivery{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentTickDelivery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentTickDelivery) ProtoMessage() {}
+
+func (x *AgentTickDelivery) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentTickDelivery.ProtoReflect.Descriptor instead.
+func (*AgentTickDelivery) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *AgentTickDelivery) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *AgentTickDelivery) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *AgentTickDelivery) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+// AgentTickRun reports an execution of the personal Agent's heartbeat.
+type AgentTickRun struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The cause of the run, scheduled or subscription (a change to a followed topic or URL).
+	Trigger string `protobuf:"bytes,2,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	// Execution state: running, discarded (no update), committed, failed, or interrupted.
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// Stable identifier describing the result of the run.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Times in Unix milliseconds. A zero finish time identifies an ongoing run.
+	ScheduledAt int64 `protobuf:"varint,5,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
+	StartedAt   int64 `protobuf:"varint,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt  int64 `protobuf:"varint,7,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// Number of reported checks. Older runs counted web clues.
+	Checked  uint32              `protobuf:"varint,8,opt,name=checked,proto3" json:"checked,omitempty"`
+	Findings []*AgentTickFinding `protobuf:"bytes,9,rep,name=findings,proto3" json:"findings,omitempty"`
+	// Delivery state and destination of the legacy notification, when present.
+	NotificationState   string `protobuf:"bytes,10,opt,name=notification_state,json=notificationState,proto3" json:"notification_state,omitempty"`
+	NotificationChannel string `protobuf:"bytes,11,opt,name=notification_channel,json=notificationChannel,proto3" json:"notification_channel,omitempty"`
+	// Result of the Agent loop: completed, unchanged, or failed.
+	OrganizationState string `protobuf:"bytes,12,opt,name=organization_state,json=organizationState,proto3" json:"organization_state,omitempty"`
+	// Optional summary reported by the Agent.
+	OrganizationSummary string `protobuf:"bytes,13,opt,name=organization_summary,json=organizationSummary,proto3" json:"organization_summary,omitempty"`
+	OrganizationReason  string `protobuf:"bytes,14,opt,name=organization_reason,json=organizationReason,proto3" json:"organization_reason,omitempty"`
+	// Stable identifier for the result of a legacy web check.
+	WebReason string `protobuf:"bytes,15,opt,name=web_reason,json=webReason,proto3" json:"web_reason,omitempty"`
+	// Outgoing message batches in send order, including the legacy notification if present.
+	Deliveries    []*AgentTickDelivery `protobuf:"bytes,16,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentTickRun) Reset() {
+	*x = AgentTickRun{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentTickRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentTickRun) ProtoMessage() {}
+
+func (x *AgentTickRun) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentTickRun.ProtoReflect.Descriptor instead.
+func (*AgentTickRun) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *AgentTickRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetTrigger() string {
+	if x != nil {
+		return x.Trigger
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetScheduledAt() int64 {
+	if x != nil {
+		return x.ScheduledAt
+	}
+	return 0
+}
+
+func (x *AgentTickRun) GetStartedAt() int64 {
+	if x != nil {
+		return x.StartedAt
+	}
+	return 0
+}
+
+func (x *AgentTickRun) GetFinishedAt() int64 {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return 0
+}
+
+func (x *AgentTickRun) GetChecked() uint32 {
+	if x != nil {
+		return x.Checked
+	}
+	return 0
+}
+
+func (x *AgentTickRun) GetFindings() []*AgentTickFinding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
+func (x *AgentTickRun) GetNotificationState() string {
+	if x != nil {
+		return x.NotificationState
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetNotificationChannel() string {
+	if x != nil {
+		return x.NotificationChannel
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetOrganizationState() string {
+	if x != nil {
+		return x.OrganizationState
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetOrganizationSummary() string {
+	if x != nil {
+		return x.OrganizationSummary
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetOrganizationReason() string {
+	if x != nil {
+		return x.OrganizationReason
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetWebReason() string {
+	if x != nil {
+		return x.WebReason
+	}
+	return ""
+}
+
+func (x *AgentTickRun) GetDeliveries() []*AgentTickDelivery {
+	if x != nil {
+		return x.Deliveries
+	}
+	return nil
+}
+
+type ListAgentTicksRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Cursor returned by the previous page. Zero reads the newest page.
+	Before        int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAgentTicksRequest) Reset() {
+	*x = ListAgentTicksRequest{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAgentTicksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAgentTicksRequest) ProtoMessage() {}
+
+func (x *ListAgentTicksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAgentTicksRequest.ProtoReflect.Descriptor instead.
+func (*ListAgentTicksRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListAgentTicksRequest) GetBefore() int64 {
+	if x != nil {
+		return x.Before
+	}
+	return 0
+}
+
+type ListAgentTicksResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	IntervalMs int64                  `protobuf:"varint,1,opt,name=interval_ms,json=intervalMs,proto3" json:"interval_ms,omitempty"`
+	// Next due time in Unix milliseconds. Zero until scheduled.
+	NextAt  int64           `protobuf:"varint,2,opt,name=next_at,json=nextAt,proto3" json:"next_at,omitempty"`
+	Paused  bool            `protobuf:"varint,3,opt,name=paused,proto3" json:"paused,omitempty"`
+	Running bool            `protobuf:"varint,4,opt,name=running,proto3" json:"running,omitempty"`
+	Runs    []*AgentTickRun `protobuf:"bytes,5,rep,name=runs,proto3" json:"runs,omitempty"`
+	// Cursor for older runs. Zero when there is no next page.
+	NextBefore int64 `protobuf:"varint,6,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	// The current memory maintained by the personal Agent's background runs.
+	Memory        string `protobuf:"bytes,7,opt,name=memory,proto3" json:"memory,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAgentTicksResponse) Reset() {
+	*x = ListAgentTicksResponse{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAgentTicksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAgentTicksResponse) ProtoMessage() {}
+
+func (x *ListAgentTicksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAgentTicksResponse.ProtoReflect.Descriptor instead.
+func (*ListAgentTicksResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *ListAgentTicksResponse) GetIntervalMs() int64 {
+	if x != nil {
+		return x.IntervalMs
+	}
+	return 0
+}
+
+func (x *ListAgentTicksResponse) GetNextAt() int64 {
+	if x != nil {
+		return x.NextAt
+	}
+	return 0
+}
+
+func (x *ListAgentTicksResponse) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+func (x *ListAgentTicksResponse) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *ListAgentTicksResponse) GetRuns() []*AgentTickRun {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
+func (x *ListAgentTicksResponse) GetNextBefore() int64 {
+	if x != nil {
+		return x.NextBefore
+	}
+	return 0
+}
+
+func (x *ListAgentTicksResponse) GetMemory() string {
+	if x != nil {
+		return x.Memory
+	}
+	return ""
+}
+
+type ListTickSubscriptionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTickSubscriptionsRequest) Reset() {
+	*x = ListTickSubscriptionsRequest{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTickSubscriptionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTickSubscriptionsRequest) ProtoMessage() {}
+
+func (x *ListTickSubscriptionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTickSubscriptionsRequest.ProtoReflect.Descriptor instead.
+func (*ListTickSubscriptionsRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{33}
+}
+
+type ListTickSubscriptionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Subscriptions []*TickSubscription    `protobuf:"bytes,1,rep,name=subscriptions,proto3" json:"subscriptions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTickSubscriptionsResponse) Reset() {
+	*x = ListTickSubscriptionsResponse{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTickSubscriptionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTickSubscriptionsResponse) ProtoMessage() {}
+
+func (x *ListTickSubscriptionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTickSubscriptionsResponse.ProtoReflect.Descriptor instead.
+func (*ListTickSubscriptionsResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListTickSubscriptionsResponse) GetSubscriptions() []*TickSubscription {
+	if x != nil {
+		return x.Subscriptions
+	}
+	return nil
+}
+
+type PutTickSubscriptionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Existing ID to update, or empty to create a subscription.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Target        string `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutTickSubscriptionRequest) Reset() {
+	*x = PutTickSubscriptionRequest{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutTickSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutTickSubscriptionRequest) ProtoMessage() {}
+
+func (x *PutTickSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutTickSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*PutTickSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *PutTickSubscriptionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PutTickSubscriptionRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+type PutTickSubscriptionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Subscription  *TickSubscription      `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutTickSubscriptionResponse) Reset() {
+	*x = PutTickSubscriptionResponse{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutTickSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutTickSubscriptionResponse) ProtoMessage() {}
+
+func (x *PutTickSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutTickSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*PutTickSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *PutTickSubscriptionResponse) GetSubscription() *TickSubscription {
+	if x != nil {
+		return x.Subscription
+	}
+	return nil
+}
+
+type DeleteTickSubscriptionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTickSubscriptionRequest) Reset() {
+	*x = DeleteTickSubscriptionRequest{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTickSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTickSubscriptionRequest) ProtoMessage() {}
+
+func (x *DeleteTickSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTickSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTickSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *DeleteTickSubscriptionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeleteTickSubscriptionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTickSubscriptionResponse) Reset() {
+	*x = DeleteTickSubscriptionResponse{}
+	mi := &file_clara_v1_integrations_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTickSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTickSubscriptionResponse) ProtoMessage() {}
+
+func (x *DeleteTickSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_clara_v1_integrations_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTickSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTickSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{38}
+}
+
 // ListChannelsRequest lists messaging channel bindings on the current account.
 type ListChannelsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1638,7 +2399,7 @@ type ListChannelsRequest struct {
 
 func (x *ListChannelsRequest) Reset() {
 	*x = ListChannelsRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[27]
+	mi := &file_clara_v1_integrations_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1650,7 +2411,7 @@ func (x *ListChannelsRequest) String() string {
 func (*ListChannelsRequest) ProtoMessage() {}
 
 func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[27]
+	mi := &file_clara_v1_integrations_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1663,7 +2424,7 @@ func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{27}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{39}
 }
 
 // ListChannelsResponse returns the current account's channel bindings.
@@ -1679,7 +2440,7 @@ type ListChannelsResponse struct {
 
 func (x *ListChannelsResponse) Reset() {
 	*x = ListChannelsResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[28]
+	mi := &file_clara_v1_integrations_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1691,7 +2452,7 @@ func (x *ListChannelsResponse) String() string {
 func (*ListChannelsResponse) ProtoMessage() {}
 
 func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[28]
+	mi := &file_clara_v1_integrations_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +2465,7 @@ func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{28}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListChannelsResponse) GetChannels() []*Channel {
@@ -1734,7 +2495,7 @@ type PutChannelRequest struct {
 
 func (x *PutChannelRequest) Reset() {
 	*x = PutChannelRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[29]
+	mi := &file_clara_v1_integrations_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1746,7 +2507,7 @@ func (x *PutChannelRequest) String() string {
 func (*PutChannelRequest) ProtoMessage() {}
 
 func (x *PutChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[29]
+	mi := &file_clara_v1_integrations_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1759,7 +2520,7 @@ func (x *PutChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChannelRequest.ProtoReflect.Descriptor instead.
 func (*PutChannelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{29}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *PutChannelRequest) GetChannel() *Channel {
@@ -1787,7 +2548,7 @@ type PutChannelResponse struct {
 
 func (x *PutChannelResponse) Reset() {
 	*x = PutChannelResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[30]
+	mi := &file_clara_v1_integrations_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +2560,7 @@ func (x *PutChannelResponse) String() string {
 func (*PutChannelResponse) ProtoMessage() {}
 
 func (x *PutChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[30]
+	mi := &file_clara_v1_integrations_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +2573,7 @@ func (x *PutChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChannelResponse.ProtoReflect.Descriptor instead.
 func (*PutChannelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{30}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *PutChannelResponse) GetChannel() *Channel {
@@ -1833,7 +2594,7 @@ type DeleteChannelRequest struct {
 
 func (x *DeleteChannelRequest) Reset() {
 	*x = DeleteChannelRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[31]
+	mi := &file_clara_v1_integrations_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +2606,7 @@ func (x *DeleteChannelRequest) String() string {
 func (*DeleteChannelRequest) ProtoMessage() {}
 
 func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[31]
+	mi := &file_clara_v1_integrations_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +2619,7 @@ func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChannelRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{31}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *DeleteChannelRequest) GetId() string {
@@ -1877,7 +2638,7 @@ type DeleteChannelResponse struct {
 
 func (x *DeleteChannelResponse) Reset() {
 	*x = DeleteChannelResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[32]
+	mi := &file_clara_v1_integrations_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1889,7 +2650,7 @@ func (x *DeleteChannelResponse) String() string {
 func (*DeleteChannelResponse) ProtoMessage() {}
 
 func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[32]
+	mi := &file_clara_v1_integrations_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1902,7 +2663,7 @@ func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChannelResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{32}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{44}
 }
 
 // CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account.
@@ -1916,7 +2677,7 @@ type CreateChannelPairingRequest struct {
 
 func (x *CreateChannelPairingRequest) Reset() {
 	*x = CreateChannelPairingRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	mi := &file_clara_v1_integrations_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1928,7 +2689,7 @@ func (x *CreateChannelPairingRequest) String() string {
 func (*CreateChannelPairingRequest) ProtoMessage() {}
 
 func (x *CreateChannelPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[33]
+	mi := &file_clara_v1_integrations_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1941,7 +2702,7 @@ func (x *CreateChannelPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChannelPairingRequest.ProtoReflect.Descriptor instead.
 func (*CreateChannelPairingRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{33}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreateChannelPairingRequest) GetPlatform() string {
@@ -1966,7 +2727,7 @@ type CreateChannelPairingResponse struct {
 
 func (x *CreateChannelPairingResponse) Reset() {
 	*x = CreateChannelPairingResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	mi := &file_clara_v1_integrations_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1978,7 +2739,7 @@ func (x *CreateChannelPairingResponse) String() string {
 func (*CreateChannelPairingResponse) ProtoMessage() {}
 
 func (x *CreateChannelPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[34]
+	mi := &file_clara_v1_integrations_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1991,7 +2752,7 @@ func (x *CreateChannelPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChannelPairingResponse.ProtoReflect.Descriptor instead.
 func (*CreateChannelPairingResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{34}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreateChannelPairingResponse) GetId() string {
@@ -2026,7 +2787,7 @@ type CheckChannelPairingRequest struct {
 
 func (x *CheckChannelPairingRequest) Reset() {
 	*x = CheckChannelPairingRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	mi := &file_clara_v1_integrations_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2038,7 +2799,7 @@ func (x *CheckChannelPairingRequest) String() string {
 func (*CheckChannelPairingRequest) ProtoMessage() {}
 
 func (x *CheckChannelPairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[35]
+	mi := &file_clara_v1_integrations_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2051,7 +2812,7 @@ func (x *CheckChannelPairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckChannelPairingRequest.ProtoReflect.Descriptor instead.
 func (*CheckChannelPairingRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{35}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CheckChannelPairingRequest) GetId() string {
@@ -2072,7 +2833,7 @@ type CheckChannelPairingResponse struct {
 
 func (x *CheckChannelPairingResponse) Reset() {
 	*x = CheckChannelPairingResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[36]
+	mi := &file_clara_v1_integrations_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2084,7 +2845,7 @@ func (x *CheckChannelPairingResponse) String() string {
 func (*CheckChannelPairingResponse) ProtoMessage() {}
 
 func (x *CheckChannelPairingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[36]
+	mi := &file_clara_v1_integrations_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2097,7 +2858,7 @@ func (x *CheckChannelPairingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckChannelPairingResponse.ProtoReflect.Descriptor instead.
 func (*CheckChannelPairingResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{36}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CheckChannelPairingResponse) GetStatus() string {
@@ -2116,7 +2877,7 @@ type StartWeChatRequest struct {
 
 func (x *StartWeChatRequest) Reset() {
 	*x = StartWeChatRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[37]
+	mi := &file_clara_v1_integrations_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2128,7 +2889,7 @@ func (x *StartWeChatRequest) String() string {
 func (*StartWeChatRequest) ProtoMessage() {}
 
 func (x *StartWeChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[37]
+	mi := &file_clara_v1_integrations_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2141,7 +2902,7 @@ func (x *StartWeChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWeChatRequest.ProtoReflect.Descriptor instead.
 func (*StartWeChatRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{37}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{49}
 }
 
 // StartWeChatResponse returns what to scan and the ID for polling progress.
@@ -2157,7 +2918,7 @@ type StartWeChatResponse struct {
 
 func (x *StartWeChatResponse) Reset() {
 	*x = StartWeChatResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[38]
+	mi := &file_clara_v1_integrations_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2169,7 +2930,7 @@ func (x *StartWeChatResponse) String() string {
 func (*StartWeChatResponse) ProtoMessage() {}
 
 func (x *StartWeChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[38]
+	mi := &file_clara_v1_integrations_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2182,7 +2943,7 @@ func (x *StartWeChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWeChatResponse.ProtoReflect.Descriptor instead.
 func (*StartWeChatResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{38}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *StartWeChatResponse) GetId() string {
@@ -2212,7 +2973,7 @@ type CheckWeChatRequest struct {
 
 func (x *CheckWeChatRequest) Reset() {
 	*x = CheckWeChatRequest{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[39]
+	mi := &file_clara_v1_integrations_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2224,7 +2985,7 @@ func (x *CheckWeChatRequest) String() string {
 func (*CheckWeChatRequest) ProtoMessage() {}
 
 func (x *CheckWeChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[39]
+	mi := &file_clara_v1_integrations_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2237,7 +2998,7 @@ func (x *CheckWeChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWeChatRequest.ProtoReflect.Descriptor instead.
 func (*CheckWeChatRequest) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{39}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *CheckWeChatRequest) GetId() string {
@@ -2265,7 +3026,7 @@ type CheckWeChatResponse struct {
 
 func (x *CheckWeChatResponse) Reset() {
 	*x = CheckWeChatResponse{}
-	mi := &file_clara_v1_integrations_proto_msgTypes[40]
+	mi := &file_clara_v1_integrations_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2277,7 +3038,7 @@ func (x *CheckWeChatResponse) String() string {
 func (*CheckWeChatResponse) ProtoMessage() {}
 
 func (x *CheckWeChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_clara_v1_integrations_proto_msgTypes[40]
+	mi := &file_clara_v1_integrations_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2290,7 +3051,7 @@ func (x *CheckWeChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckWeChatResponse.ProtoReflect.Descriptor instead.
 func (*CheckWeChatResponse) Descriptor() ([]byte, []int) {
-	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{40}
+	return file_clara_v1_integrations_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CheckWeChatResponse) GetStatus() string {
@@ -2415,7 +3176,66 @@ const file_clara_v1_integrations_proto_rawDesc = "" +
 	"!RotateAutomationInboxTokenRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\":\n" +
 	"\"RotateAutomationInboxTokenResponse\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\x15\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"b\n" +
+	"\x10TickSubscription\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12&\n" +
+	"\x0flast_checked_at\x18\x03 \x01(\x03R\rlastCheckedAt\"T\n" +
+	"\x10AgentTickFinding\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x02 \x01(\tR\asummary\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"b\n" +
+	"\x11AgentTickDelivery\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x18\n" +
+	"\achannel\x18\x02 \x01(\tR\achannel\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\"\xec\x04\n" +
+	"\fAgentTickRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\atrigger\x18\x02 \x01(\tR\atrigger\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12!\n" +
+	"\fscheduled_at\x18\x05 \x01(\x03R\vscheduledAt\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\x06 \x01(\x03R\tstartedAt\x12\x1f\n" +
+	"\vfinished_at\x18\a \x01(\x03R\n" +
+	"finishedAt\x12\x18\n" +
+	"\achecked\x18\b \x01(\rR\achecked\x126\n" +
+	"\bfindings\x18\t \x03(\v2\x1a.clara.v1.AgentTickFindingR\bfindings\x12-\n" +
+	"\x12notification_state\x18\n" +
+	" \x01(\tR\x11notificationState\x121\n" +
+	"\x14notification_channel\x18\v \x01(\tR\x13notificationChannel\x12-\n" +
+	"\x12organization_state\x18\f \x01(\tR\x11organizationState\x121\n" +
+	"\x14organization_summary\x18\r \x01(\tR\x13organizationSummary\x12/\n" +
+	"\x13organization_reason\x18\x0e \x01(\tR\x12organizationReason\x12\x1d\n" +
+	"\n" +
+	"web_reason\x18\x0f \x01(\tR\twebReason\x12;\n" +
+	"\n" +
+	"deliveries\x18\x10 \x03(\v2\x1b.clara.v1.AgentTickDeliveryR\n" +
+	"deliveries\"/\n" +
+	"\x15ListAgentTicksRequest\x12\x16\n" +
+	"\x06before\x18\x01 \x01(\x03R\x06before\"\xe9\x01\n" +
+	"\x16ListAgentTicksResponse\x12\x1f\n" +
+	"\vinterval_ms\x18\x01 \x01(\x03R\n" +
+	"intervalMs\x12\x17\n" +
+	"\anext_at\x18\x02 \x01(\x03R\x06nextAt\x12\x16\n" +
+	"\x06paused\x18\x03 \x01(\bR\x06paused\x12\x18\n" +
+	"\arunning\x18\x04 \x01(\bR\arunning\x12*\n" +
+	"\x04runs\x18\x05 \x03(\v2\x16.clara.v1.AgentTickRunR\x04runs\x12\x1f\n" +
+	"\vnext_before\x18\x06 \x01(\x03R\n" +
+	"nextBefore\x12\x16\n" +
+	"\x06memory\x18\a \x01(\tR\x06memory\"\x1e\n" +
+	"\x1cListTickSubscriptionsRequest\"a\n" +
+	"\x1dListTickSubscriptionsResponse\x12@\n" +
+	"\rsubscriptions\x18\x01 \x03(\v2\x1a.clara.v1.TickSubscriptionR\rsubscriptions\"D\n" +
+	"\x1aPutTickSubscriptionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\"]\n" +
+	"\x1bPutTickSubscriptionResponse\x12>\n" +
+	"\fsubscription\x18\x01 \x01(\v2\x1a.clara.v1.TickSubscriptionR\fsubscription\"/\n" +
+	"\x1dDeleteTickSubscriptionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\" \n" +
+	"\x1eDeleteTickSubscriptionResponse\"\x15\n" +
 	"\x13ListChannelsRequest\"o\n" +
 	"\x14ListChannelsResponse\x12-\n" +
 	"\bchannels\x18\x01 \x03(\v2\x11.clara.v1.ChannelR\bchannels\x12(\n" +
@@ -2463,7 +3283,7 @@ func file_clara_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_clara_v1_integrations_proto_rawDescData
 }
 
-var file_clara_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_clara_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_clara_v1_integrations_proto_goTypes = []any{
 	(*Automation)(nil),                         // 0: clara.v1.Automation
 	(*AutomationCronTrigger)(nil),              // 1: clara.v1.AutomationCronTrigger
@@ -2492,40 +3312,57 @@ var file_clara_v1_integrations_proto_goTypes = []any{
 	(*GetAutomationInboxTokenResponse)(nil),    // 24: clara.v1.GetAutomationInboxTokenResponse
 	(*RotateAutomationInboxTokenRequest)(nil),  // 25: clara.v1.RotateAutomationInboxTokenRequest
 	(*RotateAutomationInboxTokenResponse)(nil), // 26: clara.v1.RotateAutomationInboxTokenResponse
-	(*ListChannelsRequest)(nil),                // 27: clara.v1.ListChannelsRequest
-	(*ListChannelsResponse)(nil),               // 28: clara.v1.ListChannelsResponse
-	(*PutChannelRequest)(nil),                  // 29: clara.v1.PutChannelRequest
-	(*PutChannelResponse)(nil),                 // 30: clara.v1.PutChannelResponse
-	(*DeleteChannelRequest)(nil),               // 31: clara.v1.DeleteChannelRequest
-	(*DeleteChannelResponse)(nil),              // 32: clara.v1.DeleteChannelResponse
-	(*CreateChannelPairingRequest)(nil),        // 33: clara.v1.CreateChannelPairingRequest
-	(*CreateChannelPairingResponse)(nil),       // 34: clara.v1.CreateChannelPairingResponse
-	(*CheckChannelPairingRequest)(nil),         // 35: clara.v1.CheckChannelPairingRequest
-	(*CheckChannelPairingResponse)(nil),        // 36: clara.v1.CheckChannelPairingResponse
-	(*StartWeChatRequest)(nil),                 // 37: clara.v1.StartWeChatRequest
-	(*StartWeChatResponse)(nil),                // 38: clara.v1.StartWeChatResponse
-	(*CheckWeChatRequest)(nil),                 // 39: clara.v1.CheckWeChatRequest
-	(*CheckWeChatResponse)(nil),                // 40: clara.v1.CheckWeChatResponse
-	(*ErrorDetail)(nil),                        // 41: clara.v1.ErrorDetail
+	(*TickSubscription)(nil),                   // 27: clara.v1.TickSubscription
+	(*AgentTickFinding)(nil),                   // 28: clara.v1.AgentTickFinding
+	(*AgentTickDelivery)(nil),                  // 29: clara.v1.AgentTickDelivery
+	(*AgentTickRun)(nil),                       // 30: clara.v1.AgentTickRun
+	(*ListAgentTicksRequest)(nil),              // 31: clara.v1.ListAgentTicksRequest
+	(*ListAgentTicksResponse)(nil),             // 32: clara.v1.ListAgentTicksResponse
+	(*ListTickSubscriptionsRequest)(nil),       // 33: clara.v1.ListTickSubscriptionsRequest
+	(*ListTickSubscriptionsResponse)(nil),      // 34: clara.v1.ListTickSubscriptionsResponse
+	(*PutTickSubscriptionRequest)(nil),         // 35: clara.v1.PutTickSubscriptionRequest
+	(*PutTickSubscriptionResponse)(nil),        // 36: clara.v1.PutTickSubscriptionResponse
+	(*DeleteTickSubscriptionRequest)(nil),      // 37: clara.v1.DeleteTickSubscriptionRequest
+	(*DeleteTickSubscriptionResponse)(nil),     // 38: clara.v1.DeleteTickSubscriptionResponse
+	(*ListChannelsRequest)(nil),                // 39: clara.v1.ListChannelsRequest
+	(*ListChannelsResponse)(nil),               // 40: clara.v1.ListChannelsResponse
+	(*PutChannelRequest)(nil),                  // 41: clara.v1.PutChannelRequest
+	(*PutChannelResponse)(nil),                 // 42: clara.v1.PutChannelResponse
+	(*DeleteChannelRequest)(nil),               // 43: clara.v1.DeleteChannelRequest
+	(*DeleteChannelResponse)(nil),              // 44: clara.v1.DeleteChannelResponse
+	(*CreateChannelPairingRequest)(nil),        // 45: clara.v1.CreateChannelPairingRequest
+	(*CreateChannelPairingResponse)(nil),       // 46: clara.v1.CreateChannelPairingResponse
+	(*CheckChannelPairingRequest)(nil),         // 47: clara.v1.CheckChannelPairingRequest
+	(*CheckChannelPairingResponse)(nil),        // 48: clara.v1.CheckChannelPairingResponse
+	(*StartWeChatRequest)(nil),                 // 49: clara.v1.StartWeChatRequest
+	(*StartWeChatResponse)(nil),                // 50: clara.v1.StartWeChatResponse
+	(*CheckWeChatRequest)(nil),                 // 51: clara.v1.CheckWeChatRequest
+	(*CheckWeChatResponse)(nil),                // 52: clara.v1.CheckWeChatResponse
+	(*ErrorDetail)(nil),                        // 53: clara.v1.ErrorDetail
 }
 var file_clara_v1_integrations_proto_depIdxs = []int32{
 	1,  // 0: clara.v1.Automation.cron:type_name -> clara.v1.AutomationCronTrigger
 	2,  // 1: clara.v1.Automation.inbox:type_name -> clara.v1.AutomationInboxTrigger
 	3,  // 2: clara.v1.Automation.imap:type_name -> clara.v1.AutomationImapTrigger
-	41, // 3: clara.v1.AutomationImapTrigger.error_detail:type_name -> clara.v1.ErrorDetail
+	53, // 3: clara.v1.AutomationImapTrigger.error_detail:type_name -> clara.v1.ErrorDetail
 	0,  // 4: clara.v1.ListAutomationsResponse.automations:type_name -> clara.v1.Automation
 	0,  // 5: clara.v1.PutAutomationRequest.automation:type_name -> clara.v1.Automation
 	0,  // 6: clara.v1.PutAutomationResponse.automation:type_name -> clara.v1.Automation
 	4,  // 7: clara.v1.ListAutomationMessagesResponse.messages:type_name -> clara.v1.AutomationMessage
-	5,  // 8: clara.v1.ListChannelsResponse.channels:type_name -> clara.v1.Channel
-	6,  // 9: clara.v1.ListChannelsResponse.bots:type_name -> clara.v1.ChannelBot
-	5,  // 10: clara.v1.PutChannelRequest.channel:type_name -> clara.v1.Channel
-	5,  // 11: clara.v1.PutChannelResponse.channel:type_name -> clara.v1.Channel
-	12, // [12:12] is the sub-list for method output_type
-	12, // [12:12] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	28, // 8: clara.v1.AgentTickRun.findings:type_name -> clara.v1.AgentTickFinding
+	29, // 9: clara.v1.AgentTickRun.deliveries:type_name -> clara.v1.AgentTickDelivery
+	30, // 10: clara.v1.ListAgentTicksResponse.runs:type_name -> clara.v1.AgentTickRun
+	27, // 11: clara.v1.ListTickSubscriptionsResponse.subscriptions:type_name -> clara.v1.TickSubscription
+	27, // 12: clara.v1.PutTickSubscriptionResponse.subscription:type_name -> clara.v1.TickSubscription
+	5,  // 13: clara.v1.ListChannelsResponse.channels:type_name -> clara.v1.Channel
+	6,  // 14: clara.v1.ListChannelsResponse.bots:type_name -> clara.v1.ChannelBot
+	5,  // 15: clara.v1.PutChannelRequest.channel:type_name -> clara.v1.Channel
+	5,  // 16: clara.v1.PutChannelResponse.channel:type_name -> clara.v1.Channel
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_clara_v1_integrations_proto_init() }
@@ -2545,7 +3382,7 @@ func file_clara_v1_integrations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_clara_v1_integrations_proto_rawDesc), len(file_clara_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   41,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

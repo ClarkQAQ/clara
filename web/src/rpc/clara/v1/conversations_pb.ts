@@ -2728,13 +2728,13 @@ export const ApprovePlanResponseSchema: GenMessage<ApprovePlanResponse> = /*@__P
   messageDesc(file_clara_v1_conversations, 67);
 
 /**
- * Sets or clears feedback on a message in an ordinary conversation.
+ * Sets or clears feedback on an assistant reply.
  *
  * @generated from message clara.v1.SetMessageFeedbackRequest
  */
 export type SetMessageFeedbackRequest = Message<"clara.v1.SetMessageFeedbackRequest"> & {
   /**
-   * ID of the ordinary conversation that contains the message.
+   * ID of the conversation that contains the message.
    *
    * @generated from field: string id = 1;
    */
@@ -3836,7 +3836,7 @@ export const ConversationContextToolSchema: GenMessage<ConversationContextTool> 
   messageDesc(file_clara_v1_conversations, 92);
 
 /**
- * Feedback on an ordinary conversation message or execution turn.
+ * Feedback on an assistant message or execution turn.
  *
  * @generated from enum clara.v1.MessageFeedback
  */

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/messagefeedback"
@@ -28,7 +29,7 @@ type feedbackEvent struct {
 	Disliked bool   `json:"disliked"`
 }
 
-func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation, key string, feedback int64) (int64, error) {
+func (s *Service) SetMessageFeedback(ctx context.Context, account, owner, key string, feedback int64) (int64, error) {
 	if feedback < feedbackNone || feedback > feedbackNegative {
 		return 0, ErrInvalid
 	}
@@ -42,18 +43,19 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
-		chat, err := mutableConversation(ctx, s.DB, tx, account, conversation)
+		chat, err := mutableConversation(ctx, s.DB, tx, account, owner)
 		if err != nil {
 			return err
 		}
-		switch {
-		case chat.Kind != "ordinary":
-			return &ent.NotFoundError{}
-		case chat.Temporary:
+		if chat.Temporary {
 			return ErrTemporaryConversation
 		}
-		target, err := tx.Message.Query().Where(message.KeyEQ(key), message.ConversationIDEQ(conversation),
-			message.RoleEQ("assistant"), message.AttachmentIsNil()).Only(ctx)
+		replies := tx.Message.Query().Where(message.KeyEQ(key), message.ConversationIDEQ(owner),
+			message.RoleEQ("assistant"), message.AttachmentIsNil())
+		if chat.Kind == conversation.KindClara {
+			replies.Where(message.TurnIDNEQ(""))
+		}
+		target, err := replies.Only(ctx)
 		if err != nil {
 			return err
 		}
@@ -63,7 +65,7 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 		}
 		at := now()
 		change, err := s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
-			ConversationID: conversation, Kind: "feedback", Body: string(body), CreatedAt: at,
+			ConversationID: owner, Kind: "feedback", Body: string(body), CreatedAt: at,
 		})
 		if err != nil {
 			return err
@@ -73,12 +75,15 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, conversation,
 			SetDisliked(disliked).Exec(ctx); err != nil {
 			return err
 		}
+		if chat.Kind == conversation.KindClara {
+			return nil
+		}
 		existing, err := tx.MessageFeedback.Update().Where(messagefeedback.MessageIDEQ(key)).
 			SetFeedback(feedback).SetUpdatedAt(at).Save(ctx)
 		if err != nil || existing != 0 || feedback == feedbackNone {
 			return err
 		}
-		if err := tx.MessageFeedback.Create().SetID(revision).SetAccountID(account).SetConversationID(conversation).
+		if err := tx.MessageFeedback.Create().SetID(revision).SetAccountID(account).SetConversationID(owner).
 			SetConversationTitle(chat.Title).SetMessageID(key).SetFeedback(feedback).SetCreatedAt(at).SetUpdatedAt(at).Exec(ctx); err != nil {
 			return err
 		}

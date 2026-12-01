@@ -9,6 +9,25 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
+func TestAgentTickIntervalEnvironment(t *testing.T) {
+	for _, test := range []struct {
+		value string
+		want  time.Duration
+	}{
+		{want: 2 * time.Hour},
+		{value: "45m", want: 45 * time.Minute},
+	} {
+		settings := make(map[string]string)
+		if test.value != "" {
+			settings["AGENT_TICK_INTERVAL"] = test.value
+		}
+		var cfg Env
+		if err := env.ParseWithOptions(&cfg, env.Options{Environment: settings}); err != nil || cfg.AgentTickInterval != test.want {
+			t.Fatalf("interval from %q = %s, %v", test.value, cfg.AgentTickInterval, err)
+		}
+	}
+}
+
 func TestTelegramEnvironment(t *testing.T) {
 	const telegramToken = "123456:abc_def-GHIJKLMNOPQRSTuvwxyz"
 	const apiHash = "fixture-api-hash"

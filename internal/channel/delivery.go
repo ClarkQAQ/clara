@@ -107,6 +107,14 @@ func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliver
 	return status
 }
 
+func deliveryConversation(ctx context.Context, tx *ent.Client, row *ent.ChannelDelivery) (string, error) {
+	if row.TurnID != "" {
+		return tx.Run.Query().Where(run.IDEQ(row.TurnID)).Select(run.FieldConversationID).String(ctx)
+	}
+	return tx.Message.Query().Where(message.KeyEQ(row.MessageID), message.TurnIDEQ(""),
+		message.ChannelIDEQ(row.BindingID), message.RoleEQ("assistant")).Select(message.FieldConversationID).String(ctx)
+}
+
 func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery *ent.ChannelDelivery, conversationID string, err error) {
 	pollCtx := entstore.WithoutDebugLogging(ctx)
 	err = s.database.Write(pollCtx, func(tx *ent.Tx) error {
@@ -122,17 +130,21 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 		if row.State != "pending" || !bytes.Equal(row.Credential, binding.Credential) {
 			return nil
 		}
-		turn, err := tx.Run.Get(ctx, row.TurnID)
+		owner, err := deliveryConversation(pollCtx, tx.Client(), row)
 		if ent.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if _, err := s.database.LockConversation(ctx, tx, turn.ConversationID); ent.IsNotFound(err) {
+		chat, err := s.database.LockConversation(ctx, tx, owner)
+		if ent.IsNotFound(err) {
 			return nil
 		} else if err != nil {
 			return err
+		}
+		if chat.AccountID != binding.Account {
+			return nil
 		}
 		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
 			channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).OnlyID(ctx)
@@ -142,8 +154,11 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 		if err != nil {
 			return err
 		}
-		stillExists, err := tx.Run.Query().Where(run.IDEQ(row.TurnID), run.ConversationIDEQ(turn.ConversationID)).Exist(ctx)
-		if err != nil || !stillExists {
+		currentOwner, err := deliveryConversation(pollCtx, tx.Client(), row)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil || currentOwner != owner {
 			return err
 		}
 		claimed, err := setDeliveryState(ctx, tx, row, "sending")
@@ -151,7 +166,7 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 			return err
 		}
 		row.State = "sending"
-		delivery, conversationID = row, turn.ConversationID
+		delivery, conversationID = row, owner
 		if row.MessageID == "" {
 			s.database.NotifyTimelineAfterCommit(tx, conversationID)
 			return nil
@@ -303,14 +318,12 @@ func (s *Service) recoverDeliveries(ctx context.Context) error {
 		return err
 	}
 	for _, row := range rows {
-		turn, err := s.database.Run.Get(ctx, row.TurnID)
+		conversationID, err := deliveryConversation(ctx, s.database.Client, row)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		var conversationID string
 		var events []entstore.TimelineEvent
-		if turn != nil {
-			conversationID = turn.ConversationID
+		if conversationID != "" {
 			events = append(events, entstore.TimelineEvent{ConversationID: conversationID, TurnID: row.TurnID, Kind: "channel.interrupted",
 				Body: "The external delivery outcome is unknown. Check the channel status.", CreatedAt: time.Now().UnixMilli()})
 		}
@@ -337,8 +350,12 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 		if value.Locked {
 			return agent.ErrLocked
 		}
-		if _, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation)).OnlyID(ctx); err != nil {
-			return err
+		if turn != "" {
+			if _, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation)).OnlyID(ctx); err != nil {
+				return err
+			}
+		} else if target == "" {
+			return &ent.NotFoundError{}
 		}
 		query := tx.ChannelDelivery.Query().Where(channeldelivery.TurnIDEQ(turn), channeldelivery.StateEQ("interrupted"))
 		deliveryTarget := target
@@ -347,6 +364,9 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 				Select(message.FieldSendKey).Only(ctx)
 			if err != nil && !ent.IsNotFound(err) {
 				return err
+			}
+			if row == nil && turn == "" {
+				return &ent.NotFoundError{}
 			}
 			if row != nil && row.SendKey != "" {
 				deliveryTarget = row.SendKey

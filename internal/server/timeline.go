@@ -248,7 +248,7 @@ func timelineRuns(ctx context.Context, tx *ent.Tx, id string, turnIDs []string, 
 		matching = run.Or(matching, run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping),
 			run.And(run.StateEQ(run.StateInterrupted), run.Acknowledged(false)))
 	}
-	return tx.Run.Query().Where(run.ConversationIDEQ(id), matching).
+	return tx.Run.Query().Where(run.ConversationIDEQ(id), run.BackgroundTickEQ(false), matching).
 		Order(ent.Desc(run.FieldStartedAt, run.FieldSequence)).All(ctx)
 }
 

@@ -39,7 +39,8 @@ import { DownloadFileButton, FileAttachment } from './file-preview'
 import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, Storage, type ModelPickerHandle } from './workspace'
 import { AutomationsPage, emptyAutomationDraft, useAutomations, type AutomationDraft } from './automations'
-import { AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from './automation-sidebar'
+import { AgentTickPage } from './agent-tick'
+import { agentTickSelection, AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from './automation-sidebar'
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
 import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { ConversationFilesPage, FilesPage, type FileCreateActions } from './library-files'
@@ -836,7 +837,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     setRailMenu(current => current === menu ? undefined : menu)
   }
 
-  const newTask=()=>{openSchedule();setTaskDraft(emptyAutomationDraft())}
+  const newTask=()=>{openSchedule();if(scheduleID===agentTickSelection)setScheduleID('');setTaskDraft(emptyAutomationDraft())}
   const homeSelected = activeArea === 'chat'
 
   return <PreferencesProvider key={account.id} account={account.id} workspaceSidebar={sidebarSettings}><PersonalAgentNameContext value={personalAgentName}><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
@@ -955,8 +956,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       </Suspense>}
       {knowledgeCreate && <Suspense fallback={null}><KnowledgeCreateDialog action={knowledgeCreate} spaceId={spaceRoute?.spaceId}
         navigate={openSpace} close={() => setKnowledgeCreate(undefined)} /></Suspense>}
-      {page==='schedule' && <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
-        edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />}
+      {page==='schedule' && (scheduleID===agentTickSelection ? <AgentTickPage /> :
+        <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
+          edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />)}
       {page==='calendar' && calendarSection && <Suspense fallback={<section className="page-content" role="status">正在读取…</section>}>
         <CalendarPage key={calendarSection} date={calendarDate} select={setCalendarDate} setToday={setCalendarToday} view={calendarView}
           setView={setCalendarView} section={calendarSection} />
@@ -1660,13 +1662,13 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
       const recoveredFeedback = new Map<string, FeedbackState>()
       const first = value.messages[0]?.sequence
       const oldest = committedOldestPagedSequence.current
-      if (cursorExpired && !resident && !invalidated && oldest !== undefined && first !== undefined) {
+      if ((cursorExpired || (resident && !subscribed)) && !invalidated && oldest !== undefined && first !== undefined) {
         loading.current?.abort()
         let before = first
         while (before > oldest) {
-          const page = await api.getTimeline({id, before, after: oldest - 1n}, {signal})
+          const page = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before, after: oldest - 1n}, {signal})
           if (signal.aborted) return
-          if (page.timelineRevision !== revision || !page.messages.length) break
+          if (('timelineRevision' in page && page.timelineRevision !== revision) || !page.messages.length) break
           for (const message of page.messages) recoveredFeedback.set(message.id, message)
           before = page.messages[0].sequence
         }
@@ -1714,7 +1716,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
           turnFiles: 'turnFiles' in value ? mergeTurnFiles(gap ? [] : previous.turnFiles, value.turnFiles) : []}
       })
       snapshotCursor = value.cursor
-      if (!subscribed || resident || cursorExpired || invalidated) cursor = snapshotCursor
+      if (!subscribed || cursorExpired || invalidated) cursor = snapshotCursor
       return value
     }
     async function watch() {
@@ -1786,7 +1788,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
         } catch (reason) {
           if (signal.aborted) return
           const code = ConnectError.from(reason).code
-          if (watching && smooth && code === Code.FailedPrecondition) {
+          if (watching && code === Code.FailedPrecondition) {
             flush()
             cursorExpired = true
             continue
@@ -2468,8 +2470,14 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       phase: activeSpeech?.messageId === message.id ? activeSpeech.phase : 'idle',
       onClick: () => toggleSpeech(message.id, message.proposal?.markdown ?? message.text),
     } : undefined
+    const canRate = !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
+      !message.attachment && draft === undefined && (!conversation.clara || !!message.turnId)
     return <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
+      submitFeedback={canRate ? async feedback => {
+        const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})
+        setFeedback(message.id, result)
+      } : undefined}
       reaction={reaction}
       timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files}
       reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked ? undefined : () => {
@@ -2479,10 +2487,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     }} report={report} speech={speech} ordinary={!conversation.clara ? {
       branch: supportsBranchAndGoal && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
       regenerate: retry, retrying: retryDisabled,
-      feedback: conversation.locked || conversation.temporary || message.role !== 'assistant' || message.attachment || draft !== undefined ? undefined : async feedback => {
-        const result = await api.setMessageFeedback({id: conversation.id, messageId: message.id, feedback})
-        setFeedback(message.id, result)
-      },
     } : undefined} />
   }
   const timelineRows = messages.flatMap((message, i) => {
@@ -2699,9 +2703,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   </div>
 }
 
-function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery }: {
+function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
-  ordinary?: {branch?: () => void; feedback?: (value: MessageFeedback) => Promise<void>; regenerate?: () => void; retrying?: boolean}
+  ordinary?: {branch?: () => void; regenerate?: () => void; retrying?: boolean}
+  submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
   reaction?: ClaraReactionProps
   retryDelivery: (turnId: string, trigger: HTMLButtonElement, messageId: string) => void
@@ -2714,7 +2719,6 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
     const timer = window.setTimeout(() => setFading(false), 200)
     return () => window.clearTimeout(timer)
   }, [fading])
-  const submitFeedback = ordinary?.feedback
   const feedback: FeedbackActionProps | undefined = submitFeedback && {
     value: message.feedback,
     busy: feedbackBusy,

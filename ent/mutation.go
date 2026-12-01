@@ -7,6 +7,9 @@ import (
 	"clara-cloud/ent/accountpreference"
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/ent/agentcontextrunusage"
+	"clara-cloud/ent/agenttickobservation"
+	"clara-cloud/ent/agenttickrun"
+	"clara-cloud/ent/agentticksubscription"
 	"clara-cloud/ent/apikey"
 	"clara-cloud/ent/auditentry"
 	"clara-cloud/ent/auditsetting"
@@ -110,6 +113,9 @@ const (
 	TypeAccountPreference           = "AccountPreference"
 	TypeAgentContext                = "AgentContext"
 	TypeAgentContextRunUsage        = "AgentContextRunUsage"
+	TypeAgentTickObservation        = "AgentTickObservation"
+	TypeAgentTickRun                = "AgentTickRun"
+	TypeAgentTickSubscription       = "AgentTickSubscription"
 	TypeAuditEntry                  = "AuditEntry"
 	TypeAuditSetting                = "AuditSetting"
 	TypeAutomation                  = "Automation"
@@ -6796,6 +6802,2767 @@ func (m *AgentContextRunUsageMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AgentContextRunUsage edge %s", name)
+}
+
+// AgentTickObservationMutation represents an operation that mutates the AgentTickObservation nodes in the graph.
+type AgentTickObservationMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int64
+	clue_key      *string
+	sources       *jsontext.Value
+	appendsources jsontext.Value
+	clearedFields map[string]struct{}
+	agent         *int64
+	clearedagent  bool
+	done          bool
+	oldValue      func(context.Context) (*AgentTickObservation, error)
+	predicates    []predicate.AgentTickObservation
+}
+
+var _ ent.Mutation = (*AgentTickObservationMutation)(nil)
+
+// agenttickobservationOption allows management of the mutation configuration using functional options.
+type agenttickobservationOption func(*AgentTickObservationMutation)
+
+// newAgentTickObservationMutation creates new mutation for the AgentTickObservation entity.
+func newAgentTickObservationMutation(c config, op Op, opts ...agenttickobservationOption) *AgentTickObservationMutation {
+	m := &AgentTickObservationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAgentTickObservation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAgentTickObservationID sets the ID field of the mutation.
+func withAgentTickObservationID(id int64) agenttickobservationOption {
+	return func(m *AgentTickObservationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AgentTickObservation
+		)
+		m.oldValue = func(ctx context.Context) (*AgentTickObservation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AgentTickObservation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAgentTickObservation sets the old AgentTickObservation of the mutation.
+func withAgentTickObservation(node *AgentTickObservation) agenttickobservationOption {
+	return func(m *AgentTickObservationMutation) {
+		m.oldValue = func(context.Context) (*AgentTickObservation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AgentTickObservationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AgentTickObservationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AgentTickObservation entities.
+func (m *AgentTickObservationMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AgentTickObservationMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AgentTickObservationMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AgentTickObservation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAgentID sets the "agent_id" field.
+func (m *AgentTickObservationMutation) SetAgentID(i int64) {
+	m.agent = &i
+}
+
+// AgentID returns the value of the "agent_id" field in the mutation.
+func (m *AgentTickObservationMutation) AgentID() (r int64, exists bool) {
+	v := m.agent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentID returns the old "agent_id" field's value of the AgentTickObservation entity.
+// If the AgentTickObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickObservationMutation) OldAgentID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentID: %w", err)
+	}
+	return oldValue.AgentID, nil
+}
+
+// ResetAgentID resets all changes to the "agent_id" field.
+func (m *AgentTickObservationMutation) ResetAgentID() {
+	m.agent = nil
+}
+
+// SetClueKey sets the "clue_key" field.
+func (m *AgentTickObservationMutation) SetClueKey(s string) {
+	m.clue_key = &s
+}
+
+// ClueKey returns the value of the "clue_key" field in the mutation.
+func (m *AgentTickObservationMutation) ClueKey() (r string, exists bool) {
+	v := m.clue_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClueKey returns the old "clue_key" field's value of the AgentTickObservation entity.
+// If the AgentTickObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickObservationMutation) OldClueKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClueKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClueKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClueKey: %w", err)
+	}
+	return oldValue.ClueKey, nil
+}
+
+// ResetClueKey resets all changes to the "clue_key" field.
+func (m *AgentTickObservationMutation) ResetClueKey() {
+	m.clue_key = nil
+}
+
+// SetSources sets the "sources" field.
+func (m *AgentTickObservationMutation) SetSources(j jsontext.Value) {
+	m.sources = &j
+	m.appendsources = nil
+}
+
+// Sources returns the value of the "sources" field in the mutation.
+func (m *AgentTickObservationMutation) Sources() (r jsontext.Value, exists bool) {
+	v := m.sources
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSources returns the old "sources" field's value of the AgentTickObservation entity.
+// If the AgentTickObservation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickObservationMutation) OldSources(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSources is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSources requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSources: %w", err)
+	}
+	return oldValue.Sources, nil
+}
+
+// AppendSources adds j to the "sources" field.
+func (m *AgentTickObservationMutation) AppendSources(j jsontext.Value) {
+	m.appendsources = append(m.appendsources, j...)
+}
+
+// AppendedSources returns the list of values that were appended to the "sources" field in this mutation.
+func (m *AgentTickObservationMutation) AppendedSources() (jsontext.Value, bool) {
+	if len(m.appendsources) == 0 {
+		return nil, false
+	}
+	return m.appendsources, true
+}
+
+// ResetSources resets all changes to the "sources" field.
+func (m *AgentTickObservationMutation) ResetSources() {
+	m.sources = nil
+	m.appendsources = nil
+}
+
+// ClearAgent clears the "agent" edge to the ResidentAgent entity.
+func (m *AgentTickObservationMutation) ClearAgent() {
+	m.clearedagent = true
+	m.clearedFields[agenttickobservation.FieldAgentID] = struct{}{}
+}
+
+// AgentCleared reports if the "agent" edge to the ResidentAgent entity was cleared.
+func (m *AgentTickObservationMutation) AgentCleared() bool {
+	return m.clearedagent
+}
+
+// AgentIDs returns the "agent" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AgentID instead. It exists only for internal usage by the builders.
+func (m *AgentTickObservationMutation) AgentIDs() (ids []int64) {
+	if id := m.agent; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAgent resets all changes to the "agent" edge.
+func (m *AgentTickObservationMutation) ResetAgent() {
+	m.agent = nil
+	m.clearedagent = false
+}
+
+// Where appends a list predicates to the AgentTickObservationMutation builder.
+func (m *AgentTickObservationMutation) Where(ps ...predicate.AgentTickObservation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AgentTickObservationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AgentTickObservationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AgentTickObservation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AgentTickObservationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AgentTickObservationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AgentTickObservation).
+func (m *AgentTickObservationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AgentTickObservationMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.agent != nil {
+		fields = append(fields, agenttickobservation.FieldAgentID)
+	}
+	if m.clue_key != nil {
+		fields = append(fields, agenttickobservation.FieldClueKey)
+	}
+	if m.sources != nil {
+		fields = append(fields, agenttickobservation.FieldSources)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AgentTickObservationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case agenttickobservation.FieldAgentID:
+		return m.AgentID()
+	case agenttickobservation.FieldClueKey:
+		return m.ClueKey()
+	case agenttickobservation.FieldSources:
+		return m.Sources()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AgentTickObservationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case agenttickobservation.FieldAgentID:
+		return m.OldAgentID(ctx)
+	case agenttickobservation.FieldClueKey:
+		return m.OldClueKey(ctx)
+	case agenttickobservation.FieldSources:
+		return m.OldSources(ctx)
+	}
+	return nil, fmt.Errorf("unknown AgentTickObservation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentTickObservationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case agenttickobservation.FieldAgentID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentID(v)
+		return nil
+	case agenttickobservation.FieldClueKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClueKey(v)
+		return nil
+	case agenttickobservation.FieldSources:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSources(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickObservation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AgentTickObservationMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AgentTickObservationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentTickObservationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown AgentTickObservation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AgentTickObservationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AgentTickObservationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AgentTickObservationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AgentTickObservation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AgentTickObservationMutation) ResetField(name string) error {
+	switch name {
+	case agenttickobservation.FieldAgentID:
+		m.ResetAgentID()
+		return nil
+	case agenttickobservation.FieldClueKey:
+		m.ResetClueKey()
+		return nil
+	case agenttickobservation.FieldSources:
+		m.ResetSources()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickObservation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AgentTickObservationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.agent != nil {
+		edges = append(edges, agenttickobservation.EdgeAgent)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AgentTickObservationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case agenttickobservation.EdgeAgent:
+		if id := m.agent; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AgentTickObservationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AgentTickObservationMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AgentTickObservationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedagent {
+		edges = append(edges, agenttickobservation.EdgeAgent)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AgentTickObservationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case agenttickobservation.EdgeAgent:
+		return m.clearedagent
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AgentTickObservationMutation) ClearEdge(name string) error {
+	switch name {
+	case agenttickobservation.EdgeAgent:
+		m.ClearAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickObservation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AgentTickObservationMutation) ResetEdge(name string) error {
+	switch name {
+	case agenttickobservation.EdgeAgent:
+		m.ResetAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickObservation edge %s", name)
+}
+
+// AgentTickRunMutation represents an operation that mutates the AgentTickRun nodes in the graph.
+type AgentTickRunMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *int64
+	key                  *string
+	trigger              *agenttickrun.Trigger
+	state                *agenttickrun.State
+	reason               *string
+	organization_state   *string
+	organization_summary *string
+	organization_reason  *string
+	web_reason           *string
+	scheduled_at         *int64
+	addscheduled_at      *int64
+	started_at           *int64
+	addstarted_at        *int64
+	finished_at          *int64
+	addfinished_at       *int64
+	context_version      *int64
+	addcontext_version   *int64
+	checked              *int
+	addchecked           *int
+	findings             *jsontext.Value
+	appendfindings       jsontext.Value
+	message_id           *string
+	clearedFields        map[string]struct{}
+	agent                *int64
+	clearedagent         bool
+	done                 bool
+	oldValue             func(context.Context) (*AgentTickRun, error)
+	predicates           []predicate.AgentTickRun
+}
+
+var _ ent.Mutation = (*AgentTickRunMutation)(nil)
+
+// agenttickrunOption allows management of the mutation configuration using functional options.
+type agenttickrunOption func(*AgentTickRunMutation)
+
+// newAgentTickRunMutation creates new mutation for the AgentTickRun entity.
+func newAgentTickRunMutation(c config, op Op, opts ...agenttickrunOption) *AgentTickRunMutation {
+	m := &AgentTickRunMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAgentTickRun,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAgentTickRunID sets the ID field of the mutation.
+func withAgentTickRunID(id int64) agenttickrunOption {
+	return func(m *AgentTickRunMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AgentTickRun
+		)
+		m.oldValue = func(ctx context.Context) (*AgentTickRun, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AgentTickRun.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAgentTickRun sets the old AgentTickRun of the mutation.
+func withAgentTickRun(node *AgentTickRun) agenttickrunOption {
+	return func(m *AgentTickRunMutation) {
+		m.oldValue = func(context.Context) (*AgentTickRun, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AgentTickRunMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AgentTickRunMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AgentTickRun entities.
+func (m *AgentTickRunMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AgentTickRunMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AgentTickRunMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AgentTickRun.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKey sets the "key" field.
+func (m *AgentTickRunMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *AgentTickRunMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *AgentTickRunMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetAgentID sets the "agent_id" field.
+func (m *AgentTickRunMutation) SetAgentID(i int64) {
+	m.agent = &i
+}
+
+// AgentID returns the value of the "agent_id" field in the mutation.
+func (m *AgentTickRunMutation) AgentID() (r int64, exists bool) {
+	v := m.agent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentID returns the old "agent_id" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldAgentID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentID: %w", err)
+	}
+	return oldValue.AgentID, nil
+}
+
+// ResetAgentID resets all changes to the "agent_id" field.
+func (m *AgentTickRunMutation) ResetAgentID() {
+	m.agent = nil
+}
+
+// SetTrigger sets the "trigger" field.
+func (m *AgentTickRunMutation) SetTrigger(a agenttickrun.Trigger) {
+	m.trigger = &a
+}
+
+// Trigger returns the value of the "trigger" field in the mutation.
+func (m *AgentTickRunMutation) Trigger() (r agenttickrun.Trigger, exists bool) {
+	v := m.trigger
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTrigger returns the old "trigger" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldTrigger(ctx context.Context) (v agenttickrun.Trigger, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTrigger is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTrigger requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTrigger: %w", err)
+	}
+	return oldValue.Trigger, nil
+}
+
+// ResetTrigger resets all changes to the "trigger" field.
+func (m *AgentTickRunMutation) ResetTrigger() {
+	m.trigger = nil
+}
+
+// SetState sets the "state" field.
+func (m *AgentTickRunMutation) SetState(a agenttickrun.State) {
+	m.state = &a
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *AgentTickRunMutation) State() (r agenttickrun.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldState(ctx context.Context) (v agenttickrun.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *AgentTickRunMutation) ResetState() {
+	m.state = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *AgentTickRunMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *AgentTickRunMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *AgentTickRunMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetOrganizationState sets the "organization_state" field.
+func (m *AgentTickRunMutation) SetOrganizationState(s string) {
+	m.organization_state = &s
+}
+
+// OrganizationState returns the value of the "organization_state" field in the mutation.
+func (m *AgentTickRunMutation) OrganizationState() (r string, exists bool) {
+	v := m.organization_state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationState returns the old "organization_state" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldOrganizationState(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationState: %w", err)
+	}
+	return oldValue.OrganizationState, nil
+}
+
+// ResetOrganizationState resets all changes to the "organization_state" field.
+func (m *AgentTickRunMutation) ResetOrganizationState() {
+	m.organization_state = nil
+}
+
+// SetOrganizationSummary sets the "organization_summary" field.
+func (m *AgentTickRunMutation) SetOrganizationSummary(s string) {
+	m.organization_summary = &s
+}
+
+// OrganizationSummary returns the value of the "organization_summary" field in the mutation.
+func (m *AgentTickRunMutation) OrganizationSummary() (r string, exists bool) {
+	v := m.organization_summary
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationSummary returns the old "organization_summary" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldOrganizationSummary(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationSummary is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationSummary requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationSummary: %w", err)
+	}
+	return oldValue.OrganizationSummary, nil
+}
+
+// ResetOrganizationSummary resets all changes to the "organization_summary" field.
+func (m *AgentTickRunMutation) ResetOrganizationSummary() {
+	m.organization_summary = nil
+}
+
+// SetOrganizationReason sets the "organization_reason" field.
+func (m *AgentTickRunMutation) SetOrganizationReason(s string) {
+	m.organization_reason = &s
+}
+
+// OrganizationReason returns the value of the "organization_reason" field in the mutation.
+func (m *AgentTickRunMutation) OrganizationReason() (r string, exists bool) {
+	v := m.organization_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationReason returns the old "organization_reason" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldOrganizationReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationReason: %w", err)
+	}
+	return oldValue.OrganizationReason, nil
+}
+
+// ResetOrganizationReason resets all changes to the "organization_reason" field.
+func (m *AgentTickRunMutation) ResetOrganizationReason() {
+	m.organization_reason = nil
+}
+
+// SetWebReason sets the "web_reason" field.
+func (m *AgentTickRunMutation) SetWebReason(s string) {
+	m.web_reason = &s
+}
+
+// WebReason returns the value of the "web_reason" field in the mutation.
+func (m *AgentTickRunMutation) WebReason() (r string, exists bool) {
+	v := m.web_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWebReason returns the old "web_reason" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldWebReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWebReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWebReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWebReason: %w", err)
+	}
+	return oldValue.WebReason, nil
+}
+
+// ResetWebReason resets all changes to the "web_reason" field.
+func (m *AgentTickRunMutation) ResetWebReason() {
+	m.web_reason = nil
+}
+
+// SetScheduledAt sets the "scheduled_at" field.
+func (m *AgentTickRunMutation) SetScheduledAt(i int64) {
+	m.scheduled_at = &i
+	m.addscheduled_at = nil
+}
+
+// ScheduledAt returns the value of the "scheduled_at" field in the mutation.
+func (m *AgentTickRunMutation) ScheduledAt() (r int64, exists bool) {
+	v := m.scheduled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScheduledAt returns the old "scheduled_at" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldScheduledAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScheduledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScheduledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScheduledAt: %w", err)
+	}
+	return oldValue.ScheduledAt, nil
+}
+
+// AddScheduledAt adds i to the "scheduled_at" field.
+func (m *AgentTickRunMutation) AddScheduledAt(i int64) {
+	if m.addscheduled_at != nil {
+		*m.addscheduled_at += i
+	} else {
+		m.addscheduled_at = &i
+	}
+}
+
+// AddedScheduledAt returns the value that was added to the "scheduled_at" field in this mutation.
+func (m *AgentTickRunMutation) AddedScheduledAt() (r int64, exists bool) {
+	v := m.addscheduled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetScheduledAt resets all changes to the "scheduled_at" field.
+func (m *AgentTickRunMutation) ResetScheduledAt() {
+	m.scheduled_at = nil
+	m.addscheduled_at = nil
+}
+
+// SetStartedAt sets the "started_at" field.
+func (m *AgentTickRunMutation) SetStartedAt(i int64) {
+	m.started_at = &i
+	m.addstarted_at = nil
+}
+
+// StartedAt returns the value of the "started_at" field in the mutation.
+func (m *AgentTickRunMutation) StartedAt() (r int64, exists bool) {
+	v := m.started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAt returns the old "started_at" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldStartedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAt: %w", err)
+	}
+	return oldValue.StartedAt, nil
+}
+
+// AddStartedAt adds i to the "started_at" field.
+func (m *AgentTickRunMutation) AddStartedAt(i int64) {
+	if m.addstarted_at != nil {
+		*m.addstarted_at += i
+	} else {
+		m.addstarted_at = &i
+	}
+}
+
+// AddedStartedAt returns the value that was added to the "started_at" field in this mutation.
+func (m *AgentTickRunMutation) AddedStartedAt() (r int64, exists bool) {
+	v := m.addstarted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStartedAt resets all changes to the "started_at" field.
+func (m *AgentTickRunMutation) ResetStartedAt() {
+	m.started_at = nil
+	m.addstarted_at = nil
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (m *AgentTickRunMutation) SetFinishedAt(i int64) {
+	m.finished_at = &i
+	m.addfinished_at = nil
+}
+
+// FinishedAt returns the value of the "finished_at" field in the mutation.
+func (m *AgentTickRunMutation) FinishedAt() (r int64, exists bool) {
+	v := m.finished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAt returns the old "finished_at" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldFinishedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAt: %w", err)
+	}
+	return oldValue.FinishedAt, nil
+}
+
+// AddFinishedAt adds i to the "finished_at" field.
+func (m *AgentTickRunMutation) AddFinishedAt(i int64) {
+	if m.addfinished_at != nil {
+		*m.addfinished_at += i
+	} else {
+		m.addfinished_at = &i
+	}
+}
+
+// AddedFinishedAt returns the value that was added to the "finished_at" field in this mutation.
+func (m *AgentTickRunMutation) AddedFinishedAt() (r int64, exists bool) {
+	v := m.addfinished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFinishedAt resets all changes to the "finished_at" field.
+func (m *AgentTickRunMutation) ResetFinishedAt() {
+	m.finished_at = nil
+	m.addfinished_at = nil
+}
+
+// SetContextVersion sets the "context_version" field.
+func (m *AgentTickRunMutation) SetContextVersion(i int64) {
+	m.context_version = &i
+	m.addcontext_version = nil
+}
+
+// ContextVersion returns the value of the "context_version" field in the mutation.
+func (m *AgentTickRunMutation) ContextVersion() (r int64, exists bool) {
+	v := m.context_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContextVersion returns the old "context_version" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldContextVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContextVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContextVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContextVersion: %w", err)
+	}
+	return oldValue.ContextVersion, nil
+}
+
+// AddContextVersion adds i to the "context_version" field.
+func (m *AgentTickRunMutation) AddContextVersion(i int64) {
+	if m.addcontext_version != nil {
+		*m.addcontext_version += i
+	} else {
+		m.addcontext_version = &i
+	}
+}
+
+// AddedContextVersion returns the value that was added to the "context_version" field in this mutation.
+func (m *AgentTickRunMutation) AddedContextVersion() (r int64, exists bool) {
+	v := m.addcontext_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetContextVersion resets all changes to the "context_version" field.
+func (m *AgentTickRunMutation) ResetContextVersion() {
+	m.context_version = nil
+	m.addcontext_version = nil
+}
+
+// SetChecked sets the "checked" field.
+func (m *AgentTickRunMutation) SetChecked(i int) {
+	m.checked = &i
+	m.addchecked = nil
+}
+
+// Checked returns the value of the "checked" field in the mutation.
+func (m *AgentTickRunMutation) Checked() (r int, exists bool) {
+	v := m.checked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChecked returns the old "checked" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldChecked(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChecked is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChecked requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChecked: %w", err)
+	}
+	return oldValue.Checked, nil
+}
+
+// AddChecked adds i to the "checked" field.
+func (m *AgentTickRunMutation) AddChecked(i int) {
+	if m.addchecked != nil {
+		*m.addchecked += i
+	} else {
+		m.addchecked = &i
+	}
+}
+
+// AddedChecked returns the value that was added to the "checked" field in this mutation.
+func (m *AgentTickRunMutation) AddedChecked() (r int, exists bool) {
+	v := m.addchecked
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetChecked resets all changes to the "checked" field.
+func (m *AgentTickRunMutation) ResetChecked() {
+	m.checked = nil
+	m.addchecked = nil
+}
+
+// SetFindings sets the "findings" field.
+func (m *AgentTickRunMutation) SetFindings(j jsontext.Value) {
+	m.findings = &j
+	m.appendfindings = nil
+}
+
+// Findings returns the value of the "findings" field in the mutation.
+func (m *AgentTickRunMutation) Findings() (r jsontext.Value, exists bool) {
+	v := m.findings
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFindings returns the old "findings" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldFindings(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFindings is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFindings requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFindings: %w", err)
+	}
+	return oldValue.Findings, nil
+}
+
+// AppendFindings adds j to the "findings" field.
+func (m *AgentTickRunMutation) AppendFindings(j jsontext.Value) {
+	m.appendfindings = append(m.appendfindings, j...)
+}
+
+// AppendedFindings returns the list of values that were appended to the "findings" field in this mutation.
+func (m *AgentTickRunMutation) AppendedFindings() (jsontext.Value, bool) {
+	if len(m.appendfindings) == 0 {
+		return nil, false
+	}
+	return m.appendfindings, true
+}
+
+// ClearFindings clears the value of the "findings" field.
+func (m *AgentTickRunMutation) ClearFindings() {
+	m.findings = nil
+	m.appendfindings = nil
+	m.clearedFields[agenttickrun.FieldFindings] = struct{}{}
+}
+
+// FindingsCleared returns if the "findings" field was cleared in this mutation.
+func (m *AgentTickRunMutation) FindingsCleared() bool {
+	_, ok := m.clearedFields[agenttickrun.FieldFindings]
+	return ok
+}
+
+// ResetFindings resets all changes to the "findings" field.
+func (m *AgentTickRunMutation) ResetFindings() {
+	m.findings = nil
+	m.appendfindings = nil
+	delete(m.clearedFields, agenttickrun.FieldFindings)
+}
+
+// SetMessageID sets the "message_id" field.
+func (m *AgentTickRunMutation) SetMessageID(s string) {
+	m.message_id = &s
+}
+
+// MessageID returns the value of the "message_id" field in the mutation.
+func (m *AgentTickRunMutation) MessageID() (r string, exists bool) {
+	v := m.message_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessageID returns the old "message_id" field's value of the AgentTickRun entity.
+// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickRunMutation) OldMessageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessageID: %w", err)
+	}
+	return oldValue.MessageID, nil
+}
+
+// ResetMessageID resets all changes to the "message_id" field.
+func (m *AgentTickRunMutation) ResetMessageID() {
+	m.message_id = nil
+}
+
+// ClearAgent clears the "agent" edge to the ResidentAgent entity.
+func (m *AgentTickRunMutation) ClearAgent() {
+	m.clearedagent = true
+	m.clearedFields[agenttickrun.FieldAgentID] = struct{}{}
+}
+
+// AgentCleared reports if the "agent" edge to the ResidentAgent entity was cleared.
+func (m *AgentTickRunMutation) AgentCleared() bool {
+	return m.clearedagent
+}
+
+// AgentIDs returns the "agent" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AgentID instead. It exists only for internal usage by the builders.
+func (m *AgentTickRunMutation) AgentIDs() (ids []int64) {
+	if id := m.agent; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAgent resets all changes to the "agent" edge.
+func (m *AgentTickRunMutation) ResetAgent() {
+	m.agent = nil
+	m.clearedagent = false
+}
+
+// Where appends a list predicates to the AgentTickRunMutation builder.
+func (m *AgentTickRunMutation) Where(ps ...predicate.AgentTickRun) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AgentTickRunMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AgentTickRunMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AgentTickRun, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AgentTickRunMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AgentTickRunMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AgentTickRun).
+func (m *AgentTickRunMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AgentTickRunMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.key != nil {
+		fields = append(fields, agenttickrun.FieldKey)
+	}
+	if m.agent != nil {
+		fields = append(fields, agenttickrun.FieldAgentID)
+	}
+	if m.trigger != nil {
+		fields = append(fields, agenttickrun.FieldTrigger)
+	}
+	if m.state != nil {
+		fields = append(fields, agenttickrun.FieldState)
+	}
+	if m.reason != nil {
+		fields = append(fields, agenttickrun.FieldReason)
+	}
+	if m.organization_state != nil {
+		fields = append(fields, agenttickrun.FieldOrganizationState)
+	}
+	if m.organization_summary != nil {
+		fields = append(fields, agenttickrun.FieldOrganizationSummary)
+	}
+	if m.organization_reason != nil {
+		fields = append(fields, agenttickrun.FieldOrganizationReason)
+	}
+	if m.web_reason != nil {
+		fields = append(fields, agenttickrun.FieldWebReason)
+	}
+	if m.scheduled_at != nil {
+		fields = append(fields, agenttickrun.FieldScheduledAt)
+	}
+	if m.started_at != nil {
+		fields = append(fields, agenttickrun.FieldStartedAt)
+	}
+	if m.finished_at != nil {
+		fields = append(fields, agenttickrun.FieldFinishedAt)
+	}
+	if m.context_version != nil {
+		fields = append(fields, agenttickrun.FieldContextVersion)
+	}
+	if m.checked != nil {
+		fields = append(fields, agenttickrun.FieldChecked)
+	}
+	if m.findings != nil {
+		fields = append(fields, agenttickrun.FieldFindings)
+	}
+	if m.message_id != nil {
+		fields = append(fields, agenttickrun.FieldMessageID)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AgentTickRunMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case agenttickrun.FieldKey:
+		return m.Key()
+	case agenttickrun.FieldAgentID:
+		return m.AgentID()
+	case agenttickrun.FieldTrigger:
+		return m.Trigger()
+	case agenttickrun.FieldState:
+		return m.State()
+	case agenttickrun.FieldReason:
+		return m.Reason()
+	case agenttickrun.FieldOrganizationState:
+		return m.OrganizationState()
+	case agenttickrun.FieldOrganizationSummary:
+		return m.OrganizationSummary()
+	case agenttickrun.FieldOrganizationReason:
+		return m.OrganizationReason()
+	case agenttickrun.FieldWebReason:
+		return m.WebReason()
+	case agenttickrun.FieldScheduledAt:
+		return m.ScheduledAt()
+	case agenttickrun.FieldStartedAt:
+		return m.StartedAt()
+	case agenttickrun.FieldFinishedAt:
+		return m.FinishedAt()
+	case agenttickrun.FieldContextVersion:
+		return m.ContextVersion()
+	case agenttickrun.FieldChecked:
+		return m.Checked()
+	case agenttickrun.FieldFindings:
+		return m.Findings()
+	case agenttickrun.FieldMessageID:
+		return m.MessageID()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AgentTickRunMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case agenttickrun.FieldKey:
+		return m.OldKey(ctx)
+	case agenttickrun.FieldAgentID:
+		return m.OldAgentID(ctx)
+	case agenttickrun.FieldTrigger:
+		return m.OldTrigger(ctx)
+	case agenttickrun.FieldState:
+		return m.OldState(ctx)
+	case agenttickrun.FieldReason:
+		return m.OldReason(ctx)
+	case agenttickrun.FieldOrganizationState:
+		return m.OldOrganizationState(ctx)
+	case agenttickrun.FieldOrganizationSummary:
+		return m.OldOrganizationSummary(ctx)
+	case agenttickrun.FieldOrganizationReason:
+		return m.OldOrganizationReason(ctx)
+	case agenttickrun.FieldWebReason:
+		return m.OldWebReason(ctx)
+	case agenttickrun.FieldScheduledAt:
+		return m.OldScheduledAt(ctx)
+	case agenttickrun.FieldStartedAt:
+		return m.OldStartedAt(ctx)
+	case agenttickrun.FieldFinishedAt:
+		return m.OldFinishedAt(ctx)
+	case agenttickrun.FieldContextVersion:
+		return m.OldContextVersion(ctx)
+	case agenttickrun.FieldChecked:
+		return m.OldChecked(ctx)
+	case agenttickrun.FieldFindings:
+		return m.OldFindings(ctx)
+	case agenttickrun.FieldMessageID:
+		return m.OldMessageID(ctx)
+	}
+	return nil, fmt.Errorf("unknown AgentTickRun field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentTickRunMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case agenttickrun.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case agenttickrun.FieldAgentID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentID(v)
+		return nil
+	case agenttickrun.FieldTrigger:
+		v, ok := value.(agenttickrun.Trigger)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTrigger(v)
+		return nil
+	case agenttickrun.FieldState:
+		v, ok := value.(agenttickrun.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case agenttickrun.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case agenttickrun.FieldOrganizationState:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationState(v)
+		return nil
+	case agenttickrun.FieldOrganizationSummary:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationSummary(v)
+		return nil
+	case agenttickrun.FieldOrganizationReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationReason(v)
+		return nil
+	case agenttickrun.FieldWebReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWebReason(v)
+		return nil
+	case agenttickrun.FieldScheduledAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScheduledAt(v)
+		return nil
+	case agenttickrun.FieldStartedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAt(v)
+		return nil
+	case agenttickrun.FieldFinishedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAt(v)
+		return nil
+	case agenttickrun.FieldContextVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContextVersion(v)
+		return nil
+	case agenttickrun.FieldChecked:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChecked(v)
+		return nil
+	case agenttickrun.FieldFindings:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFindings(v)
+		return nil
+	case agenttickrun.FieldMessageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessageID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickRun field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AgentTickRunMutation) AddedFields() []string {
+	var fields []string
+	if m.addscheduled_at != nil {
+		fields = append(fields, agenttickrun.FieldScheduledAt)
+	}
+	if m.addstarted_at != nil {
+		fields = append(fields, agenttickrun.FieldStartedAt)
+	}
+	if m.addfinished_at != nil {
+		fields = append(fields, agenttickrun.FieldFinishedAt)
+	}
+	if m.addcontext_version != nil {
+		fields = append(fields, agenttickrun.FieldContextVersion)
+	}
+	if m.addchecked != nil {
+		fields = append(fields, agenttickrun.FieldChecked)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AgentTickRunMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case agenttickrun.FieldScheduledAt:
+		return m.AddedScheduledAt()
+	case agenttickrun.FieldStartedAt:
+		return m.AddedStartedAt()
+	case agenttickrun.FieldFinishedAt:
+		return m.AddedFinishedAt()
+	case agenttickrun.FieldContextVersion:
+		return m.AddedContextVersion()
+	case agenttickrun.FieldChecked:
+		return m.AddedChecked()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentTickRunMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case agenttickrun.FieldScheduledAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddScheduledAt(v)
+		return nil
+	case agenttickrun.FieldStartedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartedAt(v)
+		return nil
+	case agenttickrun.FieldFinishedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFinishedAt(v)
+		return nil
+	case agenttickrun.FieldContextVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddContextVersion(v)
+		return nil
+	case agenttickrun.FieldChecked:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddChecked(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickRun numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AgentTickRunMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(agenttickrun.FieldFindings) {
+		fields = append(fields, agenttickrun.FieldFindings)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AgentTickRunMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AgentTickRunMutation) ClearField(name string) error {
+	switch name {
+	case agenttickrun.FieldFindings:
+		m.ClearFindings()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickRun nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AgentTickRunMutation) ResetField(name string) error {
+	switch name {
+	case agenttickrun.FieldKey:
+		m.ResetKey()
+		return nil
+	case agenttickrun.FieldAgentID:
+		m.ResetAgentID()
+		return nil
+	case agenttickrun.FieldTrigger:
+		m.ResetTrigger()
+		return nil
+	case agenttickrun.FieldState:
+		m.ResetState()
+		return nil
+	case agenttickrun.FieldReason:
+		m.ResetReason()
+		return nil
+	case agenttickrun.FieldOrganizationState:
+		m.ResetOrganizationState()
+		return nil
+	case agenttickrun.FieldOrganizationSummary:
+		m.ResetOrganizationSummary()
+		return nil
+	case agenttickrun.FieldOrganizationReason:
+		m.ResetOrganizationReason()
+		return nil
+	case agenttickrun.FieldWebReason:
+		m.ResetWebReason()
+		return nil
+	case agenttickrun.FieldScheduledAt:
+		m.ResetScheduledAt()
+		return nil
+	case agenttickrun.FieldStartedAt:
+		m.ResetStartedAt()
+		return nil
+	case agenttickrun.FieldFinishedAt:
+		m.ResetFinishedAt()
+		return nil
+	case agenttickrun.FieldContextVersion:
+		m.ResetContextVersion()
+		return nil
+	case agenttickrun.FieldChecked:
+		m.ResetChecked()
+		return nil
+	case agenttickrun.FieldFindings:
+		m.ResetFindings()
+		return nil
+	case agenttickrun.FieldMessageID:
+		m.ResetMessageID()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickRun field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AgentTickRunMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.agent != nil {
+		edges = append(edges, agenttickrun.EdgeAgent)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AgentTickRunMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case agenttickrun.EdgeAgent:
+		if id := m.agent; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AgentTickRunMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AgentTickRunMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AgentTickRunMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedagent {
+		edges = append(edges, agenttickrun.EdgeAgent)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AgentTickRunMutation) EdgeCleared(name string) bool {
+	switch name {
+	case agenttickrun.EdgeAgent:
+		return m.clearedagent
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AgentTickRunMutation) ClearEdge(name string) error {
+	switch name {
+	case agenttickrun.EdgeAgent:
+		m.ClearAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickRun unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AgentTickRunMutation) ResetEdge(name string) error {
+	switch name {
+	case agenttickrun.EdgeAgent:
+		m.ResetAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickRun edge %s", name)
+}
+
+// AgentTickSubscriptionMutation represents an operation that mutates the AgentTickSubscription nodes in the graph.
+type AgentTickSubscriptionMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *string
+	target             *string
+	revision           *int64
+	addrevision        *int64
+	updated_at         *int64
+	addupdated_at      *int64
+	last_attempt_at    *int64
+	addlast_attempt_at *int64
+	last_checked_at    *int64
+	addlast_checked_at *int64
+	requested          *bool
+	clearedFields      map[string]struct{}
+	agent              *int64
+	clearedagent       bool
+	done               bool
+	oldValue           func(context.Context) (*AgentTickSubscription, error)
+	predicates         []predicate.AgentTickSubscription
+}
+
+var _ ent.Mutation = (*AgentTickSubscriptionMutation)(nil)
+
+// agentticksubscriptionOption allows management of the mutation configuration using functional options.
+type agentticksubscriptionOption func(*AgentTickSubscriptionMutation)
+
+// newAgentTickSubscriptionMutation creates new mutation for the AgentTickSubscription entity.
+func newAgentTickSubscriptionMutation(c config, op Op, opts ...agentticksubscriptionOption) *AgentTickSubscriptionMutation {
+	m := &AgentTickSubscriptionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAgentTickSubscription,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAgentTickSubscriptionID sets the ID field of the mutation.
+func withAgentTickSubscriptionID(id string) agentticksubscriptionOption {
+	return func(m *AgentTickSubscriptionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AgentTickSubscription
+		)
+		m.oldValue = func(ctx context.Context) (*AgentTickSubscription, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AgentTickSubscription.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAgentTickSubscription sets the old AgentTickSubscription of the mutation.
+func withAgentTickSubscription(node *AgentTickSubscription) agentticksubscriptionOption {
+	return func(m *AgentTickSubscriptionMutation) {
+		m.oldValue = func(context.Context) (*AgentTickSubscription, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AgentTickSubscriptionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AgentTickSubscriptionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of AgentTickSubscription entities.
+func (m *AgentTickSubscriptionMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AgentTickSubscriptionMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AgentTickSubscriptionMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AgentTickSubscription.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAgentID sets the "agent_id" field.
+func (m *AgentTickSubscriptionMutation) SetAgentID(i int64) {
+	m.agent = &i
+}
+
+// AgentID returns the value of the "agent_id" field in the mutation.
+func (m *AgentTickSubscriptionMutation) AgentID() (r int64, exists bool) {
+	v := m.agent
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAgentID returns the old "agent_id" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldAgentID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAgentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAgentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAgentID: %w", err)
+	}
+	return oldValue.AgentID, nil
+}
+
+// ResetAgentID resets all changes to the "agent_id" field.
+func (m *AgentTickSubscriptionMutation) ResetAgentID() {
+	m.agent = nil
+}
+
+// SetTarget sets the "target" field.
+func (m *AgentTickSubscriptionMutation) SetTarget(s string) {
+	m.target = &s
+}
+
+// Target returns the value of the "target" field in the mutation.
+func (m *AgentTickSubscriptionMutation) Target() (r string, exists bool) {
+	v := m.target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTarget returns the old "target" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldTarget(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTarget is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTarget requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTarget: %w", err)
+	}
+	return oldValue.Target, nil
+}
+
+// ResetTarget resets all changes to the "target" field.
+func (m *AgentTickSubscriptionMutation) ResetTarget() {
+	m.target = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *AgentTickSubscriptionMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *AgentTickSubscriptionMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *AgentTickSubscriptionMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *AgentTickSubscriptionMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *AgentTickSubscriptionMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *AgentTickSubscriptionMutation) SetUpdatedAt(i int64) {
+	m.updated_at = &i
+	m.addupdated_at = nil
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *AgentTickSubscriptionMutation) UpdatedAt() (r int64, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldUpdatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// AddUpdatedAt adds i to the "updated_at" field.
+func (m *AgentTickSubscriptionMutation) AddUpdatedAt(i int64) {
+	if m.addupdated_at != nil {
+		*m.addupdated_at += i
+	} else {
+		m.addupdated_at = &i
+	}
+}
+
+// AddedUpdatedAt returns the value that was added to the "updated_at" field in this mutation.
+func (m *AgentTickSubscriptionMutation) AddedUpdatedAt() (r int64, exists bool) {
+	v := m.addupdated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *AgentTickSubscriptionMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	m.addupdated_at = nil
+}
+
+// SetLastAttemptAt sets the "last_attempt_at" field.
+func (m *AgentTickSubscriptionMutation) SetLastAttemptAt(i int64) {
+	m.last_attempt_at = &i
+	m.addlast_attempt_at = nil
+}
+
+// LastAttemptAt returns the value of the "last_attempt_at" field in the mutation.
+func (m *AgentTickSubscriptionMutation) LastAttemptAt() (r int64, exists bool) {
+	v := m.last_attempt_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastAttemptAt returns the old "last_attempt_at" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldLastAttemptAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastAttemptAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastAttemptAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastAttemptAt: %w", err)
+	}
+	return oldValue.LastAttemptAt, nil
+}
+
+// AddLastAttemptAt adds i to the "last_attempt_at" field.
+func (m *AgentTickSubscriptionMutation) AddLastAttemptAt(i int64) {
+	if m.addlast_attempt_at != nil {
+		*m.addlast_attempt_at += i
+	} else {
+		m.addlast_attempt_at = &i
+	}
+}
+
+// AddedLastAttemptAt returns the value that was added to the "last_attempt_at" field in this mutation.
+func (m *AgentTickSubscriptionMutation) AddedLastAttemptAt() (r int64, exists bool) {
+	v := m.addlast_attempt_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastAttemptAt resets all changes to the "last_attempt_at" field.
+func (m *AgentTickSubscriptionMutation) ResetLastAttemptAt() {
+	m.last_attempt_at = nil
+	m.addlast_attempt_at = nil
+}
+
+// SetLastCheckedAt sets the "last_checked_at" field.
+func (m *AgentTickSubscriptionMutation) SetLastCheckedAt(i int64) {
+	m.last_checked_at = &i
+	m.addlast_checked_at = nil
+}
+
+// LastCheckedAt returns the value of the "last_checked_at" field in the mutation.
+func (m *AgentTickSubscriptionMutation) LastCheckedAt() (r int64, exists bool) {
+	v := m.last_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastCheckedAt returns the old "last_checked_at" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldLastCheckedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastCheckedAt: %w", err)
+	}
+	return oldValue.LastCheckedAt, nil
+}
+
+// AddLastCheckedAt adds i to the "last_checked_at" field.
+func (m *AgentTickSubscriptionMutation) AddLastCheckedAt(i int64) {
+	if m.addlast_checked_at != nil {
+		*m.addlast_checked_at += i
+	} else {
+		m.addlast_checked_at = &i
+	}
+}
+
+// AddedLastCheckedAt returns the value that was added to the "last_checked_at" field in this mutation.
+func (m *AgentTickSubscriptionMutation) AddedLastCheckedAt() (r int64, exists bool) {
+	v := m.addlast_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastCheckedAt resets all changes to the "last_checked_at" field.
+func (m *AgentTickSubscriptionMutation) ResetLastCheckedAt() {
+	m.last_checked_at = nil
+	m.addlast_checked_at = nil
+}
+
+// SetRequested sets the "requested" field.
+func (m *AgentTickSubscriptionMutation) SetRequested(b bool) {
+	m.requested = &b
+}
+
+// Requested returns the value of the "requested" field in the mutation.
+func (m *AgentTickSubscriptionMutation) Requested() (r bool, exists bool) {
+	v := m.requested
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequested returns the old "requested" field's value of the AgentTickSubscription entity.
+// If the AgentTickSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AgentTickSubscriptionMutation) OldRequested(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequested is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequested requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequested: %w", err)
+	}
+	return oldValue.Requested, nil
+}
+
+// ResetRequested resets all changes to the "requested" field.
+func (m *AgentTickSubscriptionMutation) ResetRequested() {
+	m.requested = nil
+}
+
+// ClearAgent clears the "agent" edge to the ResidentAgent entity.
+func (m *AgentTickSubscriptionMutation) ClearAgent() {
+	m.clearedagent = true
+	m.clearedFields[agentticksubscription.FieldAgentID] = struct{}{}
+}
+
+// AgentCleared reports if the "agent" edge to the ResidentAgent entity was cleared.
+func (m *AgentTickSubscriptionMutation) AgentCleared() bool {
+	return m.clearedagent
+}
+
+// AgentIDs returns the "agent" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AgentID instead. It exists only for internal usage by the builders.
+func (m *AgentTickSubscriptionMutation) AgentIDs() (ids []int64) {
+	if id := m.agent; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAgent resets all changes to the "agent" edge.
+func (m *AgentTickSubscriptionMutation) ResetAgent() {
+	m.agent = nil
+	m.clearedagent = false
+}
+
+// Where appends a list predicates to the AgentTickSubscriptionMutation builder.
+func (m *AgentTickSubscriptionMutation) Where(ps ...predicate.AgentTickSubscription) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AgentTickSubscriptionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AgentTickSubscriptionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AgentTickSubscription, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AgentTickSubscriptionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AgentTickSubscriptionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AgentTickSubscription).
+func (m *AgentTickSubscriptionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AgentTickSubscriptionMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.agent != nil {
+		fields = append(fields, agentticksubscription.FieldAgentID)
+	}
+	if m.target != nil {
+		fields = append(fields, agentticksubscription.FieldTarget)
+	}
+	if m.revision != nil {
+		fields = append(fields, agentticksubscription.FieldRevision)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, agentticksubscription.FieldUpdatedAt)
+	}
+	if m.last_attempt_at != nil {
+		fields = append(fields, agentticksubscription.FieldLastAttemptAt)
+	}
+	if m.last_checked_at != nil {
+		fields = append(fields, agentticksubscription.FieldLastCheckedAt)
+	}
+	if m.requested != nil {
+		fields = append(fields, agentticksubscription.FieldRequested)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AgentTickSubscriptionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case agentticksubscription.FieldAgentID:
+		return m.AgentID()
+	case agentticksubscription.FieldTarget:
+		return m.Target()
+	case agentticksubscription.FieldRevision:
+		return m.Revision()
+	case agentticksubscription.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case agentticksubscription.FieldLastAttemptAt:
+		return m.LastAttemptAt()
+	case agentticksubscription.FieldLastCheckedAt:
+		return m.LastCheckedAt()
+	case agentticksubscription.FieldRequested:
+		return m.Requested()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AgentTickSubscriptionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case agentticksubscription.FieldAgentID:
+		return m.OldAgentID(ctx)
+	case agentticksubscription.FieldTarget:
+		return m.OldTarget(ctx)
+	case agentticksubscription.FieldRevision:
+		return m.OldRevision(ctx)
+	case agentticksubscription.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case agentticksubscription.FieldLastAttemptAt:
+		return m.OldLastAttemptAt(ctx)
+	case agentticksubscription.FieldLastCheckedAt:
+		return m.OldLastCheckedAt(ctx)
+	case agentticksubscription.FieldRequested:
+		return m.OldRequested(ctx)
+	}
+	return nil, fmt.Errorf("unknown AgentTickSubscription field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentTickSubscriptionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case agentticksubscription.FieldAgentID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAgentID(v)
+		return nil
+	case agentticksubscription.FieldTarget:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTarget(v)
+		return nil
+	case agentticksubscription.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case agentticksubscription.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case agentticksubscription.FieldLastAttemptAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastAttemptAt(v)
+		return nil
+	case agentticksubscription.FieldLastCheckedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastCheckedAt(v)
+		return nil
+	case agentticksubscription.FieldRequested:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequested(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickSubscription field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AgentTickSubscriptionMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, agentticksubscription.FieldRevision)
+	}
+	if m.addupdated_at != nil {
+		fields = append(fields, agentticksubscription.FieldUpdatedAt)
+	}
+	if m.addlast_attempt_at != nil {
+		fields = append(fields, agentticksubscription.FieldLastAttemptAt)
+	}
+	if m.addlast_checked_at != nil {
+		fields = append(fields, agentticksubscription.FieldLastCheckedAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AgentTickSubscriptionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case agentticksubscription.FieldRevision:
+		return m.AddedRevision()
+	case agentticksubscription.FieldUpdatedAt:
+		return m.AddedUpdatedAt()
+	case agentticksubscription.FieldLastAttemptAt:
+		return m.AddedLastAttemptAt()
+	case agentticksubscription.FieldLastCheckedAt:
+		return m.AddedLastCheckedAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AgentTickSubscriptionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case agentticksubscription.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	case agentticksubscription.FieldUpdatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUpdatedAt(v)
+		return nil
+	case agentticksubscription.FieldLastAttemptAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastAttemptAt(v)
+		return nil
+	case agentticksubscription.FieldLastCheckedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastCheckedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickSubscription numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AgentTickSubscriptionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AgentTickSubscriptionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AgentTickSubscriptionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AgentTickSubscription nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AgentTickSubscriptionMutation) ResetField(name string) error {
+	switch name {
+	case agentticksubscription.FieldAgentID:
+		m.ResetAgentID()
+		return nil
+	case agentticksubscription.FieldTarget:
+		m.ResetTarget()
+		return nil
+	case agentticksubscription.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case agentticksubscription.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case agentticksubscription.FieldLastAttemptAt:
+		m.ResetLastAttemptAt()
+		return nil
+	case agentticksubscription.FieldLastCheckedAt:
+		m.ResetLastCheckedAt()
+		return nil
+	case agentticksubscription.FieldRequested:
+		m.ResetRequested()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickSubscription field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AgentTickSubscriptionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.agent != nil {
+		edges = append(edges, agentticksubscription.EdgeAgent)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AgentTickSubscriptionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case agentticksubscription.EdgeAgent:
+		if id := m.agent; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AgentTickSubscriptionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AgentTickSubscriptionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AgentTickSubscriptionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedagent {
+		edges = append(edges, agentticksubscription.EdgeAgent)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AgentTickSubscriptionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case agentticksubscription.EdgeAgent:
+		return m.clearedagent
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AgentTickSubscriptionMutation) ClearEdge(name string) error {
+	switch name {
+	case agentticksubscription.EdgeAgent:
+		m.ClearAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickSubscription unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AgentTickSubscriptionMutation) ResetEdge(name string) error {
+	switch name {
+	case agentticksubscription.EdgeAgent:
+		m.ResetAgent()
+		return nil
+	}
+	return fmt.Errorf("unknown AgentTickSubscription edge %s", name)
 }
 
 // AuditEntryMutation represents an operation that mutates the AuditEntry nodes in the graph.
@@ -50020,21 +52787,39 @@ func (m *RequestSettingMutation) ResetEdge(name string) error {
 // ResidentAgentMutation represents an operation that mutates the ResidentAgent nodes in the graph.
 type ResidentAgentMutation struct {
 	config
-	op                     Op
-	typ                    string
-	id                     *int64
-	paused                 *bool
-	clearedFields          map[string]struct{}
-	account                *string
-	clearedaccount         bool
-	conversation           *string
-	clearedconversation    bool
-	resident_events        map[int64]struct{}
-	removedresident_events map[int64]struct{}
-	clearedresident_events bool
-	done                   bool
-	oldValue               func(context.Context) (*ResidentAgent, error)
-	predicates             []predicate.ResidentAgent
+	op                        Op
+	typ                       string
+	id                        *int64
+	paused                    *bool
+	tick_next_at              *int64
+	addtick_next_at           *int64
+	tick_schedule_base        *int64
+	addtick_schedule_base     *int64
+	tick_context_version      *int64
+	addtick_context_version   *int64
+	tick_findings             *jsontext.Value
+	appendtick_findings       jsontext.Value
+	tick_memory               *string
+	clearedFields             map[string]struct{}
+	account                   *string
+	clearedaccount            bool
+	conversation              *string
+	clearedconversation       bool
+	resident_events           map[int64]struct{}
+	removedresident_events    map[int64]struct{}
+	clearedresident_events    bool
+	tick_runs                 map[int64]struct{}
+	removedtick_runs          map[int64]struct{}
+	clearedtick_runs          bool
+	tick_subscriptions        map[string]struct{}
+	removedtick_subscriptions map[string]struct{}
+	clearedtick_subscriptions bool
+	tick_observations         map[int64]struct{}
+	removedtick_observations  map[int64]struct{}
+	clearedtick_observations  bool
+	done                      bool
+	oldValue                  func(context.Context) (*ResidentAgent, error)
+	predicates                []predicate.ResidentAgent
 }
 
 var _ ent.Mutation = (*ResidentAgentMutation)(nil)
@@ -50249,6 +53034,275 @@ func (m *ResidentAgentMutation) ResetPaused() {
 	m.paused = nil
 }
 
+// SetTickNextAt sets the "tick_next_at" field.
+func (m *ResidentAgentMutation) SetTickNextAt(i int64) {
+	m.tick_next_at = &i
+	m.addtick_next_at = nil
+}
+
+// TickNextAt returns the value of the "tick_next_at" field in the mutation.
+func (m *ResidentAgentMutation) TickNextAt() (r int64, exists bool) {
+	v := m.tick_next_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickNextAt returns the old "tick_next_at" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickNextAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickNextAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickNextAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickNextAt: %w", err)
+	}
+	return oldValue.TickNextAt, nil
+}
+
+// AddTickNextAt adds i to the "tick_next_at" field.
+func (m *ResidentAgentMutation) AddTickNextAt(i int64) {
+	if m.addtick_next_at != nil {
+		*m.addtick_next_at += i
+	} else {
+		m.addtick_next_at = &i
+	}
+}
+
+// AddedTickNextAt returns the value that was added to the "tick_next_at" field in this mutation.
+func (m *ResidentAgentMutation) AddedTickNextAt() (r int64, exists bool) {
+	v := m.addtick_next_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTickNextAt resets all changes to the "tick_next_at" field.
+func (m *ResidentAgentMutation) ResetTickNextAt() {
+	m.tick_next_at = nil
+	m.addtick_next_at = nil
+}
+
+// SetTickScheduleBase sets the "tick_schedule_base" field.
+func (m *ResidentAgentMutation) SetTickScheduleBase(i int64) {
+	m.tick_schedule_base = &i
+	m.addtick_schedule_base = nil
+}
+
+// TickScheduleBase returns the value of the "tick_schedule_base" field in the mutation.
+func (m *ResidentAgentMutation) TickScheduleBase() (r int64, exists bool) {
+	v := m.tick_schedule_base
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickScheduleBase returns the old "tick_schedule_base" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickScheduleBase(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickScheduleBase is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickScheduleBase requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickScheduleBase: %w", err)
+	}
+	return oldValue.TickScheduleBase, nil
+}
+
+// AddTickScheduleBase adds i to the "tick_schedule_base" field.
+func (m *ResidentAgentMutation) AddTickScheduleBase(i int64) {
+	if m.addtick_schedule_base != nil {
+		*m.addtick_schedule_base += i
+	} else {
+		m.addtick_schedule_base = &i
+	}
+}
+
+// AddedTickScheduleBase returns the value that was added to the "tick_schedule_base" field in this mutation.
+func (m *ResidentAgentMutation) AddedTickScheduleBase() (r int64, exists bool) {
+	v := m.addtick_schedule_base
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTickScheduleBase resets all changes to the "tick_schedule_base" field.
+func (m *ResidentAgentMutation) ResetTickScheduleBase() {
+	m.tick_schedule_base = nil
+	m.addtick_schedule_base = nil
+}
+
+// SetTickContextVersion sets the "tick_context_version" field.
+func (m *ResidentAgentMutation) SetTickContextVersion(i int64) {
+	m.tick_context_version = &i
+	m.addtick_context_version = nil
+}
+
+// TickContextVersion returns the value of the "tick_context_version" field in the mutation.
+func (m *ResidentAgentMutation) TickContextVersion() (r int64, exists bool) {
+	v := m.tick_context_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickContextVersion returns the old "tick_context_version" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickContextVersion(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickContextVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickContextVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickContextVersion: %w", err)
+	}
+	return oldValue.TickContextVersion, nil
+}
+
+// AddTickContextVersion adds i to the "tick_context_version" field.
+func (m *ResidentAgentMutation) AddTickContextVersion(i int64) {
+	if m.addtick_context_version != nil {
+		*m.addtick_context_version += i
+	} else {
+		m.addtick_context_version = &i
+	}
+}
+
+// AddedTickContextVersion returns the value that was added to the "tick_context_version" field in this mutation.
+func (m *ResidentAgentMutation) AddedTickContextVersion() (r int64, exists bool) {
+	v := m.addtick_context_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTickContextVersion resets all changes to the "tick_context_version" field.
+func (m *ResidentAgentMutation) ResetTickContextVersion() {
+	m.tick_context_version = nil
+	m.addtick_context_version = nil
+}
+
+// SetTickFindings sets the "tick_findings" field.
+func (m *ResidentAgentMutation) SetTickFindings(j jsontext.Value) {
+	m.tick_findings = &j
+	m.appendtick_findings = nil
+}
+
+// TickFindings returns the value of the "tick_findings" field in the mutation.
+func (m *ResidentAgentMutation) TickFindings() (r jsontext.Value, exists bool) {
+	v := m.tick_findings
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickFindings returns the old "tick_findings" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickFindings(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickFindings is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickFindings requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickFindings: %w", err)
+	}
+	return oldValue.TickFindings, nil
+}
+
+// AppendTickFindings adds j to the "tick_findings" field.
+func (m *ResidentAgentMutation) AppendTickFindings(j jsontext.Value) {
+	m.appendtick_findings = append(m.appendtick_findings, j...)
+}
+
+// AppendedTickFindings returns the list of values that were appended to the "tick_findings" field in this mutation.
+func (m *ResidentAgentMutation) AppendedTickFindings() (jsontext.Value, bool) {
+	if len(m.appendtick_findings) == 0 {
+		return nil, false
+	}
+	return m.appendtick_findings, true
+}
+
+// ClearTickFindings clears the value of the "tick_findings" field.
+func (m *ResidentAgentMutation) ClearTickFindings() {
+	m.tick_findings = nil
+	m.appendtick_findings = nil
+	m.clearedFields[residentagent.FieldTickFindings] = struct{}{}
+}
+
+// TickFindingsCleared returns if the "tick_findings" field was cleared in this mutation.
+func (m *ResidentAgentMutation) TickFindingsCleared() bool {
+	_, ok := m.clearedFields[residentagent.FieldTickFindings]
+	return ok
+}
+
+// ResetTickFindings resets all changes to the "tick_findings" field.
+func (m *ResidentAgentMutation) ResetTickFindings() {
+	m.tick_findings = nil
+	m.appendtick_findings = nil
+	delete(m.clearedFields, residentagent.FieldTickFindings)
+}
+
+// SetTickMemory sets the "tick_memory" field.
+func (m *ResidentAgentMutation) SetTickMemory(s string) {
+	m.tick_memory = &s
+}
+
+// TickMemory returns the value of the "tick_memory" field in the mutation.
+func (m *ResidentAgentMutation) TickMemory() (r string, exists bool) {
+	v := m.tick_memory
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickMemory returns the old "tick_memory" field's value of the ResidentAgent entity.
+// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ResidentAgentMutation) OldTickMemory(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickMemory is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickMemory requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickMemory: %w", err)
+	}
+	return oldValue.TickMemory, nil
+}
+
+// ResetTickMemory resets all changes to the "tick_memory" field.
+func (m *ResidentAgentMutation) ResetTickMemory() {
+	m.tick_memory = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *ResidentAgentMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -50357,6 +53411,168 @@ func (m *ResidentAgentMutation) ResetResidentEvents() {
 	m.removedresident_events = nil
 }
 
+// AddTickRunIDs adds the "tick_runs" edge to the AgentTickRun entity by ids.
+func (m *ResidentAgentMutation) AddTickRunIDs(ids ...int64) {
+	if m.tick_runs == nil {
+		m.tick_runs = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.tick_runs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTickRuns clears the "tick_runs" edge to the AgentTickRun entity.
+func (m *ResidentAgentMutation) ClearTickRuns() {
+	m.clearedtick_runs = true
+}
+
+// TickRunsCleared reports if the "tick_runs" edge to the AgentTickRun entity was cleared.
+func (m *ResidentAgentMutation) TickRunsCleared() bool {
+	return m.clearedtick_runs
+}
+
+// RemoveTickRunIDs removes the "tick_runs" edge to the AgentTickRun entity by IDs.
+func (m *ResidentAgentMutation) RemoveTickRunIDs(ids ...int64) {
+	if m.removedtick_runs == nil {
+		m.removedtick_runs = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.tick_runs, ids[i])
+		m.removedtick_runs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTickRuns returns the removed IDs of the "tick_runs" edge to the AgentTickRun entity.
+func (m *ResidentAgentMutation) RemovedTickRunsIDs() (ids []int64) {
+	for id := range m.removedtick_runs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TickRunsIDs returns the "tick_runs" edge IDs in the mutation.
+func (m *ResidentAgentMutation) TickRunsIDs() (ids []int64) {
+	for id := range m.tick_runs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTickRuns resets all changes to the "tick_runs" edge.
+func (m *ResidentAgentMutation) ResetTickRuns() {
+	m.tick_runs = nil
+	m.clearedtick_runs = false
+	m.removedtick_runs = nil
+}
+
+// AddTickSubscriptionIDs adds the "tick_subscriptions" edge to the AgentTickSubscription entity by ids.
+func (m *ResidentAgentMutation) AddTickSubscriptionIDs(ids ...string) {
+	if m.tick_subscriptions == nil {
+		m.tick_subscriptions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.tick_subscriptions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTickSubscriptions clears the "tick_subscriptions" edge to the AgentTickSubscription entity.
+func (m *ResidentAgentMutation) ClearTickSubscriptions() {
+	m.clearedtick_subscriptions = true
+}
+
+// TickSubscriptionsCleared reports if the "tick_subscriptions" edge to the AgentTickSubscription entity was cleared.
+func (m *ResidentAgentMutation) TickSubscriptionsCleared() bool {
+	return m.clearedtick_subscriptions
+}
+
+// RemoveTickSubscriptionIDs removes the "tick_subscriptions" edge to the AgentTickSubscription entity by IDs.
+func (m *ResidentAgentMutation) RemoveTickSubscriptionIDs(ids ...string) {
+	if m.removedtick_subscriptions == nil {
+		m.removedtick_subscriptions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.tick_subscriptions, ids[i])
+		m.removedtick_subscriptions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTickSubscriptions returns the removed IDs of the "tick_subscriptions" edge to the AgentTickSubscription entity.
+func (m *ResidentAgentMutation) RemovedTickSubscriptionsIDs() (ids []string) {
+	for id := range m.removedtick_subscriptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TickSubscriptionsIDs returns the "tick_subscriptions" edge IDs in the mutation.
+func (m *ResidentAgentMutation) TickSubscriptionsIDs() (ids []string) {
+	for id := range m.tick_subscriptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTickSubscriptions resets all changes to the "tick_subscriptions" edge.
+func (m *ResidentAgentMutation) ResetTickSubscriptions() {
+	m.tick_subscriptions = nil
+	m.clearedtick_subscriptions = false
+	m.removedtick_subscriptions = nil
+}
+
+// AddTickObservationIDs adds the "tick_observations" edge to the AgentTickObservation entity by ids.
+func (m *ResidentAgentMutation) AddTickObservationIDs(ids ...int64) {
+	if m.tick_observations == nil {
+		m.tick_observations = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.tick_observations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTickObservations clears the "tick_observations" edge to the AgentTickObservation entity.
+func (m *ResidentAgentMutation) ClearTickObservations() {
+	m.clearedtick_observations = true
+}
+
+// TickObservationsCleared reports if the "tick_observations" edge to the AgentTickObservation entity was cleared.
+func (m *ResidentAgentMutation) TickObservationsCleared() bool {
+	return m.clearedtick_observations
+}
+
+// RemoveTickObservationIDs removes the "tick_observations" edge to the AgentTickObservation entity by IDs.
+func (m *ResidentAgentMutation) RemoveTickObservationIDs(ids ...int64) {
+	if m.removedtick_observations == nil {
+		m.removedtick_observations = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.tick_observations, ids[i])
+		m.removedtick_observations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTickObservations returns the removed IDs of the "tick_observations" edge to the AgentTickObservation entity.
+func (m *ResidentAgentMutation) RemovedTickObservationsIDs() (ids []int64) {
+	for id := range m.removedtick_observations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TickObservationsIDs returns the "tick_observations" edge IDs in the mutation.
+func (m *ResidentAgentMutation) TickObservationsIDs() (ids []int64) {
+	for id := range m.tick_observations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTickObservations resets all changes to the "tick_observations" edge.
+func (m *ResidentAgentMutation) ResetTickObservations() {
+	m.tick_observations = nil
+	m.clearedtick_observations = false
+	m.removedtick_observations = nil
+}
+
 // Where appends a list predicates to the ResidentAgentMutation builder.
 func (m *ResidentAgentMutation) Where(ps ...predicate.ResidentAgent) {
 	m.predicates = append(m.predicates, ps...)
@@ -50391,7 +53607,7 @@ func (m *ResidentAgentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ResidentAgentMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 8)
 	if m.conversation != nil {
 		fields = append(fields, residentagent.FieldConversationID)
 	}
@@ -50400,6 +53616,21 @@ func (m *ResidentAgentMutation) Fields() []string {
 	}
 	if m.paused != nil {
 		fields = append(fields, residentagent.FieldPaused)
+	}
+	if m.tick_next_at != nil {
+		fields = append(fields, residentagent.FieldTickNextAt)
+	}
+	if m.tick_schedule_base != nil {
+		fields = append(fields, residentagent.FieldTickScheduleBase)
+	}
+	if m.tick_context_version != nil {
+		fields = append(fields, residentagent.FieldTickContextVersion)
+	}
+	if m.tick_findings != nil {
+		fields = append(fields, residentagent.FieldTickFindings)
+	}
+	if m.tick_memory != nil {
+		fields = append(fields, residentagent.FieldTickMemory)
 	}
 	return fields
 }
@@ -50415,6 +53646,16 @@ func (m *ResidentAgentMutation) Field(name string) (ent.Value, bool) {
 		return m.AccountID()
 	case residentagent.FieldPaused:
 		return m.Paused()
+	case residentagent.FieldTickNextAt:
+		return m.TickNextAt()
+	case residentagent.FieldTickScheduleBase:
+		return m.TickScheduleBase()
+	case residentagent.FieldTickContextVersion:
+		return m.TickContextVersion()
+	case residentagent.FieldTickFindings:
+		return m.TickFindings()
+	case residentagent.FieldTickMemory:
+		return m.TickMemory()
 	}
 	return nil, false
 }
@@ -50430,6 +53671,16 @@ func (m *ResidentAgentMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldAccountID(ctx)
 	case residentagent.FieldPaused:
 		return m.OldPaused(ctx)
+	case residentagent.FieldTickNextAt:
+		return m.OldTickNextAt(ctx)
+	case residentagent.FieldTickScheduleBase:
+		return m.OldTickScheduleBase(ctx)
+	case residentagent.FieldTickContextVersion:
+		return m.OldTickContextVersion(ctx)
+	case residentagent.FieldTickFindings:
+		return m.OldTickFindings(ctx)
+	case residentagent.FieldTickMemory:
+		return m.OldTickMemory(ctx)
 	}
 	return nil, fmt.Errorf("unknown ResidentAgent field %s", name)
 }
@@ -50460,6 +53711,41 @@ func (m *ResidentAgentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPaused(v)
 		return nil
+	case residentagent.FieldTickNextAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickNextAt(v)
+		return nil
+	case residentagent.FieldTickScheduleBase:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickScheduleBase(v)
+		return nil
+	case residentagent.FieldTickContextVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickContextVersion(v)
+		return nil
+	case residentagent.FieldTickFindings:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickFindings(v)
+		return nil
+	case residentagent.FieldTickMemory:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickMemory(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent field %s", name)
 }
@@ -50467,13 +53753,31 @@ func (m *ResidentAgentMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *ResidentAgentMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addtick_next_at != nil {
+		fields = append(fields, residentagent.FieldTickNextAt)
+	}
+	if m.addtick_schedule_base != nil {
+		fields = append(fields, residentagent.FieldTickScheduleBase)
+	}
+	if m.addtick_context_version != nil {
+		fields = append(fields, residentagent.FieldTickContextVersion)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *ResidentAgentMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case residentagent.FieldTickNextAt:
+		return m.AddedTickNextAt()
+	case residentagent.FieldTickScheduleBase:
+		return m.AddedTickScheduleBase()
+	case residentagent.FieldTickContextVersion:
+		return m.AddedTickContextVersion()
+	}
 	return nil, false
 }
 
@@ -50482,6 +53786,27 @@ func (m *ResidentAgentMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ResidentAgentMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case residentagent.FieldTickNextAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTickNextAt(v)
+		return nil
+	case residentagent.FieldTickScheduleBase:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTickScheduleBase(v)
+		return nil
+	case residentagent.FieldTickContextVersion:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTickContextVersion(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent numeric field %s", name)
 }
@@ -50489,7 +53814,11 @@ func (m *ResidentAgentMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ResidentAgentMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(residentagent.FieldTickFindings) {
+		fields = append(fields, residentagent.FieldTickFindings)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -50502,6 +53831,11 @@ func (m *ResidentAgentMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ResidentAgentMutation) ClearField(name string) error {
+	switch name {
+	case residentagent.FieldTickFindings:
+		m.ClearTickFindings()
+		return nil
+	}
 	return fmt.Errorf("unknown ResidentAgent nullable field %s", name)
 }
 
@@ -50518,13 +53852,28 @@ func (m *ResidentAgentMutation) ResetField(name string) error {
 	case residentagent.FieldPaused:
 		m.ResetPaused()
 		return nil
+	case residentagent.FieldTickNextAt:
+		m.ResetTickNextAt()
+		return nil
+	case residentagent.FieldTickScheduleBase:
+		m.ResetTickScheduleBase()
+		return nil
+	case residentagent.FieldTickContextVersion:
+		m.ResetTickContextVersion()
+		return nil
+	case residentagent.FieldTickFindings:
+		m.ResetTickFindings()
+		return nil
+	case residentagent.FieldTickMemory:
+		m.ResetTickMemory()
+		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ResidentAgentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 6)
 	if m.account != nil {
 		edges = append(edges, residentagent.EdgeAccount)
 	}
@@ -50533,6 +53882,15 @@ func (m *ResidentAgentMutation) AddedEdges() []string {
 	}
 	if m.resident_events != nil {
 		edges = append(edges, residentagent.EdgeResidentEvents)
+	}
+	if m.tick_runs != nil {
+		edges = append(edges, residentagent.EdgeTickRuns)
+	}
+	if m.tick_subscriptions != nil {
+		edges = append(edges, residentagent.EdgeTickSubscriptions)
+	}
+	if m.tick_observations != nil {
+		edges = append(edges, residentagent.EdgeTickObservations)
 	}
 	return edges
 }
@@ -50555,15 +53913,42 @@ func (m *ResidentAgentMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case residentagent.EdgeTickRuns:
+		ids := make([]ent.Value, 0, len(m.tick_runs))
+		for id := range m.tick_runs {
+			ids = append(ids, id)
+		}
+		return ids
+	case residentagent.EdgeTickSubscriptions:
+		ids := make([]ent.Value, 0, len(m.tick_subscriptions))
+		for id := range m.tick_subscriptions {
+			ids = append(ids, id)
+		}
+		return ids
+	case residentagent.EdgeTickObservations:
+		ids := make([]ent.Value, 0, len(m.tick_observations))
+		for id := range m.tick_observations {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ResidentAgentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 6)
 	if m.removedresident_events != nil {
 		edges = append(edges, residentagent.EdgeResidentEvents)
+	}
+	if m.removedtick_runs != nil {
+		edges = append(edges, residentagent.EdgeTickRuns)
+	}
+	if m.removedtick_subscriptions != nil {
+		edges = append(edges, residentagent.EdgeTickSubscriptions)
+	}
+	if m.removedtick_observations != nil {
+		edges = append(edges, residentagent.EdgeTickObservations)
 	}
 	return edges
 }
@@ -50578,13 +53963,31 @@ func (m *ResidentAgentMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case residentagent.EdgeTickRuns:
+		ids := make([]ent.Value, 0, len(m.removedtick_runs))
+		for id := range m.removedtick_runs {
+			ids = append(ids, id)
+		}
+		return ids
+	case residentagent.EdgeTickSubscriptions:
+		ids := make([]ent.Value, 0, len(m.removedtick_subscriptions))
+		for id := range m.removedtick_subscriptions {
+			ids = append(ids, id)
+		}
+		return ids
+	case residentagent.EdgeTickObservations:
+		ids := make([]ent.Value, 0, len(m.removedtick_observations))
+		for id := range m.removedtick_observations {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ResidentAgentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 6)
 	if m.clearedaccount {
 		edges = append(edges, residentagent.EdgeAccount)
 	}
@@ -50593,6 +53996,15 @@ func (m *ResidentAgentMutation) ClearedEdges() []string {
 	}
 	if m.clearedresident_events {
 		edges = append(edges, residentagent.EdgeResidentEvents)
+	}
+	if m.clearedtick_runs {
+		edges = append(edges, residentagent.EdgeTickRuns)
+	}
+	if m.clearedtick_subscriptions {
+		edges = append(edges, residentagent.EdgeTickSubscriptions)
+	}
+	if m.clearedtick_observations {
+		edges = append(edges, residentagent.EdgeTickObservations)
 	}
 	return edges
 }
@@ -50607,6 +54019,12 @@ func (m *ResidentAgentMutation) EdgeCleared(name string) bool {
 		return m.clearedconversation
 	case residentagent.EdgeResidentEvents:
 		return m.clearedresident_events
+	case residentagent.EdgeTickRuns:
+		return m.clearedtick_runs
+	case residentagent.EdgeTickSubscriptions:
+		return m.clearedtick_subscriptions
+	case residentagent.EdgeTickObservations:
+		return m.clearedtick_observations
 	}
 	return false
 }
@@ -50637,6 +54055,15 @@ func (m *ResidentAgentMutation) ResetEdge(name string) error {
 		return nil
 	case residentagent.EdgeResidentEvents:
 		m.ResetResidentEvents()
+		return nil
+	case residentagent.EdgeTickRuns:
+		m.ResetTickRuns()
+		return nil
+	case residentagent.EdgeTickSubscriptions:
+		m.ResetTickSubscriptions()
+		return nil
+	case residentagent.EdgeTickObservations:
+		m.ResetTickObservations()
 		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent edge %s", name)
@@ -51900,6 +55327,7 @@ type RunMutation struct {
 	reasoning_effort                    *string
 	plan_mode                           *bool
 	kind                                *run.Kind
+	background_tick                     *bool
 	sequence                            *int64
 	addsequence                         *int64
 	clearedFields                       map[string]struct{}
@@ -52490,6 +55918,42 @@ func (m *RunMutation) ResetKind() {
 	m.kind = nil
 }
 
+// SetBackgroundTick sets the "background_tick" field.
+func (m *RunMutation) SetBackgroundTick(b bool) {
+	m.background_tick = &b
+}
+
+// BackgroundTick returns the value of the "background_tick" field in the mutation.
+func (m *RunMutation) BackgroundTick() (r bool, exists bool) {
+	v := m.background_tick
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBackgroundTick returns the old "background_tick" field's value of the Run entity.
+// If the Run object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RunMutation) OldBackgroundTick(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBackgroundTick is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBackgroundTick requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBackgroundTick: %w", err)
+	}
+	return oldValue.BackgroundTick, nil
+}
+
+// ResetBackgroundTick resets all changes to the "background_tick" field.
+func (m *RunMutation) ResetBackgroundTick() {
+	m.background_tick = nil
+}
+
 // SetSequence sets the "sequence" field.
 func (m *RunMutation) SetSequence(i int64) {
 	m.sequence = &i
@@ -52862,7 +56326,7 @@ func (m *RunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RunMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.conversation != nil {
 		fields = append(fields, run.FieldConversationID)
 	}
@@ -52895,6 +56359,9 @@ func (m *RunMutation) Fields() []string {
 	}
 	if m.kind != nil {
 		fields = append(fields, run.FieldKind)
+	}
+	if m.background_tick != nil {
+		fields = append(fields, run.FieldBackgroundTick)
 	}
 	if m.sequence != nil {
 		fields = append(fields, run.FieldSequence)
@@ -52929,6 +56396,8 @@ func (m *RunMutation) Field(name string) (ent.Value, bool) {
 		return m.PlanMode()
 	case run.FieldKind:
 		return m.Kind()
+	case run.FieldBackgroundTick:
+		return m.BackgroundTick()
 	case run.FieldSequence:
 		return m.Sequence()
 	}
@@ -52962,6 +56431,8 @@ func (m *RunMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldPlanMode(ctx)
 	case run.FieldKind:
 		return m.OldKind(ctx)
+	case run.FieldBackgroundTick:
+		return m.OldBackgroundTick(ctx)
 	case run.FieldSequence:
 		return m.OldSequence(ctx)
 	}
@@ -53049,6 +56520,13 @@ func (m *RunMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetKind(v)
+		return nil
+	case run.FieldBackgroundTick:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBackgroundTick(v)
 		return nil
 	case run.FieldSequence:
 		v, ok := value.(int64)
@@ -53192,6 +56670,9 @@ func (m *RunMutation) ResetField(name string) error {
 		return nil
 	case run.FieldKind:
 		m.ResetKind()
+		return nil
+	case run.FieldBackgroundTick:
+		m.ResetBackgroundTick()
 		return nil
 	case run.FieldSequence:
 		m.ResetSequence()

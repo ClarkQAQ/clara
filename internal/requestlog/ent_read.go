@@ -276,7 +276,7 @@ func entBody(row *ent.RequestLog, direction requestbody.Direction) Body {
 			return Body{State: body.State, Format: body.Format, Data: body.Body}
 		}
 	}
-	return Body{State: "unavailable"}
+	return Body{State: StateUnavailable}
 }
 
 func (s Store) Export(ctx context.Context, filter Filter, write func(Entry) error) error {

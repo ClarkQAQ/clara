@@ -89,6 +89,71 @@ func TestMessageDeliveryOrderingRetryAndRouteInvalidation(t *testing.T) {
 	t.Run("Postgres", func(t *testing.T) { testMessageDelivery(t, postgresfixture.DSN(t)) })
 }
 
+func TestStandaloneChannelDeliveryRetriesAndDeletesWithConversation(t *testing.T) {
+	ctx := t.Context()
+	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+	database, err := testutil.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if err := testutil.Account(ctx, database, "one", "one@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	service, err := New(database, nil, nil, cfg, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, err := service.Put(ctx, "one", "", "wechat", "123", "credential", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := service.enabled(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding = bindings[binding.ID]
+	chat, err := database.Conversation.Create().SetID("personal").SetAccountID("one").SetTitle("Personal").
+		SetKind(conversation.KindClara).SetUpdatedAt(1).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "tick-message"
+	if err := database.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").
+		SetBody("Tick finding").SetCreatedAt(1).SetChannelID(binding.ID).SetDeliveryState("pending").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ChannelDelivery.Create().SetID(key).SetTurnID("").SetMessageID(key).SetBindingID(binding.ID).
+		SetCredential(binding.Credential).SetBody("Tick finding").SetReplyKey("").SetSequence(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	failed := errors.New("unknown outcome")
+	adapter := &deliveryAdapter{failure: failed}
+	if _, err := service.deliver(ctx, binding, adapter); !errors.Is(err, failed) {
+		t.Fatalf("deliver interrupted Tick notification: %v", err)
+	}
+	if err := service.Retry(ctx, "one", chat.ID, ""); !ent.IsNotFound(err) {
+		t.Fatalf("retry must identify the standalone message: %v", err)
+	}
+	if err := service.Retry(ctx, "one", chat.ID, "", key); err != nil {
+		t.Fatal(err)
+	}
+	adapter.failure = nil
+	if delivered, err := service.deliver(ctx, binding, adapter); err != nil || !delivered || len(adapter.calls) != 2 {
+		t.Fatalf("retry Tick notification: %v %v %v", delivered, err, adapter.calls)
+	}
+	state, err := database.Message.Query().Where(message.KeyEQ(key)).Select(message.FieldDeliveryState).String(ctx)
+	if err != nil || state != "delivered" {
+		t.Fatalf("notification delivery state: %q %v", state, err)
+	}
+	if err := database.Write(ctx, func(tx *ent.Tx) error { return entstore.DeleteConversationDeliveries(ctx, tx, chat.ID) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ChannelDelivery.Get(ctx, key); !ent.IsNotFound(err) {
+		t.Fatalf("standalone outbox row remains after cleanup: %v", err)
+	}
+}
+
 func testMessageDelivery(t *testing.T, dsn string) {
 	t.Helper()
 	var logs bytes.Buffer

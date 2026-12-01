@@ -22,7 +22,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Feedback on an ordinary conversation message or execution turn.
+// Feedback on an assistant message or execution turn.
 type MessageFeedback int32
 
 const (
@@ -5073,10 +5073,10 @@ func (x *ApprovePlanResponse) GetTurnId() string {
 	return ""
 }
 
-// Sets or clears feedback on a message in an ordinary conversation.
+// Sets or clears feedback on an assistant reply.
 type SetMessageFeedbackRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// ID of the ordinary conversation that contains the message.
+	// ID of the conversation that contains the message.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// ID of the message to rate.
 	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`

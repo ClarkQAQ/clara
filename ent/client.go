@@ -15,6 +15,9 @@ import (
 	"clara-cloud/ent/accountpreference"
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/ent/agentcontextrunusage"
+	"clara-cloud/ent/agenttickobservation"
+	"clara-cloud/ent/agenttickrun"
+	"clara-cloud/ent/agentticksubscription"
 	"clara-cloud/ent/apikey"
 	"clara-cloud/ent/auditentry"
 	"clara-cloud/ent/auditsetting"
@@ -114,6 +117,12 @@ type Client struct {
 	AgentContext *AgentContextClient
 	// AgentContextRunUsage is the client for interacting with the AgentContextRunUsage builders.
 	AgentContextRunUsage *AgentContextRunUsageClient
+	// AgentTickObservation is the client for interacting with the AgentTickObservation builders.
+	AgentTickObservation *AgentTickObservationClient
+	// AgentTickRun is the client for interacting with the AgentTickRun builders.
+	AgentTickRun *AgentTickRunClient
+	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
+	AgentTickSubscription *AgentTickSubscriptionClient
 	// AuditEntry is the client for interacting with the AuditEntry builders.
 	AuditEntry *AuditEntryClient
 	// AuditSetting is the client for interacting with the AuditSetting builders.
@@ -282,6 +291,9 @@ func (c *Client) init() {
 	c.AccountPreference = NewAccountPreferenceClient(c.config)
 	c.AgentContext = NewAgentContextClient(c.config)
 	c.AgentContextRunUsage = NewAgentContextRunUsageClient(c.config)
+	c.AgentTickObservation = NewAgentTickObservationClient(c.config)
+	c.AgentTickRun = NewAgentTickRunClient(c.config)
+	c.AgentTickSubscription = NewAgentTickSubscriptionClient(c.config)
 	c.AuditEntry = NewAuditEntryClient(c.config)
 	c.AuditSetting = NewAuditSettingClient(c.config)
 	c.Automation = NewAutomationClient(c.config)
@@ -455,6 +467,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AccountPreference:           NewAccountPreferenceClient(cfg),
 		AgentContext:                NewAgentContextClient(cfg),
 		AgentContextRunUsage:        NewAgentContextRunUsageClient(cfg),
+		AgentTickObservation:        NewAgentTickObservationClient(cfg),
+		AgentTickRun:                NewAgentTickRunClient(cfg),
+		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
 		AuditEntry:                  NewAuditEntryClient(cfg),
 		AuditSetting:                NewAuditSettingClient(cfg),
 		Automation:                  NewAutomationClient(cfg),
@@ -555,6 +570,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AccountPreference:           NewAccountPreferenceClient(cfg),
 		AgentContext:                NewAgentContextClient(cfg),
 		AgentContextRunUsage:        NewAgentContextRunUsageClient(cfg),
+		AgentTickObservation:        NewAgentTickObservationClient(cfg),
+		AgentTickRun:                NewAgentTickRunClient(cfg),
+		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
 		AuditEntry:                  NewAuditEntryClient(cfg),
 		AuditSetting:                NewAuditSettingClient(cfg),
 		Automation:                  NewAutomationClient(cfg),
@@ -661,7 +679,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
-		c.AgentContextRunUsage, c.AuditEntry, c.AuditSetting, c.Automation,
+		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
+		c.AgentTickSubscription, c.AuditEntry, c.AuditSetting, c.Automation,
 		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCharge,
 		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
 		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
@@ -689,7 +708,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
-		c.AgentContextRunUsage, c.AuditEntry, c.AuditSetting, c.Automation,
+		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
+		c.AgentTickSubscription, c.AuditEntry, c.AuditSetting, c.Automation,
 		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCharge,
 		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
 		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
@@ -725,6 +745,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AgentContext.mutate(ctx, m)
 	case *AgentContextRunUsageMutation:
 		return c.AgentContextRunUsage.mutate(ctx, m)
+	case *AgentTickObservationMutation:
+		return c.AgentTickObservation.mutate(ctx, m)
+	case *AgentTickRunMutation:
+		return c.AgentTickRun.mutate(ctx, m)
+	case *AgentTickSubscriptionMutation:
+		return c.AgentTickSubscription.mutate(ctx, m)
 	case *AuditEntryMutation:
 		return c.AuditEntry.mutate(ctx, m)
 	case *AuditSettingMutation:
@@ -2104,6 +2130,453 @@ func (c *AgentContextRunUsageClient) mutate(ctx context.Context, m *AgentContext
 		return (&AgentContextRunUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AgentContextRunUsage mutation op: %q", m.Op())
+	}
+}
+
+// AgentTickObservationClient is a client for the AgentTickObservation schema.
+type AgentTickObservationClient struct {
+	config
+}
+
+// NewAgentTickObservationClient returns a client for the AgentTickObservation from the given config.
+func NewAgentTickObservationClient(c config) *AgentTickObservationClient {
+	return &AgentTickObservationClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agenttickobservation.Hooks(f(g(h())))`.
+func (c *AgentTickObservationClient) Use(hooks ...Hook) {
+	c.hooks.AgentTickObservation = append(c.hooks.AgentTickObservation, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agenttickobservation.Intercept(f(g(h())))`.
+func (c *AgentTickObservationClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentTickObservation = append(c.inters.AgentTickObservation, interceptors...)
+}
+
+// Create returns a builder for creating a AgentTickObservation entity.
+func (c *AgentTickObservationClient) Create() *AgentTickObservationCreate {
+	mutation := newAgentTickObservationMutation(c.config, OpCreate)
+	return &AgentTickObservationCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentTickObservation entities.
+func (c *AgentTickObservationClient) CreateBulk(builders ...*AgentTickObservationCreate) *AgentTickObservationCreateBulk {
+	return &AgentTickObservationCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentTickObservationClient) MapCreateBulk(slice any, setFunc func(*AgentTickObservationCreate, int)) *AgentTickObservationCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentTickObservationCreateBulk{err: fmt.Errorf("calling to AgentTickObservationClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentTickObservationCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentTickObservationCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentTickObservation.
+func (c *AgentTickObservationClient) Update() *AgentTickObservationUpdate {
+	mutation := newAgentTickObservationMutation(c.config, OpUpdate)
+	return &AgentTickObservationUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentTickObservationClient) UpdateOne(_m *AgentTickObservation) *AgentTickObservationUpdateOne {
+	mutation := newAgentTickObservationMutation(c.config, OpUpdateOne, withAgentTickObservation(_m))
+	return &AgentTickObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentTickObservationClient) UpdateOneID(id int64) *AgentTickObservationUpdateOne {
+	mutation := newAgentTickObservationMutation(c.config, OpUpdateOne, withAgentTickObservationID(id))
+	return &AgentTickObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentTickObservation.
+func (c *AgentTickObservationClient) Delete() *AgentTickObservationDelete {
+	mutation := newAgentTickObservationMutation(c.config, OpDelete)
+	return &AgentTickObservationDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentTickObservationClient) DeleteOne(_m *AgentTickObservation) *AgentTickObservationDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentTickObservationClient) DeleteOneID(id int64) *AgentTickObservationDeleteOne {
+	builder := c.Delete().Where(agenttickobservation.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentTickObservationDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentTickObservation.
+func (c *AgentTickObservationClient) Query() *AgentTickObservationQuery {
+	return &AgentTickObservationQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentTickObservation},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentTickObservation entity by its id.
+func (c *AgentTickObservationClient) Get(ctx context.Context, id int64) (*AgentTickObservation, error) {
+	return c.Query().Where(agenttickobservation.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentTickObservationClient) GetX(ctx context.Context, id int64) *AgentTickObservation {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAgent queries the agent edge of a AgentTickObservation.
+func (c *AgentTickObservationClient) QueryAgent(_m *AgentTickObservation) *ResidentAgentQuery {
+	query := (&ResidentAgentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agenttickobservation.Table, agenttickobservation.FieldID, id),
+			sqlgraph.To(residentagent.Table, residentagent.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, agenttickobservation.AgentTable, agenttickobservation.AgentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentTickObservationClient) Hooks() []Hook {
+	return c.hooks.AgentTickObservation
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentTickObservationClient) Interceptors() []Interceptor {
+	return c.inters.AgentTickObservation
+}
+
+func (c *AgentTickObservationClient) mutate(ctx context.Context, m *AgentTickObservationMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentTickObservationCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentTickObservationUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentTickObservationUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentTickObservationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentTickObservation mutation op: %q", m.Op())
+	}
+}
+
+// AgentTickRunClient is a client for the AgentTickRun schema.
+type AgentTickRunClient struct {
+	config
+}
+
+// NewAgentTickRunClient returns a client for the AgentTickRun from the given config.
+func NewAgentTickRunClient(c config) *AgentTickRunClient {
+	return &AgentTickRunClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agenttickrun.Hooks(f(g(h())))`.
+func (c *AgentTickRunClient) Use(hooks ...Hook) {
+	c.hooks.AgentTickRun = append(c.hooks.AgentTickRun, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agenttickrun.Intercept(f(g(h())))`.
+func (c *AgentTickRunClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentTickRun = append(c.inters.AgentTickRun, interceptors...)
+}
+
+// Create returns a builder for creating a AgentTickRun entity.
+func (c *AgentTickRunClient) Create() *AgentTickRunCreate {
+	mutation := newAgentTickRunMutation(c.config, OpCreate)
+	return &AgentTickRunCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentTickRun entities.
+func (c *AgentTickRunClient) CreateBulk(builders ...*AgentTickRunCreate) *AgentTickRunCreateBulk {
+	return &AgentTickRunCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentTickRunClient) MapCreateBulk(slice any, setFunc func(*AgentTickRunCreate, int)) *AgentTickRunCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentTickRunCreateBulk{err: fmt.Errorf("calling to AgentTickRunClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentTickRunCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentTickRunCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentTickRun.
+func (c *AgentTickRunClient) Update() *AgentTickRunUpdate {
+	mutation := newAgentTickRunMutation(c.config, OpUpdate)
+	return &AgentTickRunUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentTickRunClient) UpdateOne(_m *AgentTickRun) *AgentTickRunUpdateOne {
+	mutation := newAgentTickRunMutation(c.config, OpUpdateOne, withAgentTickRun(_m))
+	return &AgentTickRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentTickRunClient) UpdateOneID(id int64) *AgentTickRunUpdateOne {
+	mutation := newAgentTickRunMutation(c.config, OpUpdateOne, withAgentTickRunID(id))
+	return &AgentTickRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentTickRun.
+func (c *AgentTickRunClient) Delete() *AgentTickRunDelete {
+	mutation := newAgentTickRunMutation(c.config, OpDelete)
+	return &AgentTickRunDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentTickRunClient) DeleteOne(_m *AgentTickRun) *AgentTickRunDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentTickRunClient) DeleteOneID(id int64) *AgentTickRunDeleteOne {
+	builder := c.Delete().Where(agenttickrun.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentTickRunDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentTickRun.
+func (c *AgentTickRunClient) Query() *AgentTickRunQuery {
+	return &AgentTickRunQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentTickRun},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentTickRun entity by its id.
+func (c *AgentTickRunClient) Get(ctx context.Context, id int64) (*AgentTickRun, error) {
+	return c.Query().Where(agenttickrun.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentTickRunClient) GetX(ctx context.Context, id int64) *AgentTickRun {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAgent queries the agent edge of a AgentTickRun.
+func (c *AgentTickRunClient) QueryAgent(_m *AgentTickRun) *ResidentAgentQuery {
+	query := (&ResidentAgentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agenttickrun.Table, agenttickrun.FieldID, id),
+			sqlgraph.To(residentagent.Table, residentagent.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, agenttickrun.AgentTable, agenttickrun.AgentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentTickRunClient) Hooks() []Hook {
+	return c.hooks.AgentTickRun
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentTickRunClient) Interceptors() []Interceptor {
+	return c.inters.AgentTickRun
+}
+
+func (c *AgentTickRunClient) mutate(ctx context.Context, m *AgentTickRunMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentTickRunCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentTickRunUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentTickRunUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentTickRunDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentTickRun mutation op: %q", m.Op())
+	}
+}
+
+// AgentTickSubscriptionClient is a client for the AgentTickSubscription schema.
+type AgentTickSubscriptionClient struct {
+	config
+}
+
+// NewAgentTickSubscriptionClient returns a client for the AgentTickSubscription from the given config.
+func NewAgentTickSubscriptionClient(c config) *AgentTickSubscriptionClient {
+	return &AgentTickSubscriptionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `agentticksubscription.Hooks(f(g(h())))`.
+func (c *AgentTickSubscriptionClient) Use(hooks ...Hook) {
+	c.hooks.AgentTickSubscription = append(c.hooks.AgentTickSubscription, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `agentticksubscription.Intercept(f(g(h())))`.
+func (c *AgentTickSubscriptionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AgentTickSubscription = append(c.inters.AgentTickSubscription, interceptors...)
+}
+
+// Create returns a builder for creating a AgentTickSubscription entity.
+func (c *AgentTickSubscriptionClient) Create() *AgentTickSubscriptionCreate {
+	mutation := newAgentTickSubscriptionMutation(c.config, OpCreate)
+	return &AgentTickSubscriptionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AgentTickSubscription entities.
+func (c *AgentTickSubscriptionClient) CreateBulk(builders ...*AgentTickSubscriptionCreate) *AgentTickSubscriptionCreateBulk {
+	return &AgentTickSubscriptionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AgentTickSubscriptionClient) MapCreateBulk(slice any, setFunc func(*AgentTickSubscriptionCreate, int)) *AgentTickSubscriptionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AgentTickSubscriptionCreateBulk{err: fmt.Errorf("calling to AgentTickSubscriptionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AgentTickSubscriptionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AgentTickSubscriptionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AgentTickSubscription.
+func (c *AgentTickSubscriptionClient) Update() *AgentTickSubscriptionUpdate {
+	mutation := newAgentTickSubscriptionMutation(c.config, OpUpdate)
+	return &AgentTickSubscriptionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AgentTickSubscriptionClient) UpdateOne(_m *AgentTickSubscription) *AgentTickSubscriptionUpdateOne {
+	mutation := newAgentTickSubscriptionMutation(c.config, OpUpdateOne, withAgentTickSubscription(_m))
+	return &AgentTickSubscriptionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AgentTickSubscriptionClient) UpdateOneID(id string) *AgentTickSubscriptionUpdateOne {
+	mutation := newAgentTickSubscriptionMutation(c.config, OpUpdateOne, withAgentTickSubscriptionID(id))
+	return &AgentTickSubscriptionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AgentTickSubscription.
+func (c *AgentTickSubscriptionClient) Delete() *AgentTickSubscriptionDelete {
+	mutation := newAgentTickSubscriptionMutation(c.config, OpDelete)
+	return &AgentTickSubscriptionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AgentTickSubscriptionClient) DeleteOne(_m *AgentTickSubscription) *AgentTickSubscriptionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AgentTickSubscriptionClient) DeleteOneID(id string) *AgentTickSubscriptionDeleteOne {
+	builder := c.Delete().Where(agentticksubscription.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AgentTickSubscriptionDeleteOne{builder}
+}
+
+// Query returns a query builder for AgentTickSubscription.
+func (c *AgentTickSubscriptionClient) Query() *AgentTickSubscriptionQuery {
+	return &AgentTickSubscriptionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAgentTickSubscription},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AgentTickSubscription entity by its id.
+func (c *AgentTickSubscriptionClient) Get(ctx context.Context, id string) (*AgentTickSubscription, error) {
+	return c.Query().Where(agentticksubscription.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AgentTickSubscriptionClient) GetX(ctx context.Context, id string) *AgentTickSubscription {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAgent queries the agent edge of a AgentTickSubscription.
+func (c *AgentTickSubscriptionClient) QueryAgent(_m *AgentTickSubscription) *ResidentAgentQuery {
+	query := (&ResidentAgentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(agentticksubscription.Table, agentticksubscription.FieldID, id),
+			sqlgraph.To(residentagent.Table, residentagent.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, agentticksubscription.AgentTable, agentticksubscription.AgentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AgentTickSubscriptionClient) Hooks() []Hook {
+	return c.hooks.AgentTickSubscription
+}
+
+// Interceptors returns the client interceptors.
+func (c *AgentTickSubscriptionClient) Interceptors() []Interceptor {
+	return c.inters.AgentTickSubscription
+}
+
+func (c *AgentTickSubscriptionClient) mutate(ctx context.Context, m *AgentTickSubscriptionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AgentTickSubscriptionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AgentTickSubscriptionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AgentTickSubscriptionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AgentTickSubscriptionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AgentTickSubscription mutation op: %q", m.Op())
 	}
 }
 
@@ -9950,6 +10423,54 @@ func (c *ResidentAgentClient) QueryResidentEvents(_m *ResidentAgent) *ResidentEv
 	return query
 }
 
+// QueryTickRuns queries the tick_runs edge of a ResidentAgent.
+func (c *ResidentAgentClient) QueryTickRuns(_m *ResidentAgent) *AgentTickRunQuery {
+	query := (&AgentTickRunClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(residentagent.Table, residentagent.FieldID, id),
+			sqlgraph.To(agenttickrun.Table, agenttickrun.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, residentagent.TickRunsTable, residentagent.TickRunsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTickSubscriptions queries the tick_subscriptions edge of a ResidentAgent.
+func (c *ResidentAgentClient) QueryTickSubscriptions(_m *ResidentAgent) *AgentTickSubscriptionQuery {
+	query := (&AgentTickSubscriptionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(residentagent.Table, residentagent.FieldID, id),
+			sqlgraph.To(agentticksubscription.Table, agentticksubscription.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, residentagent.TickSubscriptionsTable, residentagent.TickSubscriptionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTickObservations queries the tick_observations edge of a ResidentAgent.
+func (c *ResidentAgentClient) QueryTickObservations(_m *ResidentAgent) *AgentTickObservationQuery {
+	query := (&AgentTickObservationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(residentagent.Table, residentagent.FieldID, id),
+			sqlgraph.To(agenttickobservation.Table, agenttickobservation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, residentagent.TickObservationsTable, residentagent.TickObservationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ResidentAgentClient) Hooks() []Hook {
 	return c.hooks.ResidentAgent
@@ -14031,10 +14552,11 @@ func (c *WikiSpaceClient) mutate(ctx context.Context, m *WikiSpaceMutation) (Val
 type (
 	hooks struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
-		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
-		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
-		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
-		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		AgentTickObservation, AgentTickRun, AgentTickSubscription, AuditEntry,
+		AuditSetting, Automation, AutomationMessage, AutomationRun, BillingAdjustment,
+		BillingCharge, BillingReservation, BillingSubscription, BillingWindow, Blob,
+		BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
+		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationTitleJob, Delegation, Device,
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
@@ -14050,10 +14572,11 @@ type (
 	}
 	inters struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
-		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
-		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
-		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
-		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		AgentTickObservation, AgentTickRun, AgentTickSubscription, AuditEntry,
+		AuditSetting, Automation, AutomationMessage, AutomationRun, BillingAdjustment,
+		BillingCharge, BillingReservation, BillingSubscription, BillingWindow, Blob,
+		BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
+		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationTitleJob, Delegation, Device,
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,

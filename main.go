@@ -269,6 +269,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	agents.Knowledge = spaces
 	agents.AutomationSecrets = credentials
+	agents.ImageReferenceSecrets = credentials
+	agents.TickInterval = cfg.AgentTickInterval
 	agents.SpeechRuntime = speech.NewRuntime(settings, cfg.SpeechHTTPURL, cfg.SpeechWSURL)
 	defer agents.SpeechRuntime.Close()
 	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
@@ -346,6 +348,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	startWorker("agent", agents.Run)
 	startWorker("automation", agents.RunAutomations)
 	startWorker("automation_imap", agents.RunAutomationIMAP)
+	startWorker("agent_tick", agents.RunAgentTicks)
 	startWorker("channel", channels.Run)
 	startWorker("knowledge_search", func(runCtx context.Context) {
 		const batchSize = 50

@@ -111,7 +111,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 		inspection.Mode = string(prompt.Plan)
 	}
 	tools, cwd := s.assembleTools(j)
-	tools = newImageViewSession(s.runWorkspaceFiles(j, cwd)).appendTool(tools, language)
+	tools = newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "").appendTool(tools, language)
 	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
 	if role == residentRole && inspection.activeState == "running" && !state.Complete {
 		input, err := s.Clara.latestReplyInput(ctx, j)
@@ -195,7 +195,7 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 		if err != nil {
 			return err
 		}
-		active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState()).Only(ctx)
+		active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), activeRunState(), run.BackgroundTickEQ(false)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}

@@ -6,7 +6,9 @@ import (
 
 	"clara-cloud/ent"
 	"clara-cloud/ent/channeldelivery"
+	"clara-cloud/ent/message"
 	"clara-cloud/ent/run"
+	"entgo.io/ent/dialect/sql"
 )
 
 func DeleteRunDeliveries(ctx context.Context, tx *ent.Tx, runIDs ...string) error {
@@ -25,6 +27,15 @@ func DeleteConversationDeliveries(ctx context.Context, tx *ent.Tx, conversationI
 			return err
 		}
 		if err := DeleteRunDeliveries(ctx, tx, ids...); err != nil {
+			return err
+		}
+		if _, err := tx.ChannelDelivery.Delete().Where(channeldelivery.TurnIDEQ(""), func(s *sql.Selector) {
+			messages := sql.Table(message.Table)
+			keys := sql.Select(messages.C(message.FieldKey)).From(messages)
+			message.ConversationIDIn(batch...)(keys)
+			message.TurnIDEQ("")(keys)
+			s.Where(sql.In(s.C(channeldelivery.FieldMessageID), keys))
+		}).Exec(ctx); err != nil {
 			return err
 		}
 	}

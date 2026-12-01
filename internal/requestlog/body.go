@@ -1,6 +1,22 @@
 package requestlog
 
-const DefaultBodyLimit = 2 << 20
+const (
+	DefaultBodyLimit = 2 << 20
+	JSONFormat       = "application/json"
+
+	StateSaved       = "saved"
+	StatePending     = "pending"
+	StateDisabled    = "disabled"
+	StateTooLarge    = "too_large"
+	StateUnavailable = "unavailable"
+	StateInterrupted = "interrupted"
+	StateIncomplete  = "incomplete"
+	StateOmitted     = "omitted"
+	StatePrivate     = "private"
+	StateEmpty       = "empty"
+	StateInvalidJSON = "invalid_json"
+	StateNoFinal     = "no_final"
+)
 
 type Body struct {
 	State  string `json:"state"`
@@ -14,20 +30,20 @@ type Capture struct {
 }
 
 func NewCapture(enabled bool, limit int) *Capture {
-	state := "disabled"
+	state := StateDisabled
 	if enabled {
-		state = "saved"
+		state = StateSaved
 	}
 	return &Capture{limit: limit, body: Body{State: state}}
 }
 
 func (c *Capture) Append(data []byte) {
-	if c.body.State != "saved" {
+	if c.body.State != StateSaved {
 		return
 	}
 	if len(data) > c.limit-len(c.body.Data) {
 		c.body.Data = nil
-		c.body.State = "too_large"
+		c.body.State = StateTooLarge
 		return
 	}
 	c.body.Data = append(c.body.Data, data...)

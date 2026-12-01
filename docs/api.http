@@ -1488,8 +1488,8 @@ Authorization: Bearer {{token}}
 }
 
 ### SetMessageFeedback
-# SetMessageFeedback sets or clears current-account feedback on an ordinary conversation message.
-# id (string) — ID of the ordinary conversation that contains the message.
+# SetMessageFeedback sets or clears current-account feedback on an assistant reply.
+# id (string) — ID of the conversation that contains the message.
 # messageId (string) — ID of the message to rate.
 # disliked (bool) — Negative feedback flag for older clients. Used only when feedback is omitted.
 # feedback (optional clara.v1.MessageFeedback) — New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
@@ -2302,6 +2302,61 @@ Authorization: Bearer {{token}}
 
 {
   "automationId": "<automationId>"
+}
+
+### ListAgentTicks
+# ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+# before (int64) — Cursor returned by the previous page. Zero reads the newest page.
+# @name ListAgentTicks
+POST {{host}}/clara.v1.CloudService/ListAgentTicks
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "before": "0"
+}
+
+### ListTickSubscriptions
+# ListTickSubscriptions lists the current account's topics and links to monitor.
+# @name ListTickSubscriptions
+POST {{host}}/clara.v1.CloudService/ListTickSubscriptions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutTickSubscription
+# PutTickSubscription saves a subscription and schedules it for checking.
+# id (string) — Existing ID to update, or empty to create a subscription.
+# target (string)
+# @name PutTickSubscription
+POST {{host}}/clara.v1.CloudService/PutTickSubscription
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "target": "<target>"
+}
+
+### DeleteTickSubscription
+# DeleteTickSubscription removes the specified subscription from future checks.
+# id (string)
+# @name DeleteTickSubscription
+POST {{host}}/clara.v1.CloudService/DeleteTickSubscription
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
 }
 
 ### ListChannels

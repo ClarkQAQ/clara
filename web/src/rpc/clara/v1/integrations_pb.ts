@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file clara/v1/integrations.proto.
  */
 export const file_clara_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciLBAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAkSKwoMZXJyb3JfZGV0YWlsGAggASgLMhUuY2xhcmEudjEuRXJyb3JEZXRhaWwi1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsYXJhLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJfChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwSIgoEYm90cxgCIAMoCzIULmNsYXJhLnYxLkNoYW5uZWxCb3QiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIi8KG0NyZWF0ZUNoYW5uZWxQYWlyaW5nUmVxdWVzdBIQCghwbGF0Zm9ybRgBIAEoCSJMChxDcmVhdGVDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoAyIoChpDaGVja0NoYW5uZWxQYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCSItChtDaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM", [file_clara_v1_errors]);
+  fileDesc("ChtjbGFyYS92MS9pbnRlZ3JhdGlvbnMucHJvdG8SCGNsYXJhLnYxIo0CCgpBdXRvbWF0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhIKCmV4cHJlc3Npb24YAyABKAkSDgoGcHJvbXB0GAQgASgJEg8KB25leHRfYXQYBSABKAMSDwoHZW5hYmxlZBgGIAEoCBIvCgRjcm9uGAcgASgLMh8uY2xhcmEudjEuQXV0b21hdGlvbkNyb25UcmlnZ2VySAASMQoFaW5ib3gYCCABKAsyIC5jbGFyYS52MS5BdXRvbWF0aW9uSW5ib3hUcmlnZ2VySAASLwoEaW1hcBgJIAEoCzIfLmNsYXJhLnYxLkF1dG9tYXRpb25JbWFwVHJpZ2dlckgAQgkKB3RyaWdnZXIiKwoVQXV0b21hdGlvbkNyb25UcmlnZ2VyEhIKCmV4cHJlc3Npb24YASABKAkiGAoWQXV0b21hdGlvbkluYm94VHJpZ2dlciLBAQoVQXV0b21hdGlvbkltYXBUcmlnZ2VyEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIQCgh1c2VybmFtZRgDIAEoCRIPCgdtYWlsYm94GAQgASgJEhQKDGhhc19wYXNzd29yZBgFIAEoCBIXCg9sYXN0X2NoZWNrZWRfYXQYBiABKAMSDQoFZXJyb3IYByABKAkSKwoMZXJyb3JfZGV0YWlsGAggASgLMhUuY2xhcmEudjEuRXJyb3JEZXRhaWwi1gEKEUF1dG9tYXRpb25NZXNzYWdlEgoKAmlkGAEgASgJEgwKBGZyb20YAiABKAkSDwoHc3ViamVjdBgDIAEoCRIMCgRib2R5GAQgASgJEhAKCHJhd19qc29uGAUgASgJEhMKC3JlY2VpdmVkX2F0GAYgASgDEhEKCWRlbGl2ZXJlZBgHIAEoCBITCgtib2R5X3N0YXR1cxgIIAEoCRINCgV0b3BpYxgJIAEoCRITCgdyZWFkX2F0GAogASgDQgIYARIVCg1yZWFkX2J5X2NsYXJhGAsgASgIIkYKB0NoYW5uZWwSCgoCaWQYASABKAkSEAoIcGxhdGZvcm0YAiABKAkSDAoEcGVlchgDIAEoCRIPCgdlbmFibGVkGAQgASgIIjAKCkNoYW5uZWxCb3QSEAoIcGxhdGZvcm0YASABKAkSEAoIdXNlcm5hbWUYAiABKAkiGAoWTGlzdEF1dG9tYXRpb25zUmVxdWVzdCJEChdMaXN0QXV0b21hdGlvbnNSZXNwb25zZRIpCgthdXRvbWF0aW9ucxgBIAMoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24iVwoUUHV0QXV0b21hdGlvblJlcXVlc3QSKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SFQoNaW1hcF9wYXNzd29yZBgCIAEoCSJWChVQdXRBdXRvbWF0aW9uUmVzcG9uc2USKAoKYXV0b21hdGlvbhgBIAEoCzIULmNsYXJhLnYxLkF1dG9tYXRpb24SEwoLaW5ib3hfdG9rZW4YAiABKAkiJQoXRGVsZXRlQXV0b21hdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlQXV0b21hdGlvblJlc3BvbnNlIkYKHUxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXF1ZXN0EhUKDWF1dG9tYXRpb25faWQYASABKAkSDgoGYmVmb3JlGAIgASgDImQKHkxpc3RBdXRvbWF0aW9uTWVzc2FnZXNSZXNwb25zZRItCghtZXNzYWdlcxgBIAMoCzIbLmNsYXJhLnYxLkF1dG9tYXRpb25NZXNzYWdlEhMKC25leHRfYmVmb3JlGAIgASgDInYKG0FkZEF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSDwoHc3ViamVjdBgDIAEoCRINCgV0b3BpYxgEIAEoCRIMCgRib2R5GAUgASgJIjIKHEFkZEF1dG9tYXRpb25NZXNzYWdlUmVzcG9uc2USEgoKbWVzc2FnZV9pZBgBIAEoCSJNCiBNYXJrQXV0b21hdGlvbk1lc3NhZ2VSZWFkUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiIwohTWFya0F1dG9tYXRpb25NZXNzYWdlUmVhZFJlc3BvbnNlIksKHkRlbGV0ZUF1dG9tYXRpb25NZXNzYWdlUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiPQofRGVsZXRlQXV0b21hdGlvbk1lc3NhZ2VSZXNwb25zZRIaChJkZWxpdmVyeV9jYW5jZWxsZWQYASABKAgiRAoXUnVuQXV0b21hdGlvbk5vd1JlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCRISCgpyZXF1ZXN0X2lkGAIgASgJIiYKGFJ1bkF1dG9tYXRpb25Ob3dSZXNwb25zZRIKCgJpZBgBIAEoCSI3Ch5HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlcXVlc3QSFQoNYXV0b21hdGlvbl9pZBgBIAEoCSIwCh9HZXRBdXRvbWF0aW9uSW5ib3hUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjoKIVJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVxdWVzdBIVCg1hdXRvbWF0aW9uX2lkGAEgASgJIjMKIlJvdGF0ZUF1dG9tYXRpb25JbmJveFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiRwoQVGlja1N1YnNjcmlwdGlvbhIKCgJpZBgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSFwoPbGFzdF9jaGVja2VkX2F0GAMgASgDIj8KEEFnZW50VGlja0ZpbmRpbmcSDQoFdGl0bGUYASABKAkSDwoHc3VtbWFyeRgCIAEoCRILCgN1cmwYAyABKAkiRwoRQWdlbnRUaWNrRGVsaXZlcnkSEgoKbWVzc2FnZV9pZBgBIAEoCRIPCgdjaGFubmVsGAIgASgJEg0KBXN0YXRlGAMgASgJIp4DCgxBZ2VudFRpY2tSdW4SCgoCaWQYASABKAkSDwoHdHJpZ2dlchgCIAEoCRINCgVzdGF0ZRgDIAEoCRIOCgZyZWFzb24YBCABKAkSFAoMc2NoZWR1bGVkX2F0GAUgASgDEhIKCnN0YXJ0ZWRfYXQYBiABKAMSEwoLZmluaXNoZWRfYXQYByABKAMSDwoHY2hlY2tlZBgIIAEoDRIsCghmaW5kaW5ncxgJIAMoCzIaLmNsYXJhLnYxLkFnZW50VGlja0ZpbmRpbmcSGgoSbm90aWZpY2F0aW9uX3N0YXRlGAogASgJEhwKFG5vdGlmaWNhdGlvbl9jaGFubmVsGAsgASgJEhoKEm9yZ2FuaXphdGlvbl9zdGF0ZRgMIAEoCRIcChRvcmdhbml6YXRpb25fc3VtbWFyeRgNIAEoCRIbChNvcmdhbml6YXRpb25fcmVhc29uGA4gASgJEhIKCndlYl9yZWFzb24YDyABKAkSLwoKZGVsaXZlcmllcxgQIAMoCzIbLmNsYXJhLnYxLkFnZW50VGlja0RlbGl2ZXJ5IicKFUxpc3RBZ2VudFRpY2tzUmVxdWVzdBIOCgZiZWZvcmUYASABKAMiqgEKFkxpc3RBZ2VudFRpY2tzUmVzcG9uc2USEwoLaW50ZXJ2YWxfbXMYASABKAMSDwoHbmV4dF9hdBgCIAEoAxIOCgZwYXVzZWQYAyABKAgSDwoHcnVubmluZxgEIAEoCBIkCgRydW5zGAUgAygLMhYuY2xhcmEudjEuQWdlbnRUaWNrUnVuEhMKC25leHRfYmVmb3JlGAYgASgDEg4KBm1lbW9yeRgHIAEoCSIeChxMaXN0VGlja1N1YnNjcmlwdGlvbnNSZXF1ZXN0IlIKHUxpc3RUaWNrU3Vic2NyaXB0aW9uc1Jlc3BvbnNlEjEKDXN1YnNjcmlwdGlvbnMYASADKAsyGi5jbGFyYS52MS5UaWNrU3Vic2NyaXB0aW9uIjgKGlB1dFRpY2tTdWJzY3JpcHRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnRhcmdldBgCIAEoCSJPChtQdXRUaWNrU3Vic2NyaXB0aW9uUmVzcG9uc2USMAoMc3Vic2NyaXB0aW9uGAEgASgLMhouY2xhcmEudjEuVGlja1N1YnNjcmlwdGlvbiIrCh1EZWxldGVUaWNrU3Vic2NyaXB0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIgCh5EZWxldGVUaWNrU3Vic2NyaXB0aW9uUmVzcG9uc2UiFQoTTGlzdENoYW5uZWxzUmVxdWVzdCJfChRMaXN0Q2hhbm5lbHNSZXNwb25zZRIjCghjaGFubmVscxgBIAMoCzIRLmNsYXJhLnYxLkNoYW5uZWwSIgoEYm90cxgCIAMoCzIULmNsYXJhLnYxLkNoYW5uZWxCb3QiSwoRUHV0Q2hhbm5lbFJlcXVlc3QSIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwSEgoKY3JlZGVudGlhbBgCIAEoCSI4ChJQdXRDaGFubmVsUmVzcG9uc2USIgoHY2hhbm5lbBgBIAEoCzIRLmNsYXJhLnYxLkNoYW5uZWwiIgoURGVsZXRlQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ2hhbm5lbFJlc3BvbnNlIi8KG0NyZWF0ZUNoYW5uZWxQYWlyaW5nUmVxdWVzdBIQCghwbGF0Zm9ybRgBIAEoCSJMChxDcmVhdGVDaGFubmVsUGFpcmluZ1Jlc3BvbnNlEgoKAmlkGAEgASgJEgwKBGNvZGUYAiABKAkSEgoKZXhwaXJlc19hdBgDIAEoAyIoChpDaGVja0NoYW5uZWxQYWlyaW5nUmVxdWVzdBIKCgJpZBgBIAEoCSItChtDaGVja0NoYW5uZWxQYWlyaW5nUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIhQKElN0YXJ0V2VDaGF0UmVxdWVzdCIuChNTdGFydFdlQ2hhdFJlc3BvbnNlEgoKAmlkGAEgASgJEgsKA3VybBgCIAEoCSI2ChJDaGVja1dlQ2hhdFJlcXVlc3QSCgoCaWQYASABKAkSFAoMdmVyaWZpY2F0aW9uGAIgASgJIiUKE0NoZWNrV2VDaGF0UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJQitaKWNsYXJhLWNsb3VkL2ludGVybmFsL3JwYy9jbGFyYS92MTtjbGFyYXYxYgZwcm90bzM", [file_clara_v1_errors]);
 
 /**
  * Automation defines a rule that delivers tasks or messages to the personal Agent.
@@ -847,6 +847,392 @@ export const RotateAutomationInboxTokenResponseSchema: GenMessage<RotateAutomati
   messageDesc(file_clara_v1_integrations, 26);
 
 /**
+ * TickSubscription is a topic or URL followed by the personal Agent.
+ *
+ * @generated from message clara.v1.TickSubscription
+ */
+export type TickSubscription = Message<"clara.v1.TickSubscription"> & {
+  /**
+   * Subscription ID. Leave empty to create a subscription.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Search topic or absolute HTTP or HTTPS URL.
+   *
+   * @generated from field: string target = 2;
+   */
+  target: string;
+
+  /**
+   * Last successful check reported by the Agent, in Unix milliseconds. Zero before the first check.
+   *
+   * @generated from field: int64 last_checked_at = 3;
+   */
+  lastCheckedAt: bigint;
+};
+
+/**
+ * Describes the message clara.v1.TickSubscription.
+ * Use `create(TickSubscriptionSchema)` to create a new message.
+ */
+export const TickSubscriptionSchema: GenMessage<TickSubscription> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 27);
+
+/**
+ * AgentTickFinding is a finding retained by a legacy web check.
+ *
+ * @generated from message clara.v1.AgentTickFinding
+ */
+export type AgentTickFinding = Message<"clara.v1.AgentTickFinding"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string summary = 2;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: string url = 3;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message clara.v1.AgentTickFinding.
+ * Use `create(AgentTickFindingSchema)` to create a new message.
+ */
+export const AgentTickFindingSchema: GenMessage<AgentTickFinding> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 28);
+
+/**
+ * AgentTickDelivery is an outgoing message batch accepted during a heartbeat.
+ *
+ * @generated from message clara.v1.AgentTickDelivery
+ */
+export type AgentTickDelivery = Message<"clara.v1.AgentTickDelivery"> & {
+  /**
+   * Message ID of the batch root in the personal Agent's chat.
+   *
+   * @generated from field: string message_id = 1;
+   */
+  messageId: string;
+
+  /**
+   * Display label of the destination channel.
+   *
+   * @generated from field: string channel = 2;
+   */
+  channel: string;
+
+  /**
+   * Current delivery state. It can change after the run finishes.
+   *
+   * @generated from field: string state = 3;
+   */
+  state: string;
+};
+
+/**
+ * Describes the message clara.v1.AgentTickDelivery.
+ * Use `create(AgentTickDeliverySchema)` to create a new message.
+ */
+export const AgentTickDeliverySchema: GenMessage<AgentTickDelivery> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 29);
+
+/**
+ * AgentTickRun reports an execution of the personal Agent's heartbeat.
+ *
+ * @generated from message clara.v1.AgentTickRun
+ */
+export type AgentTickRun = Message<"clara.v1.AgentTickRun"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The cause of the run, scheduled or subscription (a change to a followed topic or URL).
+   *
+   * @generated from field: string trigger = 2;
+   */
+  trigger: string;
+
+  /**
+   * Execution state: running, discarded (no update), committed, failed, or interrupted.
+   *
+   * @generated from field: string state = 3;
+   */
+  state: string;
+
+  /**
+   * Stable identifier describing the result of the run.
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * Times in Unix milliseconds. A zero finish time identifies an ongoing run.
+   *
+   * @generated from field: int64 scheduled_at = 5;
+   */
+  scheduledAt: bigint;
+
+  /**
+   * @generated from field: int64 started_at = 6;
+   */
+  startedAt: bigint;
+
+  /**
+   * @generated from field: int64 finished_at = 7;
+   */
+  finishedAt: bigint;
+
+  /**
+   * Number of reported checks. Older runs counted web clues.
+   *
+   * @generated from field: uint32 checked = 8;
+   */
+  checked: number;
+
+  /**
+   * @generated from field: repeated clara.v1.AgentTickFinding findings = 9;
+   */
+  findings: AgentTickFinding[];
+
+  /**
+   * Delivery state and destination of the legacy notification, when present.
+   *
+   * @generated from field: string notification_state = 10;
+   */
+  notificationState: string;
+
+  /**
+   * @generated from field: string notification_channel = 11;
+   */
+  notificationChannel: string;
+
+  /**
+   * Result of the Agent loop: completed, unchanged, or failed.
+   *
+   * @generated from field: string organization_state = 12;
+   */
+  organizationState: string;
+
+  /**
+   * Optional summary reported by the Agent.
+   *
+   * @generated from field: string organization_summary = 13;
+   */
+  organizationSummary: string;
+
+  /**
+   * @generated from field: string organization_reason = 14;
+   */
+  organizationReason: string;
+
+  /**
+   * Stable identifier for the result of a legacy web check.
+   *
+   * @generated from field: string web_reason = 15;
+   */
+  webReason: string;
+
+  /**
+   * Outgoing message batches in send order, including the legacy notification if present.
+   *
+   * @generated from field: repeated clara.v1.AgentTickDelivery deliveries = 16;
+   */
+  deliveries: AgentTickDelivery[];
+};
+
+/**
+ * Describes the message clara.v1.AgentTickRun.
+ * Use `create(AgentTickRunSchema)` to create a new message.
+ */
+export const AgentTickRunSchema: GenMessage<AgentTickRun> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 30);
+
+/**
+ * @generated from message clara.v1.ListAgentTicksRequest
+ */
+export type ListAgentTicksRequest = Message<"clara.v1.ListAgentTicksRequest"> & {
+  /**
+   * Cursor returned by the previous page. Zero reads the newest page.
+   *
+   * @generated from field: int64 before = 1;
+   */
+  before: bigint;
+};
+
+/**
+ * Describes the message clara.v1.ListAgentTicksRequest.
+ * Use `create(ListAgentTicksRequestSchema)` to create a new message.
+ */
+export const ListAgentTicksRequestSchema: GenMessage<ListAgentTicksRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 31);
+
+/**
+ * @generated from message clara.v1.ListAgentTicksResponse
+ */
+export type ListAgentTicksResponse = Message<"clara.v1.ListAgentTicksResponse"> & {
+  /**
+   * @generated from field: int64 interval_ms = 1;
+   */
+  intervalMs: bigint;
+
+  /**
+   * Next due time in Unix milliseconds. Zero until scheduled.
+   *
+   * @generated from field: int64 next_at = 2;
+   */
+  nextAt: bigint;
+
+  /**
+   * @generated from field: bool paused = 3;
+   */
+  paused: boolean;
+
+  /**
+   * @generated from field: bool running = 4;
+   */
+  running: boolean;
+
+  /**
+   * @generated from field: repeated clara.v1.AgentTickRun runs = 5;
+   */
+  runs: AgentTickRun[];
+
+  /**
+   * Cursor for older runs. Zero when there is no next page.
+   *
+   * @generated from field: int64 next_before = 6;
+   */
+  nextBefore: bigint;
+
+  /**
+   * The current memory maintained by the personal Agent's background runs.
+   *
+   * @generated from field: string memory = 7;
+   */
+  memory: string;
+};
+
+/**
+ * Describes the message clara.v1.ListAgentTicksResponse.
+ * Use `create(ListAgentTicksResponseSchema)` to create a new message.
+ */
+export const ListAgentTicksResponseSchema: GenMessage<ListAgentTicksResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 32);
+
+/**
+ * @generated from message clara.v1.ListTickSubscriptionsRequest
+ */
+export type ListTickSubscriptionsRequest = Message<"clara.v1.ListTickSubscriptionsRequest"> & {
+};
+
+/**
+ * Describes the message clara.v1.ListTickSubscriptionsRequest.
+ * Use `create(ListTickSubscriptionsRequestSchema)` to create a new message.
+ */
+export const ListTickSubscriptionsRequestSchema: GenMessage<ListTickSubscriptionsRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 33);
+
+/**
+ * @generated from message clara.v1.ListTickSubscriptionsResponse
+ */
+export type ListTickSubscriptionsResponse = Message<"clara.v1.ListTickSubscriptionsResponse"> & {
+  /**
+   * @generated from field: repeated clara.v1.TickSubscription subscriptions = 1;
+   */
+  subscriptions: TickSubscription[];
+};
+
+/**
+ * Describes the message clara.v1.ListTickSubscriptionsResponse.
+ * Use `create(ListTickSubscriptionsResponseSchema)` to create a new message.
+ */
+export const ListTickSubscriptionsResponseSchema: GenMessage<ListTickSubscriptionsResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 34);
+
+/**
+ * @generated from message clara.v1.PutTickSubscriptionRequest
+ */
+export type PutTickSubscriptionRequest = Message<"clara.v1.PutTickSubscriptionRequest"> & {
+  /**
+   * Existing ID to update, or empty to create a subscription.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string target = 2;
+   */
+  target: string;
+};
+
+/**
+ * Describes the message clara.v1.PutTickSubscriptionRequest.
+ * Use `create(PutTickSubscriptionRequestSchema)` to create a new message.
+ */
+export const PutTickSubscriptionRequestSchema: GenMessage<PutTickSubscriptionRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 35);
+
+/**
+ * @generated from message clara.v1.PutTickSubscriptionResponse
+ */
+export type PutTickSubscriptionResponse = Message<"clara.v1.PutTickSubscriptionResponse"> & {
+  /**
+   * @generated from field: clara.v1.TickSubscription subscription = 1;
+   */
+  subscription?: TickSubscription | undefined;
+};
+
+/**
+ * Describes the message clara.v1.PutTickSubscriptionResponse.
+ * Use `create(PutTickSubscriptionResponseSchema)` to create a new message.
+ */
+export const PutTickSubscriptionResponseSchema: GenMessage<PutTickSubscriptionResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 36);
+
+/**
+ * @generated from message clara.v1.DeleteTickSubscriptionRequest
+ */
+export type DeleteTickSubscriptionRequest = Message<"clara.v1.DeleteTickSubscriptionRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message clara.v1.DeleteTickSubscriptionRequest.
+ * Use `create(DeleteTickSubscriptionRequestSchema)` to create a new message.
+ */
+export const DeleteTickSubscriptionRequestSchema: GenMessage<DeleteTickSubscriptionRequest> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 37);
+
+/**
+ * @generated from message clara.v1.DeleteTickSubscriptionResponse
+ */
+export type DeleteTickSubscriptionResponse = Message<"clara.v1.DeleteTickSubscriptionResponse"> & {
+};
+
+/**
+ * Describes the message clara.v1.DeleteTickSubscriptionResponse.
+ * Use `create(DeleteTickSubscriptionResponseSchema)` to create a new message.
+ */
+export const DeleteTickSubscriptionResponseSchema: GenMessage<DeleteTickSubscriptionResponse> = /*@__PURE__*/
+  messageDesc(file_clara_v1_integrations, 38);
+
+/**
  * ListChannelsRequest lists messaging channel bindings on the current account.
  *
  * @generated from message clara.v1.ListChannelsRequest
@@ -859,7 +1245,7 @@ export type ListChannelsRequest = Message<"clara.v1.ListChannelsRequest"> & {
  * Use `create(ListChannelsRequestSchema)` to create a new message.
  */
 export const ListChannelsRequestSchema: GenMessage<ListChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 27);
+  messageDesc(file_clara_v1_integrations, 39);
 
 /**
  * ListChannelsResponse returns the current account's channel bindings.
@@ -887,7 +1273,7 @@ export type ListChannelsResponse = Message<"clara.v1.ListChannelsResponse"> & {
  * Use `create(ListChannelsResponseSchema)` to create a new message.
  */
 export const ListChannelsResponseSchema: GenMessage<ListChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 28);
+  messageDesc(file_clara_v1_integrations, 40);
 
 /**
  * PutChannelRequest saves a WeChat channel or changes whether an existing binding is enabled.
@@ -915,7 +1301,7 @@ export type PutChannelRequest = Message<"clara.v1.PutChannelRequest"> & {
  * Use `create(PutChannelRequestSchema)` to create a new message.
  */
 export const PutChannelRequestSchema: GenMessage<PutChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 29);
+  messageDesc(file_clara_v1_integrations, 41);
 
 /**
  * PutChannelResponse returns the result of saving the channel.
@@ -936,7 +1322,7 @@ export type PutChannelResponse = Message<"clara.v1.PutChannelResponse"> & {
  * Use `create(PutChannelResponseSchema)` to create a new message.
  */
 export const PutChannelResponseSchema: GenMessage<PutChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 30);
+  messageDesc(file_clara_v1_integrations, 42);
 
 /**
  * DeleteChannelRequest identifies the messaging channel binding to remove.
@@ -957,7 +1343,7 @@ export type DeleteChannelRequest = Message<"clara.v1.DeleteChannelRequest"> & {
  * Use `create(DeleteChannelRequestSchema)` to create a new message.
  */
 export const DeleteChannelRequestSchema: GenMessage<DeleteChannelRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 31);
+  messageDesc(file_clara_v1_integrations, 43);
 
 /**
  * DeleteChannelResponse confirms that the binding deletion completed.
@@ -972,7 +1358,7 @@ export type DeleteChannelResponse = Message<"clara.v1.DeleteChannelResponse"> & 
  * Use `create(DeleteChannelResponseSchema)` to create a new message.
  */
 export const DeleteChannelResponseSchema: GenMessage<DeleteChannelResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 32);
+  messageDesc(file_clara_v1_integrations, 44);
 
 /**
  * CreateChannelPairingRequest issues a new shared chat bot pairing code for the current account.
@@ -993,7 +1379,7 @@ export type CreateChannelPairingRequest = Message<"clara.v1.CreateChannelPairing
  * Use `create(CreateChannelPairingRequestSchema)` to create a new message.
  */
 export const CreateChannelPairingRequestSchema: GenMessage<CreateChannelPairingRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 33);
+  messageDesc(file_clara_v1_integrations, 45);
 
 /**
  * CreateChannelPairingResponse returns the code to send to the bot and the ID for polling pairing status.
@@ -1028,7 +1414,7 @@ export type CreateChannelPairingResponse = Message<"clara.v1.CreateChannelPairin
  * Use `create(CreateChannelPairingResponseSchema)` to create a new message.
  */
 export const CreateChannelPairingResponseSchema: GenMessage<CreateChannelPairingResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 34);
+  messageDesc(file_clara_v1_integrations, 46);
 
 /**
  * CheckChannelPairingRequest checks the status of a pairing code issued for the current account.
@@ -1049,7 +1435,7 @@ export type CheckChannelPairingRequest = Message<"clara.v1.CheckChannelPairingRe
  * Use `create(CheckChannelPairingRequestSchema)` to create a new message.
  */
 export const CheckChannelPairingRequestSchema: GenMessage<CheckChannelPairingRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 35);
+  messageDesc(file_clara_v1_integrations, 47);
 
 /**
  * CheckChannelPairingResponse returns the pairing status.
@@ -1070,7 +1456,7 @@ export type CheckChannelPairingResponse = Message<"clara.v1.CheckChannelPairingR
  * Use `create(CheckChannelPairingResponseSchema)` to create a new message.
  */
 export const CheckChannelPairingResponseSchema: GenMessage<CheckChannelPairingResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 36);
+  messageDesc(file_clara_v1_integrations, 48);
 
 /**
  * StartWeChatRequest starts a WeChat QR pairing for the current account.
@@ -1085,7 +1471,7 @@ export type StartWeChatRequest = Message<"clara.v1.StartWeChatRequest"> & {
  * Use `create(StartWeChatRequestSchema)` to create a new message.
  */
 export const StartWeChatRequestSchema: GenMessage<StartWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 37);
+  messageDesc(file_clara_v1_integrations, 49);
 
 /**
  * StartWeChatResponse returns what to scan and the ID for polling progress.
@@ -1113,7 +1499,7 @@ export type StartWeChatResponse = Message<"clara.v1.StartWeChatResponse"> & {
  * Use `create(StartWeChatResponseSchema)` to create a new message.
  */
 export const StartWeChatResponseSchema: GenMessage<StartWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 38);
+  messageDesc(file_clara_v1_integrations, 50);
 
 /**
  * CheckWeChatRequest checks QR pairing progress and submits a verification code if needed.
@@ -1141,7 +1527,7 @@ export type CheckWeChatRequest = Message<"clara.v1.CheckWeChatRequest"> & {
  * Use `create(CheckWeChatRequestSchema)` to create a new message.
  */
 export const CheckWeChatRequestSchema: GenMessage<CheckWeChatRequest> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 39);
+  messageDesc(file_clara_v1_integrations, 51);
 
 /**
  * CheckWeChatResponse returns WeChat QR pairing progress.
@@ -1162,5 +1548,5 @@ export type CheckWeChatResponse = Message<"clara.v1.CheckWeChatResponse"> & {
  * Use `create(CheckWeChatResponseSchema)` to create a new message.
  */
 export const CheckWeChatResponseSchema: GenMessage<CheckWeChatResponse> = /*@__PURE__*/
-  messageDesc(file_clara_v1_integrations, 40);
+  messageDesc(file_clara_v1_integrations, 52);
 

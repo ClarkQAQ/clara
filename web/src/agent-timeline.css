@@ -146,8 +146,8 @@
 .message-menu .nav-row:is(:hover, :focus-visible):enabled, [data-menu-open] > .icon { background: var(--hover); }
 .message-menu .nav-row svg, .turn-retry svg { width: 16px; height: 16px; }
 .message-menu.feedback-menu { width: min(132px, calc(100vw - 16px)); }
-.feedback-menu .nav-row[aria-pressed='true'] { color: var(--foreground); }
-.feedback-menu .nav-row .feedback-menu-check { width: 13px; height: 13px; margin-inline-start: auto; color: var(--accent); }
+.message-menu .feedback-option[aria-pressed='true'] { color: var(--foreground); }
+.message-menu .nav-row .feedback-menu-check { width: 13px; height: 13px; margin-inline-start: auto; color: var(--accent); }
 .feedback-action-icons { position: relative; display: block; width: 17px; height: 17px; }
 .icon .feedback-action-icons svg { position: absolute; width: 11px; height: 11px; }
 .feedback-action-icons svg:first-child { inset: 0 auto auto 0; z-index: 1; }

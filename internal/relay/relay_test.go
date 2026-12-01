@@ -160,7 +160,11 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 			t.Fatalf("priced request %+v, want amount %s", entry, want)
 		}
 		assertRequestBody(t, service.logs, entry.Sequence, "input", "saved", original)
-		assertRequestBody(t, service.logs, entry.Sequence, "output", "saved", out.Body.String())
+		if path == "/v1/responses" {
+			assertRequestBody(t, service.logs, entry.Sequence, "output", requestlog.StateSaved, completedResponseLog(t, out.Body.Bytes()))
+		} else {
+			assertChatLog(t, service.logs, entry.Sequence, "fixture", "hello", false)
+		}
 	}
 	fixture.Price = &Price{Currency: "USD", Input: "1", Output: "2", WeeklySchedule: &WeeklyPriceSchedule{Rules: []WeeklyPriceRule{
 		{
@@ -225,6 +229,8 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err != nil || !strings.Contains(string(socketError), `"insufficient_credit"`) {
 		t.Fatalf("empty wallet WebSocket frame: %s %v", socketError, err)
 	}
+	socketFailure := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Protocol == "responses.websocket" })
+	assertRequestBody(t, service.logs, socketFailure.Sequence, "output", requestlog.StateSaved, string(socketError))
 	agent, err := service.AgentModel(ctx, "empty-wallet", fixture.ID, "")
 	if err != nil {
 		t.Fatal(err)
@@ -467,6 +473,18 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	if out := send("one", "/v1/responses", `{"model":"completions-only","input":"convert"}`); out.Code != 200 || !strings.Contains(out.Body.String(), "chat route") {
 		t.Fatalf("converted responses: %d %s", out.Code, out.Body)
 	}
+	convertedChat := send("one", "/v1/chat/completions", `{"model":"responses-only","messages":[{"role":"user","content":"convert"}],"stream":true,"stream_options":{"include_usage":true}}`)
+	if convertedChat.Code != http.StatusOK || !strings.Contains(convertedChat.Body.String(), `data: [DONE]`) {
+		t.Fatalf("converted chat stream: %d %s", convertedChat.Code, convertedChat.Body)
+	}
+	convertedChatLog := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Alias == "responses-only" })
+	assertChatLog(t, service.logs, convertedChatLog.Sequence, "responses-only", "answer", true)
+	convertedResponses := send("one", "/v1/responses", `{"model":"completions-only","input":"convert","stream":true}`)
+	if convertedResponses.Code != http.StatusOK {
+		t.Fatalf("converted Responses stream: %d %s", convertedResponses.Code, convertedResponses.Body)
+	}
+	convertedResponsesLog := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Alias == "completions-only" })
+	assertRequestBody(t, service.logs, convertedResponsesLog.Sequence, "output", requestlog.StateSaved, completedResponseLog(t, convertedResponses.Body.Bytes()))
 	if out := send("one", "/v1/responses", `{"model":"unknown","input":"test"}`); out.Code != http.StatusNotFound {
 		t.Fatalf("unknown alias: %d %s", out.Code, out.Body)
 	}
@@ -482,6 +500,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	var socketOutput strings.Builder
+	var socketFinal json.RawMessage
 	for {
 		_, frame, err := ws.Read(ctx)
 		if err != nil {
@@ -489,11 +508,15 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 		}
 		socketOutput.Write(frame)
 		socketOutput.WriteByte('\n')
-		var event struct{ Type string }
+		var event struct {
+			Type     string
+			Response json.RawMessage
+		}
 		if err := json.Unmarshal(frame, &event); err != nil {
 			t.Fatal(err)
 		}
 		if event.Type == "response.completed" {
+			socketFinal = event.Response
 			break
 		}
 		if event.Type == "response.failed" || event.Type == "error" {
@@ -505,7 +528,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 	}
 	socketEntry := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Protocol == "responses.websocket" })
 	assertRequestBody(t, service.logs, socketEntry.Sequence, "input", "saved", rawSocket)
-	assertRequestBody(t, service.logs, socketEntry.Sequence, "output", "saved", socketOutput.String())
+	assertRequestBody(t, service.logs, socketEntry.Sequence, "output", requestlog.StateSaved, string(socketFinal))
 	const runID = "fixture-agent-run"
 	runCtx := logging.WithRunID(ctx, runID)
 	for _, alias := range []string{"named-responses", "named-completions"} {
@@ -715,7 +738,7 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 		len(failures[0].Errors) != 1 || failures[0].Errors[0].Code != "upstream_stream_interrupted" || partial.TPS != nil {
 		t.Fatalf("stream interruption was not recorded: %s %v", partial.Attempts, err)
 	}
-	assertRequestBody(t, service.logs, partial.Sequence, "output", "saved", out.Body.String())
+	assertRequestBody(t, service.logs, partial.Sequence, "output", requestlog.StateInterrupted, "")
 	if out := send(`{"model":"fixture","input":"after partial"}`); out.Code != 200 || secondHits.Load() != 3 {
 		t.Fatalf("partial failure did not switch future requests: %d %s", out.Code, out.Body)
 	}

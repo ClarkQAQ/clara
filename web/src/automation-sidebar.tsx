@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AutomationMenu, triggerLabels, type AutomationStore } from './automations'
-import { ChevronRightIcon, PlusIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
+import { ChevronRightIcon, ClockIcon, PlusIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
 import { dateLabel } from './panels'
 import type { Automation } from './rpc/clara/v1/integrations_pb'
 import { SidebarMenu } from './sidebar-menu'
@@ -10,6 +10,9 @@ const groups = [
   { key: 'enabled', label: '已启用', enabled: true },
   { key: 'paused', label: '已暂停', enabled: false },
 ] as const
+
+export const agentTickSelection = 'agent-tick'
+export const agentTickLabel = '心跳'
 
 export function useAutomationSidebar() {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -62,6 +65,10 @@ export function AutomationSidebar({ sidebar, store, selected, create, open, edit
         value={sidebar.term} onChange={event => sidebar.setTerm(event.target.value)} />
     </label>}
     <button className="nav-row" type="button" onClick={create}><PlusIcon aria-hidden="true" />新建任务</button>
+    <button className={'nav-row' + (selected === agentTickSelection ? ' selected' : '')} type="button"
+      aria-current={selected === agentTickSelection ? 'page' : undefined} onClick={() => open(agentTickSelection)}>
+      <ClockIcon aria-hidden="true" />{agentTickLabel}
+    </button>
     {categories.map(({ key, label, rules }) => <section key={key} aria-label={label} className="automation-sidebar-group">
       <div className="nav-caption recent-heading sidebar-section-heading">
         <button className="sidebar-section-toggle" type="button" aria-expanded={expanded[key]} aria-controls={'automation-sidebar-' + key}

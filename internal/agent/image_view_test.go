@@ -18,10 +18,20 @@ import (
 	logrow "clara-cloud/ent/requestlog"
 	"clara-cloud/internal/agentfs"
 	"clara-cloud/internal/requestlog"
+	"clara-cloud/internal/secret"
 	"clara-code/pkg/model"
 )
 
 const imageViewTestName = "image_view"
+
+func setTestImageReferenceSecrets(t *testing.T, s *Service) {
+	t.Helper()
+	var err error
+	s.ImageReferenceSecrets, err = secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 type imageViewWireMessage struct {
 	Type       string
@@ -220,9 +230,14 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 			for _, item := range []struct {
 				id        int64
 				direction string
-			}{{entries[0].ID, "output"}, {entries[1].ID, "input"}, {entries[1].ID, "output"}} {
+				state     string
+			}{
+				{entries[0].ID, "output", requestlog.StatePrivate},
+				{entries[1].ID, "input", requestlog.StateOmitted},
+				{entries[1].ID, "output", requestlog.StateOmitted},
+			} {
 				body, err := logs.Body(ctx, item.id, item.direction)
-				if err != nil || body.State != "unavailable" || len(body.Data) != 0 {
+				if err != nil || body.State != item.state || len(body.Data) != 0 {
 					t.Fatalf("logged private %s body: state=%q, size=%d, error=%v", item.direction, body.State, len(body.Data), err)
 				}
 			}
@@ -290,6 +305,76 @@ func TestImageViewExpiresOnRunResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireNoPersistedInputImages(t, s, followup.TurnID)
+}
+
+func TestImageViewLifetimes(t *testing.T) {
+	for _, lifetime := range []imageLifetime{imageTurn, imageLoop, imagePersistent} {
+		t.Run(string(lifetime), func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			setTestImageReferenceSecrets(t, s)
+			chat := ordinaryTest(t, s)
+			const path = "view-lifetime.png"
+			writeInputImage(t, s, "/"+path, image.Pt(7, 5))
+			var reference string
+			capture := &inputImageCapture{modalities: []string{"text", "image"}}
+			capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+				switch step {
+				case 1:
+					return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": path, "lifetime": lifetime}), nil
+				case 2:
+					if got := len(imageParts(call.Prompt)); got != 1 {
+						t.Fatalf("first request after image_view contains %d images", got)
+					}
+					value, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](questionTestResults(call)[imageViewTestName+"-fixture"])
+					_, reference, _ = strings.Cut(value.Text, imageViewURI)
+					if !ok || reference == "" || strings.Contains(value.Text, path) {
+						t.Fatal("image_view did not return an opaque reference")
+					}
+					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
+				case 3:
+					if got := len(imageParts(call.Prompt)); (got == 1) != (lifetime != imageTurn) {
+						t.Fatalf("second request after image_view contains %d images", got)
+					}
+					return residentTextStream("Read the picture."), nil
+				default:
+					t.Fatalf("unexpected model step %d", step)
+					return nil, nil
+				}
+			}
+			s.Model = capture
+			first := submitTest(t, s, chat.ID, "Open the picture", "steer")
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			requireNoPersistedInputImages(t, s, first.TurnID)
+
+			capture = &inputImageCapture{modalities: []string{"text", "image"}}
+			capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+				got := len(imageParts(call.Prompt))
+				if step == 1 && lifetime != imagePersistent {
+					if got != 0 {
+						t.Fatalf("new Agent Loop contains %d short-lived images", got)
+					}
+					output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](questionTestResults(call)[imageViewTestName+"-fixture"])
+					if !ok || !strings.Contains(output.Text, imageViewURI+reference) {
+						t.Fatal("historical output did not keep its image reference")
+					}
+					return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": imageViewURI + reference, "lifetime": imageTurn}), nil
+				}
+				if got != 1 {
+					t.Fatalf("reopened request contains %d images", got)
+				}
+				return residentTextStream("Read it again."), nil
+			}
+			s.Model = capture
+			second := submitTest(t, s, chat.ID, "Review the picture again", "steer")
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			requireNoPersistedInputImages(t, s, second.TurnID)
+		})
+	}
 }
 
 func TestImageViewAvailabilityMatchesModelAndMode(t *testing.T) {

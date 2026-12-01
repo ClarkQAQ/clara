@@ -25,6 +25,7 @@ import (
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel/wire"
 	"clara-cloud/internal/db/entstore"
+	"clara-cloud/internal/id"
 	"clara-cloud/internal/logging"
 	"clara-cloud/internal/relay"
 	"clara-code/pkg/core"
@@ -39,6 +40,7 @@ type job struct {
 	plan, temporary                               bool
 	project                                       *projectWorkspace
 	researchCleanup                               *researchTaskCleanup
+	tick                                          *tickResidentResult
 }
 
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
@@ -339,6 +341,17 @@ func writeCheckpointForState(ctx context.Context, store *entstore.Store, tx *ent
 			err = &checkpointError{cause: err}
 		}
 	}()
+	if j.tick != nil {
+		running, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation),
+			run.BackgroundTickEQ(true), run.StateEQ(expected)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !running {
+			return context.Canceled
+		}
+		return nil
+	}
 	persisted, raw, err := marshalCheckpoint(state)
 	if err != nil {
 		return err
@@ -679,7 +692,10 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	if s.SpeechClient().Enabled() {
 		tools = append(tools, s.speechTool(j))
 	}
-	plan := persistentPlan{s: s, j: j}
+	var plan tool.PlanStore = persistentPlan{s: s, j: j}
+	if j.tick != nil {
+		plan = &tool.MemoryPlan{}
+	}
 	tools = append(tools, tool.GetPlan(plan), tool.UpdatePlan(plan))
 	if j.kind == "ordinary" && !j.temporary {
 		tools = append(tools, s.goalTools(j)...)
@@ -722,7 +738,7 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
 	details := role == codingRole
-	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd))
+	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "")
 	_, _, canViewImage := imageModelLimits(language)
 	tools = workspaceOperationTools(j, imageViews.appendTool(tools, language))
 	var stepUsage model.Usage
@@ -730,11 +746,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	var nextWindow json.RawMessage
 	var childMemory atomic.Pointer[memoryChange]
 	var automaticOperation string
-	startCompaction := func(ctx context.Context) error {
-		var err error
-		automaticOperation, err = s.startRunContextOperation(ctx, j, "compress")
-		return err
-	}
+	var startCompaction func(context.Context) error
 	editor := &contextEditor{
 		persist: func(rewrite *contextRewrite) error {
 			next := *state
@@ -749,14 +761,21 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			result, err := currentPrompt.prepare(ctx, language, history, state.PromptWindow, true)
 			return result.History, err
 		},
-		start: func(ctx context.Context, action string) (string, error) {
+	}
+	if j.tick == nil {
+		startCompaction = func(ctx context.Context) error {
+			var err error
+			automaticOperation, err = s.startRunContextOperation(ctx, j, "compress")
+			return err
+		}
+		editor.start = func(ctx context.Context, action string) (string, error) {
 			return s.startRunContextOperation(ctx, j, action)
-		},
-		fail: func(operation string) error {
+		}
+		editor.fail = func(operation string) error {
 			return s.DB.Write(ctx, func(tx *ent.Tx) error {
 				return finishContextOperation(ctx, s.DB, tx, j.conversation, operation, "failed")
 			})
-		},
+		}
 	}
 	if state.Rewrite != nil {
 		editor.replacement = state.Rewrite.History
@@ -764,7 +783,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	var steeringErr error
 	drain := func() []model.Message {
-		if steeringErr != nil || state.Complete {
+		if steeringErr != nil || state.Complete || j.tick != nil {
 			return nil
 		}
 		var input []model.Message
@@ -793,7 +812,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return tool.TaskSetup{}, ErrInvalid
 			}
 			memory := childMemory.Load()
-			childImages := newImageViewSession(childWorkspace)
+			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"))
 			taskTools := childImages.appendTool(childTools, language)
 			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 				if canViewImage {
@@ -826,7 +845,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				result, err := childPrompt.prepare(ctx, language, history, step.ContextState, false)
 				if err == nil {
 					var viewed bool
-					result.Messages, viewed = childImages.project(ctx, childPrompt, language, result.Messages)
+					result.Messages, viewed = childImages.project(ctx, childPrompt, language, step.StepNumber, result.Messages)
+					if childImages.privateUsed.Load() {
+						imageViews.privateUsed.Store(true)
+					}
 					if viewed {
 						ctx = relay.WithoutRequestBodyLogging(ctx)
 					}
@@ -913,7 +935,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			history, rewritten := editor.prepare(history)
 			stepTools := tools
-			if role == residentRole {
+			if role == residentRole && j.tick == nil {
 				stepReplyInput, err = s.Clara.latestReplyInput(ctx, j)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
@@ -971,7 +993,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return ctx, core.PrepareStepResult{}, err
 			}
 			var viewed bool
-			result.Messages, viewed = imageViews.project(ctx, p, language, result.Messages)
+			result.Messages, viewed = imageViews.project(ctx, p, language, step.StepNumber, result.Messages)
+			state.PrivateImage = state.PrivateImage || imageViews.privateUsed.Load()
 			finalMessages, hasImages, err := s.attachInputImages(ctx, j, language, p, result.Messages)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
@@ -1171,7 +1194,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return tool.PlanOnly(toolCtx, info, call)
 			}
 			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
-				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
+				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction && j.tick == nil) {
+				return nil
+			}
+			if j.tick != nil && !tickToolHasPersistentEffect(call) {
 				return nil
 			}
 			state.Effects[call.ID] = true
@@ -1192,6 +1218,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			saved := model.ToolResultPart{ToolCallID: result.ToolCallID, Output: result.Result, ClientMetadata: result.ClientMetadata}
 			state.saveToolResult(saved)
+			if j.tick != nil && state.Effects[result.ToolCallID] {
+				if _, failed := result.Result.(model.ToolResultOutputContentError); !failed {
+					j.tick.Acted = true
+				}
+			}
 			switch result.ToolName {
 			case "message_send":
 				state.recordAcceptedReply(saved)

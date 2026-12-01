@@ -17,6 +17,7 @@ import (
 	"clara-cloud/ent/requestbody"
 	"clara-cloud/ent/run"
 	"clara-cloud/internal/calendar"
+	"clara-cloud/internal/requestlog"
 	"clara-code/pkg/model"
 )
 
@@ -195,8 +196,13 @@ func TestCalendarToolRequestBodiesFollowConversationPolicy(t *testing.T) {
 				t.Fatal(err)
 			}
 			if temporary {
-				if len(bodies) != 0 {
-					t.Fatal("temporary conversation recorded request bodies")
+				if len(bodies) != 2*int(requests.Load()) {
+					t.Fatalf("expected an omitted status for both body directions, got %d records", len(bodies))
+				}
+				for _, body := range bodies {
+					if body.State != requestlog.StateOmitted || body.Format != "" || len(body.Body) != 0 {
+						t.Fatalf("temporary request recorded a %s body with state %s and %d bytes", body.Direction, body.State, len(body.Body))
+					}
 				}
 				return
 			}

@@ -31,6 +31,7 @@ func (Run) Fields() []ent.Field {
 		field.String("reasoning_effort").Default(""),
 		field.Bool("plan_mode").Optional().Nillable(),
 		field.Enum("kind").Values("ordinary", "clara"),
+		field.Bool("background_tick").Default(false),
 		field.Int64("sequence").Positive().Immutable(),
 	}
 }

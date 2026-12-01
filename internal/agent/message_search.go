@@ -11,6 +11,7 @@ import (
 	"clara-cloud/ent"
 	"clara-cloud/ent/claramessagereaction"
 	"clara-cloud/ent/conversation"
+	"clara-cloud/ent/event"
 	"clara-cloud/ent/message"
 	"clara-cloud/ent/predicate"
 	"clara-cloud/internal/agent/prompts"
@@ -31,34 +32,40 @@ var messageSearchDescription = prompts.MustRender("tool-message_search", struct{
 })
 
 type MessageSearch struct {
-	Query   string `json:"query,omitempty"`
-	Term    string `json:"term,omitempty"`
-	Scope   string `json:"scope,omitempty"`
-	Owner   string `json:"owner_id,omitempty"`
-	Channel string `json:"channel,omitempty"`
-	Message string `json:"message_id,omitempty"`
-	Around  int64  `json:"around_seq,omitempty"`
-	Before  int64  `json:"before_seq,omitempty"`
-	After   int64  `json:"after_seq,omitempty"`
-	Offset  int    `json:"offset,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
+	Query                  string `json:"query,omitempty"`
+	Term                   string `json:"term,omitempty"`
+	Scope                  string `json:"scope,omitempty"`
+	Owner                  string `json:"owner_id,omitempty"`
+	Channel                string `json:"channel,omitempty"`
+	Message                string `json:"message_id,omitempty"`
+	Around                 int64  `json:"around_seq,omitempty"`
+	Before                 int64  `json:"before_seq,omitempty"`
+	After                  int64  `json:"after_seq,omitempty"`
+	Feedback               string `json:"feedback,omitempty"`
+	FeedbackBeforeRevision int64  `json:"feedback_before_revision,omitempty"`
+	FeedbackAfterRevision  int64  `json:"feedback_after_revision,omitempty"`
+	Offset                 int    `json:"offset,omitempty"`
+	Limit                  int    `json:"limit,omitempty"`
 }
 
 type RecalledMessage struct {
-	ID            string                    `json:"id"`
-	Owner         string                    `json:"owner_id"`
-	Sequence      int64                     `json:"sequence"`
-	Role          string                    `json:"role"`
-	Channel       string                    `json:"channel"`
-	ChannelLabel  string                    `json:"channel_label"`
-	ChannelSource *wire.InboundSource       `json:"channel_source,omitempty"`
-	Text          string                    `json:"text"`
-	ReplyTo       string                    `json:"reply_to,omitempty"`
-	Attachment    *MessageAttachment        `json:"attachment,omitempty"`
-	SendKey       string                    `json:"send_key,omitempty"`
-	Reactions     *RecalledMessageReactions `json:"reactions,omitempty"`
-	CreatedAt     int64                     `json:"created_at"`
-	NextOffset    int                       `json:"next_offset,omitempty"`
+	ID                string                    `json:"id"`
+	Owner             string                    `json:"owner_id"`
+	Sequence          int64                     `json:"sequence"`
+	Role              string                    `json:"role"`
+	Channel           string                    `json:"channel"`
+	ChannelLabel      string                    `json:"channel_label"`
+	ChannelSource     *wire.InboundSource       `json:"channel_source,omitempty"`
+	Text              string                    `json:"text"`
+	ReplyTo           string                    `json:"reply_to,omitempty"`
+	Attachment        *MessageAttachment        `json:"attachment,omitempty"`
+	SendKey           string                    `json:"send_key,omitempty"`
+	Reactions         *RecalledMessageReactions `json:"reactions,omitempty"`
+	Feedback          string                    `json:"feedback,omitempty"`
+	FeedbackRevision  int64                     `json:"feedback_revision,omitempty"`
+	FeedbackUpdatedAt int64                     `json:"feedback_updated_at,omitempty"`
+	CreatedAt         int64                     `json:"created_at"`
+	NextOffset        int                       `json:"next_offset,omitempty"`
 }
 
 type RecalledMessageReactions struct {
@@ -84,6 +91,15 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 		return page, ErrInvalid
 	}
 	if in.Offset > 0 && in.Message == "" {
+		return page, ErrInvalid
+	}
+	switch in.Feedback {
+	case "", "rated", "positive", "negative", "cleared", "changed":
+	default:
+		return page, ErrInvalid
+	}
+	if in.FeedbackAfterRevision < 0 || in.FeedbackBeforeRevision < 0 ||
+		(in.FeedbackBeforeRevision > 0 && in.FeedbackAfterRevision >= in.FeedbackBeforeRevision) {
 		return page, ErrInvalid
 	}
 	windows := 0
@@ -113,6 +129,7 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 	}
 	var rows []*ent.Message
 	var reactions map[string]*RecalledMessageReactions
+	var feedbackDates map[int64]int64
 	var references modelMessageReferences
 	var root string
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
@@ -156,6 +173,10 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 			}
 		}
 		reactions, err = recallMessageReactions(ctx, client, rows)
+		if err != nil {
+			return err
+		}
+		feedbackDates, err = recallFeedbackDates(ctx, client, rows)
 		return err
 	})
 	if err != nil {
@@ -173,6 +194,18 @@ func (s *Service) recall(ctx context.Context, account, current string, in Messag
 			Reactions: reactions[row.Key],
 			SendKey:   row.SendKey,
 		}
+		switch row.Feedback {
+		case feedbackPositive:
+			item.Feedback = "positive"
+		case feedbackNegative:
+			item.Feedback = "negative"
+		case feedbackNone:
+			if row.FeedbackRevision > 0 {
+				item.Feedback = "cleared"
+			}
+		}
+		item.FeedbackRevision = row.FeedbackRevision
+		item.FeedbackUpdatedAt = feedbackDates[row.FeedbackRevision]
 		if modelRefs {
 			item.ID, item.Channel = messageReference(row), modelChannelReference(row.ChannelID)
 			item.ReplyTo, item.SendKey = references.reference(item.ReplyTo), references.reference(item.SendKey)
@@ -270,6 +303,28 @@ func recallMessageReactions(ctx context.Context, client *ent.Client, rows []*ent
 	return reactions, nil
 }
 
+func recallFeedbackDates(ctx context.Context, client *ent.Client, rows []*ent.Message) (map[int64]int64, error) {
+	var revisions []int64
+	for _, row := range rows {
+		if row.FeedbackRevision > 0 {
+			revisions = append(revisions, row.FeedbackRevision)
+		}
+	}
+	if len(revisions) == 0 {
+		return nil, nil
+	}
+	events, err := client.Event.Query().Where(event.IDIn(revisions...), event.KindEQ("feedback")).
+		Select(event.FieldID, event.FieldCreatedAt).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dates := make(map[int64]int64, len(events))
+	for _, event := range events {
+		dates[event.ID] = event.CreatedAt
+	}
+	return dates, nil
+}
+
 func recallRows(ctx context.Context, client *ent.Client, account, scope string, temporary bool, in MessageSearch, modelRefs bool) ([]*ent.Message, error) {
 	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(temporary))
 	if scope != "" {
@@ -302,6 +357,24 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 	if in.After > 0 {
 		rows.Where(message.IDGT(in.After))
 	}
+	switch in.Feedback {
+	case "rated":
+		rows.Where(message.FeedbackIn(feedbackPositive, feedbackNegative))
+	case "positive":
+		rows.Where(message.FeedbackEQ(feedbackPositive))
+	case "negative":
+		rows.Where(message.FeedbackEQ(feedbackNegative))
+	case "cleared":
+		rows.Where(message.FeedbackEQ(feedbackNone), message.FeedbackRevisionGT(0))
+	case "changed":
+		rows.Where(message.FeedbackRevisionGT(0))
+	}
+	if in.FeedbackBeforeRevision > 0 {
+		rows.Where(message.FeedbackRevisionGT(0), message.FeedbackRevisionLT(in.FeedbackBeforeRevision))
+	}
+	if in.FeedbackAfterRevision > 0 {
+		rows.Where(message.FeedbackRevisionGT(in.FeedbackAfterRevision))
+	}
 	if in.Message != "" {
 		if modelRefs {
 			return rows.Where(messageReferenceFilter(in.Message)).All(ctx)
@@ -317,6 +390,10 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 		})
 		// The conversation traversal yields unique messages through a single FK.
 		rows.Unique(false)
+	case in.FeedbackAfterRevision > 0:
+		rows.Order(message.ByFeedbackRevision(), message.ByID())
+	case in.Feedback != "" || in.FeedbackBeforeRevision > 0:
+		rows.Order(message.ByFeedbackRevision(entsql.OrderDesc()), message.ByID(entsql.OrderDesc()))
 	case in.After > 0:
 		rows.Order(message.ByID())
 	default:

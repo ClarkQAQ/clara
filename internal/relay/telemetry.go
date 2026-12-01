@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"clara-cloud/internal/requestlog"
 )
@@ -86,12 +88,27 @@ type captureWriter struct {
 
 func (w captureWriter) Write(data []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(data)
-	w.capture.Append(data[:n])
+	if err == nil && n == len(data) && !strings.Contains(w.Header().Get("Content-Type"), "text/event-stream") {
+		w.capture.Append(data)
+	}
 	return n, err
 }
 func (w captureWriter) Flush() {
 	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
 		flusher.Flush()
+	}
+}
+
+func jsonLogBody(data []byte, limit int) requestlog.Body {
+	switch {
+	case len(data) > limit:
+		return requestlog.Body{State: requestlog.StateTooLarge}
+	case len(bytes.TrimSpace(data)) == 0:
+		return requestlog.Body{State: requestlog.StateEmpty}
+	case !utf8.Valid(data) || !json.Valid(data):
+		return requestlog.Body{State: requestlog.StateInvalidJSON}
+	default:
+		return requestlog.Body{State: requestlog.StateSaved, Format: requestlog.JSONFormat, Data: data}
 	}
 }
 
