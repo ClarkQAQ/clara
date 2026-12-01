@@ -1,0 +1,31 @@
+name: Notify Proto sync
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'proto/**'
+
+jobs:
+  notify:
+    runs-on: default
+    steps:
+      - name: Dispatch the Proto sync workflow
+        shell: bash
+        env:
+          FORGEJO_SERVER_URL: ${{ forgejo.server_url }}
+          PROTO_SYNC_DISPATCH_TOKEN: ${{ secrets.PROTO_SYNC_DISPATCH_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${PROTO_SYNC_DISPATCH_TOKEN:?Configure the PROTO_SYNC_DISPATCH_TOKEN repository secret}"
+
+          status=$(printf 'Authorization: token %s\n' "$PROTO_SYNC_DISPATCH_TOKEN" |
+            curl --disable --silent --show-error --output /dev/null --write-out '%{http_code}' \
+              --connect-timeout 10 --max-time 30 \
+              --header @- --header 'Content-Type: application/json' --data '{"ref":"master"}' \
+              "${FORGEJO_SERVER_URL%/}/api/v1/repos/calmlaw/calmlaw-protobuf/actions/workflows/sync-proto.yml/dispatches")
+          if [[ "$status" != 204 ]]; then
+            printf 'Proto sync dispatch failed with HTTP %s.\n' "$status" >&2
+            exit 1
+          fi
