@@ -130,6 +130,7 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 	var out *ent.Conversation
 	var stopping job
 	var cancelOperation string
+	var activeTick string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
@@ -164,6 +165,10 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 			}
 			if err != nil {
 				return err
+			}
+			if active.BackgroundTick {
+				activeTick = active.ID
+				break
 			}
 			stopping = job{turn: active.ID, conversation: conversation, account: account, kind: "clara"}
 			if err := s.beginTurnStop(ctx, tx, stopping, active.State); err != nil {
@@ -227,6 +232,14 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 	}
 	if stopping.turn != "" {
 		s.cancelStoppingTurn(stopping)
+	}
+	if activeTick != "" {
+		s.mu.Lock()
+		cancel := s.active[activeTick]
+		s.mu.Unlock()
+		if cancel != nil {
+			cancel()
+		}
 	}
 	if cancelOperation != "" {
 		s.cancelStoppingContext(conversation, cancelOperation)

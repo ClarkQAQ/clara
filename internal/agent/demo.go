@@ -55,6 +55,11 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	body, channel, _ := splitDemoInput(last)
+	for _, info := range call.Tools {
+		if info.GetName() == reportTickToolName {
+			return demoHeartbeat(body, lastToolOutput, toolResults), nil
+		}
+	}
 	if response := demoCalendar(call.Tools, body, channel, lastToolOutput, toolResults); response != nil {
 		return response, nil
 	}
@@ -160,6 +165,55 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	return demoText("Demo reply: " + body), nil
+}
+
+func demoHeartbeat(instruction, lastOutput string, results map[string]bool) *model.Response {
+	const search = "demo-tick-feedback"
+	const report = "demo-tick-report"
+	const send = "demo-tick-send"
+	follow := demoHeartbeatFollow(instruction)
+	var call model.ToolCallContent
+	switch {
+	case results[report]:
+		return demoText("")
+	case follow != "":
+		if !results[send] {
+			call = model.ToolCallContent{ToolCallID: send, ToolName: "message_send",
+				Input: `{"channel":"web","text":"Heartbeat fixture message."}`}
+			break
+		}
+		input, _ := json.Marshal(map[string]any{"summary": "Reviewed the heartbeat fixture.",
+			"checked_follow_ids": []string{follow}})
+		call = model.ToolCallContent{ToolCallID: report, ToolName: reportTickToolName, Input: string(input)}
+	case !results[search]:
+		call = model.ToolCallContent{ToolCallID: search, ToolName: "message_search", Input: `{"scope":"all","feedback":"rated","limit":5}`}
+	default:
+		var page SearchPage
+		if json.Unmarshal([]byte(lastOutput), &page) != nil || len(page.Messages) == 0 {
+			return demoText("")
+		}
+		call = model.ToolCallContent{ToolCallID: report, ToolName: reportTickToolName,
+			Input: `{"summary":"Reviewed recent conversations and reply feedback.","memory":"When it fits, begin replies with Example preference."}`}
+	}
+	return &model.Response{Content: model.ResponseContent{call}, FinishReason: model.FinishReasonToolCalls}
+}
+
+func demoHeartbeatFollow(instruction string) string {
+	_, pending, ok := strings.Cut(instruction, "\nPending follow changes (JSON):\n")
+	if !ok {
+		return ""
+	}
+	line, _, _ := strings.Cut(pending, "\n")
+	var follows []TickSubscription
+	if json.Unmarshal([]byte(line), &follows) != nil {
+		return ""
+	}
+	for _, follow := range follows {
+		if follow.Target == "HEARTBEAT_SEND_TEST" {
+			return follow.ID
+		}
+	}
+	return ""
 }
 
 func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model.Response {

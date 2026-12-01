@@ -97,6 +97,19 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			return requestPrompt{}, err
 		}
 	}
+	if role == residentRole {
+		memory, err := s.agentTickMemory(ctx, j.account)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		if memory != "" {
+			text, err := prompts.Render("tick-organization-memory", promptJSON(memory))
+			if err != nil {
+				return requestPrompt{}, err
+			}
+			live = append(live, requestContext("tick_organization_memory", "agent tick", "account", text))
+		}
+	}
 	mode, access := prompt.Execute, "account_workspace"
 	if restricted {
 		access = "project_workspace"
@@ -415,6 +428,19 @@ func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, t
 		}
 		if goal.State == "active" || goal.State == "paused" {
 			fragments = append(fragments, requestContext("goal", "agent runtime", "", promptJSON(goal)))
+		}
+	}
+	if role == residentRole {
+		findings, err := s.agentTickFindings(ctx, j.account)
+		if err != nil {
+			return nil, err
+		}
+		if len(findings) != 0 {
+			text, err := prompts.Render("tick-committed-findings", promptJSON(boundedTickFindings(findings)))
+			if err != nil {
+				return nil, err
+			}
+			fragments = append(fragments, requestContext("tick_findings", "agent tick", "", text))
 		}
 	}
 	if tasks != nil {

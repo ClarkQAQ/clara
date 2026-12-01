@@ -238,6 +238,103 @@ message RotateAutomationInboxTokenResponse {
   string token = 1;
 }
 
+// TickSubscription is a topic or URL followed by the personal Agent.
+message TickSubscription {
+  // Subscription ID. Leave empty to create a subscription.
+  string id = 1;
+  // Search topic or absolute HTTP or HTTPS URL.
+  string target = 2;
+  // Last successful check reported by the Agent, in Unix milliseconds. Zero before the first check.
+  int64 last_checked_at = 3;
+}
+
+// AgentTickFinding is a finding retained by a legacy web check.
+message AgentTickFinding {
+  string title = 1;
+  string summary = 2;
+  string url = 3;
+}
+
+// AgentTickDelivery is an outgoing message batch accepted during a heartbeat.
+message AgentTickDelivery {
+  // Message ID of the batch root in the personal Agent's chat.
+  string message_id = 1;
+  // Display label of the destination channel.
+  string channel = 2;
+  // Current delivery state. It can change after the run finishes.
+  string state = 3;
+}
+
+// AgentTickRun reports an execution of the personal Agent's heartbeat.
+message AgentTickRun {
+  string id = 1;
+  // The cause of the run, scheduled or subscription (a change to a followed topic or URL).
+  string trigger = 2;
+  // Execution state: running, discarded (no update), committed, failed, or interrupted.
+  string state = 3;
+  // Stable identifier describing the result of the run.
+  string reason = 4;
+  // Times in Unix milliseconds. A zero finish time identifies an ongoing run.
+  int64 scheduled_at = 5;
+  int64 started_at = 6;
+  int64 finished_at = 7;
+  // Number of reported checks. Older runs counted web clues.
+  uint32 checked = 8;
+  repeated AgentTickFinding findings = 9;
+  // Delivery state and destination of the legacy notification, when present.
+  string notification_state = 10;
+  string notification_channel = 11;
+  // Result of the Agent loop: completed, unchanged, or failed.
+  string organization_state = 12;
+  // Optional summary reported by the Agent.
+  string organization_summary = 13;
+  string organization_reason = 14;
+  // Stable identifier for the result of a legacy web check.
+  string web_reason = 15;
+  // Outgoing message batches in send order, including the legacy notification if present.
+  repeated AgentTickDelivery deliveries = 16;
+}
+
+message ListAgentTicksRequest {
+  // Cursor returned by the previous page. Zero reads the newest page.
+  int64 before = 1;
+}
+
+message ListAgentTicksResponse {
+  int64 interval_ms = 1;
+  // Next due time in Unix milliseconds. Zero until scheduled.
+  int64 next_at = 2;
+  bool paused = 3;
+  bool running = 4;
+  repeated AgentTickRun runs = 5;
+  // Cursor for older runs. Zero when there is no next page.
+  int64 next_before = 6;
+  // The current memory maintained by the personal Agent's background runs.
+  string memory = 7;
+}
+
+message ListTickSubscriptionsRequest {}
+
+message ListTickSubscriptionsResponse {
+  repeated TickSubscription subscriptions = 1;
+}
+
+message PutTickSubscriptionRequest {
+  // Existing ID to update, or empty to create a subscription.
+  string id = 1;
+  string target = 2;
+}
+
+message PutTickSubscriptionResponse {
+  TickSubscription subscription = 1;
+}
+
+message DeleteTickSubscriptionRequest {
+  string id = 1;
+}
+
+message DeleteTickSubscriptionResponse {}
+
 // ListChannelsRequest lists messaging channel bindings on the current account.
 message ListChannelsRequest {}
 

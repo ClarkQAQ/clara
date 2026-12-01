@@ -75,20 +75,22 @@ func (s Store) startObserved(ctx context.Context, entry Entry, input Body, obser
 				return admissionErr
 			}
 		}
-		if observeBodies {
-			outputState := "disabled"
-			if !settings.RecordBodies {
-				input.State = "disabled"
-			} else {
-				outputState = "pending"
-				bodyLimit = int(settings.BodyLimitBytes)
-				if len(input.Data) > bodyLimit {
-					input.State = "too_large"
-				}
+		var outputState string
+		switch {
+		case input.State == StateOmitted:
+			input = Body{State: StateOmitted}
+			outputState = StateOmitted
+		case observeBodies && !settings.RecordBodies:
+			input.State = StateDisabled
+			outputState = StateDisabled
+		case observeBodies:
+			outputState = StatePending
+			bodyLimit = int(settings.BodyLimitBytes)
+			if input.State == StateSaved && len(input.Data) > bodyLimit {
+				input.State = StateTooLarge
 			}
-			if input.State != "saved" {
-				input.Data = nil
-			}
+		}
+		if outputState != "" {
 			if err := saveEntBody(ctx, tx, id, requestbody.DirectionInput, input); err != nil {
 				return err
 			}
@@ -105,6 +107,9 @@ func (s Store) startObserved(ctx context.Context, entry Entry, input Body, obser
 }
 
 func saveEntBody(ctx context.Context, tx *ent.Tx, sequence int64, direction requestbody.Direction, body Body) error {
+	if body.State != StateSaved {
+		body.Data = nil
+	}
 	create := tx.RequestBody.Create().SetSequence(sequence).SetDirection(direction).
 		SetState(body.State).SetFormat(body.Format)
 	if body.Data != nil {
@@ -247,7 +252,7 @@ func (s Store) Recover(ctx context.Context) error {
 		}
 		settings.CompletedCount += int64(count)
 		if count > 0 {
-			if err := tx.RequestBody.Update().Where(requestbody.StateEQ("pending")).SetState("interrupted").Exec(ctx); err != nil {
+			if err := tx.RequestBody.Update().Where(requestbody.StateEQ(StatePending)).SetState(StateInterrupted).Exec(ctx); err != nil {
 				return err
 			}
 			if err := appendEntChange(ctx, tx, 0); err != nil {

@@ -206,6 +206,20 @@ func (_u *RunUpdate) SetNillableKind(v *run.Kind) *RunUpdate {
 	return _u
 }
 
+// SetBackgroundTick sets the "background_tick" field.
+func (_u *RunUpdate) SetBackgroundTick(v bool) *RunUpdate {
+	_u.mutation.SetBackgroundTick(v)
+	return _u
+}
+
+// SetNillableBackgroundTick sets the "background_tick" field if the given value is not nil.
+func (_u *RunUpdate) SetNillableBackgroundTick(v *bool) *RunUpdate {
+	if v != nil {
+		_u.SetBackgroundTick(*v)
+	}
+	return _u
+}
+
 // SetConversation sets the "conversation" edge to the Conversation entity.
 func (_u *RunUpdate) SetConversation(v *Conversation) *RunUpdate {
 	return _u.SetConversationID(v.ID)
@@ -495,6 +509,9 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(run.FieldKind, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.BackgroundTick(); ok {
+		_spec.SetField(run.FieldBackgroundTick, field.TypeBool, value)
 	}
 	if _u.mutation.ConversationCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -928,6 +945,20 @@ func (_u *RunUpdateOne) SetNillableKind(v *run.Kind) *RunUpdateOne {
 	return _u
 }
 
+// SetBackgroundTick sets the "background_tick" field.
+func (_u *RunUpdateOne) SetBackgroundTick(v bool) *RunUpdateOne {
+	_u.mutation.SetBackgroundTick(v)
+	return _u
+}
+
+// SetNillableBackgroundTick sets the "background_tick" field if the given value is not nil.
+func (_u *RunUpdateOne) SetNillableBackgroundTick(v *bool) *RunUpdateOne {
+	if v != nil {
+		_u.SetBackgroundTick(*v)
+	}
+	return _u
+}
+
 // SetConversation sets the "conversation" edge to the Conversation entity.
 func (_u *RunUpdateOne) SetConversation(v *Conversation) *RunUpdateOne {
 	return _u.SetConversationID(v.ID)
@@ -1247,6 +1278,9 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(run.FieldKind, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.BackgroundTick(); ok {
+		_spec.SetField(run.FieldBackgroundTick, field.TypeBool, value)
 	}
 	if _u.mutation.ConversationCleared() {
 		edge := &sqlgraph.EdgeSpec{

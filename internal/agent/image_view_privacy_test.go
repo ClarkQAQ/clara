@@ -189,3 +189,68 @@ func TestImageViewStopsReplayingAfterAccessOrContentChanges(t *testing.T) {
 		})
 	}
 }
+
+func TestPersistentImageViewRechecksSourceAcrossTurns(t *testing.T) {
+	for _, replace := range []bool{false, true} {
+		name := "revoked"
+		if replace {
+			name = "replaced"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			s, source, change := imageViewSharedFixture(t, replace)
+			setTestImageReferenceSecrets(t, s)
+			chat, err := s.Create(ctx, "two", "Persistent image", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var data []byte
+			capture := &inputImageCapture{modalities: []string{"text", "image"}}
+			capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+				if step == 1 {
+					uri := agentfs.Target{Scheme: "local", Path: source}
+					return knowledgeFixtureCall(t, imageViewTestName, map[string]any{"path": uri.String(), "lifetime": imagePersistent}), nil
+				}
+				parts := imageParts(call.Prompt)
+				if len(parts) != 1 {
+					t.Fatalf("initial request contains %d images", len(parts))
+				}
+				data = bytes.Clone(parts[0].Data)
+				return residentTextStream("Opened the image."), nil
+			}
+			s.Model = capture
+			if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "Keep this image for later", Mode: "steer"}); err != nil {
+				t.Fatal(err)
+			}
+			first := nextJob(t, s, chat.ID)
+			if err := s.run(ctx, first); err != nil {
+				t.Fatal(err)
+			}
+			requireImageViewPrivacy(t, s, chat.ID, first.turn, source, data)
+			if err := change(); err != nil {
+				t.Fatal(err)
+			}
+
+			capture = &inputImageCapture{modalities: []string{"text", "image"}}
+			capture.reply = func(_ context.Context, call model.Call, _ int) (model.StreamResponse, error) {
+				if got := len(imageParts(call.Prompt)); got != 0 {
+					t.Fatalf("later turn received %d images after the source changed", got)
+				}
+				output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](questionTestResults(call)[imageViewTestName+"-fixture"])
+				if !ok || output.Error == nil || !strings.Contains(output.Error.Error(), "unavailable") || strings.Contains(output.Error.Error(), source) {
+					t.Fatal("later turn did not report the image as unavailable")
+				}
+				return residentTextStream("The original image is unavailable."), nil
+			}
+			s.Model = capture
+			if _, err := s.Submit(ctx, "two", chat.ID, SubmitInput{Text: "Review it", Mode: "steer"}); err != nil {
+				t.Fatal(err)
+			}
+			second := nextJob(t, s, chat.ID)
+			if err := s.run(ctx, second); err != nil {
+				t.Fatal(err)
+			}
+			requireNoPersistedInputImages(t, s, second.turn)
+		})
+	}
+}

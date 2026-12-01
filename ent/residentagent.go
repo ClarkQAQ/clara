@@ -6,6 +6,8 @@ import (
 	"clara-cloud/ent/account"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/residentagent"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 
@@ -24,6 +26,16 @@ type ResidentAgent struct {
 	AccountID string `json:"account_id,omitempty"`
 	// Paused holds the value of the "paused" field.
 	Paused bool `json:"paused,omitempty"`
+	// TickNextAt holds the value of the "tick_next_at" field.
+	TickNextAt int64 `json:"tick_next_at,omitempty"`
+	// TickScheduleBase holds the value of the "tick_schedule_base" field.
+	TickScheduleBase int64 `json:"tick_schedule_base,omitempty"`
+	// TickContextVersion holds the value of the "tick_context_version" field.
+	TickContextVersion int64 `json:"tick_context_version,omitempty"`
+	// TickFindings holds the value of the "tick_findings" field.
+	TickFindings jsontext.Value `json:"tick_findings,omitempty"`
+	// TickMemory holds the value of the "tick_memory" field.
+	TickMemory string `json:"tick_memory,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ResidentAgentQuery when eager-loading is set.
 	Edges        ResidentAgentEdges `json:"edges"`
@@ -38,9 +50,15 @@ type ResidentAgentEdges struct {
 	Conversation *Conversation `json:"conversation,omitempty"`
 	// ResidentEvents holds the value of the resident_events edge.
 	ResidentEvents []*ResidentEvent `json:"resident_events,omitempty"`
+	// TickRuns holds the value of the tick_runs edge.
+	TickRuns []*AgentTickRun `json:"tick_runs,omitempty"`
+	// TickSubscriptions holds the value of the tick_subscriptions edge.
+	TickSubscriptions []*AgentTickSubscription `json:"tick_subscriptions,omitempty"`
+	// TickObservations holds the value of the tick_observations edge.
+	TickObservations []*AgentTickObservation `json:"tick_observations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [6]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -74,16 +92,45 @@ func (e ResidentAgentEdges) ResidentEventsOrErr() ([]*ResidentEvent, error) {
 	return nil, &NotLoadedError{edge: "resident_events"}
 }
 
+// TickRunsOrErr returns the TickRuns value or an error if the edge
+// was not loaded in eager-loading.
+func (e ResidentAgentEdges) TickRunsOrErr() ([]*AgentTickRun, error) {
+	if e.loadedTypes[3] {
+		return e.TickRuns, nil
+	}
+	return nil, &NotLoadedError{edge: "tick_runs"}
+}
+
+// TickSubscriptionsOrErr returns the TickSubscriptions value or an error if the edge
+// was not loaded in eager-loading.
+func (e ResidentAgentEdges) TickSubscriptionsOrErr() ([]*AgentTickSubscription, error) {
+	if e.loadedTypes[4] {
+		return e.TickSubscriptions, nil
+	}
+	return nil, &NotLoadedError{edge: "tick_subscriptions"}
+}
+
+// TickObservationsOrErr returns the TickObservations value or an error if the edge
+// was not loaded in eager-loading.
+func (e ResidentAgentEdges) TickObservationsOrErr() ([]*AgentTickObservation, error) {
+	if e.loadedTypes[5] {
+		return e.TickObservations, nil
+	}
+	return nil, &NotLoadedError{edge: "tick_observations"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*ResidentAgent) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case residentagent.FieldTickFindings:
+			values[i] = new([]byte)
 		case residentagent.FieldPaused:
 			values[i] = new(sql.NullBool)
-		case residentagent.FieldID:
+		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase, residentagent.FieldTickContextVersion:
 			values[i] = new(sql.NullInt64)
-		case residentagent.FieldConversationID, residentagent.FieldAccountID:
+		case residentagent.FieldConversationID, residentagent.FieldAccountID, residentagent.FieldTickMemory:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -124,6 +171,38 @@ func (_m *ResidentAgent) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Paused = value.Bool
 			}
+		case residentagent.FieldTickNextAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_next_at", values[i])
+			} else if value.Valid {
+				_m.TickNextAt = value.Int64
+			}
+		case residentagent.FieldTickScheduleBase:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_schedule_base", values[i])
+			} else if value.Valid {
+				_m.TickScheduleBase = value.Int64
+			}
+		case residentagent.FieldTickContextVersion:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_context_version", values[i])
+			} else if value.Valid {
+				_m.TickContextVersion = value.Int64
+			}
+		case residentagent.FieldTickFindings:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_findings", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.TickFindings); err != nil {
+					return fmt.Errorf("unmarshal field tick_findings: %w", err)
+				}
+			}
+		case residentagent.FieldTickMemory:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_memory", values[i])
+			} else if value.Valid {
+				_m.TickMemory = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -150,6 +229,21 @@ func (_m *ResidentAgent) QueryConversation() *ConversationQuery {
 // QueryResidentEvents queries the "resident_events" edge of the ResidentAgent entity.
 func (_m *ResidentAgent) QueryResidentEvents() *ResidentEventQuery {
 	return NewResidentAgentClient(_m.config).QueryResidentEvents(_m)
+}
+
+// QueryTickRuns queries the "tick_runs" edge of the ResidentAgent entity.
+func (_m *ResidentAgent) QueryTickRuns() *AgentTickRunQuery {
+	return NewResidentAgentClient(_m.config).QueryTickRuns(_m)
+}
+
+// QueryTickSubscriptions queries the "tick_subscriptions" edge of the ResidentAgent entity.
+func (_m *ResidentAgent) QueryTickSubscriptions() *AgentTickSubscriptionQuery {
+	return NewResidentAgentClient(_m.config).QueryTickSubscriptions(_m)
+}
+
+// QueryTickObservations queries the "tick_observations" edge of the ResidentAgent entity.
+func (_m *ResidentAgent) QueryTickObservations() *AgentTickObservationQuery {
+	return NewResidentAgentClient(_m.config).QueryTickObservations(_m)
 }
 
 // Update returns a builder for updating this ResidentAgent.
@@ -183,6 +277,21 @@ func (_m *ResidentAgent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("paused=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Paused))
+	builder.WriteString(", ")
+	builder.WriteString("tick_next_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickNextAt))
+	builder.WriteString(", ")
+	builder.WriteString("tick_schedule_base=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickScheduleBase))
+	builder.WriteString(", ")
+	builder.WriteString("tick_context_version=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickContextVersion))
+	builder.WriteString(", ")
+	builder.WriteString("tick_findings=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickFindings))
+	builder.WriteString(", ")
+	builder.WriteString("tick_memory=")
+	builder.WriteString(_m.TickMemory)
 	builder.WriteByte(')')
 	return builder.String()
 }

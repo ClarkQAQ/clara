@@ -22,6 +22,12 @@ type Tx struct {
 	AgentContext *AgentContextClient
 	// AgentContextRunUsage is the client for interacting with the AgentContextRunUsage builders.
 	AgentContextRunUsage *AgentContextRunUsageClient
+	// AgentTickObservation is the client for interacting with the AgentTickObservation builders.
+	AgentTickObservation *AgentTickObservationClient
+	// AgentTickRun is the client for interacting with the AgentTickRun builders.
+	AgentTickRun *AgentTickRunClient
+	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
+	AgentTickSubscription *AgentTickSubscriptionClient
 	// AuditEntry is the client for interacting with the AuditEntry builders.
 	AuditEntry *AuditEntryClient
 	// AuditSetting is the client for interacting with the AuditSetting builders.
@@ -310,6 +316,9 @@ func (tx *Tx) init() {
 	tx.AccountPreference = NewAccountPreferenceClient(tx.config)
 	tx.AgentContext = NewAgentContextClient(tx.config)
 	tx.AgentContextRunUsage = NewAgentContextRunUsageClient(tx.config)
+	tx.AgentTickObservation = NewAgentTickObservationClient(tx.config)
+	tx.AgentTickRun = NewAgentTickRunClient(tx.config)
+	tx.AgentTickSubscription = NewAgentTickSubscriptionClient(tx.config)
 	tx.AuditEntry = NewAuditEntryClient(tx.config)
 	tx.AuditSetting = NewAuditSettingClient(tx.config)
 	tx.Automation = NewAutomationClient(tx.config)

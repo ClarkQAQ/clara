@@ -40,6 +40,8 @@ type Run struct {
 	PlanMode *bool `json:"plan_mode,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind run.Kind `json:"kind,omitempty"`
+	// BackgroundTick holds the value of the "background_tick" field.
+	BackgroundTick bool `json:"background_tick,omitempty"`
 	// Sequence holds the value of the "sequence" field.
 	Sequence int64 `json:"sequence,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -132,7 +134,7 @@ func (*Run) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case run.FieldCheckpoint:
 			values[i] = new([]byte)
-		case run.FieldAcknowledged, run.FieldPlanMode:
+		case run.FieldAcknowledged, run.FieldPlanMode, run.FieldBackgroundTick:
 			values[i] = new(sql.NullBool)
 		case run.FieldStartedAt, run.FieldFinishedAt, run.FieldSequence:
 			values[i] = new(sql.NullInt64)
@@ -225,6 +227,12 @@ func (_m *Run) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field kind", values[i])
 			} else if value.Valid {
 				_m.Kind = run.Kind(value.String)
+			}
+		case run.FieldBackgroundTick:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field background_tick", values[i])
+			} else if value.Valid {
+				_m.BackgroundTick = value.Bool
 			}
 		case run.FieldSequence:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -332,6 +340,9 @@ func (_m *Run) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Kind))
+	builder.WriteString(", ")
+	builder.WriteString("background_tick=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BackgroundTick))
 	builder.WriteString(", ")
 	builder.WriteString("sequence=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Sequence))

@@ -102,7 +102,7 @@ message DelegationCallback {
   ErrorDetail error_detail = 14;
 }
 
-// Feedback on an ordinary conversation message or execution turn.
+// Feedback on an assistant message or execution turn.
 enum MessageFeedback {
   // No feedback. Use this value to clear feedback when updating.
   MESSAGE_FEEDBACK_UNSPECIFIED = 0;
@@ -805,9 +805,9 @@ message ApprovePlanResponse {
   string turn_id = 1;
 }
 
-// Sets or clears feedback on a message in an ordinary conversation.
+// Sets or clears feedback on an assistant reply.
 message SetMessageFeedbackRequest {
-  // ID of the ordinary conversation that contains the message.
+  // ID of the conversation that contains the message.
   string id = 1;
   // ID of the message to rate.
   string message_id = 2;

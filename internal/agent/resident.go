@@ -102,7 +102,7 @@ func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 	if err := r.promoteEvents(ctx); err != nil {
 		return err
 	}
-	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), dispatchableRunState(),
+	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), dispatchableRunState(), run.BackgroundTickEQ(false),
 		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasResidentAgents()),
 		run.Or(run.HasResidentRetiredRuns(), run.HasConversationWith(conv.HasResidentAgentsWith(residentagent.PausedEQ(false))))).
 		WithConversation().WithResidentRetiredRuns().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
@@ -190,6 +190,7 @@ func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
 	return []tool.Tool{
 		r.service.manageTool(j), r.service.listModelsTool(),
 		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account),
+		r.service.tickSubscriptionsTool(j.account),
 	}
 }
 
@@ -231,7 +232,7 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 	return nil
 }
 
-// Enqueue is also the future tick entry point. No periodic tick is enabled.
+// Enqueue delivers an event to the personal Agent's conversation runtime.
 func (r *ResidentRuntime) Enqueue(ctx context.Context, account, owner, kind, body, key string) (string, error) {
 	if kind != "automation" && kind != "tick" {
 		return "", ErrInvalid
@@ -299,9 +300,13 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *ent.Tx, account, owne
 }
 
 func (r *ResidentRuntime) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conversation) (string, error) {
-	run, err := activeRunID(ctx, tx.Client(), c.ID)
+	active, err := tx.Run.Query().Where(run.ConversationIDEQ(c.ID), dispatchableRunState()).
+		Select(run.FieldID, run.FieldBackgroundTick).Only(ctx)
 	if err == nil {
-		return run, nil
+		if active.BackgroundTick {
+			return "", nil
+		}
+		return active.ID, nil
 	}
 	if !ent.IsNotFound(err) {
 		return "", err
@@ -323,12 +328,12 @@ func (r *ResidentRuntime) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conve
 			return "", err
 		}
 	}
-	run = id.New("resident_run")
-	_, err = createQueuedRun(ctx, tx, c, run, alias, c.ReasoningEffort, false)
+	turn := id.New("resident_run")
+	_, err = createQueuedRun(ctx, tx, c, turn, alias, c.ReasoningEffort, false)
 	if err == nil {
 		s.DB.NotifyAccountActivityAfterCommit(tx, c.AccountID)
 	}
-	return run, err
+	return turn, err
 }
 
 func residentIdentity(ctx context.Context, client *ent.Client, conversation string) (int64, error) {
@@ -402,7 +407,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 				return err
 			}
 			turn, err := r.eventRun(ctx, tx, c)
-			if err != nil {
+			if err != nil || turn == "" {
 				return err
 			}
 			var channelInputs bool

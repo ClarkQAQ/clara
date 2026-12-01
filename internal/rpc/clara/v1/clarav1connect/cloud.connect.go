@@ -368,6 +368,18 @@ const (
 	// CloudServiceRotateAutomationInboxTokenProcedure is the fully-qualified name of the CloudService's
 	// RotateAutomationInboxToken RPC.
 	CloudServiceRotateAutomationInboxTokenProcedure = "/clara.v1.CloudService/RotateAutomationInboxToken"
+	// CloudServiceListAgentTicksProcedure is the fully-qualified name of the CloudService's
+	// ListAgentTicks RPC.
+	CloudServiceListAgentTicksProcedure = "/clara.v1.CloudService/ListAgentTicks"
+	// CloudServiceListTickSubscriptionsProcedure is the fully-qualified name of the CloudService's
+	// ListTickSubscriptions RPC.
+	CloudServiceListTickSubscriptionsProcedure = "/clara.v1.CloudService/ListTickSubscriptions"
+	// CloudServicePutTickSubscriptionProcedure is the fully-qualified name of the CloudService's
+	// PutTickSubscription RPC.
+	CloudServicePutTickSubscriptionProcedure = "/clara.v1.CloudService/PutTickSubscription"
+	// CloudServiceDeleteTickSubscriptionProcedure is the fully-qualified name of the CloudService's
+	// DeleteTickSubscription RPC.
+	CloudServiceDeleteTickSubscriptionProcedure = "/clara.v1.CloudService/DeleteTickSubscription"
 	// CloudServiceListChannelsProcedure is the fully-qualified name of the CloudService's ListChannels
 	// RPC.
 	CloudServiceListChannelsProcedure = "/clara.v1.CloudService/ListChannels"
@@ -637,7 +649,7 @@ type CloudServiceClient interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	// ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
-	// SetMessageFeedback sets or clears current-account feedback on an ordinary conversation message.
+	// SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
 	// ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
 	//
@@ -753,6 +765,14 @@ type CloudServiceClient interface {
 	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
 	// RotateAutomationInboxToken rotates an HTTP automation inbox token.
 	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
+	// ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+	ListAgentTicks(context.Context, *connect.Request[v1.ListAgentTicksRequest]) (*connect.Response[v1.ListAgentTicksResponse], error)
+	// ListTickSubscriptions lists the current account's topics and links to monitor.
+	ListTickSubscriptions(context.Context, *connect.Request[v1.ListTickSubscriptionsRequest]) (*connect.Response[v1.ListTickSubscriptionsResponse], error)
+	// PutTickSubscription saves a subscription and schedules it for checking.
+	PutTickSubscription(context.Context, *connect.Request[v1.PutTickSubscriptionRequest]) (*connect.Response[v1.PutTickSubscriptionResponse], error)
+	// DeleteTickSubscription removes the specified subscription from future checks.
+	DeleteTickSubscription(context.Context, *connect.Request[v1.DeleteTickSubscriptionRequest]) (*connect.Response[v1.DeleteTickSubscriptionResponse], error)
 	// ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
 	// PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
@@ -1609,6 +1629,30 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("RotateAutomationInboxToken")),
 			connect.WithClientOptions(opts...),
 		),
+		listAgentTicks: connect.NewClient[v1.ListAgentTicksRequest, v1.ListAgentTicksResponse](
+			httpClient,
+			baseURL+CloudServiceListAgentTicksProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListAgentTicks")),
+			connect.WithClientOptions(opts...),
+		),
+		listTickSubscriptions: connect.NewClient[v1.ListTickSubscriptionsRequest, v1.ListTickSubscriptionsResponse](
+			httpClient,
+			baseURL+CloudServiceListTickSubscriptionsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListTickSubscriptions")),
+			connect.WithClientOptions(opts...),
+		),
+		putTickSubscription: connect.NewClient[v1.PutTickSubscriptionRequest, v1.PutTickSubscriptionResponse](
+			httpClient,
+			baseURL+CloudServicePutTickSubscriptionProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("PutTickSubscription")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTickSubscription: connect.NewClient[v1.DeleteTickSubscriptionRequest, v1.DeleteTickSubscriptionResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteTickSubscriptionProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteTickSubscription")),
+			connect.WithClientOptions(opts...),
+		),
 		listChannels: connect.NewClient[v1.ListChannelsRequest, v1.ListChannelsResponse](
 			httpClient,
 			baseURL+CloudServiceListChannelsProcedure,
@@ -1938,6 +1982,10 @@ type cloudServiceClient struct {
 	runAutomationNow             *connect.Client[v1.RunAutomationNowRequest, v1.RunAutomationNowResponse]
 	getAutomationInboxToken      *connect.Client[v1.GetAutomationInboxTokenRequest, v1.GetAutomationInboxTokenResponse]
 	rotateAutomationInboxToken   *connect.Client[v1.RotateAutomationInboxTokenRequest, v1.RotateAutomationInboxTokenResponse]
+	listAgentTicks               *connect.Client[v1.ListAgentTicksRequest, v1.ListAgentTicksResponse]
+	listTickSubscriptions        *connect.Client[v1.ListTickSubscriptionsRequest, v1.ListTickSubscriptionsResponse]
+	putTickSubscription          *connect.Client[v1.PutTickSubscriptionRequest, v1.PutTickSubscriptionResponse]
+	deleteTickSubscription       *connect.Client[v1.DeleteTickSubscriptionRequest, v1.DeleteTickSubscriptionResponse]
 	listChannels                 *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
 	putChannel                   *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
 	deleteChannel                *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
@@ -2576,6 +2624,26 @@ func (c *cloudServiceClient) RotateAutomationInboxToken(ctx context.Context, req
 	return c.rotateAutomationInboxToken.CallUnary(ctx, req)
 }
 
+// ListAgentTicks calls clara.v1.CloudService.ListAgentTicks.
+func (c *cloudServiceClient) ListAgentTicks(ctx context.Context, req *connect.Request[v1.ListAgentTicksRequest]) (*connect.Response[v1.ListAgentTicksResponse], error) {
+	return c.listAgentTicks.CallUnary(ctx, req)
+}
+
+// ListTickSubscriptions calls clara.v1.CloudService.ListTickSubscriptions.
+func (c *cloudServiceClient) ListTickSubscriptions(ctx context.Context, req *connect.Request[v1.ListTickSubscriptionsRequest]) (*connect.Response[v1.ListTickSubscriptionsResponse], error) {
+	return c.listTickSubscriptions.CallUnary(ctx, req)
+}
+
+// PutTickSubscription calls clara.v1.CloudService.PutTickSubscription.
+func (c *cloudServiceClient) PutTickSubscription(ctx context.Context, req *connect.Request[v1.PutTickSubscriptionRequest]) (*connect.Response[v1.PutTickSubscriptionResponse], error) {
+	return c.putTickSubscription.CallUnary(ctx, req)
+}
+
+// DeleteTickSubscription calls clara.v1.CloudService.DeleteTickSubscription.
+func (c *cloudServiceClient) DeleteTickSubscription(ctx context.Context, req *connect.Request[v1.DeleteTickSubscriptionRequest]) (*connect.Response[v1.DeleteTickSubscriptionResponse], error) {
+	return c.deleteTickSubscription.CallUnary(ctx, req)
+}
+
 // ListChannels calls clara.v1.CloudService.ListChannels.
 func (c *cloudServiceClient) ListChannels(ctx context.Context, req *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error) {
 	return c.listChannels.CallUnary(ctx, req)
@@ -2912,7 +2980,7 @@ type CloudServiceHandler interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	// ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
-	// SetMessageFeedback sets or clears current-account feedback on an ordinary conversation message.
+	// SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
 	// ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
 	//
@@ -3028,6 +3096,14 @@ type CloudServiceHandler interface {
 	GetAutomationInboxToken(context.Context, *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error)
 	// RotateAutomationInboxToken rotates an HTTP automation inbox token.
 	RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error)
+	// ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+	ListAgentTicks(context.Context, *connect.Request[v1.ListAgentTicksRequest]) (*connect.Response[v1.ListAgentTicksResponse], error)
+	// ListTickSubscriptions lists the current account's topics and links to monitor.
+	ListTickSubscriptions(context.Context, *connect.Request[v1.ListTickSubscriptionsRequest]) (*connect.Response[v1.ListTickSubscriptionsResponse], error)
+	// PutTickSubscription saves a subscription and schedules it for checking.
+	PutTickSubscription(context.Context, *connect.Request[v1.PutTickSubscriptionRequest]) (*connect.Response[v1.PutTickSubscriptionResponse], error)
+	// DeleteTickSubscription removes the specified subscription from future checks.
+	DeleteTickSubscription(context.Context, *connect.Request[v1.DeleteTickSubscriptionRequest]) (*connect.Response[v1.DeleteTickSubscriptionResponse], error)
 	// ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
 	ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error)
 	// PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
@@ -3880,6 +3956,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("RotateAutomationInboxToken")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListAgentTicksHandler := connect.NewUnaryHandler(
+		CloudServiceListAgentTicksProcedure,
+		svc.ListAgentTicks,
+		connect.WithSchema(cloudServiceMethods.ByName("ListAgentTicks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListTickSubscriptionsHandler := connect.NewUnaryHandler(
+		CloudServiceListTickSubscriptionsProcedure,
+		svc.ListTickSubscriptions,
+		connect.WithSchema(cloudServiceMethods.ByName("ListTickSubscriptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServicePutTickSubscriptionHandler := connect.NewUnaryHandler(
+		CloudServicePutTickSubscriptionProcedure,
+		svc.PutTickSubscription,
+		connect.WithSchema(cloudServiceMethods.ByName("PutTickSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteTickSubscriptionHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteTickSubscriptionProcedure,
+		svc.DeleteTickSubscription,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteTickSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListChannelsHandler := connect.NewUnaryHandler(
 		CloudServiceListChannelsProcedure,
 		svc.ListChannels,
@@ -4326,6 +4426,14 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceGetAutomationInboxTokenHandler.ServeHTTP(w, r)
 		case CloudServiceRotateAutomationInboxTokenProcedure:
 			cloudServiceRotateAutomationInboxTokenHandler.ServeHTTP(w, r)
+		case CloudServiceListAgentTicksProcedure:
+			cloudServiceListAgentTicksHandler.ServeHTTP(w, r)
+		case CloudServiceListTickSubscriptionsProcedure:
+			cloudServiceListTickSubscriptionsHandler.ServeHTTP(w, r)
+		case CloudServicePutTickSubscriptionProcedure:
+			cloudServicePutTickSubscriptionHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteTickSubscriptionProcedure:
+			cloudServiceDeleteTickSubscriptionHandler.ServeHTTP(w, r)
 		case CloudServiceListChannelsProcedure:
 			cloudServiceListChannelsHandler.ServeHTTP(w, r)
 		case CloudServicePutChannelProcedure:
@@ -4881,6 +4989,22 @@ func (UnimplementedCloudServiceHandler) GetAutomationInboxToken(context.Context,
 
 func (UnimplementedCloudServiceHandler) RotateAutomationInboxToken(context.Context, *connect.Request[v1.RotateAutomationInboxTokenRequest]) (*connect.Response[v1.RotateAutomationInboxTokenResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.RotateAutomationInboxToken is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListAgentTicks(context.Context, *connect.Request[v1.ListAgentTicksRequest]) (*connect.Response[v1.ListAgentTicksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListAgentTicks is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListTickSubscriptions(context.Context, *connect.Request[v1.ListTickSubscriptionsRequest]) (*connect.Response[v1.ListTickSubscriptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.ListTickSubscriptions is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) PutTickSubscription(context.Context, *connect.Request[v1.PutTickSubscriptionRequest]) (*connect.Response[v1.PutTickSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.PutTickSubscription is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteTickSubscription(context.Context, *connect.Request[v1.DeleteTickSubscriptionRequest]) (*connect.Response[v1.DeleteTickSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clara.v1.CloudService.DeleteTickSubscription is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListChannels(context.Context, *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error) {

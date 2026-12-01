@@ -199,6 +199,80 @@
   margin-block-end: 12px;
 }
 
+.tick-list,
+.tick-findings,
+.tick-deliveries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tick-list {
+  border-block-start: 1px solid var(--line);
+}
+
+.tick-follow,
+.tick-run {
+  padding-block: 12px;
+  border-block-end: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.tick-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px 16px;
+}
+
+.tick-row > :first-child {
+  min-width: 0;
+}
+
+.tick-row > :last-child {
+  flex-shrink: 0;
+}
+
+.tick-row small {
+  display: block;
+  color: var(--text-secondary);
+  margin-block: 4px 0;
+}
+
+.tick-run-summary,
+.tick-memory {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.tick-run-summary,
+.tick-deliveries {
+  margin-block-start: 8px;
+}
+
+.tick-deliveries {
+  display: grid;
+  gap: 4px;
+  color: var(--text-secondary);
+}
+
+.tick-findings {
+  display: grid;
+  gap: 10px;
+  margin-block: 10px;
+}
+
+.tick-findings a {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.tick-findings p {
+  margin-block: 4px 0;
+  white-space: pre-wrap;
+}
+
 .automation-message-heading h2 {
   font-size: calc(18rem / 14);
   line-height: calc(26 / 18);

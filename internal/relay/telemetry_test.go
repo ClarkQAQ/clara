@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -25,6 +26,48 @@ func assertRequestBody(t *testing.T, logs requestlog.Store, seq int64, direction
 	body, err := logs.Body(context.Background(), seq, direction)
 	if err != nil || body.State != state || string(body.Data) != raw {
 		t.Fatalf("%s body: state=%q content=%q err=%v, want %q %q", direction, body.State, body.Data, err, state, raw)
+	}
+	if state == requestlog.StateSaved && (body.Format != requestlog.JSONFormat || !json.Valid(body.Data)) {
+		t.Fatalf("%s body is not JSON: format=%q content=%q", direction, body.Format, body.Data)
+	}
+}
+
+func completedResponseLog(t *testing.T, wire []byte) string {
+	t.Helper()
+	buffer := bytes.NewBuffer(wire)
+	for raw := nextEvent(buffer); raw != nil; raw = nextEvent(buffer) {
+		data, _ := eventData(raw)
+		var event struct {
+			Type     string
+			Response json.RawMessage
+		}
+		if json.Unmarshal(data, &event) == nil && event.Type == "response.completed" {
+			return string(event.Response)
+		}
+	}
+	t.Fatal("no completed Responses event")
+	return ""
+}
+
+func assertChatLog(t *testing.T, logs requestlog.Store, sequence int64, model, content string, hasUsage bool) {
+	t.Helper()
+	body, err := logs.Body(t.Context(), sequence, "output")
+	if err != nil || body.State != requestlog.StateSaved || body.Format != requestlog.JSONFormat {
+		t.Fatalf("chat log: %+v %v", body, err)
+	}
+	var completion struct {
+		Object, Model string
+		Choices       []struct {
+			FinishReason string `json:"finish_reason"`
+			Message      struct{ Role, Content string }
+		}
+		Usage json.RawMessage
+	}
+	if err := json.Unmarshal(body.Data, &completion); err != nil || completion.Object != "chat.completion" || completion.Model != model ||
+		len(completion.Choices) != 1 || completion.Choices[0].FinishReason != "stop" ||
+		completion.Choices[0].Message.Role != "assistant" || completion.Choices[0].Message.Content != content ||
+		(len(completion.Usage) > 0 && string(completion.Usage) != "null") != hasUsage {
+		t.Fatalf("invalid final Chat Completion: %s %v", body.Data, err)
 	}
 }
 
@@ -123,6 +166,18 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 			<-r.Context().Done()
 			return
 		}
+		if strings.Contains(string(raw), "stream-final") {
+			w.Header().Set("Content-Type", "text/event-stream")
+			for range 12 {
+				_, _ = io.WriteString(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"x\"}\n\n")
+			}
+			output := strings.Repeat("x", 12)
+			if strings.Contains(string(raw), "large") {
+				output = strings.Repeat("x", 300)
+			}
+			_, _ = io.WriteString(w, `data: {"type":"response.completed","response":{"status":"completed","model":"target","output":`+`[{"type":"message","content":[{"type":"output_text","text":"`+output+`"}]}]}}`+"\n\n")
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		output := "done"
 		if strings.Contains(string(raw), "large-output") {
@@ -175,6 +230,21 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	large := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > item.Sequence })
 	assertRequestBody(t, service.logs, large.Sequence, "input", "saved", raw)
 	assertRequestBody(t, service.logs, large.Sequence, "output", "too_large", "")
+	previous := large.Sequence
+	for _, input := range []string{"stream-final", "stream-final-large"} {
+		out := httptest.NewRecorder()
+		service.ServeHTTP(out, makeRequest(ctx, `{"model":"fixture","input":"`+input+`","stream":true}`))
+		entry := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > previous })
+		previous = entry.Sequence
+		if out.Body.Len() <= 256 || strings.Count(out.Body.String(), `"delta":"x"`) != 12 {
+			t.Fatalf("expected all streamed events to reach the client: %s", out.Body.String())
+		}
+		if input == "stream-final" {
+			assertRequestBody(t, service.logs, entry.Sequence, "output", requestlog.StateSaved, completedResponseLog(t, out.Body.Bytes()))
+		} else {
+			assertRequestBody(t, service.logs, entry.Sequence, "output", requestlog.StateTooLarge, "")
+		}
+	}
 
 	requestCtx, stop := context.WithCancel(ctx)
 	defer stop()
@@ -205,11 +275,11 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	}
 	stop()
 	<-finished
-	canceled := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > large.Sequence })
+	canceled := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > previous })
 	if canceled.State != "canceled" || canceled.TPS != nil || canceled.Upstream != nil || !strings.Contains(writer.Body.String(), "delivered") {
 		t.Fatalf("canceled request: %+v", canceled)
 	}
-	assertRequestBody(t, service.logs, canceled.Sequence, "output", "saved", writer.Body.String())
+	assertRequestBody(t, service.logs, canceled.Sequence, "output", requestlog.StateInterrupted, "")
 
 	server := httptest.NewServer(service)
 	defer server.Close()
@@ -235,7 +305,7 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 		t.Fatalf("socket did not record cancellation: %+v", wsCanceled)
 	}
 	assertRequestBody(t, service.logs, wsCanceled.Sequence, "input", "saved", wsInput)
-	assertRequestBody(t, service.logs, wsCanceled.Sequence, "output", "saved", string(frame)+"\n")
+	assertRequestBody(t, service.logs, wsCanceled.Sequence, "output", requestlog.StateInterrupted, "")
 
 	private := httptest.NewRecorder()
 	service.execute(private, makeRequest(WithoutRequestBodyLogging(ctx), `{"model":"fixture","input":"temporary transcript"}`), "fixture", true, nil)
@@ -243,8 +313,8 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	if private.Code != http.StatusOK || privateLog.Protocol != "agent" || privateLog.State != "succeeded" || len(privateLog.Usage) == 0 {
 		t.Fatalf("temporary request lost metadata: status=%d log=%+v", private.Code, privateLog)
 	}
-	assertRequestBody(t, service.logs, privateLog.Sequence, "input", "unavailable", "")
-	assertRequestBody(t, service.logs, privateLog.Sequence, "output", "unavailable", "")
+	assertRequestBody(t, service.logs, privateLog.Sequence, "input", requestlog.StateOmitted, "")
+	assertRequestBody(t, service.logs, privateLog.Sequence, "output", requestlog.StateOmitted, "")
 }
 
 type signalingWriter struct {

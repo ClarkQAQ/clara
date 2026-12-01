@@ -7,6 +7,9 @@ import (
 	"clara-cloud/ent/accountpreference"
 	"clara-cloud/ent/agentcontext"
 	"clara-cloud/ent/agentcontextrunusage"
+	"clara-cloud/ent/agenttickobservation"
+	"clara-cloud/ent/agenttickrun"
+	"clara-cloud/ent/agentticksubscription"
 	"clara-cloud/ent/apikey"
 	"clara-cloud/ent/auditentry"
 	"clara-cloud/ent/auditsetting"
@@ -158,6 +161,9 @@ func checkColumn(t, c string) error {
 			accountpreference.Table:           accountpreference.ValidColumn,
 			agentcontext.Table:                agentcontext.ValidColumn,
 			agentcontextrunusage.Table:        agentcontextrunusage.ValidColumn,
+			agenttickobservation.Table:        agenttickobservation.ValidColumn,
+			agenttickrun.Table:                agenttickrun.ValidColumn,
+			agentticksubscription.Table:       agentticksubscription.ValidColumn,
 			auditentry.Table:                  auditentry.ValidColumn,
 			auditsetting.Table:                auditsetting.ValidColumn,
 			automation.Table:                  automation.ValidColumn,

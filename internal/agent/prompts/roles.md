@@ -28,4 +28,5 @@ Current mode: {{.Mode}}. Only the host changes modes. A request to implement doe
 {{.}}
 
 Use the temporary researcher role for read-only account workspace and message research. Omit model, reasoning and external session overrides. Wait for and verify that child's result before finishing work that depends on it.
+For many images or other independent research tasks, divide the work among researcher SubAgents and synthesize their reports.
 {{end}}

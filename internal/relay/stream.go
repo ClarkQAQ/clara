@@ -33,6 +33,9 @@ type attemptWriter struct {
 	reasoning                                *responseReasoning
 	privateResponseTools                     []string
 	privateResponse                          bool
+	logLimit                                 int
+	logCompletion                            *chatLogCompletion
+	logResult                                requestlog.Body
 }
 
 func newAttemptWriter(w http.ResponseWriter, alias string) *attemptWriter {
@@ -127,6 +130,9 @@ func (w *attemptWriter) event(raw []byte) {
 		}
 		delete(frame, "usage")
 	}
+	if w.logCompletion != nil && !w.terminal && !w.failed {
+		w.logCompletion.observe(frame)
+	}
 	data, _ = json.Marshal(frame)
 	var kind string
 	_ = json.Unmarshal(frame["type"], &kind)
@@ -175,10 +181,12 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 	var kind, status string
 	_ = json.Unmarshal(frame["type"], &kind)
 	content := frame
+	var hasResponse bool
 	if raw := frame["response"]; len(raw) > 0 {
 		var inner map[string]json.RawMessage
 		if json.Unmarshal(raw, &inner) == nil && inner != nil {
 			content = inner
+			hasResponse = true
 		}
 	}
 	if len(w.privateResponseTools) != 0 && !w.privateResponse {
@@ -199,7 +207,8 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 		w.output = bytes.Clone(content["output"])
 	}
 	errorRaw := content["error"]
-	if kind == "response.failed" || kind == "error" || status == "failed" || (len(errorRaw) > 0 && string(errorRaw) != "null") {
+	failed := kind == "response.failed" || kind == "error" || status == "failed" || (len(errorRaw) > 0 && string(errorRaw) != "null")
+	if failed {
 		w.failed = true
 		var e struct{ Code, Type, Message string }
 		_ = json.Unmarshal(errorRaw, &e)
@@ -236,6 +245,18 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 	if len(frame["response"]) > 0 {
 		frame["response"], _ = json.Marshal(content)
 	}
+	if w.logLimit > 0 && w.stream() {
+		switch {
+		case failed:
+			raw := frame["response"]
+			if !hasResponse {
+				raw, _ = json.Marshal(frame)
+			}
+			w.logResult = jsonLogBody(raw, w.logLimit)
+		case hasResponse && (kind == "response.completed" || kind == "response.incomplete"):
+			w.logResult = jsonLogBody(frame["response"], w.logLimit)
+		}
+	}
 	switch kind {
 	case "response.created", "response.in_progress", "response.failed", "error":
 		return false, frame
@@ -262,6 +283,21 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 		}
 	}
 	return !w.failed, frame
+}
+
+func (w *attemptWriter) streamLogBody() requestlog.Body {
+	if w.writeErr == nil {
+		if w.logResult.State != "" {
+			return w.logResult
+		}
+		if w.terminal && w.logCompletion != nil {
+			return w.logCompletion.body()
+		}
+	}
+	if !w.terminal || w.writeErr != nil {
+		return requestlog.Body{State: requestlog.StateInterrupted}
+	}
+	return requestlog.Body{State: requestlog.StateNoFinal}
 }
 
 func hasResponseTool(item, output json.RawMessage, names []string) bool {
@@ -480,14 +516,14 @@ func replay(body map[string]json.RawMessage, prior continuation) bool {
 }
 
 type socketWriter struct {
-	input   []byte
-	capture *requestlog.Capture
-	ctx     context.Context
-	conn    *websocket.Conn
-	header  http.Header
-	status  int
-	buffer  bytes.Buffer
-	err     error
+	input      []byte
+	finalError []byte
+	ctx        context.Context
+	conn       *websocket.Conn
+	header     http.Header
+	status     int
+	buffer     bytes.Buffer
+	err        error
 }
 
 func newSocketWriter(ctx context.Context, conn *websocket.Conn) *socketWriter {
@@ -531,21 +567,24 @@ func (w *socketWriter) finish() error {
 			Error struct{ Code, Message string }
 		}
 		_ = json.Unmarshal(w.buffer.Bytes(), &value)
-		return w.send(socketError(w.status, value.Error.Code, value.Error.Message))
+		return w.sendFinalError(socketError(w.status, value.Error.Code, value.Error.Message))
 	}
 	if w.buffer.Len() != 0 && !strings.Contains(w.header.Get("Content-Type"), "text/event-stream") {
-		return w.send(socketError(502, "invalid_stream", "The upstream did not return a Responses event stream"))
+		return w.sendFinalError(socketError(502, "invalid_stream", "The upstream did not return a Responses event stream"))
 	}
 	return nil
 }
 
 func (w *socketWriter) send(data []byte) error {
-	err := w.conn.Write(w.ctx, websocket.MessageText, data)
-	if err == nil && w.capture != nil {
-		w.capture.Append(data)
-		w.capture.Append([]byte("\n"))
+	return w.conn.Write(w.ctx, websocket.MessageText, data)
+}
+
+func (w *socketWriter) sendFinalError(data []byte) error {
+	if err := w.send(data); err != nil {
+		return err
 	}
-	return err
+	w.finalError = data
+	return nil
 }
 
 func socketError(status int, code, message string) []byte {

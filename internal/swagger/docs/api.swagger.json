@@ -1625,6 +1625,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/DeleteTickSubscription": {
+      "post": {
+        "summary": "DeleteTickSubscription removes the specified subscription from future checks.",
+        "operationId": "CloudService_DeleteTickSubscription",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTickSubscriptionResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteTickSubscriptionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/DiscardTemporaryConversation": {
       "post": {
         "summary": "DiscardTemporaryConversation discards a temporary ordinary conversation.",
@@ -2661,6 +2688,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/ListAgentTicks": {
+      "post": {
+        "summary": "ListAgentTicks reads the personal Agent's schedule and a page of background runs.",
+        "operationId": "CloudService_ListAgentTicks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAgentTicksResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListAgentTicksRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/ListAudit": {
       "post": {
         "summary": "ListAudit paginates audit records.",
@@ -3150,6 +3204,33 @@
         ]
       }
     },
+    "/clara.v1.CloudService/ListTickSubscriptions": {
+      "post": {
+        "summary": "ListTickSubscriptions lists the current account's topics and links to monitor.",
+        "operationId": "CloudService_ListTickSubscriptions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListTickSubscriptionsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListTickSubscriptionsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/clara.v1.CloudService/ListTrash": {
       "post": {
         "summary": "ListTrash lists restorable files and directories in the trash.",
@@ -3596,6 +3677,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1PutSidebarGroupRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/clara.v1.CloudService/PutTickSubscription": {
+      "post": {
+        "summary": "PutTickSubscription saves a subscription and schedules it for checking.",
+        "operationId": "CloudService_PutTickSubscription",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PutTickSubscriptionResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PutTickSubscriptionRequest"
             }
           }
         ],
@@ -4308,7 +4416,7 @@
     },
     "/clara.v1.CloudService/SetMessageFeedback": {
       "post": {
-        "summary": "SetMessageFeedback sets or clears current-account feedback on an ordinary conversation message.",
+        "summary": "SetMessageFeedback sets or clears current-account feedback on an assistant reply.",
         "operationId": "CloudService_SetMessageFeedback",
         "responses": {
           "200": {
@@ -4321,7 +4429,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Sets or clears feedback on a message in an ordinary conversation.",
+            "description": "Sets or clears feedback on an assistant reply.",
             "in": "body",
             "required": true,
             "schema": {
@@ -5945,6 +6053,115 @@
           "type": "string"
         }
       }
+    },
+    "v1AgentTickDelivery": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "description": "Message ID of the batch root in the personal Agent's chat."
+        },
+        "channel": {
+          "type": "string",
+          "description": "Display label of the destination channel."
+        },
+        "state": {
+          "type": "string",
+          "description": "Current delivery state. It can change after the run finishes."
+        }
+      },
+      "description": "AgentTickDelivery is an outgoing message batch accepted during a heartbeat."
+    },
+    "v1AgentTickFinding": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "description": "AgentTickFinding is a finding retained by a legacy web check."
+    },
+    "v1AgentTickRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string",
+          "description": "The cause of the run, scheduled or subscription (a change to a followed topic or URL)."
+        },
+        "state": {
+          "type": "string",
+          "description": "Execution state: running, discarded (no update), committed, failed, or interrupted."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Stable identifier describing the result of the run."
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Times in Unix milliseconds. A zero finish time identifies an ongoing run."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "checked": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Number of reported checks. Older runs counted web clues."
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AgentTickFinding"
+          }
+        },
+        "notificationState": {
+          "type": "string",
+          "description": "Delivery state and destination of the legacy notification, when present."
+        },
+        "notificationChannel": {
+          "type": "string"
+        },
+        "organizationState": {
+          "type": "string",
+          "description": "Result of the Agent loop: completed, unchanged, or failed."
+        },
+        "organizationSummary": {
+          "type": "string",
+          "description": "Optional summary reported by the Agent."
+        },
+        "organizationReason": {
+          "type": "string"
+        },
+        "webReason": {
+          "type": "string",
+          "description": "Stable identifier for the result of a legacy web check."
+        },
+        "deliveries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AgentTickDelivery"
+          },
+          "description": "Outgoing message batches in send order, including the legacy notification if present."
+        }
+      },
+      "description": "AgentTickRun reports an execution of the personal Agent's heartbeat."
     },
     "v1AnswerQuestionRequest": {
       "type": "object",
@@ -8237,6 +8454,17 @@
       },
       "description": "State after deleting a group."
     },
+    "v1DeleteTickSubscriptionRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1DeleteTickSubscriptionResponse": {
+      "type": "object"
+    },
     "v1Device": {
       "type": "object",
       "properties": {
@@ -10096,6 +10324,52 @@
       },
       "description": "ListAdminMessageFeedbackResponse returns one page of message feedback records."
     },
+    "v1ListAgentTicksRequest": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "string",
+          "format": "int64",
+          "description": "Cursor returned by the previous page. Zero reads the newest page."
+        }
+      }
+    },
+    "v1ListAgentTicksResponse": {
+      "type": "object",
+      "properties": {
+        "intervalMs": {
+          "type": "string",
+          "format": "int64"
+        },
+        "nextAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Next due time in Unix milliseconds. Zero until scheduled."
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AgentTickRun"
+          }
+        },
+        "nextBefore": {
+          "type": "string",
+          "format": "int64",
+          "description": "Cursor for older runs. Zero when there is no next page."
+        },
+        "memory": {
+          "type": "string",
+          "description": "The current memory maintained by the personal Agent's background runs."
+        }
+      }
+    },
     "v1ListAuditRequest": {
       "type": "object",
       "properties": {
@@ -10835,6 +11109,21 @@
         }
       }
     },
+    "v1ListTickSubscriptionsRequest": {
+      "type": "object"
+    },
+    "v1ListTickSubscriptionsResponse": {
+      "type": "object",
+      "properties": {
+        "subscriptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TickSubscription"
+          }
+        }
+      }
+    },
     "v1ListTrashRequest": {
       "type": "object",
       "properties": {
@@ -11107,7 +11396,7 @@
         "MESSAGE_FEEDBACK_EXECUTION_ERROR"
       ],
       "default": "MESSAGE_FEEDBACK_UNSPECIFIED",
-      "description": "Feedback on an ordinary conversation message or execution turn.\n\n - MESSAGE_FEEDBACK_UNSPECIFIED: No feedback. Use this value to clear feedback when updating.\n - MESSAGE_FEEDBACK_POSITIVE: Positive feedback.\n - MESSAGE_FEEDBACK_NEGATIVE: Negative feedback.\n - MESSAGE_FEEDBACK_EXECUTION_ERROR: Execution error recorded by the service."
+      "description": "Feedback on an assistant message or execution turn.\n\n - MESSAGE_FEEDBACK_UNSPECIFIED: No feedback. Use this value to clear feedback when updating.\n - MESSAGE_FEEDBACK_POSITIVE: Positive feedback.\n - MESSAGE_FEEDBACK_NEGATIVE: Negative feedback.\n - MESSAGE_FEEDBACK_EXECUTION_ERROR: Execution error recorded by the service."
     },
     "v1MessageQueue": {
       "type": "object",
@@ -11871,6 +12160,26 @@
         }
       },
       "description": "State after creating or updating a group."
+    },
+    "v1PutTickSubscriptionRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Existing ID to update, or empty to create a subscription."
+        },
+        "target": {
+          "type": "string"
+        }
+      }
+    },
+    "v1PutTickSubscriptionResponse": {
+      "type": "object",
+      "properties": {
+        "subscription": {
+          "$ref": "#/definitions/v1TickSubscription"
+        }
+      }
     },
     "v1QueuedMessage": {
       "type": "object",
@@ -13280,7 +13589,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "ID of the ordinary conversation that contains the message."
+          "description": "ID of the conversation that contains the message."
         },
         "messageId": {
           "type": "string",
@@ -13299,7 +13608,7 @@
           ]
         }
       },
-      "description": "Sets or clears feedback on a message in an ordinary conversation."
+      "description": "Sets or clears feedback on an assistant reply."
     },
     "v1SetMessageFeedbackResponse": {
       "type": "object",
@@ -13845,6 +14154,25 @@
         }
       },
       "description": "SynthesizeSpeechResponse returns the workspace location of the synthesized audio."
+    },
+    "v1TickSubscription": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Subscription ID. Leave empty to create a subscription."
+        },
+        "target": {
+          "type": "string",
+          "description": "Search topic or absolute HTTP or HTTPS URL."
+        },
+        "lastCheckedAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Last successful check reported by the Agent, in Unix milliseconds. Zero before the first check."
+        }
+      },
+      "description": "TickSubscription is a topic or URL followed by the personal Agent."
     },
     "v1TimelineSubscriptionCode": {
       "type": "string",

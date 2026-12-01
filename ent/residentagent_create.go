@@ -4,10 +4,14 @@ package ent
 
 import (
 	"clara-cloud/ent/account"
+	"clara-cloud/ent/agenttickobservation"
+	"clara-cloud/ent/agenttickrun"
+	"clara-cloud/ent/agentticksubscription"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/residentagent"
 	"clara-cloud/ent/residentevent"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 
@@ -50,6 +54,68 @@ func (_c *ResidentAgentCreate) SetNillablePaused(v *bool) *ResidentAgentCreate {
 	return _c
 }
 
+// SetTickNextAt sets the "tick_next_at" field.
+func (_c *ResidentAgentCreate) SetTickNextAt(v int64) *ResidentAgentCreate {
+	_c.mutation.SetTickNextAt(v)
+	return _c
+}
+
+// SetNillableTickNextAt sets the "tick_next_at" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickNextAt(v *int64) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickNextAt(*v)
+	}
+	return _c
+}
+
+// SetTickScheduleBase sets the "tick_schedule_base" field.
+func (_c *ResidentAgentCreate) SetTickScheduleBase(v int64) *ResidentAgentCreate {
+	_c.mutation.SetTickScheduleBase(v)
+	return _c
+}
+
+// SetNillableTickScheduleBase sets the "tick_schedule_base" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickScheduleBase(v *int64) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickScheduleBase(*v)
+	}
+	return _c
+}
+
+// SetTickContextVersion sets the "tick_context_version" field.
+func (_c *ResidentAgentCreate) SetTickContextVersion(v int64) *ResidentAgentCreate {
+	_c.mutation.SetTickContextVersion(v)
+	return _c
+}
+
+// SetNillableTickContextVersion sets the "tick_context_version" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickContextVersion(v *int64) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickContextVersion(*v)
+	}
+	return _c
+}
+
+// SetTickFindings sets the "tick_findings" field.
+func (_c *ResidentAgentCreate) SetTickFindings(v jsontext.Value) *ResidentAgentCreate {
+	_c.mutation.SetTickFindings(v)
+	return _c
+}
+
+// SetTickMemory sets the "tick_memory" field.
+func (_c *ResidentAgentCreate) SetTickMemory(v string) *ResidentAgentCreate {
+	_c.mutation.SetTickMemory(v)
+	return _c
+}
+
+// SetNillableTickMemory sets the "tick_memory" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickMemory(v *string) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickMemory(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *ResidentAgentCreate) SetID(v int64) *ResidentAgentCreate {
 	_c.mutation.SetID(v)
@@ -79,6 +145,51 @@ func (_c *ResidentAgentCreate) AddResidentEvents(v ...*ResidentEvent) *ResidentA
 		ids[i] = v[i].ID
 	}
 	return _c.AddResidentEventIDs(ids...)
+}
+
+// AddTickRunIDs adds the "tick_runs" edge to the AgentTickRun entity by IDs.
+func (_c *ResidentAgentCreate) AddTickRunIDs(ids ...int64) *ResidentAgentCreate {
+	_c.mutation.AddTickRunIDs(ids...)
+	return _c
+}
+
+// AddTickRuns adds the "tick_runs" edges to the AgentTickRun entity.
+func (_c *ResidentAgentCreate) AddTickRuns(v ...*AgentTickRun) *ResidentAgentCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTickRunIDs(ids...)
+}
+
+// AddTickSubscriptionIDs adds the "tick_subscriptions" edge to the AgentTickSubscription entity by IDs.
+func (_c *ResidentAgentCreate) AddTickSubscriptionIDs(ids ...string) *ResidentAgentCreate {
+	_c.mutation.AddTickSubscriptionIDs(ids...)
+	return _c
+}
+
+// AddTickSubscriptions adds the "tick_subscriptions" edges to the AgentTickSubscription entity.
+func (_c *ResidentAgentCreate) AddTickSubscriptions(v ...*AgentTickSubscription) *ResidentAgentCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTickSubscriptionIDs(ids...)
+}
+
+// AddTickObservationIDs adds the "tick_observations" edge to the AgentTickObservation entity by IDs.
+func (_c *ResidentAgentCreate) AddTickObservationIDs(ids ...int64) *ResidentAgentCreate {
+	_c.mutation.AddTickObservationIDs(ids...)
+	return _c
+}
+
+// AddTickObservations adds the "tick_observations" edges to the AgentTickObservation entity.
+func (_c *ResidentAgentCreate) AddTickObservations(v ...*AgentTickObservation) *ResidentAgentCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTickObservationIDs(ids...)
 }
 
 // Mutation returns the ResidentAgentMutation object of the builder.
@@ -120,6 +231,22 @@ func (_c *ResidentAgentCreate) defaults() {
 		v := residentagent.DefaultPaused
 		_c.mutation.SetPaused(v)
 	}
+	if _, ok := _c.mutation.TickNextAt(); !ok {
+		v := residentagent.DefaultTickNextAt
+		_c.mutation.SetTickNextAt(v)
+	}
+	if _, ok := _c.mutation.TickScheduleBase(); !ok {
+		v := residentagent.DefaultTickScheduleBase
+		_c.mutation.SetTickScheduleBase(v)
+	}
+	if _, ok := _c.mutation.TickContextVersion(); !ok {
+		v := residentagent.DefaultTickContextVersion
+		_c.mutation.SetTickContextVersion(v)
+	}
+	if _, ok := _c.mutation.TickMemory(); !ok {
+		v := residentagent.DefaultTickMemory
+		_c.mutation.SetTickMemory(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -132,6 +259,18 @@ func (_c *ResidentAgentCreate) check() error {
 	}
 	if _, ok := _c.mutation.Paused(); !ok {
 		return &ValidationError{Name: "paused", err: errors.New(`ent: missing required field "ResidentAgent.paused"`)}
+	}
+	if _, ok := _c.mutation.TickNextAt(); !ok {
+		return &ValidationError{Name: "tick_next_at", err: errors.New(`ent: missing required field "ResidentAgent.tick_next_at"`)}
+	}
+	if _, ok := _c.mutation.TickScheduleBase(); !ok {
+		return &ValidationError{Name: "tick_schedule_base", err: errors.New(`ent: missing required field "ResidentAgent.tick_schedule_base"`)}
+	}
+	if _, ok := _c.mutation.TickContextVersion(); !ok {
+		return &ValidationError{Name: "tick_context_version", err: errors.New(`ent: missing required field "ResidentAgent.tick_context_version"`)}
+	}
+	if _, ok := _c.mutation.TickMemory(); !ok {
+		return &ValidationError{Name: "tick_memory", err: errors.New(`ent: missing required field "ResidentAgent.tick_memory"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "ResidentAgent.account"`)}
@@ -176,6 +315,26 @@ func (_c *ResidentAgentCreate) createSpec() (*ResidentAgent, *sqlgraph.CreateSpe
 		_spec.SetField(residentagent.FieldPaused, field.TypeBool, value)
 		_node.Paused = value
 	}
+	if value, ok := _c.mutation.TickNextAt(); ok {
+		_spec.SetField(residentagent.FieldTickNextAt, field.TypeInt64, value)
+		_node.TickNextAt = value
+	}
+	if value, ok := _c.mutation.TickScheduleBase(); ok {
+		_spec.SetField(residentagent.FieldTickScheduleBase, field.TypeInt64, value)
+		_node.TickScheduleBase = value
+	}
+	if value, ok := _c.mutation.TickContextVersion(); ok {
+		_spec.SetField(residentagent.FieldTickContextVersion, field.TypeInt64, value)
+		_node.TickContextVersion = value
+	}
+	if value, ok := _c.mutation.TickFindings(); ok {
+		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
+		_node.TickFindings = value
+	}
+	if value, ok := _c.mutation.TickMemory(); ok {
+		_spec.SetField(residentagent.FieldTickMemory, field.TypeString, value)
+		_node.TickMemory = value
+	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -219,6 +378,54 @@ func (_c *ResidentAgentCreate) createSpec() (*ResidentAgent, *sqlgraph.CreateSpe
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(residentevent.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TickRunsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   residentagent.TickRunsTable,
+			Columns: []string{residentagent.TickRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(agenttickrun.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TickSubscriptionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   residentagent.TickSubscriptionsTable,
+			Columns: []string{residentagent.TickSubscriptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(agentticksubscription.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TickObservationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   residentagent.TickObservationsTable,
+			Columns: []string{residentagent.TickObservationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(agenttickobservation.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -314,6 +521,90 @@ func (u *ResidentAgentUpsert) UpdatePaused() *ResidentAgentUpsert {
 	return u
 }
 
+// SetTickNextAt sets the "tick_next_at" field.
+func (u *ResidentAgentUpsert) SetTickNextAt(v int64) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickNextAt, v)
+	return u
+}
+
+// UpdateTickNextAt sets the "tick_next_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickNextAt() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickNextAt)
+	return u
+}
+
+// AddTickNextAt adds v to the "tick_next_at" field.
+func (u *ResidentAgentUpsert) AddTickNextAt(v int64) *ResidentAgentUpsert {
+	u.Add(residentagent.FieldTickNextAt, v)
+	return u
+}
+
+// SetTickScheduleBase sets the "tick_schedule_base" field.
+func (u *ResidentAgentUpsert) SetTickScheduleBase(v int64) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickScheduleBase, v)
+	return u
+}
+
+// UpdateTickScheduleBase sets the "tick_schedule_base" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickScheduleBase() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickScheduleBase)
+	return u
+}
+
+// AddTickScheduleBase adds v to the "tick_schedule_base" field.
+func (u *ResidentAgentUpsert) AddTickScheduleBase(v int64) *ResidentAgentUpsert {
+	u.Add(residentagent.FieldTickScheduleBase, v)
+	return u
+}
+
+// SetTickContextVersion sets the "tick_context_version" field.
+func (u *ResidentAgentUpsert) SetTickContextVersion(v int64) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickContextVersion, v)
+	return u
+}
+
+// UpdateTickContextVersion sets the "tick_context_version" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickContextVersion() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickContextVersion)
+	return u
+}
+
+// AddTickContextVersion adds v to the "tick_context_version" field.
+func (u *ResidentAgentUpsert) AddTickContextVersion(v int64) *ResidentAgentUpsert {
+	u.Add(residentagent.FieldTickContextVersion, v)
+	return u
+}
+
+// SetTickFindings sets the "tick_findings" field.
+func (u *ResidentAgentUpsert) SetTickFindings(v jsontext.Value) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickFindings, v)
+	return u
+}
+
+// UpdateTickFindings sets the "tick_findings" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickFindings() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickFindings)
+	return u
+}
+
+// ClearTickFindings clears the value of the "tick_findings" field.
+func (u *ResidentAgentUpsert) ClearTickFindings() *ResidentAgentUpsert {
+	u.SetNull(residentagent.FieldTickFindings)
+	return u
+}
+
+// SetTickMemory sets the "tick_memory" field.
+func (u *ResidentAgentUpsert) SetTickMemory(v string) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickMemory, v)
+	return u
+}
+
+// UpdateTickMemory sets the "tick_memory" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickMemory() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickMemory)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -401,6 +692,104 @@ func (u *ResidentAgentUpsertOne) SetPaused(v bool) *ResidentAgentUpsertOne {
 func (u *ResidentAgentUpsertOne) UpdatePaused() *ResidentAgentUpsertOne {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdatePaused()
+	})
+}
+
+// SetTickNextAt sets the "tick_next_at" field.
+func (u *ResidentAgentUpsertOne) SetTickNextAt(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickNextAt(v)
+	})
+}
+
+// AddTickNextAt adds v to the "tick_next_at" field.
+func (u *ResidentAgentUpsertOne) AddTickNextAt(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickNextAt(v)
+	})
+}
+
+// UpdateTickNextAt sets the "tick_next_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickNextAt() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickNextAt()
+	})
+}
+
+// SetTickScheduleBase sets the "tick_schedule_base" field.
+func (u *ResidentAgentUpsertOne) SetTickScheduleBase(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickScheduleBase(v)
+	})
+}
+
+// AddTickScheduleBase adds v to the "tick_schedule_base" field.
+func (u *ResidentAgentUpsertOne) AddTickScheduleBase(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickScheduleBase(v)
+	})
+}
+
+// UpdateTickScheduleBase sets the "tick_schedule_base" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickScheduleBase() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickScheduleBase()
+	})
+}
+
+// SetTickContextVersion sets the "tick_context_version" field.
+func (u *ResidentAgentUpsertOne) SetTickContextVersion(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickContextVersion(v)
+	})
+}
+
+// AddTickContextVersion adds v to the "tick_context_version" field.
+func (u *ResidentAgentUpsertOne) AddTickContextVersion(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickContextVersion(v)
+	})
+}
+
+// UpdateTickContextVersion sets the "tick_context_version" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickContextVersion() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickContextVersion()
+	})
+}
+
+// SetTickFindings sets the "tick_findings" field.
+func (u *ResidentAgentUpsertOne) SetTickFindings(v jsontext.Value) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickFindings(v)
+	})
+}
+
+// UpdateTickFindings sets the "tick_findings" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickFindings() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickFindings()
+	})
+}
+
+// ClearTickFindings clears the value of the "tick_findings" field.
+func (u *ResidentAgentUpsertOne) ClearTickFindings() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.ClearTickFindings()
+	})
+}
+
+// SetTickMemory sets the "tick_memory" field.
+func (u *ResidentAgentUpsertOne) SetTickMemory(v string) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickMemory(v)
+	})
+}
+
+// UpdateTickMemory sets the "tick_memory" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickMemory() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickMemory()
 	})
 }
 
@@ -657,6 +1046,104 @@ func (u *ResidentAgentUpsertBulk) SetPaused(v bool) *ResidentAgentUpsertBulk {
 func (u *ResidentAgentUpsertBulk) UpdatePaused() *ResidentAgentUpsertBulk {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdatePaused()
+	})
+}
+
+// SetTickNextAt sets the "tick_next_at" field.
+func (u *ResidentAgentUpsertBulk) SetTickNextAt(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickNextAt(v)
+	})
+}
+
+// AddTickNextAt adds v to the "tick_next_at" field.
+func (u *ResidentAgentUpsertBulk) AddTickNextAt(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickNextAt(v)
+	})
+}
+
+// UpdateTickNextAt sets the "tick_next_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickNextAt() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickNextAt()
+	})
+}
+
+// SetTickScheduleBase sets the "tick_schedule_base" field.
+func (u *ResidentAgentUpsertBulk) SetTickScheduleBase(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickScheduleBase(v)
+	})
+}
+
+// AddTickScheduleBase adds v to the "tick_schedule_base" field.
+func (u *ResidentAgentUpsertBulk) AddTickScheduleBase(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickScheduleBase(v)
+	})
+}
+
+// UpdateTickScheduleBase sets the "tick_schedule_base" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickScheduleBase() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickScheduleBase()
+	})
+}
+
+// SetTickContextVersion sets the "tick_context_version" field.
+func (u *ResidentAgentUpsertBulk) SetTickContextVersion(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickContextVersion(v)
+	})
+}
+
+// AddTickContextVersion adds v to the "tick_context_version" field.
+func (u *ResidentAgentUpsertBulk) AddTickContextVersion(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickContextVersion(v)
+	})
+}
+
+// UpdateTickContextVersion sets the "tick_context_version" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickContextVersion() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickContextVersion()
+	})
+}
+
+// SetTickFindings sets the "tick_findings" field.
+func (u *ResidentAgentUpsertBulk) SetTickFindings(v jsontext.Value) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickFindings(v)
+	})
+}
+
+// UpdateTickFindings sets the "tick_findings" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickFindings() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickFindings()
+	})
+}
+
+// ClearTickFindings clears the value of the "tick_findings" field.
+func (u *ResidentAgentUpsertBulk) ClearTickFindings() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.ClearTickFindings()
+	})
+}
+
+// SetTickMemory sets the "tick_memory" field.
+func (u *ResidentAgentUpsertBulk) SetTickMemory(v string) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickMemory(v)
+	})
+}
+
+// UpdateTickMemory sets the "tick_memory" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickMemory() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickMemory()
 	})
 }
 

@@ -68,6 +68,42 @@ func (f AgentContextRunUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentContextRunUsageMutation", m)
 }
 
+// The AgentTickObservationFunc type is an adapter to allow the use of ordinary
+// function as AgentTickObservation mutator.
+type AgentTickObservationFunc func(context.Context, *ent.AgentTickObservationMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentTickObservationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentTickObservationMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentTickObservationMutation", m)
+}
+
+// The AgentTickRunFunc type is an adapter to allow the use of ordinary
+// function as AgentTickRun mutator.
+type AgentTickRunFunc func(context.Context, *ent.AgentTickRunMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentTickRunFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentTickRunMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentTickRunMutation", m)
+}
+
+// The AgentTickSubscriptionFunc type is an adapter to allow the use of ordinary
+// function as AgentTickSubscription mutator.
+type AgentTickSubscriptionFunc func(context.Context, *ent.AgentTickSubscriptionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AgentTickSubscriptionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AgentTickSubscriptionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentTickSubscriptionMutation", m)
+}
+
 // The AuditEntryFunc type is an adapter to allow the use of ordinary
 // function as AuditEntry mutator.
 type AuditEntryFunc func(context.Context, *ent.AuditEntryMutation) (ent.Value, error)

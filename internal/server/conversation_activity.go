@@ -58,7 +58,8 @@ func readConversationActivity(ctx context.Context, tx *ent.Tx, account string, c
 		byID[row.ConversationID].TitlePending = true
 	}
 
-	runs, err := tx.Run.Query().Where(run.HasConversationWith(owned), run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)).
+	runs, err := tx.Run.Query().Where(run.HasConversationWith(owned), run.BackgroundTickEQ(false),
+		run.StateIn(run.StateQueued, run.StateRunning, run.StateStopping)).
 		Select(run.FieldID, run.FieldConversationID, run.FieldState).All(ctx)
 	if err != nil {
 		return nil, err

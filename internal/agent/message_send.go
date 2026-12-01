@@ -313,25 +313,9 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 			result.reference = messageReference(output)
 		}
 		if binding != nil {
-			raw, err := json.Marshal(files)
-			if err != nil {
+			if err := s.queueChannelOutput(ctx, tx, binding, output, routeKey, route, in.Text, files); err != nil {
 				return err
 			}
-			latest, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(binding.ID)).
-				Order(channeldelivery.BySequence(entsql.OrderDesc())).First(ctx)
-			if err != nil && !ent.IsNotFound(err) {
-				return err
-			}
-			next := int64(1)
-			if latest != nil {
-				next = latest.Sequence + 1
-			}
-			if err := tx.ChannelDelivery.Create().SetID(result.ID).SetTurnID(run).SetMessageID(result.ID).
-				SetBindingID(binding.ID).SetCredential(binding.Credential).SetBody(in.Text).
-				SetReplyKey(routeKey).SetMetadata(route).SetFiles(raw).SetSequence(next).Exec(ctx); err != nil {
-				return err
-			}
-			s.DB.NotifyChannelOutboxAfterCommit(tx, binding.ID)
 		}
 		_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
 			ConversationID: owner, TurnID: run, Kind: "message", Body: result.ID, CreatedAt: now(),
@@ -342,6 +326,29 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 		return err
 	})
 	return result, err
+}
+
+func (s *Service) queueChannelOutput(ctx context.Context, tx *ent.Tx, binding *ent.ChannelBinding, output *ent.Message, routeKey string, route *wire.DeliveryMetadata, text string, files []MessageAttachment) error {
+	raw, err := json.Marshal(files)
+	if err != nil {
+		return err
+	}
+	latest, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(binding.ID)).
+		Order(channeldelivery.BySequence(entsql.OrderDesc())).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	next := int64(1)
+	if latest != nil {
+		next = latest.Sequence + 1
+	}
+	if err := tx.ChannelDelivery.Create().SetID(output.Key).SetTurnID(output.TurnID).SetMessageID(output.Key).
+		SetBindingID(binding.ID).SetCredential(binding.Credential).SetBody(text).
+		SetReplyKey(routeKey).SetMetadata(route).SetFiles(raw).SetSequence(next).Exec(ctx); err != nil {
+		return err
+	}
+	s.DB.NotifyChannelOutboxAfterCommit(tx, binding.ID)
+	return nil
 }
 
 func (r *ResidentRuntime) lockResidentEffect(ctx context.Context, tx *ent.Tx, account, owner, run string) error {

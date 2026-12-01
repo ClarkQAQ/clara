@@ -109,6 +109,11 @@ func PlanMode(v bool) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldPlanMode, v))
 }
 
+// BackgroundTick applies equality check predicate on the "background_tick" field. It's identical to BackgroundTickEQ.
+func BackgroundTick(v bool) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldBackgroundTick, v))
+}
+
 // Sequence applies equality check predicate on the "sequence" field. It's identical to SequenceEQ.
 func Sequence(v int64) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldSequence, v))
@@ -572,6 +577,16 @@ func KindIn(vs ...Kind) predicate.Run {
 // KindNotIn applies the NotIn predicate on the "kind" field.
 func KindNotIn(vs ...Kind) predicate.Run {
 	return predicate.Run(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// BackgroundTickEQ applies the EQ predicate on the "background_tick" field.
+func BackgroundTickEQ(v bool) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldBackgroundTick, v))
+}
+
+// BackgroundTickNEQ applies the NEQ predicate on the "background_tick" field.
+func BackgroundTickNEQ(v bool) predicate.Run {
+	return predicate.Run(sql.FieldNEQ(FieldBackgroundTick, v))
 }
 
 // SequenceEQ applies the EQ predicate on the "sequence" field.
