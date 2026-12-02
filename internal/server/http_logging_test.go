@@ -116,6 +116,9 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 	}{
 		{http.MethodHead, "/", http.StatusOK, "", "", "/", "INFO"},
 		{http.MethodGet, "/calendar", http.StatusOK, "", "", "/calendar", "INFO"},
+		{http.MethodGet, "/api/health", http.StatusNoContent, "", "", "/api/health", "DEBUG"},
+		{http.MethodHead, "/api/health", http.StatusNoContent, "", "", "/api/health", "DEBUG"},
+		{http.MethodPost, "/api/health", http.StatusMethodNotAllowed, "GET, HEAD", "", "/api/health", "INFO"},
 		{http.MethodGet, "/assets/script.js", http.StatusOK, "", "", "/assets/*", "DEBUG"},
 		{http.MethodGet, "/assets?code=private-query", http.StatusTemporaryRedirect, "", "/assets/?code=private-query", "/assets", "INFO"},
 		{http.MethodGet, "/api/rpc/clara.v1.CloudService", http.StatusTemporaryRedirect, "", "/api/rpc/clara.v1.CloudService/", "/api/rpc/clara.v1.CloudService", "INFO"},
@@ -152,6 +155,10 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 			}
 			if test.method == http.MethodHead && response.Body.Len() != 0 {
 				t.Fatalf("HEAD wrote a response body: %q", response.Body)
+			}
+			if test.status == http.StatusNoContent && test.target == "/api/health" &&
+				(header.Get("Cache-Control") != "no-store" || header.Get("X-Clara-Status") != "ok" || response.Body.Len() != 0) {
+				t.Fatalf("health response has headers %v and body %q", header, response.Body)
 			}
 			if strings.Contains(response.Body.String(), "private-panic") || strings.Contains(output.String(), "private-") {
 				t.Fatal("request data or panic value leaked")

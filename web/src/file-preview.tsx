@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Presentation, SquarePen, X } from 'lucide-react'
 import { DisplayError, checkHttpResponse, errorMessage } from './errors'
 import { download, isConversationFile, prepareFilePreview, uploadResource, type FilePreviewGrant } from './api'
@@ -14,6 +14,18 @@ type FileDraft = Blob | (() => Promise<Blob>)
 type PreviewContent = {grant: FilePreviewGrant; data?: ArrayBuffer; error?: string}
 
 const FileFormatContent = lazy(() => import('./file-format-content'))
+
+class FilePreviewBoundary extends Component<{children: ReactNode; fallback: ReactNode}, {failed: boolean}> {
+  state = {failed: false}
+
+  static getDerivedStateFromError() {
+    return {failed: true}
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
+}
 
 function fileIcon(kind: FilePreviewKind | undefined) {
   switch (kind) {
@@ -99,6 +111,12 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
     <Icon aria-hidden="true" />
     <span className="message-file-details"><span className="file-preview-name">{file.name}</span><FileFacts file={file} grant={grant} id={facts} /></span>
   </>
+  const fileCard = <div className="message-file-card">
+    {kind || grantFailed ?
+      <button type="button" className="message-file-details-row" aria-label={'预览 ' + file.name}
+        aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button> :
+      <span className="message-file-details-row" title={file.name}>{fileDetails}</span>}
+  </div>
 
   return <div className="message-file" ref={container}>
     {image ? (
@@ -109,13 +127,9 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
           </span>}
       </button>
     ) : grant && isMediaPreview(kind) && !mediaFailed ?
-      <FileMedia file={file} kind={kind} grant={grant} onError={() => setMediaFailed(true)} /> :
-      <div className="message-file-card">
-        {kind || grantFailed ?
-          <button type="button" className="message-file-details-row" aria-label={'预览 ' + file.name}
-            aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button> :
-          <span className="message-file-details-row" title={file.name}>{fileDetails}</span>}
-      </div>}
+      <FilePreviewBoundary key={file.path} fallback={fileCard}>
+        <FileMedia file={file} kind={kind} grant={grant} onError={() => setMediaFailed(true)} />
+      </FilePreviewBoundary> : fileCard}
     {open && <FilePreviewDialog file={file} initial={grant} imageOnly={image} copyOnly close={() => setOpen(false)} report={report} />}
   </div>
 }
@@ -250,6 +264,7 @@ export function FilePreviewDialog({ file, initial, imageOnly = false, copyOnly =
   const kind = filePreviewKind(content?.grant.contentType ?? '')
   const image = imageOnly || (content ? kind : filePreviewKind(initial?.contentType ?? '')) === 'image'
   const office = kind === 'docx' || kind === 'xlsx' || kind === 'pptx'
+  const unavailable = <p role="status">{kind === 'video' ? '无法预览此媒体' : '无法预览此文件'}</p>
   useLayoutEffect(() => {
     if (image) lightboxClose.current?.focus({preventScroll: true})
   }, [image])
@@ -267,12 +282,14 @@ export function FilePreviewDialog({ file, initial, imageOnly = false, copyOnly =
         {loading ? <p role="status">正在加载预览…</p> : failure ? <div className="file-preview-state" role="status">
           <span>{failure}</span><button type="button" className="chip" onClick={retry}>重试</button>
         </div> : image && kind !== 'image' ? <p role="status">无法预览图片</p> :
-          content?.error ? <p role="status">{content.error}</p> : content && isMediaPreview(kind) ?
-          <FileMedia file={file} kind={kind} grant={content.grant} onError={() => setFailure(image ? '无法预览图片' : '无法预览此媒体')} /> :
-          content?.data && kind && !isMediaPreview(kind) ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
-            <FileFormatContent key={editorSession} kind={kind} data={content.data} name={file.name} editable={editing}
-              onDraft={value => setDraft(() => value)} onEditableData={setEditableData} />
-          </Suspense> : <p role="status">无法预览此文件</p>}
+          content?.error ? <p role="status">{content.error}</p> : <FilePreviewBoundary key={filePath} fallback={unavailable}>
+            {content && isMediaPreview(kind) ?
+              <FileMedia file={file} kind={kind} grant={content.grant} onError={() => setFailure(image ? '无法预览图片' : '无法预览此媒体')} /> :
+              content?.data && kind && !isMediaPreview(kind) ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
+                <FileFormatContent key={editorSession} kind={kind} data={content.data} name={file.name} editable={editing}
+                  onDraft={value => setDraft(() => value)} onEditableData={setEditableData} />
+              </Suspense> : unavailable}
+          </FilePreviewBoundary>}
       </div>
       {image && <div className="file-image-lightbox-actions">
         <span className="file-preview-name" title={file.name}>{file.name}</span>

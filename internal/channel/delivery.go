@@ -19,6 +19,8 @@ import (
 	"clara-cloud/internal/db/entstore"
 )
 
+const channelDeliveryTimeout = 30 * time.Second
+
 func setDeliveryState(ctx context.Context, tx *ent.Tx, row *ent.ChannelDelivery, state string) (bool, error) {
 	count, err := tx.ChannelDelivery.Update().Where(channeldelivery.IDEQ(row.ID), channeldelivery.StateEQ(row.State)).SetState(state).Save(ctx)
 	if err != nil || count == 0 {
@@ -184,10 +186,10 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 		return false, err
 	}
 	started := time.Now()
-	send, cancel := context.WithTimeout(ctx, 30*time.Second)
+	send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
 	options, err := s.deliveryOptions(send, binding, adapter, delivery, conversationID)
 	if err == nil {
-		err = s.sendOutput(send, binding, adapter, delivery.ID, options, delivery.Body, delivery.Files, int(delivery.Progress))
+		err = s.sendOutput(send, ctx, binding, adapter, delivery.ID, options, delivery.Body, delivery.Files, int(delivery.Progress))
 	}
 	cancel()
 	status := "delivered"

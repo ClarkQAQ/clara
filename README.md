@@ -64,6 +64,8 @@ In development, Vite proxies `/api` requests to `CLARA_DEV_BACKEND`, which defau
 
 Page routes are declared in [`web/app-routes.json`](web/app-routes.json). Frontend navigation, Vite development and preview, and the Go service share this route table.
 
+The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
+
 Conversation speech playback uses a Connect RPC server stream. Reverse proxies should forward each chunk from `/api/rpc/clara.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
 
 ## Execution and storage

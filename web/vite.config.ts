@@ -18,6 +18,7 @@ const serveAppPage: Connect.NextHandleFunction = (request, _response, next) => {
 const backend = process.env.CLARA_DEV_BACKEND || 'http://127.0.0.1:8080'
 export default defineConfig({
   appType: 'mpa',
+  build: {assetsDir: 'assets/versioned', manifest: true},
   plugins: [
     react(),
     officePreviewAssets(),

@@ -20,6 +20,7 @@ import {
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 import { usePanel } from './panels'
+import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
 import type { KnowledgeAttachment, KnowledgePage, KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
 import { FilePicker } from './workspace'
 
@@ -118,6 +119,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const metadata = usePageMetadata({page, writable:writable && !revoked, revision, update:applyMetadata, accessError:handleError})
   const dirty = !!sync?.dirty || (writable && (metadata.dirty || metadata.busy))
   useKnowledgeChatTarget(page && !revoked ? {spaceId: space.id, pageId, dirty, editorRoot: canvas} : undefined)
+  usePwaUpdateGuard({dirty: dirty && !revoked, busy: uploadBusy || metadata.busy, autoBlocked: filePicker || !!menu})
   const connected = sync?.connection === 'live'
   const checkRole = useEffectEvent(() => { if (role !== 'owner') void reloadAccess(false) })
   const refreshMetadata = useEffectEvent(async (signal: AbortSignal) => {
@@ -165,7 +167,11 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
 
   useEffect(() => {
     if (!dirty || revoked) return
-    const beforeUnload = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue=''}
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (pwaUpdateConfirmedUnload()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
     window.addEventListener('beforeunload',beforeUnload)
     return () => window.removeEventListener('beforeunload',beforeUnload)
   }, [dirty,revoked])

@@ -148,17 +148,15 @@ export function VoiceSettings({report}: {report:Report}) {
     }
   }
 
-  return <>
+  return <SettingsGroup title="语音">
     <PanelStatus {...panel} />
-    {speech && <SettingsGroup>
-      {speech.voices.length ? <SettingRow label="默认语音" controlId={id}>
-        <select id={id} value={voice ?? speech.selected} disabled={saving}
-          onChange={event => void changeVoice(event.target.value)}>
-          {speech.voices.map(item => <option key={item}>{item}</option>)}
-        </select>
-      </SettingRow> : <SettingRow label="语音服务"><span className="subtle">未配置</span></SettingRow>}
-    </SettingsGroup>}
-  </>
+    {speech && (speech.voices.length ? <SettingRow label="默认语音" controlId={id}>
+      <select id={id} className="speech-voice-select" value={voice ?? speech.selected} disabled={saving}
+        onChange={event => void changeVoice(event.target.value)}>
+        {speech.voices.map(item => <option key={item}>{item}</option>)}
+      </select>
+    </SettingRow> : <SettingRow label="语音服务"><span className="subtle">未配置</span></SettingRow>)}
+  </SettingsGroup>
 }
 
 export function ChannelBindings({report,initialPlatform,onChannelsChange}: {

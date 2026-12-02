@@ -4,12 +4,21 @@ import (
 	"context"
 	"errors"
 	"math"
+	"net"
+	"syscall"
+	"time"
 
+	"github.com/gotd/td/constant"
 	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
 	"clara-cloud/internal/channel/wire"
+)
+
+const (
+	fileRequestTimeout = 30 * time.Second
+	uploadTimePerMiB   = 10 * time.Second
 )
 
 func (*peerSender) PrepareFile(ctx context.Context, file wire.File) (wire.File, error) {
@@ -31,24 +40,30 @@ func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, fil
 	if err != nil {
 		return err
 	}
-	file, err = p.PrepareFile(ctx, file)
+	prepare, cancel := context.WithTimeout(ctx, fileRequestTimeout)
+	file, err = p.PrepareFile(prepare, file)
+	if err != nil {
+		cancel()
+		return err
+	}
+	conn, peer, err := p.resolve(prepare)
+	cancel()
 	if err != nil {
 		return err
 	}
-	conn, peer, err := p.resolve(ctx)
+	uploaded, err := p.uploadFile(ctx, conn, file)
 	if err != nil {
 		return err
 	}
-	uploaded, err := uploader.NewUploader(conn.api).FromBytes(ctx, file.Name, file.Body)
-	if err != nil {
-		if conn.handleSessionLoss(err) {
-			return wire.ErrUnavailable
-		}
-		return errors.New("Telegram file could not be uploaded")
+	if ctx.Err() != nil || conn.context.Err() != nil {
+		return wire.ErrUnavailable
 	}
 	media := uploadedMedia(uploaded, file)
+	send, cancel := context.WithTimeout(ctx, fileRequestTimeout)
+	defer cancel()
+	started := time.Now()
 	err = sendReply(replyID, options.TopicID, func(reply tg.InputReplyToClass, id int64) error {
-		_, err := conn.api.MessagesSendMedia(ctx, &tg.MessagesSendMediaRequest{
+		_, err := conn.api.MessagesSendMedia(send, &tg.MessagesSendMediaRequest{
 			Peer: peer, ReplyTo: reply, RandomID: id, Media: media,
 		})
 		return err
@@ -56,6 +71,7 @@ func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, fil
 	if err == nil || errors.Is(err, wire.ErrQuoteUnavailable) {
 		return err
 	}
+	p.adapter.logFileFailure(ctx, "publish", len(file.Body), started, err)
 	if conn.handleSessionLoss(err) {
 		return wire.ErrUnavailable
 	}
@@ -63,6 +79,32 @@ func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, fil
 		return wire.ErrAttachmentUnavailable
 	}
 	return errors.New("Telegram file could not be sent")
+}
+
+func (p *peerSender) uploadFile(ctx context.Context, conn *connection, file wire.File) (tg.InputFileClass, error) {
+	const mebibyte = 1 << 20
+	size := len(file.Body)
+	client := uploader.NewUploader(conn.api)
+	if size > constant.UploadMaxSmallSize {
+		client.WithPartSize(uploader.MaximumPartSize).WithThreads(4)
+	}
+	units := (int64(size) + mebibyte - 1) / mebibyte
+	upload, cancel := context.WithTimeout(ctx, fileRequestTimeout+time.Duration(units)*uploadTimePerMiB)
+	defer cancel()
+	stop := context.AfterFunc(conn.context, cancel)
+	defer stop()
+	started := time.Now()
+	result, err := client.FromBytes(upload, file.Name, file.Body)
+	if err == nil {
+		return result, nil
+	}
+	p.adapter.logFileFailure(ctx, "upload", size, started, err)
+	// An upload RPC can report a closed transport before the adapter observes disconnection.
+	if conn.handleSessionLoss(err) || ctx.Err() != nil || conn.context.Err() != nil || errors.Is(err, context.Canceled) ||
+		errors.Is(err, net.ErrClosed) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
+		return nil, wire.ErrUnavailable
+	}
+	return nil, wire.ErrAttachmentUnavailable
 }
 
 func uploadedMedia(uploaded tg.InputFileClass, file wire.File) tg.InputMediaClass {

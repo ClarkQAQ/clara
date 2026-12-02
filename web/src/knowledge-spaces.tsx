@@ -16,6 +16,7 @@ import {
   FileIcon, FolderOpenIcon, LinkIcon, PlusIcon, SearchIcon, StackIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
 import { usePanel } from './panels'
+import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
 import type { KnowledgeInvitation, KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
 import { ResourceMembersDialog, roleLabel } from './storage-sharing'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
@@ -400,11 +401,16 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
   const selectedView = view === 'trash' && !canCreatePage ? 'overview' : view
   const dirty = !!(sync?.dirty || titleStatus?.dirty || titleStatus?.busy)
   useKnowledgeChatTarget(selectedView === 'trash' ? undefined : {spaceId:space.id, dirty, editorRoot})
+  usePwaUpdateGuard({dirty, busy: titleStatus?.busy, autoBlocked: !!menu})
 
   useEffect(() => {
     setPendingKnowledgeEdits(dirty)
     if (!dirty) return
-    const beforeUnload = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue=''}
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (pwaUpdateConfirmedUnload()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
     window.addEventListener('beforeunload',beforeUnload)
     return () => {
       setPendingKnowledgeEdits(false)

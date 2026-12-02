@@ -6,6 +6,7 @@ import { RoundedTextarea } from './form-controls'
 import { Dialog } from './dialog'
 import { DownloadIcon } from './openai-icons'
 import { conversationAgentName, usePersonalAgentName } from './personal-agent-name'
+import { usePwaUpdateGuard } from './pwa'
 import { SettingRow, SettingsGroup } from './settings-components'
 import './library-assets.css'
 
@@ -32,6 +33,7 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [open, setOpen] = useState(false)
+  usePwaUpdateGuard({dirty: !!saved && draft !== saved.text, busy})
 
   const kind = resource === 'project-instructions' ? 'project_instructions' : resource
 

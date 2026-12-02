@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/gotd/td/bin"
+	gotd "github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 	"github.com/gotd/td/tgmock"
@@ -138,6 +142,90 @@ func TestSendTelegramMediaPreparesDirectAttachment(t *testing.T) {
 	if err := sender.SendFile(ctx, wire.SendOptions{}, file); err != nil || uploads != 1 || sends != 1 {
 		t.Fatalf("direct photo sent %d, uploaded %d: %v", sends, uploads, err)
 	}
+}
+
+func TestSendTelegramLargeFileOverSlowConnection(t *testing.T) {
+	const (
+		fileSize  = 32 << 20
+		partSize  = 512 << 10
+		partCount = fileSize / partSize
+		partDelay = 2 * time.Second
+	)
+	file := wire.File{Type: wire.AttachmentFile, Name: "large.pdf", Mime: "application/pdf", Body: make([]byte, fileSize)}
+	for offset := range file.Body {
+		file.Body[offset] = byte(offset/partSize + offset)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		started := time.Now()
+		var mu sync.Mutex
+		var fileID int64
+		parts := make(map[int]bool, partCount)
+		sends := 0
+		api := tg.NewClient(gotd.InvokeFunc(func(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
+			var response bin.Encoder
+			switch request := input.(type) {
+			case *tg.UploadSaveBigFilePartRequest:
+				part := request.FilePart
+				if request.FileTotalParts != partCount || part < 0 || part >= partCount || len(request.Bytes) != partSize {
+					t.Errorf("unexpected upload part %d/%d with %d bytes", part, request.FileTotalParts, len(request.Bytes))
+					return errors.New("invalid upload part")
+				}
+				if !bytes.Equal(request.Bytes, file.Body[part*partSize:(part+1)*partSize]) {
+					t.Errorf("incorrect data in upload part %d", part)
+				}
+				timer := time.NewTimer(partDelay)
+				defer timer.Stop()
+				select {
+				case <-timer.C:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				if len(parts) == 0 {
+					fileID = request.FileID
+				}
+				if parts[part] || request.FileID == 0 || request.FileID != fileID {
+					t.Errorf("unexpected file ID or duplicate part %d", part)
+				}
+				parts[part] = true
+				response = &tg.BoolTrue{}
+			case *tg.MessagesSendMediaRequest:
+				mu.Lock()
+				defer mu.Unlock()
+				sends++
+				deadline, ok := ctx.Deadline()
+				if !ok || time.Until(deadline) != 30*time.Second {
+					t.Errorf("publication deadline %v, want 30 seconds from now", time.Until(deadline))
+				}
+				document, ok := request.Media.(*tg.InputMediaUploadedDocument)
+				if !ok {
+					return fmt.Errorf("unexpected media %T", request.Media)
+				}
+				uploaded, ok := document.File.(*tg.InputFileBig)
+				if !ok || uploaded.ID != fileID || uploaded.Parts != partCount || uploaded.Name != file.Name || len(parts) != partCount {
+					t.Errorf("published file %v after %d parts", document.File, len(parts))
+				}
+				response = &tg.UpdateShortSentMessage{ID: 99}
+			default:
+				return fmt.Errorf("unexpected request %T", request)
+			}
+			var buffer bin.Buffer
+			if err := response.Encode(&buffer); err != nil {
+				return err
+			}
+			return output.Decode(&buffer)
+		}))
+		adapter := &Adapter{active: &connection{context: ctx, self: &tg.User{ID: 42}, api: api, hashes: emptyHashes{}}}
+		sender := adapter.ForPeer("10").(wire.FileSender)
+		if err := sender.SendFile(ctx, wire.SendOptions{}, file); err != nil {
+			t.Fatal(err)
+		}
+		if elapsed := time.Since(started); elapsed != 32*time.Second || sends != 1 {
+			t.Fatalf("sent %d times in %v, want once after 32 seconds", sends, elapsed)
+		}
+	})
 }
 
 func TestSendTelegramAttachmentFailure(t *testing.T) {

@@ -1,0 +1,46 @@
+.server-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 4px 10px;
+  min-height: 34px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-secondary);
+}
+
+.main > .server-status {
+  margin-inline: 12px;
+}
+
+.server-status[data-empty] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.server-status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.server-status svg {
+  width: 16px;
+  height: 16px;
+}
+
+.server-status .chip {
+  min-height: 28px;
+  padding: 3px 9px;
+}

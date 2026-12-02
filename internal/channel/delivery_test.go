@@ -7,11 +7,14 @@ import (
 	"errors"
 	"log"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"clara-cloud/ent"
+	"clara-cloud/ent/channelbinding"
 	"clara-cloud/ent/channeldelivery"
 	"clara-cloud/ent/conversation"
 	"clara-cloud/ent/event"
@@ -48,6 +51,19 @@ type mediaDeliveryAdapter struct {
 	deliveryAdapter
 	prepared []string
 	files    []wire.File
+}
+
+type attachmentDeliveryAdapter struct {
+	sendText func(context.Context, string) error
+	sendFile func(context.Context, wire.File) error
+}
+
+func (a attachmentDeliveryAdapter) Send(ctx context.Context, _ wire.SendOptions, text string) error {
+	return a.sendText(ctx, text)
+}
+
+func (a attachmentDeliveryAdapter) SendFile(ctx context.Context, _ wire.SendOptions, file wire.File) error {
+	return a.sendFile(ctx, file)
 }
 
 func (a *mediaDeliveryAdapter) PrepareFile(_ context.Context, f wire.File) (wire.File, error) {
@@ -87,6 +103,167 @@ func (a gatedDeliveryAdapter) Send(ctx context.Context, _ wire.SendOptions, text
 func TestMessageDeliveryOrderingRetryAndRouteInvalidation(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { testMessageDelivery(t, "") })
 	t.Run("Postgres", func(t *testing.T) { testMessageDelivery(t, postgresfixture.DSN(t)) })
+}
+
+func TestTelegramOutboxAttachmentDeadlinesAndRetry(t *testing.T) {
+	ctx := t.Context()
+	const largeFileSize = 32 << 20
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: largeFileSize}
+	database, err := testutil.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if err := testutil.Account(ctx, database, "one", "one@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	storage, err := blob.New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	service, err := New(database, storage, nil, cfg, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const chat = "attachment-outbox"
+	if err := database.Conversation.Create().SetID(chat).SetAccountID("one").SetTitle("Outbox").
+		SetKind(conversation.KindClara).SetUpdatedAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	route, err := database.ChannelBinding.Create().SetID("telegram").SetAccountID("one").SetPlatform(channelbinding.PlatformTelegram).
+		SetPeer("42").SetBotID("123").SetCredential([]byte("credential")).SetCredentialHash("credential").SetEnabled(true).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding := bindingValue(route)
+	files := []outboundFile{
+		{Path: "/one.bin", Name: "one.bin", SendType: wire.AttachmentFile},
+		{Path: "/two.bin", Name: "two.bin", SendType: wire.AttachmentFile},
+	}
+	for _, file := range files {
+		if err := storage.Write(ctx, binding.Account, file.Path, []byte(file.Name), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue := func(sequence int64, key string, files []outboundFile) {
+		t.Helper()
+		raw, err := json.Marshal(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := database.Message.Create().SetKey(key).SetConversationID(chat).SetTurnID("").SetRole("assistant").SetBody(key).
+			SetCreatedAt(sequence).SetChannelID(binding.ID).SetDeliveryState("pending").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.ChannelDelivery.Create().SetID(key).SetMessageID(key).SetTurnID("").SetBindingID(binding.ID).
+			SetCredential(binding.Credential).SetBody(key).SetReplyKey("").SetFiles(raw).SetSequence(sequence).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertState := func(key, state string, progress int64) {
+		t.Helper()
+		row, err := database.ChannelDelivery.Get(ctx, key)
+		if err != nil || row.State != state || row.Progress != progress {
+			t.Fatalf("delivery %s = %v, %v, want %s at progress %d", key, row, err, state, progress)
+		}
+		messageState, err := database.Message.Query().Where(message.KeyEQ(key)).Select(message.FieldDeliveryState).String(ctx)
+		if err != nil || messageState != state {
+			t.Fatalf("message %s = %s, %v, want %s", key, messageState, err, state)
+		}
+	}
+	largeFiles := []outboundFile{
+		{Path: "/sample.pdf", Name: "sample.pdf", SendType: wire.AttachmentFile},
+		{Path: "/sample.zip", Name: "sample.zip", SendType: wire.AttachmentFile},
+	}
+	payload := make([]byte, largeFileSize)
+	for _, file := range largeFiles {
+		if err := storage.Write(ctx, binding.Account, file.Path, payload, 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue(1, "slow", largeFiles)
+	synctest.Test(t, func(t *testing.T) {
+		started := time.Now()
+		workerDeadline := started.Add(2 * time.Minute)
+		worker, cancel := context.WithDeadline(t.Context(), workerDeadline)
+		defer cancel()
+		var calls []string
+		adapter := attachmentDeliveryAdapter{
+			sendText: func(ctx context.Context, body string) error {
+				if deadline, ok := ctx.Deadline(); !ok || !deadline.Equal(started.Add(30*time.Second)) {
+					t.Fatalf("text deadline = %v", deadline)
+				}
+				calls = append(calls, body)
+				return nil
+			},
+			sendFile: func(ctx context.Context, file wire.File) error {
+				if deadline, ok := ctx.Deadline(); !ok || !deadline.Equal(workerDeadline) {
+					t.Fatalf("attachment deadline = %v", deadline)
+				}
+				if len(file.Body) != largeFileSize {
+					t.Fatalf("attachment %s has %d bytes", file.Name, len(file.Body))
+				}
+				calls = append(calls, file.Name)
+				time.Sleep(35 * time.Second)
+				return ctx.Err()
+			},
+		}
+		if advanced, err := service.deliver(worker, binding, adapter); !advanced || err != nil {
+			t.Fatalf("deliver slow attachments: %v, %v", advanced, err)
+		}
+		if elapsed := time.Since(started); elapsed != 70*time.Second || !slices.Equal(calls, []string{"slow", "sample.pdf", "sample.zip"}) {
+			t.Fatalf("slow delivery calls %v after %v", calls, elapsed)
+		}
+	})
+	assertState("slow", "delivered", 3)
+
+	queue(2, "rejected", files[:1])
+	queue(3, "unknown", files)
+	queue(4, "following", nil)
+	var calls []string
+	unknown := errors.New("attachment acknowledgment lost")
+	failure := wire.ErrAttachmentUnavailable
+	adapter := attachmentDeliveryAdapter{
+		sendText: func(_ context.Context, body string) error {
+			calls = append(calls, body)
+			return nil
+		},
+		sendFile: func(_ context.Context, file wire.File) error {
+			calls = append(calls, file.Name)
+			if failure == wire.ErrAttachmentUnavailable || file.Name == "two.bin" {
+				return failure
+			}
+			return nil
+		},
+	}
+	if advanced, err := service.deliver(ctx, binding, adapter); !advanced || err != nil {
+		t.Fatalf("settle rejected attachment: %v, %v", advanced, err)
+	}
+	assertState("rejected", wire.DeliveryAttachmentUnavailable, 1)
+	failure = unknown
+	if advanced, err := service.deliver(ctx, binding, adapter); advanced || !errors.Is(err, unknown) {
+		t.Fatalf("settle unknown attachment: %v, %v", advanced, err)
+	}
+	assertState("unknown", "interrupted", 2)
+	if advanced, err := service.deliver(ctx, binding, adapter); advanced || err != nil {
+		t.Fatalf("later delivery overtook unknown attachment: %v, %v", advanced, err)
+	}
+	assertState("following", "pending", 0)
+	if err := service.Retry(ctx, binding.Account, chat, "", "unknown"); err != nil {
+		t.Fatal(err)
+	}
+	failure = nil
+	for _, key := range []string{"unknown", "following"} {
+		if advanced, err := service.deliver(ctx, binding, adapter); !advanced || err != nil {
+			t.Fatalf("deliver %s after retry: %v, %v", key, advanced, err)
+		}
+	}
+	assertState("unknown", "delivered", 3)
+	assertState("following", "delivered", 1)
+	if !slices.Equal(calls, []string{"rejected", "one.bin", "unknown", "one.bin", "two.bin", "two.bin", "following"}) {
+		t.Fatalf("attachment delivery and retry calls = %v", calls)
+	}
 }
 
 func TestStandaloneChannelDeliveryRetriesAndDeletesWithConversation(t *testing.T) {

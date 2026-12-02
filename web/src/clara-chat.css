@@ -193,8 +193,6 @@
   box-shadow: 0 16px 50px #0003;
 }
 .clara-chat .clara-panel-content { padding: 24px 20px; }
-.clara-output-file { display: grid; gap: 4px; margin-block-end: 8px; }
-.clara-output-file > .icon { justify-self: end; }
 .clara-chat:has(.clara-panel) .clara-identity { visibility: visible; }
 .clara-panel .profile-close { position: absolute; z-index: 1; right: 7px; top: 7px; width: 26px; height: 26px; color: var(--muted); }
 .clara-panel .clara-profile { gap: 16px; margin: 0 8px 22px 0; }
@@ -210,7 +208,7 @@
   width: 30px; height: 30px; border: 1px solid var(--edge); border-radius: 50%; background: var(--base);
 }
 .profile-avatar > span:last-child svg { width: 16px; height: 16px; }
-.profile-channels { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-bottom: 22px; }
+.profile-channels { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-bottom: 22px; }
 .profile-channels button { position: relative; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 12px 4px; border-radius: 12px; background: var(--hover); font-size: 12px; }
 .profile-channels button:hover { background: color-mix(in srgb,var(--foreground) 12%,var(--panel)); }
 .profile-channels svg { width: 17px; height: 17px; }
