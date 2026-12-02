@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"clara-cloud/ent/channelbinding"
 	"clara-cloud/internal/blob"
 	"clara-cloud/internal/channel/wire"
 )
@@ -31,7 +32,7 @@ type preparedDeliveryFile struct {
 	path string
 }
 
-func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
+func (s *Service) sendOutput(ctx, worker context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
 	var files []outboundFile
 	if err := json.Unmarshal(raw, &files); err != nil {
 		return err
@@ -81,6 +82,12 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 			return err
 		}
 	}
+	fileCtx := ctx
+	telegram := binding.Platform == string(channelbinding.PlatformTelegram)
+	if telegram {
+		// The Telegram adapter sets its own upload and send deadlines for each attachment.
+		fileCtx = worker
+	}
 	for index := first; index < len(files); index++ {
 		if body != "" || index > 0 {
 			options.ReplyKey, options.QuoteMessageID = "", ""
@@ -90,13 +97,17 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 		if item, ok := prepared[index]; ok {
 			file = item.file
 			file.Body, err = os.ReadFile(item.path)
+		} else if telegram {
+			read, cancel := context.WithTimeout(fileCtx, channelDeliveryTimeout)
+			file, err = s.readOutboundFile(read, binding.Account, files[index])
+			cancel()
 		} else {
 			file, err = s.readOutboundFile(ctx, binding.Account, files[index])
 		}
 		if err != nil {
 			return err
 		}
-		if err := fileSender.SendFile(ctx, options, file); err != nil {
+		if err := fileSender.SendFile(fileCtx, options, file); err != nil {
 			return err
 		}
 		if err := mark(index + 2); err != nil {

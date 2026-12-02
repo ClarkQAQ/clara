@@ -1,7 +1,9 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,6 +14,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"clara-cloud/internal/apipath"
 	"clara-cloud/internal/apperror"
@@ -26,6 +29,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
+
+const healthPath = "/health"
 
 func errorType(err error) string { return fmt.Sprintf("%T", err) }
 
@@ -50,6 +55,11 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	configureHTTPMiddleware(app, transferOrigins...)
 
 	api := app.Group(apipath.Prefix)
+	api.Match([]string{http.MethodGet, http.MethodHead}, healthPath, func(c *echo.Context) error {
+		c.Response().Header().Set("Cache-Control", "no-store")
+		c.Response().Header().Set("X-Clara-Status", "ok")
+		return c.NoContent(http.StatusNoContent)
+	})
 	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
 	prefix, handler := clarav1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(handler), v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"))
@@ -84,16 +94,40 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	if cfg.WebRoot != "" {
 		root = os.DirFS(cfg.WebRoot)
 	}
-	registerGet(app, "/assets/*", http.FileServerFS(root))
+	assets := http.FileServerFS(root)
+	registerGet(app, "/assets/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cacheControl := "no-cache"
+		if strings.HasPrefix(r.URL.Path, "/assets/versioned/") {
+			if info, err := fs.Stat(root, strings.TrimPrefix(r.URL.Path, "/")); err == nil && info.Mode().IsRegular() {
+				cacheControl = "public, max-age=31536000, immutable"
+			}
+		}
+		w.Header().Set("Cache-Control", cacheControl)
+		assets.ServeHTTP(w, r)
+	}))
 	app.Match([]string{http.MethodGet, http.MethodHead}, "/assets", appendTrailingSlash)
+	for name, contentType := range map[string]string{
+		"manifest.webmanifest": "application/manifest+json",
+		"service-worker.js":    "text/javascript; charset=utf-8",
+	} {
+		registerGet(app, "/"+name, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			content, err := fs.ReadFile(root, name)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			serveWebContent(w, r, contentType, content)
+		}))
+	}
 	serveApp := func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
-		if _, err := fs.Stat(root, "index.html"); err != nil {
+		content, err := fs.ReadFile(root, "index.html")
+		if err != nil {
+			w.Header().Set("Cache-Control", "no-cache")
 			apperror.WriteHTTP(w, http.StatusServiceUnavailable, "web_build_missing", "Run bun run build first")
 			return
 		}
 		w.Header().Set("Content-Security-Policy", officePreviewPolicy(w.Header().Get("Content-Security-Policy")))
-		http.ServeFileFS(w, r, root, "index.html")
+		serveWebContent(w, r, "text/html; charset=utf-8", content)
 	}
 	for _, route := range web.PageRoutes() {
 		registerGet(app, route, http.HandlerFunc(serveApp))
@@ -102,6 +136,13 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		}
 	}
 	return app
+}
+
+func serveWebContent(w http.ResponseWriter, r *http.Request, contentType string, content []byte) {
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(content)))
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(content))
 }
 
 func officePreviewPolicy(policy string) string {

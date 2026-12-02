@@ -82,7 +82,7 @@ func logHTTPRequest(c *echo.Context, values middleware.RequestLoggerValues) erro
 		if values.Error != nil {
 			attrs = append(attrs, slog.String("error_type", errorType(values.Error)))
 		}
-	case values.RoutePath == "/assets/*" && values.Status < http.StatusBadRequest:
+	case (values.RoutePath == "/assets/*" || values.RoutePath == apipath.Prefix+healthPath) && values.Status < http.StatusBadRequest:
 		level = slog.LevelDebug
 	}
 	c.Logger().LogAttrs(c.Request().Context(), level, "http request completed", attrs...)

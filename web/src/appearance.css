@@ -179,6 +179,7 @@
   padding: 5px 12px;
   background: transparent;
 }
+.settings-content .speech-voice-select { max-width: 100%; }
 .settings-content .appearance-settings .icon {
   width: var(--action-height);
   height: var(--action-height);

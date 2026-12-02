@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ChevronLeft, ChevronRight, HelpCircle, Pencil, X } from 'lucide-react'
 import { api } from './api'
 import { RoundedTextarea } from './form-controls'
+import { usePwaUpdateGuard } from './pwa'
 import type { readQuestionResolution } from './question-events'
 import type { Event } from './rpc/clara/v1/conversations_pb'
 import { TooltipButton } from './tooltip'
@@ -44,6 +45,7 @@ export function QuestionCard({ event, conversation, disabled, selected, report, 
   const heading = useRef<HTMLHeadingElement>(null)
   const headingID = useId()
   const question = questions[index]
+  usePwaUpdateGuard({dirty: Array.from(responses.values()).some(responseReady), busy: sending})
 
   useLayoutEffect(() => {
     if (synchronous && selected) heading.current?.focus({preventScroll: true})

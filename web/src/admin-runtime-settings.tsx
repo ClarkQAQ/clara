@@ -7,6 +7,7 @@ import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
 import { field, PanelStatus, usePanel } from './panels'
+import { usePwaUpdateGuard } from './pwa'
 import { SettingRow, SettingsGroup } from './settings-components'
 import type { RuntimeSettings, RuntimeSpeechSettings } from './rpc/clara/v1/runtime_settings_pb'
 import { ByteSizeInput, DurationInput } from './admin-settings-inputs'
@@ -47,9 +48,11 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   const [settings, setSettings] = useState(initial)
   const [reset, setReset] = useState(0)
   const [busy, setBusy] = useState<'save' | 'reload'>()
+  const [dirty, setDirty] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>()
   const [conflict, setConflict] = useState(false)
   const [confirmation, setConfirmation] = useState<RuntimePatch>()
+  usePwaUpdateGuard({dirty, busy: !!busy})
 
   async function save(patch: RuntimePatch) {
     setBusy('save')
@@ -58,6 +61,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
       const response = await api.updateRuntimeSettings({revision: settings.revision, group: {case: 'patch', value: patch}})
       setSettings(completeSettings(response.settings))
       setReset(previous => previous + 1)
+      setDirty(false)
       setFeedback({message: '已保存'})
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) setConflict(true)
@@ -73,6 +77,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
     try {
       setSettings(await readSettings())
       setReset(previous => previous + 1)
+      setDirty(false)
       setConflict(false)
     } catch (reason) {
       setFeedback({message: errorMessage(reason), error: true})
@@ -100,6 +105,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   }
 
   function edited() {
+    setDirty(true)
     if (feedback && !feedback.error) setFeedback(undefined)
   }
 

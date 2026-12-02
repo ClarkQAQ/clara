@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom'
 import {
   Bookmark, List, LogOut, Brain, RotateCcw, Gauge,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
-  CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
+  AppWindow, CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
@@ -23,6 +23,8 @@ import { AccountUsage, UsagePopover } from './account-usage'
 import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavList, NavSearch } from './panels'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
+import { PwaNotice, PwaProvider, PwaSettings, usePwaUpdateGuard } from './pwa'
+import { ServerStatusNotice, ServerStatusProvider, useServerStatus } from './server-status'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { appPages, canonicalPagePath } from './app-routes'
 import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
@@ -35,7 +37,7 @@ import { QuestionCard } from './agent-questions'
 import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, messageDisplayText, type AgentTurnGroup } from './agent-turn-groups'
 import { collectTurnFiles, type TurnFile } from './agent-turn-files'
-import { DownloadFileButton, FileAttachment } from './file-preview'
+import { FileAttachment } from './file-preview'
 import { AgentTurnNavigation } from './agent-turn-navigation'
 import { Appearance, Dialog, FilePicker, ModelPicker, Storage, type ModelPickerHandle } from './workspace'
 import { AutomationsPage, emptyAutomationDraft, useAutomations, type AutomationDraft } from './automations'
@@ -85,7 +87,6 @@ import {
   DesktopIcon, DotsIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
   HomeIcon, PaletteIcon, PaperclipIcon, PauseIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
   ShieldLockIcon, SidebarIcon, StackIcon, StopIcon, StorageIcon, TemporaryChatIcon, TrashIcon,
-  VoiceIcon,
 } from './openai-icons'
 import './style.css'
 import './knowledge-spaces.css'
@@ -126,9 +127,10 @@ const CalendarNavigation = lazy(() => import('./calendar').then(module => ({defa
 type WorkspacePage = Exclude<NavigationArea, 'spaces' | 'calendar'> | 'settings' | 'archive'
 type Page = WorkspacePage | 'spaces' | 'calendar' | 'admin'
 const settingsSections=[
-  ['general','常规',SettingsIcon],['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
+  ['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
   ['usage','使用情况',Gauge],
-  ['archive','已归档的聊天',ArchiveIcon],['voice','语音',VoiceIcon],['storage','存储',StorageIcon],['devices','连接',DesktopIcon],
+  ['archive','已归档的聊天',ArchiveIcon],['storage','存储',StorageIcon],['devices','连接',DesktopIcon],
+  ['app','应用',AppWindow],
 ] as const
 type Section = typeof settingsSections[number][0]
 const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage, shared:SharedStoragePage}
@@ -167,18 +169,54 @@ function ClaraMark({ size = '', color = 'blue' }: {size?: string;color?:string})
   return <span className={'clara-mark ' + size} data-color={color} aria-hidden="true" />
 }
 
+function isConnectionFailure(reason: unknown) {
+  const {code, cause} = ConnectError.from(reason)
+  return code === Code.Unavailable || code === Code.DeadlineExceeded || cause instanceof TypeError
+}
+
+function useRetryOnReconnect(enabled: boolean, retry: () => void) {
+  const {status} = useServerStatus()
+  const sawDisconnect = useRef(false)
+  useEffect(() => {
+    if (status === 'offline' || status === 'unreachable') sawDisconnect.current = true
+    if (status === 'reachable' && enabled && sawDisconnect.current) {
+      sawDisconnect.current = false
+      retry()
+    }
+  }, [status, enabled, retry])
+}
+
+function AppNotices({hideUpdate = false}: {hideUpdate?: boolean}) {
+  return <><ServerStatusNotice />{!hideUpdate && <PwaNotice />}</>
+}
+
 function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice?:string}) {
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState<'password' | 'passkey'>()
+  const [credentialsEntered, setCredentialsEntered] = useState(false)
   const [methods, setMethods] = useState({registration:false, oidc:[] as string[], passkeysEnabled:false, passkeyOrigin:''})
+  const [methodsFailed, setMethodsFailed] = useState(false)
+  const [methodsAttempt, setMethodsAttempt] = useState(0)
   const report = useErrorReporter()
+  const {status: serverStatus, retry: probeServer} = useServerStatus()
+  const retryMethods = useCallback(() => setMethodsAttempt(value => value + 1), [])
+  useRetryOnReconnect(methodsFailed, retryMethods)
+  usePwaUpdateGuard({dirty: credentialsEntered, busy: !!busy})
   useEffect(() => {
     const controller = new AbortController()
-    void api.getAuthMethods({}, {signal: controller.signal}).then(setMethods).catch(reason => {
-      if (!controller.signal.aborted) report(reason)
+    const {signal} = controller
+    setMethodsFailed(false)
+    void api.getAuthMethods({}, {signal, timeoutMs: 15000}).then(result => {
+      if (!signal.aborted) setMethods(result)
+    }).catch(reason => {
+      if (signal.aborted) return
+      if (isConnectionFailure(reason)) {
+        setMethodsFailed(true)
+        probeServer()
+      } else report(reason)
     })
     return () => controller.abort()
-  }, [report])
+  }, [methodsAttempt, probeServer, report])
   const [error, setError] = useState('')
   async function signIn(method: 'password' | 'passkey', action: () => Promise<{account?: Account; token: string}>) {
     if (busy) return
@@ -204,13 +242,20 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
     void signIn('password', () => register ? api.register(payload) : api.login(payload))
   }
   return <main className="login">
-    <form onSubmit={submit} className="login-card">
+    <form onSubmit={submit} className="login-card" onInput={event => {
+      const fields = new FormData(event.currentTarget)
+      setCredentialsEntered(!!(fields.get('email') || fields.get('password')))
+    }}>
       <ClaraMark size="large" />
       <h1>{claraBrandName}</h1>
+      <AppNotices />
       <label>邮箱<input type="email" name="email" required autoComplete="username" /></label>
       <label>密码<input type="password" name="password" required autoComplete={register ? 'new-password' : 'current-password'} /></label>
       {(error||notice) && <div role="alert" className="error">{error||notice}</div>}
       <button className="primary" disabled={!!busy}>{register ? '注册' : '登录'}</button>
+      {methodsFailed && serverStatus === 'reachable' && <div className="subtle">
+        无法读取其他登录方式 <button type="button" className="plain" onClick={retryMethods}>重试</button>
+      </div>}
       {!register && methods.passkeysEnabled && supportsPasskeys(methods.passkeyOrigin) && <button type="button" className="chip login-passkey" disabled={!!busy}
         onClick={() => void signIn('passkey', async () => api.finishPasskeyLogin(await assertPasskey('login')))}>
         <KeyRound aria-hidden="true" />{busy === 'passkey' ? '正在验证通行密钥…' : '使用通行密钥登录'}
@@ -260,7 +305,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const currentChat = chatOpen ? active : ''
   const { conversations, activities, sidebar: projects, sidebarSettings, ready: workspaceReady,
     notices, foreground, markRead, dismiss, subscribeTimeline } = useConversationWorkspace(currentChat)
-  const [section,setSection]=useState<Section>(() => securityReturn ? 'account' : 'general')
+  const [section,setSection]=useState<Section>(() => securityReturn ? 'account' : 'personalization')
+  const appSettingsOpen = page === 'settings' && section === 'app'
   const [settingsTerm,setSettingsTerm]=useState('')
   const [adminTerm,setAdminTerm]=useState('')
   const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
@@ -302,6 +348,13 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [openingChat, setOpeningChat] = useState<Conversation>()
   const [timelineTitle, setTimelineTitle] = useState<{ id: string; pending: boolean }>()
   const [savingTemporary, setSavingTemporary] = useState(false)
+  usePwaUpdateGuard({
+    autoAllowed: appSettingsOpen || page === 'chat' && workspaceReady || page === 'spaces' && !!knowledgeTarget,
+    autoBlocked: drawer || !!railMenu || search || !!renameItem || !!knowledgeCreate || homeInputActive ||
+      homeActionsOpen || temporaryMode || !!securityReturn,
+    dirty: !!temporaryChat || !!taskDraft,
+    busy: sendingDraft !== undefined || savingModel || savingTemporary,
+  })
   const navButton = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLElement>(null)
   const sidebarButton = useRef<HTMLButtonElement>(null)
@@ -759,7 +812,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   function openAccountPage(target: 'settings' | 'admin') {
     if (!matchMedia(mobileNavigation).matches) setSidebar(true)
-    if (target === 'settings') openSetting('general')
+    if (target === 'settings') openSetting('personalization')
     else openManagement(rememberedAdminSection())
   }
 
@@ -943,6 +996,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
         <div id="chat-actions" hidden={page!=='chat'} />
       </header>
+      <AppNotices hideUpdate={appSettingsOpen} />
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
       {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report}
         account={account} updateAccount={setAccount} revokeCurrent={logout} securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
@@ -1221,6 +1275,11 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   }
   const hasContent = !!value.trim() || attachments.length > 0 || skills.length > 0
   const hasDraft = hasContent || knowledge.length > 0
+  usePwaUpdateGuard({
+    dirty: hasDraft || !!value || !!reply || !!restoredReply || !!restoredQuestion || !!restoredKnowledgeContext,
+    busy: sending || acting || uploading || !!pendingWithdrawal,
+    autoBlocked: addMenu || draggingFiles,
+  })
   const blockedProjectInput = !!projectFolder && attachments.some(file =>
     !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/mnt/conversation/'))
   const queuePaused = !!queue?.paused && !!queue.messages.length
@@ -2024,7 +2083,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const pendingQuestionSequences = useMemo(() => new Set(pendingQuestions.map(event => event.sequence)), [pendingQuestions])
   const showQuestions = !conversation.clara && !conversation.archived && !conversation.locked
   const questionOpen = showQuestions && !!synchronousQuestion
-  const outputs = messages.filter(message => message.role === 'assistant' && message.attachment).slice(-4)
   const planMode = !conversation.clara && (timelineMode ?? conversation.planMode)
   const finishedTurn = useMemo(() => turns.reduce<Turn | undefined>((latest, turn) =>
     turn.finishedAt > (latest?.finishedAt ?? 0n) ? turn : latest, undefined), [turns])
@@ -2047,6 +2105,12 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const {scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest} = useChatScroll(
     conversation.clara, forceQueue, [messages, events, turns, contextOperations, optimisticContextOperation, proposal?.id, receipts, claraTyping],
     visible && hasOlder && !paging && !historyLoadFailed && oldestSequence !== undefined ? {before: oldestSequence, load: readOlder} : undefined)
+  usePwaUpdateGuard({
+    dirty: !!reply,
+    busy: stopping || changingGoal || changingPlan || branching || approving || retrying || locking ||
+      !!contextRequest || pendingReactions.size > 0,
+    autoBlocked: visible && (!!running || !!speakingMessageId || awayFromLatest || menu || rename || !!reactionMenu || questionOpen),
+  })
   const observedRevision = useRef(timelineRevision)
   useLayoutEffect(() => {
     if (observedRevision.current === timelineRevision) return
@@ -2531,7 +2595,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const goalCommand: ComposerCommand[] = supportsBranchAndGoal ? [
     {id: 'goal', name: '持续目标', icon: Target, aliases: ['设置或管理持续目标', '/goal'], disabled: !canEditChat, run: openGoal},
   ] : []
-  const optionsCommands = [...branchCommand, ...contextCommands, ...(plan ? [planModeCommand(plan)] : []), ...goalCommand]
+  const optionsCommands = [
+    ...branchCommand, ...(conversation.clara ? [] : contextCommands), ...(plan ? [planModeCommand(plan)] : []), ...goalCommand,
+  ]
   const commands: ComposerCommand[] = [...branchCommand, inspectContext, ...contextCommands, ...goalCommand,
     {id: 'new-chat', name: '新建聊天', icon: MessageSquarePlus, aliases: ['打开新聊天的输入框', '/new'], run: goHome},
   ]
@@ -2662,13 +2728,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           </div>)}
         </section>
         <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
-        <section><h3>输出内容</h3>
-          {!outputs.length && <p className="subtle">暂无输出文件</p>}
-          {outputs.map(message => message.attachment && <div className="clara-output-file" key={message.id}>
-            <FileAttachment file={message.attachment} report={report} />
-            <DownloadFileButton file={message.attachment} report={report} />
-          </div>)}
-        </section>
       </div>
     </aside>}
     {contactPlatform && <Dialog title="绑定聊天渠道" className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
@@ -2793,13 +2852,17 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
   }, [section, securityReturn])
   return <section className={'page-content settings-content' + (section === 'account' ? ' account-settings-content' : '')}>
     <PageHeading title={settingsSections.find(item => item[0] === section)?.[1] ?? '设置'} headingRef={heading} />
-    {section==='personalization' && <><GlobalInstructions /><ImportantMemory /></>}
+    {section==='personalization' && <>
+      <GlobalInstructions />
+      <ImportantMemory />
+      <ComposerSettings report={report} />
+      <VoiceSettings report={report} />
+    </>}
     {section==='appearance' && <Appearance />}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='usage' && <AccountUsage />}
-    {section==='general' && <ComposerSettings report={report} />}
     {section==='devices' && <Connections report={report} />}
-    {section==='voice' && <VoiceSettings report={report} />}
+    {section==='app' && <PwaSettings />}
     {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
   </section>
@@ -2852,9 +2915,11 @@ function App() {
   const activePath = useRef(path)
   activePath.current = path
   const report = useErrorReporter()
+  const {status: serverStatus, retry: probeServer} = useServerStatus()
   const [attempt, setAttempt] = useState(0)
-  const [restoreFailed, setRestoreFailed] = useState(false)
+  const [restoreFailure, setRestoreFailure] = useState<'connection' | 'request'>()
   const pendingGrant = useRef(loginGrant)
+  usePwaUpdateGuard({busy: loading, dirty: !!restoreFailure && !!pendingGrant.current, autoBlocked: !account})
   const [linkError,setLinkError]=useState(initialAuthError)
   const savedHash = location.pathname === appPages.home ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
@@ -2862,6 +2927,14 @@ function App() {
   const spaceRoute = knowledgeRoute(path)
   const adminRequested = canonicalPagePath(path) === appPages.admin || section !== undefined
   const inAdmin = !!account?.admin && adminRequested
+  const disconnected = serverStatus === 'offline' || serverStatus === 'unreachable'
+
+  const retryRestore = useCallback(() => {
+    setLoading(true)
+    setAttempt(value => value + 1)
+  }, [])
+
+  useRetryOnReconnect(!loading && restoreFailure === 'connection' && !pendingGrant.current, retryRestore)
 
   function navigateAdmin(next: AdminSection, replace = false) {
     const destination = adminPath(next)
@@ -2961,16 +3034,18 @@ function App() {
         if (!result.account) throw new DisplayError('无法读取账号，请重试')
         if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
         setAccount(result.account)
-        setRestoreFailed(false)
+        setRestoreFailure(undefined)
       } catch (reason) {
         if (!current()) return
         if (ConnectError.from(reason).code === Code.Unauthenticated) {
           if (!grant) storage.removeItem(tokenKey)
           setLinkError(grant ? '登录链接已使用、已过期或无效' : '登录信息无效或已过期')
-          setRestoreFailed(false)
+          setRestoreFailure(undefined)
         } else {
-          setRestoreFailed(true)
-          if (!isCanceled(reason)) report(reason)
+          const connectionFailure = isConnectionFailure(reason)
+          setRestoreFailure(connectionFailure ? 'connection' : 'request')
+          if (connectionFailure) probeServer()
+          else if (!isCanceled(reason)) report(reason)
         }
       } finally {
         if (!controller.signal.aborted && !superseded) setLoading(false)
@@ -2978,18 +3053,20 @@ function App() {
     }
     void restore()
     return () => controller.abort()
-  }, [attempt, report])
-  if (restoreFailed) return <main className="login">
+  }, [attempt, probeServer, report])
+  if (restoreFailure) return <main className="login">
     <section className="login-card" aria-busy={loading}>
       <ClaraMark size="large" />
       <h1>{pendingGrant.current ? '暂时无法完成链接登录' : '暂时无法恢复会话'}</h1>
-      <button type="button" className="primary" disabled={loading} onClick={() => {
-        setLoading(true)
-        setAttempt(value => value + 1)
-      }}>{loading ? '正在重试…' : '重试'}</button>
+      <AppNotices />
+      {!disconnected && <button type="button" className="primary" disabled={loading} onClick={retryRestore}>
+        {loading ? '正在重试…' : '重试'}
+      </button>}
     </section>
   </main>
-  if (loading) return <main className="login"><ClaraMark size="large" /></main>
+  if (loading) return <main className="login" aria-busy="true">{disconnected ? <div className="login-card">
+    <ClaraMark size="large" /><AppNotices />
+  </div> : <ClaraMark size="large" />}</main>
   if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value);consumeSecurityReturn()}} notice={linkError} />
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
@@ -2998,4 +3075,9 @@ function App() {
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />
 }
 
-createRoot(document.getElementById('root')!).render(<ErrorProvider><App /></ErrorProvider>)
+function Application() {
+  const {status} = useServerStatus()
+  return <PwaProvider serverAvailable={status === 'reachable'}><App /></PwaProvider>
+}
+
+createRoot(document.getElementById('root')!).render(<ErrorProvider><ServerStatusProvider><Application /></ServerStatusProvider></ErrorProvider>)
