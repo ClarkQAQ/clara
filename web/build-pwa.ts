@@ -7,7 +7,7 @@ const files = [...new Bun.Glob('assets/**/*').scanSync({cwd: 'dist', onlyFiles: 
 const hash = createHash('sha256')
 hash.update(createHash('sha256').update(index).digest())
 for (const path of [...files.map(path => `dist/${path}`), 'dist/manifest.webmanifest', 'dist/wiki-codec.js',
-  'dist/.vite/manifest.json', 'build-pwa.ts', 'src/pwa-worker.ts', 'src/app-routes.ts', 'app-routes.json']) {
+  'dist/.vite/manifest.json', 'build-pwa.ts', 'src/pwa-worker.ts', 'src/pwa-cache.ts', 'src/app-routes.ts', 'app-routes.json']) {
   const digest = createHash('sha256').update(await Bun.file(path).bytes()).digest()
   hash.update(path).update('\0').update(digest)
 }

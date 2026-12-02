@@ -1,28 +1,29 @@
 /// <reference lib="webworker" />
 
 import {isAppPage} from './app-routes'
+import {hasPwaShell, isPwaCache, pwaCacheName, withPwaCacheLock} from './pwa-cache'
 
 declare const CLARA_BUILD: string
 declare const CLARA_PRECACHE_ASSETS: string[]
 
 const worker = self as unknown as ServiceWorkerGlobalScope
-const cachePrefix = 'clara-web-'
-const cacheName = cachePrefix + CLARA_BUILD
+const cacheName = pwaCacheName(CLARA_BUILD)
 const precacheAssets = new Set(CLARA_PRECACHE_ASSETS)
 
 worker.addEventListener('install', event => {
-  event.waitUntil(install())
+  event.waitUntil(withPwaCacheLock(precache))
 })
 
-async function install() {
-  const shell = await fetch('/', {cache: 'reload'})
+async function precache(signal?: AbortSignal) {
+  const shell = await fetch('/', {cache: 'reload', signal})
   if (!shell.ok || !(await shell.clone().text()).includes(`<meta name="clara-build" content="${CLARA_BUILD}"`)) {
     throw new Error('App shell does not match the service worker build')
   }
   const existing = await caches.has(cacheName)
   try {
     const cache = await caches.open(cacheName)
-    await cache.addAll(CLARA_PRECACHE_ASSETS)
+    await cache.addAll(CLARA_PRECACHE_ASSETS.map(path => new Request(path, {signal})))
+    signal?.throwIfAborted()
     await cache.put('/', shell)
   } catch (error) {
     if (!existing) await caches.delete(cacheName).catch(() => {})
@@ -35,16 +36,18 @@ worker.addEventListener('activate', event => {
 })
 
 async function activate() {
-  const previous = (await caches.keys()).filter(name => name.startsWith(cachePrefix) && name !== cacheName)
-  if (previous.length > 1) {
-    const clients = await worker.clients.matchAll({type: 'window', includeUncontrolled: true})
-    const builds = await Promise.all(clients.filter(client => isAppPage(new URL(client.url).pathname)).map(clientBuild))
-    if (builds.every(build => build !== undefined)) {
-      const pinned = new Set(builds.map(build => cachePrefix + build))
-      await Promise.all(previous.slice(0, -1).filter(name => !pinned.has(name)).map(name => caches.delete(name)))
-    }
-  }
+  await withPwaCacheLock(pruneCaches)
   await worker.clients.claim()
+}
+
+async function pruneCaches() {
+  const previous = (await caches.keys()).filter(name => isPwaCache(name) && name !== cacheName)
+  if (previous.length <= 1) return
+  const clients = await worker.clients.matchAll({type: 'window', includeUncontrolled: true})
+  const builds = await Promise.all(clients.filter(client => isAppPage(new URL(client.url).pathname)).map(clientBuild))
+  if (!builds.every(build => build !== undefined)) return
+  const pinned = new Set(builds.map(pwaCacheName))
+  await Promise.all(previous.slice(0, -1).filter(name => !pinned.has(name)).map(name => caches.delete(name)))
 }
 
 function clientBuild(client: Client) {
@@ -68,7 +71,29 @@ function clientBuild(client: Client) {
 worker.addEventListener('message', event => {
   if (event.data?.type === 'GET_VERSION') event.ports[0]?.postMessage(CLARA_BUILD)
   if (event.data?.type === 'SKIP_WAITING') event.waitUntil(worker.skipWaiting())
+  if (event.data?.type === 'PREPARE_OFFLINE_CACHE') {
+    const port = event.ports[0]
+    if (port) event.waitUntil(prepareOfflineCache(event.data.build).then(ready => port.postMessage(ready)))
+  }
 })
+
+async function prepareOfflineCache(build: unknown) {
+  if (build !== CLARA_BUILD) return false
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 20_000)
+  try {
+    await withPwaCacheLock(async () => {
+      if (!await hasPwaShell(CLARA_BUILD)) await precache(controller.signal)
+    }, controller.signal)
+    if (controller.signal.aborted) return false
+    await worker.clients.claim()
+    return !controller.signal.aborted
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timeout)
+  }
+}
 
 worker.addEventListener('fetch', event => {
   const request = event.request
@@ -99,14 +124,26 @@ async function serveAsset(request: Request, versioned: boolean): Promise<{respon
   const response = await fetch(request)
   if (!versioned || response.status !== 200 || response.redirected) return {response}
   const copy = response.clone()
-  return {response, write: caches.open(cacheName).then(cache => cache.put(request, copy))}
+  return {response, write: persistAsset(request, copy)}
+}
+
+async function persistAsset(request: Request, response: Response) {
+  try {
+    await withPwaCacheLock(async () => {
+      if (!await hasPwaShell(CLARA_BUILD)) return
+      const cache = await caches.open(cacheName)
+      if (await cache.match('/')) await cache.put(request, response)
+    })
+  } finally {
+    if (!response.bodyUsed) void response.body?.cancel().catch(() => {})
+  }
 }
 
 async function findAsset(request: Request, versioned: boolean) {
   const current = await caches.match(request, {cacheName})
   if (current || !versioned) return current
 
-  const previous = (await caches.keys()).filter(name => name.startsWith(cachePrefix) && name !== cacheName)
+  const previous = (await caches.keys()).filter(name => isPwaCache(name) && name !== cacheName)
   for (const name of previous.reverse()) {
     const cached = await caches.match(request, {cacheName: name})
     if (cached) return cached

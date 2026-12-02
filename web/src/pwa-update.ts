@@ -20,18 +20,20 @@ export function updateDisposition(guards: Iterable<PwaUpdateGuard>, automatic: b
 
 export type PwaWorkerState = {waiting: ServiceWorker | null; downloading: boolean; downloadFailed: boolean}
 
-export function watchUpdateWorker(registration: ServiceWorkerRegistration, publish: (state: PwaWorkerState) => void) {
+export function watchUpdateWorker(registration: ServiceWorkerRegistration, publish: (state: PwaWorkerState) => void,
+  ownsWorker: (worker: ServiceWorker) => boolean = () => true) {
   let installing: ServiceWorker | null = null
   let downloadFailed = false
   function refresh() {
     if (registration.active && installing?.state === 'redundant') downloadFailed = true
-    if (installing !== registration.installing) {
+    const next = registration.installing && ownsWorker(registration.installing) ? registration.installing : null
+    if (installing !== next) {
       installing?.removeEventListener('statechange', refresh)
-      installing = registration.installing
+      installing = next
       installing?.addEventListener('statechange', refresh)
       if (installing?.state === 'installing') downloadFailed = false
     }
-    const waiting = registration.active && registration.waiting?.state === 'installed' ? registration.waiting : null
+    const waiting = registration.active && registration.waiting?.state === 'installed' && ownsWorker(registration.waiting) ? registration.waiting : null
     if (waiting) downloadFailed = false
     publish({waiting, downloading: !!registration.active && installing?.state === 'installing', downloadFailed})
   }
@@ -47,22 +49,30 @@ export function watchUpdateWorker(registration: ServiceWorkerRegistration, publi
   }
 }
 
-export function activeBuildVersion(worker: ServiceWorker) {
-  return new Promise<string | undefined>(resolve => {
+function queryWorker<T>(worker: ServiceWorker, message: object, timeout: number, parse: (value: unknown) => T | undefined) {
+  return new Promise<T | undefined>(resolve => {
     const {port1, port2} = new MessageChannel()
-    function finish(version?: string) {
+    function finish(value?: T) {
       clearTimeout(timer)
       port1.close()
-      resolve(version)
+      resolve(value)
     }
-    const timer = setTimeout(finish, 2500)
-    port1.onmessage = event => finish(typeof event.data === 'string' ? event.data : undefined)
+    const timer = setTimeout(finish, timeout)
+    port1.onmessage = event => finish(parse(event.data))
     port1.onmessageerror = () => finish()
     try {
-      worker.postMessage({type: 'GET_VERSION'}, [port2])
+      worker.postMessage(message, [port2])
     } catch {
       port2.close()
       finish()
     }
   })
+}
+
+export function activeBuildVersion(worker: ServiceWorker) {
+  return queryWorker(worker, {type: 'GET_VERSION'}, 2500, value => typeof value === 'string' ? value : undefined)
+}
+
+export async function prepareOfflineCache(worker: ServiceWorker, build: string) {
+  return await queryWorker(worker, {type: 'PREPARE_OFFLINE_CACHE', build}, 25_000, value => value === true) === true
 }

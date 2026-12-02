@@ -35,6 +35,20 @@
   gap: 8px;
 }
 
+.server-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.server-status-actions > [role="status"]:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
 .server-status svg {
   width: 16px;
   height: 16px;

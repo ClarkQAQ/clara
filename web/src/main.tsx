@@ -23,7 +23,7 @@ import { AccountUsage, UsagePopover } from './account-usage'
 import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavList, NavSearch } from './panels'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
-import { PwaNotice, PwaProvider, PwaSettings, usePwaUpdateGuard } from './pwa'
+import { PwaNotice, PwaProvider, PwaSettings, usePwaUnregister, usePwaUpdateGuard } from './pwa'
 import { ServerStatusNotice, ServerStatusProvider, useServerStatus } from './server-status'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { appPages, canonicalPagePath } from './app-routes'
@@ -187,7 +187,30 @@ function useRetryOnReconnect(enabled: boolean, retry: () => void) {
 }
 
 function AppNotices({hideUpdate = false}: {hideUpdate?: boolean}) {
-  return <><ServerStatusNotice />{!hideUpdate && <PwaNotice />}</>
+  const {canUnregister, unregisterStatus, unregister} = usePwaUnregister()
+  const [confirm, setConfirm] = useState(false)
+  const status = unregisterStatus === 'done' ? '已注销，联网后重新打开 Clara' :
+    unregisterStatus === 'failed' ? '注销失败' :
+    unregisterStatus === 'cache-failed' ? '部分离线缓存清理失败' : undefined
+  const retry = unregisterStatus === 'failed' || unregisterStatus === 'cache-failed'
+  const action = (canUnregister || status) && <>
+    <span role="status">{status}</span>
+    {canUnregister && unregisterStatus !== 'done' && <button type="button" className="chip" disabled={unregisterStatus === 'running'}
+      onClick={() => {
+        if (retry) void unregister()
+        else setConfirm(true)
+      }}>
+      {unregisterStatus === 'running' ? '正在注销…' : unregisterStatus === 'cache-failed' ? '重试清理' :
+        retry ? '重试注销' : '注销 Service Worker'}
+    </button>}
+  </>
+  return <>
+    <ServerStatusNotice action={action} />
+    {!hideUpdate && <PwaNotice />}
+    {confirm && canUnregister && <ConfirmAction action={{title: '注销 Service Worker',
+      description: '注销会删除 Clara 的离线缓存。重新打开 Clara 需要联网。', label: '注销', danger: true, run: unregister}}
+      close={() => setConfirm(false)} />}
+  </>
 }
 
 function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice?:string}) {
