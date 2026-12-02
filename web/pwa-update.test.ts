@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { activeBuildVersion, updateDisposition, watchUpdateWorker, type PwaWorkerState } from './src/pwa-update'
+import { activeBuildVersion, prepareOfflineCache, updateDisposition, watchUpdateWorker, type PwaWorkerState } from './src/pwa-update'
 
 function worker(state: ServiceWorkerState) {
   return Object.assign(new EventTarget(), {state})
@@ -81,5 +81,15 @@ describe('PWA update lifecycle', () => {
       port.close()
     }} as unknown as ServiceWorker
     expect(await activeBuildVersion(active)).toBe('new-build')
+  })
+
+  test('prepares only the requested offline build and requires a boolean confirmation', async () => {
+    const workerReply = (reply: unknown) => ({postMessage(message: unknown, [port]: [MessagePort]) {
+      expect(message).toEqual({type: 'PREPARE_OFFLINE_CACHE', build: 'fresh-build'})
+      port.postMessage(reply)
+      port.close()
+    }}) as unknown as ServiceWorker
+    expect(await prepareOfflineCache(workerReply(true), 'fresh-build')).toBe(true)
+    expect(await prepareOfflineCache(workerReply('true'), 'fresh-build')).toBe(false)
   })
 })

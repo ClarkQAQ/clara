@@ -110,7 +110,7 @@ export function useServerStatus() {
   return state
 }
 
-export function ServerStatusNotice() {
+export function ServerStatusNotice({action}: {action?: ReactNode}) {
   const {status, checking, retry} = useServerStatus()
   const offline = status === 'offline'
   const unreachable = status === 'unreachable'
@@ -120,8 +120,11 @@ export function ServerStatusNotice() {
       {offline ? <><WifiOff aria-hidden="true" />网络已断开</> :
         unreachable ? <><CloudOff aria-hidden="true" />服务器暂不可达</> : null}
     </span>
-    {unreachable && <button type="button" className="chip" onClick={retry} disabled={checking}>
-      {checking ? '正在连接…' : '重试连接'}
-    </button>}
+    {(unreachable || offline && action) && <div className="server-status-actions">
+      {unreachable && <button type="button" className="chip" onClick={retry} disabled={checking}>
+        {checking ? '正在连接…' : '重试连接'}
+      </button>}
+      {action}
+    </div>}
   </div>
 }
