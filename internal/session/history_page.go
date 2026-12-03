@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 
-	"clara/internal/session/internal/sessiondb"
+	"clara/internal/session/internal/ent"
+	entsession "clara/internal/session/internal/ent/session"
+	"clara/internal/session/internal/ent/sessionturn"
+	entturn "clara/internal/session/internal/ent/turn"
 	"clara/pkg/util/errs"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 // HistoryPage reads the visible transcript without taking a session writer lock
@@ -27,20 +30,20 @@ func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn
 		return meta, nil, 0, err
 	}
 	defer tx.Rollback()
-	q := sessiondb.New(tx)
-	var metadata []byte
-	if err := tx.QueryRowContext(ctx, "SELECT metadata FROM sessions WHERE id = ?", id).Scan(&metadata); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return meta, nil, 0, errs.ErrNotFound
-		}
-		return meta, nil, 0, err
+	row, err := tx.Session.Query().Where(entsession.IDEQ(id)).Select(entsession.FieldMetadata).Only(ctx)
+	if ent.IsNotFound(err) {
+		return meta, nil, 0, errs.ErrNotFound
 	}
-	meta, err = decodeMeta(metadata)
 	if err != nil {
 		return meta, nil, 0, err
 	}
-	var count int
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM session_turns WHERE session_id = ?", id).Scan(&count); err != nil {
+	meta, err = decodeMeta(row.Metadata)
+	if err != nil {
+		return meta, nil, 0, err
+	}
+	links := tx.SessionTurn.Query().Where(sessionturn.SessionIDEQ(id))
+	count, err := links.Count(ctx)
+	if err != nil {
 		return meta, nil, 0, err
 	}
 	if before == -1 || before > count {
@@ -48,30 +51,22 @@ func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn
 	}
 	const pageTurns = 20
 	const pageBytes = 2 << 20
-	rows, err := tx.QueryContext(ctx, `SELECT turn_id FROM session_turns
-		WHERE session_id = ? ORDER BY position DESC LIMIT ? OFFSET ?`, id, pageTurns, count-before)
+	ids, err := links.Order(sessionturn.ByPosition(entsql.OrderDesc())).Limit(pageTurns).Offset(count - before).
+		Select(sessionturn.FieldTurnID).Strings(ctx)
 	if err != nil {
-		return meta, nil, 0, err
-	}
-	var ids []string
-	for rows.Next() {
-		var runID string
-		if err := rows.Scan(&runID); err != nil {
-			rows.Close()
-			return meta, nil, 0, err
-		}
-		ids = append(ids, runID)
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return meta, nil, 0, err
 	}
 	var turns []Turn
 	total := 0
 	for _, runID := range ids {
-		body, err := q.GetTranscript(ctx, runID)
+		row, err := tx.Turn.Query().Where(entturn.IDEQ(runID)).Select(entturn.FieldTranscript).Only(ctx)
+		if ent.IsNotFound(err) {
+			return meta, nil, 0, sql.ErrNoRows
+		}
 		if err != nil {
 			return meta, nil, 0, err
 		}
+		body := row.Transcript
 		if len(turns) > 0 && total+len(body) > pageBytes {
 			break
 		}

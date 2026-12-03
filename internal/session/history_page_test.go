@@ -1,0 +1,51 @@
+package session
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestHistoryPageUsesTranscriptPositionAndLimits(t *testing.T) {
+	ctx, home := t.Context(), t.TempDir()
+	db, err := openDatabase(ctx, home, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	const sessionID = "session_history_page"
+	if err := db.Session.Create().SetID(sessionID).SetProject("/project").SetCwd("/project").SetUpdatedKey("").
+		SetMetadata([]byte(`{"ID":"session_history_page"}`)).SetCheckpoint([]byte("invalid checkpoint")).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 22 {
+		runID := fmt.Sprintf("run_%02d", 21-i)
+		turn := Turn{ID: runID}
+		if i == 21 {
+			turn.Cells = []Cell{{Kind: "assistant", Text: strings.Repeat("x", 2<<20)}}
+		}
+		transcript, err := json.Marshal(turn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Turn.Create().SetID(runID).SetBeforeMessages([]byte("[]")).SetTranscript(transcript).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.SessionTurn.Create().SetSessionID(sessionID).SetTurnID(runID).SetPosition(i).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	meta, turns, before, err := HistoryPage(ctx, home, sessionID, -1)
+	if err != nil || meta.ID != sessionID || len(turns) != 1 || turns[0].ID != "run_00" || before != 21 {
+		t.Fatalf("first page: %s, %d turns, before %d, %v", meta.ID, len(turns), before, err)
+	}
+	_, turns, before, err = HistoryPage(ctx, home, sessionID, before)
+	if err != nil || len(turns) != 20 || turns[0].ID != "run_01" || turns[19].ID != "run_20" || before != 1 {
+		t.Fatalf("second page: %d turns, before %d, %v", len(turns), before, err)
+	}
+	_, turns, before, err = HistoryPage(ctx, home, sessionID, before)
+	if err != nil || len(turns) != 1 || turns[0].ID != "run_21" || before != 0 {
+		t.Fatalf("last page: %d turns, before %d, %v", len(turns), before, err)
+	}
+}

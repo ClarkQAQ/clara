@@ -8,8 +8,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	entsession "clara/internal/session/internal/ent/session"
+	"clara/internal/session/internal/ent/sessionturn"
+	entturn "clara/internal/session/internal/ent/turn"
 	"clara/pkg/appwire"
 	"clara/pkg/util/errs"
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 const searchPageSize = 20
@@ -48,24 +53,28 @@ func Search(ctx context.Context, home, project, sessionID string, query appwire.
 	}
 	defer db.Close()
 
-	rows, err := db.QueryContext(ctx, `
-		SELECT s.id, t.id, t.transcript
-		FROM sessions s
-		JOIN session_turns st ON st.session_id = s.id
-		JOIN turns t ON t.id = st.turn_id
-		WHERE s.project = ?1 AND (?2 = '' OR s.id = ?2)
-		AND (?3 = '' OR t.id < ?3 OR (t.id = ?3 AND s.id > ?4))
-		AND (
-			(NOT coalesce(json_extract(t.transcript, '$.Internal'), false)
-			AND instr(json_extract(t.transcript, '$.Prompt'), ?5) > 0)
-			OR EXISTS (
-				SELECT 1 FROM json_each(t.transcript, '$.Cells') AS cell
-				WHERE json_extract(cell.value, '$.Kind') IN ('user', 'assistant')
-				AND instr(json_extract(cell.value, '$.Text'), ?5) > 0
-			)
-		)
-		ORDER BY t.id DESC, s.id ASC
-		LIMIT ?6`, project, sessionID, cursor.TurnID, cursor.SessionID, query.Query, searchPageSize+1)
+	builder := entsql.Dialect(dialect.SQLite)
+	sessions := builder.Table(entsession.Table).As("s")
+	links := builder.Table(sessionturn.Table).As("st")
+	turns := builder.Table(entturn.Table).As("t")
+	sessionColumn, turnColumn, transcript := sessions.C(entsession.FieldID), turns.C(entturn.FieldID), turns.C(entturn.FieldTranscript)
+	selector := builder.Select(sessionColumn, turnColumn, transcript).From(sessions).
+		Join(links).On(sessionColumn, links.C(sessionturn.FieldSessionID)).
+		Join(turns).On(links.C(sessionturn.FieldTurnID), turnColumn).
+		Where(entsql.EQ(sessions.C(entsession.FieldProject), project)).
+		Where(transcriptMatches(transcript, query.Query)).
+		OrderBy(entsql.Desc(turnColumn), sessionColumn).Limit(searchPageSize + 1)
+	if sessionID != "" {
+		selector.Where(entsql.EQ(sessionColumn, sessionID))
+	}
+	if cursor.TurnID != "" {
+		selector.Where(entsql.Or(
+			entsql.LT(turnColumn, cursor.TurnID),
+			entsql.And(entsql.EQ(turnColumn, cursor.TurnID), entsql.GT(sessionColumn, cursor.SessionID)),
+		))
+	}
+	statement, args := selector.Query()
+	rows, err := db.QueryContext(ctx, statement, args...)
 	if err != nil {
 		return out, err
 	}
@@ -89,6 +98,19 @@ func Search(ctx context.Context, home, project, sessionID string, query appwire.
 		out.Matches = append(out.Matches, match)
 	}
 	return out, rows.Err()
+}
+
+func transcriptMatches(transcript, query string) *entsql.Predicate {
+	prompt := entsql.P(func(b *entsql.Builder) {
+		b.WriteString("NOT coalesce(json_extract(").Ident(transcript).WriteString(", '$.Internal'), false)").
+			WriteString(" AND instr(json_extract(").Ident(transcript).WriteString(", '$.Prompt'), ").Arg(query).WriteString(") > 0")
+	})
+	cells := entsql.P(func(b *entsql.Builder) {
+		b.WriteString("EXISTS (SELECT 1 FROM json_each(").Ident(transcript).WriteString(", '$.Cells') AS cell ").
+			WriteString("WHERE json_extract(cell.value, '$.Kind') IN ('user', 'assistant') ").
+			WriteString("AND instr(json_extract(cell.value, '$.Text'), ").Arg(query).WriteString(") > 0)")
+	})
+	return entsql.Or(prompt, cells)
 }
 
 func matchingText(turn Turn, query string) (string, string) {

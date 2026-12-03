@@ -14,9 +14,9 @@ Project graphics include the [mascot icon](images/clara-code-icon.png) and [word
 
 Terminal regression tests cover inline image markers, atomic editing, asynchronous insertion anchors, deletion, resize, cursor placement, and native scrollback. Clipboard tests use mocked platform adapters and a private named macOS pasteboard. Verify OS IME and clipboard behavior manually in VS Code and Linux desktop sessions.
 
-## Session SQL
+## Session storage
 
-Session SQL lives in `internal/session`. After adding a numbered Goose migration or changing a query, run `go generate ./internal/session` and include the generated sqlc code with the SQL changes. The module pins sqlc and golangci-lint for use through `go tool`.
+Clara Code uses Ent with SQLite for session storage. Edit the schemas in `internal/session/internal/ent/schema/`, run `go generate ./internal/session/internal/ent`, and include the generated code with schema changes. The module pins Ent and golangci-lint for use through `go tool`.
 
 ## GitHub releases
 

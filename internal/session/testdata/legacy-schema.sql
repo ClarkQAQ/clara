@@ -1,4 +1,12 @@
--- +goose Up
+CREATE TABLE goose_db_version (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    version_id INTEGER NOT NULL,
+    is_applied INTEGER NOT NULL,
+    tstamp TIMESTAMP DEFAULT (datetime('now'))
+);
+
+INSERT INTO goose_db_version (version_id, is_applied) VALUES (0, 1), (1, 1);
+
 CREATE TABLE sessions (
     id TEXT NOT NULL PRIMARY KEY,
     project TEXT NOT NULL,
@@ -25,8 +33,3 @@ CREATE TABLE session_turns (
     PRIMARY KEY (session_id, position),
     UNIQUE (session_id, turn_id)
 );
-
--- +goose Down
-DROP TABLE session_turns;
-DROP TABLE turns;
-DROP TABLE sessions;
