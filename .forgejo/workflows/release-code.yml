@@ -31,7 +31,7 @@ jobs:
 
       - name: Verify source
         run: |
-          make check-code
+          sh scripts/check-code.sh
           set -o pipefail
           tar -C "$PWD" -cf - .forgejo |
             docker run --rm -i -w /workspace ruby:3.4-alpine \

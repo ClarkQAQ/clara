@@ -49,8 +49,7 @@ func TestClaraAvatarValidationAndPersistence(t *testing.T) {
 		t.Fatal("accepted invalid image")
 	}
 	for _, preset := range []string{
-		"preset:clara/face", "preset:clara/gentle", "preset:clara/happy", "preset:clara/shy",
-		"preset:clara/surprised", "preset:clara/wink", "preset:clara/sleepy",
+		claraFaceAvatar,
 		"preset:personal-agent/star", "preset:personal-agent/moon", "preset:personal-agent/cloud", "preset:personal-agent/flower",
 		"preset:personal-agent/rabbit", "preset:personal-agent/cat", "preset:personal-agent/headphones", "preset:personal-agent/glasses",
 	} {
@@ -64,7 +63,11 @@ func TestClaraAvatarValidationAndPersistence(t *testing.T) {
 			t.Fatalf("preset not persisted: %+v %v", reloaded, err)
 		}
 	}
-	for _, name := range []string{"preset:clara/unknown", "preset:clara/../happy", "preset:personal-agent/unknown", "https://example.com/avatar.png"} {
+	for _, name := range []string{
+		"preset:clara/gentle", "preset:clara/happy", "preset:clara/shy",
+		"preset:clara/surprised", "preset:clara/wink", "preset:clara/sleepy",
+		"preset:clara/unknown", "preset:clara/../happy", "preset:personal-agent/unknown", "https://example.com/avatar.png",
+	} {
 		if _, err := s.SetPresentation(ctx, "one", clara.ID, Presentation{AvatarPath: &name}); err == nil {
 			t.Fatalf("accepted invalid preset: %s", name)
 		}

@@ -37,7 +37,7 @@ func CodingLoop(ctx context.Context, output io.Writer) (err error) {
 		return err
 	}
 	for name, source := range map[fs.Path]string{
-		"/go.mod":       "module example.test/calculator\n\ngo 1.27.0\n",
+		"/go.mod":       "module example.test/calculator\n\ngo 1.27.4\n",
 		"/calc.go":      "package calculator\n\nfunc Add(a, b int) int { return a - b }\n",
 		"/calc_test.go": "package calculator\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) { if Add(2,3) != 5 { t.Fatal(\"incorrect sum\") } }\n",
 	} {

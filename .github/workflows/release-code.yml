@@ -32,7 +32,7 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Verify source
-        run: make check-code
+        run: sh scripts/check-code.sh
 
       - name: Resolve release version
         id: version

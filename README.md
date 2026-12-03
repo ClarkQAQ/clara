@@ -1,6 +1,6 @@
 # Clara
 
-<img src="web/public/assets/clara/app-icon-512.png" alt="Clara mascot" width="128">
+<img src="docs/images/clara-logo.png" alt="Clara logo with the pink-haired mascot" width="300">
 
 Clara brings together a self-hosted workspace for conversation and personal Agents and a terminal coding assistant. Clara Cloud and Clara Code use the same Go packages for model providers, Agent execution, and tools.
 

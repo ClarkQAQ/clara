@@ -1,7 +1,6 @@
 package knowledge
 
 import (
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"path"
@@ -10,7 +9,6 @@ import (
 
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 )
 
 func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.T) {
@@ -143,67 +141,5 @@ func TestWikiStorageDirectoryAndAttachmentOperations(t *testing.T) {
 	}
 	if _, _, err := service.StorageRead(ctx, "owner", "/manuals/pages/checklist/attachments/notes.txt"); err != nil {
 		t.Fatalf("attached file lost after moving page: %v", err)
-	}
-}
-
-func TestMigrateWikiStorageKeepsCurrentBodyAndReceipts(t *testing.T) {
-	ctx := t.Context()
-	service := wikiFixture(t, "", 0)
-	if err := service.Blobs.WriteKnowledge(ctx, "owner", func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
-		if err := tx.WikiSpace.Create().SetID("legacy-space").SetOwnerID("owner").SetName("\u65e7\u8d44\u6599").
-			SetDescription("").SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		if err := tx.WikiMember.Create().SetID("legacy-member").SetSpaceID("legacy-space").SetAccountID("editor").
-			SetRole(RoleEditor).SetCreatedAt(1).SetJoinedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		parsed, err := ParseEditorMarkdown("\u5f53\u524d\u6b63\u6587")
-		if err != nil {
-			return err
-		}
-		if err := tx.WikiPage.Create().SetID("legacy-page").SetSpaceID("legacy-space").SetTitle("\u65e7\u9875\u9762").SetDescription("").
-			SetTags([]string{"\u65e7\u6807\u7b7e"}).SetDocument(parsed).SetRevision(1).SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		if err := tx.WikiRevision.Create().SetID("legacy-revision").SetPageID("legacy-page").SetAuthorID("owner").
-			SetOperationID("old-edit").SetRequestHash("old-hash").SetClientID("old-client").
-			SetBaseRevision(0).SetRevision(1).SetSteps([]json.RawMessage{}).SetCreatedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		if err := tx.WikiComment.Create().SetID("legacy-comment").SetPageID("legacy-page").SetAuthorID("owner").SetAuthorName("owner").
-			SetBody("\u65e7\u8bc4\u8bba").SetCreatedAt(1).Exec(ctx); err != nil {
-			return err
-		}
-		if err := writer.Write(pageVersionPath("legacy-space", "legacy-page", 0), []byte("\u65e7\u6b63\u6587")); err != nil {
-			return err
-		}
-		return writer.Write(pageVersionPath("legacy-space", "legacy-page", 1), []byte("\u5f53\u524d\u6b63\u6587"))
-	}); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if err := service.MigrateStorage(ctx); err != nil {
-			t.Fatal(err)
-		}
-	}
-	current, err := service.GetPage(ctx, "owner", "legacy-space", "legacy-page")
-	if err != nil || current.Markdown != "\u5f53\u524d\u6b63\u6587" || current.Revision != 1 {
-		t.Fatalf("migrated page = %+v, %v", current, err)
-	}
-	if _, err := service.Blobs.Scope(blob.Knowledge).Stat(ctx, "owner", pageVersionPath("legacy-space", "legacy-page", 0)); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("historical bytes survived migration: %v", err)
-	}
-	if count, err := service.DB.WikiComment.Query().Count(ctx); err != nil || count != 0 {
-		t.Fatalf("comments after migration = %d, %v", count, err)
-	}
-	if receipt, found, err := service.FindPageSaveReceipt(ctx, "owner", "old-edit"); err != nil || !found || receipt.Revision != 1 {
-		t.Fatalf("legacy receipt = %+v, %v, %v", receipt, found, err)
-	}
-	if members, err := service.ListMembers(ctx, "owner", "legacy-space"); err != nil || len(members) != 2 || members[1].Role != RoleEditor {
-		t.Fatalf("legacy membership = %+v, %v", members, err)
-	}
-	if _, err := service.GetPage(ctx, "editor", "legacy-space", "legacy-page"); err != nil {
-		t.Fatalf("migrated member lost access: %v", err)
 	}
 }

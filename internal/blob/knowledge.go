@@ -66,25 +66,6 @@ func (w *KnowledgeWriter) Replace(name string, content []byte) error {
 	return w.store.releaseBlobs(w.ctx, w.tx, []string{old}, now)
 }
 
-func (w *KnowledgeWriter) WriteMigrated(name string, content []byte) error {
-	name, err := w.store.mutableTree(name)
-	if err != nil {
-		return err
-	}
-	if err := w.store.checkMissing(w.ctx, w.tx.Client(), w.account, name); err != nil {
-		return err
-	}
-	if err := w.store.makeDirs(w.ctx, w.tx, w.account, path.Dir(name), 0755); err != nil {
-		return err
-	}
-	now := time.Now()
-	key, err := w.store.putBlob(w.ctx, w.tx, content, now.UnixMilli(), w.uploads)
-	if err != nil {
-		return err
-	}
-	return w.publish(name, key, int64(len(content)), now, searchableBytes(content))
-}
-
 func (w *KnowledgeWriter) WriteStaged(name string, staged *StagedContent) error {
 	return w.writeSource(name, staged.source())
 }

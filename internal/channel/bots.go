@@ -55,7 +55,7 @@ func (s *Service) BotPlatforms() []BotPlatform {
 	return []BotPlatform{{Platform: string(channelbinding.PlatformTelegram), Username: s.telegram.adapter.Username()}}
 }
 
-// Prepare reconciles Telegram credentials and retires legacy bot routes before workers start.
+// Prepare reconciles Telegram credentials and routes before workers start.
 func (s *Service) Prepare(ctx context.Context) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	return s.database.Write(ctx, func(tx *ent.Tx) error {
@@ -71,21 +71,21 @@ func (s *Service) Prepare(ctx context.Context) error {
 		if botID != "" {
 			staleTelegram = channelpairing.And(staleTelegram, channelpairing.BotIDNEQ(botID))
 		}
-		_, err := tx.ChannelPairing.Update().Where(channelpairing.UsedAtEQ(0), channelpairing.ExpiresAtGT(now),
-			channelpairing.Or(staleTelegram, channelpairing.PlatformEQ(string(channelbinding.PlatformWecom)))).SetExpiresAt(now).Save(ctx)
+		_, err := tx.ChannelPairing.Update().Where(staleTelegram, channelpairing.BotIDNEQ(""),
+			channelpairing.UsedAtEQ(0), channelpairing.ExpiresAtGT(now)).SetExpiresAt(now).Save(ctx)
 		if err != nil {
 			return err
 		}
 		rows, err := tx.ChannelBinding.Query().Where(
-			channelbinding.PlatformIn(channelbinding.PlatformTelegram, channelbinding.PlatformWecom),
+			channelbinding.PlatformEQ(channelbinding.PlatformTelegram), channelbinding.BotIDNEQ(""),
 			channelbinding.Not(channelbinding.CredentialHashHasPrefix("retired:")),
-		).Select(channelbinding.FieldID, channelbinding.FieldPlatform, channelbinding.FieldBotID, channelbinding.FieldEnabled).All(ctx)
+		).Select(channelbinding.FieldID, channelbinding.FieldBotID, channelbinding.FieldEnabled).All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
 			switch {
-			case row.Platform == channelbinding.PlatformWecom || row.BotID == "" || botID != "" && row.BotID != botID:
+			case botID != "" && row.BotID != botID:
 				if err := s.retireBotBinding(ctx, tx, row.ID); err != nil {
 					return err
 				}

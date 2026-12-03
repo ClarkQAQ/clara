@@ -123,17 +123,8 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		if err := store.Client.Schema.Create(ctx); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
-		if _, err := pool.ExecContext(ctx, "DROP INDEX IF EXISTS file_account_id_path_hash"); err != nil {
-			return nil, fmt.Errorf("remove legacy file path index: %w", err)
-		}
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
-		}
-		if err := store.migrateConversationMetadata(ctx); err != nil {
-			return nil, fmt.Errorf("migrate conversation metadata: %w", err)
-		}
-		if err := store.migrateStorageNodes(ctx); err != nil {
-			return nil, fmt.Errorf("migrate storage nodes: %w", err)
 		}
 	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ(installationID)).Exist(ctx); err != nil || !initialized {
 		return nil, errors.New("database not initialized; start the workspace server with this database configuration first")

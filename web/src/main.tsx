@@ -165,8 +165,8 @@ function discardTemporary(id: string) {
   return api.discardTemporaryConversation({id}, {timeoutMs: 5000}).then(() => {}, () => {})
 }
 
-function ClaraMark({ size = '', color = 'blue' }: {size?: string;color?:string}) {
-  return <span className={'clara-mark ' + size} data-color={color} aria-hidden="true" />
+function ClaraMark() {
+  return <img className="clara-brand-mark" src="/assets/clara/brand-mark.png" alt="" />
 }
 
 function isConnectionFailure(reason: unknown) {
@@ -269,7 +269,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       const fields = new FormData(event.currentTarget)
       setCredentialsEntered(!!(fields.get('email') || fields.get('password')))
     }}>
-      <ClaraMark size="large" />
+      <ClaraMark />
       <h1>{claraBrandName}</h1>
       <AppNotices />
       <label>邮箱<input type="email" name="email" required autoComplete="username" /></label>
@@ -3079,7 +3079,7 @@ function App() {
   }, [attempt, probeServer, report])
   if (restoreFailure) return <main className="login">
     <section className="login-card" aria-busy={loading}>
-      <ClaraMark size="large" />
+      <ClaraMark />
       <h1>{pendingGrant.current ? '暂时无法完成链接登录' : '暂时无法恢复会话'}</h1>
       <AppNotices />
       {!disconnected && <button type="button" className="primary" disabled={loading} onClick={retryRestore}>
@@ -3088,8 +3088,8 @@ function App() {
     </section>
   </main>
   if (loading) return <main className="login" aria-busy="true">{disconnected ? <div className="login-card">
-    <ClaraMark size="large" /><AppNotices />
-  </div> : <ClaraMark size="large" />}</main>
+    <ClaraMark /><AppNotices />
+  </div> : <ClaraMark />}</main>
   if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value);consumeSecurityReturn()}} notice={linkError} />
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}

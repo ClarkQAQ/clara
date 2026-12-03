@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -292,7 +294,8 @@ func exerciseWikiRevisions(t *testing.T, databaseURL string) {
 	if err != nil || usage != storageSize(t, service, spaceDocumentPath(space.ID))+storageSize(t, service, pageDocumentPath(space.ID, page.ID)) {
 		t.Fatalf("current wiki files use %d bytes, %v", usage, err)
 	}
-	if _, err := service.Blobs.Scope(blob.Knowledge).Stat(ctx, "owner", pageVersionPath(space.ID, page.ID, result.Page.Revision)); !errors.Is(err, fs.ErrNotExist) {
+	historical := path.Join("/", space.ID, page.ID, strconv.FormatInt(result.Page.Revision, 10)+".md")
+	if _, err := service.Blobs.Scope(blob.Knowledge).Stat(ctx, "owner", historical); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("historical snapshot still available: %v", err)
 	}
 	if batches, err := service.Changes(ctx, "owner", space.ID, page.ID, 0); err != nil || len(batches) != 2 {

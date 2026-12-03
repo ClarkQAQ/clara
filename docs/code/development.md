@@ -4,13 +4,13 @@
 
 `cmd/clara-code` provides the CLI entry point. The CLI, coding host, terminal, settings, and session implementations live in `internal/cli`, `internal/coding`, `internal/terminal`, `internal/setting`, and `internal/session`. Reusable mechanisms live in `pkg/core`, `pkg/model`, `pkg/tool`, and `pkg/util`. Public packages are independent of Clara's application layer. See [Public Go Packages](core.md) for assembly details and [examples](../../examples) for runnable programs.
 
-The CLI and shared packages use the `clara` Go module. Build from the repository root with Go 1.27. Framework examples continue to use their `CLARA_CORE_*` settings. The [development guide](../../AGENTS.md) defines package placement and verification requirements. See [LICENSE](../../licenses/clara-code/LICENSE) and [NOTICE](../../licenses/clara-code/NOTICE) for the framework's license, attribution, and prompt provenance.
+The CLI and shared packages use the `clara` Go module. Build from the repository root with Go 1.27.4. Framework examples continue to use their `CLARA_CORE_*` settings. The [development guide](../../AGENTS.md) defines package placement and verification requirements. The base prompt's source is documented in [Prompt and Context Architecture](prompts.md#local-codex-comparison).
 
 Project graphics include the [mascot icon](images/clara-code-icon.png) and [wordmark](images/clara-code-wordmark.png).
 
 ## Build and verify
 
-`make check-code` checks the Code application and shared Go packages. To build the CLI and set the reported version, run `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
+`sh scripts/check-code.sh` checks the Code application and shared Go packages. To build the CLI and set the reported version, run `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
 
 Terminal regression tests cover inline image markers, atomic editing, asynchronous insertion anchors, deletion, resize, cursor placement, and native scrollback. Clipboard tests use mocked platform adapters and a private named macOS pasteboard. Verify OS IME and clipboard behavior manually in VS Code and Linux desktop sessions.
 

@@ -49,15 +49,14 @@ engine := core.NewAgent(model, core.WithTools(files.Read(), files.Grep(), files.
 result, err := engine.Generate(ctx, core.AgentCall{Prompt: "Find and fix the failing test."})
 ```
 
-The Go baseline is 1.27. Other Go modules can use a local `replace` directive.
+Import the packages you use, such as `clara/pkg/core`, then run these commands from your Go module with Go 1.27.4 or later.
 
 ```sh
-go mod edit -require=clara@v0.0.0
-go mod edit -replace=clara=/absolute/path/to/clara
+go mod edit -replace=clara=forgejo.gulugulu.moe/gulugulu/clara@latest
 go mod tidy
 ```
 
-The module uses the short path `clara`. Independent projects can reference it through a local `replace` or Go workspace.
+`go mod tidy` resolves `@latest` and records the selected version in `go.mod`. Run both commands again to update Clara. For local development, use your checkout path in the `replace` directive or add the checkout to a Go workspace.
 
 - Use `Generate` or `Stream` for calls without a session. `PrepareStep` can select the model, context, and tools at each step. Tools can implement `model.AgentTool` or use `model.NewAgentTool` or `tool.Func`.
 - The agent loop runs until it completes, stops, or is cancelled. Use `WithMaxSteps(n)` for an explicit model request budget. Zero allows unlimited steps.
@@ -165,7 +164,7 @@ The `stat` tool's `modified` value uses RFC3339Nano with `Z` or an explicit offs
 | `go run ./examples/acp` | ACP stdio, session recovery, and MCP injection |
 
 ```sh
-make check-code
+sh scripts/check-code.sh
 ```
 
 ## Host media and capability policy

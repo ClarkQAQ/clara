@@ -8,7 +8,7 @@ Clara Code is a terminal coding assistant. Use it to explore a codebase, plan ch
 
 ## Installation
 
-Download and extract a [GitHub release](https://github.com/ClarkQAQ/clara-code/releases) for Linux, macOS, or Windows. See the [installation guide](installation.md) for supported architectures, checksums, Forgejo packages, and source builds with Go 1.27.
+Download and extract a [GitHub release](https://github.com/ClarkQAQ/clara-code/releases) for Linux, macOS, or Windows. See the [installation guide](installation.md) for supported architectures, checksums, Forgejo packages, and source builds with Go 1.27.4.
 
 ## Quick start
 

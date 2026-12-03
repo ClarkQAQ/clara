@@ -4,12 +4,11 @@ Clara runs a conversation Agent and one personal Agent per account in a single G
 
 ## Local setup
 
-Install Go 1.27, Bun, and the Protocol Buffers compiler `protoc`. Run the commands from the repository root.
+Install Go 1.27.4, Bun, and the Protocol Buffers compiler `protoc`. Run the commands from the repository root.
 
 ```sh
 sh scripts/verify-go-modules.sh
-(cd web && bun install --frozen-lockfile)
-go generate ./...
+(cd web && bun install --frozen-lockfile && bun run build)
 cp .env.example .env
 go run ./cmd/clara-cloud keygen
 ```
@@ -20,7 +19,9 @@ Copy both keys printed by `keygen` into the local `.env` and set `BILLING_CURREN
 go run ./cmd/clara-cloud server
 ```
 
-The service listens on `http://127.0.0.1:8080` by default. A new database allows password registration. The first account successfully created, including through a configured OIDC provider, becomes an administrator. Disable password registration in **Administration → Runtime settings**. Use `go run ./cmd/clara-cloud admin admin@example.test` to promote a registered account. Repeating the command is safe, and it returns an error if the address has no account. Build a production binary with embedded web assets using `go build -o clara-cloud ./cmd/clara-cloud`. Keep the data directory on persistent storage and use one service process per directory.
+The service listens on `http://127.0.0.1:8080` by default. A new database allows password registration. The first account successfully created, including through a configured OIDC provider, becomes an administrator. Disable password registration in **Administration → Runtime settings**. Use `go run ./cmd/clara-cloud admin admin@example.test` to promote a registered account. Repeating the command is safe, and it returns an error if the address has no account.
+
+After building the WebUI, run `go build -o clara-cloud ./cmd/clara-cloud` to produce a binary with embedded web assets. Keep the data directory on persistent storage and use one service process per directory.
 
 To connect an upstream model, sign in as an administrator, create a channel in **Administration → Model channels**, then create a model in **Administration → Models** and add the channel as a candidate. For local tests with the deterministic model, start with `go run ./cmd/clara-cloud server --demo`.
 
@@ -32,4 +33,4 @@ When `DATABASE_URL` is empty, the service uses `DATA_ROOT/clara-ent.sqlite3` wit
 - [Conversation and workspace behavior](usage.md) covers both Agents, chat channels, knowledge spaces, and automations.
 - [HTTP and Connect APIs](api.md) covers clients and reverse proxies.
 - [Development](development.md) covers code generation and verification.
-- [Upgrades](upgrades.md) covers migration steps for existing deployments.
+- [Upgrades](upgrades.md) covers backup, deployment, and client compatibility.

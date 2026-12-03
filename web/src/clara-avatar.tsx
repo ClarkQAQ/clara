@@ -15,13 +15,6 @@ export const personalAgentAvatarPresets = [
   ].map(([id, label]) => ({ path: personalAgentPresetPrefix + id, src: '/assets/personal-agent/' + id + '.png', label })),
 ]
 
-const legacyPersonalAgentAvatarPresets = [
-  ['gentle', '温柔'], ['happy', '开心'], ['shy', '害羞'],
-  ['surprised', '惊讶'], ['wink', '眨眼'], ['sleepy', '困困'],
-].map(([id, label]) => ({ path: 'preset:clara/' + id, src: '/assets/clara/' + id + '.png', label }))
-
-const avatarPresets = [...personalAgentAvatarPresets, ...legacyPersonalAgentAvatarPresets]
-
 export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defaultPersonalAgentName, face, previewURL, decorative }: {
   path?: string; color?: string; size?: string; name?: string
   face?: Omit<ComponentProps<typeof ClaraFace>, 'size' | 'label'>
@@ -30,7 +23,7 @@ export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defau
 }) {
   const [preview, setPreview] = useState<{path: string; url: string}>()
   const [failed, setFailed] = useState('')
-  const preset = avatarPresets.find(preset => preset.path === path)
+  const preset = personalAgentAvatarPresets.find(preset => preset.path === path)
   useEffect(() => {
     if (!path || preset || previewURL) return
     const controller = new AbortController()

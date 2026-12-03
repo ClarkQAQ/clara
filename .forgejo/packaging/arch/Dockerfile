@@ -6,7 +6,7 @@ ENV PKGDEST=/work/out \
     PKGEXT=.pkg.tar.zst
 
 WORKDIR /work
-COPY PKGBUILD LICENSE NOTICE clara-code-linux-* ./
+COPY PKGBUILD clara-code-linux-* ./
 RUN useradd -m builder && mkdir out && chown -R builder:builder /work
 
 USER builder

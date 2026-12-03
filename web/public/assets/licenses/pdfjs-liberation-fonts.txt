@@ -1,0 +1,18 @@
+Liberation Sans fonts in Clara Cloud PDF previews
+
+PDF.js 6.5.438 ships four Liberation Sans 1.07.4 TrueType fonts under the
+GNU General Public License version 2 with the Liberation font exception.
+Copyright 2007-2011 Red Hat, Inc. The font license accompanies the TrueType
+files at /assets/pdfjs/6.5.438/standard_fonts/LICENSE_LIBERATION.
+
+Download the corresponding source from this deployment:
+/assets/licenses/liberation-fonts-1.07.4.tar.gz
+
+The archive is an unmodified copy of the original source published by Debian:
+https://deb.debian.org/debian/pool/main/f/fonts-liberation/fonts-liberation_1.07.4.orig.tar.gz
+
+SHA-256: ad98b7498dc2992f7f0868f79b65ce4a720a3acdb63ab3f1f1cb6881117a5406
+
+The archive contains the FontForge sources, build scripts, and license texts.
+For PDF.js font provenance, see:
+https://github.com/mozilla/pdf.js/blob/4315a4be3168373e6c674fbf6723a20c50994f80/external/standard_fonts/README.md

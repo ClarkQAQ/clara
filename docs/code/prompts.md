@@ -5,29 +5,6 @@ receives stable collaboration instructions, current host policy, labelled contex
 and the durable conversation. A longer instruction string alone does not provide
 these boundaries.
 
-## Local Codex comparison
-
-The reference is the local Gulugulu Codex source tree. This comparison describes
-observable client code, not undisclosed server prompts or guaranteed model behavior.
-Model catalog values and enabled extensions can change Codex's final instructions.
-
-| Concern | Reference implementation | Clara implementation |
-| --- | --- | --- |
-| Base instructions | `crates/prompts/src/model_instructions.rs` resolves model-catalog templates | Adapted from the local Codex base prompt; source revision and license are recorded in NOTICE |
-| Host context | `crates/core/src/session/mod.rs`, `build_initial_context_with_world_state` groups developer and contextual-user fragments | A stable initial prefix and anchored incremental updates; developer sections combine into one text block |
-| Provenance | `crates/context-fragments/src/fragment.rs` carries roles and classifications | `prompt.Fragment` carries kind, source, scope, lifecycle and role |
-| Changing rules | `crates/core/src/context/world_state/agents_md.rs` emits replacement/removal state | Rules are checked every step, emitted initially, and updated only on additions, changes or removals |
-| Environment and mode | World-state sections track environment and collaboration mode | Shared host preparation checks environment and mode; only changed fields produce updates |
-| Skills | `crates/ext/skills/src/catalog_prompt.rs` renders discovery metadata | Catalog metadata is separate from skill bodies and referenced resources |
-| History | `crates/core/src/context_manager/history.rs` normalizes tool pairs, modalities and window usage | Durable messages retain submission metadata; request projection filters unsupported media; compaction validates tool pairs |
-| Compaction | Compact prompt, window state and history checkpoints cooperate | Automatic and explicit compaction use the same safe replacement path |
-
-Clara keeps an independent, persisted model-window journal. It retains the initial
-prefix in place and appends only changes at transcript boundaries. Fragment kind,
-source, scope and lifecycle remain management metadata: the model sees readable
-rule headings, policy blocks and environment tags, not management JSON envelopes.
-Clara does not advertise unavailable memory, plugin, browser or deferred-tool systems.
-
 ## Request composition
 
 1. The first `developer` message combines the stable base instructions with the
@@ -145,7 +122,7 @@ cover role conversion, request ordering, rule replacement and removal, lazy skil
 loading, child/Plan/Review/ACP dates and permissions, real tool schema errors and corrected calls,
 media projections, compaction rollback, parallel tool pairs, and old-session forks.
 The existing PTY/tmux suite verifies that these changes preserve inline rendering.
-`make check-code` also runs race tests, vet, lint, and builds.
+`sh scripts/check-code.sh` also runs race tests, vet, lint, and builds.
 
 
 ## Explicit skill mentions and availability
