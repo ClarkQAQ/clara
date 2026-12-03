@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/run"
+	"clara/internal/testutil"
 )
 
 func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {

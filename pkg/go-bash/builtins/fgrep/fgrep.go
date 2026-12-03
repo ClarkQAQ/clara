@@ -5,8 +5,8 @@ package fgrep
 import (
 	"context"
 
-	"clara-cloud/pkg/go-bash/builtins/grep"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/grep"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the fgrep command.

@@ -5,11 +5,11 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func (j job) remoteWorkspaceAllowed() bool {

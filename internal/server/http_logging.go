@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/apipath"
-	"clara-cloud/internal/logging"
+	"clara/internal/apipath"
+	"clara/internal/logging"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"

@@ -5,7 +5,7 @@ import (
 	"context"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 func TestTrap(t *testing.T) {

@@ -7,17 +7,17 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	entaccount "clara-cloud/ent/account"
-	"clara-cloud/ent/billingreservation"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/logingrant"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/session"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	entaccount "clara/internal/db/ent/account"
+	"clara/internal/db/ent/billingreservation"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/logingrant"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/session"
+	"clara/internal/db/ent/wikispace"
+	"clara/internal/db/entstore"
 )
 
 func (s Service) Edit(ctx context.Context, actor audit.Actor, input Edit) (*ent.Account, error) {

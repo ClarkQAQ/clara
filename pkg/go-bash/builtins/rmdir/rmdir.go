@@ -7,10 +7,10 @@ import (
 	"context"
 	"strings"
 
-	gbfs "clara-cloud/pkg/go-bash/fs"
+	gbfs "clara/pkg/go-bash/fs"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "rmdir [-p] DIRECTORY..."

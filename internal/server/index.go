@@ -8,8 +8,8 @@ import (
 	"io/fs"
 	"net/http"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
+	"clara/internal/apperror"
+	"clara/internal/blob"
 )
 
 func (s *Server) manageIndex(w http.ResponseWriter, r *http.Request, account string) {

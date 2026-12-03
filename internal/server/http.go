@@ -16,15 +16,15 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/apipath"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/swagger"
-	"clara-cloud/internal/weborigin"
-	"clara-cloud/web"
+	"clara/internal/apipath"
+	"clara/internal/apperror"
+	"clara/internal/blob"
+	"clara/internal/config"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/swagger"
+	"clara/internal/weborigin"
+	"clara/web"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -61,14 +61,14 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		return c.NoContent(http.StatusNoContent)
 	})
 	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
-	prefix, handler := clarav1connect.NewCloudServiceHandler(s, options...)
-	registerRPC(api, prefix, withWebOrigin(handler), v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"))
-	prefix, handler = clarav1connect.NewKnowledgeSpacesServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
-	prefix, handler = clarav1connect.NewAccountStorageServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_clara_v1_account_storage_proto.Services().ByName("AccountStorageService"))
-	prefix, handler = clarav1connect.NewCalendarServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_clara_v1_calendar_proto.Services().ByName("CalendarService"))
+	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
+	registerRPC(api, prefix, withWebOrigin(handler), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
+	prefix, handler = cloudv1connect.NewKnowledgeSpacesServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_cloud_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
+	prefix, handler = cloudv1connect.NewAccountStorageServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_cloud_v1_account_storage_proto.Services().ByName("AccountStorageService"))
+	prefix, handler = cloudv1connect.NewCalendarServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_cloud_v1_calendar_proto.Services().ByName("CalendarService"))
 	api.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
 	registerGet(api, "/rpc/swagger/*", http.StripPrefix(apipath.Prefix+"/rpc/swagger", swagger.Handler()))
 	api.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))

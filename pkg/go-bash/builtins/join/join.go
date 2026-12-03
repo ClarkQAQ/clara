@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "join [-1 N] [-2 N] [-t SEP] [-a 1|2] [-e EMPTY] [-o FORMAT] FILE1 FILE2"

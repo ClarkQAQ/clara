@@ -3,9 +3,9 @@ package calendar
 import (
 	"context"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/calendarentry"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/calendarentry"
+	"clara/internal/db/entstore"
 )
 
 const searchReindexBatchSize = 100

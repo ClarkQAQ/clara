@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/fstest"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	gobashfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/fstest"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func TestContract(t *testing.T) {

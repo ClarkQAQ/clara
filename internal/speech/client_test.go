@@ -17,8 +17,8 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/config"
+	"clara/internal/runtimesettings"
 )
 
 func testClient(rawURL string) *Client {

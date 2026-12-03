@@ -11,17 +11,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/core"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/util/localtime"
+	"clara/internal/agent/prompts"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/util/localtime"
 )
 
 type agentRole string
@@ -40,6 +40,7 @@ type requestPrompt struct {
 	live              []prompt.Fragment
 	tools             []tool.Tool
 	startCompaction   func(context.Context) error
+	pendingInputs     int
 	memory            []memoryChange
 	messageReferences func(context.Context, []model.Message) (modelMessageReferences, error)
 }
@@ -54,11 +55,6 @@ func (m contextCompactionModel) Generate(ctx context.Context, call model.Call) (
 		if err := m.start(ctx); err != nil {
 			return nil, err
 		}
-	}
-	// Older Clara Code versions supply the summary instructions as a system message.
-	if len(call.Prompt) > 0 && call.Prompt[0].Role == model.MessageRoleSystem {
-		call.Prompt = slices.Clone(call.Prompt)
-		call.Prompt[0].Role = model.MessageRoleDeveloper
 	}
 	// Let the relay apply the selected model's output limit.
 	call.MaxOutputTokens = nil
@@ -484,15 +480,22 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	request = project(request)
 	compact := modelCompactor(language)
 	compact.Force = forceCompact
+	if p.pendingInputs > 0 {
+		compact.PendingFrom = new(max(0, len(history)-p.pendingInputs))
+	}
 	if p.startCompaction != nil && language != nil {
 		compact.Model = contextCompactionModel{LanguageModel: language, start: p.startCompaction}
 	}
 	compact.Transcript = func(history []model.Message) ([]model.Message, error) {
 		messages, err := withoutWindowMemory(next).Prefix(history)
-		return project(messages), err
+		return prompt.DescribeMedia(project(messages)), err
 	}
-	compact.Assemble = func([]model.Message) ([]model.Message, error) {
-		return p.withLive(slices.Clone(request)), nil
+	compact.Assemble = func(prefix []model.Message) ([]model.Message, error) {
+		if len(prefix) == len(history) {
+			return p.withLive(slices.Clone(request)), nil
+		}
+		messages, err := next.Prefix(prefix)
+		return p.withLive(project(p.withBase(messages))), err
 	}
 	var compactedRequest []model.Message
 	var compactedWindow prompt.Window

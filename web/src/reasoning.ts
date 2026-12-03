@@ -1,4 +1,4 @@
-import type { ListModelsResponse, ModelOption } from './rpc/clara/v1/models_pb'
+import type { ListModelsResponse, ModelOption } from './rpc/cloud/v1/models_pb'
 
 const effortLabels=new Map([
   ['none','关'],['minimal','最低'],['low','低'],['medium','中'],['high','高'],['xhigh','更高'],['max','极高'],

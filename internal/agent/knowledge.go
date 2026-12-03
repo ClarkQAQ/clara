@@ -8,14 +8,14 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/knowledge"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/id"
+	"clara/internal/knowledge"
+	"clara/pkg/model"
 )
 
 const maxKnowledgeReferences = 10

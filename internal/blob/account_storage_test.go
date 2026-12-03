@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 func TestAccountNodeMetaSearchAndRestore(t *testing.T) {

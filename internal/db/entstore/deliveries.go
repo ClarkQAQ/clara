@@ -4,10 +4,10 @@ import (
 	"context"
 	"slices"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
 	"entgo.io/ent/dialect/sql"
 )
 

@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/conversationcreaterequest"
-	"clara-cloud/ent/event"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/event"
 )
 
 func TestTemporaryConversationMemoryIsolation(t *testing.T) {

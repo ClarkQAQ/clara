@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 func TestMapfileBasic(t *testing.T) {

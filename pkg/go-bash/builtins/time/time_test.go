@@ -7,8 +7,8 @@ import (
 	"testing"
 	stdtime "time"
 
-	gbtime "clara-cloud/pkg/go-bash/builtins/time"
-	"clara-cloud/pkg/go-bash/command"
+	gbtime "clara/pkg/go-bash/builtins/time"
+	"clara/pkg/go-bash/command"
 )
 
 func runCmd(t *testing.T, c *command.Context, args ...string) (string, string, int) {

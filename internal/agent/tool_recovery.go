@@ -5,11 +5,11 @@ import (
 	"errors"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent/prompts"
-	"clara-code/pkg/core"
-	"clara-code/pkg/model"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/run"
+	"clara/pkg/core"
+	"clara/pkg/model"
 )
 
 const finishSilentlyToolName = "finish_silently" // Retired tool recorded in older histories and checkpoints.

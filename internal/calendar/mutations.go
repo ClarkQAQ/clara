@@ -8,12 +8,12 @@ import (
 	"reflect"
 	"strings"
 
-	"clara-cloud/ent"
-	accountentity "clara-cloud/ent/account"
-	"clara-cloud/ent/calendarentry"
-	"clara-cloud/ent/calendaroperation"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
+	"clara/internal/db/ent"
+	accountentity "clara/internal/db/ent/account"
+	"clara/internal/db/ent/calendarentry"
+	"clara/internal/db/ent/calendaroperation"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
 )
 
 type action string

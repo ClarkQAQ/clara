@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
+	"clara/internal/apperror"
+	"clara/internal/blob"
 )
 
 type transferDownloadResponse struct {

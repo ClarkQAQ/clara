@@ -1,8 +1,8 @@
 package server
 
 import (
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"context"
 )

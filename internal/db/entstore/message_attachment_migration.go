@@ -7,16 +7,16 @@ import (
 	"sort"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelinput"
-	"clara-cloud/ent/claramessagereaction"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/conversationtitlejob"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/id"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelinput"
+	"clara/internal/db/ent/claramessagereaction"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationtitlejob"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/id"
 )
 
 type AttachmentMigrationReport struct {

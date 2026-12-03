@@ -5,7 +5,7 @@ import { api, uploadResource } from './api'
 import { ClaraAvatar, personalAgentAvatarPresets } from './clara-avatar'
 import { Dialog } from './dialog'
 import { defaultPersonalAgentName } from './personal-agent-name'
-import type { Conversation } from './rpc/clara/v1/conversations_pb'
+import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 import './personal-agent-customize.css'
 
 type AvatarDraft = { path: string; upload?: { file: File; previewURL: string } }

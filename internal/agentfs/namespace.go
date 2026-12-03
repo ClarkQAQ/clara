@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 )
 
 // Namespace is the persistent filesystem shared by the Agent tools and Bash.

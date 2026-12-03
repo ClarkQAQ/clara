@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"testing"
 
-	"clara-cloud/ent/run"
+	"clara/internal/db/ent/run"
 )
 
 func TestMigrateProjectFolders(t *testing.T) {

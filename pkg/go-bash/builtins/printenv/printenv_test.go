@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/printenv"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/printenv"
+	"clara/pkg/go-bash/command"
 )
 
 func runCmd(t *testing.T, c *command.Context, args ...string) (string, string, int) {

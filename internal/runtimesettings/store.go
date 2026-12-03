@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/runtimesetting"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/billing"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/audit"
+	"clara/internal/billing"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/runtimesetting"
+	"clara/internal/db/entstore"
 	"entgo.io/ent/dialect"
 )
 

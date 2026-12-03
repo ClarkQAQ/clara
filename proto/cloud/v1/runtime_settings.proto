@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+import "cloud/v1/billing.proto";
+
+// RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions.
+message RuntimeAccountSettings {
+  bool registration = 1;
+  // Go duration string, such as 720h.
+  string session_ttl = 2;
+}
+
+// RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
+message RuntimeAgentSettings {
+  int64 max_concurrent_turns = 1;
+  // Zero means unlimited.
+  int64 quota_concurrent_turns = 2;
+  // Zero means unlimited.
+  int64 quota_tokens_per_month = 3;
+}
+
+// RuntimeStorageSettings configures file limits, per-account quotas, and trash retention.
+message RuntimeStorageSettings {
+  int64 max_file_bytes = 1;
+  // Zero means unlimited.
+  int64 quota_storage_bytes = 2;
+  // Go duration string, such as 168h.
+  string trash_retention = 3;
+}
+
+// RuntimeSpeechVoice maps a user-facing voice alias to a voice ID in the speech service.
+message RuntimeSpeechVoice {
+  string alias = 1;
+  string id = 2;
+}
+
+// RuntimeSpeechSettings configures the available voices and sampling parameters for speech synthesis.
+message RuntimeSpeechSettings {
+  repeated RuntimeSpeechVoice voices = 1;
+  string default_voice = 2;
+  string instruction = 3;
+  double cfg_scale = 4;
+  int64 seed = 5;
+  // Go duration string, such as 10m.
+  string request_timeout = 6;
+  // Zero means unlimited.
+  int64 max_audio_bytes = 7;
+}
+
+message RuntimeBillingSettings {
+  repeated SubscriptionTier tiers = 1;
+  // Specified by deployment configuration.
+  string currency = 2;
+}
+
+// RuntimeSettings is a complete snapshot of the current deployment settings.
+message RuntimeSettings {
+  int64 revision = 1;
+  RuntimeAccountSettings account = 2;
+  RuntimeAgentSettings agent = 3;
+  RuntimeStorageSettings storage = 4;
+  RuntimeSpeechSettings speech = 5;
+  // Whether the deployment has a speech service connection configured.
+  bool speech_configured = 6;
+  RuntimeBillingSettings billing = 7;
+}
+
+message GetRuntimeSettingsRequest {}
+
+message GetRuntimeSettingsResponse {
+  RuntimeSettings settings = 1;
+}
+
+// RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
+message RuntimeSettingsPatch {
+  RuntimeAccountSettings account = 1;
+  RuntimeAgentSettings agent = 2;
+  RuntimeStorageSettings storage = 3;
+  RuntimeSpeechSettings speech = 4;
+  RuntimeBillingSettings billing = 5;
+}
+
+message UpdateRuntimeSettingsRequest {
+  int64 revision = 1;
+  oneof group {
+    RuntimeAccountSettings account = 2;
+    RuntimeAgentSettings agent = 3;
+    RuntimeStorageSettings storage = 4;
+    RuntimeSpeechSettings speech = 5;
+    RuntimeSettingsPatch patch = 6;
+  }
+}
+
+message UpdateRuntimeSettingsResponse {
+  RuntimeSettings settings = 1;
+}

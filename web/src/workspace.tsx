@@ -6,8 +6,8 @@ import { TooltipButton } from './tooltip'
 import { ChevronDownIcon, SettingsSliderIcon } from './openai-icons'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
 import { SettingRow, SettingsGroup } from './settings-components'
-import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
-import type { ListModelsResponse } from './rpc/clara/v1/models_pb'
+import type { File as CloudFile } from './rpc/cloud/v1/workspace_pb'
+import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
 
 export { Dialog }
 

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/requestlog"
+	"clara/internal/requestlog"
 )
 
 func observeChatLogChunks(t *testing.T, completion *chatLogCompletion, chunks ...string) {

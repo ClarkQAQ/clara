@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/apipath"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/runtimesettings"
-	"clara-cloud/internal/speech"
+	"clara/internal/agent"
+	"clara/internal/apipath"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/runtimesettings"
+	"clara/internal/speech"
 	"connectrpc.com/connect"
 )
 
@@ -277,7 +277,7 @@ func TestSpeechStreamKeepsItsRuntimeVoiceSnapshot(t *testing.T) {
 	}
 }
 
-func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.StreamMessageSpeechRequest, clarav1connect.CloudServiceClient) {
+func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.StreamMessageSpeechRequest, cloudv1connect.CloudServiceClient) {
 	t.Helper()
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
@@ -317,11 +317,11 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 	}
 	server := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(server.Close)
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+apipath.Prefix+"/rpc")
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+apipath.Prefix+"/rpc")
 	return fixture, &v1.StreamMessageSpeechRequest{ConversationId: chat.ID, MessageId: messageID}, client
 }
 
-func openSpeechStream(t *testing.T, ctx context.Context, client clarav1connect.CloudServiceClient, request *v1.StreamMessageSpeechRequest, token string) *connect.ServerStreamForClient[v1.StreamMessageSpeechResponse] {
+func openSpeechStream(t *testing.T, ctx context.Context, client cloudv1connect.CloudServiceClient, request *v1.StreamMessageSpeechRequest, token string) *connect.ServerStreamForClient[v1.StreamMessageSpeechResponse] {
 	t.Helper()
 	stream, err := client.StreamMessageSpeech(ctx, preferenceRequest(request, token))
 	if err != nil {

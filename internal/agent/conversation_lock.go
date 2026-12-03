@@ -4,8 +4,8 @@ import (
 	"context"
 	"strconv"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
 )
 
 func lockOwnedConversation(ctx context.Context, store *entstore.Store, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {

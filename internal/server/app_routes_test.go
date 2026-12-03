@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 )
 
 func TestAppPageRouting(t *testing.T) {

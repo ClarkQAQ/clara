@@ -4,7 +4,7 @@ import { api } from './api'
 import { RoundedTextarea } from './form-controls'
 import { usePwaUpdateGuard } from './pwa'
 import type { readQuestionResolution } from './question-events'
-import type { Event } from './rpc/clara/v1/conversations_pb'
+import type { Event } from './rpc/cloud/v1/conversations_pb'
 import { TooltipButton } from './tooltip'
 import './agent-questions.css'
 

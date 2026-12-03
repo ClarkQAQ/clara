@@ -7,14 +7,14 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	conv "clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/questionwait"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent/prompts"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	conv "clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/questionwait"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 var manageConversationsDescription = prompts.MustRender("tool-manage_conversations", strings.Join(projectIcons, ", "))

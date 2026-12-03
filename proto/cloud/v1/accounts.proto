@@ -1,0 +1,286 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// Profile of the current account or of an account an administrator looked up.
+message Account {
+  // Account ID.
+  string id = 1;
+  // Sign-in email address.
+  string email = 2;
+  // Whether the account has administrator privileges.
+  bool admin = 3;
+  // Whether to show execution details in real time.
+  bool details_live = 4;
+  // Whether the account is disabled.
+  bool disabled = 5;
+  // Creation time in Unix milliseconds.
+  int64 created_at = 6;
+  // Display name. Empty when unset.
+  string display_name = 7;
+}
+
+// Creates an account with an email address and password.
+message RegisterRequest {
+  // Email address to use for sign-in.
+  string email = 1;
+  // Initial password, 10 to 1024 bytes.
+  string password = 2;
+}
+
+// Registration result and newly created session.
+message RegisterResponse {
+  // Session token to use as a Bearer credential in the Authorization request header.
+  string token = 1;
+  // Profile of the newly created account.
+  Account account = 2;
+}
+
+// Creates a sign-in session using a password.
+message LoginRequest {
+  // Account email address.
+  string email = 1;
+  // Current password.
+  string password = 2;
+}
+
+// Result of signing in with a password.
+message LoginResponse {
+  // Session token to use as a Bearer credential in the Authorization request header.
+  string token = 1;
+  // Profile of the signed-in account.
+  Account account = 2;
+}
+
+// Signs out of the session identified by the token in the request header.
+message LogoutRequest {}
+
+// Confirms that the session was signed out.
+message LogoutResponse {}
+
+// Gets the account identified by the session token in the request header.
+message GetAccountRequest {}
+
+// Signed-in account profile.
+message GetAccountResponse {
+  // The signed-in account.
+  Account account = 1;
+}
+
+// Saves the current account's execution detail preference.
+message UpdateAccountRequest {
+  // Whether to show execution details in real time.
+  bool details_live = 1;
+}
+
+// Result of saving the account preference.
+message UpdateAccountResponse {
+  // Updated account profile.
+  Account account = 1;
+}
+
+// Lists the deployment's sign-in methods. No session is required.
+message GetAuthMethodsRequest {}
+
+// Deployment registration and third-party sign-in configuration.
+message GetAuthMethodsResponse {
+  // Whether self-service password registration is enabled.
+  bool registration = 1;
+  // Names of enabled OpenID Connect providers.
+  repeated string oidc = 2;
+  // Whether passkey sign-in is enabled.
+  bool passkeys_enabled = 3;
+  // Browser origin used for passkeys.
+  string passkey_origin = 4;
+}
+
+// Verifies identity with the current password and updates it.
+message ChangePasswordRequest {
+  // Current password.
+  string old_password = 1;
+  // New password, 10 to 1024 bytes.
+  string new_password = 2;
+}
+
+// Confirms that the password was updated. The current session remains valid and other sign-in sessions are revoked.
+message ChangePasswordResponse {}
+
+// An active sign-in session for the current account.
+message Session {
+  // ID for revoking the session.
+  string id = 1;
+  // Session expiration in Unix milliseconds.
+  int64 expires_at = 2;
+  // Whether this session issued the request.
+  bool current = 3;
+}
+
+// Lists the current account's active sign-in sessions.
+message ListSessionsRequest {}
+
+// Current account's session list.
+message ListSessionsResponse {
+  // Unexpired sessions, latest expiration first.
+  repeated Session sessions = 1;
+}
+
+// Revokes a session on the current account.
+message RevokeSessionRequest {
+  // Session ID returned by ListSessions.
+  string id = 1;
+}
+
+// Confirms that the session revocation was processed.
+message RevokeSessionResponse {}
+
+// Gets the model relay API key summary for the current account.
+message GetAPIKeyRequest {}
+
+// Model relay API key summary.
+message GetAPIKeyResponse {
+  // Last four characters of the configured key. Empty when there is no key.
+  string last_four = 1;
+  // Key creation time in Unix milliseconds. Zero when there is no key.
+  int64 created_at = 2;
+}
+
+// Creates a new model relay API key and invalidates the old key.
+message RotateAPIKeyRequest {}
+
+// Newly issued model relay API key and its summary.
+message RotateAPIKeyResponse {
+  // Full new model relay API key, returned only in this response.
+  string token = 1;
+  // Last four characters of the key.
+  string last_four = 2;
+}
+
+// Filters and paginates deployment accounts. Requires administrator privileges.
+message ListAccountsRequest {
+  // Case-insensitive substring match on email address, account ID, or display name.
+  string search = 1;
+  // Limits results to this account role. Omit to include all roles.
+  optional bool admin = 2;
+  // Limits results to this enabled state. Omit to include all states.
+  optional bool enabled = 3;
+  // Inclusive lower bound on creation time in Unix milliseconds.
+  int64 from = 4;
+  // Exclusive upper bound on creation time in Unix milliseconds. Zero sets no upper bound.
+  int64 until = 5;
+  // True sorts by creation time and ID ascending. False sorts descending.
+  bool oldest_first = 6;
+  // Continuation cursor from the previous page. Empty reads the first page. Use the same filters and sort order on subsequent pages.
+  string cursor = 7;
+  // Page size. Nonpositive values use 50, and the maximum is 200.
+  int32 limit = 8;
+}
+
+// One page of account profiles and a continuation cursor.
+message ListAccountsResponse {
+  // Account profiles on the current page.
+  repeated Account accounts = 1;
+  // Continuation cursor. Empty on the last page.
+  string next_cursor = 2;
+}
+
+// Creates an account with the specified email address as an administrator.
+message CreateAccountRequest {
+  // Sign-in email address for the new account.
+  string email = 1;
+  // Initial password, 10 to 1024 bytes.
+  string password = 2;
+}
+
+// Result of creating an account as an administrator.
+message CreateAccountResponse {
+  // Profile of the newly created account.
+  Account account = 1;
+}
+
+// Deletes an account as an administrator.
+message DeleteAccountRequest {
+  // ID of the account to delete.
+  string id = 1;
+}
+
+// Confirms that the account was deleted.
+message DeleteAccountResponse {}
+
+// Gets usage for the current account.
+message GetUsageRequest {}
+
+// Current account token and storage usage and quotas.
+message GetUsageResponse {
+  // Model tokens used during the current UTC calendar month.
+  int64 tokens = 1;
+  // Monthly model token quota. Zero means unlimited.
+  int64 token_quota = 2;
+  // File storage usage charged to the quota, in bytes.
+  int64 storage_bytes = 3;
+  // File storage quota in bytes. Zero means unlimited.
+  int64 storage_quota = 4;
+}
+
+// Saves the specified account's profile and state as an administrator.
+message EditAccountRequest {
+  // ID of the account to edit.
+  string id = 1;
+  // Updated sign-in email address.
+  string email = 2;
+  // Updated administrator flag.
+  bool admin = 3;
+  // Updated enabled state.
+  bool enabled = 4;
+  // New password. Empty preserves the existing password.
+  string password = 5;
+  // New display name. Omit to keep the current name, or use an empty string to clear it.
+  optional string display_name = 6;
+}
+
+// Result of editing an account as an administrator.
+message EditAccountResponse {
+  // Updated account profile.
+  Account account = 1;
+}
+
+// Issues sign-in authorization for an active account as an administrator.
+message IssueLoginLinkRequest {
+  // Target account ID.
+  string id = 1;
+}
+
+// Single-use sign-in authorization and expiration.
+message IssueLoginLinkResponse {
+  // Single-use authorization that can be exchanged for a session.
+  string grant = 1;
+  // Expiration in Unix milliseconds. Valid for up to five minutes, bounded by the issuer's session expiration.
+  int64 expires_at = 2;
+}
+
+// Starts a sign-in session using single-use authorization.
+message RedeemLoginLinkRequest {
+  // Authorization value returned by IssueLoginLink.
+  string grant = 1;
+}
+
+// Session and account after redeeming the sign-in authorization.
+message RedeemLoginLinkResponse {
+  // Session token to use as a Bearer credential in the Authorization request header.
+  string token = 1;
+  // Target account profile.
+  Account account = 2;
+}
+
+// Reads the specified account as an administrator.
+message GetAdminAccountRequest {
+  // ID of the account to look up.
+  string id = 1;
+}
+
+// Result of an administrator's single-account lookup.
+message GetAdminAccountResponse {
+  // Target account profile.
+  Account account = 1;
+}

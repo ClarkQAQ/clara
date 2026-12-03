@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	_ "clara-cloud/pkg/go-bash/builtins/curl"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
-	"clara-cloud/pkg/go-bash/network"
+	gobash "clara/pkg/go-bash"
+	_ "clara/pkg/go-bash/builtins/curl"
+	"clara/pkg/go-bash/internal/cmpfixture"
+	"clara/pkg/go-bash/network"
 )
 
 // fixtureDoer returns a canned 200 response for any request. It is

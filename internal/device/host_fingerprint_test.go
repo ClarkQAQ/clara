@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/device"
-	"clara-code/pkg/tool"
+	"clara/internal/device"
+	"clara/pkg/tool"
 	"golang.org/x/crypto/ssh"
 )
 

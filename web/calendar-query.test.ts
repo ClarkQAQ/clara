@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { calendarDate } from './src/calendar-date'
 import { calendarEventQuery, reminderFilters, reminderListQuery, type ReminderFilter } from './src/calendar-query'
-import { CalendarEntryKind, CalendarListScope, CalendarTaskState } from './src/rpc/clara/v1/calendar_pb'
+import { CalendarEntryKind, CalendarListScope, CalendarTaskState } from './src/rpc/cloud/v1/calendar_pb'
 
 const today = calendarDate('2026-12-31')
 

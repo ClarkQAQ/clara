@@ -18,7 +18,7 @@ import {
   GlobeIcon, RefreshIcon, RegenerateIcon, ReplyIcon, SearchIcon, TerminalIcon, ThumbDownFilledIcon,
   ThumbDownIcon, ThumbUpFilledIcon, ThumbUpIcon,
 } from './openai-icons'
-import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/clara/v1/conversations_pb'
+import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/cloud/v1/conversations_pb'
 
 type Report = (error: unknown) => void
 

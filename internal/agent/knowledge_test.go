@@ -10,14 +10,14 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/messagefeedbacksnapshotitem"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/knowledge"
-	"clara-cloud/internal/testutil/postgresfixture"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/config"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/messagefeedbacksnapshotitem"
+	"clara/internal/db/entstore"
+	"clara/internal/knowledge"
+	"clara/internal/testutil/postgresfixture"
+	"clara/pkg/model"
 )
 
 func testKnowledge(t *testing.T, body string) (*Service, knowledge.Space, knowledge.Page) {

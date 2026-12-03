@@ -27,8 +27,8 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/fs"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/fs"
 )
 
 // Fixture is the Go-specific on-disk shape of a regression fixture.

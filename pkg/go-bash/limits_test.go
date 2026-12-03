@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	gobash "clara-cloud/pkg/go-bash"
+	gobash "clara/pkg/go-bash"
 )
 
 // TestDefaultResolvedLimits asserts that the default values produced by

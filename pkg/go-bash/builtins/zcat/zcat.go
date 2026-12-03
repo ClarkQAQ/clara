@@ -5,8 +5,8 @@ package zcat
 import (
 	"context"
 
-	"clara-cloud/pkg/go-bash/builtins/gzip"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/gzip"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the zcat command.

@@ -7,7 +7,7 @@ import { calendarDate, calendarEntryTime, calendarLocalInput, calendarParseLocal
 import { Dialog } from './dialog'
 import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
-import { CalendarEntryDataSchema, CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/clara/v1/calendar_pb'
+import { CalendarEntryDataSchema, CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/cloud/v1/calendar_pb'
 import { TooltipButton } from './tooltip'
 
 type EntryData = MessageInitShape<typeof CalendarEntryDataSchema>

@@ -16,7 +16,7 @@ import (
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func TestTelegramFileFailureByStage(t *testing.T) {

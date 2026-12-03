@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/command"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/command"
 )
 
 // TestPhase10BuiltinsRegistered asserts that a default *Bash exposes

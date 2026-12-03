@@ -3,9 +3,9 @@ package xargs_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/echo"
-	_ "clara-cloud/pkg/go-bash/builtins/xargs"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/echo"
+	_ "clara/pkg/go-bash/builtins/xargs"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

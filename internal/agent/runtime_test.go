@@ -10,20 +10,20 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentretiredrun"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/submission"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/channel/wire"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
+	"clara/internal/apperror"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentretiredrun"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 func TestIndependentResidentRuntimeAndSilentCompletion(t *testing.T) {
@@ -648,8 +648,8 @@ func TestLargeTranscriptHasIndependentBoundedContextAndRecall(t *testing.T) {
 	if err := s.Compress(ctx, "one", c.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Fold(ctx, "one", c.ID); err != nil {
-		t.Fatal(err)
+	if detail, _ := apperror.Details(s.Fold(ctx, "one", c.ID)); detail.Reason != "context_fold_empty" {
+		t.Fatalf("compacted history should have no further exchanges to fold: %+v", detail)
 	}
 	page, err := s.Recall(ctx, "one", c.ID, MessageSearch{Query: "visible message 1", Limit: 30})
 	if err != nil || len(page.Messages) != 30 || !page.HasMore {

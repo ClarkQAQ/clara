@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/fstest"
-	"clara-cloud/pkg/go-bash/fs/overlayfs"
+	gobashfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/fstest"
+	"clara/pkg/go-bash/fs/overlayfs"
 )
 
 func TestContract(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"io/fs"
 
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/tool/fs/hashline"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/tool/fs/hashline"
 )
 
 func (f *fileTools) Edit() tool.Tool { return f.describePaths(f.scopeEdit(f.Files.Edit())) }

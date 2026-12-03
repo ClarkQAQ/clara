@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
 )
 
 func encodeMeta(meta map[string]any) (json.RawMessage, error) {

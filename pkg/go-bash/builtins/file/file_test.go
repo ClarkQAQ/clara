@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/file"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/builtins/file"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func runCmd(t *testing.T, mfs *memfs.FS, args ...string) (string, string, int) {

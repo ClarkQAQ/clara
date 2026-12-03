@@ -17,16 +17,16 @@ import (
 	"mvdan.cc/sh/v3/interp"
 	"mvdan.cc/sh/v3/syntax"
 
-	"clara-cloud/pkg/go-bash/command"
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/memfs"
-	gbalias "clara-cloud/pkg/go-bash/internal/alias"
-	"clara-cloud/pkg/go-bash/internal/ringbuf"
-	"clara-cloud/pkg/go-bash/internal/runtimestate"
-	bashinterp "clara-cloud/pkg/go-bash/interp"
-	"clara-cloud/pkg/go-bash/network"
-	"clara-cloud/pkg/go-bash/parser"
-	"clara-cloud/pkg/go-bash/transform"
+	"clara/pkg/go-bash/command"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/memfs"
+	gbalias "clara/pkg/go-bash/internal/alias"
+	"clara/pkg/go-bash/internal/ringbuf"
+	"clara/pkg/go-bash/internal/runtimestate"
+	bashinterp "clara/pkg/go-bash/interp"
+	"clara/pkg/go-bash/network"
+	"clara/pkg/go-bash/parser"
+	"clara/pkg/go-bash/transform"
 )
 
 // Bash is a reusable shell environment. Concurrent Exec calls on a single
@@ -176,7 +176,7 @@ func New(opts BashOptions) (*Bash, error) {
 	}
 	// Phase 10 built-in registration. The default built-in slice is
 	// populated by side-effect imports of every builtins/<name>/
-	// package (the meta-package clara-cloud/pkg/go-bash/builtins
+	// package (the meta-package clara/pkg/go-bash/builtins
 	// imports them all; gobash root pulls that in via blank import).
 	// We honor BashOptions.Commands as an allow-list (nil = all
 	// built-ins; non-nil = only the named subset) and skip any name

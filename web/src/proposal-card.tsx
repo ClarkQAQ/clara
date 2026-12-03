@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Download, Lightbulb, Maximize2 } from 'lucide-react'
 import { Action, CopyAction, FeedbackAction, Markdown, type FeedbackActionProps } from './agent-timeline'
 import type { TurnFile } from './agent-turn-files'
-import type { ProposedPlan } from './rpc/clara/v1/conversations_pb'
+import type { ProposedPlan } from './rpc/cloud/v1/conversations_pb'
 import { Dialog } from './workspace'
 
 export default function ProposalCard({ proposal, report, feedback, files }: {

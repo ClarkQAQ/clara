@@ -11,14 +11,14 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/storagegrant"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/apperror"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/storagegrant"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/ent/wikispace"
+	"clara/internal/db/entstore"
 )
 
 const (

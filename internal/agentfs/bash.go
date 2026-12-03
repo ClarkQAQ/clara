@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/blob"
-	bashfs "clara-cloud/pkg/go-bash/fs"
+	"clara/internal/blob"
+	bashfs "clara/pkg/go-bash/fs"
 )
 
 type BashFS struct {

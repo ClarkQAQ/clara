@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
 )
 
 func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.T) {

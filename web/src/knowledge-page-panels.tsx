@@ -6,7 +6,7 @@ import { useErrorReporter } from './error-provider'
 import { downloadKnowledgeAttachment, knowledgeApi, knowledgeAttachmentHref, readKnowledgeAttachment, type PageKey } from './knowledge-api'
 import { useKnowledgeCursor } from './knowledge-data'
 import { DownloadIcon, FileIcon, PaperclipIcon, UploadIcon } from './openai-icons'
-import type { KnowledgeAttachment } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgeAttachment } from './rpc/cloud/v1/knowledge_spaces_pb'
 import { formatBytes } from './workspace'
 
 type PanelProps = {page: PageKey; writable: boolean}

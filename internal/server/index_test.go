@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 )
 
 func TestLibraryIndexManagement(t *testing.T) {

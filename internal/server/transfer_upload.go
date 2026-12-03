@@ -11,9 +11,9 @@ import (
 	"net/url"
 	"strings"
 
-	"clara-cloud/internal/apipath"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
+	"clara/internal/apipath"
+	"clara/internal/apperror"
+	"clara/internal/blob"
 )
 
 type transferUploadIntent struct {

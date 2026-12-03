@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"sync/atomic"
 
-	"clara-code/pkg/model"
+	"clara/pkg/model"
 )
 
 // Failure describes a model request failure that can be shown to the owner of a run.

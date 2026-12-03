@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { create, toBinary } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { checkHttpResponse, DisplayError, errorMessage, errorReason, isFormError, storedErrorMessage } from './src/errors'
-import { ErrorDetailSchema } from './src/rpc/clara/v1/errors_pb'
+import { ErrorDetailSchema } from './src/rpc/cloud/v1/errors_pb'
 
 function connectFailure(code: Code, reason: string, params: Record<string, string> = {}) {
   const detail = create(ErrorDetailSchema, {reason, params})

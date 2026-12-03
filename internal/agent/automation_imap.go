@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/entstore"
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	_ "github.com/emersion/go-message/charset"

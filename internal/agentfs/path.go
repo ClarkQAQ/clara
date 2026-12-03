@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 )
 
 type Target struct {

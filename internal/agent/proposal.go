@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

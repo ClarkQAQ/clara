@@ -8,8 +8,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"clara-cloud/internal/blob"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/blob"
+	corefs "clara/pkg/tool/fs"
 )
 
 func TestImageSourcePinsPathAndChecksRevision(t *testing.T) {

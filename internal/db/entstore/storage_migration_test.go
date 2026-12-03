@@ -3,9 +3,9 @@ package entstore
 import (
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestStorageNodeMigration(t *testing.T) {

@@ -16,14 +16,14 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/message"
-	logrow "clara-cloud/ent/requestlog"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/requestlog"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent/message"
+	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/db/ent/run"
+	"clara/internal/requestlog"
+	"clara/pkg/model"
 )
 
 func writeInputImage(t *testing.T, s *Service, path string, size image.Point) {

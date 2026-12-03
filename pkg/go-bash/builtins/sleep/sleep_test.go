@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/pkg/go-bash/builtins/sleep"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/sleep"
+	"clara/pkg/go-bash/command"
 )
 
 func run(t *testing.T, ctx *command.Context, args ...string) (string, string, int) {

@@ -3,7 +3,7 @@ package gobash
 import (
 	"fmt"
 
-	"clara-cloud/pkg/go-bash/parser"
+	"clara/pkg/go-bash/parser"
 )
 
 // ExecutionLimitError is returned by Exec when a script trips an execution

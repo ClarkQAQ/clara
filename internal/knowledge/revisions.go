@@ -9,13 +9,13 @@ import (
 	"math"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/ent/wikirevision"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/ent/wikirevision"
+	"clara/internal/db/entstore"
 
-	"clara-cloud/internal/id"
+	"clara/internal/id"
 )
 
 type ApplyInput struct {

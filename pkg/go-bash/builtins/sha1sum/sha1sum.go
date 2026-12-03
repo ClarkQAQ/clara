@@ -6,8 +6,8 @@ import (
 	"crypto/sha1" //nolint:gosec // sha1sum is a checksum tool, not a security primitive
 	"hash"
 
-	"clara-cloud/pkg/go-bash/builtins/md5sum"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/md5sum"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the sha1sum command.

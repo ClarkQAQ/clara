@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/storagegrant"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
+	"clara/internal/apperror"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/storagegrant"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/ent/wikispace"
 
 	"entgo.io/ent/dialect/sql"
 )

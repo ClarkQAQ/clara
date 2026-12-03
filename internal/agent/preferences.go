@@ -10,14 +10,14 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/submission"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
+	"clara/internal/db/entstore"
 	_ "golang.org/x/image/webp"
 )
 

@@ -3,10 +3,10 @@ package gobash
 import (
 	"io"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/network"
-	"clara-cloud/pkg/go-bash/transform"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/network"
+	"clara/pkg/go-bash/transform"
 )
 
 // BashOptions configures a Bash environment at construction time.

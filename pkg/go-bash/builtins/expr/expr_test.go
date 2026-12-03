@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/expr"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/expr"
+	"clara/pkg/go-bash/command"
 )
 
 func run(t *testing.T, args ...string) (string, string, int) {

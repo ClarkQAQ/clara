@@ -38,7 +38,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
-	"clara-cloud/pkg/go-bash/transform"
+	"clara/pkg/go-bash/transform"
 )
 
 // Name is the metadata key the plugin uses.

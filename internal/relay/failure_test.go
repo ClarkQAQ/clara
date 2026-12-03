@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
-	"clara-code/pkg/core"
-	"clara-code/pkg/model"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/testutil"
+	"clara/pkg/core"
+	"clara/pkg/model"
 )
 
 func TestAgentModelFailureDiagnostics(t *testing.T) {

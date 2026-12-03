@@ -4,7 +4,7 @@ import { AccountLink } from './admin-account-ref'
 import { billingAmountLabel, requestStateLabels } from './billing-display'
 import { DownloadIcon } from './openai-icons'
 import { DataTable, dateLabel, PanelStatus, TextPreview, usePanel } from './panels'
-import type { AccountReference, RequestLog } from './rpc/clara/v1/observability_pb'
+import type { AccountReference, RequestLog } from './rpc/cloud/v1/observability_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog, formatBytes } from './workspace'
 

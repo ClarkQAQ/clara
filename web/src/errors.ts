@@ -1,5 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { ErrorDetailSchema, type ErrorDetail } from './rpc/clara/v1/errors_pb'
+import { ErrorDetailSchema, type ErrorDetail } from './rpc/cloud/v1/errors_pb'
 
 const requestFailed = '请求失败，请重试'
 const serviceFailure = '服务暂时异常，请稍后重试'

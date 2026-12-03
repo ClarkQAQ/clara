@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
+	gobash "clara/pkg/go-bash"
 )
 
 // Behavioral cases ported from upstream mktemp.test.ts and mktemp-options.test.ts.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 )
 
 func TestSwaggerRoutes(t *testing.T) {

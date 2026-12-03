@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/channelpairing"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
+	"clara/internal/agent"
+	"clara/internal/apperror"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/channelpairing"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
 )
 
 const (

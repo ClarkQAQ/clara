@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/wikirevision"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/wikirevision"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 
-	"clara-code/pkg/util/id"
+	"clara/pkg/util/id"
 )
 
 func wikiFixture(t *testing.T, databaseURL string, quota int64) *Service {

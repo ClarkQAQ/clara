@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/zcat"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/zcat"
+	"clara/pkg/go-bash/command"
 )
 
 func run(t *testing.T, stdin []byte, args ...string) (string, string, int) {

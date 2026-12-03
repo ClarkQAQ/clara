@@ -7,7 +7,7 @@ import (
 
 	"github.com/gotd/td/tg"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func locateSticker(media tg.MessageMediaClass) (*tg.Document, *tg.DocumentAttributeSticker) {

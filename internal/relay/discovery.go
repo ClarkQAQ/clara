@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/apperror"
+	"clara/internal/apperror"
 )
 
 var ErrDiscovery = apperror.New("model_discovery_failed", "Could not fetch upstream models")

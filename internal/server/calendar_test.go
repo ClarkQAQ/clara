@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/calendar"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/auth"
+	"clara/internal/calendar"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -35,7 +35,7 @@ func checkCalendarConnect(t *testing.T, db *entstore.Store) {
 	app := &Server{Auth: accounts, Calendar: calendar.New(db)}
 	site := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(site.Close)
-	client := clarav1connect.NewCalendarServiceClient(site.Client(), site.URL+"/api/rpc", connect.WithProtoJSON())
+	client := cloudv1connect.NewCalendarServiceClient(site.Client(), site.URL+"/api/rpc", connect.WithProtoJSON())
 
 	if _, err := client.GetCalendarSettings(ctx, connect.NewRequest(&v1.GetCalendarSettingsRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("anonymous request: %v", err)

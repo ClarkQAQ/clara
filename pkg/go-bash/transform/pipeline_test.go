@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/transform"
+	"clara/pkg/go-bash/transform"
 )
 
 // orderRecorder is a tiny in-memory plugin that appends to a shared

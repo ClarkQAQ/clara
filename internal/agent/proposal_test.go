@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"clara-cloud/ent/message"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent/message"
+	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

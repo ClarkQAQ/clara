@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/config"
+	"clara/internal/testutil"
 )
 
 func TestS3DirectUploadPublishesAndCleansUp(t *testing.T) {

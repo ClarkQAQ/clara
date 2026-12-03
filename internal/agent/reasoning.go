@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/relay"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/relay"
 )
 
 const reasoningPreviewInterval = 120 * time.Millisecond

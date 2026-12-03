@@ -4,7 +4,7 @@ import { errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
 import { refreshKnowledgeDirectory } from './knowledge-data'
 import { CloseIcon } from './openai-icons'
-import type { KnowledgePage } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgePage } from './rpc/cloud/v1/knowledge_spaces_pb'
 import './knowledge-page-metadata.css'
 
 type Field = 'title' | 'description' | 'tags'

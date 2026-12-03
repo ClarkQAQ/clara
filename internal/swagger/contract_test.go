@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	v1 "clara/internal/rpc/cloud/v1"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
 )
@@ -63,10 +63,10 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 	}
 
 	services := []protoreflect.ServiceDescriptor{
-		v1.File_clara_v1_cloud_proto.Services().ByName("CloudService"),
-		v1.File_clara_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"),
-		v1.File_clara_v1_account_storage_proto.Services().ByName("AccountStorageService"),
-		v1.File_clara_v1_calendar_proto.Services().ByName("CalendarService"),
+		v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"),
+		v1.File_cloud_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"),
+		v1.File_cloud_v1_account_storage_proto.Services().ByName("AccountStorageService"),
+		v1.File_cloud_v1_calendar_proto.Services().ByName("CalendarService"),
 	}
 	expected := 0
 	for _, service := range services {

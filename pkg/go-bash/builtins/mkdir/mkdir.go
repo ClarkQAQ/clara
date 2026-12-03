@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "mkdir [-p] [-m MODE] DIRECTORY..."

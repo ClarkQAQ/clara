@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { create } from '@bufbuild/protobuf'
-import { EventSchema, TurnSchema } from './src/rpc/clara/v1/conversations_pb'
+import { EventSchema, TurnSchema } from './src/rpc/cloud/v1/conversations_pb'
 import { conversationFaceState, readFaceReaction } from './src/conversation-face'
 
 const running = create(TurnSchema, {id: 'current', state: 'running', startedAt: 10n})

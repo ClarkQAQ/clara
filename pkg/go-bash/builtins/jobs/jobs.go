@@ -6,7 +6,7 @@ package jobs
 import (
 	"context"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the jobs command.

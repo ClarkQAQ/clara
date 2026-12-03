@@ -1,6 +1,6 @@
 package agent
 
-import "clara-cloud/internal/id"
+import "clara/internal/id"
 
 func inputMessageKeys(conversation, role, request, reply string, approve bool) (short, legacy string) {
 	if approve {

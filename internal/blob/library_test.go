@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/trashfile"
-	"clara-cloud/ent/trashitem"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/trashfile"
+	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func openBlobTestDB(t *testing.T, root string) *entstore.Store {

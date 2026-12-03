@@ -9,13 +9,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
-	"clara-code/pkg/model/schema"
+	"clara/internal/apperror"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/run"
+	"clara/internal/relay"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/model/schema"
 )
 
 const (
@@ -320,35 +320,19 @@ func (out *ContextInspection) setUsageEstimates(request []model.Message, definit
 	if budget.Project != nil {
 		request = budget.Project(request)
 	}
-	total, err := prompt.Measure("", request, definitions)
+	tokens, err := prompt.MeasureBreakdown(request, definitions)
 	if err != nil {
 		return err
 	}
-	out.InputTokens = total.Tokens
-	out.WillCompact = out.CompactionThresholdBytes > 0 && int64(total.Bytes) > out.CompactionThresholdBytes ||
-		out.CompactionThresholdTokens > 0 && total.Tokens > out.CompactionThresholdTokens
+	out.InputTokens, out.PromptTokens = tokens.InputTokens, tokens.PromptTokens
+	out.HistoryTokens, out.ToolTokens = tokens.HistoryTokens, tokens.ToolTokens
+	estimate, err := prompt.Measure("", request, definitions)
+	if err != nil {
+		return err
+	}
+	out.WillCompact = out.CompactionThresholdBytes > 0 && int64(estimate.Bytes) > out.CompactionThresholdBytes ||
+		out.CompactionThresholdTokens > 0 && out.InputTokens >= out.CompactionThresholdTokens
 
-	var historyMessages []model.Message
-	for _, message := range request {
-		if message.Metadata == nil || message.Metadata.Kind != "context" {
-			historyMessages = append(historyMessages, message)
-		}
-	}
-	historyOnly, err := prompt.Measure("", historyMessages, nil)
-	if err != nil {
-		return err
-	}
-	toolsOnly, err := prompt.Measure("", nil, definitions)
-	if err != nil {
-		return err
-	}
-	empty, err := prompt.Measure("", nil, nil)
-	if err != nil {
-		return err
-	}
-	out.HistoryTokens = max(0, historyOnly.Tokens-empty.Tokens)
-	out.ToolTokens = max(0, toolsOnly.Tokens-empty.Tokens)
-	out.PromptTokens = max(0, out.InputTokens-out.HistoryTokens-out.ToolTokens)
 	return nil
 }
 

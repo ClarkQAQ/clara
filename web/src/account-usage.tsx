@@ -4,7 +4,7 @@ import { api } from './api'
 import { Heatmap } from './admin-log-calendar'
 import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels } from './billing-display'
 import { DataTable, dateLabel, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
-import type { BillingOverview } from './rpc/clara/v1/billing_pb'
+import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
 import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
 import './account-usage.css'
 

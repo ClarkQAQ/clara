@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/speech"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/speech"
 )
 
 func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {

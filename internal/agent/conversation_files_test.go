@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/speech"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/entstore"
+	"clara/internal/speech"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestLegacyConversationFilesMigrationAndBranch(t *testing.T) {

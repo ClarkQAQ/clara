@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/wikisearchdocument"
-	"clara-cloud/ent/wikisearchterm"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent/wikisearchdocument"
+	"clara/internal/db/ent/wikisearchterm"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestWikiRepairSearchIndex(t *testing.T) {

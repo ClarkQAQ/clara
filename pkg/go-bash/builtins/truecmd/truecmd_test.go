@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/truecmd"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/truecmd"
+	"clara/pkg/go-bash/command"
 )
 
 func TestTrueExitsZero(t *testing.T) {

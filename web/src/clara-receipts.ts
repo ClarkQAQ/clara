@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { isActiveTurn } from './agent-execution'
-import type { ChatMessage, MessageQueue, Turn } from './rpc/clara/v1/conversations_pb'
+import type { ChatMessage, MessageQueue, Turn } from './rpc/cloud/v1/conversations_pb'
 
 export type ReceiptText = '已送达' | '已读'
 type Receipt = { text?: ReceiptText; until: number; missingUntil?: number; earlierReply?: bigint }

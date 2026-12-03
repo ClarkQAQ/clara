@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
+	"clara/internal/blob"
+	"clara/pkg/model"
 )
 
 func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {

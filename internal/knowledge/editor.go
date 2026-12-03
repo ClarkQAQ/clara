@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/web"
+	"clara/web"
 	"github.com/dop251/goja"
 )
 

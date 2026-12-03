@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/blobtransfer"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/blobtransfer"
 )
 
 const (

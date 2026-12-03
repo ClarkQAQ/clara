@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/network"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/network"
 )
 
 // fetchProbeCommand is a sample command that records the Fetch field

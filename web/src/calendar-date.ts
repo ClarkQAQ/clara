@@ -1,6 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { DisplayError } from './errors'
-import type { CalendarEntry } from './rpc/clara/v1/calendar_pb'
+import type { CalendarEntry } from './rpc/cloud/v1/calendar_pb'
 
 export type CalendarView = 'day' | 'week' | 'month' | 'year'
 export type CalendarDate = Temporal.PlainDate

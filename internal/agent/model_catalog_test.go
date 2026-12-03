@@ -9,8 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
+	"clara/internal/relay"
+	"clara/pkg/model"
 )
 
 func readModelCatalog(t *testing.T, service *Service, input string) modelCatalogPage {

@@ -19,8 +19,8 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/id"
+	"clara/internal/channel/wire"
+	"clara/internal/id"
 	_ "golang.org/x/image/webp"
 )
 

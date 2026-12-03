@@ -14,7 +14,7 @@ import { dateLabel, EditDialog, field, Pager, PanelStatus, usePagination } from 
 import { usePersonalAgentName } from './personal-agent-name'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
-import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/clara/v1/integrations_pb'
+import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/cloud/v1/integrations_pb'
 import './automations.css'
 
 type AutomationInput = MessageInitShape<typeof AutomationSchema>

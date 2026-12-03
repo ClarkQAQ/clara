@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/turninput"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/turninput"
 )
 
 func TestClaraChannelTypingTracksRun(t *testing.T) {

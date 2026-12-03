@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/pkg/go-bash/builtins/timeout"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/timeout"
+	"clara/pkg/go-bash/command"
 )
 
 // stubExec runs each "script" by interpreting it as a single token

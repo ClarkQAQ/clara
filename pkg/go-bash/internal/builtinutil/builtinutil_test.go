@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 func TestPrintHelpAddsNewline(t *testing.T) {

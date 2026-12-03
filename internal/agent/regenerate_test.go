@@ -8,17 +8,17 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/submission"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/relay"
-	"clara-cloud/internal/testutil/postgresfixture"
-	"clara-code/pkg/model"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/db/entstore"
+	"clara/internal/relay"
+	"clara/internal/testutil/postgresfixture"
+	"clara/pkg/model"
 )
 
 func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {

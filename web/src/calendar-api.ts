@@ -1,6 +1,6 @@
 import { createClient } from '@connectrpc/connect'
 import { rpcTransport } from './api'
-import { CalendarListScope, CalendarService, type ListCalendarEntriesRequest } from './rpc/clara/v1/calendar_pb'
+import { CalendarListScope, CalendarService, type ListCalendarEntriesRequest } from './rpc/cloud/v1/calendar_pb'
 
 export const calendarApi = createClient(CalendarService, rpcTransport)
 

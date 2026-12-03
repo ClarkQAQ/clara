@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"clara-cloud/pkg/go-bash/internal/ringbuf"
+	"clara/pkg/go-bash/internal/ringbuf"
 )
 
 type executionScopeKey struct{}

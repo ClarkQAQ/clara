@@ -2,20 +2,21 @@
 
 ## Project structure
 
-- `main.go` is the Go service entry point. `internal/server/` handles HTTP and Connect RPC, `internal/agent/` manages conversations, and `internal/db/entstore/` manages the Ent database and transactions.
-- `pkg/go-bash/` contains the go-bash implementation of the local shell sandbox.
-- `proto/clara/v1/` defines the RPC contracts. Generated code lives in `internal/rpc/` and `web/src/rpc/`. `ent/schema/` defines entities, with generated code in `ent/`.
-- React and TypeScript sources and styles live in `web/src/`. Static assets live in `web/public/`. The Go binary embeds the Vite build output in `web/dist/`.
+- The root Go module is `clara`. `cmd/clara-cloud/` and `cmd/clara-code/` are independent process entry points. Application packages live directly under `internal/` by responsibility. Cloud uses packages such as `internal/agent/`, `internal/server/`, and `internal/db/`. Code uses packages such as `internal/cli/`, `internal/coding/`, and `internal/session/`.
+- Desktop can use `cmd/clara-desktop/` and add internal packages by responsibility. Its packaged Code subprocess communicates over ACP stdio using the extension types in `pkg/appwire/`.
+- The shared Agent runtime, model protocols, reusable tools, and Code ACP extension types live in `pkg/core/`, `pkg/model/`, `pkg/tool/`, and `pkg/appwire/`. Keep product-specific policies and storage in the product's internal packages. `pkg/go-bash/` contains the Cloud shell implementation.
+- RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Ent schemas and generated code live under `internal/db/ent/`.
+- React and TypeScript sources and styles live in `web/src/`. Static assets live in `web/public/`. The Cloud binary embeds the Vite build output in `web/dist/`.
 
 ## Build and local development
 
-Use Go 1.27, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache. Clara Code and Gluglog use the Forgejo versions pinned in `go.mod`.
+Use Go 1.27, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache.
 
 - `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
-- `go generate .` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
-- `go generate ./...` generates Go RPC and Ent code and builds the web assets. Use `go generate ./ent` to generate Ent alone.
-- Follow [README.md](README.md) to create local configuration from `.env.example` before first startup. Generate keys with `go run . keygen`. Start the service with `go run . server`. It listens on `127.0.0.1:8080` by default. Pass `--demo` to `server` for the deterministic test model.
-- `(cd web && bun run dev)` starts the Vite development server and proxies to the local Go service by default. `go build -o clara-cloud .` builds the binary with embedded web assets.
+- `go generate ./cmd/clara-cloud` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
+- `go generate ./...` generates RPC, Ent, Code session queries, and web assets. Use `go generate ./internal/db/ent` for Ent or `go generate ./internal/session` for Code's SQLite query code.
+- Follow the [Cloud setup guide](docs/cloud/README.md) before first startup. Run `go run ./cmd/clara-cloud keygen` to generate keys and `go run ./cmd/clara-cloud server` to start the service. Pass `--demo` to `server` for the deterministic test model.
+- `(cd web && bun run dev)` starts Vite and proxies to the local Go service. `make build-cloud` builds a binary with the embedded web assets. `make build-code` builds the standalone CLI. Use `go run ./cmd/clara-code --demo` to try it in a terminal.
 
 ## Code style
 
@@ -29,7 +30,9 @@ Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `P
 
 Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Run `go test ./...`, and run `go test -race ./...` for changes involving concurrency. There is no coverage threshold. Cover key paths and regressions when changing behavior.
 
-For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend. Start with `go run . server --demo` when a model reply is needed.
+Run `make check-code` for the CLI and shared Go packages. For terminal changes, run the platform PTY or tmux tests. Use local deterministic model and HTTP fixtures for protocol and tool tests.
+
+For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend. Start with `go run ./cmd/clara-cloud server --demo` when a model reply is needed.
 
 ## Commits and pull requests
 

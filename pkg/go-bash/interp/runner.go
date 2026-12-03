@@ -45,9 +45,9 @@ import (
 	"mvdan.cc/sh/v3/expand"
 	mvinterp "mvdan.cc/sh/v3/interp"
 
-	"clara-cloud/pkg/go-bash/command"
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/network"
+	"clara/pkg/go-bash/command"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/network"
 )
 
 // Config carries everything BuildRunner needs to construct a runner.

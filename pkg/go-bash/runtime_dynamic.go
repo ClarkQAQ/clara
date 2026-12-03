@@ -18,8 +18,8 @@ import (
 	"strings"
 	"sync"
 
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/parser"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/parser"
 	"mvdan.cc/sh/v3/interp"
 	"mvdan.cc/sh/v3/syntax"
 )

@@ -17,7 +17,7 @@ import {
 } from './openai-icons'
 import { usePanel } from './panels'
 import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
-import type { KnowledgeInvitation, KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgeInvitation, KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import { ResourceMembersDialog, roleLabel } from './storage-sharing'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import './knowledge-spaces.css'

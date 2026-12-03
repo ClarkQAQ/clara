@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func TestLoginAndTextRoundTrip(t *testing.T) {

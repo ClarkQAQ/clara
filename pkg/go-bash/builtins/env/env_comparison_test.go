@@ -3,8 +3,8 @@ package env_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/env"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/env"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

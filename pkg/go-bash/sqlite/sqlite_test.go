@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/sqlite"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/sqlite"
 )
 
 // newBash constructs a Bash with the real sqlite3 runtime registered.

@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/knowledge"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/db/ent"
+	"clara/internal/knowledge"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

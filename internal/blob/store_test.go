@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/file"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/config"
+	"clara/internal/db/ent/file"
+	"clara/internal/testutil"
 )
 
 func TestLegacyBlobReusedBySHA512Writer(t *testing.T) {

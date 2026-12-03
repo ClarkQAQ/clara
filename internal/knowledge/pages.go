@@ -8,13 +8,13 @@ import (
 	"strconv"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/ent/wikispace"
+	"clara/internal/db/entstore"
 
-	"clara-cloud/internal/id"
+	"clara/internal/id"
 )
 
 type ListPagesInput struct {

@@ -7,12 +7,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

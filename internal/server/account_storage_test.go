@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 )
 
@@ -20,8 +20,8 @@ func TestAccountStorageSharingAndDownloadRevocation(t *testing.T) {
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	workspace := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
-	storage := clarav1connect.NewAccountStorageServiceClient(host.Client(), host.URL+"/api/rpc")
+	workspace := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
+	storage := cloudv1connect.NewAccountStorageServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx := t.Context()
 
 	fixture.request(t, "one", http.MethodPut, "/api/files?path=/team/notes.txt", []byte("owner file"), http.StatusNoContent)
@@ -109,8 +109,8 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	workspace := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
-	storage := clarav1connect.NewAccountStorageServiceClient(host.Client(), host.URL+"/api/rpc")
+	workspace := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
+	storage := cloudv1connect.NewAccountStorageServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx := t.Context()
 	const root = "/.agents"
 	const regular = "/.agents-notes"

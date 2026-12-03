@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"testing"
 
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/knowledge"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/knowledge"
+	v1 "clara/internal/rpc/cloud/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )

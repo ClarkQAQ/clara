@@ -4,9 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
+	"clara/internal/apperror"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
 )
 
 func (s *Server) importantMemory(w http.ResponseWriter, r *http.Request, account string) {

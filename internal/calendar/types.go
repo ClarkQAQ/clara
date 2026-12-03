@@ -4,8 +4,8 @@ package calendar
 import (
 	"time"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/apperror"
+	"clara/internal/db/entstore"
 )
 
 var (

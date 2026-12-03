@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
+	gobash "clara/pkg/go-bash"
 )
 
 func intPtr(v int) *int { return &v }

@@ -1,0 +1,140 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	wire "clara/pkg/appwire"
+	sdk "github.com/coder/acp-go-sdk"
+)
+
+type acpContextClient struct{ sdk.Client }
+
+func (acpContextClient) SessionUpdate(context.Context, sdk.SessionNotification) error { return nil }
+
+func TestACPConversationSearchContextAndFold(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "acp", "--demo")
+	cmd.Env = append(os.Environ(), childEnv+"=1", "CLARA_CODE_HOME="+t.TempDir())
+	cmd.Stderr = os.Stderr
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = input.Close()
+		cancel()
+		_ = cmd.Wait()
+	}()
+
+	client := sdk.NewClientSideConnection(acpContextClient{}, input, output)
+	initialize, err := client.Initialize(ctx, sdk.InitializeRequest{
+		ProtocolVersion: sdk.ProtocolVersionNumber,
+		ClientCapabilities: sdk.ClientCapabilities{Meta: map[string]any{
+			wire.Capability: wire.Version,
+		}},
+	})
+	if err != nil || initialize.AgentCapabilities.Meta[wire.Capability] != float64(wire.Version) {
+		t.Fatalf("ACP extension negotiation: %+v, %v", initialize, err)
+	}
+	session, err := client.NewSession(ctx, sdk.NewSessionRequest{
+		Cwd: t.TempDir(), McpServers: []sdk.McpServer{},
+	})
+	if err != nil || session.SessionId == "" {
+		t.Fatalf("ACP session: %+v, %v", session, err)
+	}
+	req := wire.Request{SessionID: string(session.SessionId)}
+	prompt := func(text string) {
+		t.Helper()
+		result, err := client.Prompt(ctx, sdk.PromptRequest{
+			SessionId: session.SessionId, Prompt: []sdk.ContentBlock{sdk.TextBlock(text)},
+		})
+		if err != nil || result.StopReason != sdk.StopReasonEndTurn {
+			t.Fatalf("prompt %q: %+v, %v", text, result, err)
+		}
+	}
+	extension := func(method string, params wire.Request, result any) {
+		t.Helper()
+		body, err := client.CallExtension(ctx, wire.Prefix+method, params)
+		if err != nil {
+			t.Fatalf("%s: %v", method, err)
+		}
+		if result != nil {
+			if err := json.Unmarshal(body, result); err != nil {
+				t.Fatalf("%s: decode response: %v", method, err)
+			}
+		}
+	}
+
+	const first = "Remember the archive marker 历史验证"
+	const second = "Keep this recent exchange"
+	prompt(first)
+	prompt(second)
+	search := req
+	search.Search = wire.SearchQuery{Query: "历史验证"}
+	var hits wire.SearchPage
+	extension("session/search", search, &hits)
+	if len(hits.Matches) != 1 {
+		t.Fatalf("search results: %+v", hits)
+	}
+	match := hits.Matches[0]
+	if match.SessionID != req.SessionID || match.TurnID == "" || match.Role != "user" || match.Snippet != first {
+		t.Fatalf("search match: %+v", match)
+	}
+
+	hasText := func(snapshot wire.ContextSnapshot, text string) bool {
+		return slices.ContainsFunc(snapshot.History, func(message wire.ContextMessage) bool {
+			return strings.Contains(message.Text, text)
+		})
+	}
+	var before wire.ContextSnapshot
+	extension("session/context", req, &before)
+	if before.Model != "demo" || before.Mode != "execute" || before.Tokens.InputTokens <= 0 || len(before.Prompt) == 0 ||
+		!hasText(before, first) || !hasText(before, second) {
+		t.Fatalf("unexpected context before fold: model=%q mode=%q tokens=%+v history=%+v", before.Model, before.Mode, before.Tokens, before.History)
+	}
+	if !slices.ContainsFunc(before.Tools, func(item wire.ContextTool) bool {
+		return item.Name == "message_search" && json.Valid(item.InputSchema)
+	}) {
+		t.Fatal("context snapshot did not include the search tool schema")
+	}
+
+	extension("session/fold", req, nil)
+	var after wire.ContextSnapshot
+	extension("session/context", req, &after)
+	if hasText(after, first) || !hasText(after, second) || !slices.ContainsFunc(after.History, func(item wire.ContextMessage) bool {
+		return item.Kind == "handoff"
+	}) {
+		t.Fatalf("unexpected context after fold: %+v", after.History)
+	}
+	var retained wire.SearchPage
+	extension("session/search", search, &retained)
+	if len(retained.Matches) != 1 || retained.Matches[0] != match {
+		t.Fatalf("fold changed the saved transcript: %+v", retained)
+	}
+
+	const next = "Continue after folding"
+	prompt(next)
+	var resumed wire.ContextSnapshot
+	extension("session/context", req, &resumed)
+	if !hasText(resumed, "Demo response: "+next) {
+		t.Fatalf("same session did not record the next reply: %+v", resumed.History)
+	}
+	if _, err := client.CloseSession(ctx, sdk.CloseSessionRequest{SessionId: session.SessionId}); err != nil {
+		t.Fatal(err)
+	}
+}

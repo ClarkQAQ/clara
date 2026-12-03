@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/automation"
-	"clara-cloud/ent/automationmessage"
-	"clara-cloud/internal/id"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/automation"
+	"clara/internal/db/ent/automationmessage"
+	"clara/internal/id"
 )
 
 type AutomationIMAPPoll struct {

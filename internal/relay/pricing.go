@@ -8,9 +8,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/billing"
-	"clara-cloud/internal/requestlog"
+	"clara/internal/apperror"
+	"clara/internal/billing"
+	"clara/internal/requestlog"
 )
 
 const (

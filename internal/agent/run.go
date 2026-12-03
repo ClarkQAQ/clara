@@ -11,27 +11,27 @@ import (
 	"sync/atomic"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/conversationtitlejob"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/questionwait"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/submission"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/logging"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/core"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/conversationtitlejob"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/questionwait"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/logging"
+	"clara/internal/relay"
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 type job struct {
@@ -50,6 +50,7 @@ type checkpoint struct {
 	Temporary          bool            `json:",omitempty"`
 	PrivateImage       bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
 	PendingMemory      []memoryChange  `json:",omitempty"`
+	PendingInputs      int             `json:",omitempty"` // Unsent messages at the end of History.
 	Rewrite            *contextRewrite `json:",omitempty"`
 	ContextVersion     int64
 	StagedFinal        bool
@@ -63,6 +64,11 @@ type checkpoint struct {
 	ReplyReminderFor   int64  `json:",omitempty"`
 	ReplyAcceptedFor   *int64 `json:",omitempty"`
 	StagedReplyInputID int64  `json:",omitempty"`
+}
+
+func (state *checkpoint) appendPendingInputs(messages ...model.Message) {
+	state.History = append(state.History, messages...)
+	state.PendingInputs += len(messages)
 }
 
 func (s *Service) run(ctx context.Context, j job) error {
@@ -526,7 +532,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		if memory != nil {
 			next.PendingMemory = append(slices.Clone(next.PendingMemory), *memory)
 		}
-		next.History = append(next.History, input...)
+		next.appendPendingInputs(input...)
 		for _, row := range consumed {
 			if err := s.deliverRunInput(ctx, tx, j, row); err != nil {
 				return err
@@ -764,6 +770,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	}
 	if j.tick == nil {
 		startCompaction = func(ctx context.Context) error {
+			if automaticOperation != "" {
+				return nil
+			}
 			var err error
 			automaticOperation, err = s.startRunContextOperation(ctx, j, "compress")
 			return err
@@ -984,6 +993,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			// Tools run after the assembled window is saved. Their context rewrites
 			// must use the saved anchors rather than replaying pending changes.
 			currentPrompt.memory = nil
+			p.pendingInputs = state.PendingInputs
 			p.startCompaction = startCompaction
 			if rewritten {
 				window = nil
@@ -1075,6 +1085,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnModelMessages: func(messages []model.Message) error {
 			messages = pairedProviderTools(messages)
+			state.PendingInputs = 0
 			state.StagedReplyInputID = 0
 			if stepReplyInput != nil {
 				state.StagedReplyInputID = stepReplyInput.ID

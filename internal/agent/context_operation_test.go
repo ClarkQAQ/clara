@@ -9,16 +9,18 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/relay"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 func seedManualContext(t *testing.T, s *Service, clara bool) (*ent.Conversation, []byte) {
@@ -48,17 +50,20 @@ func seedManualContext(t *testing.T, s *Service, clara bool) (*ent.Conversation,
 
 func TestManualClaraCompressionUsesRelayOutputLimit(t *testing.T) {
 	for _, tc := range []struct {
-		name      string
-		maxOutput int64
+		name, protocol string
+		maxOutput      int64
 	}{
-		{name: "provider default"},
-		{name: "configured model limit", maxOutput: 8192},
+		{name: "Responses default", protocol: "responses"},
+		{name: "Responses configured limit", protocol: "responses", maxOutput: 8192},
+		{name: "Completions default", protocol: "completions"},
+		{name: "Completions configured limit", protocol: "completions", maxOutput: 8192},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			s := testService(t)
 			c, _ := seedManualContext(t, s, true)
 			const summary = "The earlier task is complete. The latest task remains open."
+			instruction, _, _ := strings.Cut(prompt.Default("compact"), "\n")
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var input map[string]json.RawMessage
 				if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -66,19 +71,33 @@ func TestManualClaraCompressionUsesRelayOutputLimit(t *testing.T) {
 					w.WriteHeader(http.StatusBadRequest)
 					return
 				}
-				limit, present := input["max_output_tokens"]
+				limitKey, promptKey := "max_output_tokens", "input"
+				if tc.protocol == "completions" {
+					limitKey, promptKey = "max_tokens", "messages"
+				}
+				limit, present := input[limitKey]
 				if tc.maxOutput == 0 {
 					if present {
-						t.Errorf("max_output_tokens = %s, want field omitted", limit)
+						t.Errorf("%s = %s, want field omitted", limitKey, limit)
 					}
 				} else if string(limit) != strconv.FormatInt(tc.maxOutput, 10) {
-					t.Errorf("max_output_tokens = %q, want %d", limit, tc.maxOutput)
+					t.Errorf("%s = %q, want %d", limitKey, limit, tc.maxOutput)
 				}
-				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprintf(w, `{"id":"resp_compact","object":"response","model":"fixture","status":"completed","output":[{"id":"msg_summary","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":%q,"annotations":[]}]}],"usage":{"input_tokens":8,"output_tokens":10,"total_tokens":18}}`, summary)
+				if request := string(input[promptKey]); !strings.Contains(request, "old answer") ||
+					!strings.Contains(request, instruction) {
+					t.Errorf("summary omitted native history or instructions: %s", request)
+				}
+				if tc.protocol == "responses" {
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprintf(w, `{"id":"resp_compact","object":"response","model":"fixture","status":"completed","output":[{"id":"msg_summary","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":%q,"annotations":[]}]}],"usage":{"input_tokens":8,"output_tokens":10,"total_tokens":18}}`, summary)
+				} else {
+					w.Header().Set("Content-Type", "text/event-stream")
+					fmt.Fprintf(w, "data: "+`{"id":"cmpl_compact","model":"fixture","choices":[{"index":0,"delta":{"role":"assistant","content":%q},"finish_reason":null}]}`+"\n\n", summary)
+					fmt.Fprint(w, "data: "+`{"id":"cmpl_compact","model":"fixture","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":8,"completion_tokens":10,"total_tokens":18}}`+"\n\ndata: [DONE]\n\n")
+				}
 			}))
 			t.Cleanup(upstream.Close)
-			useTestModelRelayWithModel(t, s, upstream.URL, "responses", relay.Model{MaxOutput: tc.maxOutput})
+			useTestModelRelayWithModel(t, s, upstream.URL, tc.protocol, relay.Model{MaxOutput: tc.maxOutput})
 			if err := s.Compress(ctx, "one", c.ID); err != nil {
 				t.Fatal(err)
 			}

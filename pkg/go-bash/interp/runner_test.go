@@ -11,10 +11,10 @@ import (
 	mvinterp "mvdan.cc/sh/v3/interp"
 	"mvdan.cc/sh/v3/syntax"
 
-	"clara-cloud/pkg/go-bash/command"
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/memfs"
-	bashinterp "clara-cloud/pkg/go-bash/interp"
+	"clara/pkg/go-bash/command"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/memfs"
+	bashinterp "clara/pkg/go-bash/interp"
 )
 
 // parseFile parses src via mvdan/sh's syntax package — the runner only

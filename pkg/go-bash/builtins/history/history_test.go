@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/history"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/runtimestate"
+	"clara/pkg/go-bash/builtins/history"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/runtimestate"
 )
 
 func runCmd(t *testing.T, c *command.Context, args ...string) (string, string, int) {

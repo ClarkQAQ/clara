@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/parser"
-	"clara-cloud/pkg/go-bash/transform"
-	teeplugin "clara-cloud/pkg/go-bash/transform/plugins/tee"
+	"clara/pkg/go-bash/parser"
+	"clara/pkg/go-bash/transform"
+	teeplugin "clara/pkg/go-bash/transform/plugins/tee"
 )
 
 func TestTeeWrapsSingleCommand(t *testing.T) {

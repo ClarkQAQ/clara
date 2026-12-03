@@ -8,3 +8,6 @@
 /test-results/
 
 .DS_Store
+
+/clara-code
+/clara-code.exe

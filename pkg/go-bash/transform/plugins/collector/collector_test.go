@@ -3,9 +3,9 @@ package collector_test
 import (
 	"testing"
 
-	"clara-cloud/pkg/go-bash/parser"
-	"clara-cloud/pkg/go-bash/transform"
-	"clara-cloud/pkg/go-bash/transform/plugins/collector"
+	"clara/pkg/go-bash/parser"
+	"clara/pkg/go-bash/transform"
+	"clara/pkg/go-bash/transform/plugins/collector"
 )
 
 func TestCollectorBasic(t *testing.T) {

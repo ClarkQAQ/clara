@@ -10,14 +10,14 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/sidebargroup"
-	"clara-cloud/ent/submission"
-	"clara-cloud/ent/trashfile"
-	"clara-cloud/ent/trashitem"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/sidebargroup"
+	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/trashfile"
+	"clara/internal/db/ent/trashitem"
 )
 
 const legacyProjectsRoot = "/.agents/projects"

@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"slices"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/internal/agent/prompts"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 const skipReplyToolName = "skip_reply"

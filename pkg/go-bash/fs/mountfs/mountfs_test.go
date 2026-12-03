@@ -3,10 +3,10 @@ package mountfs_test
 import (
 	"testing"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/fstest"
-	"clara-cloud/pkg/go-bash/fs/memfs"
-	"clara-cloud/pkg/go-bash/fs/mountfs"
+	gobashfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/fstest"
+	"clara/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/fs/mountfs"
 )
 
 // TestContract runs the shared FileSystem contract suite against a

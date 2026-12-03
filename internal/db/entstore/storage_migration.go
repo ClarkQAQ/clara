@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/specialfile"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/specialfile"
 )
 
 func (s *Store) migrateStorageNodes(ctx context.Context) error {

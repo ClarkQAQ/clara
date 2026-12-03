@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/command"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/command"
 )
 
 // TestPhase8RegistryExposed asserts that New surfaces a non-nil

@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 )
 
 // ConversationFile resolves authorized content for one active attachment.

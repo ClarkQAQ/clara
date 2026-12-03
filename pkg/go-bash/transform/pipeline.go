@@ -16,8 +16,8 @@ package transform
 import (
 	"fmt"
 
-	"clara-cloud/pkg/go-bash/ast"
-	"clara-cloud/pkg/go-bash/parser"
+	"clara/pkg/go-bash/ast"
+	"clara/pkg/go-bash/parser"
 )
 
 // Pipeline is the ordered plugin orchestrator.

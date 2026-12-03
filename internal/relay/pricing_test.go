@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/testutil"
 )
 
 func TestWeeklyPriceAtRequestStart(t *testing.T) {

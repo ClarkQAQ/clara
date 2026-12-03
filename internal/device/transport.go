@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/tool/fs/sftp"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/tool/fs/sftp"
 	"golang.org/x/crypto/ssh"
 )
 

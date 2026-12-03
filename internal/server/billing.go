@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/billing"
-	"clara-cloud/internal/requestlog"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/billing"
+	"clara/internal/requestlog"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

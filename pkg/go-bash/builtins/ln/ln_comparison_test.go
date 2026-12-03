@@ -3,8 +3,8 @@ package ln_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/ln"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/ln"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

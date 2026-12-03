@@ -8,9 +8,9 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

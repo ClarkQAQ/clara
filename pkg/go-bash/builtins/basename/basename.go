@@ -18,8 +18,8 @@ import (
 	"io"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "basename NAME [SUFFIX] | basename -a NAME... | basename -s SUFFIX NAME..."

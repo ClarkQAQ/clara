@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/oidcidentity"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/audit"
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/oidcidentity"
 )
 
 var (

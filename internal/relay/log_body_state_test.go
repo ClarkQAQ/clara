@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"clara-cloud/internal/requestlog"
+	"clara/internal/requestlog"
 )
 
 func TestRequestLogBodyMissingReasons(t *testing.T) {

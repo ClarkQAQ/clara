@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 type fileTools struct {

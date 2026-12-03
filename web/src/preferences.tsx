@@ -11,7 +11,7 @@ import { create, fromJson, toJson } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { DisplayError, errorMessage as message } from './errors'
-import type { ConversationWorkspaceSidebarSettings } from './rpc/clara/v1/conversations_pb'
+import type { ConversationWorkspaceSidebarSettings } from './rpc/cloud/v1/conversations_pb'
 import {
   ComposerSettingsSchema,
   type ComposerSettings,
@@ -21,7 +21,7 @@ import {
   type AppearanceProfile,
   type AppearanceSettings,
   type SidebarSettings,
-} from './rpc/clara/v1/preferences_pb'
+} from './rpc/cloud/v1/preferences_pb'
 
 export const accents: Record<string, string> = {
   gray: '#73798b',

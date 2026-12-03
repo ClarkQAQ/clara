@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AutomationMenu, triggerLabels, type AutomationStore } from './automations'
 import { ChevronRightIcon, ClockIcon, PlusIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
 import { dateLabel } from './panels'
-import type { Automation } from './rpc/clara/v1/integrations_pb'
+import type { Automation } from './rpc/cloud/v1/integrations_pb'
 import { SidebarMenu } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 

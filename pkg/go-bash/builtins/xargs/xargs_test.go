@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/echo"
-	"clara-cloud/pkg/go-bash/builtins/xargs"
-	"clara-cloud/pkg/go-bash/command"
+	_ "clara/pkg/go-bash/builtins/echo"
+	"clara/pkg/go-bash/builtins/xargs"
+	"clara/pkg/go-bash/command"
 )
 
 func newReg(t *testing.T) *command.Registry {

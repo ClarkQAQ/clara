@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	_ "clara-cloud/pkg/go-bash/builtins"
+	gobash "clara/pkg/go-bash"
+	_ "clara/pkg/go-bash/builtins"
 )
 
 // TestAliasExpansionPhase11 verifies alias parse-time expansion fires

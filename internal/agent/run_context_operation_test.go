@@ -8,28 +8,32 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/contextoperation"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/contextoperation"
+	"clara/pkg/model"
 )
 
 type gatedContextSummary struct {
 	capturedPromptModel
-	entered   chan struct{}
-	release   chan struct{}
-	generated bool
-	fail      bool
+	entered  chan struct{}
+	release  chan struct{}
+	attempts int
+	fail     bool
+	overflow bool
 }
 
 func (*gatedContextSummary) ModelLimits() (int64, int64, []string) {
-	return 60000, 100, []string{"text"}
+	return 32000, 100, []string{"text"}
 }
 
 func (m *gatedContextSummary) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
-	if m.generated || !demoSummaryRequest(call) {
+	m.attempts++
+	if !demoSummaryRequest(call) || m.attempts > 1 && !m.overflow || m.attempts > 2 {
 		return nil, errors.New("unexpected generation request")
 	}
-	m.generated = true
+	if m.attempts == 2 {
+		return demoText("compressed handoff"), nil
+	}
 	close(m.entered)
 	select {
 	case <-ctx.Done():
@@ -38,18 +42,23 @@ func (m *gatedContextSummary) Generate(ctx context.Context, call model.Call) (*m
 		if m.fail {
 			return nil, errors.New("summary generation failed")
 		}
+		if m.overflow {
+			return nil, &model.ProviderError{Message: "fixture context overflow", ContextTooLargeErr: true}
+		}
 		return demoText("compressed handoff"), nil
 	}
 }
 
 func TestRunContextOperationQueuesFollowups(t *testing.T) {
 	for _, tc := range []struct {
-		name  string
-		tool  bool
-		fails bool
-		stops bool
+		name     string
+		tool     bool
+		fails    bool
+		stops    bool
+		overflow bool
 	}{
 		{name: "automatic compression"},
+		{name: "automatic compression retries", overflow: true},
 		{name: "automatic compression stopped", stops: true},
 		{name: "tool compression", tool: true},
 		{name: "tool compression failure", tool: true, fails: true},
@@ -66,14 +75,18 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 			if !tc.tool {
 				oldInput += strings.Repeat(" old details", 10000)
 			}
-			history, err := json.Marshal([]model.Message{model.NewUserMessage(oldInput)})
+			oldHistory := []model.Message{model.NewUserMessage(oldInput)}
+			if tc.overflow {
+				oldHistory = append(oldHistory, model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "old answer"}}})
+			}
+			history, err := json.Marshal(oldHistory)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if err := s.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(c.ID)).SetHistory(history).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			modelFixture := &gatedContextSummary{entered: make(chan struct{}), release: make(chan struct{}), fail: tc.fails}
+			modelFixture := &gatedContextSummary{entered: make(chan struct{}), release: make(chan struct{}), fail: tc.fails, overflow: tc.overflow}
 			if tc.tool {
 				modelFixture.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
 					if step != 1 {
@@ -142,6 +155,12 @@ func TestRunContextOperationQueuesFollowups(t *testing.T) {
 			operation, err = s.DB.ContextOperation.Get(ctx, operation.ID)
 			if err != nil || string(operation.State) != wantState {
 				t.Fatalf("compression state: %v %v", operation, err)
+			}
+			if tc.overflow {
+				count, err := s.DB.ContextOperation.Query().Where(contextoperation.TurnIDEQ(j.turn)).Count(ctx)
+				if count != 1 || modelFixture.attempts != 2 || err != nil {
+					t.Fatalf("compaction used %d operations and %d attempts: %v", count, modelFixture.attempts, err)
+				}
 			}
 			working, err := workingContext(ctx, s.DB.Client, c.ID)
 			if err != nil {

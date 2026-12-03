@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	"clara-code/pkg/model"
+	"clara/pkg/model"
 )
 
 func TestMessageSearchReturnsCurrentReactionsOnClaraWebReply(t *testing.T) {

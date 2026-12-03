@@ -3,8 +3,8 @@ package pwd_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/pwd"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/pwd"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

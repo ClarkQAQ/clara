@@ -8,7 +8,7 @@ import { useErrorReporter } from './error-provider'
 import { checkLibraryResponse } from './library-api'
 import { ArrowLeftIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, LinkIcon, TrashIcon, UploadIcon, UsersIcon } from './openai-icons'
 import { PanelStatus, usePanel } from './panels'
-import { AccountStorageService, type StorageShare } from './rpc/clara/v1/account_storage_pb'
+import { AccountStorageService, type StorageShare } from './rpc/cloud/v1/account_storage_pb'
 import { TooltipButton } from './tooltip'
 
 const storageApi = createClient(AccountStorageService, rpcTransport)

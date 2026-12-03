@@ -7,7 +7,7 @@ package wait
 import (
 	"context"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the wait command.

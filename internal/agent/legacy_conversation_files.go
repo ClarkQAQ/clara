@@ -12,17 +12,17 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/submission"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
+	"clara/pkg/model"
 )
 
 const (

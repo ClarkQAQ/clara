@@ -24,7 +24,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
-	"clara-cloud/pkg/go-bash/ast"
+	"clara/pkg/go-bash/ast"
 )
 
 // Serialize renders s back to a bash source string. It prefers the

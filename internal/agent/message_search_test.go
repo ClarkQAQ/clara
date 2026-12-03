@@ -4,10 +4,10 @@ import (
 	"slices"
 	"testing"
 
-	"clara-cloud/ent/conversation"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestRecallPublishesAttachmentPathsOnlyAfterDelivery(t *testing.T) {

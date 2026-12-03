@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/gunzip"
-	gz "clara-cloud/pkg/go-bash/builtins/gzip"
-	"clara-cloud/pkg/go-bash/builtins/zcat"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/builtins/gunzip"
+	gz "clara/pkg/go-bash/builtins/gzip"
+	"clara/pkg/go-bash/builtins/zcat"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func newCtx(t *testing.T, stdin string) (*command.Context, *bytes.Buffer, *bytes.Buffer) {

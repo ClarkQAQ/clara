@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/modelchannel"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/cache"
-	"clara-cloud/internal/id"
+	"clara/internal/apperror"
+	"clara/internal/cache"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/modelchannel"
+	"clara/internal/id"
 )
 
 var ErrCatalogExpired = apperror.New("model_catalog_expired", "Model catalog expired. Fetch it again.")

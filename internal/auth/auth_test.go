@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/auditentry"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/config"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/auditentry"
+	"clara/internal/testutil"
 )
 
 func TestRegisterFirstAdministratorAndPromoteExisting(t *testing.T) {

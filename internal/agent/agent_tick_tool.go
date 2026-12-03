@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"clara-cloud/ent"
-	"clara-code/pkg/tool"
+	"clara/internal/db/ent"
+	"clara/pkg/tool"
 )
 
 func (s *Service) tickSubscriptionsTool(account string) tool.Tool {

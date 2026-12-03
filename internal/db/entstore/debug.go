@@ -67,10 +67,10 @@ func statementCaller() uintptr {
 	for _, pc := range stack[:n] {
 		frame, _ := runtime.CallersFrames([]uintptr{pc}).Next()
 		name := frame.Function
-		if strings.HasPrefix(name, "clara-cloud/ent.") || strings.HasPrefix(name, "clara-cloud/ent/") {
+		if strings.HasPrefix(name, "clara/internal/db/ent.") || strings.HasPrefix(name, "clara/internal/db/ent/") {
 			continue
 		}
-		if strings.HasPrefix(name, "clara-cloud/") || strings.HasPrefix(name, "clara-cloud.") || strings.HasPrefix(name, "main.") {
+		if strings.HasPrefix(name, "clara/internal/") || strings.HasPrefix(name, "main.") {
 			return pc
 		}
 	}

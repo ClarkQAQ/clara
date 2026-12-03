@@ -5,13 +5,13 @@ import (
 	"errors"
 	"strings"
 
-	"clara-cloud/internal/calendar"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/calendar"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 )
 
-var _ clarav1connect.CalendarServiceHandler = (*Server)(nil)
+var _ cloudv1connect.CalendarServiceHandler = (*Server)(nil)
 
 func calendarCall[Req, Res any](s *Server, ctx context.Context, req *connect.Request[Req], run func(string, *Req) (*Res, error)) (*connect.Response[Res], error) {
 	account, err := s.account(ctx, req.Header())

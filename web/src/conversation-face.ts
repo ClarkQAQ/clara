@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isActiveTurn } from './agent-execution'
-import type { Event, Turn } from './rpc/clara/v1/conversations_pb'
+import type { Event, Turn } from './rpc/cloud/v1/conversations_pb'
 import type { ClaraFaceState, FaceReaction } from './clara-face'
 import { faceExpressions } from './clara-face-motion'
 

@@ -16,8 +16,8 @@ import (
 	"github.com/tcolgate/mp3"
 	"github.com/thesyncim/gopus/container/ogg"
 
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/speech"
+	"clara/internal/channel/wire"
+	"clara/internal/speech"
 )
 
 func TestPrepareTelegramPhotoAndSticker(t *testing.T) {

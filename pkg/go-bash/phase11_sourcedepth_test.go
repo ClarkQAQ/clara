@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	_ "clara-cloud/pkg/go-bash/builtins"
-	"clara-cloud/pkg/go-bash/fs"
+	gobash "clara/pkg/go-bash"
+	_ "clara/pkg/go-bash/builtins"
+	"clara/pkg/go-bash/fs"
 )
 
 // TestSourceDepthEnforced verifies /bin/source bumps Context.SourceDepth

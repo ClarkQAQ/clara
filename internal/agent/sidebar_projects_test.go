@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/accountpreference"
-	"clara-cloud/ent/file"
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/accountpreference"
+	"clara/internal/db/ent/file"
 )
 
 func TestProjectSidebarCreateRetryAndDelete(t *testing.T) {

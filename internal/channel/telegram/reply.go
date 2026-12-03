@@ -8,7 +8,7 @@ import (
 	"github.com/gotd/td/constant"
 	"github.com/gotd/td/tg"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func (c *connection) inboundReply(ctx context.Context, peer constant.TDLibPeerID, reply *tg.MessageReplyHeader, protected bool, inbound *wire.Inbound) error {

@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"testing"
 
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-code/pkg/model"
+	"clara/internal/agent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/run"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/pkg/model"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )

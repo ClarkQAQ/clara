@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/echo"
-	"clara-cloud/pkg/go-bash/builtins/find"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	_ "clara/pkg/go-bash/builtins/echo"
+	"clara/pkg/go-bash/builtins/find"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func newReg() *command.Registry {

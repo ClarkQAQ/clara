@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/speech"
+	"clara/internal/agent"
+	"clara/internal/db/ent"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/speech"
 	"connectrpc.com/connect"
 )
 

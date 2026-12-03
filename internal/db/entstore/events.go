@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 type eventTopic struct {

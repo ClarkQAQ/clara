@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/channel/wire"
-	"clara-code/pkg/model"
+	"clara/internal/channel/wire"
+	"clara/pkg/model"
 )
 
 func TestModelMessageReferencesKeepLegacyOrderAndSkipMissingIDs(t *testing.T) {

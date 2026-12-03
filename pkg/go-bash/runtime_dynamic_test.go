@@ -1,8 +1,8 @@
 package gobash_test
 
 import (
-	gobash "clara-cloud/pkg/go-bash"
-	gbfs "clara-cloud/pkg/go-bash/fs"
+	gobash "clara/pkg/go-bash"
+	gbfs "clara/pkg/go-bash/fs"
 	"context"
 	"errors"
 	"strings"

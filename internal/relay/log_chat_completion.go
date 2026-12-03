@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/internal/requestlog"
+	"clara/internal/requestlog"
 )
 
 type chatLogFields map[string]any

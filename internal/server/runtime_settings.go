@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/billing"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/apperror"
+	"clara/internal/billing"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 )
 

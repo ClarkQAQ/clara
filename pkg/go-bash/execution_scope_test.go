@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 func TestNestedExecutionSharesCommandBudget(t *testing.T) {

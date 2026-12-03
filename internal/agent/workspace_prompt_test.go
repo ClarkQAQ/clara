@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/device"
-	"clara-cloud/internal/secret"
-	"clara-code/pkg/model"
+	"clara/internal/device"
+	"clara/internal/secret"
+	"clara/pkg/model"
 )
 
 func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {

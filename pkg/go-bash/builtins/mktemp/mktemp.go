@@ -11,8 +11,8 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const helpText = `mktemp - create a temporary file or directory and print its name

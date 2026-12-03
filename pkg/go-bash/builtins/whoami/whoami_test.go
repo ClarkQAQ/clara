@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/whoami"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/whoami"
+	"clara/pkg/go-bash/command"
 )
 
 func TestWhoami(t *testing.T) {

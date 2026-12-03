@@ -1,4 +1,4 @@
-import type { Event } from './rpc/clara/v1/conversations_pb'
+import type { Event } from './rpc/cloud/v1/conversations_pb'
 
 type Resolution = {sequence?: bigint; answers: Record<string, string>; canceled: boolean}
 

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/requestlog"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/requestlog"
+	"clara/internal/testutil"
 	"github.com/coder/websocket"
 )
 

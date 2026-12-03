@@ -21,8 +21,8 @@ import (
 	"strconv"
 	stdstrings "strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "sed [-nE] [-i[SUFFIX]] [-e SCRIPT | -f FILE]... [SCRIPT] [FILE...]"

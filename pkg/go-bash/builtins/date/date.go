@@ -27,8 +27,8 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "date [-uR] [-d STRING] [-r FILE] [+FORMAT]"

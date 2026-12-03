@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	htmd "clara-cloud/pkg/go-bash/builtins/htmltomarkdown"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	htmd "clara/pkg/go-bash/builtins/htmltomarkdown"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func runCmd(t *testing.T, c *command.Context, args ...string) (string, string, int) {

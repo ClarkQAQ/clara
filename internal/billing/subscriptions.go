@@ -5,11 +5,11 @@ import (
 	"math/big"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/billingsubscription"
-	"clara-cloud/ent/billingwindow"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/apperror"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/billingsubscription"
+	"clara/internal/db/ent/billingwindow"
+	"clara/internal/db/entstore"
 )
 
 func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, settings Settings, input AccountUpdate, at int64) error {

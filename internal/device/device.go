@@ -13,13 +13,13 @@ import (
 	"time"
 	"unicode"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/device"
-	"clara-cloud/ent/sshkey"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/secret"
+	"clara/internal/apperror"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/device"
+	"clara/internal/db/ent/sshkey"
+	"clara/internal/db/entstore"
+	"clara/internal/secret"
 )
 
 var (

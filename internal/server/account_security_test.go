@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/secret"
-	"clara-cloud/internal/testutil"
+	"clara/internal/auth"
+	"clara/internal/config"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/secret"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
 
@@ -59,7 +59,7 @@ func TestAccountSecurityConnect(t *testing.T) {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	localOrigin := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
-	client := clarav1connect.NewCloudServiceClient(server.Client(), localOrigin+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), localOrigin+"/api/rpc")
 	const password = "test account password"
 	registered, err := client.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: "owner@example.test", Password: password}))
 	if err != nil {
@@ -75,7 +75,7 @@ func TestAccountSecurityConnect(t *testing.T) {
 	if err != nil || !methods.Msg.PasskeysEnabled || methods.Msg.PasskeyOrigin != localOrigin {
 		t.Fatalf("sign-in methods: %v, %v", methods, err)
 	}
-	ipClient := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
+	ipClient := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	methods, err = ipClient.GetAuthMethods(ctx, connect.NewRequest(&v1.GetAuthMethodsRequest{}))
 	if err != nil || methods.Msg.PasskeysEnabled || methods.Msg.PasskeyOrigin != "" || len(methods.Msg.Oidc) != 1 {
 		t.Fatalf("sign-in methods on loopback IP: %v, %v", methods, err)
@@ -145,7 +145,7 @@ func TestAccountSecurityConnect(t *testing.T) {
 		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(proxied.Close)
-	proxyClient := clarav1connect.NewCloudServiceClient(proxied.Client(), proxied.URL+"/api/rpc")
+	proxyClient := cloudv1connect.NewCloudServiceClient(proxied.Client(), proxied.URL+"/api/rpc")
 	methods, err = proxyClient.GetAuthMethods(ctx, connect.NewRequest(&v1.GetAuthMethodsRequest{}))
 	if err != nil || !methods.Msg.PasskeysEnabled || methods.Msg.PasskeyOrigin != "https://"+proxyHost {
 		t.Fatalf("sign-in methods via TLS proxy: %v, %v", methods, err)

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	gbtar "clara-cloud/pkg/go-bash/builtins/tar"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	gbtar "clara/pkg/go-bash/builtins/tar"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func newCtx(t *testing.T) (*command.Context, *bytes.Buffer, *bytes.Buffer) {

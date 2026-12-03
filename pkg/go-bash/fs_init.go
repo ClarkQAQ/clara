@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	gbfs "clara-cloud/pkg/go-bash/fs"
+	"clara/pkg/go-bash/command"
+	gbfs "clara/pkg/go-bash/fs"
 )
 
 // The spec — Filesystem Init & Default Layout.

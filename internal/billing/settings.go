@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara-cloud/internal/apperror"
+	"clara/internal/apperror"
 )
 
 type Settings struct {

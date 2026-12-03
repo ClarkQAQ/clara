@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-code/pkg/model"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/pkg/model"
 )
 
 func testService(t *testing.T) *Service {

@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "du [-sh] [-a] [-c] [-d DEPTH] [-b|-k|-m] PATH..."

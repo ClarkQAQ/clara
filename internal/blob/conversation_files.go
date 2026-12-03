@@ -11,13 +11,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	conversationrow "clara-cloud/ent/conversation"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/submission"
-	"clara-cloud/ent/trashfile"
-	"clara-cloud/ent/trashitem"
+	"clara/internal/db/ent"
+	conversationrow "clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/trashfile"
+	"clara/internal/db/ent/trashitem"
 	"entgo.io/ent/dialect/sql"
 )
 

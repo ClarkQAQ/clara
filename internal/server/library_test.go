@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/testutil"
+	"clara/internal/auth"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
 

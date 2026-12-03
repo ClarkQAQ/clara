@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/ast"
-	"clara-cloud/pkg/go-bash/parser"
-	"clara-cloud/pkg/go-bash/transform"
+	"clara/pkg/go-bash/ast"
+	"clara/pkg/go-bash/parser"
+	"clara/pkg/go-bash/transform"
 )
 
 // roundTripScripts is the curated representative set: each script must

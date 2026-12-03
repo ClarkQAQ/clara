@@ -10,12 +10,12 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/device"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/util/errs"
+	"clara/internal/blob"
+	"clara/internal/db/entstore"
+	"clara/internal/device"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/util/errs"
 )
 
 const (

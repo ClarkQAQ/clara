@@ -8,12 +8,12 @@ import (
 	"sync"
 	"testing"
 
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
+	"clara/internal/agent/prompts"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent/agentcontext"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 type capturedPromptModel struct {
@@ -587,9 +587,10 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 
 type promptBudgetModel struct {
 	capturedPromptModel
-	window    int64
-	summary   bool
-	sawMemory bool
+	window     int64
+	summary    bool
+	sawMemory  bool
+	sawPending bool
 }
 
 func (m *promptBudgetModel) ModelLimits() (int64, int64, []string) {
@@ -597,9 +598,10 @@ func (m *promptBudgetModel) ModelLimits() (int64, int64, []string) {
 }
 
 func (m *promptBudgetModel) Generate(_ context.Context, call model.Call) (*model.Response, error) {
+	m.summary = strings.Contains(promptLayerText(call, model.MessageRoleAssistant), "old-context-marker")
 	user := promptLayerText(call, model.MessageRoleUser)
-	m.summary = strings.Contains(user, "old-context-marker")
 	m.sawMemory = strings.Contains(user, "obsolete-memory-marker")
+	m.sawPending = strings.Contains(user, "current input marker")
 	return demoText("compressed handoff"), nil
 }
 
@@ -614,8 +616,11 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	if err := service.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte(rules), 0600, true, true); err != nil {
 		t.Fatal(err)
 	}
-	old := model.NewUserMessage("old-context-marker " + strings.Repeat("old detail ", 5500))
-	history, err := json.Marshal([]model.Message{old})
+	old := []model.Message{
+		model.NewUserMessage("old input"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "old-context-marker " + strings.Repeat("old detail ", 9000)}}},
+	}
+	history, err := json.Marshal(old)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +635,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, previous, err := (prompt.Window{}).Prepare([]model.Message{old}, append(assembled.fragments, oldMemory.fragment()))
+	_, previous, err := (prompt.Window{}).Prepare(old, append(assembled.fragments, oldMemory.fragment()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -643,14 +648,14 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	}
 	writeTestMemory(t, service, "")
 	// The original transcript fits on its own. The host layers trigger compaction.
-	language := &promptBudgetModel{window: 64000}
+	language := &promptBudgetModel{window: 42000}
 	service.Model = language
 	submitTest(t, service, c.ID, "current input marker", "steer")
 	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if !language.summary || language.sawMemory || len(language.calls) != 1 {
-		t.Fatalf("unexpected compacted request: summary=%v, stale memory=%v, requests=%d", language.summary, language.sawMemory, len(language.calls))
+	if !language.summary || language.sawMemory || language.sawPending || len(language.calls) != 1 {
+		t.Fatalf("unexpected compacted request: summary=%v, stale memory=%v, pending input=%v, requests=%d", language.summary, language.sawMemory, language.sawPending, len(language.calls))
 	}
 	call := language.calls[0]
 	requirePromptText(t, requireDeveloperPrefix(t, call), prompt.Default("base"), "# Coding workflow")
@@ -663,6 +668,9 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	history = working.History
 	durable := string(history)
 	requirePromptText(t, durable, "compressed handoff", "current input marker")
+	if strings.Index(durable, "compressed handoff") > strings.Index(durable, "current input marker") {
+		t.Fatal("pending input was placed before the handoff")
+	}
 	if strings.Contains(durable, "account-instruction-marker") || strings.Contains(durable, "old-context-marker") || strings.Contains(durable, "# Coding workflow") {
 		t.Fatal("compaction persisted request-only context or retained the old transcript")
 	}

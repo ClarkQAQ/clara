@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/audit"
+	"clara/internal/runtimesettings"
 )
 
 func TestAgentAppliesRuntimeQuotas(t *testing.T) {

@@ -3,8 +3,8 @@ package server
 import (
 	"strings"
 
-	"clara-cloud/internal/apperror"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/apperror"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

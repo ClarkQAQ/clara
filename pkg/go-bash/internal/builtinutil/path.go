@@ -3,7 +3,7 @@ package builtinutil
 import (
 	"strings"
 
-	gbfs "clara-cloud/pkg/go-bash/fs"
+	gbfs "clara/pkg/go-bash/fs"
 )
 
 // ResolvePath joins a possibly-relative path against the dispatch

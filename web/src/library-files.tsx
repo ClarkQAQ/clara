@@ -11,7 +11,7 @@ import { useKnowledgeCursor } from './knowledge-data'
 import {
   ArrowLeftIcon, BookOpenIcon, CopyIcon, DotsIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
-import type { File as WorkspaceFile } from './rpc/clara/v1/workspace_pb'
+import type { File as WorkspaceFile } from './rpc/cloud/v1/workspace_pb'
 import { SidebarMenu } from './sidebar-menu'
 import { StorageShareDialog } from './storage-sharing'
 import { TooltipButton } from './tooltip'

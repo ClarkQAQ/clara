@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/blob"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 )
 
 func TestMemoryMountsAndProjectRules(t *testing.T) {

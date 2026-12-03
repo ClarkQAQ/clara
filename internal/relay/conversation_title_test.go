@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/requestlog"
-	"clara-cloud/internal/testutil"
-	"clara-code/pkg/model"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/requestlog"
+	"clara/internal/testutil"
+	"clara/pkg/model"
 )
 
 func newTitleRelayTest(t *testing.T, handler http.HandlerFunc) (*Service, model.LanguageModel) {

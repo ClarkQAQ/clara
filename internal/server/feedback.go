@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/messagefeedback"
-	"clara-cloud/ent/messagefeedbacksnapshotitem"
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/messagefeedback"
+	"clara/internal/db/ent/messagefeedbacksnapshotitem"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )

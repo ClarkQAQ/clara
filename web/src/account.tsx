@@ -7,8 +7,8 @@ import { PanelStatus, usePanel } from './panels'
 import { ChangePasswordDialog, SecurityTaskDialog, securityTime } from './account-security-dialogs'
 import { supportsPasskeys, type SecurityReturn, type SecurityTask } from './account-security-auth'
 import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
-import type { Account, Session } from './rpc/clara/v1/accounts_pb'
-import type { GetAccountSecurityResponse } from './rpc/clara/v1/account_security_pb'
+import type { Account, Session } from './rpc/cloud/v1/accounts_pb'
+import type { GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 import './account-security.css'
 
 type Report = (error: unknown) => void

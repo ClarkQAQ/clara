@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 
 	"gopkg.in/yaml.v3"
 )

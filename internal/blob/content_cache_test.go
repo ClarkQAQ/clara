@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/cache"
+	"clara/internal/cache"
 )
 
 type countingBlobBackend struct {

@@ -6,8 +6,8 @@ import (
 	"crypto/sha256"
 	"hash"
 
-	"clara-cloud/pkg/go-bash/builtins/md5sum"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/md5sum"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the sha256sum command.

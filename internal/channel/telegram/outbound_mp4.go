@@ -14,7 +14,7 @@ import (
 	"github.com/Eyevinn/mp4ff/mp4"
 	"github.com/tcolgate/mp3"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func prepareAudio(ctx context.Context, file wire.File) (wire.File, error) {

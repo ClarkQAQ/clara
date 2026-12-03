@@ -11,9 +11,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/blob"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 )
 
 type searchInput struct {

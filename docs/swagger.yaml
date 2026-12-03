@@ -1,6 +1,6 @@
 openapi_options:
   file:
-    - file: clara/v1/cloud.proto
+    - file: cloud/v1/cloud.proto
       option:
         info:
           title: Clara Connect API
@@ -27,21 +27,21 @@ openapi_options:
           - security_requirement:
               SessionToken: {}
   method:
-    - method: clara.v1.CloudService.GetAuthMethods
+    - method: cloud.v1.CloudService.GetAuthMethods
       option: &anonymous
         # An empty requirement makes the generator emit an explicit empty security array.
         security: [{}]
-    - method: clara.v1.CloudService.Register
+    - method: cloud.v1.CloudService.Register
       option: *anonymous
-    - method: clara.v1.CloudService.Login
+    - method: cloud.v1.CloudService.Login
       option: *anonymous
-    - method: clara.v1.CloudService.BeginPasskeyLogin
+    - method: cloud.v1.CloudService.BeginPasskeyLogin
       option: *anonymous
-    - method: clara.v1.CloudService.FinishPasskeyLogin
+    - method: cloud.v1.CloudService.FinishPasskeyLogin
       option: *anonymous
-    - method: clara.v1.CloudService.RedeemLoginLink
+    - method: cloud.v1.CloudService.RedeemLoginLink
       option: *anonymous
-    - method: clara.v1.CloudService.WatchClara
+    - method: cloud.v1.CloudService.WatchClara
       option: &server_stream
         consumes: &framed [application/connect+json, application/connect+proto]
         produces: *framed
@@ -52,23 +52,23 @@ openapi_options:
               json_schema:
                 type: [STRING]
                 format: binary
-    - method: clara.v1.CloudService.WatchConversationWorkspace
+    - method: cloud.v1.CloudService.WatchConversationWorkspace
       option: *server_stream
-    - method: clara.v1.CloudService.WatchConversation
+    - method: cloud.v1.CloudService.WatchConversation
       option: *server_stream
-    - method: clara.v1.KnowledgeSpacesService.WatchPage
+    - method: cloud.v1.KnowledgeSpacesService.WatchPage
       option: *server_stream
-    - method: clara.v1.AccountStorageService.WatchStorageShares
+    - method: cloud.v1.AccountStorageService.WatchStorageShares
       option: *server_stream
-    - method: clara.v1.AccountStorageService.WatchStorageEntry
+    - method: cloud.v1.AccountStorageService.WatchStorageEntry
       option: *server_stream
-    - method: clara.v1.CloudService.ListSkills
+    - method: cloud.v1.CloudService.ListSkills
       option: *server_stream
-    - method: clara.v1.CloudService.StreamMessageSpeech
+    - method: cloud.v1.CloudService.StreamMessageSpeech
       option: *server_stream
-    - method: clara.v1.CloudService.WatchRequestLogs
+    - method: cloud.v1.CloudService.WatchRequestLogs
       option: *server_stream
-    - method: clara.v1.CloudService.ExportRequestLogs
+    - method: cloud.v1.CloudService.ExportRequestLogs
       option: *server_stream
-    - method: clara.v1.CloudService.ExportAudit
+    - method: cloud.v1.CloudService.ExportAudit
       option: *server_stream

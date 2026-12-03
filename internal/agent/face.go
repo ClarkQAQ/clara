@@ -6,12 +6,12 @@ import (
 	"slices"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/pkg/tool"
 )
 
 const (

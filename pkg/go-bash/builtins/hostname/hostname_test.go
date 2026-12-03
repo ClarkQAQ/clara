@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/hostname"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/builtins/hostname"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func run(t *testing.T, ctx *command.Context, args ...string) (string, string, int) {

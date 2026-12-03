@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agenttickrun"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/residentagent"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agenttickrun"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/residentagent"
+	"clara/pkg/model"
 )
 
 func testAgentTickOwner(t *testing.T) (*Service, *ent.Conversation, int64) {

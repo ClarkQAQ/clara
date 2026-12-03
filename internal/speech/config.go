@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/cache"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/cache"
+	"clara/internal/config"
+	"clara/internal/runtimesettings"
 )
 
 var (

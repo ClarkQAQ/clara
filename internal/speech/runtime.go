@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"sync"
 
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/runtimesettings"
 )
 
 // Runtime reuses a client while its voice configuration is unchanged.

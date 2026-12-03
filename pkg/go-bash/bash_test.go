@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	gobash "clara-cloud/pkg/go-bash"
+	gobash "clara/pkg/go-bash"
 )
 
 // TestNewZeroOptions covers the Phase 1 acceptance criterion that

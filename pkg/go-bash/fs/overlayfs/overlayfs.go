@@ -22,9 +22,9 @@ import (
 	"strings"
 	"time"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/memfs"
-	"clara-cloud/pkg/go-bash/fs/realfs"
+	gobashfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/fs/realfs"
 )
 
 // Options configures an FS instance.

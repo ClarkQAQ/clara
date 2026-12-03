@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
+	"clara/internal/agent/prompts"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 const (

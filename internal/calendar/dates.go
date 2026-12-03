@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara-cloud/internal/apperror"
+	"clara/internal/apperror"
 )
 
 const defaultTimezone = "Asia/Shanghai"

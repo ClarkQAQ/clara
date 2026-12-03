@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/pkg/model"
 )
 
 func demoManagement(call model.Call) (*model.Response, bool) {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func runT(t *testing.T, args ...string) int {

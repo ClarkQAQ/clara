@@ -7,16 +7,16 @@ import (
 	"errors"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/channelinput"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/agent"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/channelinput"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/db/entstore"
 )
 
 const channelDeliveryTimeout = 30 * time.Second

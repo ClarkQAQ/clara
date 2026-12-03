@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { FileText, Image, Volume2 } from 'lucide-react'
 import { download } from './api'
 import type { PreviewFile } from './file-preview-types'
-import type { ChatMessage } from './rpc/clara/v1/conversations_pb'
+import type { ChatMessage } from './rpc/cloud/v1/conversations_pb'
 import './agent-turn-files.css'
 
 type Report = (error: unknown) => void
