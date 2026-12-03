@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/submission"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/submission"
 )
 
 func (s *Store) migrateConversationMetadata(ctx context.Context) error {

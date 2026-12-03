@@ -3,8 +3,8 @@ package gobash_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 // TestPhase12ProcInfoFixtures runs the spec process-info comparison

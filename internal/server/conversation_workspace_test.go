@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/agent"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
-func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixture, clarav1connect.CloudServiceClient) {
+func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixture, cloudv1connect.CloudServiceClient) {
 	t.Helper()
 	fixture := testLibraryWithStore(t, config.Env{
 		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
@@ -28,7 +28,7 @@ func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixtur
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
 	http := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(http.Close)
-	return fixture, clarav1connect.NewCloudServiceClient(http.Client(), http.URL+"/api/rpc", connect.WithProtoJSON())
+	return fixture, cloudv1connect.NewCloudServiceClient(http.Client(), http.URL+"/api/rpc", connect.WithProtoJSON())
 }
 
 func receiveStream[T any](t *testing.T, stream *connect.ServerStreamForClient[T]) *T {

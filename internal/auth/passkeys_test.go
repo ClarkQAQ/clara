@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/secret"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/secret"
+	"clara/internal/testutil/postgresfixture"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 )

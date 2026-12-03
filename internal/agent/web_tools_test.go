@@ -10,10 +10,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"clara-cloud/ent/event"
-	"clara-cloud/internal/websearch"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/db/ent/event"
+	"clara/internal/websearch"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestWebToolsByAgentRole(t *testing.T) {

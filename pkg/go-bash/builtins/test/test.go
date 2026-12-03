@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 // NewBracket returns the `[` command.

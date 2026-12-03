@@ -11,12 +11,12 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/managedmodel"
-	"clara-cloud/ent/modelchannel"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/id"
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/managedmodel"
+	"clara/internal/db/ent/modelchannel"
+	"clara/internal/id"
 	"golang.org/x/net/http/httpguts"
 )
 

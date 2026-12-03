@@ -3,8 +3,8 @@ package sha1sum_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/sha1sum"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/sha1sum"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

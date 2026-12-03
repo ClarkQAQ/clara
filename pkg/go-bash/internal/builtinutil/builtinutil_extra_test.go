@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 func TestParseChmodNumeric(t *testing.T) {

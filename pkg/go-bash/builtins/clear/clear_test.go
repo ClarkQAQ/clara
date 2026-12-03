@@ -5,8 +5,8 @@ import (
 	"context"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/clear"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/clear"
+	"clara/pkg/go-bash/command"
 )
 
 func TestClearWritesAnsi(t *testing.T) {

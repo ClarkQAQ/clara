@@ -23,10 +23,10 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
-	gobash "clara-cloud/pkg/go-bash"
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/overlayfs"
-	"clara-cloud/pkg/go-bash/network"
+	gobash "clara/pkg/go-bash"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/overlayfs"
+	"clara/pkg/go-bash/network"
 )
 
 // Options configures a Sandbox at construction time. FS and OverlayRoot

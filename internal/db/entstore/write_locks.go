@@ -3,12 +3,12 @@ package entstore
 import (
 	"context"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/auditsetting"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/installation"
-	"clara-cloud/ent/requestsetting"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/auditsetting"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/installation"
+	"clara/internal/db/ent/requestsetting"
 	"entgo.io/ent/dialect"
 )
 

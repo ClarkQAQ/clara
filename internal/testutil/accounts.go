@@ -3,7 +3,7 @@ package testutil
 import (
 	"context"
 
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/entstore"
 )
 
 func Open(ctx context.Context, root string) (*entstore.Store, error) {

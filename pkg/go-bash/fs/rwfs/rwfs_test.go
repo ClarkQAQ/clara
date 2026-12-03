@@ -3,9 +3,9 @@ package rwfs_test
 import (
 	"testing"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/fstest"
-	"clara-cloud/pkg/go-bash/fs/rwfs"
+	gobashfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/fstest"
+	"clara/pkg/go-bash/fs/rwfs"
 )
 
 func TestContract(t *testing.T) {

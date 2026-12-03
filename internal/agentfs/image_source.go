@@ -11,8 +11,8 @@ import (
 	"math"
 	"path"
 
-	"clara-cloud/internal/blob"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/blob"
+	corefs "clara/pkg/tool/fs"
 )
 
 var ErrImageSourceTooLarge = errors.New("image exceeds the source size limit")

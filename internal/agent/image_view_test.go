@@ -15,11 +15,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	logrow "clara-cloud/ent/requestlog"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/requestlog"
-	"clara-cloud/internal/secret"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/requestlog"
+	"clara/internal/secret"
+	"clara/pkg/model"
 )
 
 const imageViewTestName = "image_view"

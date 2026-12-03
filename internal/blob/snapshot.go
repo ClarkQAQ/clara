@@ -6,7 +6,7 @@ import (
 	"path"
 	"time"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 // SnapshotSpecial adds an ordinary file reference to a special file's content

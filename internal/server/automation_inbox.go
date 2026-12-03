@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"clara-cloud/internal/agent"
+	"clara/internal/agent"
 )
 
 func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {

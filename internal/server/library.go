@@ -14,8 +14,8 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
+	"clara/internal/apperror"
+	"clara/internal/blob"
 	"github.com/labstack/echo/v5"
 	_ "golang.org/x/image/webp"
 )

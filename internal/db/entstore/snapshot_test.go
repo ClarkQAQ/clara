@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/migrate"
+	"clara/internal/db/ent/migrate"
 )
 
 func TestMigratedSnapshot(t *testing.T) {

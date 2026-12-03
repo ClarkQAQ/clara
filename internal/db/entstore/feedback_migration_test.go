@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/migrate"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/migrate"
+	"clara/internal/testutil/postgresfixture"
 	entsql "entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/schema"
 )

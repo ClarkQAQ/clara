@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/pkg/model"
 )
 
 func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {

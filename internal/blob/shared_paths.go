@@ -8,8 +8,8 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
 	"entgo.io/ent/dialect/sql"
 )
 

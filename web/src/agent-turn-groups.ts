@@ -1,4 +1,4 @@
-import type { ChatMessage } from './rpc/clara/v1/conversations_pb'
+import type { ChatMessage } from './rpc/cloud/v1/conversations_pb'
 
 export function messageDisplayText(message?: ChatMessage) {
   return message?.attachment?.name ?? message?.proposal?.markdown ?? message?.text ?? ''

@@ -11,23 +11,23 @@ import (
 
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"clara-cloud/ent"
-	blobentity "clara-cloud/ent/blob"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/calendar"
-	"clara-cloud/internal/channel"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/device"
-	"clara-cloud/internal/knowledge"
-	"clara-cloud/internal/relay"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/secret"
+	"clara/internal/agent"
+	"clara/internal/auth"
+	"clara/internal/blob"
+	"clara/internal/calendar"
+	"clara/internal/channel"
+	"clara/internal/db/ent"
+	blobentity "clara/internal/db/ent/blob"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/device"
+	"clara/internal/knowledge"
+	"clara/internal/relay"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/secret"
 	"connectrpc.com/connect"
 )
 
@@ -48,7 +48,7 @@ type Server struct {
 	Log            *slog.Logger
 }
 
-var _ clarav1connect.CloudServiceHandler = (*Server)(nil)
+var _ cloudv1connect.CloudServiceHandler = (*Server)(nil)
 
 func (s *Server) account(ctx context.Context, header http.Header) (entstore.AccountProfile, error) {
 	account, err := s.Auth.AuthenticateSession(ctx, header.Get("Authorization"))

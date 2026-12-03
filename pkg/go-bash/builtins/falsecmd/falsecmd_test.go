@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/falsecmd"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/falsecmd"
+	"clara/pkg/go-bash/command"
 )
 
 func TestFalseExitsOne(t *testing.T) {

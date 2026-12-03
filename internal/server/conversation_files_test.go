@@ -7,10 +7,10 @@ import (
 	"net/url"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/blob"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

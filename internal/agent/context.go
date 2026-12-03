@@ -7,40 +7,26 @@ import (
 	"slices"
 	"sync"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/apperror"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/apperror"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 var foldNotice = prompts.MustRender("context-folded", nil)
 
 func foldedHistory(history []model.Message) ([]model.Message, error) {
-	cut := prompt.ActiveTurn(history)
-	if cut <= 0 {
+	folded, err := prompt.FoldHistory(history, foldNotice)
+	switch {
+	case errors.Is(err, prompt.ErrFoldEmpty):
 		return nil, apperror.Wrap(ErrInvalid, "context_fold_empty", "There is no complete exchange to fold", nil)
-	}
-	pending := map[string]bool{}
-	for _, message := range history[:cut] {
-		for _, part := range message.Content {
-			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && !call.ProviderExecuted {
-				pending[call.ToolCallID] = true
-			}
-			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
-				delete(pending, result.ToolCallID)
-			}
-		}
-	}
-	if len(pending) > 0 {
+	case errors.Is(err, prompt.ErrFoldPendingTools):
 		return nil, apperror.Wrap(ErrInvalid, "context_fold_pending_tools", "Unfinished tool calls prevent folding the context", nil)
 	}
-	// Keep the complete active turn, including every pending tool call.
-	notice := model.NewUserMessage(foldNotice)
-	notice.Metadata = &model.MessageMetadata{Kind: "handoff"}
-	return append([]model.Message{notice}, history[cut:]...), nil
+	return folded, err
 }
 
 func replaceAgentHistory(ctx context.Context, tx *ent.Tx, owner string, version int64, history []model.Message) error {

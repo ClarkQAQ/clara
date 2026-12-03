@@ -3,8 +3,8 @@ package umask_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/umask"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/umask"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

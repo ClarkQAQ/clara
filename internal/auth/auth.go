@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	entaccount "clara-cloud/ent/account"
-	"clara-cloud/ent/session"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	entaccount "clara/internal/db/ent/account"
+	"clara/internal/db/ent/session"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/runtimesettings"
 )
 
 type Service struct {

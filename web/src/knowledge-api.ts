@@ -1,7 +1,7 @@
 import { createClient } from '@connectrpc/connect'
 import { apiURL, authorizedRequest, rpcTransport } from './api'
 import { DisplayError, checkHttpResponse } from './errors'
-import { KnowledgeSpacesService, type KnowledgeAttachment } from './rpc/clara/v1/knowledge_spaces_pb'
+import { KnowledgeSpacesService, type KnowledgeAttachment } from './rpc/cloud/v1/knowledge_spaces_pb'
 
 export const knowledgeApi = createClient(KnowledgeSpacesService, rpcTransport)
 

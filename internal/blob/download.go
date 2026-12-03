@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 type DownloadContent struct {

@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/oidcidentity"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/apperror"
+	"clara/internal/config"
+	"clara/internal/db/ent/oidcidentity"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 const (

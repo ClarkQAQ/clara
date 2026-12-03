@@ -9,7 +9,7 @@ import { PanelStatus, usePanel } from './panels'
 import { defaultEffortLabel, type ModelChoice } from './reasoning'
 import type {
   ConversationContextMessage, ConversationContextPart, ConversationContextPrompt, GetConversationContextResponse,
-} from './rpc/clara/v1/conversations_pb'
+} from './rpc/cloud/v1/conversations_pb'
 import { TooltipButton } from './tooltip'
 import { formatBytes } from './workspace'
 import './conversation-context.css'

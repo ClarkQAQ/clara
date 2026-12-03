@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { GripVertical, Minus } from 'lucide-react'
-import type { Conversation } from './rpc/clara/v1/conversations_pb'
+import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 import type { KnowledgeChatTarget } from './knowledge-chat-context'
 import { useKnowledgeDockPosition } from './knowledge-dock-position'
 import { ArrowUpRightIcon, ChevronDownIcon, ComposeIcon, PlusIcon } from './openai-icons'

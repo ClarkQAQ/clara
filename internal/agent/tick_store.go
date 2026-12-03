@@ -8,14 +8,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agenttickobservation"
-	"clara-cloud/ent/agenttickrun"
-	"clara-cloud/ent/agentticksubscription"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/websearch"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agenttickobservation"
+	"clara/internal/db/ent/agenttickrun"
+	"clara/internal/db/ent/agentticksubscription"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/websearch"
 )
 
 const TickRunPageSize = 30

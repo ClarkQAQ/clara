@@ -9,16 +9,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/speech"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/id"
+	"clara/internal/speech"
+	"clara/pkg/tool"
 )
 
 const maxSpeechTextBytes = 16000

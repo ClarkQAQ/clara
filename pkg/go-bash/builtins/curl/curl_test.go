@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/curl"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
-	"clara-cloud/pkg/go-bash/network"
+	"clara/pkg/go-bash/builtins/curl"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/network"
 )
 
 // stubDoer records the last request and returns a canned response.

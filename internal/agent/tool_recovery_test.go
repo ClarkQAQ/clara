@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/run"
-	"clara-code/pkg/core"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/db/ent/run"
+	"clara/pkg/core"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestStoppedToolResultsReachNextModelCall(t *testing.T) {

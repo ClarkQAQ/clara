@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/run"
+	"clara/internal/testutil/postgresfixture"
 	"entgo.io/ent/dialect"
 )
 

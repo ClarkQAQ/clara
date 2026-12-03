@@ -20,8 +20,8 @@ import (
 	stdstrings "strings"
 	"time"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "rg [OPTIONS] PATTERN [PATH...]"

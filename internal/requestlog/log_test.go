@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/testutil"
+	"clara/internal/db/ent"
+	"clara/internal/testutil"
 )
 
 func TestSnapshotReplayRetentionAndRecovery(t *testing.T) {

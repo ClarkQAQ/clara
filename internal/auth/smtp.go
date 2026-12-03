@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 )
 
 type smtpSender struct {

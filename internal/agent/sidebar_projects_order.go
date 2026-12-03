@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strconv"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/accountpreference"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/sidebargroup"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/accountpreference"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/sidebargroup"
+	"clara/internal/db/entstore"
 )
 
 type SidebarOrder struct {

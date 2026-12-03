@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-code/pkg/model"
+	"clara/pkg/model"
 )
 
 func TestHeartbeatMemoryRequiresExplicitChange(t *testing.T) {

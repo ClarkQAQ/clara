@@ -1,5 +1,5 @@
 import { DisplayError } from './errors'
-import type { ModelPrice, WeeklyModelPriceRule, WeeklyModelPriceTimeRange } from './rpc/clara/v1/models_pb'
+import type { ModelPrice, WeeklyModelPriceRule, WeeklyModelPriceTimeRange } from './rpc/cloud/v1/models_pb'
 
 export const defaultPricingTimezone = 'Asia/Shanghai'
 

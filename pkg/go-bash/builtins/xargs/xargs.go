@@ -16,8 +16,8 @@ import (
 	"strings"
 	"sync"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "xargs [-0n PIRP] [-I REPL] [-P N] [-d DELIM] [-a FILE] [CMD [ARGS...]]"

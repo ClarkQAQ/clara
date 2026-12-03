@@ -10,14 +10,14 @@ import (
 	"time"
 	"unicode"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/id"
-	"clara-code/pkg/model"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/id"
+	"clara/pkg/model"
 )
 
 func messageSequence(row *ent.Message) int64 {

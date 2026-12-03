@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/channelinput"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/testutil"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/channelinput"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/testutil"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestMessageSendTypedAttachmentsAndLegacyReplay(t *testing.T) {

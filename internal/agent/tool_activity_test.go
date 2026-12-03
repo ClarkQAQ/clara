@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/event"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
+	"clara/pkg/model"
 )
 
 func TestStoppedAndFailedTurnsKeepToolDetails(t *testing.T) {

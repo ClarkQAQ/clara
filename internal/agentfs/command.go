@@ -8,17 +8,17 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/device"
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/builtins/ln"
-	"clara-cloud/pkg/go-bash/builtins/mv"
-	"clara-cloud/pkg/go-bash/command"
-	bashfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/memfs"
-	"clara-cloud/pkg/go-bash/fs/mountfs"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/blob"
+	"clara/internal/device"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/builtins/ln"
+	"clara/pkg/go-bash/builtins/mv"
+	"clara/pkg/go-bash/command"
+	bashfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/fs/mountfs"
+	"clara/pkg/tool"
 )
 
 const (

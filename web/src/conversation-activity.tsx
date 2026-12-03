@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Code, ConnectError } from '@connectrpc/connect'
 import { X } from 'lucide-react'
 import { api } from './api'
-import { TimelineSubscriptionCode, type Conversation, type ConversationActivity, type ConversationWorkspaceSidebarSettings, type Event } from './rpc/clara/v1/conversations_pb'
-import type { SidebarState } from './rpc/clara/v1/preferences_pb'
+import { TimelineSubscriptionCode, type Conversation, type ConversationActivity, type ConversationWorkspaceSidebarSettings, type Event } from './rpc/cloud/v1/conversations_pb'
+import type { SidebarState } from './rpc/cloud/v1/preferences_pb'
 import './conversation-activity.css'
 
 type ReplyNotice = Pick<ConversationActivity, 'id' | 'latestReplySequence' | 'preview' | 'previewIsAttachment'>

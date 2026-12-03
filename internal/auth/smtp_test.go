@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 )
 
 func TestSMTPSenderTLS(t *testing.T) {

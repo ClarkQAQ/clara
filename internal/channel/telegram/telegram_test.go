@@ -17,7 +17,7 @@ import (
 	"github.com/gotd/td/tgerr"
 	"github.com/gotd/td/tgmock"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func TestInboundAddressing(t *testing.T) {

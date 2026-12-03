@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestPrepareRetiresWeComRoutes(t *testing.T) {

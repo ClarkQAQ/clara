@@ -1,0 +1,433 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+import "cloud/v1/account_security.proto";
+import "cloud/v1/accounts.proto";
+import "cloud/v1/billing.proto";
+import "cloud/v1/resident.proto";
+import "cloud/v1/preferences.proto";
+import "cloud/v1/conversations.proto";
+import "cloud/v1/feedback.proto";
+import "cloud/v1/integrations.proto";
+import "cloud/v1/models.proto";
+import "cloud/v1/observability.proto";
+import "cloud/v1/runtime_settings.proto";
+import "cloud/v1/workspace.proto";
+
+// CloudService provides account, conversation, workspace, integration, and administration APIs.
+service CloudService {
+  // GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
+  rpc GetClara(GetClaraRequest) returns (GetClaraResponse);
+  // SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.
+  rpc SendClaraMessage(SendClaraMessageRequest) returns (SendClaraMessageResponse);
+  // GetClaraTimeline paginates the personal Agent's timeline, context operations, and message reactions.
+  rpc GetClaraTimeline(GetClaraTimelineRequest) returns (GetClaraTimelineResponse);
+  // SetClaraMessageReaction sets the current account's reaction to a personal Agent message. An empty string removes it.
+  rpc SetClaraMessageReaction(SetClaraMessageReactionRequest) returns (SetClaraMessageReactionResponse);
+  // WatchClara resumes the personal Agent's timeline event stream after the given event cursor.
+  //
+  // Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+  // The subscription continues until the client cancels or the server ends it.
+  rpc WatchClara(WatchClaraRequest) returns (stream WatchClaraResponse);
+  // StopClaraRun stops the specified personal Agent turn or context operation.
+  rpc StopClaraRun(StopClaraRunRequest) returns (StopClaraRunResponse);
+  // RewriteClaraContext folds or compresses the personal Agent's working context.
+  rpc RewriteClaraContext(RewriteClaraContextRequest) returns (RewriteClaraContextResponse);
+  // FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.
+  rpc FoldConversation(FoldConversationRequest) returns (FoldConversationResponse);
+  // UpdateComposerSettings updates the current account's composer settings using the current version.
+  rpc UpdateComposerSettings(UpdateComposerSettingsRequest) returns (UpdateComposerSettingsResponse);
+  // GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
+  rpc GetMessageQueue(GetMessageQueueRequest) returns (GetMessageQueueResponse);
+  // UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
+  rpc UpdateMessageQueue(UpdateMessageQueueRequest) returns (UpdateMessageQueueResponse);
+  // GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  // UpdateAppearance updates the current account's appearance settings using the current version.
+  rpc UpdateAppearance(UpdateAppearanceRequest) returns (UpdateAppearanceResponse);
+  // UpdateSidebarSettings updates the current account's sidebar settings using the current version.
+  rpc UpdateSidebarSettings(UpdateSidebarSettingsRequest) returns (UpdateSidebarSettingsResponse);
+  // GetSidebar reads the current account's sidebar groups and their version.
+  rpc GetSidebar(GetSidebarRequest) returns (GetSidebarResponse);
+  // PutSidebarGroup creates or updates a sidebar group using the current version.
+  rpc PutSidebarGroup(PutSidebarGroupRequest) returns (PutSidebarGroupResponse);
+  // DeleteSidebarGroup deletes a sidebar group using the current version and moves its conversations to the ungrouped list.
+  rpc DeleteSidebarGroup(DeleteSidebarGroupRequest) returns (DeleteSidebarGroupResponse);
+  // ReorderSidebar saves sidebar group and conversation order using the current version.
+  rpc ReorderSidebar(ReorderSidebarRequest) returns (ReorderSidebarResponse);
+  // MoveSidebarConversation moves a conversation to a group with an optional order for the destination list, using the current version.
+  rpc MoveSidebarConversation(MoveSidebarConversationRequest) returns (MoveSidebarConversationResponse);
+  // GetAuthMethods lists the deployment's registration and sign-in methods.
+  //
+  // This method requires no session token.
+  rpc GetAuthMethods(GetAuthMethodsRequest) returns (GetAuthMethodsResponse);
+  // GetAccountSecurity reads the current account's sign-in methods and sensitive-operation state.
+  rpc GetAccountSecurity(GetAccountSecurityRequest) returns (GetAccountSecurityResponse);
+  // VerifySecurityPassword verifies the current session's identity with the current password.
+  rpc VerifySecurityPassword(VerifySecurityPasswordRequest) returns (VerifySecurityPasswordResponse);
+  // BeginPasskeyRegistration starts passkey registration for the current account.
+  rpc BeginPasskeyRegistration(BeginPasskeyRegistrationRequest) returns (PasskeyOptions);
+  // FinishPasskeyRegistration verifies and saves a new passkey for the current account.
+  rpc FinishPasskeyRegistration(FinishPasskeyRegistrationRequest) returns (FinishPasskeyRegistrationResponse);
+  // BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
+  rpc BeginPasskeyLogin(BeginPasskeyLoginRequest) returns (PasskeyOptions);
+  // FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
+  rpc FinishPasskeyLogin(FinishPasskeyLoginRequest) returns (LoginResponse);
+  // BeginPasskeyReauth starts passkey reauthentication.
+  rpc BeginPasskeyReauth(BeginPasskeyReauthRequest) returns (PasskeyOptions);
+  // FinishPasskeyReauth reauthenticates the current session with a registered passkey.
+  rpc FinishPasskeyReauth(FinishPasskeyReauthRequest) returns (FinishPasskeyReauthResponse);
+  // RenamePasskey changes the name of a passkey owned by the current account.
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse);
+  // RemovePasskey removes a passkey from the current account.
+  rpc RemovePasskey(RemovePasskeyRequest) returns (RemovePasskeyResponse);
+  // BeginEmailChange sends a verification code to the new email address.
+  rpc BeginEmailChange(BeginEmailChangeRequest) returns (BeginEmailChangeResponse);
+  // ConfirmEmailChange verifies and saves the new email address and keeps the current session.
+  rpc ConfirmEmailChange(ConfirmEmailChangeRequest) returns (ConfirmEmailChangeResponse);
+  // BeginOIDCLink starts linking the current account to an identity from the specified provider.
+  rpc BeginOIDCLink(BeginOIDCLinkRequest) returns (OIDCAuthorization);
+  // BeginOIDCReauth starts reauthentication using a linked provider.
+  rpc BeginOIDCReauth(BeginOIDCReauthRequest) returns (OIDCAuthorization);
+  // RemoveOIDCIdentity removes a third-party sign-in link from the current account.
+  rpc RemoveOIDCIdentity(RemoveOIDCIdentityRequest) returns (RemoveOIDCIdentityResponse);
+  // ChangePassword verifies the old password and sets the new password.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // ListSessions lists the current account's unexpired sessions.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // RevokeSession revokes the specified sign-in session on the current account.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  // GetAPIKey reads the current account's model relay API key summary.
+  rpc GetAPIKey(GetAPIKeyRequest) returns (GetAPIKeyResponse);
+  // RotateAPIKey rotates the model relay API key and returns the new key in this response.
+  rpc RotateAPIKey(RotateAPIKeyRequest) returns (RotateAPIKeyResponse);
+  // ListAccounts paginates accounts, with search, role, active state, and creation time filters.
+  //
+  // Requires administrator privileges.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  // CreateAccount creates an account with the specified email address.
+  //
+  // Requires administrator privileges.
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+  // DeleteAccount deletes the specified account.
+  //
+  // Requires administrator privileges.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+  // ListAudit paginates audit records.
+  //
+  // Requires administrator privileges.
+  rpc ListAudit(ListAuditRequest) returns (ListAuditResponse);
+  // Register creates an account with an email address and password and returns a sign-in session.
+  //
+  // This method requires no session token. Password registration must be enabled.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // Login signs in with an email address and password and returns a session.
+  //
+  // This method requires no session token.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout revokes the current session token supplied with the request.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // GetUsage reads the current account's token usage for the month, file storage usage, and quotas.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  // GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
+  rpc GetMyBillingOverview(GetMyBillingOverviewRequest) returns (GetMyBillingOverviewResponse);
+  // ListMyRequestLogs paginates model request usage and balance charges for the current account.
+  rpc ListMyRequestLogs(ListMyRequestLogsRequest) returns (ListMyRequestLogsResponse);
+  // GetAccountBilling reads a specified account's subscription, quotas, and balance.
+  //
+  // Requires administrator privileges.
+  rpc GetAccountBilling(GetAccountBillingRequest) returns (GetAccountBillingResponse);
+  // UpdateAccountBilling changes a specified account's subscription or adjusts its balance.
+  //
+  // Requires administrator privileges.
+  rpc UpdateAccountBilling(UpdateAccountBillingRequest) returns (UpdateAccountBillingResponse);
+  // GetAccount reads the signed-in account profile.
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  // UpdateAccount updates whether the current account shows execution details in real time.
+  rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
+  // ListModels lists model and reasoning options available to the current account.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  // SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
+  rpc SetConversationPresentation(SetConversationPresentationRequest) returns (SetConversationPresentationResponse);
+  // ControlClara pauses, resumes, or resets the current account's personal Agent.
+  rpc ControlClara(ControlClaraRequest) returns (ControlClaraResponse);
+  // ListConversations lists conversations visible to the current account.
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  // ListConversationActivity reads conversation execution states, unread progress, and latest reply previews for the current account.
+  rpc ListConversationActivity(ListConversationActivityRequest) returns (ListConversationActivityResponse);
+  // WatchConversationWorkspace subscribes to the conversation workspace snapshot, updates, and optional timeline events.
+  //
+  // Each data frame carries a WatchConversationWorkspaceResponse. The first frame is a workspace snapshot. Empty messages are heartbeats.
+  // Timeline subscription errors are reported within the stream. Workspace updates can continue.
+  rpc WatchConversationWorkspace(WatchConversationWorkspaceRequest) returns (stream WatchConversationWorkspaceResponse);
+  // MarkConversationRead advances the specified conversation's read-through reply position.
+  rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
+  // CreateConversation creates a conversation with an optional project, temporary status, and idempotency key. It can also get or initialize the account's personal Agent conversation.
+  rpc CreateConversation(CreateConversationRequest) returns (CreateConversationResponse);
+  // SaveTemporaryConversation saves a temporary ordinary conversation as a persistent conversation.
+  rpc SaveTemporaryConversation(SaveTemporaryConversationRequest) returns (SaveTemporaryConversationResponse);
+  // DiscardTemporaryConversation discards a temporary ordinary conversation.
+  rpc DiscardTemporaryConversation(DiscardTemporaryConversationRequest) returns (DiscardTemporaryConversationResponse);
+  // UpdateConversation changes a conversation's name, ordinary conversation archive state, or personal Agent execution detail setting.
+  rpc UpdateConversation(UpdateConversationRequest) returns (UpdateConversationResponse);
+  // SetConversationLocked locks or unlocks an ordinary conversation.
+  rpc SetConversationLocked(SetConversationLockedRequest) returns (SetConversationLockedResponse);
+  // BranchConversation branches from an ordinary conversation and can copy history through a specified message.
+  rpc BranchConversation(BranchConversationRequest) returns (BranchConversationResponse);
+  // CompressConversation uses a model to compress a conversation's working context.
+  rpc CompressConversation(CompressConversationRequest) returns (CompressConversationResponse);
+  // SetPlanMode enables or disables plan mode for an ordinary conversation.
+  rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
+  // ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
+  rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
+  // SetMessageFeedback sets or clears current-account feedback on an assistant reply.
+  rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);
+  // ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
+  //
+  // Requires administrator privileges.
+  rpc ListAdminMessageFeedback(ListAdminMessageFeedbackRequest) returns (ListAdminMessageFeedbackResponse);
+  // GetAdminMessageFeedback reads the snapshot for manual feedback or details of an execution error.
+  //
+  // Requires administrator privileges.
+  rpc GetAdminMessageFeedback(GetAdminMessageFeedbackRequest) returns (GetAdminMessageFeedbackResponse);
+  // GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
+  rpc GetToolCallDetails(GetToolCallDetailsRequest) returns (GetToolCallDetailsResponse);
+  // GetGoal reads an ordinary conversation's current goal and budget usage.
+  rpc GetGoal(GetGoalRequest) returns (GetGoalResponse);
+  // SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.
+  rpc SetGoal(SetGoalRequest) returns (SetGoalResponse);
+  // DeleteConversation deletes the specified ordinary conversation.
+  rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
+  // GetTimeline paginates conversation messages, turns, execution events, and queue state.
+  rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse);
+  // SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  // RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
+  rpc RegenerateReply(RegenerateReplyRequest) returns (RegenerateReplyResponse);
+  // AnswerQuestion answers or skips pending questions for a turn.
+  rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
+  // ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.
+  rpc ConfirmInterruptedTurn(ConfirmInterruptedTurnRequest) returns (ConfirmInterruptedTurnResponse);
+  // RetryChannelDelivery retries delivery of a turn's reply to an external channel.
+  rpc RetryChannelDelivery(RetryChannelDeliveryRequest) returns (RetryChannelDeliveryResponse);
+  // StopTurn stops an execution turn or context operation in the specified ordinary conversation.
+  rpc StopTurn(StopTurnRequest) returns (StopTurnResponse);
+  // WatchConversation resumes the conversation timeline event stream after the given event cursor.
+  //
+  // Each data frame carries a WatchConversationResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+  // The subscription continues until the client cancels or the server ends it.
+  rpc WatchConversation(WatchConversationRequest) returns (stream WatchConversationResponse);
+  // SearchMessages searches messages visible to the current account.
+  rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
+  // CreateDownload issues short-lived credentials for a workspace file download.
+  rpc CreateDownload(CreateDownloadRequest) returns (CreateDownloadResponse);
+  // MakeDirectory creates a directory in the workspace.
+  rpc MakeDirectory(MakeDirectoryRequest) returns (MakeDirectoryResponse);
+  // MoveFile moves a file or directory to the specified path.
+  rpc MoveFile(MoveFileRequest) returns (MoveFileResponse);
+  // CopyFile copies a file or directory to the specified path.
+  rpc CopyFile(CopyFileRequest) returns (CopyFileResponse);
+  // DeleteFile deletes a workspace file or directory.
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+  // DeleteFiles moves selected workspace or conversation entries to the trash.
+  rpc DeleteFiles(DeleteFilesRequest) returns (DeleteFilesResponse);
+  // ListTrash lists restorable files and directories in the trash.
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  // RestoreTrash restores the specified trash entries.
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+  // PurgeTrash permanently deletes the specified trash entries.
+  rpc PurgeTrash(PurgeTrashRequest) returns (PurgeTrashResponse);
+  // ClearTrash permanently deletes every entry in the trash.
+  rpc ClearTrash(ClearTrashRequest) returns (ClearTrashResponse);
+  // ProbeDevice tests an SSH connection and its entire chain for the current account.
+  rpc ProbeDevice(ProbeDeviceRequest) returns (ProbeDeviceResponse);
+  // ListFiles lists entries in the specified workspace directory.
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  // ListConversationFiles lists files sent or received in conversations.
+  rpc ListConversationFiles(ListConversationFilesRequest) returns (ListConversationFilesResponse);
+  // ListSkills streams the current account's available skills in batches.
+  //
+  // Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
+  rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);
+  // ListDevices lists the current account's SSH connections and public keys.
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  // PutDevice saves an SSH device configuration on the current account.
+  rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
+  // SetDeviceEnabled enables or disables an SSH connection on the current account.
+  rpc SetDeviceEnabled(SetDeviceEnabledRequest) returns (SetDeviceEnabledResponse);
+  // DeleteDevice deletes an unused SSH connection on the current account.
+  rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse);
+  // CreateSSHKey generates an SSH key for the current account and returns the public key.
+  rpc CreateSSHKey(CreateSSHKeyRequest) returns (CreateSSHKeyResponse);
+  // DeleteSSHKey deletes a current-account SSH key that no SSH connection references.
+  rpc DeleteSSHKey(DeleteSSHKeyRequest) returns (DeleteSSHKeyResponse);
+  // GetSpeech reads speech synthesis availability, voices, and current-account preferences.
+  rpc GetSpeech(GetSpeechRequest) returns (GetSpeechResponse);
+  // SetSpeech updates speech synthesis preferences for the current account.
+  rpc SetSpeech(SetSpeechRequest) returns (SetSpeechResponse);
+  // StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
+  //
+  // Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.
+  // Clients should read to the end of the Connect stream to confirm completion or receive an error.
+  rpc StreamMessageSpeech(StreamMessageSpeechRequest) returns (stream StreamMessageSpeechResponse);
+  // SynthesizeSpeech synthesizes text with the current or specified voice.
+  rpc SynthesizeSpeech(SynthesizeSpeechRequest) returns (SynthesizeSpeechResponse);
+  // ListAutomations lists the current account's automation rules.
+  rpc ListAutomations(ListAutomationsRequest) returns (ListAutomationsResponse);
+  // PutAutomation creates or updates an automation rule on the current account.
+  rpc PutAutomation(PutAutomationRequest) returns (PutAutomationResponse);
+  // DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
+  rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse);
+  // ListAutomationMessages paginates messages in an automation rule's inbox.
+  rpc ListAutomationMessages(ListAutomationMessagesRequest) returns (ListAutomationMessagesResponse);
+  // AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
+  rpc AddAutomationMessage(AddAutomationMessageRequest) returns (AddAutomationMessageResponse);
+  // MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.
+  //
+  // The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.
+  rpc MarkAutomationMessageRead(MarkAutomationMessageReadRequest) returns (MarkAutomationMessageReadResponse) {
+    option deprecated = true;
+  }
+  // DeleteAutomationMessage deletes the specified automation inbox message.
+  rpc DeleteAutomationMessage(DeleteAutomationMessageRequest) returns (DeleteAutomationMessageResponse);
+  // RunAutomationNow immediately triggers a cron rule that supports manual execution.
+  rpc RunAutomationNow(RunAutomationNowRequest) returns (RunAutomationNowResponse);
+  // GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.
+  rpc GetAutomationInboxToken(GetAutomationInboxTokenRequest) returns (GetAutomationInboxTokenResponse);
+  // RotateAutomationInboxToken rotates an HTTP automation inbox token.
+  rpc RotateAutomationInboxToken(RotateAutomationInboxTokenRequest) returns (RotateAutomationInboxTokenResponse);
+  // ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+  rpc ListAgentTicks(ListAgentTicksRequest) returns (ListAgentTicksResponse);
+  // ListTickSubscriptions lists the current account's topics and links to monitor.
+  rpc ListTickSubscriptions(ListTickSubscriptionsRequest) returns (ListTickSubscriptionsResponse);
+  // PutTickSubscription saves a subscription and schedules it for checking.
+  rpc PutTickSubscription(PutTickSubscriptionRequest) returns (PutTickSubscriptionResponse);
+  // DeleteTickSubscription removes the specified subscription from future checks.
+  rpc DeleteTickSubscription(DeleteTickSubscriptionRequest) returns (DeleteTickSubscriptionResponse);
+  // ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
+  // PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
+  rpc PutChannel(PutChannelRequest) returns (PutChannelResponse);
+  // DeleteChannel deletes the specified external messaging channel.
+  rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);
+  // CreateChannelPairing issues a Telegram pairing code for the current account.
+  rpc CreateChannelPairing(CreateChannelPairingRequest) returns (CreateChannelPairingResponse);
+  // CheckChannelPairing gets the status of a pairing code issued for the current account.
+  rpc CheckChannelPairing(CheckChannelPairingRequest) returns (CheckChannelPairingResponse);
+  // StartWeChat starts QR sign-in for a WeChat channel.
+  rpc StartWeChat(StartWeChatRequest) returns (StartWeChatResponse);
+  // CheckWeChat checks WeChat QR sign-in progress and saves the channel when confirmed.
+  rpc CheckWeChat(CheckWeChatRequest) returns (CheckWeChatResponse);
+  // GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.
+  //
+  // Requires administrator privileges.
+  rpc GetDiagnostics(GetDiagnosticsRequest) returns (GetDiagnosticsResponse);
+  // GetRuntimeSettings reads current runtime settings and their revision.
+  //
+  // Requires administrator privileges.
+  rpc GetRuntimeSettings(GetRuntimeSettingsRequest) returns (GetRuntimeSettingsResponse);
+  // UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.
+  //
+  // Requires administrator privileges.
+  rpc UpdateRuntimeSettings(UpdateRuntimeSettingsRequest) returns (UpdateRuntimeSettingsResponse);
+  // GetAdminAccount reads the specified account's profile.
+  //
+  // Requires administrator privileges.
+  rpc GetAdminAccount(GetAdminAccountRequest) returns (GetAdminAccountResponse);
+  // EditAccount edits the specified account's profile, role, active state, or password.
+  //
+  // Requires administrator privileges.
+  rpc EditAccount(EditAccountRequest) returns (EditAccountResponse);
+  // IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.
+  //
+  // Requires administrator privileges.
+  rpc IssueLoginLink(IssueLoginLinkRequest) returns (IssueLoginLinkResponse);
+  // RedeemLoginLink exchanges single-use sign-in authorization for a session token.
+  //
+  // This method requires no session token.
+  rpc RedeemLoginLink(RedeemLoginLinkRequest) returns (RedeemLoginLinkResponse);
+  // RevealModelChannelValue reads a protected configuration value for a model channel.
+  //
+  // Requires administrator privileges.
+  rpc RevealModelChannelValue(RevealModelChannelValueRequest) returns (RevealModelChannelValueResponse);
+  // SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
+  //
+  // Requires administrator privileges.
+  rpc SwitchManagedModelUpstream(SwitchManagedModelUpstreamRequest) returns (SwitchManagedModelUpstreamResponse);
+  // ListRoutingOptions lists upstream choices for model routing.
+  //
+  // Requires administrator privileges.
+  rpc ListRoutingOptions(ListRoutingOptionsRequest) returns (ListRoutingOptionsResponse);
+  // DiscoverChannelModels discovers upstream models and returns them in pages for the specified channel.
+  //
+  // Requires administrator privileges.
+  rpc DiscoverChannelModels(DiscoverChannelModelsRequest) returns (DiscoverChannelModelsResponse);
+  // ListModelChannels lists model channels and their configuration summaries.
+  //
+  // Requires administrator privileges.
+  rpc ListModelChannels(ListModelChannelsRequest) returns (ListModelChannelsResponse);
+  // PutModelChannel creates or updates a model channel and its model configuration.
+  //
+  // Requires administrator privileges.
+  rpc PutModelChannel(PutModelChannelRequest) returns (PutModelChannelResponse);
+  // DeleteModelChannel deletes the specified model channel.
+  //
+  // Requires administrator privileges.
+  rpc DeleteModelChannel(DeleteModelChannelRequest) returns (DeleteModelChannelResponse);
+  // ListManagedModels lists managed models and their current routing configurations.
+  //
+  // Requires administrator privileges.
+  rpc ListManagedModels(ListManagedModelsRequest) returns (ListManagedModelsResponse);
+  // PutManagedModel creates or updates a managed model.
+  //
+  // Requires administrator privileges.
+  rpc PutManagedModel(PutManagedModelRequest) returns (PutManagedModelResponse);
+  // DeleteManagedModel deletes the specified managed model.
+  //
+  // Requires administrator privileges.
+  rpc DeleteManagedModel(DeleteManagedModelRequest) returns (DeleteManagedModelResponse);
+  // GetRequestLogBody reads a saved request log body.
+  //
+  // Requires administrator privileges.
+  rpc GetRequestLogBody(GetRequestLogBodyRequest) returns (GetRequestLogBodyResponse);
+  // CreateRequestLogExport issues a short-lived download credential for matching request logs.
+  //
+  // Requires administrator privileges.
+  rpc CreateRequestLogExport(CreateRequestLogExportRequest) returns (CreateRequestLogExportResponse);
+  // ListRequestLogs paginates model request logs.
+  //
+  // Requires administrator privileges.
+  rpc ListRequestLogs(ListRequestLogsRequest) returns (ListRequestLogsResponse);
+  // WatchRequestLogs subscribes to live model request log updates.
+  //
+  // Requires administrator privileges. Each WatchRequestLogsResponse data frame carries a log change, rate sample, or heartbeat.
+  // The stream ends after a reset marker. Reload the paginated data.
+  rpc WatchRequestLogs(WatchRequestLogsRequest) returns (stream WatchRequestLogsResponse);
+  // ClearRequestLogs clears completed model request logs in the given time range.
+  //
+  // Requires administrator privileges.
+  rpc ClearRequestLogs(ClearRequestLogsRequest) returns (ClearRequestLogsResponse);
+  // GetLogRetention reads retention policies for request and audit logs.
+  //
+  // Requires administrator privileges.
+  rpc GetLogRetention(GetLogRetentionRequest) returns (GetLogRetentionResponse);
+  // SetLogRetention updates retention policies for request and audit logs.
+  //
+  // Requires administrator privileges.
+  rpc SetLogRetention(SetLogRetentionRequest) returns (SetLogRetentionResponse);
+  // ExportRequestLogs streams matching request logs as JSONL.
+  //
+  // Requires administrator privileges. Each frame carries an ExportRequestLogsResponse. Concatenate the JSONL chunks in order.
+  // The stream ends after all records are sent.
+  rpc ExportRequestLogs(ExportRequestLogsRequest) returns (stream ExportRequestLogsResponse);
+  // ExportAudit streams matching audit logs as JSONL.
+  //
+  // Requires administrator privileges. Each frame carries an ExportAuditResponse. Concatenate the JSONL chunks in order.
+  // The stream ends after all records are sent.
+  rpc ExportAudit(ExportAuditRequest) returns (stream ExportAuditResponse);
+  // GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.
+  rpc GetConversationContext(GetConversationContextRequest) returns (GetConversationContextResponse);
+}

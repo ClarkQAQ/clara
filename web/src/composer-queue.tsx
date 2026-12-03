@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CornerDownRight, ListEnd, MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
-import type { MessageQueue, QueuedMessage } from './rpc/clara/v1/conversations_pb'
+import type { MessageQueue, QueuedMessage } from './rpc/cloud/v1/conversations_pb'
 import { ClaraReceipt } from './clara-chat-status'
 import type { ReceiptText } from './clara-receipts'
 import { Switch } from './form-controls'

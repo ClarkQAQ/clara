@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/indexdocument"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/indexdocument"
 )
 
 func TestIndexSearchSharesRootDocuments(t *testing.T) {

@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/websearch"
-	"clara-code/pkg/model"
+	"clara/internal/blob"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/run"
+	"clara/internal/websearch"
+	"clara/pkg/model"
 )
 
 func TestTickResidentKeepsInteractiveQueueAndContextSeparate(t *testing.T) {

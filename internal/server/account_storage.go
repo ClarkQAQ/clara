@@ -6,15 +6,15 @@ import (
 	"net/http"
 	"path"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/apperror"
+	"clara/internal/blob"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 )
 
-var _ clarav1connect.AccountStorageServiceHandler = (*Server)(nil)
+var _ cloudv1connect.AccountStorageServiceHandler = (*Server)(nil)
 
 func storageCall[Req, Res any](s *Server, ctx context.Context, req *connect.Request[Req], run func(string, *Req) (*Res, error)) (*connect.Response[Res], error) {
 	account, err := s.account(ctx, req.Header())

@@ -1,0 +1,31 @@
+# Developing Clara Cloud
+
+Build from the repository root with Go 1.27, Bun, and `protoc`. Follow the [local setup guide](README.md#local-setup) before running the service.
+
+The service entry point is `cmd/clara-cloud`. Server code lives in `internal/server`, and `web` contains the React application. Both Cloud and Code use the shared Go packages under `pkg`.
+
+The repository maintains the Cloud shell sandbox in `pkg/go-bash`. The verification script downloads dependencies and uses a temporary module manifest to invoke `go mod verify` with the downloaded names of replacement modules. Running `go mod verify` directly triggers a [known Go verification issue for short module paths](https://github.com/golang/go/issues/49118).
+
+## Verification
+
+```sh
+go generate ./...
+go build ./...
+go test ./...
+go test -race ./...
+go vet ./...
+protoc --proto_path=proto --fatal_warnings --descriptor_set_out=/dev/null proto/cloud/v1/*.proto
+(cd web && bun run build && bun test)
+```
+
+Go tests use local Telegram MTProto, SSH/SFTP, S3-compatible HTTP, and model relay fixtures. Production credentials are unnecessary.
+
+For added or changed frontend features, verify the affected flows in a browser with suitable browsers and viewports. Start the service with a temporary data directory. Use `go run ./cmd/clara-cloud server --demo` when testing model interactions. Follow the [interaction checks in DESIGN.md](../../DESIGN.md#narrow-screens-and-interaction-checks).
+
+Run the face-state unit tests separately with `(cd web && bun test ./face-state.test.ts)`. Start `(cd web && bun run dev)` and open `/face-preview.html` to interactively verify ten expressions, run states, typing responses, actual sizes, and reduced motion. The preview is for development only.
+
+### Verify the Ent persistence layer
+
+Ent schemas live in `internal/db/ent/schema/`. Run `go generate ./internal/db/ent` to generate with the pinned `go tool ent`. This works offline after the Go dependency cache is populated, without scripts, the Atlas CLI, or hosted services.
+
+The `go test -v ./internal/db/entstore` command uses temporary SQLite by default. To run the PostgreSQL cases, set `TEST_POSTGRES_DSN` to a local database dedicated to testing. The test user must be able to create schemas. Tests create and remove a separate temporary schema and explicitly skip PostgreSQL if the DSN is missing. To verify a migrated data directory, stop its service, complete SQLite checkpointing, set `CLARA_MIGRATED_SNAPSHOT` to the directory, and run `go test ./internal/db/entstore -run TestMigratedSnapshot`. The test modifies only a copy and starts no background work.

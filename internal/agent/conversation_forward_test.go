@@ -10,12 +10,12 @@ import (
 	"io/fs"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/channel/wire"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/pkg/model"
 )
 
 func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {

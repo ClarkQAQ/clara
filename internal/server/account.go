@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

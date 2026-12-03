@@ -63,7 +63,7 @@ jobs:
           rm -f -- "$protoc_dir/protoc.zip"
           "$protoc_dir/bin/protoc" --version
           "$protoc_dir/bin/protoc" --proto_path=proto --fatal_warnings \
-            --descriptor_set_out=/dev/null proto/clara/v1/*.proto
+            --descriptor_set_out=/dev/null proto/cloud/v1/*.proto
           printf '%s\n' "$protoc_dir/bin" >> "$GITHUB_PATH"
 
       - name: Build and test WebUI
@@ -104,7 +104,7 @@ jobs:
           go vet ./...
           go test ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
-            -ldflags='-s -w' -o "$RUNNER_TEMP/clara-cloud-linux-amd64" .
+            -ldflags='-s -w' -o "$RUNNER_TEMP/clara-cloud-linux-amd64" ./cmd/clara-cloud
           chmod 0755 "$RUNNER_TEMP/clara-cloud-linux-amd64"
 
       - name: Build runtime image

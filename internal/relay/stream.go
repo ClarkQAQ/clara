@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"clara-cloud/internal/requestlog"
+	"clara/internal/requestlog"
 	"github.com/coder/websocket"
 )
 

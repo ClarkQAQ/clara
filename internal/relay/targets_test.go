@@ -13,14 +13,14 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/requestlog"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/requestlog"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestKeyScopedRoutingAndDirectSwitch(t *testing.T) {

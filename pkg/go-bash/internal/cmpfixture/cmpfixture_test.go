@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 // TestRunFixture_HappyPath constructs an in-memory fixture, runs it,

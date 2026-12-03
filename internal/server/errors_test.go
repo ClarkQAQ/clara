@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/auth"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/apperror"
+	"clara/internal/auth"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 
@@ -18,7 +18,11 @@ func requireErrorDetail(t *testing.T, err error, reason string) *v1.ErrorDetail 
 	if !errors.As(err, &rpcErr) || len(rpcErr.Details()) != 1 {
 		t.Fatalf("expected one Connect error detail, got %v", err)
 	}
-	detail, decodeErr := rpcErr.Details()[0].Value()
+	wireDetail := rpcErr.Details()[0]
+	if got := wireDetail.Type(); got != "cloud.v1.ErrorDetail" {
+		t.Fatalf("unexpected error detail type %q", got)
+	}
+	detail, decodeErr := wireDetail.Value()
 	if decodeErr != nil {
 		t.Fatal(decodeErr)
 	}

@@ -31,7 +31,7 @@
     "application/json"
   ],
   "paths": {
-    "/clara.v1.AccountStorageService/EnableSharedSkill": {
+    "/cloud.v1.AccountStorageService/EnableSharedSkill": {
       "post": {
         "summary": "EnableSharedSkill authorizes use of a specific shared skill version.",
         "operationId": "AccountStorageService_EnableSharedSkill",
@@ -58,7 +58,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/InviteStorageMember": {
+    "/cloud.v1.AccountStorageService/InviteStorageMember": {
       "post": {
         "summary": "InviteStorageMember invites an existing account by email.",
         "operationId": "AccountStorageService_InviteStorageMember",
@@ -85,7 +85,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/ListSharedStorage": {
+    "/cloud.v1.AccountStorageService/ListSharedStorage": {
       "post": {
         "summary": "ListSharedStorage lists the shared entries the signed-in account has accepted.",
         "operationId": "AccountStorageService_ListSharedStorage",
@@ -112,7 +112,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/ListSharedStorageChildren": {
+    "/cloud.v1.AccountStorageService/ListSharedStorageChildren": {
       "post": {
         "summary": "ListSharedStorageChildren lists direct children of a shared folder.",
         "operationId": "AccountStorageService_ListSharedStorageChildren",
@@ -139,7 +139,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/ListStorageInvitations": {
+    "/cloud.v1.AccountStorageService/ListStorageInvitations": {
       "post": {
         "summary": "ListStorageInvitations lists pending storage invitations for the signed-in account.",
         "operationId": "AccountStorageService_ListStorageInvitations",
@@ -166,7 +166,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/ListStorageMembers": {
+    "/cloud.v1.AccountStorageService/ListStorageMembers": {
       "post": {
         "summary": "ListStorageMembers lists the entry's members and pending invitations.",
         "operationId": "AccountStorageService_ListStorageMembers",
@@ -193,7 +193,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/RemoveStorageMember": {
+    "/cloud.v1.AccountStorageService/RemoveStorageMember": {
       "post": {
         "summary": "RemoveStorageMember revokes a member's access or removes a pending invitation.",
         "operationId": "AccountStorageService_RemoveStorageMember",
@@ -220,7 +220,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/RespondToStorageInvite": {
+    "/cloud.v1.AccountStorageService/RespondToStorageInvite": {
       "post": {
         "summary": "RespondToStorageInvite accepts or declines a storage invitation.",
         "operationId": "AccountStorageService_RespondToStorageInvite",
@@ -247,7 +247,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/UpdateStorageMember": {
+    "/cloud.v1.AccountStorageService/UpdateStorageMember": {
       "post": {
         "summary": "UpdateStorageMember changes an existing member's access.",
         "operationId": "AccountStorageService_UpdateStorageMember",
@@ -274,7 +274,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/WatchStorageEntry": {
+    "/cloud.v1.AccountStorageService/WatchStorageEntry": {
       "post": {
         "summary": "WatchStorageEntry subscribes to changes to an accessible file or folder.",
         "description": "Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.",
@@ -311,7 +311,7 @@
         ]
       }
     },
-    "/clara.v1.AccountStorageService/WatchStorageShares": {
+    "/cloud.v1.AccountStorageService/WatchStorageShares": {
       "post": {
         "summary": "WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.",
         "description": "Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.",
@@ -348,7 +348,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/CreateCalendarEntry": {
+    "/cloud.v1.CalendarService/CreateCalendarEntry": {
       "post": {
         "summary": "CreateCalendarEntry creates an event or task idempotently using an operation ID.",
         "operationId": "CalendarService_CreateCalendarEntry",
@@ -375,7 +375,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/DeleteCalendarEntry": {
+    "/cloud.v1.CalendarService/DeleteCalendarEntry": {
       "post": {
         "summary": "DeleteCalendarEntry deletes an event or task using its current version.",
         "operationId": "CalendarService_DeleteCalendarEntry",
@@ -402,7 +402,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/GetCalendarEntry": {
+    "/cloud.v1.CalendarService/GetCalendarEntry": {
       "post": {
         "summary": "GetCalendarEntry reads a single event or task.",
         "operationId": "CalendarService_GetCalendarEntry",
@@ -429,7 +429,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/GetCalendarSettings": {
+    "/cloud.v1.CalendarService/GetCalendarSettings": {
       "post": {
         "summary": "GetCalendarSettings reads account calendar settings and the current date.",
         "operationId": "CalendarService_GetCalendarSettings",
@@ -456,7 +456,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/ListCalendarEntries": {
+    "/cloud.v1.CalendarService/ListCalendarEntries": {
       "post": {
         "summary": "ListCalendarEntries queries calendar entries by date range, task state, or search terms.",
         "operationId": "CalendarService_ListCalendarEntries",
@@ -483,7 +483,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/SetCalendarTaskCompleted": {
+    "/cloud.v1.CalendarService/SetCalendarTaskCompleted": {
       "post": {
         "summary": "SetCalendarTaskCompleted completes or reopens a task using its current version.",
         "operationId": "CalendarService_SetCalendarTaskCompleted",
@@ -510,7 +510,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/UpdateCalendarEntry": {
+    "/cloud.v1.CalendarService/UpdateCalendarEntry": {
       "post": {
         "summary": "UpdateCalendarEntry updates an event or task using its current version.",
         "operationId": "CalendarService_UpdateCalendarEntry",
@@ -537,7 +537,7 @@
         ]
       }
     },
-    "/clara.v1.CalendarService/UpdateCalendarSettings": {
+    "/cloud.v1.CalendarService/UpdateCalendarSettings": {
       "post": {
         "summary": "UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.",
         "operationId": "CalendarService_UpdateCalendarSettings",
@@ -564,7 +564,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/AddAutomationMessage": {
+    "/cloud.v1.CloudService/AddAutomationMessage": {
       "post": {
         "summary": "AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.",
         "operationId": "CloudService_AddAutomationMessage",
@@ -592,7 +592,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/AnswerQuestion": {
+    "/cloud.v1.CloudService/AnswerQuestion": {
       "post": {
         "summary": "AnswerQuestion answers or skips pending questions for a turn.",
         "operationId": "CloudService_AnswerQuestion",
@@ -620,7 +620,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ApprovePlan": {
+    "/cloud.v1.CloudService/ApprovePlan": {
       "post": {
         "summary": "ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.",
         "operationId": "CloudService_ApprovePlan",
@@ -648,7 +648,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/BeginEmailChange": {
+    "/cloud.v1.CloudService/BeginEmailChange": {
       "post": {
         "summary": "BeginEmailChange sends a verification code to the new email address.",
         "operationId": "CloudService_BeginEmailChange",
@@ -675,7 +675,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/BeginOIDCLink": {
+    "/cloud.v1.CloudService/BeginOIDCLink": {
       "post": {
         "summary": "BeginOIDCLink starts linking the current account to an identity from the specified provider.",
         "operationId": "CloudService_BeginOIDCLink",
@@ -702,7 +702,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/BeginOIDCReauth": {
+    "/cloud.v1.CloudService/BeginOIDCReauth": {
       "post": {
         "summary": "BeginOIDCReauth starts reauthentication using a linked provider.",
         "operationId": "CloudService_BeginOIDCReauth",
@@ -729,7 +729,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/BeginPasskeyLogin": {
+    "/cloud.v1.CloudService/BeginPasskeyLogin": {
       "post": {
         "summary": "BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.",
         "operationId": "CloudService_BeginPasskeyLogin",
@@ -757,7 +757,7 @@
         "security": []
       }
     },
-    "/clara.v1.CloudService/BeginPasskeyReauth": {
+    "/cloud.v1.CloudService/BeginPasskeyReauth": {
       "post": {
         "summary": "BeginPasskeyReauth starts passkey reauthentication.",
         "operationId": "CloudService_BeginPasskeyReauth",
@@ -784,7 +784,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/BeginPasskeyRegistration": {
+    "/cloud.v1.CloudService/BeginPasskeyRegistration": {
       "post": {
         "summary": "BeginPasskeyRegistration starts passkey registration for the current account.",
         "operationId": "CloudService_BeginPasskeyRegistration",
@@ -811,7 +811,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/BranchConversation": {
+    "/cloud.v1.CloudService/BranchConversation": {
       "post": {
         "summary": "BranchConversation branches from an ordinary conversation and can copy history through a specified message.",
         "operationId": "CloudService_BranchConversation",
@@ -839,7 +839,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ChangePassword": {
+    "/cloud.v1.CloudService/ChangePassword": {
       "post": {
         "summary": "ChangePassword verifies the old password and sets the new password.",
         "operationId": "CloudService_ChangePassword",
@@ -867,7 +867,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CheckChannelPairing": {
+    "/cloud.v1.CloudService/CheckChannelPairing": {
       "post": {
         "summary": "CheckChannelPairing gets the status of a pairing code issued for the current account.",
         "operationId": "CloudService_CheckChannelPairing",
@@ -895,7 +895,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CheckWeChat": {
+    "/cloud.v1.CloudService/CheckWeChat": {
       "post": {
         "summary": "CheckWeChat checks WeChat QR sign-in progress and saves the channel when confirmed.",
         "operationId": "CloudService_CheckWeChat",
@@ -923,7 +923,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ClearRequestLogs": {
+    "/cloud.v1.CloudService/ClearRequestLogs": {
       "post": {
         "summary": "ClearRequestLogs clears completed model request logs in the given time range.",
         "description": "Requires administrator privileges.",
@@ -952,7 +952,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ClearTrash": {
+    "/cloud.v1.CloudService/ClearTrash": {
       "post": {
         "summary": "ClearTrash permanently deletes every entry in the trash.",
         "operationId": "CloudService_ClearTrash",
@@ -980,7 +980,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CompressConversation": {
+    "/cloud.v1.CloudService/CompressConversation": {
       "post": {
         "summary": "CompressConversation uses a model to compress a conversation's working context.",
         "operationId": "CloudService_CompressConversation",
@@ -1008,7 +1008,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ConfirmEmailChange": {
+    "/cloud.v1.CloudService/ConfirmEmailChange": {
       "post": {
         "summary": "ConfirmEmailChange verifies and saves the new email address and keeps the current session.",
         "operationId": "CloudService_ConfirmEmailChange",
@@ -1035,7 +1035,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ConfirmInterruptedTurn": {
+    "/cloud.v1.CloudService/ConfirmInterruptedTurn": {
       "post": {
         "summary": "ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.",
         "operationId": "CloudService_ConfirmInterruptedTurn",
@@ -1063,7 +1063,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ControlClara": {
+    "/cloud.v1.CloudService/ControlClara": {
       "post": {
         "summary": "ControlClara pauses, resumes, or resets the current account's personal Agent.",
         "operationId": "CloudService_ControlClara",
@@ -1091,7 +1091,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CopyFile": {
+    "/cloud.v1.CloudService/CopyFile": {
       "post": {
         "summary": "CopyFile copies a file or directory to the specified path.",
         "operationId": "CloudService_CopyFile",
@@ -1119,7 +1119,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CreateAccount": {
+    "/cloud.v1.CloudService/CreateAccount": {
       "post": {
         "summary": "CreateAccount creates an account with the specified email address.",
         "description": "Requires administrator privileges.",
@@ -1148,7 +1148,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CreateChannelPairing": {
+    "/cloud.v1.CloudService/CreateChannelPairing": {
       "post": {
         "summary": "CreateChannelPairing issues a Telegram pairing code for the current account.",
         "operationId": "CloudService_CreateChannelPairing",
@@ -1176,7 +1176,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CreateConversation": {
+    "/cloud.v1.CloudService/CreateConversation": {
       "post": {
         "summary": "CreateConversation creates a conversation with an optional project, temporary status, and idempotency key. It can also get or initialize the account's personal Agent conversation.",
         "operationId": "CloudService_CreateConversation",
@@ -1204,7 +1204,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CreateDownload": {
+    "/cloud.v1.CloudService/CreateDownload": {
       "post": {
         "summary": "CreateDownload issues short-lived credentials for a workspace file download.",
         "operationId": "CloudService_CreateDownload",
@@ -1232,7 +1232,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CreateRequestLogExport": {
+    "/cloud.v1.CloudService/CreateRequestLogExport": {
       "post": {
         "summary": "CreateRequestLogExport issues a short-lived download credential for matching request logs.",
         "description": "Requires administrator privileges.",
@@ -1261,7 +1261,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/CreateSSHKey": {
+    "/cloud.v1.CloudService/CreateSSHKey": {
       "post": {
         "summary": "CreateSSHKey generates an SSH key for the current account and returns the public key.",
         "operationId": "CloudService_CreateSSHKey",
@@ -1288,7 +1288,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteAccount": {
+    "/cloud.v1.CloudService/DeleteAccount": {
       "post": {
         "summary": "DeleteAccount deletes the specified account.",
         "description": "Requires administrator privileges.",
@@ -1317,7 +1317,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteAutomation": {
+    "/cloud.v1.CloudService/DeleteAutomation": {
       "post": {
         "summary": "DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.",
         "operationId": "CloudService_DeleteAutomation",
@@ -1345,7 +1345,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteAutomationMessage": {
+    "/cloud.v1.CloudService/DeleteAutomationMessage": {
       "post": {
         "summary": "DeleteAutomationMessage deletes the specified automation inbox message.",
         "operationId": "CloudService_DeleteAutomationMessage",
@@ -1373,7 +1373,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteChannel": {
+    "/cloud.v1.CloudService/DeleteChannel": {
       "post": {
         "summary": "DeleteChannel deletes the specified external messaging channel.",
         "operationId": "CloudService_DeleteChannel",
@@ -1401,7 +1401,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteConversation": {
+    "/cloud.v1.CloudService/DeleteConversation": {
       "post": {
         "summary": "DeleteConversation deletes the specified ordinary conversation.",
         "operationId": "CloudService_DeleteConversation",
@@ -1429,7 +1429,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteDevice": {
+    "/cloud.v1.CloudService/DeleteDevice": {
       "post": {
         "summary": "DeleteDevice deletes an unused SSH connection on the current account.",
         "operationId": "CloudService_DeleteDevice",
@@ -1456,7 +1456,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteFile": {
+    "/cloud.v1.CloudService/DeleteFile": {
       "post": {
         "summary": "DeleteFile deletes a workspace file or directory.",
         "operationId": "CloudService_DeleteFile",
@@ -1484,7 +1484,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteFiles": {
+    "/cloud.v1.CloudService/DeleteFiles": {
       "post": {
         "summary": "DeleteFiles moves selected workspace or conversation entries to the trash.",
         "operationId": "CloudService_DeleteFiles",
@@ -1512,7 +1512,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteManagedModel": {
+    "/cloud.v1.CloudService/DeleteManagedModel": {
       "post": {
         "summary": "DeleteManagedModel deletes the specified managed model.",
         "description": "Requires administrator privileges.",
@@ -1541,7 +1541,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteModelChannel": {
+    "/cloud.v1.CloudService/DeleteModelChannel": {
       "post": {
         "summary": "DeleteModelChannel deletes the specified model channel.",
         "description": "Requires administrator privileges.",
@@ -1570,7 +1570,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteSSHKey": {
+    "/cloud.v1.CloudService/DeleteSSHKey": {
       "post": {
         "summary": "DeleteSSHKey deletes a current-account SSH key that no SSH connection references.",
         "operationId": "CloudService_DeleteSSHKey",
@@ -1597,7 +1597,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteSidebarGroup": {
+    "/cloud.v1.CloudService/DeleteSidebarGroup": {
       "post": {
         "summary": "DeleteSidebarGroup deletes a sidebar group using the current version and moves its conversations to the ungrouped list.",
         "operationId": "CloudService_DeleteSidebarGroup",
@@ -1625,7 +1625,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DeleteTickSubscription": {
+    "/cloud.v1.CloudService/DeleteTickSubscription": {
       "post": {
         "summary": "DeleteTickSubscription removes the specified subscription from future checks.",
         "operationId": "CloudService_DeleteTickSubscription",
@@ -1652,7 +1652,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DiscardTemporaryConversation": {
+    "/cloud.v1.CloudService/DiscardTemporaryConversation": {
       "post": {
         "summary": "DiscardTemporaryConversation discards a temporary ordinary conversation.",
         "operationId": "CloudService_DiscardTemporaryConversation",
@@ -1680,7 +1680,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/DiscoverChannelModels": {
+    "/cloud.v1.CloudService/DiscoverChannelModels": {
       "post": {
         "summary": "DiscoverChannelModels discovers upstream models and returns them in pages for the specified channel.",
         "description": "Requires administrator privileges.",
@@ -1709,7 +1709,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/EditAccount": {
+    "/cloud.v1.CloudService/EditAccount": {
       "post": {
         "summary": "EditAccount edits the specified account's profile, role, active state, or password.",
         "description": "Requires administrator privileges.",
@@ -1738,7 +1738,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ExportAudit": {
+    "/cloud.v1.CloudService/ExportAudit": {
       "post": {
         "summary": "ExportAudit streams matching audit logs as JSONL.",
         "description": "Requires administrator privileges. Each frame carries an ExportAuditResponse. Concatenate the JSONL chunks in order.\nThe stream ends after all records are sent.",
@@ -1776,7 +1776,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ExportRequestLogs": {
+    "/cloud.v1.CloudService/ExportRequestLogs": {
       "post": {
         "summary": "ExportRequestLogs streams matching request logs as JSONL.",
         "description": "Requires administrator privileges. Each frame carries an ExportRequestLogsResponse. Concatenate the JSONL chunks in order.\nThe stream ends after all records are sent.",
@@ -1814,7 +1814,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/FinishPasskeyLogin": {
+    "/cloud.v1.CloudService/FinishPasskeyLogin": {
       "post": {
         "summary": "FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.",
         "operationId": "CloudService_FinishPasskeyLogin",
@@ -1842,7 +1842,7 @@
         "security": []
       }
     },
-    "/clara.v1.CloudService/FinishPasskeyReauth": {
+    "/cloud.v1.CloudService/FinishPasskeyReauth": {
       "post": {
         "summary": "FinishPasskeyReauth reauthenticates the current session with a registered passkey.",
         "operationId": "CloudService_FinishPasskeyReauth",
@@ -1869,7 +1869,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/FinishPasskeyRegistration": {
+    "/cloud.v1.CloudService/FinishPasskeyRegistration": {
       "post": {
         "summary": "FinishPasskeyRegistration verifies and saves a new passkey for the current account.",
         "operationId": "CloudService_FinishPasskeyRegistration",
@@ -1896,7 +1896,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/FoldConversation": {
+    "/cloud.v1.CloudService/FoldConversation": {
       "post": {
         "summary": "FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.",
         "operationId": "CloudService_FoldConversation",
@@ -1924,7 +1924,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAPIKey": {
+    "/cloud.v1.CloudService/GetAPIKey": {
       "post": {
         "summary": "GetAPIKey reads the current account's model relay API key summary.",
         "operationId": "CloudService_GetAPIKey",
@@ -1952,7 +1952,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAccount": {
+    "/cloud.v1.CloudService/GetAccount": {
       "post": {
         "summary": "GetAccount reads the signed-in account profile.",
         "operationId": "CloudService_GetAccount",
@@ -1980,7 +1980,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAccountBilling": {
+    "/cloud.v1.CloudService/GetAccountBilling": {
       "post": {
         "summary": "GetAccountBilling reads a specified account's subscription, quotas, and balance.",
         "description": "Requires administrator privileges.",
@@ -2008,7 +2008,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAccountSecurity": {
+    "/cloud.v1.CloudService/GetAccountSecurity": {
       "post": {
         "summary": "GetAccountSecurity reads the current account's sign-in methods and sensitive-operation state.",
         "operationId": "CloudService_GetAccountSecurity",
@@ -2035,7 +2035,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAdminAccount": {
+    "/cloud.v1.CloudService/GetAdminAccount": {
       "post": {
         "summary": "GetAdminAccount reads the specified account's profile.",
         "description": "Requires administrator privileges.",
@@ -2064,7 +2064,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAdminMessageFeedback": {
+    "/cloud.v1.CloudService/GetAdminMessageFeedback": {
       "post": {
         "summary": "GetAdminMessageFeedback reads the snapshot for manual feedback or details of an execution error.",
         "description": "Requires administrator privileges.",
@@ -2093,7 +2093,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetAuthMethods": {
+    "/cloud.v1.CloudService/GetAuthMethods": {
       "post": {
         "summary": "GetAuthMethods lists the deployment's registration and sign-in methods.",
         "description": "This method requires no session token.",
@@ -2123,7 +2123,7 @@
         "security": []
       }
     },
-    "/clara.v1.CloudService/GetAutomationInboxToken": {
+    "/cloud.v1.CloudService/GetAutomationInboxToken": {
       "post": {
         "summary": "GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.",
         "operationId": "CloudService_GetAutomationInboxToken",
@@ -2151,7 +2151,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetClara": {
+    "/cloud.v1.CloudService/GetClara": {
       "post": {
         "summary": "GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.",
         "operationId": "CloudService_GetClara",
@@ -2179,7 +2179,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetClaraTimeline": {
+    "/cloud.v1.CloudService/GetClaraTimeline": {
       "post": {
         "summary": "GetClaraTimeline paginates the personal Agent's timeline, context operations, and message reactions.",
         "operationId": "CloudService_GetClaraTimeline",
@@ -2207,7 +2207,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetConversationContext": {
+    "/cloud.v1.CloudService/GetConversationContext": {
       "post": {
         "summary": "GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.",
         "operationId": "CloudService_GetConversationContext",
@@ -2235,7 +2235,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetDiagnostics": {
+    "/cloud.v1.CloudService/GetDiagnostics": {
       "post": {
         "summary": "GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.",
         "description": "Requires administrator privileges.",
@@ -2264,7 +2264,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetGoal": {
+    "/cloud.v1.CloudService/GetGoal": {
       "post": {
         "summary": "GetGoal reads an ordinary conversation's current goal and budget usage.",
         "operationId": "CloudService_GetGoal",
@@ -2292,7 +2292,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetLogRetention": {
+    "/cloud.v1.CloudService/GetLogRetention": {
       "post": {
         "summary": "GetLogRetention reads retention policies for request and audit logs.",
         "description": "Requires administrator privileges.",
@@ -2321,7 +2321,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetMessageQueue": {
+    "/cloud.v1.CloudService/GetMessageQueue": {
       "post": {
         "summary": "GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.",
         "operationId": "CloudService_GetMessageQueue",
@@ -2349,7 +2349,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetMyBillingOverview": {
+    "/cloud.v1.CloudService/GetMyBillingOverview": {
       "post": {
         "summary": "GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.",
         "operationId": "CloudService_GetMyBillingOverview",
@@ -2376,7 +2376,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetPreferences": {
+    "/cloud.v1.CloudService/GetPreferences": {
       "post": {
         "summary": "GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.",
         "operationId": "CloudService_GetPreferences",
@@ -2404,7 +2404,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetRequestLogBody": {
+    "/cloud.v1.CloudService/GetRequestLogBody": {
       "post": {
         "summary": "GetRequestLogBody reads a saved request log body.",
         "description": "Requires administrator privileges.",
@@ -2433,7 +2433,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetRuntimeSettings": {
+    "/cloud.v1.CloudService/GetRuntimeSettings": {
       "post": {
         "summary": "GetRuntimeSettings reads current runtime settings and their revision.",
         "description": "Requires administrator privileges.",
@@ -2461,7 +2461,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetSidebar": {
+    "/cloud.v1.CloudService/GetSidebar": {
       "post": {
         "summary": "GetSidebar reads the current account's sidebar groups and their version.",
         "operationId": "CloudService_GetSidebar",
@@ -2489,7 +2489,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetSpeech": {
+    "/cloud.v1.CloudService/GetSpeech": {
       "post": {
         "summary": "GetSpeech reads speech synthesis availability, voices, and current-account preferences.",
         "operationId": "CloudService_GetSpeech",
@@ -2517,7 +2517,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetTimeline": {
+    "/cloud.v1.CloudService/GetTimeline": {
       "post": {
         "summary": "GetTimeline paginates conversation messages, turns, execution events, and queue state.",
         "operationId": "CloudService_GetTimeline",
@@ -2545,7 +2545,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetToolCallDetails": {
+    "/cloud.v1.CloudService/GetToolCallDetails": {
       "post": {
         "summary": "GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.",
         "operationId": "CloudService_GetToolCallDetails",
@@ -2573,7 +2573,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/GetUsage": {
+    "/cloud.v1.CloudService/GetUsage": {
       "post": {
         "summary": "GetUsage reads the current account's token usage for the month, file storage usage, and quotas.",
         "operationId": "CloudService_GetUsage",
@@ -2601,7 +2601,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/IssueLoginLink": {
+    "/cloud.v1.CloudService/IssueLoginLink": {
       "post": {
         "summary": "IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.",
         "description": "Requires administrator privileges.",
@@ -2630,7 +2630,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListAccounts": {
+    "/cloud.v1.CloudService/ListAccounts": {
       "post": {
         "summary": "ListAccounts paginates accounts, with search, role, active state, and creation time filters.",
         "description": "Requires administrator privileges.",
@@ -2659,7 +2659,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListAdminMessageFeedback": {
+    "/cloud.v1.CloudService/ListAdminMessageFeedback": {
       "post": {
         "summary": "ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.",
         "description": "Requires administrator privileges.",
@@ -2688,7 +2688,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListAgentTicks": {
+    "/cloud.v1.CloudService/ListAgentTicks": {
       "post": {
         "summary": "ListAgentTicks reads the personal Agent's schedule and a page of background runs.",
         "operationId": "CloudService_ListAgentTicks",
@@ -2715,7 +2715,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListAudit": {
+    "/cloud.v1.CloudService/ListAudit": {
       "post": {
         "summary": "ListAudit paginates audit records.",
         "description": "Requires administrator privileges.",
@@ -2744,7 +2744,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListAutomationMessages": {
+    "/cloud.v1.CloudService/ListAutomationMessages": {
       "post": {
         "summary": "ListAutomationMessages paginates messages in an automation rule's inbox.",
         "operationId": "CloudService_ListAutomationMessages",
@@ -2772,7 +2772,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListAutomations": {
+    "/cloud.v1.CloudService/ListAutomations": {
       "post": {
         "summary": "ListAutomations lists the current account's automation rules.",
         "operationId": "CloudService_ListAutomations",
@@ -2800,7 +2800,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListChannels": {
+    "/cloud.v1.CloudService/ListChannels": {
       "post": {
         "summary": "ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.",
         "operationId": "CloudService_ListChannels",
@@ -2828,7 +2828,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListConversationActivity": {
+    "/cloud.v1.CloudService/ListConversationActivity": {
       "post": {
         "summary": "ListConversationActivity reads conversation execution states, unread progress, and latest reply previews for the current account.",
         "operationId": "CloudService_ListConversationActivity",
@@ -2856,7 +2856,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListConversationFiles": {
+    "/cloud.v1.CloudService/ListConversationFiles": {
       "post": {
         "summary": "ListConversationFiles lists files sent or received in conversations.",
         "operationId": "CloudService_ListConversationFiles",
@@ -2883,7 +2883,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListConversations": {
+    "/cloud.v1.CloudService/ListConversations": {
       "post": {
         "summary": "ListConversations lists conversations visible to the current account.",
         "operationId": "CloudService_ListConversations",
@@ -2911,7 +2911,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListDevices": {
+    "/cloud.v1.CloudService/ListDevices": {
       "post": {
         "summary": "ListDevices lists the current account's SSH connections and public keys.",
         "operationId": "CloudService_ListDevices",
@@ -2939,7 +2939,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListFiles": {
+    "/cloud.v1.CloudService/ListFiles": {
       "post": {
         "summary": "ListFiles lists entries in the specified workspace directory.",
         "operationId": "CloudService_ListFiles",
@@ -2967,7 +2967,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListManagedModels": {
+    "/cloud.v1.CloudService/ListManagedModels": {
       "post": {
         "summary": "ListManagedModels lists managed models and their current routing configurations.",
         "description": "Requires administrator privileges.",
@@ -2996,7 +2996,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListModelChannels": {
+    "/cloud.v1.CloudService/ListModelChannels": {
       "post": {
         "summary": "ListModelChannels lists model channels and their configuration summaries.",
         "description": "Requires administrator privileges.",
@@ -3025,7 +3025,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListModels": {
+    "/cloud.v1.CloudService/ListModels": {
       "post": {
         "summary": "ListModels lists model and reasoning options available to the current account.",
         "operationId": "CloudService_ListModels",
@@ -3053,7 +3053,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListMyRequestLogs": {
+    "/cloud.v1.CloudService/ListMyRequestLogs": {
       "post": {
         "summary": "ListMyRequestLogs paginates model request usage and balance charges for the current account.",
         "operationId": "CloudService_ListMyRequestLogs",
@@ -3080,7 +3080,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListRequestLogs": {
+    "/cloud.v1.CloudService/ListRequestLogs": {
       "post": {
         "summary": "ListRequestLogs paginates model request logs.",
         "description": "Requires administrator privileges.",
@@ -3109,7 +3109,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListRoutingOptions": {
+    "/cloud.v1.CloudService/ListRoutingOptions": {
       "post": {
         "summary": "ListRoutingOptions lists upstream choices for model routing.",
         "description": "Requires administrator privileges.",
@@ -3138,7 +3138,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListSessions": {
+    "/cloud.v1.CloudService/ListSessions": {
       "post": {
         "summary": "ListSessions lists the current account's unexpired sessions.",
         "operationId": "CloudService_ListSessions",
@@ -3166,7 +3166,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListSkills": {
+    "/cloud.v1.CloudService/ListSkills": {
       "post": {
         "summary": "ListSkills streams the current account's available skills in batches.",
         "description": "Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.",
@@ -3204,7 +3204,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListTickSubscriptions": {
+    "/cloud.v1.CloudService/ListTickSubscriptions": {
       "post": {
         "summary": "ListTickSubscriptions lists the current account's topics and links to monitor.",
         "operationId": "CloudService_ListTickSubscriptions",
@@ -3231,7 +3231,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ListTrash": {
+    "/cloud.v1.CloudService/ListTrash": {
       "post": {
         "summary": "ListTrash lists restorable files and directories in the trash.",
         "operationId": "CloudService_ListTrash",
@@ -3259,7 +3259,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/Login": {
+    "/cloud.v1.CloudService/Login": {
       "post": {
         "summary": "Login signs in with an email address and password and returns a session.",
         "description": "This method requires no session token.",
@@ -3289,7 +3289,7 @@
         "security": []
       }
     },
-    "/clara.v1.CloudService/Logout": {
+    "/cloud.v1.CloudService/Logout": {
       "post": {
         "summary": "Logout revokes the current session token supplied with the request.",
         "operationId": "CloudService_Logout",
@@ -3317,7 +3317,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/MakeDirectory": {
+    "/cloud.v1.CloudService/MakeDirectory": {
       "post": {
         "summary": "MakeDirectory creates a directory in the workspace.",
         "operationId": "CloudService_MakeDirectory",
@@ -3345,7 +3345,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/MarkAutomationMessageRead": {
+    "/cloud.v1.CloudService/MarkAutomationMessageRead": {
       "post": {
         "summary": "MarkAutomationMessageRead is deprecated. It only verifies access to the inbox message.",
         "description": "The personal Agent advances processing state when it reads a message. Read that state with ListAutomationMessages.",
@@ -3375,7 +3375,7 @@
         "deprecated": true
       }
     },
-    "/clara.v1.CloudService/MarkConversationRead": {
+    "/cloud.v1.CloudService/MarkConversationRead": {
       "post": {
         "summary": "MarkConversationRead advances the specified conversation's read-through reply position.",
         "operationId": "CloudService_MarkConversationRead",
@@ -3403,7 +3403,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/MoveFile": {
+    "/cloud.v1.CloudService/MoveFile": {
       "post": {
         "summary": "MoveFile moves a file or directory to the specified path.",
         "operationId": "CloudService_MoveFile",
@@ -3431,7 +3431,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/MoveSidebarConversation": {
+    "/cloud.v1.CloudService/MoveSidebarConversation": {
       "post": {
         "summary": "MoveSidebarConversation moves a conversation to a group with an optional order for the destination list, using the current version.",
         "operationId": "CloudService_MoveSidebarConversation",
@@ -3459,7 +3459,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ProbeDevice": {
+    "/cloud.v1.CloudService/ProbeDevice": {
       "post": {
         "summary": "ProbeDevice tests an SSH connection and its entire chain for the current account.",
         "operationId": "CloudService_ProbeDevice",
@@ -3487,7 +3487,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PurgeTrash": {
+    "/cloud.v1.CloudService/PurgeTrash": {
       "post": {
         "summary": "PurgeTrash permanently deletes the specified trash entries.",
         "operationId": "CloudService_PurgeTrash",
@@ -3515,7 +3515,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutAutomation": {
+    "/cloud.v1.CloudService/PutAutomation": {
       "post": {
         "summary": "PutAutomation creates or updates an automation rule on the current account.",
         "operationId": "CloudService_PutAutomation",
@@ -3543,7 +3543,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutChannel": {
+    "/cloud.v1.CloudService/PutChannel": {
       "post": {
         "summary": "PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.",
         "operationId": "CloudService_PutChannel",
@@ -3571,7 +3571,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutDevice": {
+    "/cloud.v1.CloudService/PutDevice": {
       "post": {
         "summary": "PutDevice saves an SSH device configuration on the current account.",
         "operationId": "CloudService_PutDevice",
@@ -3599,7 +3599,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutManagedModel": {
+    "/cloud.v1.CloudService/PutManagedModel": {
       "post": {
         "summary": "PutManagedModel creates or updates a managed model.",
         "description": "Requires administrator privileges.",
@@ -3628,7 +3628,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutModelChannel": {
+    "/cloud.v1.CloudService/PutModelChannel": {
       "post": {
         "summary": "PutModelChannel creates or updates a model channel and its model configuration.",
         "description": "Requires administrator privileges.",
@@ -3657,7 +3657,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutSidebarGroup": {
+    "/cloud.v1.CloudService/PutSidebarGroup": {
       "post": {
         "summary": "PutSidebarGroup creates or updates a sidebar group using the current version.",
         "operationId": "CloudService_PutSidebarGroup",
@@ -3685,7 +3685,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/PutTickSubscription": {
+    "/cloud.v1.CloudService/PutTickSubscription": {
       "post": {
         "summary": "PutTickSubscription saves a subscription and schedules it for checking.",
         "operationId": "CloudService_PutTickSubscription",
@@ -3712,7 +3712,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RedeemLoginLink": {
+    "/cloud.v1.CloudService/RedeemLoginLink": {
       "post": {
         "summary": "RedeemLoginLink exchanges single-use sign-in authorization for a session token.",
         "description": "This method requires no session token.",
@@ -3742,7 +3742,7 @@
         "security": []
       }
     },
-    "/clara.v1.CloudService/RegenerateReply": {
+    "/cloud.v1.CloudService/RegenerateReply": {
       "post": {
         "summary": "RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.",
         "operationId": "CloudService_RegenerateReply",
@@ -3770,7 +3770,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/Register": {
+    "/cloud.v1.CloudService/Register": {
       "post": {
         "summary": "Register creates an account with an email address and password and returns a sign-in session.",
         "description": "This method requires no session token. Password registration must be enabled.",
@@ -3800,7 +3800,7 @@
         "security": []
       }
     },
-    "/clara.v1.CloudService/RemoveOIDCIdentity": {
+    "/cloud.v1.CloudService/RemoveOIDCIdentity": {
       "post": {
         "summary": "RemoveOIDCIdentity removes a third-party sign-in link from the current account.",
         "operationId": "CloudService_RemoveOIDCIdentity",
@@ -3827,7 +3827,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RemovePasskey": {
+    "/cloud.v1.CloudService/RemovePasskey": {
       "post": {
         "summary": "RemovePasskey removes a passkey from the current account.",
         "operationId": "CloudService_RemovePasskey",
@@ -3854,7 +3854,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RenamePasskey": {
+    "/cloud.v1.CloudService/RenamePasskey": {
       "post": {
         "summary": "RenamePasskey changes the name of a passkey owned by the current account.",
         "operationId": "CloudService_RenamePasskey",
@@ -3881,7 +3881,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/ReorderSidebar": {
+    "/cloud.v1.CloudService/ReorderSidebar": {
       "post": {
         "summary": "ReorderSidebar saves sidebar group and conversation order using the current version.",
         "operationId": "CloudService_ReorderSidebar",
@@ -3909,7 +3909,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RestoreTrash": {
+    "/cloud.v1.CloudService/RestoreTrash": {
       "post": {
         "summary": "RestoreTrash restores the specified trash entries.",
         "operationId": "CloudService_RestoreTrash",
@@ -3937,7 +3937,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RetryChannelDelivery": {
+    "/cloud.v1.CloudService/RetryChannelDelivery": {
       "post": {
         "summary": "RetryChannelDelivery retries delivery of a turn's reply to an external channel.",
         "operationId": "CloudService_RetryChannelDelivery",
@@ -3965,7 +3965,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RevealModelChannelValue": {
+    "/cloud.v1.CloudService/RevealModelChannelValue": {
       "post": {
         "summary": "RevealModelChannelValue reads a protected configuration value for a model channel.",
         "description": "Requires administrator privileges.",
@@ -3994,7 +3994,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RevokeSession": {
+    "/cloud.v1.CloudService/RevokeSession": {
       "post": {
         "summary": "RevokeSession revokes the specified sign-in session on the current account.",
         "operationId": "CloudService_RevokeSession",
@@ -4022,7 +4022,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RewriteClaraContext": {
+    "/cloud.v1.CloudService/RewriteClaraContext": {
       "post": {
         "summary": "RewriteClaraContext folds or compresses the personal Agent's working context.",
         "operationId": "CloudService_RewriteClaraContext",
@@ -4050,7 +4050,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RotateAPIKey": {
+    "/cloud.v1.CloudService/RotateAPIKey": {
       "post": {
         "summary": "RotateAPIKey rotates the model relay API key and returns the new key in this response.",
         "operationId": "CloudService_RotateAPIKey",
@@ -4078,7 +4078,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RotateAutomationInboxToken": {
+    "/cloud.v1.CloudService/RotateAutomationInboxToken": {
       "post": {
         "summary": "RotateAutomationInboxToken rotates an HTTP automation inbox token.",
         "operationId": "CloudService_RotateAutomationInboxToken",
@@ -4106,7 +4106,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/RunAutomationNow": {
+    "/cloud.v1.CloudService/RunAutomationNow": {
       "post": {
         "summary": "RunAutomationNow immediately triggers a cron rule that supports manual execution.",
         "operationId": "CloudService_RunAutomationNow",
@@ -4134,7 +4134,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SaveTemporaryConversation": {
+    "/cloud.v1.CloudService/SaveTemporaryConversation": {
       "post": {
         "summary": "SaveTemporaryConversation saves a temporary ordinary conversation as a persistent conversation.",
         "operationId": "CloudService_SaveTemporaryConversation",
@@ -4162,7 +4162,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SearchMessages": {
+    "/cloud.v1.CloudService/SearchMessages": {
       "post": {
         "summary": "SearchMessages searches messages visible to the current account.",
         "operationId": "CloudService_SearchMessages",
@@ -4190,7 +4190,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SendClaraMessage": {
+    "/cloud.v1.CloudService/SendClaraMessage": {
       "post": {
         "summary": "SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.",
         "operationId": "CloudService_SendClaraMessage",
@@ -4218,7 +4218,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SendMessage": {
+    "/cloud.v1.CloudService/SendMessage": {
       "post": {
         "summary": "SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.",
         "operationId": "CloudService_SendMessage",
@@ -4246,7 +4246,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetClaraMessageReaction": {
+    "/cloud.v1.CloudService/SetClaraMessageReaction": {
       "post": {
         "summary": "SetClaraMessageReaction sets the current account's reaction to a personal Agent message. An empty string removes it.",
         "operationId": "CloudService_SetClaraMessageReaction",
@@ -4274,7 +4274,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetConversationLocked": {
+    "/cloud.v1.CloudService/SetConversationLocked": {
       "post": {
         "summary": "SetConversationLocked locks or unlocks an ordinary conversation.",
         "operationId": "CloudService_SetConversationLocked",
@@ -4302,7 +4302,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetConversationPresentation": {
+    "/cloud.v1.CloudService/SetConversationPresentation": {
       "post": {
         "summary": "SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.",
         "operationId": "CloudService_SetConversationPresentation",
@@ -4330,7 +4330,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetDeviceEnabled": {
+    "/cloud.v1.CloudService/SetDeviceEnabled": {
       "post": {
         "summary": "SetDeviceEnabled enables or disables an SSH connection on the current account.",
         "operationId": "CloudService_SetDeviceEnabled",
@@ -4357,7 +4357,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetGoal": {
+    "/cloud.v1.CloudService/SetGoal": {
       "post": {
         "summary": "SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.",
         "operationId": "CloudService_SetGoal",
@@ -4385,7 +4385,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetLogRetention": {
+    "/cloud.v1.CloudService/SetLogRetention": {
       "post": {
         "summary": "SetLogRetention updates retention policies for request and audit logs.",
         "description": "Requires administrator privileges.",
@@ -4414,7 +4414,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetMessageFeedback": {
+    "/cloud.v1.CloudService/SetMessageFeedback": {
       "post": {
         "summary": "SetMessageFeedback sets or clears current-account feedback on an assistant reply.",
         "operationId": "CloudService_SetMessageFeedback",
@@ -4442,7 +4442,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetPlanMode": {
+    "/cloud.v1.CloudService/SetPlanMode": {
       "post": {
         "summary": "SetPlanMode enables or disables plan mode for an ordinary conversation.",
         "operationId": "CloudService_SetPlanMode",
@@ -4470,7 +4470,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SetSpeech": {
+    "/cloud.v1.CloudService/SetSpeech": {
       "post": {
         "summary": "SetSpeech updates speech synthesis preferences for the current account.",
         "operationId": "CloudService_SetSpeech",
@@ -4498,7 +4498,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/StartWeChat": {
+    "/cloud.v1.CloudService/StartWeChat": {
       "post": {
         "summary": "StartWeChat starts QR sign-in for a WeChat channel.",
         "operationId": "CloudService_StartWeChat",
@@ -4526,7 +4526,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/StopClaraRun": {
+    "/cloud.v1.CloudService/StopClaraRun": {
       "post": {
         "summary": "StopClaraRun stops the specified personal Agent turn or context operation.",
         "operationId": "CloudService_StopClaraRun",
@@ -4554,7 +4554,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/StopTurn": {
+    "/cloud.v1.CloudService/StopTurn": {
       "post": {
         "summary": "StopTurn stops an execution turn or context operation in the specified ordinary conversation.",
         "operationId": "CloudService_StopTurn",
@@ -4582,7 +4582,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/StreamMessageSpeech": {
+    "/cloud.v1.CloudService/StreamMessageSpeech": {
       "post": {
         "summary": "StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.",
         "description": "Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.\nClients should read to the end of the Connect stream to confirm completion or receive an error.",
@@ -4620,7 +4620,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SwitchManagedModelUpstream": {
+    "/cloud.v1.CloudService/SwitchManagedModelUpstream": {
       "post": {
         "summary": "SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.",
         "description": "Requires administrator privileges.",
@@ -4649,7 +4649,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/SynthesizeSpeech": {
+    "/cloud.v1.CloudService/SynthesizeSpeech": {
       "post": {
         "summary": "SynthesizeSpeech synthesizes text with the current or specified voice.",
         "operationId": "CloudService_SynthesizeSpeech",
@@ -4677,7 +4677,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateAccount": {
+    "/cloud.v1.CloudService/UpdateAccount": {
       "post": {
         "summary": "UpdateAccount updates whether the current account shows execution details in real time.",
         "operationId": "CloudService_UpdateAccount",
@@ -4705,7 +4705,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateAccountBilling": {
+    "/cloud.v1.CloudService/UpdateAccountBilling": {
       "post": {
         "summary": "UpdateAccountBilling changes a specified account's subscription or adjusts its balance.",
         "description": "Requires administrator privileges.",
@@ -4733,7 +4733,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateAppearance": {
+    "/cloud.v1.CloudService/UpdateAppearance": {
       "post": {
         "summary": "UpdateAppearance updates the current account's appearance settings using the current version.",
         "operationId": "CloudService_UpdateAppearance",
@@ -4761,7 +4761,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateComposerSettings": {
+    "/cloud.v1.CloudService/UpdateComposerSettings": {
       "post": {
         "summary": "UpdateComposerSettings updates the current account's composer settings using the current version.",
         "operationId": "CloudService_UpdateComposerSettings",
@@ -4789,7 +4789,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateConversation": {
+    "/cloud.v1.CloudService/UpdateConversation": {
       "post": {
         "summary": "UpdateConversation changes a conversation's name, ordinary conversation archive state, or personal Agent execution detail setting.",
         "operationId": "CloudService_UpdateConversation",
@@ -4817,7 +4817,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateMessageQueue": {
+    "/cloud.v1.CloudService/UpdateMessageQueue": {
       "post": {
         "summary": "UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.",
         "operationId": "CloudService_UpdateMessageQueue",
@@ -4845,7 +4845,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateRuntimeSettings": {
+    "/cloud.v1.CloudService/UpdateRuntimeSettings": {
       "post": {
         "summary": "UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.",
         "description": "Requires administrator privileges.",
@@ -4873,7 +4873,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/UpdateSidebarSettings": {
+    "/cloud.v1.CloudService/UpdateSidebarSettings": {
       "post": {
         "summary": "UpdateSidebarSettings updates the current account's sidebar settings using the current version.",
         "operationId": "CloudService_UpdateSidebarSettings",
@@ -4901,7 +4901,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/VerifySecurityPassword": {
+    "/cloud.v1.CloudService/VerifySecurityPassword": {
       "post": {
         "summary": "VerifySecurityPassword verifies the current session's identity with the current password.",
         "operationId": "CloudService_VerifySecurityPassword",
@@ -4928,7 +4928,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/WatchClara": {
+    "/cloud.v1.CloudService/WatchClara": {
       "post": {
         "summary": "WatchClara resumes the personal Agent's timeline event stream after the given event cursor.",
         "description": "Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.\nThe subscription continues until the client cancels or the server ends it.",
@@ -4966,7 +4966,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/WatchConversation": {
+    "/cloud.v1.CloudService/WatchConversation": {
       "post": {
         "summary": "WatchConversation resumes the conversation timeline event stream after the given event cursor.",
         "description": "Each data frame carries a WatchConversationResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.\nThe subscription continues until the client cancels or the server ends it.",
@@ -5004,7 +5004,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/WatchConversationWorkspace": {
+    "/cloud.v1.CloudService/WatchConversationWorkspace": {
       "post": {
         "summary": "WatchConversationWorkspace subscribes to the conversation workspace snapshot, updates, and optional timeline events.",
         "description": "Each data frame carries a WatchConversationWorkspaceResponse. The first frame is a workspace snapshot. Empty messages are heartbeats.\nTimeline subscription errors are reported within the stream. Workspace updates can continue.",
@@ -5042,7 +5042,7 @@
         ]
       }
     },
-    "/clara.v1.CloudService/WatchRequestLogs": {
+    "/cloud.v1.CloudService/WatchRequestLogs": {
       "post": {
         "summary": "WatchRequestLogs subscribes to live model request log updates.",
         "description": "Requires administrator privileges. Each WatchRequestLogsResponse data frame carries a log change, rate sample, or heartbeat.\nThe stream ends after a reset marker. Reload the paginated data.",
@@ -5080,7 +5080,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ApplyPageSteps": {
+    "/cloud.v1.KnowledgeSpacesService/ApplyPageSteps": {
       "post": {
         "summary": "ApplyPageSteps validates and commits idempotent editing steps or raw Markdown against a base version.",
         "operationId": "KnowledgeSpacesService_ApplyPageSteps",
@@ -5107,7 +5107,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ClearKnowledgeTrash": {
+    "/cloud.v1.KnowledgeSpacesService/ClearKnowledgeTrash": {
       "post": {
         "summary": "ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.",
         "operationId": "KnowledgeSpacesService_ClearKnowledgeTrash",
@@ -5134,7 +5134,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/CopyAttachment": {
+    "/cloud.v1.KnowledgeSpacesService/CopyAttachment": {
       "post": {
         "summary": "CopyAttachment adds a file from the account library to a shared page.",
         "operationId": "KnowledgeSpacesService_CopyAttachment",
@@ -5161,7 +5161,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/CreatePage": {
+    "/cloud.v1.KnowledgeSpacesService/CreatePage": {
       "post": {
         "summary": "CreatePage creates a collaborative Markdown page.",
         "operationId": "KnowledgeSpacesService_CreatePage",
@@ -5188,7 +5188,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/CreateSpace": {
+    "/cloud.v1.KnowledgeSpacesService/CreateSpace": {
       "post": {
         "summary": "CreateSpace creates a knowledge space owned by the current account.",
         "operationId": "KnowledgeSpacesService_CreateSpace",
@@ -5215,7 +5215,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/DeletePage": {
+    "/cloud.v1.KnowledgeSpacesService/DeletePage": {
       "post": {
         "summary": "DeletePage moves a leaf page to the trash.",
         "operationId": "KnowledgeSpacesService_DeletePage",
@@ -5242,7 +5242,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/DeleteSpace": {
+    "/cloud.v1.KnowledgeSpacesService/DeleteSpace": {
       "post": {
         "summary": "DeleteSpace moves an owned space to the trash.",
         "operationId": "KnowledgeSpacesService_DeleteSpace",
@@ -5269,7 +5269,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/GetPage": {
+    "/cloud.v1.KnowledgeSpacesService/GetPage": {
       "post": {
         "summary": "GetPage reads an accessible Markdown page and its editing state.",
         "operationId": "KnowledgeSpacesService_GetPage",
@@ -5296,7 +5296,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/GetSpace": {
+    "/cloud.v1.KnowledgeSpacesService/GetSpace": {
       "post": {
         "summary": "GetSpace reads an accessible knowledge space, its content, and the current member role.",
         "operationId": "KnowledgeSpacesService_GetSpace",
@@ -5323,7 +5323,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/InviteMember": {
+    "/cloud.v1.KnowledgeSpacesService/InviteMember": {
       "post": {
         "summary": "InviteMember invites a registered account by email.",
         "operationId": "KnowledgeSpacesService_InviteMember",
@@ -5350,7 +5350,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListAttachments": {
+    "/cloud.v1.KnowledgeSpacesService/ListAttachments": {
       "post": {
         "summary": "ListAttachments reads the page attachment list.",
         "operationId": "KnowledgeSpacesService_ListAttachments",
@@ -5377,7 +5377,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListInvitations": {
+    "/cloud.v1.KnowledgeSpacesService/ListInvitations": {
       "post": {
         "summary": "ListInvitations lists invitations received by the current account.",
         "operationId": "KnowledgeSpacesService_ListInvitations",
@@ -5404,7 +5404,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListKnowledgeTrash": {
+    "/cloud.v1.KnowledgeSpacesService/ListKnowledgeTrash": {
       "post": {
         "summary": "ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.",
         "operationId": "KnowledgeSpacesService_ListKnowledgeTrash",
@@ -5431,7 +5431,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListMembers": {
+    "/cloud.v1.KnowledgeSpacesService/ListMembers": {
       "post": {
         "summary": "ListMembers lists space members and pending invitations.",
         "operationId": "KnowledgeSpacesService_ListMembers",
@@ -5458,7 +5458,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListPages": {
+    "/cloud.v1.KnowledgeSpacesService/ListPages": {
       "post": {
         "summary": "ListPages lists entries under a parent page with cursor pagination.",
         "operationId": "KnowledgeSpacesService_ListPages",
@@ -5485,7 +5485,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/ListSpaces": {
+    "/cloud.v1.KnowledgeSpacesService/ListSpaces": {
       "post": {
         "summary": "ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.",
         "operationId": "KnowledgeSpacesService_ListSpaces",
@@ -5512,7 +5512,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/OpenPageChat": {
+    "/cloud.v1.KnowledgeSpacesService/OpenPageChat": {
       "post": {
         "summary": "OpenPageChat is a compatibility endpoint that resumes or creates a visible ordinary conversation using page context metadata.",
         "operationId": "KnowledgeSpacesService_OpenPageChat",
@@ -5540,7 +5540,7 @@
         "deprecated": true
       }
     },
-    "/clara.v1.KnowledgeSpacesService/PurgeKnowledgeTrash": {
+    "/cloud.v1.KnowledgeSpacesService/PurgeKnowledgeTrash": {
       "post": {
         "summary": "PurgeKnowledgeTrash permanently deletes an owned trash entry. Omit the page ID to delete the entire space.",
         "operationId": "KnowledgeSpacesService_PurgeKnowledgeTrash",
@@ -5567,7 +5567,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/RemoveMember": {
+    "/cloud.v1.KnowledgeSpacesService/RemoveMember": {
       "post": {
         "summary": "RemoveMember removes a member and revokes space access.",
         "operationId": "KnowledgeSpacesService_RemoveMember",
@@ -5594,7 +5594,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/RespondToInvite": {
+    "/cloud.v1.KnowledgeSpacesService/RespondToInvite": {
       "post": {
         "summary": "RespondToInvite accepts or declines an invitation.",
         "operationId": "KnowledgeSpacesService_RespondToInvite",
@@ -5621,7 +5621,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/RestorePage": {
+    "/cloud.v1.KnowledgeSpacesService/RestorePage": {
       "post": {
         "summary": "RestorePage restores a deleted page to the page tree.",
         "operationId": "KnowledgeSpacesService_RestorePage",
@@ -5648,7 +5648,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/RestoreSpace": {
+    "/cloud.v1.KnowledgeSpacesService/RestoreSpace": {
       "post": {
         "summary": "RestoreSpace restores an owned space from the trash.",
         "operationId": "KnowledgeSpacesService_RestoreSpace",
@@ -5675,7 +5675,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/SearchPages": {
+    "/cloud.v1.KnowledgeSpacesService/SearchPages": {
       "post": {
         "summary": "SearchPages searches pages the account can access.",
         "operationId": "KnowledgeSpacesService_SearchPages",
@@ -5702,7 +5702,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/UpdateMember": {
+    "/cloud.v1.KnowledgeSpacesService/UpdateMember": {
       "post": {
         "summary": "UpdateMember changes a member's edit or read access.",
         "operationId": "KnowledgeSpacesService_UpdateMember",
@@ -5729,7 +5729,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/UpdatePage": {
+    "/cloud.v1.KnowledgeSpacesService/UpdatePage": {
       "post": {
         "summary": "UpdatePage changes a page's title, location in the page tree, and search metadata.",
         "operationId": "KnowledgeSpacesService_UpdatePage",
@@ -5756,7 +5756,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/UpdatePagePresence": {
+    "/cloud.v1.KnowledgeSpacesService/UpdatePagePresence": {
       "post": {
         "summary": "UpdatePagePresence updates the collaboration cursor for an active browser tab.",
         "operationId": "KnowledgeSpacesService_UpdatePagePresence",
@@ -5783,7 +5783,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/UpdateSpace": {
+    "/cloud.v1.KnowledgeSpacesService/UpdateSpace": {
       "post": {
         "summary": "UpdateSpace changes a knowledge space's name, description, and Markdown content.",
         "operationId": "KnowledgeSpacesService_UpdateSpace",
@@ -5810,7 +5810,7 @@
         ]
       }
     },
-    "/clara.v1.KnowledgeSpacesService/WatchPage": {
+    "/cloud.v1.KnowledgeSpacesService/WatchPage": {
       "post": {
         "summary": "WatchPage subscribes to page collaboration state.",
         "description": "Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.",

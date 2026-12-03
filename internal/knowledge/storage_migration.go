@@ -10,15 +10,15 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/storagegrant"
-	"clara-cloud/ent/wikicomment"
-	"clara-cloud/ent/wikimember"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/ent/wikirevision"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/storagegrant"
+	"clara/internal/db/ent/wikicomment"
+	"clara/internal/db/ent/wikimember"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/ent/wikirevision"
+	"clara/internal/db/ent/wikispace"
+	"clara/internal/db/entstore"
 )
 
 // MigrateStorage converts the current Markdown and removes superseded snapshots.

@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/auditentry"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/auditentry"
+	"clara/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

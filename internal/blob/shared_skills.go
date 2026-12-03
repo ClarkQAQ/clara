@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/storagegrant"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/storagegrant"
 )
 
 const sharedSkillMount = "/mnt/shared-skills"

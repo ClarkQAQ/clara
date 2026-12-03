@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/billing"
+	"clara/internal/apperror"
+	"clara/internal/billing"
 )
 
 var (

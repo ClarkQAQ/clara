@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/knowledge"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/agent"
+	"clara/internal/db/ent/run"
+	"clara/internal/knowledge"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 )
 
@@ -25,7 +25,7 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 	fixture.app.Knowledge = service
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	client := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
+	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
 	ctx := t.Context()
 	const description = "\u76ee\u5f55\u6458\u8981"
 	created, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "\u56e2\u961f\u624b\u518c", Description: description}))
@@ -115,7 +115,7 @@ func TestKnowledgeRPCMarkdownSource(t *testing.T) {
 	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	client := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
@@ -204,7 +204,7 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
 	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
 	defer host.Close()
-	client := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
@@ -342,7 +342,7 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	defer host.Close()
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	client := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
 	stream, err := client.WatchConversationWorkspace(ctx, wikiRequest(fixture, "one", &v1.WatchConversationWorkspaceRequest{}))
 	if err != nil {
 		t.Fatal(err)

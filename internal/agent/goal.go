@@ -6,15 +6,15 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/goal"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/goal"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 var (

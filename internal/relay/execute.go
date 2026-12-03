@@ -16,10 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/billing"
-	"clara-cloud/internal/requestlog"
-	corerelay "clara-code/pkg/model/relay"
+	"clara/internal/billing"
+	"clara/internal/db/ent"
+	"clara/internal/requestlog"
+	corerelay "clara/pkg/model/relay"
 )
 
 const MaxRequestBodyBytes = 8 << 20

@@ -8,11 +8,11 @@ import (
 	"slices"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/calendar"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/calendar"
+	"clara/internal/db/ent"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 const (

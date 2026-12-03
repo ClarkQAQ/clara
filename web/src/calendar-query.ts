@@ -1,6 +1,6 @@
 import type { CalendarListQuery } from './calendar-api'
 import { calendarRange, type CalendarDate, type CalendarView } from './calendar-date'
-import { CalendarEntryKind, CalendarListScope, CalendarTaskState } from './rpc/clara/v1/calendar_pb'
+import { CalendarEntryKind, CalendarListScope, CalendarTaskState } from './rpc/cloud/v1/calendar_pb'
 
 export const reminderFilters = {
   all: '全部',

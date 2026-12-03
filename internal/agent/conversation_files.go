@@ -8,9 +8,9 @@ import (
 	"io/fs"
 	"slices"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
 )
 
 func conversationAttachmentPath(key string, index int, name string) string {

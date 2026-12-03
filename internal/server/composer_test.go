@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/testutil"
+	"clara/internal/agent"
+	"clara/internal/auth"
+	"clara/internal/config"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )

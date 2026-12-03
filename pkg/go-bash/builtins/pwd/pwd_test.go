@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/pwd"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/builtins/pwd"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func TestPwdLogical(t *testing.T) {

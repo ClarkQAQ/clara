@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/billing"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/runtimesettings"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/audit"
+	"clara/internal/billing"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/runtimesettings"
+	"clara/internal/testutil/postgresfixture"
 )
 
 const accountID = "account_billing_fixture"

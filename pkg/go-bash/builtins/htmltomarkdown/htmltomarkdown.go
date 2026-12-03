@@ -20,8 +20,8 @@ import (
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/commonmark"
 	"golang.org/x/net/html"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const cmdName = "html-to-markdown"

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"clara-cloud/ent/accountpreference"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent/accountpreference"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestCalendarSchemaUpgrade(t *testing.T) {

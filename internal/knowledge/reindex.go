@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io/fs"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/ent/wikisearchdocument"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/ent/wikisearchdocument"
+	"clara/internal/db/ent/wikispace"
+	"clara/internal/db/entstore"
 
 	"entgo.io/ent/dialect/sql"
 )

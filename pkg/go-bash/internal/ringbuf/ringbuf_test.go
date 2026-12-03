@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/internal/ringbuf"
+	"clara/pkg/go-bash/internal/ringbuf"
 )
 
 func TestLimitedWriterUnderLimit(t *testing.T) {

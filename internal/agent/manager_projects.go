@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/sidebargroup"
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/sidebargroup"
 )
 
 type manageProject struct {

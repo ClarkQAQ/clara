@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/storagechange"
-	"clara-cloud/ent/storagegrant"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/storagechange"
+	"clara/internal/db/ent/storagegrant"
 )
 
 const (

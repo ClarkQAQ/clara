@@ -16,12 +16,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/storageterm"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/searchtext"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/storageterm"
+	"clara/internal/db/entstore"
+	"clara/internal/searchtext"
 	"entgo.io/ent/dialect/sql"
 )
 

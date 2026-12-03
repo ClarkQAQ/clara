@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/auditentry"
-	"clara-cloud/ent/emailchange"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/config"
+	"clara/internal/db/ent/auditentry"
+	"clara/internal/db/ent/emailchange"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestEmailChange(t *testing.T) {

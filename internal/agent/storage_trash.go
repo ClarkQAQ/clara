@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/knowledge"
-	"clara-code/pkg/tool"
+	"clara/internal/agentfs"
+	"clara/internal/id"
+	"clara/internal/knowledge"
+	"clara/pkg/tool"
 )
 
 const wikiTrashKind = "wiki"

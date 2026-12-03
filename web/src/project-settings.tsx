@@ -11,8 +11,8 @@ import { useKnowledgeSpaces } from './knowledge-data'
 import { Dialog } from './workspace'
 import { FolderIcon, FolderOpenIcon } from './openai-icons'
 import { api } from './api'
-import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
-import type { File as WorkspaceFile } from './rpc/clara/v1/workspace_pb'
+import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
+import type { File as WorkspaceFile } from './rpc/cloud/v1/workspace_pb'
 
 const icons = {
   folder: ['文件夹', FolderIcon],

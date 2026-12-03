@@ -6,7 +6,7 @@ import {
   type CalendarDate, type CalendarTile, type CalendarView,
 } from './calendar-date'
 import type { CalendarSection } from './calendar-route'
-import type { CalendarEntry } from './rpc/clara/v1/calendar_pb'
+import type { CalendarEntry } from './rpc/cloud/v1/calendar_pb'
 import { TooltipButton } from './tooltip'
 import './calendar.css'
 

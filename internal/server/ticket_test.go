@@ -1,7 +1,7 @@
 package server
 
 import (
-	"clara-cloud/internal/testutil"
+	"clara/internal/testutil"
 	"context"
 	"encoding/base64"
 	"log/slog"
@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/auth"
+	"clara/internal/blob"
+	"clara/internal/config"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

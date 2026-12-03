@@ -5,8 +5,8 @@ import (
 	"errors"
 	"sync"
 
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 type researchTaskCleanup struct {

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/builtins/yes"
-	"clara-cloud/pkg/go-bash/command"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/builtins/yes"
+	"clara/pkg/go-bash/command"
 )
 
 // Cases ported from upstream commands/yes/yes.test.ts.

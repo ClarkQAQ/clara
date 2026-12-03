@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/apperror"
-	"clara-code/pkg/model"
+	"clara/internal/apperror"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 type runErrorModel struct{ Demo }

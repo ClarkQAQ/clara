@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"clara-cloud/ent/claramessagereaction"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent/claramessagereaction"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/entstore"
+	"clara/pkg/model"
 )
 
 func TestClaraReactionToolSetsOwnReactionAndRecoversItsReceipt(t *testing.T) {

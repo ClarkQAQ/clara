@@ -10,10 +10,10 @@ import (
 	"sync"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/secret"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/secret"
+	"clara/internal/testutil/postgresfixture"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram/updates"
 )

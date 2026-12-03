@@ -3,7 +3,7 @@ package ast_test
 import (
 	"testing"
 
-	"clara-cloud/pkg/go-bash/ast"
+	"clara/pkg/go-bash/ast"
 )
 
 // TestNodeMarkers makes sure every exported AST node satisfies the

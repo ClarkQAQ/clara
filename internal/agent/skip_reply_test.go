@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/channel/wire"
-	"clara-code/pkg/model"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 const skipReplyTestTool = "skip_reply"

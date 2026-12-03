@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/run"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 type longRunFixture struct {

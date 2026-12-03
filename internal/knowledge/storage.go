@@ -15,14 +15,14 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/wikiattachment"
-	"clara-cloud/ent/wikipage"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/wikiattachment"
+	"clara/internal/db/ent/wikipage"
+	"clara/internal/db/entstore"
 
-	"clara-cloud/internal/id"
+	"clara/internal/id"
 )
 
 const (

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { api } from './api'
 import type { ModelChoice } from './reasoning'
-import type { ConversationContextUsage, GetConversationContextResponse } from './rpc/clara/v1/conversations_pb'
+import type { ConversationContextUsage, GetConversationContextResponse } from './rpc/cloud/v1/conversations_pb'
 import './composer-context-usage.css'
 
 const count = new Intl.NumberFormat('zh-CN')

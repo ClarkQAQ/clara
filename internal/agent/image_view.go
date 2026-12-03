@@ -12,15 +12,15 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/secret"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	imagefile "clara-code/pkg/tool/fs/image"
+	"clara/internal/agent/prompts"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/secret"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	imagefile "clara/pkg/tool/fs/image"
 )
 
 const (

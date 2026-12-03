@@ -8,10 +8,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/relay"
+	"clara/pkg/model"
 )
 
 func TestContextInspectionMatchesConversationTools(t *testing.T) {

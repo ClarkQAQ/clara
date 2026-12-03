@@ -9,15 +9,15 @@ import (
 	"path"
 	"strings"
 
-	"clara-cloud/ent"
-	conv "clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/id"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/agent/prompts"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	conv "clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/id"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 )
 
 type workspaceToolPromptData struct{ Remote bool }

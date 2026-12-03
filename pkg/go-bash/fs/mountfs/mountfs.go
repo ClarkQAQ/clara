@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
+	gobashfs "clara/pkg/go-bash/fs"
 )
 
 // Mount associates a virtual mount point with a child FileSystem.

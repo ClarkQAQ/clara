@@ -4,8 +4,8 @@ import (
 	"context"
 	"io/fs"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
 )
 
 type transferTarget struct {

@@ -13,7 +13,7 @@ import { CredentialLine, type CredentialDraft } from './credential-line'
 import { ArrowUpIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { defaultEffortLabel, effortOrder } from './reasoning'
 import { DataTable, EditDialog, field, message, PanelStatus, RowActions, usePanel } from './panels'
-import type { ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/clara/v1/models_pb'
+import type { ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/cloud/v1/models_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 
 const protocols=[['responses','Responses'],['completions','Chat Completions']] as const

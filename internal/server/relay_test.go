@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/relay"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	"clara/internal/relay"
+	v1 "clara/internal/rpc/cloud/v1"
 	"google.golang.org/protobuf/proto"
 )
 

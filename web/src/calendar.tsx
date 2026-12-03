@@ -14,7 +14,7 @@ import { CalendarEntryList, CalendarMonth, CalendarSidebar, CalendarTimeline, Ca
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { PanelStatus, usePanel } from './panels'
-import { CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/clara/v1/calendar_pb'
+import { CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/cloud/v1/calendar_pb'
 import { TooltipButton } from './tooltip'
 
 const views: Record<CalendarView, string> = { day: '日', week: '周', month: '月', year: '年' }

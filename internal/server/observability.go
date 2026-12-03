@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/auditentry"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/requestlog"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/auditentry"
+	"clara/internal/db/entstore"
+	"clara/internal/requestlog"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

@@ -5,9 +5,9 @@ import { api, downloadResource, workspaceFileRequest } from './api'
 import { messageDisplayText } from './agent-turn-groups'
 import { useErrorDialogTarget, useErrorReporter } from './error-provider'
 import { ProjectIcon } from './project-settings'
-import type { Conversation, SearchHit } from './rpc/clara/v1/conversations_pb'
-import type { SidebarGroup } from './rpc/clara/v1/preferences_pb'
-import type { File as CloudFile } from './rpc/clara/v1/workspace_pb'
+import type { Conversation, SearchHit } from './rpc/cloud/v1/conversations_pb'
+import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
+import type { File as CloudFile } from './rpc/cloud/v1/workspace_pb'
 import './chat-search.css'
 
 const filters = [

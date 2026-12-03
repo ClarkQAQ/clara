@@ -4,7 +4,7 @@ import { billingAmountPattern } from './admin-settings-values'
 import { Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
 import { SettingRow } from './settings-components'
-import type { RuntimeBillingSettings } from './rpc/clara/v1/runtime_settings_pb'
+import type { RuntimeBillingSettings } from './rpc/cloud/v1/runtime_settings_pb'
 
 type TierDraft = Omit<RuntimeBillingSettings['tiers'][number], '$typeName' | '$unknown' | 'windows'> & {
   windows: Omit<RuntimeBillingSettings['tiers'][number]['windows'][number], '$typeName' | '$unknown'>[]

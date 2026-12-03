@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/ast"
-	"clara-cloud/pkg/go-bash/parser"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/ast"
+	"clara/pkg/go-bash/parser"
 )
 
 // TestParseAcceptanceShape covers the spec: Parse("echo $((1+2)) | grep o")

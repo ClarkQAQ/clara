@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/billingadjustment"
-	"clara-cloud/ent/billingsubscription"
-	"clara-cloud/ent/runtimesetting"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/billingadjustment"
+	"clara/internal/db/ent/billingsubscription"
+	"clara/internal/db/ent/runtimesetting"
+	"clara/internal/db/entstore"
 	"entgo.io/ent/dialect"
 )
 

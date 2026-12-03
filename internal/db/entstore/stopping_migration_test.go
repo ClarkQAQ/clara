@@ -3,11 +3,11 @@ package entstore
 import (
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/run"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestInitializeMigratesStoppingIndexes(t *testing.T) {

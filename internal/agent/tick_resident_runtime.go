@@ -8,15 +8,15 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agenttickrun"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/logging"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agenttickrun"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/logging"
+	"clara/internal/relay"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 const (
@@ -84,7 +84,7 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	header := messageHeader{id: input.ID, event: "tick", channel: "internal", createdAt: input.StartedAt}
 	message := model.NewUserMessage(header.prepend(instruction))
 	message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
-	state.History = append(state.History, message)
+	state.appendPendingInputs(message)
 	language, err := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
 	if err != nil {
 		return result, err

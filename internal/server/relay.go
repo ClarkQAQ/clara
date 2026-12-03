@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"clara-cloud/internal/relay"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/relay"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

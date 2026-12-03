@@ -19,14 +19,14 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/device"
-	"clara-cloud/internal/secret"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/device"
+	"clara/internal/secret"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 	"golang.org/x/crypto/ssh"
 )
 

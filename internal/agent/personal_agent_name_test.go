@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/run"
+	"clara/internal/relay"
+	"clara/pkg/model"
 )
 
 func TestPersonalAgentNameChangesPersistOnce(t *testing.T) {

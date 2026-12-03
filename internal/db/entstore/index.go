@@ -8,11 +8,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/blob"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/indexdocument"
-	"clara-cloud/ent/predicate"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/blob"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/indexdocument"
+	"clara/internal/db/ent/predicate"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

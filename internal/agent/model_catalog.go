@@ -10,8 +10,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/tool"
+	"clara/internal/relay"
+	"clara/pkg/tool"
 )
 
 type modelCatalogLevel struct {

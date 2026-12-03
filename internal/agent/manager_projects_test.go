@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	"clara/pkg/util/id"
 )
 
 func TestManagerProjectConversationWorkflow(t *testing.T) {

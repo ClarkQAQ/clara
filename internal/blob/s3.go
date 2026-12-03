@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 )
 
 type objectStore struct {

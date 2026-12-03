@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/run"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestFaceExpressionValidationAndRunIsolation(t *testing.T) {

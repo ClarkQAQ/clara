@@ -4,7 +4,7 @@ import { EditorState, type Plugin } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { DisplayError, errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
-import type { KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import type { MarkdownSnapshot, WikiEditorDocument, WikiEditorMode, WikiEditorSession, WikiSyncStatus } from './wiki-collaboration'
 import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource, wikiSchema } from './wiki-document'
 

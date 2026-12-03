@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/logging"
+	"clara/internal/config"
+	"clara/internal/logging"
 )
 
 func TestAgentRunDiagnostics(t *testing.T) {

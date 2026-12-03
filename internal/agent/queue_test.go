@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/model"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/pkg/model"
 )
 
 func submitTest(t *testing.T, s *Service, conversation, text, mode string) SubmissionResult {

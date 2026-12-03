@@ -4,7 +4,7 @@ import { api } from './api'
 import { type KnowledgeSelection } from './knowledge-api'
 import { useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
 import { BookOpenIcon, FileIcon, PaperclipIcon, StackIcon } from './openai-icons'
-import type { Skill } from './rpc/clara/v1/workspace_pb'
+import type { Skill } from './rpc/cloud/v1/workspace_pb'
 
 export type ComposerActionsHandle = { keyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean }
 export type ComposerSearchPriority = 'default' | 'commands' | 'skills' | 'knowledge'

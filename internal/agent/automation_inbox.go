@@ -2,7 +2,7 @@ package agent
 
 import (
 	"bytes"
-	"clara-cloud/internal/apperror"
+	"clara/internal/apperror"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -13,13 +13,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/automation"
-	"clara-cloud/ent/automationmessage"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/id"
+	"clara/internal/agent/prompts"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/automation"
+	"clara/internal/db/ent/automationmessage"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/id"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

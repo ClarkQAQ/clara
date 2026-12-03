@@ -3,7 +3,7 @@ import { api } from './api'
 import { agentTickLabel } from './automation-sidebar'
 import { ConfirmAction } from './dialog'
 import { dateLabel, EditDialog, field, Pager, PanelStatus, RowActions, usePagination, usePanel } from './panels'
-import type { AgentTickRun, TickSubscription } from './rpc/clara/v1/integrations_pb'
+import type { AgentTickRun, TickSubscription } from './rpc/cloud/v1/integrations_pb'
 
 const states: Record<string, string> = {
   running: '执行中', discarded: '无更新', committed: '已提交', failed: '失败', interrupted: '已中断',

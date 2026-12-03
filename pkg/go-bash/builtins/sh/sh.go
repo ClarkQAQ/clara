@@ -6,8 +6,8 @@ package sh
 import (
 	"context"
 
-	"clara-cloud/pkg/go-bash/builtins/bash"
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/builtins/bash"
+	"clara/pkg/go-bash/command"
 )
 
 // New returns the sh command.

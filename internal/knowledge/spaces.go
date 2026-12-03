@@ -9,14 +9,14 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/storagegrant"
-	"clara-cloud/ent/wikispace"
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/storagegrant"
+	"clara/internal/db/ent/wikispace"
 
-	"clara-cloud/internal/id"
+	"clara/internal/id"
 	"entgo.io/ent/dialect/sql"
 )
 

@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontextrunusage"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/usagemonth"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontextrunusage"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/usagemonth"
+	"clara/pkg/model"
 )
 
 func billingMonth() string { return time.Now().UTC().Format("2006-01") }

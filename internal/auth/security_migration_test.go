@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestAccountSecurityMigration(t *testing.T) {

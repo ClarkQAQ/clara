@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestAccountSnapshotScopesRunningAndHistory(t *testing.T) {

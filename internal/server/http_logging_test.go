@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/relay"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/relay"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 	"github.com/labstack/echo/v5"
@@ -62,7 +62,7 @@ func TestEchoAPINamespace(t *testing.T) {
 		method, path string
 		status       int
 	}{
-		{http.MethodPost, "/rpc/clara.v1.CloudService/GetAuthMethods", http.StatusNotFound},
+		{http.MethodPost, "/rpc/cloud.v1.CloudService/GetAuthMethods", http.StatusNotFound},
 		{http.MethodGet, "/rpc/swagger/", http.StatusNotFound},
 		{http.MethodGet, "/files?path=/file", http.StatusNotFound},
 		{http.MethodGet, "/library/memory", http.StatusNotFound},
@@ -72,7 +72,8 @@ func TestEchoAPINamespace(t *testing.T) {
 		{http.MethodGet, "/admin/request-logs/export/fixture", http.StatusNotFound},
 		{http.MethodGet, "/oidc", http.StatusNotFound},
 		{http.MethodGet, "/v1/models", http.StatusNotFound},
-		{http.MethodPost, "/api/rpc/clara.v1.CloudService/GetAuthMethods", http.StatusOK},
+		{http.MethodPost, "/api/rpc/cloud.v1.CloudService/GetAuthMethods", http.StatusOK},
+		{http.MethodPost, "/api/rpc/clara.v1.CloudService/GetAuthMethods", http.StatusNotFound},
 		{http.MethodPost, "/api/transfers/uploads", http.StatusUnauthorized},
 		{http.MethodPost, "/api/transfers/uploads/fixture/complete", http.StatusUnauthorized},
 		{http.MethodPost, "/api/transfers/downloads", http.StatusUnauthorized},
@@ -121,8 +122,8 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 		{http.MethodPost, "/api/health", http.StatusMethodNotAllowed, "GET, HEAD", "", "/api/health", "INFO"},
 		{http.MethodGet, "/assets/script.js", http.StatusOK, "", "", "/assets/*", "DEBUG"},
 		{http.MethodGet, "/assets?code=private-query", http.StatusTemporaryRedirect, "", "/assets/?code=private-query", "/assets", "INFO"},
-		{http.MethodGet, "/api/rpc/clara.v1.CloudService", http.StatusTemporaryRedirect, "", "/api/rpc/clara.v1.CloudService/", "/api/rpc/clara.v1.CloudService", "INFO"},
-		{http.MethodGet, "/api/rpc/clara.v1.CloudService/private-method", http.StatusNotFound, "", "", "/api/rpc/clara.v1.CloudService/*", "INFO"},
+		{http.MethodGet, "/api/rpc/cloud.v1.CloudService", http.StatusTemporaryRedirect, "", "/api/rpc/cloud.v1.CloudService/", "/api/rpc/cloud.v1.CloudService", "INFO"},
+		{http.MethodGet, "/api/rpc/cloud.v1.CloudService/private-method", http.StatusNotFound, "", "", "/api/rpc/cloud.v1.CloudService/*", "INFO"},
 		{http.MethodGet, "/admin/../admin/models", http.StatusTemporaryRedirect, "", "/admin/models", "", "INFO"},
 		{http.MethodOptions, "/admin", http.StatusMethodNotAllowed, "GET, HEAD", "", "/admin", "INFO"},
 		{http.MethodGet, "/api/automations/private-id/inbox", http.StatusMethodNotAllowed, "POST", "", "/api/automations/:id/inbox", "INFO"},
@@ -221,7 +222,7 @@ func TestEchoLogsConnectStreamFailureWithHTTPStatusOK(t *testing.T) {
 	app := &Server{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}
 	server := httptest.NewServer(app.Handler(config.Env{}))
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	request := connect.NewRequest(&v1.WatchConversationRequest{Id: "private-conversation"})
 	stream, err := client.WatchConversation(ctx, request)
 	if err == nil {
@@ -243,7 +244,7 @@ func TestEchoLogsConnectStreamFailureWithHTTPStatusOK(t *testing.T) {
 		t.Fatalf("stream logs=%+v", records)
 	}
 	opened, completed, access := records[0], records[1], records[2]
-	if opened.Message != "connect stream started" || completed.Message != "connect request completed" || completed.Procedure != clarav1connect.CloudServiceWatchConversationProcedure || completed.Code != "unauthenticated" || access.Status != http.StatusOK || access.Route != "/api/rpc"+completed.Procedure || opened.RequestID == "" || opened.RequestID != completed.RequestID || opened.RequestID != access.RequestID {
+	if opened.Message != "connect stream started" || completed.Message != "connect request completed" || completed.Procedure != cloudv1connect.CloudServiceWatchConversationProcedure || completed.Code != "unauthenticated" || access.Status != http.StatusOK || access.Route != "/api/rpc"+completed.Procedure || opened.RequestID == "" || opened.RequestID != completed.RequestID || opened.RequestID != access.RequestID {
 		t.Fatalf("stream logs=%+v", records)
 	}
 }

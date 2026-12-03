@@ -19,7 +19,7 @@ import (
 	"os"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 type contextReader struct {

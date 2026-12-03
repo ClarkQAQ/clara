@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelinput"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/ent/run"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelinput"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 type stoppingModel struct {

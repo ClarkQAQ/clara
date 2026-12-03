@@ -5,7 +5,7 @@ import { api } from './api'
 import { errorMessage, isFormError } from './errors'
 import { PanelStatus, usePanel } from './panels'
 import { usePersonalAgentName } from './personal-agent-name'
-import type { Channel, ChannelBot, CreateChannelPairingResponse } from './rpc/clara/v1/integrations_pb'
+import type { Channel, ChannelBot, CreateChannelPairingResponse } from './rpc/cloud/v1/integrations_pb'
 import { SettingRow, SettingsGroup } from './settings-components'
 
 type Report = (error:unknown) => void

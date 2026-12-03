@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+import "cloud/v1/observability.proto";
+
+// SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription.
+message SubscriptionQuotaWindow {
+  string id = 1;
+  string name = 2;
+  // Go duration with a unit, such as 5h or 168h.
+  string period = 3;
+  // Exact decimal amount in the deployment's billing currency.
+  string amount = 4;
+}
+
+// SubscriptionTier describes a subscription tier an administrator can activate.
+message SubscriptionTier {
+  string id = 1;
+  string name = 2;
+  string default_duration = 3;
+  bool unlimited = 4;
+  repeated SubscriptionQuotaWindow windows = 5;
+}
+
+// BillingQuotaWindow reports the remaining allowance and next reset time.
+message BillingQuotaWindow {
+  string name = 1;
+  // Percentage from 0 to 100.
+  double remaining_percent = 2;
+  // Unix milliseconds, or zero when no further reset is scheduled.
+  int64 resets_at = 3;
+}
+
+message BillingSubscription {
+  string name = 1;
+  int64 starts_at = 2;
+  int64 ends_at = 3;
+  bool unlimited = 4;
+  repeated BillingQuotaWindow windows = 5;
+  bool active = 6;
+}
+
+message BillingOverview {
+  string currency = 1;
+  // Balance available for model calls. Debt is represented by a negative value.
+  string balance = 2;
+  BillingSubscription subscription = 3;
+}
+
+message AdminQuotaWindowState {
+  string id = 1;
+  string name = 2;
+  string amount = 3;
+  string used = 4;
+  string remaining = 5;
+  string period = 6;
+  string next_period = 7;
+}
+
+message AdminBillingOverview {
+  BillingOverview billing = 1;
+  int64 subscription_id = 2;
+  string tier_id = 3;
+  repeated AdminQuotaWindowState windows = 4;
+  // Default duration when activating this subscription.
+  string default_duration = 5;
+}
+
+message GetMyBillingOverviewRequest {}
+
+message GetMyBillingOverviewResponse {
+  BillingOverview overview = 1;
+}
+
+message GetAccountBillingRequest {
+  string account_id = 1;
+}
+
+message GetAccountBillingResponse {
+  AdminBillingOverview overview = 1;
+}
+
+message UpdateAccountBillingRequest {
+  string account_id = 1;
+  // Reuse the same key and request parameters when retrying.
+  string idempotency_key = 2;
+  // open, renew, change, or end. Omit to adjust only the balance.
+  string operation = 3;
+  string tier_id = 4;
+  // Go duration with a unit. Omit to use the tier's default duration.
+  string duration = 5;
+  // Signed exact decimal amount to add to the balance.
+  string balance_delta = 6;
+}
+
+message UpdateAccountBillingResponse {
+  AdminBillingOverview overview = 1;
+}
+
+message MyRequestLogFilter {
+  int64 from = 1;
+  int64 until = 2;
+  string model = 3;
+  string state = 4;
+  // agent, api, or other.
+  string source = 5;
+}
+
+// MyRequestLog exposes request usage to the account that initiated it.
+message MyRequestLog {
+  int64 sequence = 1;
+  string alias = 2;
+  string source = 3;
+  string state = 4;
+  int64 started_at = 5;
+  int64 finished_at = 6;
+  optional int64 input_tokens = 7;
+  optional int64 output_tokens = 8;
+  optional double cache_hit_rate = 9;
+  // Only the amount actually deducted from the balance for this request.
+  optional string balance_amount = 10;
+  string billing_currency = 11;
+}
+
+message ListMyRequestLogsRequest {
+  MyRequestLogFilter filter = 1;
+  int64 before = 2;
+  string timezone = 3;
+  string calendar_end = 4;
+}
+
+message ListMyRequestLogsResponse {
+  repeated MyRequestLog running = 1;
+  repeated MyRequestLog entries = 2;
+  int64 next_before = 3;
+  RequestStats stats = 4;
+}

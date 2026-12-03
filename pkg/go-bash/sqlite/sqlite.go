@@ -22,9 +22,9 @@ import (
 	"strings"
 	"time"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 
 	// modernc.org/sqlite registers the `sqlite` driver in its init().
 	_ "modernc.org/sqlite"

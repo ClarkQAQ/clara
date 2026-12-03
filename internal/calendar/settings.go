@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"clara-cloud/ent"
-	accountentity "clara-cloud/ent/account"
-	"clara-cloud/ent/accountpreference"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	accountentity "clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountpreference"
+	"clara/internal/db/entstore"
 )
 
 func checkAccount(ctx context.Context, client *ent.Client, account string) error {

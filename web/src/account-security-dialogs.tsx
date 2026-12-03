@@ -3,8 +3,8 @@ import { api } from './api'
 import { Dialog } from './dialog'
 import { DisplayError, errorMessage, errorReason } from './errors'
 import { assertPasskey, openOIDC, passkeyError, registerPasskey, supportsPasskeys, type SecurityTask } from './account-security-auth'
-import type { Account } from './rpc/clara/v1/accounts_pb'
-import type { BeginEmailChangeResponse, GetAccountSecurityResponse } from './rpc/clara/v1/account_security_pb'
+import type { Account } from './rpc/cloud/v1/accounts_pb'
+import type { BeginEmailChangeResponse, GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 
 function useSecurityRequest(expired?: () => void) {
   const active = useRef(false)

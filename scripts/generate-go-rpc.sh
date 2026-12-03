@@ -29,7 +29,7 @@ protoc --proto_path=proto --fatal_warnings \
     --plugin="protoc-gen-doc=$plugin_dir/protoc-gen-doc" \
     --doc_out=docs \
     --doc_opt=docs/connectrpc.http.tmpl,api.http \
-    proto/clara/v1/*.proto
+    proto/cloud/v1/*.proto
 
 protoc --proto_path=proto --fatal_warnings \
     --plugin="protoc-gen-openapi=$plugin_dir/protoc-gen-openapi" \
@@ -43,4 +43,4 @@ protoc --proto_path=proto --fatal_warnings \
     --openapi_opt=enable_rpc_deprecation=true \
     --openapi_opt=enable_field_deprecation=true \
     --openapi_opt=use_allof_for_refs=true \
-    proto/clara/v1/cloud.proto proto/clara/v1/knowledge_spaces.proto proto/clara/v1/account_storage.proto proto/clara/v1/calendar.proto
+    proto/cloud/v1/cloud.proto proto/cloud/v1/knowledge_spaces.proto proto/cloud/v1/account_storage.proto proto/cloud/v1/calendar.proto

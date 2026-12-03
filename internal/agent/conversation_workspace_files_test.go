@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/pkg/model"
 )
 
 func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {

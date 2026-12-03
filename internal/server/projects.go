@@ -3,11 +3,11 @@ package server
 import (
 	"context"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/sidebargroup"
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/agent"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/sidebargroup"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"

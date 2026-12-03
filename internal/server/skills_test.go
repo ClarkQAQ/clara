@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/testutil"
+	"clara/internal/auth"
+	"clara/internal/blob"
+	"clara/internal/config"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
 
@@ -50,10 +50,10 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := &Server{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}
-	_, handler := clarav1connect.NewCloudServiceHandler(app)
+	_, handler := cloudv1connect.NewCloudServiceHandler(app)
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL)
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL)
 	for _, account := range []string{"one", "two"} {
 		token, err := app.Auth.Issue(ctx, account)
 		if err != nil {

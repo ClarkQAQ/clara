@@ -3,8 +3,8 @@ package htmltomarkdown_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/htmltomarkdown"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/htmltomarkdown"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

@@ -5,16 +5,16 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/conversationtitlejob"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	"clara-code/pkg/util/id"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationtitlejob"
+	"clara/internal/relay"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	"clara/pkg/util/id"
 )
 
 func TestManagerCreateConversationModel(t *testing.T) {

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/calendarentry"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/calendarentry"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

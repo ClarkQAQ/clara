@@ -1,7 +1,7 @@
 import { api } from './api'
 import type { ConfirmActionOptions } from './dialog'
 import { usePreferences } from './preferences'
-import type { Conversation } from './rpc/clara/v1/conversations_pb'
+import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 
 export function useDeleteConversationConfirmation() {
   const {deleteConversationFiles, setDeleteConversationFiles} = usePreferences()

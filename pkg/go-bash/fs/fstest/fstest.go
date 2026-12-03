@@ -23,7 +23,7 @@ import (
 	"testing"
 	"time"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
+	gobashfs "clara/pkg/go-bash/fs"
 )
 
 // Factory builds a fresh FileSystem rooted at an isolated directory for

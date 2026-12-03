@@ -16,15 +16,15 @@ import (
 	"slices"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
-	imagefile "clara-code/pkg/tool/fs/image"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/relay"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	imagefile "clara/pkg/tool/fs/image"
 )
 
 const (

@@ -9,7 +9,7 @@ import (
 	gotd "github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 const downloadLimit = 20 << 20

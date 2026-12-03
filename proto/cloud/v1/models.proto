@@ -1,0 +1,353 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// ModelOption describes a model available to the personal Agent or conversation Agent.
+message ModelOption {
+  // Model alias to use in requests.
+  string alias = 1;
+  // Reasoning effort identifiers supported by the model.
+  repeated string reasoning_efforts = 2;
+  // Model display name.
+  string display_name = 3;
+  // Context window size in tokens. Zero when unspecified.
+  int64 context_window = 4;
+  // Maximum output tokens. Zero when unspecified.
+  int64 max_output_tokens = 5;
+  // Input modalities supported by the model.
+  repeated string modalities = 6;
+  // Request values and display names for reasoning levels.
+  repeated ReasoningLevel reasoning_levels = 7;
+}
+
+// ListModelsRequest lists models available for conversations.
+message ListModelsRequest {}
+
+// ListModelsResponse returns model options and the default model.
+message ListModelsResponse {
+  // Models available for conversations.
+  repeated ModelOption models = 1;
+  // Default model alias. Empty when no model is available.
+  string default_alias = 2;
+}
+
+// ModelChannelKey describes an upstream credential entry for a model channel.
+message ModelChannelKey {
+  // Key entry ID. Leave empty to create an entry.
+  string id = 1;
+  // Key name shown in Administration.
+  string name = 2;
+  // Whether routing can use this key. An enabled key must have a value.
+  bool enabled = 3;
+  // Whether the service has a key value saved for this entry.
+  bool has_secret = 4;
+  // New key value on write. Omit to keep the value, or use an empty string to clear it.
+  optional string secret = 5;
+}
+
+// ModelChannelHeader describes a custom request header sent upstream.
+message ModelChannelHeader {
+  // HTTP request header name, normalized by the server.
+  string name = 1;
+  // New header value. Omit when updating an existing header to preserve its value.
+  optional string value = 2;
+}
+
+// ModelChannel configures an upstream channel available for model requests.
+message ModelChannel {
+  // Channel ID. Leave empty to assign an ID on creation.
+  string id = 1;
+  // Channel display name.
+  string name = 2;
+  // Upstream HTTP or HTTPS API base URL.
+  string endpoint = 3;
+  // API protocols the channel supports, which can include responses and completions.
+  repeated string protocols = 4;
+  // Upstream model names allowed for routing through this channel.
+  repeated string models = 5;
+  // Whether model routing can use this channel.
+  bool enabled = 6;
+  // Channel key entries. Read responses return only IDs, names, and states.
+  repeated ModelChannelKey keys = 7;
+  // Custom upstream request headers. Read responses return only header names.
+  repeated ModelChannelHeader headers = 8;
+  // JSON object of custom request parameters on write. Omit to preserve current parameters, or use an empty string to clear them.
+  optional string parameters_json = 9;
+  // Whether the service has saved custom request parameters for this channel.
+  bool has_parameters = 10;
+}
+
+// ModelCandidate is an ordered upstream configuration for a managed model.
+message ModelCandidate {
+  // Channel ID used by this candidate.
+  string channel_id = 1;
+  // Upstream model name used by this candidate.
+  string upstream_model = 2;
+  // Specific key ID. Empty allows all enabled keys on the channel.
+  string key_id = 3;
+  // Channel display name provided by the server.
+  string channel_name = 4;
+  // Display name of the specified key, provided by the server.
+  string key_name = 5;
+}
+
+// ReasoningLevel describes one available reasoning setting.
+message ReasoningLevel {
+  // Reasoning level identifier to set in the request.
+  string level = 1;
+  // Custom display name for the reasoning level.
+  string display_name = 2;
+}
+
+// WeeklyModelPriceTimeRange describes a local time range on each selected weekday.
+message WeeklyModelPriceTimeRange {
+  // Inclusive local start time in HH:mm format.
+  string start_time = 1;
+  // Exclusive local end time in HH:mm format. An earlier end time extends the period into the next day.
+  string end_time = 2;
+}
+
+// WeeklyModelPriceRule sets prices per million tokens for recurring weekday time ranges.
+message WeeklyModelPriceRule {
+  // ISO weekday number, where 1 is Monday and 7 is Sunday.
+  repeated int32 weekdays = 1;
+  // Whether to cover entire selected days. All-day rules omit time ranges.
+  bool all_day = 2;
+  // Legacy inclusive local start time in HH:mm format. Used when time_ranges is empty.
+  string start_time = 3;
+  // Legacy exclusive local end time in HH:mm format. Used when time_ranges is empty.
+  string end_time = 4;
+  // Price per million input tokens as a decimal string.
+  string input = 5;
+  // Price per million cache-read tokens as a decimal string. May be empty.
+  string cache_read = 6;
+  // Price per million output tokens as a decimal string.
+  string output = 7;
+  // Period name, saved in the request's pricing snapshot.
+  string name = 8;
+  // Local time ranges applied on each selected weekday. Timed rules require at least one range.
+  repeated WeeklyModelPriceTimeRange time_ranges = 9;
+}
+
+// WeeklyModelPriceSchedule describes a model's recurring weekly pricing.
+message WeeklyModelPriceSchedule {
+  // IANA time zone for calculating weekdays and local time. Defaults to Asia/Shanghai when rules are configured.
+  string timezone = 1;
+  // Weekly rules whose periods must not overlap. An empty list clears recurring prices.
+  repeated WeeklyModelPriceRule rules = 2;
+}
+
+// ModelPrice describes the base and recurring prices per million tokens for a managed model.
+message ModelPrice {
+  // Deployment-wide billing currency provided by the server.
+  string currency = 1;
+  // Price per million input tokens as a decimal string.
+  string input = 2;
+  // Price per million cache-read tokens as a decimal string. May be empty.
+  string cache_read = 3;
+  // Price per million output tokens as a decimal string.
+  string output = 4;
+  // Recurring pricing. Omit when changing the base price to preserve saved recurring prices.
+  WeeklyModelPriceSchedule weekly_schedule = 5;
+  // Name of the default price, saved for requests outside configured periods.
+  string name = 6;
+}
+
+// ManagedModel describes an administrator-configured model, routing candidates, and pricing.
+message ManagedModel {
+  // Model ID, also used as the alias for external and conversation requests.
+  string id = 1;
+  // Model display name.
+  string display_name = 2;
+  // Whether this model is exposed through the model relay API.
+  bool api_enabled = 3;
+  // Whether the personal Agent and conversation Agent can select this model.
+  bool internal_enabled = 4;
+  // Context window size in tokens. Zero leaves it unspecified.
+  int64 context_window = 5;
+  // Maximum output tokens. Zero leaves it unspecified.
+  int64 max_output_tokens = 6;
+  // Supported input modalities. Empty defaults to text and image.
+  repeated string modalities = 7;
+  // Legacy list of reasoning effort identifiers.
+  repeated string reasoning_efforts = 8;
+  // Upstream candidates in routing order.
+  repeated ModelCandidate candidates = 9;
+  // True automatically tries available upstreams in candidate order.
+  bool automatic = 10;
+  // Zero-based index in candidates of the selection in manual mode.
+  int32 active = 11;
+  // Model pricing configuration. Omitted when no price is configured.
+  ModelPrice price = 12;
+  // Concurrency control version. Supply the latest version on update or zero on creation.
+  int64 revision = 13;
+  // Request values and display names for reasoning levels.
+  repeated ReasoningLevel reasoning_levels = 14;
+  // Key ID selected in manual mode.
+  string active_key_id = 15;
+  // Current available targets resolved by the server. Omitted when none are available.
+  RoutingOption active_target = 16;
+}
+
+// ListModelChannelsRequest lists model channels as an administrator.
+message ListModelChannelsRequest {}
+
+// ListModelChannelsResponse returns the current model channel configurations.
+message ListModelChannelsResponse {
+  // Channel configurations and saved credential states.
+  repeated ModelChannel channels = 1;
+}
+
+// PutModelChannelRequest submits a model channel configuration.
+message PutModelChannelRequest {
+  // Channel to create or update.
+  ModelChannel channel = 1;
+}
+
+// PutModelChannelResponse returns the result of saving the channel.
+message PutModelChannelResponse {
+  // Saved channel configuration.
+  ModelChannel channel = 1;
+}
+
+// DeleteModelChannelRequest identifies the model channel to delete.
+message DeleteModelChannelRequest {
+  // Channel ID. Remove references from managed models before deletion.
+  string id = 1;
+}
+
+// DeleteModelChannelResponse confirms that the channel was deleted.
+message DeleteModelChannelResponse {}
+
+// ListManagedModelsRequest lists managed models as an administrator.
+message ListManagedModelsRequest {}
+
+// ListManagedModelsResponse returns managed models and the deployment's billing currency.
+message ListManagedModelsResponse {
+  // Managed model configurations.
+  repeated ManagedModel models = 1;
+  // Deployment-wide billing currency. Empty when unset.
+  string billing_currency = 2;
+}
+
+// PutManagedModelRequest submits a managed model configuration.
+message PutManagedModelRequest {
+  // Model configuration to create or update, with its current version.
+  ManagedModel model = 1;
+}
+
+// PutManagedModelResponse returns the result of saving the model.
+message PutManagedModelResponse {
+  // Saved model configuration and its new version.
+  ManagedModel model = 1;
+}
+
+// DeleteManagedModelRequest identifies the managed model to delete.
+message DeleteManagedModelRequest {
+  // Model ID.
+  string id = 1;
+}
+
+// DeleteManagedModelResponse confirms that the model was deleted.
+message DeleteManagedModelResponse {}
+
+// DiscoverChannelModelsRequest queries an upstream model catalog using a channel configuration.
+message DiscoverChannelModelsRequest {
+  // Channel configuration for discovery. Already selected models are excluded from the first batch.
+  ModelChannel channel = 1;
+  // Initial batch size. Nonpositive values use 30, and the maximum is 100.
+  int32 limit = 2;
+}
+
+// DiscoverChannelModelsResponse returns the first batch of selectable models and a temporary discovery ID.
+message DiscoverChannelModelsResponse {
+  // First batch of upstream model names that are not yet selected.
+  repeated string models = 1;
+  // Temporary catalog ID for a ListRoutingOptions discovery query.
+  string discovery_id = 2;
+  // Total number of upstream models not yet selected.
+  int32 total = 3;
+}
+
+// RoutingOption is a channel, model, key, or upstream target offered in Administration.
+message RoutingOption {
+  // Option value, whose meaning depends on the query type.
+  string value = 1;
+  // Option display label.
+  string label = 2;
+  // Zero-based candidate index for this upstream target option.
+  int32 candidate = 3;
+  // Key ID for the upstream target option.
+  string key_id = 4;
+  // Display name of the upstream target's channel.
+  string channel_name = 5;
+  // Display name of the upstream target's key.
+  string key_name = 6;
+  // Stable identifier for a system-generated option label.
+  string label_kind = 7;
+}
+
+// ListRoutingOptionsRequest searches and paginates model routing options for administrators.
+message ListRoutingOptionsRequest {
+  // Query type, one of channels, models, keys, targets, or discovery.
+  string kind = 1;
+  // models and keys use a channel ID, targets uses a model ID, and discovery uses a temporary catalog ID.
+  string id = 2;
+  // Search terms to filter options.
+  string search = 3;
+  // Page size. Nonpositive values use 30, and the maximum is 100.
+  int32 limit = 4;
+  // Number of matching results to skip. Pass nextOffset for subsequent pages.
+  int32 offset = 5;
+  // Upstream model names to exclude from a discovery query.
+  repeated string excluded = 6;
+}
+
+// ListRoutingOptionsResponse returns a page of matching options.
+message ListRoutingOptionsResponse {
+  // Routing options on the current page.
+  repeated RoutingOption options = 1;
+  // Offset of the next page. Omitted if there is no next page.
+  optional int32 next_offset = 2;
+  // Total matches before pagination.
+  int32 total = 3;
+}
+
+// RevealModelChannelValueRequest reads a saved channel credential as an administrator.
+message RevealModelChannelValueRequest {
+  // Channel ID.
+  string channel_id = 1;
+  // Credential type to disclose.
+  oneof field {
+    // ID of the key entry to disclose.
+    string key_id = 2;
+    // Name of the custom request header to disclose.
+    string header_name = 3;
+  }
+}
+
+// RevealModelChannelValueResponse returns the requested credential in plaintext.
+message RevealModelChannelValueResponse {
+  // Original key or custom request header value.
+  string value = 1;
+}
+
+// SwitchManagedModelUpstreamRequest switches the manual routing target against a specific model version.
+message SwitchManagedModelUpstreamRequest {
+  // ID of the managed model to switch.
+  string model_id = 1;
+  // Zero-based index of the target in the model's candidate list.
+  int32 candidate = 2;
+  // Target key ID. Empty selects the first available key, or no key for a target that does not need one.
+  string key_id = 3;
+  // Current model configuration version for detecting concurrent updates.
+  int64 revision = 4;
+}
+
+// SwitchManagedModelUpstreamResponse returns the model after switching upstreams.
+message SwitchManagedModelUpstreamResponse {
+  // Newly saved routing configuration and its version.
+  ManagedModel model = 1;
+}

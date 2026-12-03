@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestKnowledgeTrashPermissionsAndPurge(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 // KnowledgeWriter creates immutable references in an owner's internal wiki

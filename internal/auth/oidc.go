@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"clara-cloud/internal/apipath"
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/weborigin"
+	"clara/internal/apipath"
+	"clara/internal/apperror"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	"clara/internal/weborigin"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"

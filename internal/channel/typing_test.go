@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
+	"clara/internal/channel/wire"
+	"clara/internal/config"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
 )
 
 const typingTestTurn = "typing-turn"

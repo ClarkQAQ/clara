@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	storedblob "clara-cloud/ent/blob"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/sidebargroup"
+	"clara/internal/db/ent"
+	storedblob "clara/internal/db/ent/blob"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/sidebargroup"
 )
 
 func (kind Scope) virtualTextFile() bool {

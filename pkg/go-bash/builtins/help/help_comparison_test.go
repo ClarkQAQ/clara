@@ -3,8 +3,8 @@ package help_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/help"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/help"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

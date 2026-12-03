@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestWikiCatalogScale(t *testing.T) {

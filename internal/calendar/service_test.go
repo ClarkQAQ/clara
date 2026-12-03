@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/accountpreference"
-	"clara-cloud/ent/calendarentry"
-	"clara-cloud/ent/calendaroperation"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent/accountpreference"
+	"clara/internal/db/ent/calendarentry"
+	"clara/internal/db/ent/calendaroperation"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestCalendarPersistence(t *testing.T) {

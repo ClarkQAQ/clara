@@ -10,14 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/automation"
-	"clara-cloud/ent/automationmessage"
-	"clara-cloud/ent/automationrun"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/secret"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/automation"
+	"clara/internal/db/ent/automationmessage"
+	"clara/internal/db/ent/automationrun"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/id"
+	"clara/internal/secret"
 )
 
 func testAutomationService(t *testing.T) *Service {

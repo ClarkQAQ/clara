@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/runtimestate"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/runtimestate"
 )
 
 func TestShoptSet(t *testing.T) {

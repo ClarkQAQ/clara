@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"clara-cloud/ent/account"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/db/ent/account"
+	v1 "clara/internal/rpc/cloud/v1"
 )
 
 func (s *Server) accountLabels(ctx context.Context, ids []string) (map[string]string, error) {

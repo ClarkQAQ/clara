@@ -2,11 +2,11 @@ package agent
 
 import (
 	"bytes"
-	"clara-cloud/internal/apperror"
+	"clara/internal/apperror"
 	"context"
 	"encoding/json"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 const maxConversationMetaBytes = 64 << 10

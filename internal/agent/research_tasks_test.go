@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/run"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 func TestStopWaitsForResearchTaskAlreadyClosing(t *testing.T) {

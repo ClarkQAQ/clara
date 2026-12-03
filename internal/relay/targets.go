@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"slices"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/managedmodel"
-	"clara-cloud/internal/audit"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/managedmodel"
 )
 
 type routeTarget struct {

@@ -4,14 +4,15 @@ import (
 	"context"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/relay"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 const contextOperationEvent = "context.operation"
@@ -186,9 +187,11 @@ func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation
 	compactor := modelCompactor(language)
 	compactor.Force = true
 	compactor.Transcript = func(history []model.Message) ([]model.Message, error) {
+		return prompt.DescribeMedia(withoutLegacyFinishCalls(history)), nil
+	}
+	compactor.Assemble = func(history []model.Message) ([]model.Message, error) {
 		return withoutLegacyFinishCalls(history), nil
 	}
-	compactor.Assemble = compactor.Transcript
 	history, err := compactor.Fit(ctx, language, "", source, nil)
 	if err != nil || len(history) == 0 {
 		return nil, ErrInvalid

@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/config"
+	"clara/internal/testutil"
 )
 
 func TestS3CompatibleRoundTrip(t *testing.T) {

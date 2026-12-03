@@ -4,9 +4,9 @@ import (
 	"context"
 	"math"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	v1 "clara/internal/rpc/cloud/v1"
 )
 
 func timelineTurnFiles(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, page []*ent.Message, turnIDs []string) ([]*v1.TurnFiles, error) {

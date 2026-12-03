@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 )
 
 type archiveLimit struct {

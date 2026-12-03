@@ -6,7 +6,7 @@
     "dev": "bun run generate:rpc && vite",
     "build": "bun run generate:rpc && tsc --noEmit && vite build && bun run generate:wiki && bun build-pwa.ts",
     "typecheck": "tsc --noEmit",
-    "generate:rpc": "mkdir -p src/rpc && protoc --proto_path=../proto --es_out=src/rpc --es_opt=target=ts ../proto/clara/v1/*.proto",
+    "generate:rpc": "mkdir -p src/rpc && protoc --proto_path=../proto --es_out=src/rpc --es_opt=target=ts ../proto/cloud/v1/*.proto",
     "generate:wiki": "bun build src/wiki-codec.ts --target=browser --format=iife --minify --outfile=dist/wiki-codec.js"
   },
   "dependencies": {

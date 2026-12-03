@@ -9,21 +9,21 @@ import (
 	"sync"
 	"time"
 
-	"clara-cloud/ent"
-	conv "clara-cloud/ent/conversation"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/ent/run"
-	"clara-cloud/ent/submission"
-	"clara-cloud/internal/agent/prompts"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/id"
-	"clara-cloud/internal/logging"
-	"clara-cloud/internal/relay"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agent/prompts"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	conv "clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
+	"clara/internal/db/entstore"
+	"clara/internal/id"
+	"clara/internal/logging"
+	"clara/internal/relay"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -228,7 +228,7 @@ func (r *ResidentRuntime) checkReply(ctx context.Context, j job, state *checkpoi
 	state.ReplyReminderFor = input.ID
 	reminder := model.NewUserMessage(text)
 	reminder.Metadata = &model.MessageMetadata{Kind: "reply_reminder", TurnID: j.turn}
-	state.History = append(state.History, reminder)
+	state.appendPendingInputs(reminder)
 	return nil
 }
 

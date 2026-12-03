@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 // PrintHelp writes usage + a trailing newline to w. The spec contract:

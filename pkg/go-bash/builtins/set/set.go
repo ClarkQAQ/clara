@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "set [-eEuxo OPT] [+eEuxo OPT] [--] [ARG...]"

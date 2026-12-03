@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )

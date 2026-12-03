@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/pkg/go-bash/builtins/egrep"
-	"clara-cloud/pkg/go-bash/builtins/fgrep"
-	"clara-cloud/pkg/go-bash/builtins/grep"
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	"clara/pkg/go-bash/builtins/egrep"
+	"clara/pkg/go-bash/builtins/fgrep"
+	"clara/pkg/go-bash/builtins/grep"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 func runWith(t *testing.T, stdin string, files map[string]string, args ...string) (string, string, int) {

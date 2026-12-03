@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/run"
-	"clara-code/pkg/model"
-	"clara-code/pkg/model/provider"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
+	"clara/pkg/model/provider"
 )
 
 func TestStoppedToolHistorySendsPairedResponsesInput(t *testing.T) {

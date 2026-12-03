@@ -6,10 +6,10 @@ import (
 	"io/fs"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/wikioperation"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/wikioperation"
+	"clara/internal/db/entstore"
 )
 
 type Mutation struct {

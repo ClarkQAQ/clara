@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import type { Conversation } from './rpc/clara/v1/conversations_pb'
+import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 
 export type KnowledgeChatTarget = {
   spaceId: string

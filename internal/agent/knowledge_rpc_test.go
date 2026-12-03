@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/knowledge"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/server"
-	"clara-cloud/internal/testutil"
-	"clara-code/pkg/model"
+	"clara/internal/agent"
+	"clara/internal/auth"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/knowledge"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/server"
+	"clara/internal/testutil"
+	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
 
@@ -115,8 +115,8 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	}
 	host := httptest.NewServer(app.Handler(cfg))
 	defer host.Close()
-	pages := clarav1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
-	cloud := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
+	pages := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc")
+	cloud := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
 	space, err := pages.CreateSpace(ctx, wikiRPCRequest(token, &v1.CreateKnowledgeSpaceRequest{Name: "\u53d1\u5e03\u8d44\u6599"}))
 	if err != nil {
 		t.Fatal(err)
@@ -218,7 +218,7 @@ func wikiRPCRequest[T any](token string, value *T) *connect.Request[T] {
 	return request
 }
 
-func awaitKnowledgeCitation(t *testing.T, ctx context.Context, cloud clarav1connect.CloudServiceClient, token, chat, citation string) {
+func awaitKnowledgeCitation(t *testing.T, ctx context.Context, cloud cloudv1connect.CloudServiceClient, token, chat, citation string) {
 	t.Helper()
 	for {
 		timeline, err := cloud.GetTimeline(ctx, wikiRPCRequest(token, &v1.GetTimelineRequest{Id: chat}))

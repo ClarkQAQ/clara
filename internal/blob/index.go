@@ -14,9 +14,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/indexdocument"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/indexdocument"
+	"clara/internal/db/entstore"
 	"github.com/BurntSushi/toml"
 	"gopkg.in/yaml.v3"
 )

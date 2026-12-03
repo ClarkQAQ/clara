@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/run"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func forEachServerDatabase(t *testing.T, check func(*testing.T, *entstore.Store)) {

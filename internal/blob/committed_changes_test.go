@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
 )
 
 func TestStorageReportsActualCommittedChanges(t *testing.T) {

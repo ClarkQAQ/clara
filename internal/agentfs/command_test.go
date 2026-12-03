@@ -11,14 +11,14 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
-	"clara-code/pkg/tool/fs/memory"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/tool/fs/memory"
 )
 
 func workspaceStore(t *testing.T) (*blob.Store, string) {

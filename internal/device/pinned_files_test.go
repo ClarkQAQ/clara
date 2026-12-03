@@ -8,9 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/device"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/internal/db/ent"
+	"clara/internal/device"
+	corefs "clara/pkg/tool/fs"
 )
 
 func TestPinnedFilesRequireFingerprintsForTheWholeRoute(t *testing.T) {

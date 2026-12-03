@@ -14,13 +14,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/ent"
-	storedblob "clara-cloud/ent/blob"
-	"clara-cloud/ent/file"
-	"clara-cloud/internal/cache"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/runtimesettings"
+	"clara/internal/cache"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	storedblob "clara/internal/db/ent/blob"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/entstore"
+	"clara/internal/runtimesettings"
 	"entgo.io/ent/dialect/sql"
 )
 

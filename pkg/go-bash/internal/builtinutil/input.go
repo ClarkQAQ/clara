@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 // OpenInput returns an io.Reader for the given operand. The literal

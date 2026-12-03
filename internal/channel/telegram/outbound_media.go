@@ -16,7 +16,7 @@ import (
 	"github.com/HugoSmits86/nativewebp"
 	"golang.org/x/image/draw"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 const (

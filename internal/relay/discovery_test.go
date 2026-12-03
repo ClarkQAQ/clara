@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/testutil"
 )
 
 func TestModelDiscoveryUsesDraftAndSavedCredentials(t *testing.T) {

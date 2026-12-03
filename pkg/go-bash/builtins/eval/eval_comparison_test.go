@@ -3,8 +3,8 @@ package eval_test
 import (
 	"testing"
 
-	_ "clara-cloud/pkg/go-bash/builtins/eval"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
+	_ "clara/pkg/go-bash/builtins/eval"
+	"clara/pkg/go-bash/internal/cmpfixture"
 )
 
 func TestComparisonFixtures(t *testing.T) {

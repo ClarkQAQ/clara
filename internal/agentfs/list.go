@@ -7,9 +7,9 @@ import (
 	"path"
 	"strings"
 
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
-	corefs "clara-code/pkg/tool/fs"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 )
 
 type listInput struct {

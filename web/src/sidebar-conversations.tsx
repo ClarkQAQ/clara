@@ -16,8 +16,8 @@ import { ProjectIcon, ProjectSettingsDialog, type ProjectSettings } from './proj
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { SidebarScroll } from './sidebar-scroll'
 import { TooltipButton } from './tooltip'
-import type { Conversation } from './rpc/clara/v1/conversations_pb'
-import type { SidebarGroup, SidebarState } from './rpc/clara/v1/preferences_pb'
+import type { Conversation } from './rpc/cloud/v1/conversations_pb'
+import type { SidebarGroup, SidebarState } from './rpc/cloud/v1/preferences_pb'
 import './sidebar-conversations.css'
 
 export { ProjectIcon } from './project-settings'

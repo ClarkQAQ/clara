@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
+	gobashfs "clara/pkg/go-bash/fs"
 )
 
 // fileContent is the byte slice + metadata shared by all hard links to

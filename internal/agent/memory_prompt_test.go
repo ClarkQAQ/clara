@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/agentcontext"
-	"clara-cloud/internal/blob"
-	"clara-code/pkg/model"
+	"clara/internal/blob"
+	"clara/internal/db/ent/agentcontext"
+	"clara/pkg/model"
 )
 
 func writeTestMemory(t *testing.T, service *Service, value string) {

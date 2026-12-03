@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/session"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/session"
+	"clara/internal/testutil"
 )
 
 const cachedAccountID = "account_cached"

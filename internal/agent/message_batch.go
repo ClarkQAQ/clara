@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"strings"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/predicate"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/predicate"
+	"clara/internal/db/entstore"
 )
 
 // MessageFile returns the file owned by this message, if any.

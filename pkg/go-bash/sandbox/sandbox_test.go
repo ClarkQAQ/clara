@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/sandbox"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/sandbox"
 )
 
 func TestCreateAndRunEcho(t *testing.T) {

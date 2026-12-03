@@ -18,8 +18,8 @@ import (
 
 	"github.com/itchyny/gojq"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 const usage = "jq [OPTIONS] FILTER [FILE...]"

@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// A stable, localizable failure reason with public parameters.
+message ErrorDetail {
+  string reason = 1;
+  map<string, string> params = 2;
+  uint32 upstream_http_status = 3;
+}

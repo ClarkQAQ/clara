@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+import "cloud/v1/conversations.proto";
+import "cloud/v1/errors.proto";
+import "cloud/v1/observability.proto";
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// AdminMessageFeedbackEntry records message or execution feedback visible to administrators.
+message AdminMessageFeedbackEntry {
+  // Feedback record ID for looking up details.
+  int64 id = 1;
+  // Account associated with the submitted feedback or recorded execution.
+  AccountReference account = 2;
+  // ID of the conversation containing the message or execution turn.
+  string conversation_id = 3;
+  // Conversation title captured for manual feedback. Empty for automatic execution errors.
+  string conversation_title = 4;
+  // Message ID for manual feedback. Empty for automatic execution errors.
+  string message_id = 5;
+  // Current feedback state.
+  MessageFeedback feedback = 6;
+  // Record creation time in Unix milliseconds.
+  int64 created_at = 7;
+  // Last update time in Unix milliseconds.
+  int64 updated_at = 8;
+  // Turn ID for an automatically recorded execution error. Empty for manual feedback.
+  string turn_id = 9;
+}
+
+// FeedbackSnapshotMessage captures message content at the time feedback was submitted.
+message FeedbackSnapshotMessage {
+  // Message ID in the snapshot.
+  string id = 1;
+  // Role of the message sender.
+  string role = 2;
+  // Saved message text.
+  string text = 3;
+  // ID of the message being replied to. Empty when there is no explicit reply target.
+  string reply_to = 4;
+  // Question text quoted by the message.
+  string question_quote = 5;
+  // Names of the message's attachments.
+  repeated string attachment_names = 6;
+}
+
+// FeedbackSnapshotTool captures a tool call summary when feedback is submitted.
+message FeedbackSnapshotTool {
+  // Tool name.
+  string name = 1;
+  // Tool category.
+  string category = 2;
+  // Display label for the tool activity.
+  string label = 3;
+  // Tool execution status.
+  string status = 4;
+  // Saved tool input.
+  string input = 5;
+  // Saved tool output.
+  string output = 6;
+  // Whether the tool input exceeded the snapshot limit and was truncated.
+  bool input_truncated = 7;
+  // Whether the tool output exceeded the snapshot limit and was truncated.
+  bool output_truncated = 8;
+}
+
+// FeedbackSnapshotItem contains one message or tool activity in the feedback context.
+message FeedbackSnapshotItem {
+  // Item position in the snapshot, used as a pagination cursor.
+  int64 position = 1;
+  // ID of the execution turn containing this item.
+  string turn_id = 2;
+  // Item timestamp in Unix milliseconds.
+  int64 created_at = 3;
+  // Snapshot item content type.
+  oneof content {
+    // Saved message content.
+    FeedbackSnapshotMessage message = 4;
+    // Saved tool call summary.
+    FeedbackSnapshotTool tool = 5;
+  }
+}
+
+// ListAdminMessageFeedbackRequest contains filters and a cursor for an administrative feedback query.
+message ListAdminMessageFeedbackRequest {
+  // Only list feedback for this account. Empty lists feedback for all accounts.
+  string account_id = 1;
+  // Only list feedback with this state. Omit to skip state filtering.
+  optional MessageFeedback status = 2;
+  // Inclusive lower bound for update time in Unix milliseconds.
+  int64 from = 3;
+  // Exclusive upper bound for update time in Unix milliseconds. Zero sets no upper bound.
+  int64 until = 4;
+  // The nextCursor returned by the previous page. Empty reads the newest page.
+  string cursor = 5;
+}
+
+// ListAdminMessageFeedbackResponse returns one page of message feedback records.
+message ListAdminMessageFeedbackResponse {
+  // Up to 50 records, in descending order by update time and record ID.
+  repeated AdminMessageFeedbackEntry entries = 1;
+  // Cursor for older records. Empty when there is no next page.
+  string next_cursor = 2;
+}
+
+// GetAdminMessageFeedbackRequest reads a feedback record and its context snapshot.
+message GetAdminMessageFeedbackRequest {
+  // Positive feedback record ID.
+  int64 id = 1;
+  // Only read snapshot items at positions strictly before this value. Zero reads the last page.
+  int64 before = 2;
+}
+
+// GetAdminMessageFeedbackResponse returns the feedback record and a page of manual feedback context or execution error details.
+message GetAdminMessageFeedbackResponse {
+  // The requested feedback record.
+  AdminMessageFeedbackEntry entry = 1;
+  // Up to 25 snapshot items in ascending position order. Execution error records have no snapshot.
+  repeated FeedbackSnapshotItem items = 2;
+  // Cursor to pass as before for an earlier page. Zero when there are no older items.
+  int64 next_before = 3;
+  // Automatically recorded execution error details. Empty for manual feedback.
+  string execution_error = 4;
+  ErrorDetail error_detail = 5;
+}

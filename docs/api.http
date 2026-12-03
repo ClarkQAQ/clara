@@ -12,7 +12,7 @@
 # ListStorageMembers lists the entry's members and pending invitations.
 # entryId (string)
 # @name ListStorageMembers
-POST {{host}}/clara.v1.AccountStorageService/ListStorageMembers
+POST {{host}}/cloud.v1.AccountStorageService/ListStorageMembers
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -28,7 +28,7 @@ Authorization: Bearer {{token}}
 # email (string)
 # role (string) — editor or viewer.
 # @name InviteStorageMember
-POST {{host}}/clara.v1.AccountStorageService/InviteStorageMember
+POST {{host}}/cloud.v1.AccountStorageService/InviteStorageMember
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -46,7 +46,7 @@ Authorization: Bearer {{token}}
 # accountId (string)
 # role (string) — editor or viewer.
 # @name UpdateStorageMember
-POST {{host}}/clara.v1.AccountStorageService/UpdateStorageMember
+POST {{host}}/cloud.v1.AccountStorageService/UpdateStorageMember
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -63,7 +63,7 @@ Authorization: Bearer {{token}}
 # entryId (string)
 # accountId (string)
 # @name RemoveStorageMember
-POST {{host}}/clara.v1.AccountStorageService/RemoveStorageMember
+POST {{host}}/cloud.v1.AccountStorageService/RemoveStorageMember
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -77,7 +77,7 @@ Authorization: Bearer {{token}}
 ### ListStorageInvitations
 # ListStorageInvitations lists pending storage invitations for the signed-in account.
 # @name ListStorageInvitations
-POST {{host}}/clara.v1.AccountStorageService/ListStorageInvitations
+POST {{host}}/cloud.v1.AccountStorageService/ListStorageInvitations
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -90,7 +90,7 @@ Authorization: Bearer {{token}}
 # entryId (string)
 # accept (bool)
 # @name RespondToStorageInvite
-POST {{host}}/clara.v1.AccountStorageService/RespondToStorageInvite
+POST {{host}}/cloud.v1.AccountStorageService/RespondToStorageInvite
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -104,7 +104,7 @@ Authorization: Bearer {{token}}
 ### ListSharedStorage
 # ListSharedStorage lists the shared entries the signed-in account has accepted.
 # @name ListSharedStorage
-POST {{host}}/clara.v1.AccountStorageService/ListSharedStorage
+POST {{host}}/cloud.v1.AccountStorageService/ListSharedStorage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -117,7 +117,7 @@ Authorization: Bearer {{token}}
 # entryId (string)
 # path (string) — Absolute path within the shared entry. The root path is /.
 # @name ListSharedStorageChildren
-POST {{host}}/clara.v1.AccountStorageService/ListSharedStorageChildren
+POST {{host}}/cloud.v1.AccountStorageService/ListSharedStorageChildren
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -131,15 +131,15 @@ Authorization: Bearer {{token}}
 ### WatchStorageShares (streaming)
 # WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
 # Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
-# /api/rpc/clara.v1.AccountStorageService/WatchStorageShares
-# The request type is clara.v1.WatchStorageSharesRequest and the response type is clara.v1.StorageShareActivity.
+# /api/rpc/cloud.v1.AccountStorageService/WatchStorageShares
+# The request type is cloud.v1.WatchStorageSharesRequest and the response type is cloud.v1.StorageShareActivity.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### WatchStorageEntry (streaming)
 # WatchStorageEntry subscribes to changes to an accessible file or folder.
 # Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
-# /api/rpc/clara.v1.AccountStorageService/WatchStorageEntry
-# The request type is clara.v1.WatchStorageEntryRequest and the response type is clara.v1.StorageEntryChanges.
+# /api/rpc/cloud.v1.AccountStorageService/WatchStorageEntry
+# The request type is cloud.v1.WatchStorageEntryRequest and the response type is cloud.v1.StorageEntryChanges.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### EnableSharedSkill
@@ -147,7 +147,7 @@ Authorization: Bearer {{token}}
 # entryId (string)
 # version (string)
 # @name EnableSharedSkill
-POST {{host}}/clara.v1.AccountStorageService/EnableSharedSkill
+POST {{host}}/cloud.v1.AccountStorageService/EnableSharedSkill
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -162,16 +162,16 @@ Authorization: Bearer {{token}}
 
 ### ListCalendarEntries
 # ListCalendarEntries queries calendar entries by date range, task state, or search terms.
-# scope (clara.v1.CalendarListScope) — Defaults to filtering by date range.
+# scope (cloud.v1.CalendarListScope) — Defaults to filtering by date range.
 # fromDate (string) — Inclusive range start date in YYYY-MM-DD format.
 # untilDate (string) — Exclusive range end date in YYYY-MM-DD format.
-# kind (clara.v1.CalendarEntryKind) — Includes all entry types when unspecified.
-# taskState (clara.v1.CalendarTaskState) — OPEN and COMPLETED filter tasks by completion status and leave events unaffected. OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
+# kind (cloud.v1.CalendarEntryKind) — Includes all entry types when unspecified.
+# taskState (cloud.v1.CalendarTaskState) — OPEN and COMPLETED filter tasks by completion status and leave events unaffected. OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
 # query (string)
 # cursor (string)
 # limit (int32)
 # @name ListCalendarEntries
-POST {{host}}/clara.v1.CalendarService/ListCalendarEntries
+POST {{host}}/cloud.v1.CalendarService/ListCalendarEntries
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -192,7 +192,7 @@ Authorization: Bearer {{token}}
 # GetCalendarEntry reads a single event or task.
 # id (string)
 # @name GetCalendarEntry
-POST {{host}}/clara.v1.CalendarService/GetCalendarEntry
+POST {{host}}/cloud.v1.CalendarService/GetCalendarEntry
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -205,9 +205,9 @@ Authorization: Bearer {{token}}
 ### CreateCalendarEntry
 # CreateCalendarEntry creates an event or task idempotently using an operation ID.
 # operationId (string) — Operation ID unique within the account. Reuse the same ID and parameters when retrying.
-# data (clara.v1.CalendarEntryData)
+# data (cloud.v1.CalendarEntryData)
 # @name CreateCalendarEntry
-POST {{host}}/clara.v1.CalendarService/CreateCalendarEntry
+POST {{host}}/cloud.v1.CalendarService/CreateCalendarEntry
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -231,9 +231,9 @@ Authorization: Bearer {{token}}
 # operationId (string)
 # id (string)
 # version (int64) — Version read by the client. A mismatch returns ABORTED.
-# data (clara.v1.CalendarEntryData)
+# data (cloud.v1.CalendarEntryData)
 # @name UpdateCalendarEntry
-POST {{host}}/clara.v1.CalendarService/UpdateCalendarEntry
+POST {{host}}/cloud.v1.CalendarService/UpdateCalendarEntry
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -260,7 +260,7 @@ Authorization: Bearer {{token}}
 # id (string)
 # version (int64)
 # @name DeleteCalendarEntry
-POST {{host}}/clara.v1.CalendarService/DeleteCalendarEntry
+POST {{host}}/cloud.v1.CalendarService/DeleteCalendarEntry
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -279,7 +279,7 @@ Authorization: Bearer {{token}}
 # version (int64)
 # completed (bool)
 # @name SetCalendarTaskCompleted
-POST {{host}}/clara.v1.CalendarService/SetCalendarTaskCompleted
+POST {{host}}/cloud.v1.CalendarService/SetCalendarTaskCompleted
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -295,7 +295,7 @@ Authorization: Bearer {{token}}
 ### GetCalendarSettings
 # GetCalendarSettings reads account calendar settings and the current date.
 # @name GetCalendarSettings
-POST {{host}}/clara.v1.CalendarService/GetCalendarSettings
+POST {{host}}/cloud.v1.CalendarService/GetCalendarSettings
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -309,7 +309,7 @@ Authorization: Bearer {{token}}
 # timezone (string)
 # showLunar (bool)
 # @name UpdateCalendarSettings
-POST {{host}}/clara.v1.CalendarService/UpdateCalendarSettings
+POST {{host}}/cloud.v1.CalendarService/UpdateCalendarSettings
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -326,7 +326,7 @@ Authorization: Bearer {{token}}
 ### GetClara
 # GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
 # @name GetClara
-POST {{host}}/clara.v1.CloudService/GetClara
+POST {{host}}/cloud.v1.CloudService/GetClara
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -341,16 +341,16 @@ Authorization: Bearer {{token}}
 # replyTo (string) — ID of a message to quote from the same conversation. Empty when there is no quote.
 # requestId (string) — Client idempotency key. Reuse it when retrying the same submission.
 # attachmentPaths (repeated string) — File paths to send with the message.
-# modelSelection (clara.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
 # mode (string) — Submission mode, steer or queue. Empty uses steer.
 # queueAction (string) — Optional queue action when steering, keep or clear.
 # queueVersion (int64) — Current queue version required for the queue action.
 # draft (optional string) — Draft text to restore when the message is withdrawn to the composer. Omit to use the message body.
-# skills (repeated clara.v1.ComposerSkill) — Skills selected for this message.
-# knowledgeReferences (repeated clara.v1.KnowledgeReference) — Knowledge sources explicitly selected for this message.
-# knowledgeContext (clara.v1.KnowledgeReference) — Knowledge space and page context captured at submission. An empty message clears the default context.
+# skills (repeated cloud.v1.ComposerSkill) — Skills selected for this message.
+# knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Knowledge sources explicitly selected for this message.
+# knowledgeContext (cloud.v1.KnowledgeReference) — Knowledge space and page context captured at submission. An empty message clears the default context.
 # @name SendClaraMessage
-POST {{host}}/clara.v1.CloudService/SendClaraMessage
+POST {{host}}/cloud.v1.CloudService/SendClaraMessage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -384,7 +384,7 @@ Authorization: Bearer {{token}}
 # before (int64) — Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
 # reactionsAfter (optional int64) — Also retrieves reaction changes with a version above this value. Omit to return reactions for the current message page only.
 # @name GetClaraTimeline
-POST {{host}}/clara.v1.CloudService/GetClaraTimeline
+POST {{host}}/cloud.v1.CloudService/GetClaraTimeline
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -402,7 +402,7 @@ Authorization: Bearer {{token}}
 # messageId (string) — ID of the message to react to.
 # emoji (string) — Supported emoji. An empty string removes the current account's reaction.
 # @name SetClaraMessageReaction
-POST {{host}}/clara.v1.CloudService/SetClaraMessageReaction
+POST {{host}}/cloud.v1.CloudService/SetClaraMessageReaction
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -418,8 +418,8 @@ Authorization: Bearer {{token}}
 # WatchClara resumes the personal Agent's timeline event stream after the given event cursor.
 # Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
 # The subscription continues until the client cancels or the server ends it.
-# /api/rpc/clara.v1.CloudService/WatchClara
-# The request type is clara.v1.WatchClaraRequest and the response type is clara.v1.WatchClaraResponse.
+# /api/rpc/cloud.v1.CloudService/WatchClara
+# The request type is cloud.v1.WatchClaraRequest and the response type is cloud.v1.WatchClaraResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### StopClaraRun
@@ -428,7 +428,7 @@ Authorization: Bearer {{token}}
 # turnId (string) — Turn ID to stop. Empty matches the active turn.
 # contextOperationId (string) — ID of the context operation to stop. When supplied, it takes precedence.
 # @name StopClaraRun
-POST {{host}}/clara.v1.CloudService/StopClaraRun
+POST {{host}}/cloud.v1.CloudService/StopClaraRun
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -445,7 +445,7 @@ Authorization: Bearer {{token}}
 # id (string) — Personal Agent conversation ID.
 # action (string) — Either fold or compress. fold removes older exchanges from the working context, and compress summarizes the context with a model.
 # @name RewriteClaraContext
-POST {{host}}/clara.v1.CloudService/RewriteClaraContext
+POST {{host}}/cloud.v1.CloudService/RewriteClaraContext
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -460,7 +460,7 @@ Authorization: Bearer {{token}}
 # FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.
 # id (string) — ID of the ordinary conversation whose context to fold.
 # @name FoldConversation
-POST {{host}}/clara.v1.CloudService/FoldConversation
+POST {{host}}/cloud.v1.CloudService/FoldConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -472,10 +472,10 @@ Authorization: Bearer {{token}}
 
 ### UpdateComposerSettings
 # UpdateComposerSettings updates the current account's composer settings using the current version.
-# composer (clara.v1.ComposerSettings) — Composer preferences to save.
+# composer (cloud.v1.ComposerSettings) — Composer preferences to save.
 # version (int64) — Composer preference version read by the client. A mismatch returns ABORTED.
 # @name UpdateComposerSettings
-POST {{host}}/clara.v1.CloudService/UpdateComposerSettings
+POST {{host}}/cloud.v1.CloudService/UpdateComposerSettings
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -492,7 +492,7 @@ Authorization: Bearer {{token}}
 # GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
 # id (string) — Target conversation ID.
 # @name GetMessageQueue
-POST {{host}}/clara.v1.CloudService/GetMessageQueue
+POST {{host}}/cloud.v1.CloudService/GetMessageQueue
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -510,7 +510,7 @@ Authorization: Bearer {{token}}
 # version (int64) — Queue version read before this action. A mismatch returns ABORTED.
 # requestId (string) — Client idempotency key. Reuse it when retrying the same action.
 # @name UpdateMessageQueue
-POST {{host}}/clara.v1.CloudService/UpdateMessageQueue
+POST {{host}}/cloud.v1.CloudService/UpdateMessageQueue
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -527,7 +527,7 @@ Authorization: Bearer {{token}}
 ### GetPreferences
 # GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.
 # @name GetPreferences
-POST {{host}}/clara.v1.CloudService/GetPreferences
+POST {{host}}/cloud.v1.CloudService/GetPreferences
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -537,10 +537,10 @@ Authorization: Bearer {{token}}
 
 ### UpdateAppearance
 # UpdateAppearance updates the current account's appearance settings using the current version.
-# appearance (clara.v1.AppearanceSettings) — Complete appearance settings, including shared, light, and dark configurations.
+# appearance (cloud.v1.AppearanceSettings) — Complete appearance settings, including shared, light, and dark configurations.
 # version (int64) — Appearance settings version read by the client. A mismatch returns ABORTED.
 # @name UpdateAppearance
-POST {{host}}/clara.v1.CloudService/UpdateAppearance
+POST {{host}}/cloud.v1.CloudService/UpdateAppearance
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -597,10 +597,10 @@ Authorization: Bearer {{token}}
 
 ### UpdateSidebarSettings
 # UpdateSidebarSettings updates the current account's sidebar settings using the current version.
-# sidebar (clara.v1.SidebarSettings) — Sidebar settings to save.
+# sidebar (cloud.v1.SidebarSettings) — Sidebar settings to save.
 # version (int64) — Sidebar settings version read by the client. A mismatch returns ABORTED.
 # @name UpdateSidebarSettings
-POST {{host}}/clara.v1.CloudService/UpdateSidebarSettings
+POST {{host}}/cloud.v1.CloudService/UpdateSidebarSettings
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -622,7 +622,7 @@ Authorization: Bearer {{token}}
 ### GetSidebar
 # GetSidebar reads the current account's sidebar groups and their version.
 # @name GetSidebar
-POST {{host}}/clara.v1.CloudService/GetSidebar
+POST {{host}}/cloud.v1.CloudService/GetSidebar
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -632,10 +632,10 @@ Authorization: Bearer {{token}}
 
 ### PutSidebarGroup
 # PutSidebarGroup creates or updates a sidebar group using the current version.
-# group (clara.v1.SidebarGroup) — Group details to save.
+# group (cloud.v1.SidebarGroup) — Group details to save.
 # version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
 # @name PutSidebarGroup
-POST {{host}}/clara.v1.CloudService/PutSidebarGroup
+POST {{host}}/cloud.v1.CloudService/PutSidebarGroup
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -659,7 +659,7 @@ Authorization: Bearer {{token}}
 # id (string) — Group ID to delete.
 # version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
 # @name DeleteSidebarGroup
-POST {{host}}/clara.v1.CloudService/DeleteSidebarGroup
+POST {{host}}/cloud.v1.CloudService/DeleteSidebarGroup
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -676,7 +676,7 @@ Authorization: Bearer {{token}}
 # conversationIds (repeated string) — Conversation IDs in the desired order.
 # version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
 # @name ReorderSidebar
-POST {{host}}/clara.v1.CloudService/ReorderSidebar
+POST {{host}}/cloud.v1.CloudService/ReorderSidebar
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -695,7 +695,7 @@ Authorization: Bearer {{token}}
 # version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
 # conversationIds (repeated string) — Optional order of the destination list. A nonempty list must include the moved conversation.
 # @name MoveSidebarConversation
-POST {{host}}/clara.v1.CloudService/MoveSidebarConversation
+POST {{host}}/cloud.v1.CloudService/MoveSidebarConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -712,7 +712,7 @@ Authorization: Bearer {{token}}
 # GetAuthMethods lists the deployment's registration and sign-in methods.
 # This method requires no session token.
 # @name GetAuthMethods
-POST {{host}}/clara.v1.CloudService/GetAuthMethods
+POST {{host}}/cloud.v1.CloudService/GetAuthMethods
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -722,7 +722,7 @@ Connect-Protocol-Version: 1
 ### GetAccountSecurity
 # GetAccountSecurity reads the current account's sign-in methods and sensitive-operation state.
 # @name GetAccountSecurity
-POST {{host}}/clara.v1.CloudService/GetAccountSecurity
+POST {{host}}/cloud.v1.CloudService/GetAccountSecurity
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -734,7 +734,7 @@ Authorization: Bearer {{token}}
 # VerifySecurityPassword verifies the current session's identity with the current password.
 # password (string)
 # @name VerifySecurityPassword
-POST {{host}}/clara.v1.CloudService/VerifySecurityPassword
+POST {{host}}/cloud.v1.CloudService/VerifySecurityPassword
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -747,7 +747,7 @@ Authorization: Bearer {{token}}
 ### BeginPasskeyRegistration
 # BeginPasskeyRegistration starts passkey registration for the current account.
 # @name BeginPasskeyRegistration
-POST {{host}}/clara.v1.CloudService/BeginPasskeyRegistration
+POST {{host}}/cloud.v1.CloudService/BeginPasskeyRegistration
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -761,7 +761,7 @@ Authorization: Bearer {{token}}
 # name (string)
 # credentialJson (string) — WebAuthn credential JSON returned by the browser.
 # @name FinishPasskeyRegistration
-POST {{host}}/clara.v1.CloudService/FinishPasskeyRegistration
+POST {{host}}/cloud.v1.CloudService/FinishPasskeyRegistration
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -776,7 +776,7 @@ Authorization: Bearer {{token}}
 ### BeginPasskeyLogin
 # BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
 # @name BeginPasskeyLogin
-POST {{host}}/clara.v1.CloudService/BeginPasskeyLogin
+POST {{host}}/cloud.v1.CloudService/BeginPasskeyLogin
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -789,7 +789,7 @@ Authorization: Bearer {{token}}
 # id (string)
 # credentialJson (string)
 # @name FinishPasskeyLogin
-POST {{host}}/clara.v1.CloudService/FinishPasskeyLogin
+POST {{host}}/cloud.v1.CloudService/FinishPasskeyLogin
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -803,7 +803,7 @@ Authorization: Bearer {{token}}
 ### BeginPasskeyReauth
 # BeginPasskeyReauth starts passkey reauthentication.
 # @name BeginPasskeyReauth
-POST {{host}}/clara.v1.CloudService/BeginPasskeyReauth
+POST {{host}}/cloud.v1.CloudService/BeginPasskeyReauth
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -816,7 +816,7 @@ Authorization: Bearer {{token}}
 # id (string)
 # credentialJson (string)
 # @name FinishPasskeyReauth
-POST {{host}}/clara.v1.CloudService/FinishPasskeyReauth
+POST {{host}}/cloud.v1.CloudService/FinishPasskeyReauth
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -832,7 +832,7 @@ Authorization: Bearer {{token}}
 # id (string)
 # name (string)
 # @name RenamePasskey
-POST {{host}}/clara.v1.CloudService/RenamePasskey
+POST {{host}}/cloud.v1.CloudService/RenamePasskey
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -847,7 +847,7 @@ Authorization: Bearer {{token}}
 # RemovePasskey removes a passkey from the current account.
 # id (string)
 # @name RemovePasskey
-POST {{host}}/clara.v1.CloudService/RemovePasskey
+POST {{host}}/cloud.v1.CloudService/RemovePasskey
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -861,7 +861,7 @@ Authorization: Bearer {{token}}
 # BeginEmailChange sends a verification code to the new email address.
 # email (string)
 # @name BeginEmailChange
-POST {{host}}/clara.v1.CloudService/BeginEmailChange
+POST {{host}}/cloud.v1.CloudService/BeginEmailChange
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -876,7 +876,7 @@ Authorization: Bearer {{token}}
 # id (string)
 # code (string)
 # @name ConfirmEmailChange
-POST {{host}}/clara.v1.CloudService/ConfirmEmailChange
+POST {{host}}/cloud.v1.CloudService/ConfirmEmailChange
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -891,7 +891,7 @@ Authorization: Bearer {{token}}
 # BeginOIDCLink starts linking the current account to an identity from the specified provider.
 # provider (string)
 # @name BeginOIDCLink
-POST {{host}}/clara.v1.CloudService/BeginOIDCLink
+POST {{host}}/cloud.v1.CloudService/BeginOIDCLink
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -905,7 +905,7 @@ Authorization: Bearer {{token}}
 # BeginOIDCReauth starts reauthentication using a linked provider.
 # provider (string)
 # @name BeginOIDCReauth
-POST {{host}}/clara.v1.CloudService/BeginOIDCReauth
+POST {{host}}/cloud.v1.CloudService/BeginOIDCReauth
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -919,7 +919,7 @@ Authorization: Bearer {{token}}
 # RemoveOIDCIdentity removes a third-party sign-in link from the current account.
 # id (string)
 # @name RemoveOIDCIdentity
-POST {{host}}/clara.v1.CloudService/RemoveOIDCIdentity
+POST {{host}}/cloud.v1.CloudService/RemoveOIDCIdentity
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -934,7 +934,7 @@ Authorization: Bearer {{token}}
 # oldPassword (string) — Current password.
 # newPassword (string) — New password, 10 to 1024 bytes.
 # @name ChangePassword
-POST {{host}}/clara.v1.CloudService/ChangePassword
+POST {{host}}/cloud.v1.CloudService/ChangePassword
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -948,7 +948,7 @@ Authorization: Bearer {{token}}
 ### ListSessions
 # ListSessions lists the current account's unexpired sessions.
 # @name ListSessions
-POST {{host}}/clara.v1.CloudService/ListSessions
+POST {{host}}/cloud.v1.CloudService/ListSessions
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -960,7 +960,7 @@ Authorization: Bearer {{token}}
 # RevokeSession revokes the specified sign-in session on the current account.
 # id (string) — Session ID returned by ListSessions.
 # @name RevokeSession
-POST {{host}}/clara.v1.CloudService/RevokeSession
+POST {{host}}/cloud.v1.CloudService/RevokeSession
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -973,7 +973,7 @@ Authorization: Bearer {{token}}
 ### GetAPIKey
 # GetAPIKey reads the current account's model relay API key summary.
 # @name GetAPIKey
-POST {{host}}/clara.v1.CloudService/GetAPIKey
+POST {{host}}/cloud.v1.CloudService/GetAPIKey
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -984,7 +984,7 @@ Authorization: Bearer {{token}}
 ### RotateAPIKey
 # RotateAPIKey rotates the model relay API key and returns the new key in this response.
 # @name RotateAPIKey
-POST {{host}}/clara.v1.CloudService/RotateAPIKey
+POST {{host}}/cloud.v1.CloudService/RotateAPIKey
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1004,7 +1004,7 @@ Authorization: Bearer {{token}}
 # cursor (string) — Continuation cursor from the previous page. Empty reads the first page. Use the same filters and sort order on subsequent pages.
 # limit (int32) — Page size. Nonpositive values use 50, and the maximum is 200.
 # @name ListAccounts
-POST {{host}}/clara.v1.CloudService/ListAccounts
+POST {{host}}/cloud.v1.CloudService/ListAccounts
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1025,7 +1025,7 @@ Authorization: Bearer {{token}}
 # email (string) — Sign-in email address for the new account.
 # password (string) — Initial password, 10 to 1024 bytes.
 # @name CreateAccount
-POST {{host}}/clara.v1.CloudService/CreateAccount
+POST {{host}}/cloud.v1.CloudService/CreateAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1041,7 +1041,7 @@ Authorization: Bearer {{token}}
 # Requires administrator privileges.
 # id (string) — ID of the account to delete.
 # @name DeleteAccount
-POST {{host}}/clara.v1.CloudService/DeleteAccount
+POST {{host}}/cloud.v1.CloudService/DeleteAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1054,10 +1054,10 @@ Authorization: Bearer {{token}}
 ### ListAudit
 # ListAudit paginates audit records.
 # Requires administrator privileges.
-# filter (clara.v1.LogFilter) — Time, initiator, and operation filters.
+# filter (cloud.v1.LogFilter) — Time, initiator, and operation filters.
 # before (int64) — Returns records with sequence numbers strictly below this value. Zero reads the newest page.
 # @name ListAudit
-POST {{host}}/clara.v1.CloudService/ListAudit
+POST {{host}}/cloud.v1.CloudService/ListAudit
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1082,7 +1082,7 @@ Authorization: Bearer {{token}}
 # email (string) — Email address to use for sign-in.
 # password (string) — Initial password, 10 to 1024 bytes.
 # @name Register
-POST {{host}}/clara.v1.CloudService/Register
+POST {{host}}/cloud.v1.CloudService/Register
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1098,7 +1098,7 @@ Connect-Protocol-Version: 1
 # email (string) — Account email address.
 # password (string) — Current password.
 # @name Login
-POST {{host}}/clara.v1.CloudService/Login
+POST {{host}}/cloud.v1.CloudService/Login
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1111,7 +1111,7 @@ Connect-Protocol-Version: 1
 ### Logout
 # Logout revokes the current session token supplied with the request.
 # @name Logout
-POST {{host}}/clara.v1.CloudService/Logout
+POST {{host}}/cloud.v1.CloudService/Logout
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1122,7 +1122,7 @@ Authorization: Bearer {{token}}
 ### GetUsage
 # GetUsage reads the current account's token usage for the month, file storage usage, and quotas.
 # @name GetUsage
-POST {{host}}/clara.v1.CloudService/GetUsage
+POST {{host}}/cloud.v1.CloudService/GetUsage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1133,7 +1133,7 @@ Authorization: Bearer {{token}}
 ### GetMyBillingOverview
 # GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
 # @name GetMyBillingOverview
-POST {{host}}/clara.v1.CloudService/GetMyBillingOverview
+POST {{host}}/cloud.v1.CloudService/GetMyBillingOverview
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1143,12 +1143,12 @@ Authorization: Bearer {{token}}
 
 ### ListMyRequestLogs
 # ListMyRequestLogs paginates model request usage and balance charges for the current account.
-# filter (clara.v1.MyRequestLogFilter)
+# filter (cloud.v1.MyRequestLogFilter)
 # before (int64)
 # timezone (string)
 # calendarEnd (string)
 # @name ListMyRequestLogs
-POST {{host}}/clara.v1.CloudService/ListMyRequestLogs
+POST {{host}}/cloud.v1.CloudService/ListMyRequestLogs
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1172,7 +1172,7 @@ Authorization: Bearer {{token}}
 # Requires administrator privileges.
 # accountId (string)
 # @name GetAccountBilling
-POST {{host}}/clara.v1.CloudService/GetAccountBilling
+POST {{host}}/cloud.v1.CloudService/GetAccountBilling
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1192,7 +1192,7 @@ Authorization: Bearer {{token}}
 # duration (string) — Go duration with a unit. Omit to use the tier's default duration.
 # balanceDelta (string) — Signed exact decimal amount to add to the balance.
 # @name UpdateAccountBilling
-POST {{host}}/clara.v1.CloudService/UpdateAccountBilling
+POST {{host}}/cloud.v1.CloudService/UpdateAccountBilling
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1210,7 +1210,7 @@ Authorization: Bearer {{token}}
 ### GetAccount
 # GetAccount reads the signed-in account profile.
 # @name GetAccount
-POST {{host}}/clara.v1.CloudService/GetAccount
+POST {{host}}/cloud.v1.CloudService/GetAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1222,7 +1222,7 @@ Authorization: Bearer {{token}}
 # UpdateAccount updates whether the current account shows execution details in real time.
 # detailsLive (bool) — Whether to show execution details in real time.
 # @name UpdateAccount
-POST {{host}}/clara.v1.CloudService/UpdateAccount
+POST {{host}}/cloud.v1.CloudService/UpdateAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1235,7 +1235,7 @@ Authorization: Bearer {{token}}
 ### ListModels
 # ListModels lists model and reasoning options available to the current account.
 # @name ListModels
-POST {{host}}/clara.v1.CloudService/ListModels
+POST {{host}}/cloud.v1.CloudService/ListModels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1253,7 +1253,7 @@ Authorization: Bearer {{token}}
 # reasoningEffort (optional string) — Default reasoning effort. Omit to keep the existing value.
 # avatarPath (optional string) — Personal Agent avatar file path or preset ID. An empty string clears it.
 # @name SetConversationPresentation
-POST {{host}}/clara.v1.CloudService/SetConversationPresentation
+POST {{host}}/cloud.v1.CloudService/SetConversationPresentation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1266,9 +1266,9 @@ Authorization: Bearer {{token}}
 ### ControlClara
 # ControlClara pauses, resumes, or resets the current account's personal Agent.
 # id (string) — Personal Agent conversation ID.
-# action (clara.v1.ClaraAction) — Control operation to perform.
+# action (cloud.v1.ClaraAction) — Control operation to perform.
 # @name ControlClara
-POST {{host}}/clara.v1.CloudService/ControlClara
+POST {{host}}/cloud.v1.CloudService/ControlClara
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1282,7 +1282,7 @@ Authorization: Bearer {{token}}
 ### ListConversations
 # ListConversations lists conversations visible to the current account.
 # @name ListConversations
-POST {{host}}/clara.v1.CloudService/ListConversations
+POST {{host}}/cloud.v1.CloudService/ListConversations
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1293,7 +1293,7 @@ Authorization: Bearer {{token}}
 ### ListConversationActivity
 # ListConversationActivity reads conversation execution states, unread progress, and latest reply previews for the current account.
 # @name ListConversationActivity
-POST {{host}}/clara.v1.CloudService/ListConversationActivity
+POST {{host}}/cloud.v1.CloudService/ListConversationActivity
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1305,8 +1305,8 @@ Authorization: Bearer {{token}}
 # WatchConversationWorkspace subscribes to the conversation workspace snapshot, updates, and optional timeline events.
 # Each data frame carries a WatchConversationWorkspaceResponse. The first frame is a workspace snapshot. Empty messages are heartbeats.
 # Timeline subscription errors are reported within the stream. Workspace updates can continue.
-# /api/rpc/clara.v1.CloudService/WatchConversationWorkspace
-# The request type is clara.v1.WatchConversationWorkspaceRequest and the response type is clara.v1.WatchConversationWorkspaceResponse.
+# /api/rpc/cloud.v1.CloudService/WatchConversationWorkspace
+# The request type is cloud.v1.WatchConversationWorkspaceRequest and the response type is cloud.v1.WatchConversationWorkspaceResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### MarkConversationRead
@@ -1314,7 +1314,7 @@ Authorization: Bearer {{token}}
 # id (string) — Target conversation ID.
 # throughMessageSequence (int64) — Inclusive sequence number of the assistant reply to mark as read in this conversation.
 # @name MarkConversationRead
-POST {{host}}/clara.v1.CloudService/MarkConversationRead
+POST {{host}}/cloud.v1.CloudService/MarkConversationRead
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1335,7 +1335,7 @@ Authorization: Bearer {{token}}
 # meta (google.protobuf.Struct) — Initial metadata, included in idempotency comparisons on creation.
 # fallbackTitle (string) — Display title until the automatic title is generated. Ignored when title is set.
 # @name CreateConversation
-POST {{host}}/clara.v1.CloudService/CreateConversation
+POST {{host}}/cloud.v1.CloudService/CreateConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1355,7 +1355,7 @@ Authorization: Bearer {{token}}
 # SaveTemporaryConversation saves a temporary ordinary conversation as a persistent conversation.
 # id (string) — ID of the temporary conversation to save.
 # @name SaveTemporaryConversation
-POST {{host}}/clara.v1.CloudService/SaveTemporaryConversation
+POST {{host}}/cloud.v1.CloudService/SaveTemporaryConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1369,7 +1369,7 @@ Authorization: Bearer {{token}}
 # DiscardTemporaryConversation discards a temporary ordinary conversation.
 # id (string) — ID of the temporary conversation to discard.
 # @name DiscardTemporaryConversation
-POST {{host}}/clara.v1.CloudService/DiscardTemporaryConversation
+POST {{host}}/cloud.v1.CloudService/DiscardTemporaryConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1387,7 +1387,7 @@ Authorization: Bearer {{token}}
 # hideDetails (optional bool) — Whether the personal Agent hides execution details. Omit to keep the existing value.
 # metaPatch (google.protobuf.Struct) — JSON Merge Patch. Objects merge recursively, null removes a field, and arrays are replaced in full.
 # @name UpdateConversation
-POST {{host}}/clara.v1.CloudService/UpdateConversation
+POST {{host}}/cloud.v1.CloudService/UpdateConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1403,7 +1403,7 @@ Authorization: Bearer {{token}}
 # id (string) — Ordinary conversation ID.
 # locked (bool) — True locks the conversation. False unlocks it.
 # @name SetConversationLocked
-POST {{host}}/clara.v1.CloudService/SetConversationLocked
+POST {{host}}/cloud.v1.CloudService/SetConversationLocked
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1421,7 +1421,7 @@ Authorization: Bearer {{token}}
 # messageId (string) — ID of the last message to include. Empty inherits the complete source conversation history.
 # titlePrefix (string) — Prefix for the generated title. Ignored when title is set.
 # @name BranchConversation
-POST {{host}}/clara.v1.CloudService/BranchConversation
+POST {{host}}/cloud.v1.CloudService/BranchConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1438,7 +1438,7 @@ Authorization: Bearer {{token}}
 # CompressConversation uses a model to compress a conversation's working context.
 # id (string) — Target conversation ID.
 # @name CompressConversation
-POST {{host}}/clara.v1.CloudService/CompressConversation
+POST {{host}}/cloud.v1.CloudService/CompressConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1453,7 +1453,7 @@ Authorization: Bearer {{token}}
 # id (string) — Ordinary conversation ID.
 # enabled (bool) — Whether to enable plan mode.
 # @name SetPlanMode
-POST {{host}}/clara.v1.CloudService/SetPlanMode
+POST {{host}}/cloud.v1.CloudService/SetPlanMode
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1468,10 +1468,10 @@ Authorization: Bearer {{token}}
 # ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 # id (string) — Ordinary conversation ID.
 # messageId (string) — ID of the message containing the plan proposal.
-# modelSelection (clara.v1.ModelSelection) — Model and reasoning settings for the approved plan execution. Omit to use the conversation settings.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for the approved plan execution. Omit to use the conversation settings.
 # displayText (string) — Text displayed for the approval message.
 # @name ApprovePlan
-POST {{host}}/clara.v1.CloudService/ApprovePlan
+POST {{host}}/cloud.v1.CloudService/ApprovePlan
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1492,9 +1492,9 @@ Authorization: Bearer {{token}}
 # id (string) — ID of the conversation that contains the message.
 # messageId (string) — ID of the message to rate.
 # disliked (bool) — Negative feedback flag for older clients. Used only when feedback is omitted.
-# feedback (optional clara.v1.MessageFeedback) — New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
+# feedback (optional cloud.v1.MessageFeedback) — New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
 # @name SetMessageFeedback
-POST {{host}}/clara.v1.CloudService/SetMessageFeedback
+POST {{host}}/cloud.v1.CloudService/SetMessageFeedback
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1510,12 +1510,12 @@ Authorization: Bearer {{token}}
 # ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
 # Requires administrator privileges.
 # accountId (string) — Only list feedback for this account. Empty lists feedback for all accounts.
-# status (optional clara.v1.MessageFeedback) — Only list feedback with this state. Omit to skip state filtering.
+# status (optional cloud.v1.MessageFeedback) — Only list feedback with this state. Omit to skip state filtering.
 # from (int64) — Inclusive lower bound for update time in Unix milliseconds.
 # until (int64) — Exclusive upper bound for update time in Unix milliseconds. Zero sets no upper bound.
 # cursor (string) — The nextCursor returned by the previous page. Empty reads the newest page.
 # @name ListAdminMessageFeedback
-POST {{host}}/clara.v1.CloudService/ListAdminMessageFeedback
+POST {{host}}/cloud.v1.CloudService/ListAdminMessageFeedback
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1534,7 +1534,7 @@ Authorization: Bearer {{token}}
 # id (int64) — Positive feedback record ID.
 # before (int64) — Only read snapshot items at positions strictly before this value. Zero reads the last page.
 # @name GetAdminMessageFeedback
-POST {{host}}/clara.v1.CloudService/GetAdminMessageFeedback
+POST {{host}}/cloud.v1.CloudService/GetAdminMessageFeedback
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1550,7 +1550,7 @@ Authorization: Bearer {{token}}
 # id (string) — Target conversation ID.
 # callSequence (int64) — Sequence number of the event that started the tool call.
 # @name GetToolCallDetails
-POST {{host}}/clara.v1.CloudService/GetToolCallDetails
+POST {{host}}/cloud.v1.CloudService/GetToolCallDetails
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1565,7 +1565,7 @@ Authorization: Bearer {{token}}
 # GetGoal reads an ordinary conversation's current goal and budget usage.
 # id (string) — Ordinary conversation ID.
 # @name GetGoal
-POST {{host}}/clara.v1.CloudService/GetGoal
+POST {{host}}/cloud.v1.CloudService/GetGoal
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1583,7 +1583,7 @@ Authorization: Bearer {{token}}
 # turnBudget (int64) — Turn budget for start. Zero is unlimited.
 # tokenBudget (int64) — Model token budget for start. Zero is unlimited.
 # @name SetGoal
-POST {{host}}/clara.v1.CloudService/SetGoal
+POST {{host}}/cloud.v1.CloudService/SetGoal
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1602,7 +1602,7 @@ Authorization: Bearer {{token}}
 # id (string) — ID of the ordinary conversation to delete.
 # deleteFiles (optional bool) — Whether to move this conversation's files to the trash as well. A supplied value is remembered.
 # @name DeleteConversation
-POST {{host}}/clara.v1.CloudService/DeleteConversation
+POST {{host}}/cloud.v1.CloudService/DeleteConversation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1618,7 +1618,7 @@ Authorization: Bearer {{token}}
 # after (int64) — Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
 # before (int64) — Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
 # @name GetTimeline
-POST {{host}}/clara.v1.CloudService/GetTimeline
+POST {{host}}/cloud.v1.CloudService/GetTimeline
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1637,18 +1637,18 @@ Authorization: Bearer {{token}}
 # replyTo (string) — ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
 # requestId (string) — Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
 # attachmentPaths (repeated string) — Up to ten file paths to send with the message.
-# modelSelection (clara.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
 # mode (string) — Submission mode, steer or queue. Empty uses steer.
 # queueAction (string) — Optional queue action when steering, keep or clear.
 # queueVersion (int64) — Current queue version required for the queue action.
 # draft (optional string) — Draft text restored when the message is withdrawn. Omit to use the message body.
-# skills (repeated clara.v1.ComposerSkill) — Up to 100 skills selected to load with this message.
+# skills (repeated cloud.v1.ComposerSkill) — Up to 100 skills selected to load with this message.
 # withdrawnMessageId (string) — Original queued message ID when resending a withdrawn draft. Mutually exclusive with reply_to.
-# knowledgeReferences (repeated clara.v1.KnowledgeReference) — Team knowledge sources explicitly selected for this turn.
+# knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Team knowledge sources explicitly selected for this turn.
 # knowledgeEdit (bool) — Compatibility field for older clients. Account roles and work mode now determine write access to materials.
-# knowledgeContext (clara.v1.KnowledgeReference) — Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
+# knowledgeContext (cloud.v1.KnowledgeReference) — Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
 # @name SendMessage
-POST {{host}}/clara.v1.CloudService/SendMessage
+POST {{host}}/cloud.v1.CloudService/SendMessage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1682,9 +1682,9 @@ Authorization: Bearer {{token}}
 # id (string) — Ordinary conversation ID.
 # turnId (string) [target] — ID of the turn that can currently be retried.
 # messageId (string) [target] — ID of the reply that can currently be retried, such as a reply inherited by a branch.
-# modelSelection (clara.v1.ModelSelection) — Model and reasoning settings for this retry. Omit to use the conversation settings.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this retry. Omit to use the conversation settings.
 # @name RegenerateReply
-POST {{host}}/clara.v1.CloudService/RegenerateReply
+POST {{host}}/cloud.v1.CloudService/RegenerateReply
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1704,11 +1704,11 @@ Authorization: Bearer {{token}}
 # id (string) — Target conversation ID.
 # turnId (string) — ID of the turn that asked the questions.
 # questionSequence (int64) — Timeline sequence number of the question event.
-# answers (repeated clara.v1.AnswerQuestionRequest.AnswersEntry) — Answers keyed by question ID.
+# answers (repeated cloud.v1.AnswerQuestionRequest.AnswersEntry) — Answers keyed by question ID.
 # skippedQuestionIds (repeated string) — IDs of the questions explicitly skipped by this submission.
 # dismiss (bool) — Whether to close the entire set of pending questions.
 # @name AnswerQuestion
-POST {{host}}/clara.v1.CloudService/AnswerQuestion
+POST {{host}}/cloud.v1.CloudService/AnswerQuestion
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1728,7 +1728,7 @@ Authorization: Bearer {{token}}
 # id (string) — Target conversation ID.
 # turnId (string) — ID of the interrupted turn to confirm.
 # @name ConfirmInterruptedTurn
-POST {{host}}/clara.v1.CloudService/ConfirmInterruptedTurn
+POST {{host}}/cloud.v1.CloudService/ConfirmInterruptedTurn
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1745,7 +1745,7 @@ Authorization: Bearer {{token}}
 # turnId (string) — Turn ID of the reply.
 # messageId (string) — ID of the reply to redeliver.
 # @name RetryChannelDelivery
-POST {{host}}/clara.v1.CloudService/RetryChannelDelivery
+POST {{host}}/cloud.v1.CloudService/RetryChannelDelivery
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1763,7 +1763,7 @@ Authorization: Bearer {{token}}
 # turnId (string) — ID of the turn to stop. Empty matches the active turn.
 # contextOperationId (string) — ID of the context operation to stop. When supplied, it takes precedence.
 # @name StopTurn
-POST {{host}}/clara.v1.CloudService/StopTurn
+POST {{host}}/cloud.v1.CloudService/StopTurn
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1779,15 +1779,15 @@ Authorization: Bearer {{token}}
 # WatchConversation resumes the conversation timeline event stream after the given event cursor.
 # Each data frame carries a WatchConversationResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
 # The subscription continues until the client cancels or the server ends it.
-# /api/rpc/clara.v1.CloudService/WatchConversation
-# The request type is clara.v1.WatchConversationRequest and the response type is clara.v1.WatchConversationResponse.
+# /api/rpc/cloud.v1.CloudService/WatchConversation
+# The request type is cloud.v1.WatchConversationRequest and the response type is cloud.v1.WatchConversationResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### SearchMessages
 # SearchMessages searches messages visible to the current account.
 # term (string) — Text to search for.
 # @name SearchMessages
-POST {{host}}/clara.v1.CloudService/SearchMessages
+POST {{host}}/cloud.v1.CloudService/SearchMessages
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1801,7 +1801,7 @@ Authorization: Bearer {{token}}
 # CreateDownload issues short-lived credentials for a workspace file download.
 # path (string) — Existing file path in the workspace.
 # @name CreateDownload
-POST {{host}}/clara.v1.CloudService/CreateDownload
+POST {{host}}/cloud.v1.CloudService/CreateDownload
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1815,7 +1815,7 @@ Authorization: Bearer {{token}}
 # MakeDirectory creates a directory in the workspace.
 # path (string) — New directory path. The parent directory must already exist.
 # @name MakeDirectory
-POST {{host}}/clara.v1.CloudService/MakeDirectory
+POST {{host}}/cloud.v1.CloudService/MakeDirectory
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1830,7 +1830,7 @@ Authorization: Bearer {{token}}
 # from (string) — Source file or directory path.
 # to (string) — New path. The parent directory must already exist.
 # @name MoveFile
-POST {{host}}/clara.v1.CloudService/MoveFile
+POST {{host}}/cloud.v1.CloudService/MoveFile
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1846,7 +1846,7 @@ Authorization: Bearer {{token}}
 # from (string) — Source file or directory path. Copying a directory includes its children.
 # to (string) — New path. The parent directory must already exist.
 # @name CopyFile
-POST {{host}}/clara.v1.CloudService/CopyFile
+POST {{host}}/cloud.v1.CloudService/CopyFile
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1862,7 +1862,7 @@ Authorization: Bearer {{token}}
 # path (string) — File or directory path.
 # recursive (bool) — True allows deleting all children of the directory with it.
 # @name DeleteFile
-POST {{host}}/clara.v1.CloudService/DeleteFile
+POST {{host}}/cloud.v1.CloudService/DeleteFile
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1875,9 +1875,9 @@ Authorization: Bearer {{token}}
 
 ### DeleteFiles
 # DeleteFiles moves selected workspace or conversation entries to the trash.
-# files (repeated clara.v1.DeleteFileTarget)
+# files (repeated cloud.v1.DeleteFileTarget)
 # @name DeleteFiles
-POST {{host}}/clara.v1.CloudService/DeleteFiles
+POST {{host}}/cloud.v1.CloudService/DeleteFiles
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1891,7 +1891,7 @@ Authorization: Bearer {{token}}
 # ListTrash lists restorable files and directories in the trash.
 # pageToken (string) — nextPageToken returned by the previous page. Empty reads the first page.
 # @name ListTrash
-POST {{host}}/clara.v1.CloudService/ListTrash
+POST {{host}}/cloud.v1.CloudService/ListTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1905,7 +1905,7 @@ Authorization: Bearer {{token}}
 # RestoreTrash restores the specified trash entries.
 # id (string) — ID of an unexpired trash entry.
 # @name RestoreTrash
-POST {{host}}/clara.v1.CloudService/RestoreTrash
+POST {{host}}/cloud.v1.CloudService/RestoreTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1919,7 +1919,7 @@ Authorization: Bearer {{token}}
 # PurgeTrash permanently deletes the specified trash entries.
 # id (string) — Trash entry ID.
 # @name PurgeTrash
-POST {{host}}/clara.v1.CloudService/PurgeTrash
+POST {{host}}/cloud.v1.CloudService/PurgeTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1932,7 +1932,7 @@ Authorization: Bearer {{token}}
 ### ClearTrash
 # ClearTrash permanently deletes every entry in the trash.
 # @name ClearTrash
-POST {{host}}/clara.v1.CloudService/ClearTrash
+POST {{host}}/cloud.v1.CloudService/ClearTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1944,7 +1944,7 @@ Authorization: Bearer {{token}}
 # ProbeDevice tests an SSH connection and its entire chain for the current account.
 # alias (string) — Device alias.
 # @name ProbeDevice
-POST {{host}}/clara.v1.CloudService/ProbeDevice
+POST {{host}}/cloud.v1.CloudService/ProbeDevice
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1959,7 +1959,7 @@ Authorization: Bearer {{token}}
 # path (string) — Directory path. Empty uses the root directory, /.
 # term (string) — Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries.
 # @name ListFiles
-POST {{host}}/clara.v1.CloudService/ListFiles
+POST {{host}}/cloud.v1.CloudService/ListFiles
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1975,7 +1975,7 @@ Authorization: Bearer {{token}}
 # term (string) — Search term matching the file name or source conversation title.
 # pageToken (string) — Leave empty to read the first page.
 # @name ListConversationFiles
-POST {{host}}/clara.v1.CloudService/ListConversationFiles
+POST {{host}}/cloud.v1.CloudService/ListConversationFiles
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1989,14 +1989,14 @@ Authorization: Bearer {{token}}
 ### ListSkills (streaming)
 # ListSkills streams the current account's available skills in batches.
 # Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
-# /api/rpc/clara.v1.CloudService/ListSkills
-# The request type is clara.v1.ListSkillsRequest and the response type is clara.v1.ListSkillsResponse.
+# /api/rpc/cloud.v1.CloudService/ListSkills
+# The request type is cloud.v1.ListSkillsRequest and the response type is cloud.v1.ListSkillsResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### ListDevices
 # ListDevices lists the current account's SSH connections and public keys.
 # @name ListDevices
-POST {{host}}/clara.v1.CloudService/ListDevices
+POST {{host}}/cloud.v1.CloudService/ListDevices
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2006,10 +2006,10 @@ Authorization: Bearer {{token}}
 
 ### PutDevice
 # PutDevice saves an SSH device configuration on the current account.
-# device (clara.v1.Device) — Configuration to save. The server maintains probe times and connection results.
+# device (cloud.v1.Device) — Configuration to save. The server maintains probe times and connection results.
 # createOnly (bool) — True creates a new connection only and returns AlreadyExists if the alias is in use.
 # @name PutDevice
-POST {{host}}/clara.v1.CloudService/PutDevice
+POST {{host}}/cloud.v1.CloudService/PutDevice
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2036,7 +2036,7 @@ Authorization: Bearer {{token}}
 # alias (string)
 # enabled (bool)
 # @name SetDeviceEnabled
-POST {{host}}/clara.v1.CloudService/SetDeviceEnabled
+POST {{host}}/cloud.v1.CloudService/SetDeviceEnabled
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2051,7 +2051,7 @@ Authorization: Bearer {{token}}
 # DeleteDevice deletes an unused SSH connection on the current account.
 # alias (string)
 # @name DeleteDevice
-POST {{host}}/clara.v1.CloudService/DeleteDevice
+POST {{host}}/cloud.v1.CloudService/DeleteDevice
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2065,7 +2065,7 @@ Authorization: Bearer {{token}}
 # CreateSSHKey generates an SSH key for the current account and returns the public key.
 # name (string)
 # @name CreateSSHKey
-POST {{host}}/clara.v1.CloudService/CreateSSHKey
+POST {{host}}/cloud.v1.CloudService/CreateSSHKey
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2079,7 +2079,7 @@ Authorization: Bearer {{token}}
 # DeleteSSHKey deletes a current-account SSH key that no SSH connection references.
 # id (string)
 # @name DeleteSSHKey
-POST {{host}}/clara.v1.CloudService/DeleteSSHKey
+POST {{host}}/cloud.v1.CloudService/DeleteSSHKey
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2092,7 +2092,7 @@ Authorization: Bearer {{token}}
 ### GetSpeech
 # GetSpeech reads speech synthesis availability, voices, and current-account preferences.
 # @name GetSpeech
-POST {{host}}/clara.v1.CloudService/GetSpeech
+POST {{host}}/cloud.v1.CloudService/GetSpeech
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2104,7 +2104,7 @@ Authorization: Bearer {{token}}
 # SetSpeech updates speech synthesis preferences for the current account.
 # voice (string) — Available voice alias. Empty clears the selection and uses the deployment's default voice.
 # @name SetSpeech
-POST {{host}}/clara.v1.CloudService/SetSpeech
+POST {{host}}/cloud.v1.CloudService/SetSpeech
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2118,8 +2118,8 @@ Authorization: Bearer {{token}}
 # StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
 # Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.
 # Clients should read to the end of the Connect stream to confirm completion or receive an error.
-# /api/rpc/clara.v1.CloudService/StreamMessageSpeech
-# The request type is clara.v1.StreamMessageSpeechRequest and the response type is clara.v1.StreamMessageSpeechResponse.
+# /api/rpc/cloud.v1.CloudService/StreamMessageSpeech
+# The request type is cloud.v1.StreamMessageSpeechRequest and the response type is cloud.v1.StreamMessageSpeechResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### SynthesizeSpeech
@@ -2127,7 +2127,7 @@ Authorization: Bearer {{token}}
 # text (string) — Text to read in the account's current voice.
 # conversationId (string) — ID of the conversation associated with the speech audio.
 # @name SynthesizeSpeech
-POST {{host}}/clara.v1.CloudService/SynthesizeSpeech
+POST {{host}}/cloud.v1.CloudService/SynthesizeSpeech
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2141,7 +2141,7 @@ Authorization: Bearer {{token}}
 ### ListAutomations
 # ListAutomations lists the current account's automation rules.
 # @name ListAutomations
-POST {{host}}/clara.v1.CloudService/ListAutomations
+POST {{host}}/cloud.v1.CloudService/ListAutomations
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2151,10 +2151,10 @@ Authorization: Bearer {{token}}
 
 ### PutAutomation
 # PutAutomation creates or updates an automation rule on the current account.
-# automation (clara.v1.Automation) — Rule to save. Supply its ID when updating an existing rule.
+# automation (cloud.v1.Automation) — Rule to save. Supply its ID when updating an existing rule.
 # imapPassword (string) — IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
 # @name PutAutomation
-POST {{host}}/clara.v1.CloudService/PutAutomation
+POST {{host}}/cloud.v1.CloudService/PutAutomation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2179,7 +2179,7 @@ Authorization: Bearer {{token}}
 # DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
 # id (string) — Automation rule ID on the current account.
 # @name DeleteAutomation
-POST {{host}}/clara.v1.CloudService/DeleteAutomation
+POST {{host}}/cloud.v1.CloudService/DeleteAutomation
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2194,7 +2194,7 @@ Authorization: Bearer {{token}}
 # automationId (string) — Automation rule ID.
 # before (int64) — nextBefore returned by the previous page. Zero reads the newest page.
 # @name ListAutomationMessages
-POST {{host}}/clara.v1.CloudService/ListAutomationMessages
+POST {{host}}/cloud.v1.CloudService/ListAutomationMessages
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2213,7 +2213,7 @@ Authorization: Bearer {{token}}
 # topic (string) — Optional subject tag.
 # body (string) — Message body. It must be nonempty after trimming whitespace.
 # @name AddAutomationMessage
-POST {{host}}/clara.v1.CloudService/AddAutomationMessage
+POST {{host}}/cloud.v1.CloudService/AddAutomationMessage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2233,7 +2233,7 @@ Authorization: Bearer {{token}}
 # automationId (string) — ID of the automation rule that owns the message.
 # messageId (string) — Message ID to check for access.
 # @name MarkAutomationMessageRead
-POST {{host}}/clara.v1.CloudService/MarkAutomationMessageRead
+POST {{host}}/cloud.v1.CloudService/MarkAutomationMessageRead
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2249,7 +2249,7 @@ Authorization: Bearer {{token}}
 # automationId (string) — ID of the automation rule that owns the message.
 # messageId (string) — ID of the message to delete.
 # @name DeleteAutomationMessage
-POST {{host}}/clara.v1.CloudService/DeleteAutomationMessage
+POST {{host}}/cloud.v1.CloudService/DeleteAutomationMessage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2265,7 +2265,7 @@ Authorization: Bearer {{token}}
 # automationId (string) — ID of the cron rule to run.
 # requestId (string) — Client idempotency key of 1 to 128 printable, non-space ASCII characters.
 # @name RunAutomationNow
-POST {{host}}/clara.v1.CloudService/RunAutomationNow
+POST {{host}}/cloud.v1.CloudService/RunAutomationNow
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2280,7 +2280,7 @@ Authorization: Bearer {{token}}
 # GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.
 # automationId (string) — HTTP inbox rule ID.
 # @name GetAutomationInboxToken
-POST {{host}}/clara.v1.CloudService/GetAutomationInboxToken
+POST {{host}}/cloud.v1.CloudService/GetAutomationInboxToken
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2294,7 +2294,7 @@ Authorization: Bearer {{token}}
 # RotateAutomationInboxToken rotates an HTTP automation inbox token.
 # automationId (string) — HTTP inbox rule ID.
 # @name RotateAutomationInboxToken
-POST {{host}}/clara.v1.CloudService/RotateAutomationInboxToken
+POST {{host}}/cloud.v1.CloudService/RotateAutomationInboxToken
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2308,7 +2308,7 @@ Authorization: Bearer {{token}}
 # ListAgentTicks reads the personal Agent's schedule and a page of background runs.
 # before (int64) — Cursor returned by the previous page. Zero reads the newest page.
 # @name ListAgentTicks
-POST {{host}}/clara.v1.CloudService/ListAgentTicks
+POST {{host}}/cloud.v1.CloudService/ListAgentTicks
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2321,7 +2321,7 @@ Authorization: Bearer {{token}}
 ### ListTickSubscriptions
 # ListTickSubscriptions lists the current account's topics and links to monitor.
 # @name ListTickSubscriptions
-POST {{host}}/clara.v1.CloudService/ListTickSubscriptions
+POST {{host}}/cloud.v1.CloudService/ListTickSubscriptions
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2334,7 +2334,7 @@ Authorization: Bearer {{token}}
 # id (string) — Existing ID to update, or empty to create a subscription.
 # target (string)
 # @name PutTickSubscription
-POST {{host}}/clara.v1.CloudService/PutTickSubscription
+POST {{host}}/cloud.v1.CloudService/PutTickSubscription
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2349,7 +2349,7 @@ Authorization: Bearer {{token}}
 # DeleteTickSubscription removes the specified subscription from future checks.
 # id (string)
 # @name DeleteTickSubscription
-POST {{host}}/clara.v1.CloudService/DeleteTickSubscription
+POST {{host}}/cloud.v1.CloudService/DeleteTickSubscription
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2362,7 +2362,7 @@ Authorization: Bearer {{token}}
 ### ListChannels
 # ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
 # @name ListChannels
-POST {{host}}/clara.v1.CloudService/ListChannels
+POST {{host}}/cloud.v1.CloudService/ListChannels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2372,10 +2372,10 @@ Authorization: Bearer {{token}}
 
 ### PutChannel
 # PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
-# channel (clara.v1.Channel) — WeChat channel configuration to save, or the binding ID and enabled state to update.
+# channel (cloud.v1.Channel) — WeChat channel configuration to save, or the binding ID and enabled state to update.
 # credential (string) — WeChat channel credentials. Leave empty when changing only the enabled state.
 # @name PutChannel
-POST {{host}}/clara.v1.CloudService/PutChannel
+POST {{host}}/cloud.v1.CloudService/PutChannel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2395,7 +2395,7 @@ Authorization: Bearer {{token}}
 # DeleteChannel deletes the specified external messaging channel.
 # id (string) — Channel binding ID on the current account.
 # @name DeleteChannel
-POST {{host}}/clara.v1.CloudService/DeleteChannel
+POST {{host}}/cloud.v1.CloudService/DeleteChannel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2409,7 +2409,7 @@ Authorization: Bearer {{token}}
 # CreateChannelPairing issues a Telegram pairing code for the current account.
 # platform (string) — Pairing destination platform. Currently telegram.
 # @name CreateChannelPairing
-POST {{host}}/clara.v1.CloudService/CreateChannelPairing
+POST {{host}}/cloud.v1.CloudService/CreateChannelPairing
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2423,7 +2423,7 @@ Authorization: Bearer {{token}}
 # CheckChannelPairing gets the status of a pairing code issued for the current account.
 # id (string) — Pairing attempt ID returned by CreateChannelPairing.
 # @name CheckChannelPairing
-POST {{host}}/clara.v1.CloudService/CheckChannelPairing
+POST {{host}}/cloud.v1.CloudService/CheckChannelPairing
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2436,7 +2436,7 @@ Authorization: Bearer {{token}}
 ### StartWeChat
 # StartWeChat starts QR sign-in for a WeChat channel.
 # @name StartWeChat
-POST {{host}}/clara.v1.CloudService/StartWeChat
+POST {{host}}/cloud.v1.CloudService/StartWeChat
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2449,7 +2449,7 @@ Authorization: Bearer {{token}}
 # id (string) — Pairing session ID returned by StartWeChat.
 # verification (string) — Additional verification code requested by WeChat. Leave empty when only polling.
 # @name CheckWeChat
-POST {{host}}/clara.v1.CloudService/CheckWeChat
+POST {{host}}/cloud.v1.CloudService/CheckWeChat
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2464,7 +2464,7 @@ Authorization: Bearer {{token}}
 # GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.
 # Requires administrator privileges.
 # @name GetDiagnostics
-POST {{host}}/clara.v1.CloudService/GetDiagnostics
+POST {{host}}/cloud.v1.CloudService/GetDiagnostics
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2476,7 +2476,7 @@ Authorization: Bearer {{token}}
 # GetRuntimeSettings reads current runtime settings and their revision.
 # Requires administrator privileges.
 # @name GetRuntimeSettings
-POST {{host}}/clara.v1.CloudService/GetRuntimeSettings
+POST {{host}}/cloud.v1.CloudService/GetRuntimeSettings
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2488,13 +2488,13 @@ Authorization: Bearer {{token}}
 # UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.
 # Requires administrator privileges.
 # revision (int64)
-# account (clara.v1.RuntimeAccountSettings) [group]
-# agent (clara.v1.RuntimeAgentSettings) [group]
-# storage (clara.v1.RuntimeStorageSettings) [group]
-# speech (clara.v1.RuntimeSpeechSettings) [group]
-# patch (clara.v1.RuntimeSettingsPatch) [group]
+# account (cloud.v1.RuntimeAccountSettings) [group]
+# agent (cloud.v1.RuntimeAgentSettings) [group]
+# storage (cloud.v1.RuntimeStorageSettings) [group]
+# speech (cloud.v1.RuntimeSpeechSettings) [group]
+# patch (cloud.v1.RuntimeSettingsPatch) [group]
 # @name UpdateRuntimeSettings
-POST {{host}}/clara.v1.CloudService/UpdateRuntimeSettings
+POST {{host}}/cloud.v1.CloudService/UpdateRuntimeSettings
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2513,7 +2513,7 @@ Authorization: Bearer {{token}}
 # Requires administrator privileges.
 # id (string) — ID of the account to look up.
 # @name GetAdminAccount
-POST {{host}}/clara.v1.CloudService/GetAdminAccount
+POST {{host}}/cloud.v1.CloudService/GetAdminAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2533,7 +2533,7 @@ Authorization: Bearer {{token}}
 # password (string) — New password. Empty preserves the existing password.
 # displayName (optional string) — New display name. Omit to keep the current name, or use an empty string to clear it.
 # @name EditAccount
-POST {{host}}/clara.v1.CloudService/EditAccount
+POST {{host}}/cloud.v1.CloudService/EditAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2552,7 +2552,7 @@ Authorization: Bearer {{token}}
 # Requires administrator privileges.
 # id (string) — Target account ID.
 # @name IssueLoginLink
-POST {{host}}/clara.v1.CloudService/IssueLoginLink
+POST {{host}}/cloud.v1.CloudService/IssueLoginLink
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2567,7 +2567,7 @@ Authorization: Bearer {{token}}
 # This method requires no session token.
 # grant (string) — Authorization value returned by IssueLoginLink.
 # @name RedeemLoginLink
-POST {{host}}/clara.v1.CloudService/RedeemLoginLink
+POST {{host}}/cloud.v1.CloudService/RedeemLoginLink
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2583,7 +2583,7 @@ Connect-Protocol-Version: 1
 # keyId (string) [field] — ID of the key entry to disclose.
 # headerName (string) [field] — Name of the custom request header to disclose.
 # @name RevealModelChannelValue
-POST {{host}}/clara.v1.CloudService/RevealModelChannelValue
+POST {{host}}/cloud.v1.CloudService/RevealModelChannelValue
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2602,7 +2602,7 @@ Authorization: Bearer {{token}}
 # keyId (string) — Target key ID. Empty selects the first available key, or no key for a target that does not need one.
 # revision (int64) — Current model configuration version for detecting concurrent updates.
 # @name SwitchManagedModelUpstream
-POST {{host}}/clara.v1.CloudService/SwitchManagedModelUpstream
+POST {{host}}/cloud.v1.CloudService/SwitchManagedModelUpstream
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2625,7 +2625,7 @@ Authorization: Bearer {{token}}
 # offset (int32) — Number of matching results to skip. Pass nextOffset for subsequent pages.
 # excluded (repeated string) — Upstream model names to exclude from a discovery query.
 # @name ListRoutingOptions
-POST {{host}}/clara.v1.CloudService/ListRoutingOptions
+POST {{host}}/cloud.v1.CloudService/ListRoutingOptions
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2643,10 +2643,10 @@ Authorization: Bearer {{token}}
 ### DiscoverChannelModels
 # DiscoverChannelModels discovers upstream models and returns them in pages for the specified channel.
 # Requires administrator privileges.
-# channel (clara.v1.ModelChannel) — Channel configuration for discovery. Already selected models are excluded from the first batch.
+# channel (cloud.v1.ModelChannel) — Channel configuration for discovery. Already selected models are excluded from the first batch.
 # limit (int32) — Initial batch size. Nonpositive values use 30, and the maximum is 100.
 # @name DiscoverChannelModels
-POST {{host}}/clara.v1.CloudService/DiscoverChannelModels
+POST {{host}}/cloud.v1.CloudService/DiscoverChannelModels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2671,7 +2671,7 @@ Authorization: Bearer {{token}}
 # ListModelChannels lists model channels and their configuration summaries.
 # Requires administrator privileges.
 # @name ListModelChannels
-POST {{host}}/clara.v1.CloudService/ListModelChannels
+POST {{host}}/cloud.v1.CloudService/ListModelChannels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2682,9 +2682,9 @@ Authorization: Bearer {{token}}
 ### PutModelChannel
 # PutModelChannel creates or updates a model channel and its model configuration.
 # Requires administrator privileges.
-# channel (clara.v1.ModelChannel) — Channel to create or update.
+# channel (cloud.v1.ModelChannel) — Channel to create or update.
 # @name PutModelChannel
-POST {{host}}/clara.v1.CloudService/PutModelChannel
+POST {{host}}/cloud.v1.CloudService/PutModelChannel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2709,7 +2709,7 @@ Authorization: Bearer {{token}}
 # Requires administrator privileges.
 # id (string) — Channel ID. Remove references from managed models before deletion.
 # @name DeleteModelChannel
-POST {{host}}/clara.v1.CloudService/DeleteModelChannel
+POST {{host}}/cloud.v1.CloudService/DeleteModelChannel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2723,7 +2723,7 @@ Authorization: Bearer {{token}}
 # ListManagedModels lists managed models and their current routing configurations.
 # Requires administrator privileges.
 # @name ListManagedModels
-POST {{host}}/clara.v1.CloudService/ListManagedModels
+POST {{host}}/cloud.v1.CloudService/ListManagedModels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2734,9 +2734,9 @@ Authorization: Bearer {{token}}
 ### PutManagedModel
 # PutManagedModel creates or updates a managed model.
 # Requires administrator privileges.
-# model (clara.v1.ManagedModel) — Model configuration to create or update, with its current version.
+# model (cloud.v1.ManagedModel) — Model configuration to create or update, with its current version.
 # @name PutManagedModel
-POST {{host}}/clara.v1.CloudService/PutManagedModel
+POST {{host}}/cloud.v1.CloudService/PutManagedModel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2786,7 +2786,7 @@ Authorization: Bearer {{token}}
 # Requires administrator privileges.
 # id (string) — Model ID.
 # @name DeleteManagedModel
-POST {{host}}/clara.v1.CloudService/DeleteManagedModel
+POST {{host}}/cloud.v1.CloudService/DeleteManagedModel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2802,7 +2802,7 @@ Authorization: Bearer {{token}}
 # sequence (int64) — Request log sequence number, greater than zero.
 # direction (string) — Body direction, either input or output.
 # @name GetRequestLogBody
-POST {{host}}/clara.v1.CloudService/GetRequestLogBody
+POST {{host}}/cloud.v1.CloudService/GetRequestLogBody
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2816,10 +2816,10 @@ Authorization: Bearer {{token}}
 ### CreateRequestLogExport
 # CreateRequestLogExport issues a short-lived download credential for matching request logs.
 # Requires administrator privileges.
-# filter (clara.v1.LogFilter) — Filters for completed requests. Supply a valid end time in until.
+# filter (cloud.v1.LogFilter) — Filters for completed requests. Supply a valid end time in until.
 # includeBodies (bool) — True includes saved input and output bodies in the export.
 # @name CreateRequestLogExport
-POST {{host}}/clara.v1.CloudService/CreateRequestLogExport
+POST {{host}}/cloud.v1.CloudService/CreateRequestLogExport
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2841,12 +2841,12 @@ Authorization: Bearer {{token}}
 ### ListRequestLogs
 # ListRequestLogs paginates model request logs.
 # Requires administrator privileges.
-# filter (clara.v1.LogFilter) — Filters for completed requests.
+# filter (cloud.v1.LogFilter) — Filters for completed requests.
 # before (int64) — Returns completed records with sequence numbers strictly below this value. Zero reads the newest page.
 # timezone (string) — IANA time zone for calendar aggregation. Supplying only calendarEnd defaults to UTC.
 # calendarEnd (string) — Calendar aggregation end date in YYYY-MM-DD format. Aggregation covers at most 365 days.
 # @name ListRequestLogs
-POST {{host}}/clara.v1.CloudService/ListRequestLogs
+POST {{host}}/cloud.v1.CloudService/ListRequestLogs
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2871,8 +2871,8 @@ Authorization: Bearer {{token}}
 # WatchRequestLogs subscribes to live model request log updates.
 # Requires administrator privileges. Each WatchRequestLogsResponse data frame carries a log change, rate sample, or heartbeat.
 # The stream ends after a reset marker. Reload the paginated data.
-# /api/rpc/clara.v1.CloudService/WatchRequestLogs
-# The request type is clara.v1.WatchRequestLogsRequest and the response type is clara.v1.WatchRequestLogsResponse.
+# /api/rpc/cloud.v1.CloudService/WatchRequestLogs
+# The request type is cloud.v1.WatchRequestLogsRequest and the response type is cloud.v1.WatchRequestLogsResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### ClearRequestLogs
@@ -2881,7 +2881,7 @@ Authorization: Bearer {{token}}
 # from (int64) — Inclusive earliest request start time in Unix milliseconds.
 # until (int64) — Exclusive latest request start time in Unix milliseconds. Must be later than from.
 # @name ClearRequestLogs
-POST {{host}}/clara.v1.CloudService/ClearRequestLogs
+POST {{host}}/cloud.v1.CloudService/ClearRequestLogs
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2896,7 +2896,7 @@ Authorization: Bearer {{token}}
 # GetLogRetention reads retention policies for request and audit logs.
 # Requires administrator privileges.
 # @name GetLogRetention
-POST {{host}}/clara.v1.CloudService/GetLogRetention
+POST {{host}}/cloud.v1.CloudService/GetLogRetention
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2913,7 +2913,7 @@ Authorization: Bearer {{token}}
 # recordBodies (optional bool) — Whether to record bodies for new requests. Omit to keep the current value.
 # bodyLimitBytes (optional int64) — Maximum stored body size per direction in bytes. Omit to keep the current value.
 # @name SetLogRetention
-POST {{host}}/clara.v1.CloudService/SetLogRetention
+POST {{host}}/cloud.v1.CloudService/SetLogRetention
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2925,27 +2925,27 @@ Authorization: Bearer {{token}}
 # ExportRequestLogs streams matching request logs as JSONL.
 # Requires administrator privileges. Each frame carries an ExportRequestLogsResponse. Concatenate the JSONL chunks in order.
 # The stream ends after all records are sent.
-# /api/rpc/clara.v1.CloudService/ExportRequestLogs
-# The request type is clara.v1.ExportRequestLogsRequest and the response type is clara.v1.ExportRequestLogsResponse.
+# /api/rpc/cloud.v1.CloudService/ExportRequestLogs
+# The request type is cloud.v1.ExportRequestLogsRequest and the response type is cloud.v1.ExportRequestLogsResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### ExportAudit (streaming)
 # ExportAudit streams matching audit logs as JSONL.
 # Requires administrator privileges. Each frame carries an ExportAuditResponse. Concatenate the JSONL chunks in order.
 # The stream ends after all records are sent.
-# /api/rpc/clara.v1.CloudService/ExportAudit
-# The request type is clara.v1.ExportAuditRequest and the response type is clara.v1.ExportAuditResponse.
+# /api/rpc/cloud.v1.CloudService/ExportAudit
+# The request type is cloud.v1.ExportAuditRequest and the response type is cloud.v1.ExportAuditResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### GetConversationContext
 # GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.
 # id (string) — Target conversation ID.
-# modelSelection (clara.v1.ModelSelection) — Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
 # before (optional int64) — Exclusive upper bound on message indexes. For older pages, use next_before together with version.
 # version (optional int64) — Context version returned by the first read. Supply with before when reading older pages.
 # summaryOnly (bool) — Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
 # @name GetConversationContext
-POST {{host}}/clara.v1.CloudService/GetConversationContext
+POST {{host}}/cloud.v1.CloudService/GetConversationContext
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2967,7 +2967,7 @@ Authorization: Bearer {{token}}
 # cursor (string)
 # trash (bool)
 # @name ListSpaces
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListSpaces
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ListSpaces
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2983,7 +2983,7 @@ Authorization: Bearer {{token}}
 # name (string)
 # description (string)
 # @name CreateSpace
-POST {{host}}/clara.v1.KnowledgeSpacesService/CreateSpace
+POST {{host}}/cloud.v1.KnowledgeSpacesService/CreateSpace
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2998,7 +2998,7 @@ Authorization: Bearer {{token}}
 # GetSpace reads an accessible knowledge space, its content, and the current member role.
 # spaceId (string)
 # @name GetSpace
-POST {{host}}/clara.v1.KnowledgeSpacesService/GetSpace
+POST {{host}}/cloud.v1.KnowledgeSpacesService/GetSpace
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3016,7 +3016,7 @@ Authorization: Bearer {{token}}
 # baseMetadataRevision (optional int64)
 # markdown (optional string) — Supply the base version when updating the body. Omit the body to keep the existing content or provide an empty string to clear it.
 # @name UpdateSpace
-POST {{host}}/clara.v1.KnowledgeSpacesService/UpdateSpace
+POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdateSpace
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3032,7 +3032,7 @@ Authorization: Bearer {{token}}
 # DeleteSpace moves an owned space to the trash.
 # spaceId (string)
 # @name DeleteSpace
-POST {{host}}/clara.v1.KnowledgeSpacesService/DeleteSpace
+POST {{host}}/cloud.v1.KnowledgeSpacesService/DeleteSpace
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3046,7 +3046,7 @@ Authorization: Bearer {{token}}
 # RestoreSpace restores an owned space from the trash.
 # spaceId (string)
 # @name RestoreSpace
-POST {{host}}/clara.v1.KnowledgeSpacesService/RestoreSpace
+POST {{host}}/cloud.v1.KnowledgeSpacesService/RestoreSpace
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3060,7 +3060,7 @@ Authorization: Bearer {{token}}
 # ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
 # cursor (string)
 # @name ListKnowledgeTrash
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListKnowledgeTrash
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ListKnowledgeTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3075,7 +3075,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # pageId (string)
 # @name PurgeKnowledgeTrash
-POST {{host}}/clara.v1.KnowledgeSpacesService/PurgeKnowledgeTrash
+POST {{host}}/cloud.v1.KnowledgeSpacesService/PurgeKnowledgeTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3089,7 +3089,7 @@ Authorization: Bearer {{token}}
 ### ClearKnowledgeTrash
 # ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
 # @name ClearKnowledgeTrash
-POST {{host}}/clara.v1.KnowledgeSpacesService/ClearKnowledgeTrash
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ClearKnowledgeTrash
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3101,7 +3101,7 @@ Authorization: Bearer {{token}}
 # ListMembers lists space members and pending invitations.
 # spaceId (string)
 # @name ListMembers
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListMembers
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ListMembers
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3116,7 +3116,7 @@ Authorization: Bearer {{token}}
 # cursor (string)
 # trash (bool)
 # @name ListInvitations
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListInvitations
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ListInvitations
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3133,7 +3133,7 @@ Authorization: Bearer {{token}}
 # email (string)
 # role (string)
 # @name InviteMember
-POST {{host}}/clara.v1.KnowledgeSpacesService/InviteMember
+POST {{host}}/cloud.v1.KnowledgeSpacesService/InviteMember
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3150,7 +3150,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # accept (bool)
 # @name RespondToInvite
-POST {{host}}/clara.v1.KnowledgeSpacesService/RespondToInvite
+POST {{host}}/cloud.v1.KnowledgeSpacesService/RespondToInvite
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3166,7 +3166,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # accountId (string)
 # @name RemoveMember
-POST {{host}}/clara.v1.KnowledgeSpacesService/RemoveMember
+POST {{host}}/cloud.v1.KnowledgeSpacesService/RemoveMember
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3183,7 +3183,7 @@ Authorization: Bearer {{token}}
 # accountId (string)
 # role (string)
 # @name UpdateMember
-POST {{host}}/clara.v1.KnowledgeSpacesService/UpdateMember
+POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdateMember
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3202,7 +3202,7 @@ Authorization: Bearer {{token}}
 # cursor (string)
 # trash (bool)
 # @name ListPages
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListPages
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ListPages
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3222,7 +3222,7 @@ Authorization: Bearer {{token}}
 # limit (int32)
 # cursor (string)
 # @name SearchPages
-POST {{host}}/clara.v1.KnowledgeSpacesService/SearchPages
+POST {{host}}/cloud.v1.KnowledgeSpacesService/SearchPages
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3244,7 +3244,7 @@ Authorization: Bearer {{token}}
 # tags (repeated string)
 # markdown (string)
 # @name CreatePage
-POST {{host}}/clara.v1.KnowledgeSpacesService/CreatePage
+POST {{host}}/cloud.v1.KnowledgeSpacesService/CreatePage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3264,7 +3264,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # pageId (string)
 # @name GetPage
-POST {{host}}/clara.v1.KnowledgeSpacesService/GetPage
+POST {{host}}/cloud.v1.KnowledgeSpacesService/GetPage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3286,7 +3286,7 @@ Authorization: Bearer {{token}}
 # baseRevision (int64)
 # baseMetadataRevision (optional int64)
 # @name UpdatePage
-POST {{host}}/clara.v1.KnowledgeSpacesService/UpdatePage
+POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdatePage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3307,7 +3307,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # pageId (string)
 # @name DeletePage
-POST {{host}}/clara.v1.KnowledgeSpacesService/DeletePage
+POST {{host}}/cloud.v1.KnowledgeSpacesService/DeletePage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3323,7 +3323,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # pageId (string)
 # @name RestorePage
-POST {{host}}/clara.v1.KnowledgeSpacesService/RestorePage
+POST {{host}}/cloud.v1.KnowledgeSpacesService/RestorePage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3339,7 +3339,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # pageId (string)
 # @name ListAttachments
-POST {{host}}/clara.v1.KnowledgeSpacesService/ListAttachments
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ListAttachments
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3356,7 +3356,7 @@ Authorization: Bearer {{token}}
 # pageId (string)
 # sourcePath (string)
 # @name CopyAttachment
-POST {{host}}/clara.v1.KnowledgeSpacesService/CopyAttachment
+POST {{host}}/cloud.v1.KnowledgeSpacesService/CopyAttachment
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3378,7 +3378,7 @@ Authorization: Bearer {{token}}
 # stepsJson (repeated string)
 # markdown (optional string) — Raw Markdown, mutually exclusive with steps_json. Provide an empty string to clear the body.
 # @name ApplyPageSteps
-POST {{host}}/clara.v1.KnowledgeSpacesService/ApplyPageSteps
+POST {{host}}/cloud.v1.KnowledgeSpacesService/ApplyPageSteps
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3396,8 +3396,8 @@ Authorization: Bearer {{token}}
 ### WatchPage (streaming)
 # WatchPage subscribes to page collaboration state.
 # Each WatchKnowledgePageResponse frame carries editing steps, a reset snapshot, or online cursor positions.
-# /api/rpc/clara.v1.KnowledgeSpacesService/WatchPage
-# The request type is clara.v1.WatchKnowledgePageRequest and the response type is clara.v1.WatchKnowledgePageResponse.
+# /api/rpc/cloud.v1.KnowledgeSpacesService/WatchPage
+# The request type is cloud.v1.WatchKnowledgePageRequest and the response type is cloud.v1.WatchKnowledgePageResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### UpdatePagePresence
@@ -3409,7 +3409,7 @@ Authorization: Bearer {{token}}
 # anchor (uint32)
 # head (uint32)
 # @name UpdatePagePresence
-POST {{host}}/clara.v1.KnowledgeSpacesService/UpdatePagePresence
+POST {{host}}/cloud.v1.KnowledgeSpacesService/UpdatePagePresence
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3429,7 +3429,7 @@ Authorization: Bearer {{token}}
 # spaceId (string)
 # pageId (string)
 # @name OpenPageChat
-POST {{host}}/clara.v1.KnowledgeSpacesService/OpenPageChat
+POST {{host}}/cloud.v1.KnowledgeSpacesService/OpenPageChat
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1

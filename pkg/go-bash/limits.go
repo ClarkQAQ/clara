@@ -3,7 +3,7 @@ package gobash
 import (
 	"time"
 
-	"clara-cloud/pkg/go-bash/command"
+	"clara/pkg/go-bash/command"
 )
 
 // ExecutionLimits caps script behavior. A nil field falls through to the

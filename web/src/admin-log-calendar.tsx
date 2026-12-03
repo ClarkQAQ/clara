@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { UsageDay } from './rpc/clara/v1/observability_pb'
+import type { UsageDay } from './rpc/cloud/v1/observability_pb'
 
 function localDate(value:Date) {
   const y=value.getFullYear()

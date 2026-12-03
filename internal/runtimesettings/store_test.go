@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/audit"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
 )
 
 func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {

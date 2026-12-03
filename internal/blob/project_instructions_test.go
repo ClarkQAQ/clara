@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
 )
 
 func TestProjectInstructionsDeletionSharesTheOuterTransaction(t *testing.T) {

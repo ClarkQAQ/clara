@@ -5,7 +5,7 @@ import { DurationInput } from './admin-settings-inputs'
 import { billingAmountPattern, billingDurationSetting } from './admin-settings-values'
 import { billingAmountLabel, billingBalanceLabel } from './billing-display'
 import { DataTable, dateLabel, EditDialog, field, PanelStatus, usePanel } from './panels'
-import type { AdminBillingOverview, SubscriptionTier } from './rpc/clara/v1/billing_pb'
+import type { AdminBillingOverview, SubscriptionTier } from './rpc/cloud/v1/billing_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog } from './workspace'
 

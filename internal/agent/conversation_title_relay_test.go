@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	logrow "clara-cloud/ent/requestlog"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/relay"
-	"clara-cloud/internal/requestlog"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/relay"
+	"clara/internal/requestlog"
 )
 
 func useTestModelRelay(t *testing.T, s *Service, endpoint, protocol string, efforts ...string) {

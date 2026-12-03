@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/relay"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/relay"
 )
 
 func TestReasoningPersistsWithTurn(t *testing.T) {

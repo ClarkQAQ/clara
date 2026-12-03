@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/agent"
+	"clara/internal/channel/wire"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func pairingService(t *testing.T, dsn string, inbound InboundAgent) (*Service, config.Env) {

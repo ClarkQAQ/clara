@@ -4,10 +4,10 @@ import (
 	"context"
 	"strings"
 
-	"clara-cloud/ent"
-	accountentity "clara-cloud/ent/account"
-	"clara-cloud/ent/calendarentry"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	accountentity "clara/internal/db/ent/account"
+	"clara/internal/db/ent/calendarentry"
+	"clara/internal/db/entstore"
 )
 
 func (s *Service) Get(ctx context.Context, account, id string) (Entry, error) {

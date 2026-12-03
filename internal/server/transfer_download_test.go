@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/file"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/ent/file"
+	"clara/internal/testutil"
 )
 
 func prepareTestDownload(t *testing.T, fixture libraryFixture, account string, request string) transferDownloadResponse {

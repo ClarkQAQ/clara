@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/testutil"
 )
 
 func catalogCacheFixture(t *testing.T) (*Service, Channel) {

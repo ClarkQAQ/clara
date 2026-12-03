@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/relay"
+	"clara/internal/apperror"
+	"clara/internal/relay"
 )
 
 var errAgentContextLimit = errors.New("agent context limit exceeded")

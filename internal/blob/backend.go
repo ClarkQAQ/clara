@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 )
 
 type backend interface {

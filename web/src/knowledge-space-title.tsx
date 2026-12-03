@@ -3,7 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
 import { refreshKnowledgeDirectory } from './knowledge-data'
-import type { KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import './knowledge-page-metadata.css'
 
 export type KnowledgeSpaceTitleStatus = {dirty: boolean; busy: boolean}

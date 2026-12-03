@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/questionwait"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/questionwait"
+	"clara/pkg/model"
 )
 
 func TestSynchronousQuestionSuspendsAndRestoresToolResult(t *testing.T) {

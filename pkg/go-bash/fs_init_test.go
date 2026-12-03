@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	gbfs "clara-cloud/pkg/go-bash/fs"
+	gobash "clara/pkg/go-bash"
+	gbfs "clara/pkg/go-bash/fs"
 )
 
 // defaultLayoutPaths mirrors the spec directory list. Kept as a

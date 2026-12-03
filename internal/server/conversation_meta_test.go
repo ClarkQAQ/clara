@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )

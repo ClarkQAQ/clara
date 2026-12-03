@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
 import { findClaraReply } from './src/clara-receipts'
-import { ChatMessageSchema } from './src/rpc/clara/v1/conversations_pb'
+import { ChatMessageSchema } from './src/rpc/cloud/v1/conversations_pb'
 
 test('reply receipts match a send batch and can quote an independent attachment', () => {
   const message = create(ChatMessageSchema, {id: 'input', sendKey: 'input', role: 'user', channelId: 'web', turnId: 'turn', sequence: 1n})

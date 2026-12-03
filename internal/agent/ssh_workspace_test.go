@@ -18,11 +18,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/device"
-	"clara-cloud/internal/secret"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/db/ent"
+	"clara/internal/device"
+	"clara/internal/secret"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -155,6 +155,20 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 					t.Fatalf("active workspace: %q, want %q", cwd(), location)
 				}
 				check("read", map[string]any{"path": "workspace.txt"}, "remote agent fixture")
+				if test.name == "ordinary" {
+					file := filepath.Join(remoteRoot, "anchor-fixture.txt")
+					if err := os.WriteFile(file, []byte("first\n"), 0600); err != nil {
+						t.Fatal(err)
+					}
+					initial := check("read", map[string]any{"path": "anchor-fixture.txt", "anchored": true}, "\n1:first")
+					header, _, _ := strings.Cut(initial, "\n")
+					added := check("edit", map[string]any{"input": header + "\nPUT >1:\n+added"}, "\n2:added")
+					header, _, _ = strings.Cut(added, "\n")
+					check("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+updated"}, "\n1:updated")
+					if body, err := os.ReadFile(file); err != nil || string(body) != "updated\nadded\n" {
+						t.Fatalf("unexpected remote file body: %q, %v", body, err)
+					}
+				}
 				check("exec_command", map[string]any{"cmd": "echo fixture"}, "fixture SSH exec")
 				check("exec_command", map[string]any{"workdir": "local:///mnt/space", "cmd": "cat workspace.txt"}, test.localText)
 				if !test.resident {

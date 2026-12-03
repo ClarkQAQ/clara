@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"strconv"
 
-	"clara-cloud/ent/oidcidentity"
-	"clara-cloud/ent/passkey"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/auth"
+	"clara/internal/db/ent/oidcidentity"
+	"clara/internal/db/ent/passkey"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 

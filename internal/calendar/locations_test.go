@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/calendarentry"
-	"clara-cloud/ent/calendaroperation"
+	"clara/internal/db/ent/calendarentry"
+	"clara/internal/db/ent/calendaroperation"
 )
 
 func exerciseLegacyLocationReceipts(t *testing.T, svc *Service) {

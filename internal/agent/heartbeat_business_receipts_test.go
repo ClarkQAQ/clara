@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"clara-cloud/internal/db/entstore"
-	"clara-code/pkg/model"
+	"clara/internal/db/entstore"
+	"clara/pkg/model"
 )
 
 func TestHeartbeatFollowReceipts(t *testing.T) {

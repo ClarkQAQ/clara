@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/message"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/testutil"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/agent"
+	"clara/internal/blob"
+	"clara/internal/channel/wire"
+	"clara/internal/config"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
 )
 
 type telegramDelivery struct {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara-cloud/internal/blob"
+	"clara/internal/blob"
 )
 
 const (

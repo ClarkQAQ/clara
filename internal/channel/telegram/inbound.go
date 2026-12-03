@@ -10,7 +10,7 @@ import (
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func (c *connection) inbound(ctx context.Context, entities tg.Entities, msg *tg.Message) (wire.Inbound, error) {

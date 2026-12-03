@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/run"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 func TestContextUsageLatestFinishedRun(t *testing.T) {

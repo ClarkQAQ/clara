@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 func TestSQLiteWriteWaitsBeyondBusyTimeout(t *testing.T) {

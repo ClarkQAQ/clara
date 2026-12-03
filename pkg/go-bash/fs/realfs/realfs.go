@@ -20,7 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	gobashfs "clara-cloud/pkg/go-bash/fs"
+	gobashfs "clara/pkg/go-bash/fs"
 )
 
 // ErrEscape is returned when a resolved path lies outside the sandbox

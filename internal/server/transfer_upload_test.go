@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/apperror"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/testutil"
+	"clara/internal/apperror"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/testutil"
 )
 
 func TestTransferUploadRelayPlan(t *testing.T) {

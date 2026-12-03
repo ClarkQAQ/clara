@@ -6,7 +6,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
-	"clara-cloud/pkg/go-bash/ast"
+	"clara/pkg/go-bash/ast"
 )
 
 // translator owns per-Parse state: depth counter for MaxParserDepth,

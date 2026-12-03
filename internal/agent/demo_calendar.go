@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"clara-code/pkg/model"
+	"clara/pkg/model"
 )
 
 func demoCalendar(tools []model.Tool, body, channel, output string, results map[string]bool) *model.Response {

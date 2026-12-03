@@ -7,12 +7,12 @@ import (
 	"math"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/requestbody"
-	"clara-cloud/ent/requestchange"
-	"clara-cloud/ent/requestlog"
-	"clara-cloud/internal/billing"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/billing"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/requestbody"
+	"clara/internal/db/ent/requestchange"
+	"clara/internal/db/ent/requestlog"
+	"clara/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

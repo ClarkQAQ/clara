@@ -1,7 +1,7 @@
 import { createClient } from '@connectrpc/connect'
 import { createConnectTransport, type ConnectTransportOptions } from '@connectrpc/connect-web'
 import { DisplayError, checkHttpResponse } from './errors'
-import { CloudService } from './rpc/clara/v1/cloud_pb'
+import { CloudService } from './rpc/cloud/v1/cloud_pb'
 
 export const tokenKey = 'clara-session'
 const sessionToken = () => sessionStorage.getItem(tokenKey) ?? localStorage.getItem(tokenKey)

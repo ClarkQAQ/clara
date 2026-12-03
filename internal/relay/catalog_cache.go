@@ -5,7 +5,7 @@ import (
 	"slices"
 	"sync"
 
-	"clara-cloud/internal/cache"
+	"clara/internal/cache"
 )
 
 type catalogAudience uint8

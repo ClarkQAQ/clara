@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/internal/agent"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/testutil"
+	"clara/internal/agent"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/ent/contextoperation"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil"
 )
 
 func TestContextOperationsFollowTimelinePages(t *testing.T) {

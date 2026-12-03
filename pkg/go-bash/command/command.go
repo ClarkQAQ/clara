@@ -27,8 +27,8 @@ import (
 	"context"
 	"io"
 
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/network"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/network"
 )
 
 // SubExecFunc is the signature of the sub-shell invocation hook

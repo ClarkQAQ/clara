@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"clara-cloud/internal/requestlog"
+	"clara/internal/requestlog"
 )
 
 type omitRequestBodies struct{}

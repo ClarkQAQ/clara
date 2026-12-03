@@ -1,6 +1,6 @@
 package transform
 
-import "clara-cloud/pkg/go-bash/ast"
+import "clara/pkg/go-bash/ast"
 
 // Plugin is the closed interface implemented by every transform-pipeline
 // plugin. Plugins observe (and optionally rewrite) the AST of a script

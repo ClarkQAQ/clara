@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync/atomic"
 
-	"clara-cloud/ent"
+	"clara/internal/db/ent"
 )
 
 type committedChangesKey struct{}

@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { dateLabel, PanelStatus, usePanel } from './panels'
-import type { AccountReference } from './rpc/clara/v1/observability_pb'
+import type { AccountReference } from './rpc/cloud/v1/observability_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog } from './workspace'
 

@@ -5,14 +5,14 @@ import (
 	"context"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/channelinput"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/turninput"
-	"clara-cloud/internal/channel/wire"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/channel/wire"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/channelinput"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/turninput"
+	"clara/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

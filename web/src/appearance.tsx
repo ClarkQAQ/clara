@@ -11,7 +11,7 @@ import {
   AppearanceSettingsSchema,
   type AppearanceProfile,
   type AppearanceSettings,
-} from './rpc/clara/v1/preferences_pb'
+} from './rpc/cloud/v1/preferences_pb'
 import {
   accents,
   activeProfile,

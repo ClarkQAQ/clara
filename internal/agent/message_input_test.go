@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/channeldelivery"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/residentevent"
-	"clara-cloud/ent/submission"
-	"clara-cloud/internal/id"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/submission"
+	"clara/internal/id"
+	"clara/pkg/model"
 )
 
 type expectedModelInput struct {

@@ -1,0 +1,168 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// CalendarService manages the signed-in account's personal calendar.
+service CalendarService {
+  // ListCalendarEntries queries calendar entries by date range, task state, or search terms.
+  rpc ListCalendarEntries(ListCalendarEntriesRequest) returns (ListCalendarEntriesResponse);
+  // GetCalendarEntry reads a single event or task.
+  rpc GetCalendarEntry(GetCalendarEntryRequest) returns (CalendarEntry);
+  // CreateCalendarEntry creates an event or task idempotently using an operation ID.
+  rpc CreateCalendarEntry(CreateCalendarEntryRequest) returns (CalendarMutation);
+  // UpdateCalendarEntry updates an event or task using its current version.
+  rpc UpdateCalendarEntry(UpdateCalendarEntryRequest) returns (CalendarMutation);
+  // DeleteCalendarEntry deletes an event or task using its current version.
+  rpc DeleteCalendarEntry(DeleteCalendarEntryRequest) returns (CalendarMutation);
+  // SetCalendarTaskCompleted completes or reopens a task using its current version.
+  rpc SetCalendarTaskCompleted(SetCalendarTaskCompletedRequest) returns (CalendarMutation);
+  // GetCalendarSettings reads account calendar settings and the current date.
+  rpc GetCalendarSettings(GetCalendarSettingsRequest) returns (CalendarSettings);
+  // UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.
+  rpc UpdateCalendarSettings(UpdateCalendarSettingsRequest) returns (CalendarSettings);
+}
+
+enum CalendarEntryKind {
+  CALENDAR_ENTRY_KIND_UNSPECIFIED = 0;
+  CALENDAR_ENTRY_KIND_EVENT = 1;
+  CALENDAR_ENTRY_KIND_TASK = 2;
+}
+
+enum CalendarListScope {
+  CALENDAR_LIST_SCOPE_UNSPECIFIED = 0;
+  CALENDAR_LIST_SCOPE_RANGE = 1;
+  CALENDAR_LIST_SCOPE_UNSCHEDULED = 2;
+  CALENDAR_LIST_SCOPE_COMPLETED = 3;
+  CALENDAR_LIST_SCOPE_SEARCH = 4;
+  // Lists reminders, optionally restricted by date range, status, or search terms.
+  CALENDAR_LIST_SCOPE_TASKS = 5;
+}
+
+enum CalendarTaskState {
+  CALENDAR_TASK_STATE_UNSPECIFIED = 0;
+  CALENDAR_TASK_STATE_OPEN = 1;
+  CALENDAR_TASK_STATE_COMPLETED = 2;
+  // Matches only incomplete reminders whose deadline has passed.
+  CALENDAR_TASK_STATE_OVERDUE = 3;
+}
+
+// Time interval for a timed event, in Unix milliseconds, with an exclusive end time.
+message CalendarTimedEvent {
+  optional int64 start_at = 1;
+  optional int64 end_at = 2;
+}
+
+// Date interval for an all-day event in YYYY-MM-DD format, with an exclusive end date.
+message CalendarAllDayEvent {
+  string start_date = 1;
+  string end_date = 2;
+}
+
+message CalendarTiming {
+  oneof value {
+    CalendarTimedEvent timed_event = 1;
+    CalendarAllDayEvent all_day_event = 2;
+    // Timed deadline in Unix milliseconds.
+    int64 due_at = 3;
+    // Date-only deadline in YYYY-MM-DD format.
+    string due_date = 4;
+  }
+}
+
+message CalendarEntryData {
+  CalendarEntryKind kind = 1;
+  string title = 2;
+  string notes = 3;
+  // Legacy event location. Accepted in write requests for compatibility and omitted from responses.
+  string location = 4 [deprecated = true];
+  // Event interval or task deadline. Omitted for unscheduled tasks.
+  CalendarTiming timing = 5;
+}
+
+message CalendarEntry {
+  string id = 1;
+  int64 version = 2;
+  CalendarEntryData data = 3;
+  int64 created_at = 4;
+  int64 updated_at = 5;
+  // Completion time of a completed task, in Unix milliseconds.
+  optional int64 completed_at = 6;
+}
+
+message CalendarSettings {
+  // IANA time zone for the account calendar.
+  string timezone = 1;
+  // Current date in this time zone in YYYY-MM-DD format.
+  string today = 2;
+  bool show_lunar = 3;
+  int64 version = 4;
+}
+
+message ListCalendarEntriesRequest {
+  // Defaults to filtering by date range.
+  CalendarListScope scope = 1;
+  // Inclusive range start date in YYYY-MM-DD format.
+  string from_date = 2;
+  // Exclusive range end date in YYYY-MM-DD format.
+  string until_date = 3;
+  // Includes all entry types when unspecified.
+  CalendarEntryKind kind = 4;
+  // OPEN and COMPLETED filter tasks by completion status and leave events unaffected.
+  // OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
+  CalendarTaskState task_state = 5;
+  string query = 6;
+  string cursor = 7;
+  int32 limit = 8;
+}
+
+message ListCalendarEntriesResponse {
+  repeated CalendarEntry entries = 1;
+  string next_cursor = 2;
+  CalendarSettings settings = 3;
+}
+
+message GetCalendarEntryRequest {
+  string id = 1;
+}
+
+message CalendarMutation {
+  string id = 1;
+  int64 version = 2;
+}
+
+message CreateCalendarEntryRequest {
+  // Operation ID unique within the account. Reuse the same ID and parameters when retrying.
+  string operation_id = 1;
+  CalendarEntryData data = 2;
+}
+
+message UpdateCalendarEntryRequest {
+  string operation_id = 1;
+  string id = 2;
+  // Version read by the client. A mismatch returns ABORTED.
+  int64 version = 3;
+  CalendarEntryData data = 4;
+}
+
+message DeleteCalendarEntryRequest {
+  string operation_id = 1;
+  string id = 2;
+  int64 version = 3;
+}
+
+message SetCalendarTaskCompletedRequest {
+  string operation_id = 1;
+  string id = 2;
+  int64 version = 3;
+  bool completed = 4;
+}
+
+message GetCalendarSettingsRequest {}
+
+message UpdateCalendarSettingsRequest {
+  int64 version = 1;
+  string timezone = 2;
+  bool show_lunar = 3;
+}

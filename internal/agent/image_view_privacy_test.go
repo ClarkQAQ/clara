@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent/event"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/knowledge"
-	"clara-code/pkg/model"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent/event"
+	"clara/internal/knowledge"
+	"clara/pkg/model"
 )
 
 func imageViewWikiFixture(t *testing.T) (*Service, string, func() error) {

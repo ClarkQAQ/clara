@@ -1,0 +1,1132 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+import "cloud/v1/preferences.proto";
+import "cloud/v1/knowledge_spaces.proto";
+import "google/protobuf/struct.proto";
+import "cloud/v1/errors.proto";
+
+// A conversation on the current account, with its display and execution settings.
+message Conversation {
+  // Conversation ID.
+  string id = 1;
+  // Current display title.
+  string title = 2;
+  // Whether this is the account's personal Agent conversation.
+  bool clara = 3;
+  // Whether the ordinary conversation is archived.
+  bool archived = 4;
+  // Whether the personal Agent hides execution details.
+  bool hide_details = 5;
+  // Last update time in Unix milliseconds.
+  int64 updated_at = 6;
+  // Whether plan mode is enabled for the ordinary conversation.
+  bool plan_mode = 7;
+  // Whether the ordinary conversation is pinned in the sidebar.
+  bool pinned = 8;
+  // Accent color name.
+  string color = 9;
+  // Whether the conversation is paused.
+  bool paused = 10;
+  // Default model alias. Empty uses the service default.
+  string model_alias = 11;
+  // Default reasoning effort. Empty uses the model default.
+  string reasoning_effort = 12;
+  // Project group ID. Empty when ungrouped.
+  string group_id = 13;
+  // Manual ordering position in the sidebar.
+  int64 manual_order = 14;
+  // Conversation avatar file path or preset ID.
+  string avatar_path = 15;
+  // Whether the ordinary conversation is locked.
+  bool locked = 17;
+  // Whether this is an unsaved temporary conversation.
+  bool temporary = 18;
+  // Source conversation ID at the time the branch was created.
+  string branch_source_id = 19;
+  // Source conversation title at the time the branch was created.
+  string branch_source_title = 20;
+  // Sequence number of the last inherited message in the branch.
+  int64 branch_after_message_sequence = 21;
+  // Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space.
+  google.protobuf.Struct meta = 22;
+}
+
+// A workspace file associated with a message.
+message FileAttachment {
+  // Workspace path of the file.
+  string path = 1;
+  // File name shown to the user.
+  string name = 2;
+}
+
+// The recorded identity of the Agent that sent a message on behalf of another party.
+message MessageSource {
+  // ID of the Agent that sent the message.
+  string agent_id = 1;
+  // Display name of the Agent that sent the message.
+  string name = 2;
+}
+
+// A delegation status or result snapshot received by the personal Agent.
+message DelegationCallback {
+  // Delegation ID.
+  string dispatch_id = 1;
+  // Destination conversation ID.
+  string conversation_id = 2;
+  // Snapshot of the destination conversation title.
+  string title = 3;
+  // ID of the turn that handled the delegation in the destination conversation.
+  string turn_id = 4;
+  // Message ID associated with the delegation.
+  string message_id = 5;
+  // Processing status reported by the delegation callback.
+  string status = 6;
+  // Whether the personal Agent has read this callback.
+  bool read = 7;
+  // Delegation result text.
+  string answer = 8;
+  // Error details from a failed or ended execution.
+  string error = 9;
+  // Files associated with the delegation result.
+  repeated FileAttachment attachments = 10;
+  // Sequence number of the delegation question in the destination timeline.
+  int64 question_sequence = 11;
+  // Pending questions encoded as a JSON string.
+  string questions_json = 12;
+  // Whether the destination conversation has been deleted.
+  bool target_deleted = 13;
+  ErrorDetail error_detail = 14;
+}
+
+// Feedback on an assistant message or execution turn.
+enum MessageFeedback {
+  // No feedback. Use this value to clear feedback when updating.
+  MESSAGE_FEEDBACK_UNSPECIFIED = 0;
+  // Positive feedback.
+  MESSAGE_FEEDBACK_POSITIVE = 1;
+  // Negative feedback.
+  MESSAGE_FEEDBACK_NEGATIVE = 2;
+  // Execution error recorded by the service.
+  MESSAGE_FEEDBACK_EXECUTION_ERROR = 3;
+}
+
+// A visible message in the conversation timeline with its associated metadata.
+message ChatMessage {
+  reserved 8;
+  reserved "attachments";
+
+  // Message ID for quoting or submitting feedback.
+  string id = 1;
+  // ID of the turn that generated or processed this message.
+  string turn_id = 2;
+  // Message role, such as user, assistant, or callback.
+  string role = 3;
+  // Message body.
+  string text = 4;
+  // Quoted message ID. Empty when there is no quote.
+  string reply_to = 5;
+  // Message creation time in Unix milliseconds.
+  int64 created_at = 6;
+  // Sequence number for ordering and paginating messages.
+  int64 sequence = 7;
+  // Negative feedback flag for compatibility with older clients.
+  bool disliked = 9;
+  // Plan proposal included in this message. Omitted for ordinary messages.
+  ProposedPlan proposal = 10;
+  // ID of the associated external channel or web UI.
+  string channel_id = 11;
+  // Channel display name.
+  string channel_label = 12;
+  // Delivery status on the external channel.
+  string delivery_state = 13;
+  // Identity of the Agent that sent the message on another party's behalf.
+  MessageSource source = 14;
+  // Status or result snapshot received from a delegation destination.
+  DelegationCallback callback = 15;
+  // Text of the question quoted when answering a pending question.
+  string question_quote = 16;
+  // Current message feedback.
+  MessageFeedback feedback = 17;
+  // Feedback version for identifying newer updates.
+  int64 feedback_revision = 18;
+  repeated KnowledgeReference knowledge_references = 19;
+  // Knowledge space and page context captured at submission.
+  KnowledgeReference knowledge_context = 20;
+  // Contents of a standalone file message. Omitted for text messages.
+  FileAttachment attachment = 21;
+  // ID of the first message in this submission. Each file message still has its own referenceable ID.
+  string send_key = 22;
+  // Whether speech playback can be requested for this saved assistant message.
+  bool speech_eligible = 23;
+}
+
+// A plan extracted from a model reply, with its surrounding text.
+message ProposedPlan {
+  // Plan body in Markdown.
+  string markdown = 1;
+  // Message text before the plan.
+  string before = 2;
+  // Message text after the plan.
+  string after = 3;
+}
+
+// Work mode used when the turn was created.
+enum TurnMode {
+  // No recorded work mode.
+  TURN_MODE_UNSPECIFIED = 0;
+  // Execution mode.
+  TURN_MODE_EXECUTION = 1;
+  // Plan mode.
+  TURN_MODE_PLAN = 2;
+}
+
+// Status and timing of a conversation turn.
+message Turn {
+  // Turn ID.
+  string id = 1;
+  // Turn status, such as queued, running, stopping, completed, failed, stopped, or interrupted.
+  string state = 2;
+  // Details of a failed or interrupted turn.
+  string error = 3;
+  // Whether the user must review and confirm an interrupted external operation.
+  bool requires_confirmation = 4;
+  // Work mode used for this turn.
+  TurnMode mode = 5;
+  // Time the turn was created and queued, in Unix milliseconds.
+  int64 started_at = 6;
+  // End time in Unix milliseconds. Zero until the turn ends.
+  int64 finished_at = 7;
+  ErrorDetail error_detail = 8;
+}
+
+// Summary of a tool call in the timeline.
+message ToolActivity {
+  // Sequence number of the event that started the tool call, for looking up details.
+  int64 call_sequence = 1;
+  // Tool name.
+  string name = 2;
+  // Tool activity category.
+  string category = 3;
+  // Tool call summary for display.
+  string label = 4;
+  // Tool call status.
+  string status = 5;
+}
+
+// A conversation timeline event. Event sequence numbers are independent of message sequence numbers.
+message Event {
+  // Sequence number for event ordering and resuming a stream.
+  int64 sequence = 1;
+  // Associated turn ID. May be empty for conversation-level events.
+  string turn_id = 2;
+  // Event type, such as state, tool.call, or tool.result.
+  string kind = 3;
+  // Event text or string-encoded event data, as defined by the event type.
+  string text = 4;
+  // Structured summary of a tool call or result.
+  ToolActivity tool = 5;
+}
+
+// A message search result.
+message SearchHit {
+  // Conversation ID of the matching message.
+  string conversation_id = 1;
+  // Current title of the matching conversation.
+  string title = 2;
+  // Matching message.
+  ChatMessage message = 3;
+}
+
+// Lists the current account's persistent conversations.
+message ListConversationsRequest {}
+
+// Persistent conversations on the current account.
+message ListConversationsResponse {
+  // Includes ordinary conversations and any initialized personal Agent conversation. Sorted by pin status and most recent update.
+  repeated Conversation conversations = 1;
+}
+
+// Conversation activity, unread progress, and title summary for the sidebar.
+message ConversationActivity {
+  // Conversation ID.
+  string id = 1;
+  // Current execution status. May be empty when no turn is active.
+  string state = 2;
+  // Sequence number of the most recent reply eligible for an unread indicator.
+  int64 latest_reply_sequence = 3;
+  // Saved read-through reply sequence number.
+  int64 read_sequence = 4;
+  // Text preview of the most recent reply.
+  string preview = 5;
+  // Whether the conversation is currently locked.
+  bool locked = 6;
+  // Current conversation display title.
+  string title = 7;
+  // Whether automatic title generation is pending.
+  bool title_pending = 8;
+  bool preview_is_attachment = 9;
+}
+
+// Gets activity for the current account's persistent conversations.
+message ListConversationActivityRequest {}
+
+// Execution status, unread progress, and preview summaries.
+message ListConversationActivityResponse {
+  // Activity summaries for the current account's persistent conversations.
+  repeated ConversationActivity activities = 1;
+}
+
+// Subscribes to conversation workspace updates, with the option to resume one conversation timeline.
+message WatchConversationWorkspaceRequest {
+  // ID of the conversation whose timeline to subscribe to. Empty subscribes to the workspace only.
+  string conversation_id = 1;
+  // Exclusive timeline event cursor. Use the cursor from the latest timeline read.
+  int64 timeline_after = 2;
+}
+
+// A conversation in the workspace and its activity summary.
+message ConversationWorkspaceEntry {
+  // Conversation details.
+  Conversation conversation = 1;
+  // Execution and unread status summary.
+  ConversationActivity activity = 2;
+}
+
+// Sidebar display settings sent with a workspace snapshot or update.
+message ConversationWorkspaceSidebarSettings {
+  // Saved sidebar display preferences. Omitted if never saved.
+  SidebarSettings settings = 1;
+  // Sidebar display preferences version.
+  int64 version = 2;
+}
+
+// Full initial state for a workspace subscription.
+message ConversationWorkspaceSnapshot {
+  // Conversations and their activity on the current account.
+  repeated ConversationWorkspaceEntry entries = 1;
+  // Current sidebar groups and their version.
+  SidebarState sidebar = 2;
+  // Currently saved sidebar display settings and their version.
+  ConversationWorkspaceSidebarSettings sidebar_settings = 3;
+}
+
+// Incremental update to the previous workspace state.
+message ConversationWorkspaceChanges {
+  // Complete entries for new or updated conversations.
+  repeated ConversationWorkspaceEntry upserts = 1;
+  // IDs of conversations removed from the list.
+  repeated string removed_ids = 2;
+  // Updated group state. Omitted when groups are unchanged.
+  SidebarState sidebar = 3;
+  // Updated sidebar display preferences. Omitted when preferences are unchanged.
+  ConversationWorkspaceSidebarSettings sidebar_settings = 4;
+}
+
+// Timeline subscription error type within the workspace stream.
+enum TimelineSubscriptionCode {
+  // No error type specified.
+  TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED = 0;
+  // The event cursor has expired. Reload the timeline.
+  TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED = 1;
+  // The conversation is missing or the current account cannot access it.
+  TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND = 2;
+}
+
+// A timeline error reported within the workspace stream. The workspace subscription continues.
+message TimelineSubscriptionError {
+  // Reason the timeline subscription ended.
+  TimelineSubscriptionCode code = 1;
+}
+
+// A snapshot, incremental update, timeline event, or heartbeat in a workspace subscription.
+message WatchConversationWorkspaceResponse {
+  // The kind of update carried by the frame. Omitted in heartbeat frames.
+  oneof update {
+    // Full workspace state sent when the subscription starts.
+    ConversationWorkspaceSnapshot snapshot = 1;
+    // Incremental update to the previous workspace state.
+    ConversationWorkspaceChanges changes = 2;
+    // A timeline event from the subscribed conversation.
+    Event timeline_event = 3;
+    // Timeline subscription error. Subsequent workspace updates can still arrive.
+    TimelineSubscriptionError timeline_error = 4;
+  }
+}
+
+// Advances a conversation's read-through reply cursor.
+message MarkConversationReadRequest {
+  // Target conversation ID.
+  string id = 1;
+  // Inclusive sequence number of the assistant reply to mark as read in this conversation.
+  int64 through_message_sequence = 2;
+}
+
+// Updated read progress.
+message MarkConversationReadResponse {
+  // Current read-through sequence number. Reporting an older message again leaves it unchanged.
+  int64 read_sequence = 1;
+}
+
+// Sets the lock state of an ordinary conversation.
+message SetConversationLockedRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+  // True locks the conversation. False unlocks it.
+  bool locked = 2;
+}
+
+// Conversation after saving its lock state.
+message SetConversationLockedResponse {
+  // Updated conversation details.
+  Conversation conversation = 1;
+}
+
+// Creates an ordinary conversation or gets the current account's sole personal Agent conversation.
+message CreateConversationRequest {
+  // Initial title. An ordinary conversation with no title starts with the default, then gets a title generated from its content.
+  string title = 1;
+  // True gets or creates the personal Agent conversation. Omit the project, idempotency key, and temporary state.
+  bool clara = 2;
+  // Project group ID for an ordinary conversation. Empty leaves it ungrouped.
+  string project_id = 3;
+  // Idempotency key for creating an ordinary conversation. Reuse it when retrying the same creation.
+  string request_id = 4;
+  // Whether to create a temporary ordinary conversation. Temporary conversations cannot belong to projects.
+  bool temporary = 5;
+  // Initial metadata, included in idempotency comparisons on creation.
+  google.protobuf.Struct meta = 6;
+  // Display title until the automatic title is generated. Ignored when title is set.
+  string fallback_title = 7;
+}
+
+// Result of creating a conversation or getting the existing personal Agent conversation.
+message CreateConversationResponse {
+  // Newly created or existing conversation.
+  Conversation conversation = 1;
+}
+
+// Saves a temporary ordinary conversation as a persistent conversation.
+message SaveTemporaryConversationRequest {
+  // ID of the temporary conversation to save.
+  string id = 1;
+}
+
+// Result of saving a temporary conversation.
+message SaveTemporaryConversationResponse {
+  // Saved conversation details.
+  Conversation conversation = 1;
+}
+
+// Discards a temporary ordinary conversation.
+message DiscardTemporaryConversationRequest {
+  // ID of the temporary conversation to discard.
+  string id = 1;
+}
+
+// Confirms that the temporary conversation was discarded.
+message DiscardTemporaryConversationResponse {}
+
+// Updates the title, an ordinary conversation's archive status, or the personal Agent's execution detail setting.
+message UpdateConversationRequest {
+  // ID of the conversation to update.
+  string id = 1;
+  // New title. Omit to keep the existing title. A supplied title must be nonempty.
+  optional string title = 2;
+  // Whether the ordinary conversation is archived. Omit to keep the existing value.
+  optional bool archived = 3;
+  // Whether the personal Agent hides execution details. Omit to keep the existing value.
+  optional bool hide_details = 4;
+  // JSON Merge Patch. Objects merge recursively, null removes a field, and arrays are replaced in full.
+  google.protobuf.Struct meta_patch = 5;
+}
+
+// Conversation after updating the specified fields.
+message UpdateConversationResponse {
+  // Updated conversation details.
+  Conversation conversation = 1;
+}
+
+// Deletes an ordinary conversation.
+message DeleteConversationRequest {
+  // ID of the ordinary conversation to delete.
+  string id = 1;
+  // Whether to move this conversation's files to the trash as well. A supplied value is remembered.
+  optional bool delete_files = 2;
+}
+
+// Confirms that the conversation was deleted.
+message DeleteConversationResponse {}
+
+// Selects a conversation message page using sequence numbers. Use the returned event cursor to subscribe separately.
+message GetTimelineRequest {
+  // Target conversation ID.
+  string id = 1;
+  // Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
+  int64 after = 2;
+  // Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
+  int64 before = 3;
+}
+
+// A conversation message page with associated turn data and current state.
+message GetTimelineResponse {
+  // Up to the 50 newest messages in the requested range, in ascending sequence order.
+  repeated ChatMessage messages = 1;
+  // Turns associated with this page. The newest page also includes active turns.
+  repeated Turn turns = 2;
+  // Current timeline event cursor for resuming the event stream.
+  int64 cursor = 3;
+  // Execution events from the returned turns.
+  repeated Event process = 4;
+  // Whether older messages precede the earliest message in this page.
+  bool has_older = 5;
+  // Whether plan mode is currently enabled for the ordinary conversation.
+  bool plan_mode = 6;
+  // Current queue and its version.
+  MessageQueue queue = 7;
+  // Context folding or compression operations associated with this range.
+  repeated ContextOperation context_operations = 8;
+  // Current conversation title.
+  string title = 9;
+  // Whether automatic title generation is pending.
+  bool title_pending = 10;
+  // Pending question events in the newest page of an ordinary conversation.
+  repeated Event pending_questions = 11;
+  // ID of the turn that can currently be retried. Omit retry_message_id when using this value.
+  string retry_turn_id = 12;
+  // ID of the reply that can currently be retried. Omit retry_turn_id when using this value.
+  string retry_message_id = 13;
+  // Sequence number of the most recent reply regeneration event in the timeline.
+  int64 timeline_revision = 14;
+  // Turn file index used to resolve attachment: links in message text.
+  repeated TurnFiles turn_files = 15;
+  // Sequence number of the last inherited message in the branch. Zero for non-branches or branches without inherited messages.
+  int64 branch_after_message_sequence = 16;
+}
+
+// Turn file messages used to resolve links in message text. Each file message is displayed separately.
+message TurnFiles {
+  // Stable ID of the file message group.
+  string group_id = 1;
+  // Messages in the file group.
+  repeated ChatMessage messages = 2;
+  // Message IDs in the file group.
+  repeated string message_ids = 3;
+}
+
+// A folding or compression operation on a conversation's working context.
+message ContextOperation {
+  // Operation ID for requesting a stop.
+  string id = 1;
+  // Sequence number of the corresponding timeline event.
+  int64 sequence = 2;
+  // Operation type, such as fold or compress.
+  string action = 3;
+  // Operation status, such as running, stopping, completed, failed, stopped, or interrupted.
+  string state = 4;
+  // ID of the turn that triggered the operation. May be empty for manual operations.
+  string turn_id = 5;
+  // Sequence number of the previous message at the operation's position in the timeline.
+  int64 after_message_sequence = 6;
+  // Operation start time in Unix milliseconds.
+  int64 started_at = 7;
+  // Operation end time in Unix milliseconds. Zero until the operation ends.
+  int64 finished_at = 8;
+}
+
+// Model and reasoning settings for one request.
+message ModelSelection {
+  // Alias of an available model.
+  string alias = 1;
+  // Reasoning effort for the selected model.
+  string effort = 2;
+}
+
+// A skill the user selected to load when sending a message.
+message ComposerSkill {
+  // Skill name.
+  string name = 1;
+  // Path to the skill manifest.
+  string path = 2;
+}
+
+// Submits a message to steer the current turn or join the queue.
+message SendMessageRequest {
+  // Target conversation ID.
+  string id = 1;
+  // Message body, up to 65536 bytes. An empty body requires at least one attachment.
+  string text = 2;
+  // ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
+  string reply_to = 3;
+  // Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
+  string request_id = 4;
+  // Up to ten file paths to send with the message.
+  repeated string attachment_paths = 5;
+  // Model and reasoning settings for this submission. Omit to use the conversation settings.
+  ModelSelection model_selection = 6;
+  // Submission mode, steer or queue. Empty uses steer.
+  string mode = 7;
+  // Optional queue action when steering, keep or clear.
+  string queue_action = 8;
+  // Current queue version required for the queue action.
+  int64 queue_version = 9;
+  // Draft text restored when the message is withdrawn. Omit to use the message body.
+  optional string draft = 10;
+  // Up to 100 skills selected to load with this message.
+  repeated ComposerSkill skills = 11;
+  // Original queued message ID when resending a withdrawn draft. Mutually exclusive with reply_to.
+  string withdrawn_message_id = 12;
+  // Team knowledge sources explicitly selected for this turn.
+  repeated KnowledgeReference knowledge_references = 13;
+  // Compatibility field for older clients. Account roles and work mode now determine write access to materials.
+  bool knowledge_edit = 14 [deprecated = true];
+  // Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
+  KnowledgeReference knowledge_context = 15;
+}
+
+// Submitted message, assigned turn, and submission status.
+message SendMessageResponse {
+  // Assigned turn ID. May be empty while the message is queued.
+  string turn_id = 1;
+  // ID of the submitted message.
+  string message_id = 2;
+  // Submission status, such as queued, steering, or delivered.
+  string status = 3;
+}
+
+// Regenerates a reply from a turn or reply message that is still eligible for retry.
+message RegenerateReplyRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+  // Supply one retry target from the latest GetTimeline response.
+  oneof target {
+    // ID of the turn that can currently be retried.
+    string turn_id = 2;
+    // ID of the reply that can currently be retried, such as a reply inherited by a branch.
+    string message_id = 3;
+  }
+  // Model and reasoning settings for this retry. Omit to use the conversation settings.
+  ModelSelection model_selection = 4;
+}
+
+// The new turn created by regenerating a reply.
+message RegenerateReplyResponse {
+  // New turn ID.
+  string turn_id = 1;
+}
+
+// A queued message with its editing data.
+message QueuedMessage {
+  // Queued message ID.
+  string id = 1;
+  // Message body to submit to the model.
+  string text = 2;
+  // Quoted message ID.
+  string reply_to = 3;
+  // Queued attachments.
+  repeated FileAttachment attachments = 4;
+  // Draft text that can be restored by withdrawing the message.
+  string draft = 5;
+  // Skills selected for this message.
+  repeated ComposerSkill skills = 6;
+  // Queue entry time in Unix milliseconds.
+  int64 created_at = 7;
+  // Message role, such as user or clara.
+  string role = 8;
+  // Identity of the personal Agent when it sends a message on another party's behalf.
+  MessageSource source = 9;
+  // Original text of the associated question.
+  string question_quote = 10;
+  repeated KnowledgeReference knowledge_references = 11;
+  // Compatibility field for older clients. Account roles and work mode now determine write access to materials.
+  bool knowledge_edit = 12 [deprecated = true];
+  // Knowledge space and page context captured at submission.
+  KnowledgeReference knowledge_context = 13;
+}
+
+// Current queue for a conversation.
+message MessageQueue {
+  // Messages in queue order.
+  repeated QueuedMessage messages = 1;
+  // Whether progression of the queue is paused.
+  bool paused = 2;
+  // Current queue version for updates based on this state.
+  int64 version = 3;
+}
+
+// Gets the current queue for the specified conversation.
+message GetMessageQueueRequest {
+  // Target conversation ID.
+  string id = 1;
+}
+
+// Current queue and its version.
+message GetMessageQueueResponse {
+  // Current queue state.
+  MessageQueue queue = 1;
+}
+
+// Performs a queue action against the version previously read.
+message UpdateMessageQueueRequest {
+  // Target conversation ID.
+  string id = 1;
+  // ID of the queued message to send immediately, remove, or withdraw. May be empty when resuming.
+  string message_id = 2;
+  // Queue action, one of steer, remove, withdraw, or resume.
+  string action = 3;
+  // Queue version read before this action. A mismatch returns ABORTED.
+  int64 version = 4;
+  // Client idempotency key. Reuse it when retrying the same action.
+  string request_id = 5;
+}
+
+// Queue state after the action and any withdrawn message.
+message UpdateMessageQueueResponse {
+  // Queue after the action.
+  MessageQueue queue = 1;
+  // Message withdrawn by a withdraw action. Omitted for other actions.
+  QueuedMessage withdrawn = 2;
+}
+
+// Stops an active turn or a specified context operation.
+message StopTurnRequest {
+  // Target conversation ID.
+  string id = 1;
+  // ID of the turn to stop. Empty matches the active turn.
+  string turn_id = 2;
+  // ID of the context operation to stop. When supplied, it takes precedence.
+  string context_operation_id = 3;
+}
+
+// Confirms that the stop request was handled. Use the timeline to see when execution ends.
+message StopTurnResponse {}
+
+// Subscribes to timeline events for the specified conversation.
+message WatchConversationRequest {
+  // Target conversation ID.
+  string id = 1;
+  // Receives events after this cursor. Use the cursor returned by GetTimeline.
+  int64 after = 2;
+}
+
+// One frame in the conversation stream.
+message WatchConversationResponse {
+  // A new timeline event. Omitted in heartbeat frames.
+  Event event = 1;
+}
+
+// Searches messages in searchable conversations on the current account.
+message SearchMessagesRequest {
+  // Text to search for.
+  string term = 1;
+}
+
+// Messages matching the search terms.
+message SearchMessagesResponse {
+  // Matches accessible by the current account.
+  repeated SearchHit hits = 1;
+}
+
+// Submits answers or skip decisions for a pending question event.
+message AnswerQuestionRequest {
+  // Target conversation ID.
+  string id = 1;
+  // ID of the turn that asked the questions.
+  string turn_id = 2;
+  // Timeline sequence number of the question event.
+  int64 question_sequence = 3;
+  // Answers keyed by question ID.
+  map<string, string> answers = 4;
+  // IDs of the questions explicitly skipped by this submission.
+  repeated string skipped_question_ids = 5;
+  // Whether to close the entire set of pending questions.
+  bool dismiss = 6;
+}
+
+// Confirms that the answers were processed.
+message AnswerQuestionResponse {}
+
+// Creates an independent branch from an existing ordinary conversation.
+message BranchConversationRequest {
+  // Source conversation ID.
+  string id = 1;
+  // New branch title. Empty generates it from the source conversation title.
+  string title = 2;
+  // ID of the last message to include. Empty inherits the complete source conversation history.
+  string message_id = 3;
+  // Prefix for the generated title. Ignored when title is set.
+  string title_prefix = 4;
+}
+
+// The newly created branch conversation.
+message BranchConversationResponse {
+  // Branch details and source information.
+  Conversation conversation = 1;
+}
+
+// Uses a model to compress a conversation's working context.
+message CompressConversationRequest {
+  // Target conversation ID.
+  string id = 1;
+}
+
+// Confirms manual compression completed. Visible conversation history remains readable.
+message CompressConversationResponse {}
+
+// Sets whether subsequent turns in an ordinary conversation use plan mode.
+message SetPlanModeRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+  // Whether to enable plan mode.
+  bool enabled = 2;
+}
+
+// Confirms that plan mode was updated for the ordinary conversation.
+message SetPlanModeResponse {}
+
+// Approves a valid plan proposal in an ordinary conversation.
+message ApprovePlanRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+  // ID of the message containing the plan proposal.
+  string message_id = 2;
+  // Model and reasoning settings for the approved plan execution. Omit to use the conversation settings.
+  ModelSelection model_selection = 3;
+  // Text displayed for the approval message.
+  string display_text = 4;
+}
+
+// Execution started by approving the plan.
+message ApprovePlanResponse {
+  // New execution turn ID.
+  string turn_id = 1;
+}
+
+// Sets or clears feedback on an assistant reply.
+message SetMessageFeedbackRequest {
+  // ID of the conversation that contains the message.
+  string id = 1;
+  // ID of the message to rate.
+  string message_id = 2;
+  // Negative feedback flag for older clients. Used only when feedback is omitted.
+  bool disliked = 3;
+  // New feedback. Explicitly specifying no feedback clears it. When omitted, uses disliked.
+  optional MessageFeedback feedback = 4;
+}
+
+// Latest feedback state and version.
+message SetMessageFeedbackResponse {
+  // Current saved feedback.
+  MessageFeedback feedback = 1;
+  // Current feedback version.
+  int64 feedback_revision = 2;
+}
+
+// Gets details of one tool call.
+message GetToolCallDetailsRequest {
+  // Target conversation ID.
+  string id = 1;
+  // Sequence number of the event that started the tool call.
+  int64 call_sequence = 2;
+}
+
+// Tool call input, output, and status.
+message GetToolCallDetailsResponse {
+  // Tool call input text.
+  string input = 1;
+  // Tool call output text.
+  string output = 2;
+  // Tool call result status.
+  string status = 3;
+  // Whether the full input was truncated.
+  bool input_truncated = 4;
+  // Whether the full output was truncated.
+  bool output_truncated = 5;
+}
+
+// An ordinary conversation's ongoing goal and its execution budget.
+message Goal {
+  // Goal ID.
+  string id = 1;
+  // Goal description.
+  string objective = 2;
+  // Current status, such as active, paused, blocked, stopped, or budget_exhausted.
+  string state = 3;
+  // Current saved summary of goal progress.
+  string summary = 4;
+  // Maximum number of turns available to this goal. Zero is unlimited.
+  int64 turn_budget = 5;
+  // Number of turns used by this goal.
+  int64 turns_used = 6;
+  // Maximum model tokens available to this goal. Zero is unlimited.
+  int64 token_budget = 7;
+  // Number of model tokens used by this goal.
+  int64 tokens_used = 8;
+}
+
+// Gets the current goal of the specified ordinary conversation.
+message GetGoalRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+}
+
+// Current goal state and budget.
+message GetGoalResponse {
+  // Current conversation goal. Omitted if there is no goal.
+  Goal goal = 1;
+}
+
+// Starts, pauses, resumes, or stops an ongoing goal in an ordinary conversation.
+message SetGoalRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+  // Goal action, one of start, pause, resume, or stop.
+  string action = 2;
+  // Goal text for start, up to 8192 bytes.
+  string objective = 3;
+  // Turn budget for start. Zero is unlimited.
+  int64 turn_budget = 4;
+  // Model token budget for start. Zero is unlimited.
+  int64 token_budget = 5;
+}
+
+// Goal state and usage after the change.
+message SetGoalResponse {
+  // Created or updated goal.
+  Goal goal = 1;
+}
+
+// Confirms review of an interrupted turn's indeterminate external operation.
+message ConfirmInterruptedTurnRequest {
+  // Target conversation ID.
+  string id = 1;
+  // ID of the interrupted turn to confirm.
+  string turn_id = 2;
+}
+
+// Confirms that the interrupted turn was acknowledged.
+message ConfirmInterruptedTurnResponse {}
+
+// Retries delivery of a reply to an external channel.
+message RetryChannelDeliveryRequest {
+  // Conversation ID of the reply.
+  string id = 1;
+  // Turn ID of the reply.
+  string turn_id = 2;
+  // ID of the reply to redeliver.
+  string message_id = 3;
+}
+
+// Confirms that the channel delivery retry request was handled.
+message RetryChannelDeliveryResponse {}
+
+// Updates conversation appearance or model preferences. Only supplied fields are updated.
+message SetConversationPresentationRequest {
+  // Target conversation ID.
+  string id = 1;
+  // New conversation title. Omit to keep the existing value.
+  optional string title = 2;
+  // Personal Agent accent color, one of gray, blue, yellow, pink, lime, or purple.
+  optional string color = 3;
+  // Whether to pin the persistent ordinary conversation. Omit to keep the existing value.
+  optional bool pinned = 4;
+  // Default model alias. Omit to keep the existing value.
+  optional string model_alias = 5;
+  // Default reasoning effort. Omit to keep the existing value.
+  optional string reasoning_effort = 6;
+  // Personal Agent avatar file path or preset ID. An empty string clears it.
+  optional string avatar_path = 7;
+}
+
+// Conversation after updating appearance or model preferences.
+message SetConversationPresentationResponse {
+  // Updated conversation details.
+  Conversation conversation = 1;
+}
+
+// Control operations available for the personal Agent.
+enum ClaraAction {
+  // Unspecified operation. Invalid in requests.
+  CLARA_ACTION_UNSPECIFIED = 0;
+  // Pauses the personal Agent and stops any running turn.
+  CLARA_ACTION_PAUSE = 1;
+  // Resumes the personal Agent and restarts queue progression.
+  CLARA_ACTION_RESTART = 2;
+  // Clears the working context after work has finished, preserving visible messages.
+  CLARA_ACTION_RESET = 3;
+}
+
+// Pauses, resumes, or resets the personal Agent.
+message ControlClaraRequest {
+  // Personal Agent conversation ID.
+  string id = 1;
+  // Control operation to perform.
+  ClaraAction action = 2;
+}
+
+// Conversation after applying the control operation.
+message ControlClaraResponse {
+  // Updated personal Agent conversation details.
+  Conversation conversation = 1;
+}
+
+// Inspects the working context or reads older messages from the same context version.
+message GetConversationContextRequest {
+  // Target conversation ID.
+  string id = 1;
+  // Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
+  ModelSelection model_selection = 2;
+  // Exclusive upper bound on message indexes. For older pages, use next_before together with version.
+  optional int64 before = 3;
+  // Context version returned by the first read. Supply with before when reading older pages.
+  optional int64 version = 4;
+  // Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
+  bool summary_only = 5;
+}
+
+// A current working context snapshot or a page of older messages from the same snapshot.
+message GetConversationContextResponse {
+  // Snapshot capture time in Unix milliseconds. Omitted in subsequent pages.
+  int64 captured_at = 1;
+  // Working context version. Send it when reading subsequent pages.
+  int64 version = 2;
+  // Total messages in the working context.
+  int64 message_count = 3;
+  // Cursor for older messages. Omitted when there are no older messages.
+  optional int64 next_before = 4;
+  // Current model and capacity estimates, returned on the first read.
+  ConversationContextRuntime runtime = 5;
+  // Statistics from the latest turn with recorded usage.
+  ConversationContextUsage recent_usage = 6;
+  // Prompt sections returned on the first read.
+  repeated ConversationContextPrompt prompts = 7;
+  // Working context messages on this page.
+  repeated ConversationContextMessage messages = 8;
+  // Preview of the current tool definitions, returned on the first read.
+  repeated ConversationContextTool tools = 9;
+  // Whether the current range contains a context handoff.
+  bool has_handoff = 10;
+  // Whether any returned previews were truncated by display limits.
+  bool truncated = 11;
+}
+
+// Current model, context capacity, and estimated input tokens.
+message ConversationContextRuntime {
+  // Model alias.
+  string model = 1;
+  // Current reasoning effort.
+  string reasoning_effort = 2;
+  // Current work mode.
+  string mode = 3;
+  // Model context window limit in tokens. Omitted when unknown.
+  optional int64 context_limit = 4;
+  // Model output limit in tokens. Omitted when unknown.
+  optional int64 output_limit = 5;
+  // Token threshold for triggering context compression. Omitted when unavailable.
+  optional int64 compaction_threshold_tokens = 6;
+  // Byte threshold for triggering context compression. Omitted when unavailable.
+  optional int64 compaction_threshold_bytes = 7;
+  // Estimated total input tokens for the next model request.
+  optional int64 estimated_input_tokens = 8;
+  // Estimated prompt tokens.
+  optional int64 estimated_prompt_tokens = 9;
+  // Estimated tool definition tokens.
+  optional int64 estimated_tool_tokens = 10;
+  // Estimated working context message tokens.
+  optional int64 estimated_message_tokens = 11;
+  // Whether a turn is currently active.
+  bool running = 12;
+  // Whether the estimated request already exceeds the compression threshold.
+  bool over_compaction_threshold = 13;
+}
+
+// The latest recorded model usage for a turn.
+message ConversationContextUsage {
+  // ID of the turn whose usage was recorded.
+  string run_id = 1;
+  // Final turn status.
+  string state = 2;
+  // Turn end time in Unix milliseconds.
+  int64 finished_at = 3;
+  // Number of model calls in this turn.
+  int64 calls = 4;
+  // Number of model calls that reported usage in this turn.
+  int64 reported_calls = 5;
+  // Reported input tokens.
+  int64 input_tokens = 6;
+  // Reported output tokens.
+  int64 output_tokens = 7;
+  // Total reported tokens.
+  int64 total_tokens = 8;
+  // Reported tokens read from cache.
+  int64 cache_read_tokens = 9;
+  // Number of model calls that reported cache usage.
+  int64 cache_reported_calls = 10;
+}
+
+// Preview of one section of the model prompt.
+message ConversationContextPrompt {
+  // Prompt section type.
+  string kind = 1;
+  // Prompt section source.
+  string source = 2;
+  // Scope of the prompt section.
+  string scope = 3;
+  // Model message role for the prompt section.
+  string role = 4;
+  // Prompt content preview.
+  string text = 5;
+  // Character count before truncation.
+  int64 characters = 6;
+  // Whether the preview was truncated.
+  bool truncated = 7;
+}
+
+// Preview of one message from the model's working context.
+message ConversationContextMessage {
+  // One-based message index in the working context.
+  int64 index = 1;
+  // Model message role.
+  string role = 2;
+  // Message purpose identifier, such as handoff.
+  string kind = 3;
+  // Message content available for inspection.
+  repeated ConversationContextPart parts = 4;
+  // Whether the message content was truncated.
+  bool truncated = 5;
+}
+
+// Preview of a text part, tool call, or attachment in a working context message.
+message ConversationContextPart {
+  // Content part type.
+  string kind = 1;
+  // Text preview of the content part.
+  string text = 2;
+  // Name of the associated tool.
+  string tool_name = 3;
+  // ID of the associated tool call.
+  string call_id = 4;
+  // Tool result status.
+  string status = 5;
+  // Attachment media type.
+  string media_type = 6;
+  // Attachment file name.
+  string filename = 7;
+  // Whether this content part was truncated.
+  bool truncated = 8;
+}
+
+// Preview of a model tool available to this conversation.
+message ConversationContextTool {
+  // Tool name.
+  string name = 1;
+  // Tool description.
+  string description = 2;
+  // Preview of the tool input JSON Schema.
+  string input_schema = 3;
+  // Whether the tool definition preview was truncated.
+  bool truncated = 4;
+}

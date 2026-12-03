@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/file"
-	"clara-cloud/ent/trashfile"
-	"clara-cloud/ent/trashitem"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/file"
+	"clara/internal/db/ent/trashfile"
+	"clara/internal/db/ent/trashitem"
 )
 
 const legacyAgentRoot = "/.agents"

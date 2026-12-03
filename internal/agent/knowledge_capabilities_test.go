@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/agentfs"
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/knowledge"
-	"clara-code/pkg/model"
-	"clara-code/pkg/tool"
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	"clara/internal/db/ent"
+	"clara/internal/knowledge"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func knowledgeFixtureTool(t *testing.T, items []tool.Tool, name string) tool.Tool {

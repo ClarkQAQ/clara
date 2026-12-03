@@ -12,13 +12,13 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/requestbody"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/calendar"
-	"clara-cloud/internal/requestlog"
-	"clara-code/pkg/model"
+	"clara/internal/calendar"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/requestbody"
+	"clara/internal/db/ent/run"
+	"clara/internal/requestlog"
+	"clara/pkg/model"
 )
 
 func TestCalendarToolsByAgentRole(t *testing.T) {

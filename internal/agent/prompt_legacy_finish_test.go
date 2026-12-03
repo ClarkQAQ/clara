@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/agentcontext"
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 func TestLegacyFinishCallsAreRemovedOnlyFromModelRequests(t *testing.T) {
@@ -55,7 +55,7 @@ func TestLegacyFinishCallsAreRemovedOnlyFromModelRequests(t *testing.T) {
 	}
 }
 
-func TestCompactionProjectsLegacyFinishCallsWithoutChangingRetainedHistory(t *testing.T) {
+func TestCompactionProjectsLegacyFinishCallsAndRetainsUserMessages(t *testing.T) {
 	ctx := t.Context()
 	oldAssistant, oldResults := legacyFinishExchange("old")
 	recentAssistant, recentResults := legacyFinishExchange("recent")
@@ -73,15 +73,19 @@ func TestCompactionProjectsLegacyFinishCallsWithoutChangingRetainedHistory(t *te
 		t.Fatal(err)
 	}
 	if transcript == "" || strings.Contains(transcript, finishSilentlyToolName) || strings.Contains(transcript, "old silent result") ||
-		!strings.Contains(transcript, "old assistant text") || !strings.Contains(transcript, "old ordinary result") {
+		strings.Contains(transcript, "recent silent result") || !strings.Contains(transcript, "old assistant text") ||
+		!strings.Contains(transcript, "old ordinary result") || !strings.Contains(transcript, "recent assistant text") ||
+		!strings.Contains(transcript, "recent ordinary result") {
 		t.Fatalf("unexpected compaction transcript: %s", transcript)
 	}
 	request := promptHistoryJSON(t, prepared.Messages)
 	if strings.Contains(request, finishSilentlyToolName) || strings.Contains(request, "recent silent result") ||
-		!strings.Contains(request, "recent assistant text") || !strings.Contains(request, "recent ordinary result") {
+		strings.Contains(request, "recent assistant text") || strings.Contains(request, "recent ordinary result") ||
+		!strings.Contains(request, "Old conversation summary.") {
 		t.Fatalf("unexpected compacted model request: %s", request)
 	}
-	if len(prepared.History) < 2 || !reflect.DeepEqual(prepared.History[len(prepared.History)-2:], history[len(history)-2:]) {
+	if len(prepared.History) != 3 || !reflect.DeepEqual(prepared.History[:2], []model.Message{history[0], history[3]}) ||
+		prepared.History[2].Metadata == nil || prepared.History[2].Metadata.Kind != "handoff" {
 		t.Fatalf("compaction changed retained history: %s", promptHistoryJSON(t, prepared.History))
 	}
 	reloaded, err := p.prepare(ctx, nil, prepared.History, prepared.ContextState, false)
@@ -146,8 +150,63 @@ func TestManualCompactionProjectsLegacyFinishCalls(t *testing.T) {
 		!strings.Contains(transcript, "old assistant text") || !strings.Contains(transcript, "old ordinary result") {
 		t.Fatalf("unexpected manual compaction transcript: %s", transcript)
 	}
-	if len(compacted) < 2 || !reflect.DeepEqual(compacted[len(compacted)-2:], history[len(history)-2:]) {
+	if len(compacted) != 3 || !reflect.DeepEqual(compacted[:2], []model.Message{history[0], history[3]}) ||
+		compacted[2].Metadata == nil || compacted[2].Metadata.Kind != "handoff" {
 		t.Fatalf("manual compaction changed retained history: %s", promptHistoryJSON(t, compacted))
+	}
+}
+
+func TestCompactionDescribesMediaAndKeepsPendingInput(t *testing.T) {
+	const imageData = "media-bytes"
+	old := model.NewUserMessage("old input", model.FilePart{Filename: "old.png", Data: []byte(imageData), MediaType: "image/png"})
+	assistant := model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+		model.ToolCallPart{ToolCallID: "preview", ToolName: "image_view", Input: "{}"},
+	}}
+	result := model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
+		model.ToolResultPart{ToolCallID: "preview", Output: model.ToolResultOutputContentMedia{Data: imageData, MediaType: "image/png", Text: "image result"}},
+	}}
+	pending := model.NewUserMessage("pending input", model.FilePart{Filename: "pending.png", Data: []byte(imageData), MediaType: "image/png"})
+	history := []model.Message{old, assistant, result, pending}
+	snapshot := promptHistoryJSON(t, history)
+	assertSummary := func(call model.Call) {
+		t.Helper()
+		transcript := promptHistoryJSON(t, call.Prompt)
+		requirePromptText(t, transcript, "[Attachment: old.png (image/png)]", "[Media: image/png] image result")
+		if !demoSummaryRequest(call) || strings.Contains(transcript, imageData) {
+			t.Fatalf("invalid summary request: %s", transcript)
+		}
+		for _, message := range call.Prompt {
+			for _, part := range message.Content {
+				if _, ok := model.AsMessagePart[model.FilePart](part); ok {
+					t.Fatal("summary contains a file")
+				}
+				if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
+					if _, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok {
+						t.Fatal("summary contains media from a tool result")
+					}
+				}
+			}
+		}
+	}
+	lang := legacyFinishCompactionModel{capture: func(call model.Call) {
+		assertSummary(call)
+		if strings.Contains(promptHistoryJSON(t, call.Prompt), "pending input") {
+			t.Fatal("summary includes unsent input")
+		}
+	}}
+	p := requestPrompt{pendingInputs: 1}
+	prepared, err := p.prepare(t.Context(), lang, history, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prepared.History) != 3 || prepared.History[1].Metadata == nil || prepared.History[1].Metadata.Kind != "handoff" ||
+		!reflect.DeepEqual(prepared.History[2], pending) || promptHistoryJSON(t, history) != snapshot {
+		t.Fatalf("compaction changed the unsent input or source history: %s", promptHistoryJSON(t, prepared.History))
+	}
+	s := testService(t)
+	s.Model = legacyFinishCompactionModel{capture: assertSummary}
+	if _, err := s.compactHistory(t.Context(), &ent.Conversation{AccountID: "one"}, history[:3]); err != nil {
+		t.Fatal(err)
 	}
 }
 

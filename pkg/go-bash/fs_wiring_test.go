@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	gbfs "clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/fs/memfs"
+	gobash "clara/pkg/go-bash"
+	gbfs "clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/fs/memfs"
 )
 
 // TestBashFSDefault confirms that New() with zero options yields a

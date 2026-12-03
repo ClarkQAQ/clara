@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
 import { buildAgentTurnGroups, messageDisplayText } from './src/agent-turn-groups'
-import { ChatMessageSchema } from './src/rpc/clara/v1/conversations_pb'
+import { ChatMessageSchema } from './src/rpc/cloud/v1/conversations_pb'
 
 test('an independent attachment keeps its own message ID and joins its original turn', () => {
   const input = create(ChatMessageSchema, {id:'request', sendKey:'request', role:'user', turnId:'turn', sequence:1n, text:'Send it to me'})

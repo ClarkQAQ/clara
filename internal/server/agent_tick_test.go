@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/agenttickrun"
-	"clara-cloud/ent/residentagent"
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/agent"
+	"clara/internal/db/ent/agenttickrun"
+	"clara/internal/db/ent/residentagent"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 )
 
@@ -20,7 +20,7 @@ func TestAgentTickSubscriptionsRPC(t *testing.T) {
 	app.Agents.TickInterval = 12 * time.Minute
 	server := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	ctx := t.Context()
 	owner, other := fixture.token["one"], fixture.token["two"]
 
@@ -120,7 +120,7 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 
 	server := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	read := func(account string) *v1.ListAgentTicksResponse {
 		t.Helper()
 		response, err := client.ListAgentTicks(ctx, preferenceRequest(&v1.ListAgentTicksRequest{}, fixture.token[account]))

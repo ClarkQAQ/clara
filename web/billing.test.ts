@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './src/admin-model-pricing-values'
 import { billingDurationSetting, billingSettingsInput } from './src/admin-settings-values'
 import { billingAmountLabel, billingBalanceLabel } from './src/billing-display'
-import { ModelPriceSchema } from './src/rpc/clara/v1/models_pb'
+import { ModelPriceSchema } from './src/rpc/cloud/v1/models_pb'
 
 test('legacy model pricing shows interval names and saves custom names', () => {
   const draft = createModelPriceDraft(create(ModelPriceSchema, {

@@ -27,8 +27,8 @@ import (
 	"sort"
 	stdstrings "strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
 )
 
 // Mode selects the default behavior for a gzip-family invocation.

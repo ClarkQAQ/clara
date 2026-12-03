@@ -9,7 +9,7 @@ import (
 	"path"
 	"slices"
 
-	"clara-cloud/internal/cache"
+	"clara/internal/cache"
 )
 
 type cachedBlob struct {

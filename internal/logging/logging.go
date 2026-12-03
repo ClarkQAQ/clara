@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"clara-cloud/internal/config"
+	"clara/internal/config"
 	ggclient "gluglog/client"
 
 	"github.com/lmittmann/tint"

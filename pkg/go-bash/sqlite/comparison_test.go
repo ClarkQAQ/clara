@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/fs"
-	"clara-cloud/pkg/go-bash/internal/cmpfixture"
-	"clara-cloud/pkg/go-bash/sqlite"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/fs"
+	"clara/pkg/go-bash/internal/cmpfixture"
+	"clara/pkg/go-bash/sqlite"
 )
 
 // TestComparisonFixtures runs every *.json file in

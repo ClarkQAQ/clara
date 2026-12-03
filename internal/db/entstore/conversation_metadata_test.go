@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/submission"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/submission"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestInitializeMigratesPageConversationsToMetadata(t *testing.T) {

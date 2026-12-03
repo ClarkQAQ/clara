@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func operationPointer[T any](value T) *T {

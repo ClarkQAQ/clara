@@ -19,7 +19,7 @@ import (
 	"github.com/gotd/td/tgtest/cluster"
 	"github.com/gotd/td/transport"
 
-	"clara-cloud/internal/channel/wire"
+	"clara/internal/channel/wire"
 )
 
 func TestMTProtoRetainsCheckpointUntilAccepted(t *testing.T) {

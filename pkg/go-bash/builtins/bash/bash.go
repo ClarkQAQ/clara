@@ -26,9 +26,9 @@ import (
 	"io"
 	"strings"
 
-	"clara-cloud/pkg/go-bash/command"
-	"clara-cloud/pkg/go-bash/internal/builtinutil"
-	"clara-cloud/pkg/go-bash/parser"
+	"clara/pkg/go-bash/command"
+	"clara/pkg/go-bash/internal/builtinutil"
+	"clara/pkg/go-bash/parser"
 )
 
 const usage = "bash [-c SCRIPT] [-e] [-x] [-n] [-s] [--] [SCRIPT [ARG...]]"

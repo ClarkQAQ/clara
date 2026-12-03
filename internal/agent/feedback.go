@@ -6,13 +6,13 @@ import (
 	"encoding/json"
 	"slices"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/messagefeedback"
-	"clara-cloud/ent/messagefeedbacksnapshotitem"
-	"clara-cloud/internal/db/entstore"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/messagefeedback"
+	"clara/internal/db/ent/messagefeedbacksnapshotitem"
+	"clara/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
 )
 

@@ -4,7 +4,7 @@ import {
   calendarDate, calendarDays, calendarEntriesByDay, calendarLocalInput, calendarMonthTiles, calendarMonthWeeks,
   calendarParseLocal, calendarRange, calendarShift, calendarTimedTiles,
 } from './src/calendar-date'
-import { CalendarEntryKind, CalendarEntrySchema, CalendarTimingSchema } from './src/rpc/clara/v1/calendar_pb'
+import { CalendarEntryKind, CalendarEntrySchema, CalendarTimingSchema } from './src/rpc/cloud/v1/calendar_pb'
 
 function entry(id: string, value: MessageInitShape<typeof CalendarTimingSchema>['value'], kind = CalendarEntryKind.EVENT) {
   return create(CalendarEntrySchema, { id, data: { title: id, kind, timing: { value } } })

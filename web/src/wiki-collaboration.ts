@@ -5,7 +5,7 @@ import { Step } from 'prosemirror-transform'
 import type { EditorView } from 'prosemirror-view'
 import { knowledgeApi, type PageKey } from './knowledge-api'
 import { errorMessage } from './errors'
-import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from './rpc/cloud/v1/knowledge_spaces_pb'
 import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource, wikiSchema } from './wiki-document'
 
 export type WikiEditorMode = 'source' | 'render'

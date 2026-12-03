@@ -5,13 +5,13 @@ import (
 	"slices"
 	"testing"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/ent/contextoperation"
-	"clara-cloud/ent/conversation"
-	"clara-cloud/ent/message"
-	"clara-cloud/ent/run"
-	"clara-cloud/internal/testutil/postgresfixture"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/channelbinding"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/run"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func TestMessageAttachmentMigration(t *testing.T) {

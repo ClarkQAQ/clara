@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// AccountStorageService manages access and invitations for account storage entries.
+service AccountStorageService {
+  // ListStorageMembers lists the entry's members and pending invitations.
+  rpc ListStorageMembers(StorageEntryKey) returns (ListStorageMembersResponse);
+  // InviteStorageMember invites an existing account by email.
+  rpc InviteStorageMember(InviteStorageMemberRequest) returns (StorageMember);
+  // UpdateStorageMember changes an existing member's access.
+  rpc UpdateStorageMember(UpdateStorageMemberRequest) returns (StorageMember);
+  // RemoveStorageMember revokes a member's access or removes a pending invitation.
+  rpc RemoveStorageMember(StorageMemberKey) returns (StorageEmpty);
+  // ListStorageInvitations lists pending storage invitations for the signed-in account.
+  rpc ListStorageInvitations(StorageEmpty) returns (ListStorageInvitationsResponse);
+  // RespondToStorageInvite accepts or declines a storage invitation.
+  rpc RespondToStorageInvite(RespondToStorageInviteRequest) returns (StorageEmpty);
+  // ListSharedStorage lists the shared entries the signed-in account has accepted.
+  rpc ListSharedStorage(StorageEmpty) returns (ListSharedStorageResponse);
+  // ListSharedStorageChildren lists direct children of a shared folder.
+  rpc ListSharedStorageChildren(SharedStoragePath) returns (ListSharedStorageChildrenResponse);
+  // WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
+  //
+  // Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
+  rpc WatchStorageShares(WatchStorageSharesRequest) returns (stream StorageShareActivity);
+  // WatchStorageEntry subscribes to changes to an accessible file or folder.
+  //
+  // Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
+  rpc WatchStorageEntry(WatchStorageEntryRequest) returns (stream StorageEntryChanges);
+  // EnableSharedSkill authorizes use of a specific shared skill version.
+  rpc EnableSharedSkill(EnableSharedSkillRequest) returns (StorageEmpty);
+}
+
+message StorageEmpty {}
+
+message StorageEntryKey {
+  string entry_id = 1;
+}
+
+message StorageMemberKey {
+  string entry_id = 1;
+  string account_id = 2;
+}
+
+message StorageMember {
+  string account_id = 1;
+  string name = 2;
+  string email = 3;
+  // owner, editor, or viewer.
+  string role = 4;
+  bool invited = 5;
+}
+
+message ListStorageMembersResponse {
+  repeated StorageMember members = 1;
+}
+
+message InviteStorageMemberRequest {
+  string entry_id = 1;
+  string email = 2;
+  // editor or viewer.
+  string role = 3;
+}
+
+message UpdateStorageMemberRequest {
+  string entry_id = 1;
+  string account_id = 2;
+  // editor or viewer.
+  string role = 3;
+}
+
+message StorageShare {
+  string entry_id = 1;
+  string name = 2;
+  string owner_name = 3;
+  // editor or viewer.
+  string role = 4;
+  bool directory = 5;
+  string kind = 6;
+  string skill_version = 7;
+  bool skill_enabled = 8;
+  bool skill_update_available = 9;
+}
+
+message ListStorageInvitationsResponse {
+  repeated StorageShare invitations = 1;
+}
+
+message RespondToStorageInviteRequest {
+  string entry_id = 1;
+  bool accept = 2;
+}
+
+message ListSharedStorageResponse {
+  repeated StorageShare entries = 1;
+}
+
+message SharedStoragePath {
+  string entry_id = 1;
+  // Absolute path within the shared entry. The root path is /.
+  string path = 2;
+}
+
+message SharedStorageFile {
+  string path = 1;
+  string name = 2;
+  bool directory = 3;
+  int64 size = 4;
+  int64 modified_at = 5;
+}
+
+message ListSharedStorageChildrenResponse {
+  repeated SharedStorageFile entries = 1;
+}
+
+message EnableSharedSkillRequest {
+  string entry_id = 1;
+  string version = 2;
+}
+
+message WatchStorageSharesRequest {
+  // Leave empty to receive the current cursor first. When reconnecting, send the last received cursor.
+  int64 after = 1;
+}
+
+message StorageShareActivity {
+  int64 sequence = 1;
+}
+
+message WatchStorageEntryRequest {
+  string entry_id = 1;
+  // Leave empty to receive a reset signal first. When reconnecting, send the last received cursor.
+  int64 after = 2;
+}
+
+message StorageEntryChanges {
+  int64 sequence = 1;
+  bool reset = 2;
+  repeated StorageEntryChange changes = 3;
+}
+
+message StorageEntryChange {
+  int64 sequence = 1;
+  string entry_id = 2;
+  string path = 3;
+  string previous_path = 4;
+  string operation = 5;
+  string revision = 6;
+  int64 meta_revision = 7;
+}

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	gbfs "clara-cloud/pkg/go-bash/fs"
+	gobash "clara/pkg/go-bash"
+	gbfs "clara/pkg/go-bash/fs"
 )
 
 // TestPhase5SmokeForLoop is the §5.7 acceptance: a vanilla for-loop

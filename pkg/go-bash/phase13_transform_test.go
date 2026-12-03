@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	gobash "clara-cloud/pkg/go-bash"
-	"clara-cloud/pkg/go-bash/transform"
-	"clara-cloud/pkg/go-bash/transform/plugins/collector"
-	teeplugin "clara-cloud/pkg/go-bash/transform/plugins/tee"
+	gobash "clara/pkg/go-bash"
+	"clara/pkg/go-bash/transform"
+	"clara/pkg/go-bash/transform/plugins/collector"
+	teeplugin "clara/pkg/go-bash/transform/plugins/tee"
 )
 
 // callRecorder is a Phase-13 test plugin that records every Transform

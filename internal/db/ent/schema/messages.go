@@ -1,0 +1,75 @@
+package schema
+
+import (
+	"encoding/json"
+
+	"clara/internal/channel/wire"
+
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+type Message struct {
+	ent.Schema
+}
+
+func (Message) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Table("messages"), entsql.Checks(map[string]string{"message_feedback_range": "feedback IN (0, 1, 2)"})}
+}
+
+func (Message) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id").StorageKey("sequence"),
+		field.Int64("reference_sequence").Default(0),
+		field.String("key"),
+		field.String("conversation_id"),
+		field.String("turn_id"),
+		field.String("role"),
+		field.String("body"),
+		field.String("reply_to").Default(""),
+		field.JSON("attachments", json.RawMessage{}).Default(json.RawMessage("[]")),
+		field.JSON("attachment", json.RawMessage{}).Optional(),
+		field.String("send_key").Default(""),
+		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
+		field.JSON("knowledge_context", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
+		field.Int64("created_at"),
+		field.Bool("disliked").Default(false),
+		field.Bool("plan_proposal").Default(false),
+		field.String("channel_id").Default("web"),
+		field.String("channel_label").Default("Web"),
+		field.JSON("channel_source", &wire.InboundSource{}).Optional(),
+		field.String("delivery_state").Default(""),
+		field.String("source_agent_id").Default(""),
+		field.String("source_name").Default(""),
+		field.String("callback").Default(""),
+		field.String("question_quote").Default(""),
+		field.Int64("feedback").Default(0),
+		field.Int64("feedback_revision").Default(0),
+	}
+}
+
+func (Message) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("conversation", Conversation.Type).Ref("messages").Field("conversation_id").Unique().Required(),
+		edge.To("channel_inputs", ChannelInput.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("clara_message_reactions", ClaraMessageReaction.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("conversation_title_jobs", ConversationTitleJob.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("turn_inputs", TurnInput.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (Message) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("conversation_id", "turn_id", "id").StorageKey("messages_conversation_turn_files").Annotations(entsql.IndexWhere("role IN ('attachment', 'assistant')")),
+		index.Fields("conversation_id", "id").StorageKey("sidebar_assistant_replies").Annotations(entsql.IndexWhere("role='assistant'"), entsql.DescColumns("sequence")),
+		index.Fields("conversation_id", "channel_id", "id").StorageKey("message_channel"),
+		index.Fields("conversation_id", "id").StorageKey("messages_conversation"),
+		index.Fields("send_key", "conversation_id", "id").StorageKey("messages_send"),
+		index.Fields("reference_sequence").Annotations(entsql.IndexWhere("reference_sequence > 0")),
+		index.Fields("key").Unique(),
+	}
+}

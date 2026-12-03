@@ -5,11 +5,11 @@ import (
 	"slices"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/account"
-	"clara-cloud/ent/apikey"
-	"clara-cloud/ent/session"
-	"clara-cloud/internal/cache"
+	"clara/internal/cache"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/apikey"
+	"clara/internal/db/ent/session"
 )
 
 type AccountProfile struct {

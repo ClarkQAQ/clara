@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/ent/conversationcreaterequest"
-	"clara-cloud/ent/conversationtitlejob"
-	"clara-cloud/ent/event"
-	"clara-cloud/ent/message"
-	"clara-code/pkg/model"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationtitlejob"
+	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/message"
+	"clara/pkg/model"
 )
 
 const (

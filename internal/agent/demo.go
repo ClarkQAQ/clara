@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"clara-code/pkg/core/prompt"
-	"clara-code/pkg/model"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 )
 
 type Demo struct{}
@@ -17,6 +17,9 @@ func (Demo) Provider() string { return "fixture" }
 func (Demo) Model() string    { return "demo" }
 
 func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if demoSummaryRequest(call) {
+		return demoSummary(ctx, call.Prompt[:len(call.Prompt)-1])
+	}
 	if len(call.Tools) == 1 && call.Tools[0].GetName() == conversationTitleTool {
 		return demoConversationTitle(ctx, call)
 	}
@@ -65,19 +68,6 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	}
 	if body == "FAIL_RUN_TEST" {
 		return nil, errors.New("fixture run failure")
-	}
-	if strings.Contains(body, "SLOW_COMPACTION_TEST") && demoSummaryRequest(call) {
-		timer := time.NewTimer(4500 * time.Millisecond)
-		defer timer.Stop()
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-timer.C:
-		}
-		if strings.Contains(body, "FAIL_COMPACTION_TEST") {
-			return nil, errors.New("fixture compaction failure")
-		}
-		return demoText("Compacted the demo conversation context."), nil
 	}
 	if strings.HasPrefix(body, approvedPlanInstruction) || strings.HasPrefix(body, legacyApprovalText+"\n\n"+approvedPlanInstruction) {
 		return demoText("Implemented the demo plan."), nil
@@ -309,11 +299,40 @@ func demoConversationTitle(ctx context.Context, call model.Call) (*model.Respons
 }
 
 func demoSummaryRequest(call model.Call) bool {
-	if len(call.Prompt) != 2 || call.Prompt[0].Role != model.MessageRoleDeveloper || len(call.Prompt[0].Content) != 1 {
+	if len(call.Prompt) < 2 || len(call.Tools) != 0 {
 		return false
 	}
-	instructions, ok := model.AsMessagePart[model.TextPart](call.Prompt[0].Content[0])
+	last := call.Prompt[len(call.Prompt)-1]
+	if last.Role != model.MessageRoleUser || len(last.Content) != 1 {
+		return false
+	}
+	instructions, ok := model.AsMessagePart[model.TextPart](last.Content[0])
 	return ok && instructions.Text == prompt.Default("compact")
+}
+
+func demoSummary(ctx context.Context, history []model.Message) (*model.Response, error) {
+	var slow, fail bool
+	for _, message := range history {
+		for _, part := range message.Content {
+			if text, ok := model.AsMessagePart[model.TextPart](part); ok {
+				slow = slow || strings.Contains(text.Text, "SLOW_COMPACTION_TEST")
+				fail = fail || strings.Contains(text.Text, "FAIL_COMPACTION_TEST")
+			}
+		}
+	}
+	if slow {
+		timer := time.NewTimer(4500 * time.Millisecond)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+		if fail {
+			return nil, errors.New("fixture compaction failure")
+		}
+	}
+	return demoText("Compacted the demo conversation context."), nil
 }
 
 func splitDemoInput(text string) (body, channel, event string) {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/internal/blob"
-	"clara-cloud/internal/db/entstore"
-	v1 "clara-cloud/internal/rpc/clara/v1"
+	"clara/internal/blob"
+	"clara/internal/db/entstore"
+	v1 "clara/internal/rpc/cloud/v1"
 )
 
 func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {

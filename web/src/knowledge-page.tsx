@@ -21,7 +21,7 @@ import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 import { usePanel } from './panels'
 import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
-import type { KnowledgeAttachment, KnowledgePage, KnowledgeSpace } from './rpc/clara/v1/knowledge_spaces_pb'
+import type { KnowledgeAttachment, KnowledgePage, KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import { FilePicker } from './workspace'
 
 const KnowledgeEditor = lazy(() => import('./knowledge-editor'))

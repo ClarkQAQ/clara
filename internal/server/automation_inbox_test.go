@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"clara-cloud/internal/agent"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/secret"
+	"clara/internal/agent"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/secret"
 	"connectrpc.com/connect"
 )
 
@@ -28,7 +28,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	handler := app.Handler(app.Auth.Config)
 	server := httptest.NewServer(handler)
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
 	ctx := t.Context()
 	owner := fixture.token["one"]
 	other := fixture.token["two"]

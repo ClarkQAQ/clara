@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent/channelbinding"
-	"clara-cloud/internal/channel"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
+	"clara/internal/channel"
+	"clara/internal/db/ent/channelbinding"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
 )
 
@@ -34,7 +34,7 @@ func TestChannelPairingRPC(t *testing.T) {
 	}
 	host := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(host.Close)
-	client := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
+	client := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
 	owner, other := fixture.token["one"], fixture.token["two"]
 
 	listed, err := client.ListChannels(ctx, preferenceRequest(&v1.ListChannelsRequest{}, owner))
@@ -110,7 +110,7 @@ func TestRetiredWeComChannelRPC(t *testing.T) {
 	}
 	host := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(host.Close)
-	client := clarav1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
 	owner := fixture.token["one"]
 
 	listed, err := client.ListChannels(ctx, preferenceRequest(&v1.ListChannelsRequest{}, owner))

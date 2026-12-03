@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"clara-cloud/ent"
-	"clara-cloud/internal/audit"
-	"clara-cloud/internal/auth"
-	"clara-cloud/internal/config"
-	"clara-cloud/internal/db/entstore"
-	"clara-cloud/internal/requestlog"
-	v1 "clara-cloud/internal/rpc/clara/v1"
-	"clara-cloud/internal/rpc/clara/v1/clarav1connect"
-	"clara-cloud/internal/testutil"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/requestlog"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -157,7 +157,7 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	app := &Server{Auth: authenticator, Log: slog.Default()}
 	server := httptest.NewServer(app.Handler(cfg))
 	defer server.Close()
-	client := clarav1connect.NewCloudServiceClient(http.DefaultClient, server.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(http.DefaultClient, server.URL+"/api/rpc")
 	watch := func(ctx context.Context, account string, cursor int64) (*connect.ServerStreamForClient[v1.WatchRequestLogsResponse], error) {
 		token, err := authenticator.Issue(ctx, account)
 		if err != nil {
@@ -243,7 +243,7 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	app := &Server{Auth: authn, Log: slog.Default()}
 	srv := httptest.NewServer(app.Handler(cfg))
 	defer srv.Close()
-	client := clarav1connect.NewCloudServiceClient(srv.Client(), srv.URL+"/api/rpc")
+	client := cloudv1connect.NewCloudServiceClient(srv.Client(), srv.URL+"/api/rpc")
 	name := "First display name"
 	rename := func() {
 		t.Helper()
