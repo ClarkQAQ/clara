@@ -1,6 +1,10 @@
 package agent
 
-import "clara/internal/id"
+import (
+	"fmt"
+
+	"clara/internal/id"
+)
 
 func inputMessageKeys(conversation, role, request, reply string, approve bool) (short, legacy string) {
 	if approve {
@@ -26,6 +30,10 @@ func isApprovalMessage(conversation, key, reply string) bool {
 func outputMessageKeys(run, call string) (short, legacy string) {
 	legacy = run + ":send:" + call
 	return id.Derive("msg", "send", legacy), legacy
+}
+
+func messageAttachmentKey(anchor string, index int) string {
+	return id.Derive("msg", "attachment", fmt.Sprintf("%s\x00%d", anchor, index))
 }
 
 func answerMessageKey(run string) string {

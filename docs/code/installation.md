@@ -47,7 +47,7 @@ Forgejo publishes Arch Linux packages for x64 and ARM64, a Homebrew package for 
 
 ## Build from source
 
-Install Go 1.27 and open a terminal at the repository root. On Linux and macOS, run the following.
+Install Go 1.27.4 and open a terminal at the repository root. On Linux and macOS, run the following.
 
 ```sh
 go build -o clara-code ./cmd/clara-code

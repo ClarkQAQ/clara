@@ -1,37 +1,25 @@
 # Upgrading Clara Cloud
 
-## Switch to the cloud.v1 RPC namespace
+Read the release notes for changes to configuration, clients, and stored data. Deploy the Cloud binary and embedded WebUI from the same release. Reload open WebUI tabs and update installed PWAs to pick up the new version.
 
-Deploy the Cloud binary and WebUI from the same release. Reload open WebUI tabs and update installed PWAs to pick up the new bindings.
+## Back up the installation
 
-External Connect clients regenerate from `proto/cloud/v1/` and continue using `/api/rpc` as the base URL. Explicit procedure URLs and reverse-proxy route rules use `/api/rpc/cloud.v1.<Service>/<Method>`. For example, forward speech streaming on `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech`. Clients that deserialize structured errors use `cloud.v1.ErrorDetail`. Old `/api/rpc/clara.v1.*` procedure URLs return 404.
+Stop Cloud before taking the backup so the database and blob storage represent the same state. Preserve the deployment configuration, including `SECRETS_CONFIG_KEY` and `WEB_SESSION_KEY`. Store key material securely with access limited to the administrators who will restore it.
 
-## Migrate standalone attachment messages in a development database
+- With SQLite, take a consistent snapshot of `DATA_ROOT/clara-ent.sqlite3`. Checkpoint the stopped database before copying the database file on its own.
+- With PostgreSQL, use a database dump or snapshot. Preserve the local deployment directory if it contains other state.
+- With `BLOB_BACKEND=localfs`, back up `DATA_ROOT/blobs`. With `BLOB_BACKEND=s3fs`, back up the configured private bucket prefix.
 
-Before deploying the new version, run `go run ./cmd/clara-cloud migrate-message-attachments --dry-run` to inspect existing messages. Stop the development service and back up the database, then run `go run ./cmd/clara-cloud migrate-message-attachments --apply` with the same `.env`. The migration preserves original message references and file paths and reassigns timeline sequence numbers. Refresh open pages after restarting the service.
+When testing a restore, use a separate database and blob location with the original encryption key. Verify sign-in, conversation history, and file downloads before directing clients to the restored instance.
 
-## Upgrade deployments that configured a model through environment variables
+## Start the new release
 
-Before upgrading, create a channel in **Administration → Model channels** using the previous `MODEL_ENDPOINT`, `MODEL_API_KEY`, and `MODEL_PROTOCOL` values. In **Administration → Models**, use the previous `MODEL` value as both the model API ID and the candidate's upstream model name to preserve existing conversation and client references. Enable the model for the app and API where needed. If a model with that ID is already managed, check its channel and availability settings. Remove the old variables from the deployment environment after moving the configuration. The Agent's default is the first app-enabled model by model API ID.
+Cloud initializes the current Ent schema on startup and applies supported schema changes. Follow any separate data migration procedure listed in the release notes. Older prerelease storage layouts require the intermediate releases that support them.
 
-## Upgrade to the shared API prefix
+If the new release changes persisted data in a way the previous binary cannot read, restore the matching database, blobs, and configuration before restarting the previous version.
 
-Backend endpoints use the `/api` prefix. Old endpoint URLs return 404. Upgrade the frontend and Go service together and update external callers' configuration.
+## Client compatibility
 
-- Use `https://clara.example.com/api/rpc` as the Connect client's base URL.
-- Use `https://clara.example.com/api/v1` as the base URL for OpenAI-compatible clients, including WebSocket clients using the Responses endpoint.
-- Register `https://clara.example.com/api/oidc/<name>/callback` with the OIDC provider and start sign-in at `/api/oidc/<name>/start`.
-- Update automation senders to use `/api/automations/<rule-id>/inbox`. Copy the webhook address again from the rule details.
-- Request new relay upload URLs, download tickets, and log export tickets issued before the upgrade.
+External Connect clients regenerate from `proto/cloud/v1/` and use `/api/rpc` as the base URL. Explicit procedure URLs and reverse-proxy routes use `/api/rpc/cloud.v1.<Service>/<Method>`. Clients deserialize structured errors as `cloud.v1.ErrorDetail`.
 
-## Account SSH keys
-
-When upgrading from a deployment-level SSH key, existing connections show that a key is required. Install the account public key on each host, select it in each connection, and test the connection. After migration, remove the old deployment public key from each target's authorized keys and remove `SECRETS_SSH_PRIVATE_KEY` from the environment.
-
-## Chat integrations and message identifiers
-
-When upgrading from the HTTP-based Telegram integration, let the old instance finish processing its queued updates, then stop it before starting the new instance with the MTProto credentials. The first MTProto connection starts from Telegram's current update state. Shared-bot bindings carry over for the same bot ID. Older manual Telegram bindings require pairing again. Enterprise WeChat routes are retired on startup and their chat history remains readable.
-
-During the short ID upgrade, stop older instances before starting the new version. New records receive short IDs, and existing stored IDs and links continue to work.
-
-See [storage configuration](configuration.md#blob-storage) for S3 environment-variable changes and [team knowledge spaces](usage.md#team-knowledge-spaces) for Wiki migrations.
+See the [API guide](api.md) for current endpoint paths and reverse proxy setup. See [storage configuration](configuration.md#blob-storage) before changing S3 endpoints or credentials.

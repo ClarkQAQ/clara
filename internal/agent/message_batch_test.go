@@ -8,7 +8,6 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/message"
-	"clara/internal/db/entstore"
 	"clara/pkg/model"
 )
 
@@ -41,7 +40,7 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 	for index, row := range rows[1:] {
 		file, err := MessageFile(row)
 		if err != nil || file == nil || file.SourcePath != paths[index] || !blob.IsConversationFilePath(file.Path) || row.Body != "" ||
-			row.Role != "user" || row.SendKey != first.MessageID || row.Key != entstore.MessageAttachmentKey(first.MessageID, index) {
+			row.Role != "user" || row.SendKey != first.MessageID || row.Key != messageAttachmentKey(first.MessageID, index) {
 			t.Fatalf("unexpected file message: %+v, %+v, %v", row, file, err)
 		}
 		uploaded = append(uploaded, file.Path)

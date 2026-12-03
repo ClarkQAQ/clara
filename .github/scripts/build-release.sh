@@ -36,21 +36,19 @@ for platform in windows/amd64 linux/amd64 linux/arm64 darwin/arm64; do
     test "$("$binary" --version)" = "Clara Code $VERSION"
   fi
 
-  cp licenses/clara-code/{LICENSE,NOTICE} "$stage/"
-  expected_contents="$(printf '%s\n' LICENSE NOTICE "$executable")"
   if [[ "$os" == windows ]]; then
     archive="$package.zip"
     (
       cd "$stage"
-      zip -X -q "$assets_dir/$archive" LICENSE NOTICE "$executable"
+      zip -X -q - "$executable" > "$assets_dir/$archive"
     )
     unzip -tq "$assets_dir/$archive"
-    test "$(unzip -Z -1 "$assets_dir/$archive")" = "$expected_contents"
+    test "$(unzip -Z -1 "$assets_dir/$archive")" = "$executable"
     unzip -p "$assets_dir/$archive" "$executable" | cmp - "$binary"
   else
     archive="$package.tar.gz"
-    COPYFILE_DISABLE=1 tar -czf "$assets_dir/$archive" -C "$stage" LICENSE NOTICE "$executable"
-    test "$(tar -tzf "$assets_dir/$archive")" = "$expected_contents"
+    COPYFILE_DISABLE=1 tar -czf "$assets_dir/$archive" -C "$stage" "$executable"
+    test "$(tar -tzf "$assets_dir/$archive")" = "$executable"
     tar -xOzf "$assets_dir/$archive" "$executable" | cmp - "$binary"
   fi
   archives+=("$archive")

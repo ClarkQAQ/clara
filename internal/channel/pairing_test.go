@@ -225,31 +225,20 @@ func TestBotReplacementRetiresPreviousRoutes(t *testing.T) {
 	ctx := t.Context()
 	service, cfg := pairingService(t, "", nil)
 	database := service.database
-	if err := database.ChannelBinding.Create().SetID("legacy").SetAccountID("one").SetPlatform(channelbinding.PlatformTelegram).
-		SetPeer("old-peer").SetCredentialHash("legacy-hash").SetCredential([]byte("sealed-legacy-credential")).SetEnabled(true).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := database.ChannelDelivery.Create().SetID("pending").SetBindingID("legacy").SetTurnID("turn").SetSequence(1).
-		SetCredential([]byte("sealed-legacy-credential")).SetBody("queued").SetReplyKey("").Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Prepare(ctx); err != nil {
-		t.Fatal(err)
-	}
-	legacy, err := database.ChannelBinding.Get(ctx, "legacy")
-	if err != nil || legacy.Enabled || legacy.BotID != "" || string(legacy.Credential) != "retired:legacy" {
-		t.Fatalf("legacy route was not retired: %v %v", legacy, err)
-	}
-	delivery, err := database.ChannelDelivery.Get(ctx, "pending")
-	if err != nil || delivery.State != "canceled" || string(delivery.Credential) != "retired:legacy" {
-		t.Fatalf("legacy delivery was not retired: %v %v", delivery, err)
-	}
 	code, err := service.CreatePairing(ctx, "one", "telegram")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, name, err := service.claimPairing(ctx, "123", "old-peer", code.Code, true); err != nil || name == "" {
-		t.Fatalf("legacy route blocked fresh pairing: %q %v", name, err)
+		t.Fatalf("pair first bot: %q %v", name, err)
+	}
+	route, err := database.ChannelBinding.Query().Where(channelbinding.BotIDEQ("123")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.ChannelDelivery.Create().SetID("pending").SetBindingID(route.ID).SetTurnID("turn").SetSequence(1).
+		SetCredential(route.Credential).SetBody("queued").SetReplyKey("").Exec(ctx); err != nil {
+		t.Fatal(err)
 	}
 	unused, err := service.CreatePairing(ctx, "one", "telegram")
 	if err != nil {
@@ -278,6 +267,15 @@ func TestBotReplacementRetiresPreviousRoutes(t *testing.T) {
 	}
 	cfg.TelegramBotToken = "456:" + strings.Repeat("c", 25)
 	start(0)
+	retired := "retired:" + route.ID
+	previous, err := database.ChannelBinding.Get(ctx, route.ID)
+	if err != nil || previous.Enabled || previous.BotID != "" || string(previous.Credential) != retired {
+		t.Fatalf("previous route was not retired: %v %v", previous, err)
+	}
+	delivery, err := database.ChannelDelivery.Get(ctx, "pending")
+	if err != nil || delivery.State != "canceled" || string(delivery.Credential) != retired {
+		t.Fatalf("previous delivery was not retired: %v %v", delivery, err)
+	}
 	cfg.TelegramBotToken = "123:" + strings.Repeat("b", 25)
 	restored := start(0)
 	state, err = restored.CheckPairing(ctx, "one", unused.ID)

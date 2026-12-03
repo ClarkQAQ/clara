@@ -264,10 +264,6 @@ func validateParent(ctx context.Context, client *ent.Client, spaceID, pageID, pa
 	return nil
 }
 
-func pageVersionPath(spaceID, pageID string, revision int64) string {
-	return path.Join("/", spaceID, pageID, strconv.FormatInt(revision, 10)+".md")
-}
-
 func pageDocumentPath(spaceID, pageID string) string {
 	return path.Join(pageRootPath(spaceID, pageID), pageDocumentName)
 }

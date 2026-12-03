@@ -35,7 +35,6 @@ func TestCalendarPersistence(t *testing.T) {
 			t.Run("civil dates and DST", func(t *testing.T) { exerciseDateRanges(t, svc) })
 			t.Run("search and pagination", func(t *testing.T) { exerciseSearch(t, svc) })
 			t.Run("legacy location receipts", func(t *testing.T) { exerciseLegacyLocationReceipts(t, svc) })
-			t.Run("legacy location search reindex", func(t *testing.T) { exerciseLocationSearchReindex(t, svc) })
 			t.Run("committed change receipts", func(t *testing.T) { exerciseCommittedChanges(t, svc) })
 			t.Run("task scopes and overdue deadlines", func(t *testing.T) { exerciseTaskScopes(t, svc) })
 			t.Run("overdue pagination", func(t *testing.T) { exerciseOverduePagination(t, svc) })

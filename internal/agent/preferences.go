@@ -121,11 +121,16 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 	return out, err
 }
 
+func ResolvePersonalAgentAvatarPath(name string) string {
+	if strings.HasPrefix(name, "preset:") && !isPersonalAgentAvatarPreset(name) {
+		return claraFaceAvatar
+	}
+	return name
+}
+
 func isPersonalAgentAvatarPreset(name string) bool {
 	return slices.Contains([]string{
 		claraFaceAvatar,
-		"preset:clara/gentle", "preset:clara/happy", "preset:clara/shy",
-		"preset:clara/surprised", "preset:clara/wink", "preset:clara/sleepy",
 		"preset:personal-agent/star", "preset:personal-agent/moon", "preset:personal-agent/cloud", "preset:personal-agent/flower",
 		"preset:personal-agent/rabbit", "preset:personal-agent/cat", "preset:personal-agent/headphones", "preset:personal-agent/glasses",
 	}, name)

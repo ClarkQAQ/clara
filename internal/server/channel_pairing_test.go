@@ -91,12 +91,13 @@ func TestRetiredWeComChannelRPC(t *testing.T) {
 	ctx := t.Context()
 	database := app.Auth.DB
 	const bindingID, pairingID = "retired-channel", "legacy-pairing"
+	const retiredCredential = "retired:" + bindingID
 	if err := database.ChannelBinding.Create().SetID(bindingID).SetAccountID("one").SetPlatform(channelbinding.PlatformWecom).
-		SetPeer("legacy-peer").SetBotID("legacy-bot").SetCredential([]byte("legacy-route")).SetCredentialHash("legacy-route").SetEnabled(true).Exec(ctx); err != nil {
+		SetPeer("legacy-peer").SetCredential([]byte(retiredCredential)).SetCredentialHash(retiredCredential).SetEnabled(false).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := database.ChannelPairing.Create().SetID(pairingID).SetAccountID("one").SetPlatform("wecom").
-		SetBotID("legacy-bot").SetCodeHash("legacy-hash").SetExpiresAt(time.Now().Add(time.Hour).UnixMilli()).Exec(ctx); err != nil {
+		SetBotID("legacy-bot").SetCodeHash("legacy-hash").SetExpiresAt(time.Now().Add(-time.Hour).UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	cfg := app.Auth.Config
@@ -136,7 +137,7 @@ func TestRetiredWeComChannelRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored, err := database.ChannelBinding.Get(ctx, bindingID)
-	if err != nil || stored.Enabled {
+	if err != nil || stored.Enabled || stored.CredentialHash != retiredCredential {
 		t.Fatalf("removed channel binding history: %v, %v", stored, err)
 	}
 }

@@ -1,6 +1,6 @@
 # Developing Clara Cloud
 
-Build from the repository root with Go 1.27, Bun, and `protoc`. Follow the [local setup guide](README.md#local-setup) before running the service.
+Build from the repository root with Go 1.27.4, Bun, and `protoc`. Follow the [local setup guide](README.md#local-setup) before running the service.
 
 The service entry point is `cmd/clara-cloud`. Server code lives in `internal/server`, and `web` contains the React application. Both Cloud and Code use the shared Go packages under `pkg`.
 
@@ -29,3 +29,36 @@ Run the face-state unit tests separately with `(cd web && bun test ./face-state.
 Ent schemas live in `internal/db/ent/schema/`. Run `go generate ./internal/db/ent` to generate with the pinned `go tool ent`. This works offline after the Go dependency cache is populated, without scripts, the Atlas CLI, or hosted services.
 
 The `go test -v ./internal/db/entstore` command uses temporary SQLite by default. To run the PostgreSQL cases, set `TEST_POSTGRES_DSN` to a local database dedicated to testing. The test user must be able to create schemas. Tests create and remove a separate temporary schema and explicitly skip PostgreSQL if the DSN is missing. To verify a migrated data directory, stop its service, complete SQLite checkpointing, set `CLARA_MIGRATED_SNAPSHOT` to the directory, and run `go test ./internal/db/entstore -run TestMigratedSnapshot`. The test modifies only a copy and starts no background work.
+
+### Add a database migration
+
+For an additive schema change, edit the Ent schema and regenerate the client. For example, a release that adds an optional conversation label could add this field to `Conversation.Fields` in `internal/db/ent/schema/conversations.go`.
+
+```go
+field.String("display_label").Optional().Nillable(),
+```
+
+Run `go generate ./internal/db/ent`. The server's existing Ent initialization creates the nullable column on SQLite and PostgreSQL. Existing rows start with a null label. Verify both a new installation and an existing database with conversation rows before releasing the change.
+
+If existing conversations must instead inherit their title as the initial label, include a separate migration for that release. Run it with the service stopped after initializing the target schema. The transaction below uses the generated `conversation` predicates and can be retried because it only fills null labels.
+
+```go
+func backfillDisplayLabels(ctx context.Context, store *entstore.Store) error {
+	return store.Write(ctx, func(tx *ent.Tx) error {
+		rows, err := tx.Conversation.Query().
+			Where(conversation.DisplayLabelIsNil(), conversation.TitleNEQ("")).
+			Select(conversation.FieldID, conversation.FieldTitle).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if err := tx.Conversation.UpdateOneID(row.ID).SetDisplayLabel(row.Title).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+```
+
+Document the affected data and the command in the release notes. Test the data step twice on a disposable copy and verify previously set labels are preserved.

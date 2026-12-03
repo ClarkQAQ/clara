@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -268,73 +267,4 @@ func searchExcerpt(body, query string, terms []string) string {
 	runes := []rune(body)
 	start = min(start, len(runes))
 	return string(runes[start:min(len(runes), start+150)])
-}
-
-func (s *Store) BackfillSearch(ctx context.Context) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
-	for {
-		rows, err := s.db.File.Query().Where(file.SearchIndexedEQ(false),
-			file.Or(file.KindNEQ(string(Index)), entstore.IndexDocumentFile)).WithBlob().Order(ent.Asc(file.FieldID)).Limit(50).All(ctx)
-		if err != nil || len(rows) == 0 {
-			return err
-		}
-		// Load content before opening the metadata transaction. The digest is
-		// rechecked inside the transaction before the result can be published.
-		texts := make(map[int64]string, len(rows))
-		for _, node := range rows {
-			if node.Digest == nil || Scope(node.Kind) == sharedSkillSnapshot || Scope(node.Kind) == LegacyInstructions {
-				continue
-			}
-			reader, err := s.backend.open(ctx, *node.Digest)
-			if err != nil {
-				return fmt.Errorf("backfill file %d: %w", node.ID, err)
-			}
-			data, err := io.ReadAll(io.LimitReader(reader, searchTextLimit+1))
-			if err := errors.Join(err, reader.Close()); err != nil {
-				return err
-			}
-			texts[node.ID] = searchableBytes(data)
-		}
-		byAccount := make(map[string][]*ent.File)
-		for _, node := range rows {
-			byAccount[node.AccountID] = append(byAccount[node.AccountID], node)
-		}
-		for _, account := range slices.Sorted(maps.Keys(byAccount)) {
-			if err := s.backfillOwnerSearch(ctx, account, byAccount[account], texts); err != nil {
-				return err
-			}
-		}
-	}
-}
-
-func (s *Store) backfillOwnerSearch(ctx context.Context, account string, nodes []*ent.File, texts map[int64]string) error {
-	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
-		for _, node := range nodes {
-			current, err := tx.File.Get(ctx, node.ID)
-			if ent.IsNotFound(err) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if current.SearchIndexed || digestValue(current.Digest) != digestValue(node.Digest) {
-				continue
-			}
-			current, err = current.Update().SetPath(current.Path).SetSearchText(texts[node.ID]).SetSearchIndexed(true).Save(ctx)
-			if err != nil {
-				return err
-			}
-			if err := s.Scope(Scope(node.Kind)).updateNodeIndex(ctx, tx, current); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func digestValue(digest *string) string {
-	if digest == nil {
-		return ""
-	}
-	return *digest
 }

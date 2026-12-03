@@ -193,12 +193,6 @@ func TestIndexHidesLegacyEntriesAndRejectsDirectoryOperations(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := files.BackfillSearch(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if indexed, err := database.File.Query().Where(file.IDIn(legacyIDs...), file.SearchIndexedEQ(true)).Exist(ctx); err != nil || indexed {
-		t.Fatalf("legacy entries indexed = %t, %v", indexed, err)
-	}
 	entries, err := store.List(ctx, "one", "/")
 	if err != nil || len(entries) != 1 || entries[0].Path != visible {
 		t.Fatalf("root entries = %+v, %v", entries, err)

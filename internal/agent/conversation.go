@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agentcontext"
@@ -350,7 +352,7 @@ func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.C
 		}
 		target := conversationAttachmentPath(branch.ID+":"+name, 0, label)
 		err := s.Blobs.BackfillConversationFile(ctx, tx, branch.AccountID, branch.ID, branch.Title, name, target,
-			blob.ConversationFiles, time.UnixMilli(row.CreatedAt), inheritedAttachmentKey)
+			blob.ConversationFiles, time.UnixMilli(row.CreatedAt), blob.ConversationBranchAttachmentKey)
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
@@ -398,6 +400,66 @@ func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.C
 		}
 	}
 	return body, attachments, nil, nil
+}
+
+func localURI(name string) string {
+	return (agentfs.Target{Scheme: "local", Path: name}).String()
+}
+
+// rewriteAttachmentJSON changes structured paths and the attachment lines we
+// added to saved model input. It leaves user and assistant chat messages intact.
+func rewriteAttachmentJSON(raw []byte, refs map[string]string) []byte {
+	if len(raw) == 0 || len(refs) == 0 {
+		return nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	if decoder.Decode(&value) != nil || !rewriteAttachmentValue(value, refs) {
+		return nil
+	}
+	encoded, _ := json.Marshal(value)
+	return encoded
+}
+
+func rewriteAttachmentValue(value any, refs map[string]string) bool {
+	changed := false
+	switch value := value.(type) {
+	case []any:
+		for _, item := range value {
+			changed = rewriteAttachmentValue(item, refs) || changed
+		}
+	case map[string]any:
+		for key, item := range value {
+			if text, ok := item.(string); ok {
+				switch key {
+				case "path", "from", "to", "cwd", "workdir", "text", "detail":
+					if replacement := refs[text]; replacement != "" {
+						value[key] = replacement
+						changed = true
+					} else if key == "text" {
+						lines := strings.Split(text, "\n")
+						for index, line := range lines {
+							name, attachment := strings.CutPrefix(line, "Attachment: ")
+							if replacement := refs[name]; attachment && replacement != "" {
+								lines[index] = "Attachment: " + replacement
+								value[key] = strings.Join(lines, "\n")
+								changed = true
+							}
+						}
+					}
+				case "input":
+					if replacement := rewriteAttachmentJSON([]byte(text), refs); replacement != nil {
+						value[key] = string(replacement)
+						changed = true
+					}
+				}
+			} else {
+				changed = rewriteAttachmentValue(item, refs) || changed
+			}
+		}
+	}
+	return changed
 }
 
 func withoutUndeliveredSubmission() predicate.Message {

@@ -45,13 +45,13 @@ for arch in amd64 arm64; do
   # The host cannot execute Windows tests. The wrapper only accepts a built test binary.
   CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go test -exec true -count=1 ./cmd/clara-code \
     ./internal/{cli,clipboard,coding,filelock,session,setting,terminal}/... ./pkg/{appwire,core,model,tool,util}/... ./examples/...
-  cp licenses/clara-code/{LICENSE,NOTICE} "$windows_dir/"
-  touch -d "@$SOURCE_DATE_EPOCH" "$windows_dir/"{clara-code.exe,LICENSE,NOTICE}
+  touch -d "@$SOURCE_DATE_EPOCH" "$windows_dir/clara-code.exe"
   rm -f "$package_dir/$archive"
   (
     cd "$windows_dir"
-    TZ=UTC zip -X -q "$package_dir/$archive" LICENSE NOTICE clara-code.exe
+    TZ=UTC zip -X -q "$package_dir/$archive" clara-code.exe
     unzip -t "$package_dir/$archive"
+    test "$(unzip -Z -1 "$package_dir/$archive")" = clara-code.exe
     unzip -p "$package_dir/$archive" clara-code.exe | cmp - clara-code.exe
   )
   (
@@ -62,12 +62,11 @@ for arch in amd64 arm64; do
   rm -r "$windows_dir"
 done
 
-cp licenses/clara-code/{LICENSE,NOTICE} "$context/"
-cp licenses/clara-code/{LICENSE,NOTICE} "$context/homebrew/"
+homebrew_archive="$package_dir/clara-code-darwin-arm64.tar.gz"
 tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
-  -C "$context/homebrew" -cf - LICENSE NOTICE clara-code \
-  | gzip -n > "$package_dir/clara-code-darwin-arm64.tar.gz"
-tar -tzf "$package_dir/clara-code-darwin-arm64.tar.gz"
+  -C "$context/homebrew" -cf - clara-code | gzip -n > "$homebrew_archive"
+test "$(tar -tzf "$homebrew_archive")" = clara-code
+tar -xOzf "$homebrew_archive" clara-code | cmp - "$context/homebrew/clara-code"
 rm -r "$context/homebrew"
 
 cp .forgejo/packaging/arch/{Dockerfile,PKGBUILD} "$context/"

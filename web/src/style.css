@@ -70,6 +70,7 @@ small, .subtle { color: var(--muted); }
 .clara-mark { background: var(--cyan); border-radius: 50%; display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; }
 .clara-mark::after { content: ""; background: #12202a; border-radius: 50%; width: 40%; height: 40%; }
 .clara-mark.large { width: 57px; height: 57px; }
+.clara-brand-mark { width: 57px; height: 57px; }
 .shell {
   --shell-radius: 16px;
   --shell-divider: color-mix(in srgb, var(--line) 66%, var(--base));

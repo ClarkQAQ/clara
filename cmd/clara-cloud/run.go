@@ -43,7 +43,7 @@ import (
 )
 
 func run(args []string) error {
-	const usage = "clara-cloud [server [--demo] | keygen | admin EMAIL | migrate-message-attachments --dry-run|--apply]"
+	const usage = "clara-cloud [server [--demo] | keygen | admin EMAIL]"
 	const serverUsage = "clara-cloud server [--demo]"
 	command := "server"
 	if len(args) > 0 {
@@ -76,7 +76,6 @@ func run(args []string) error {
 		if len(args) != 1 {
 			return errors.New("usage: " + usage)
 		}
-	case "migrate-message-attachments":
 	default:
 		return errors.New("usage: " + usage)
 	}
@@ -87,8 +86,6 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch command {
-	case "migrate-message-attachments":
-		return migrateAttachmentMessages(ctx, databaseConfig(cfg), args)
 	case "admin":
 		database, err := entstore.Open(ctx, databaseConfig(cfg))
 		if err != nil {
@@ -103,51 +100,6 @@ func run(args []string) error {
 
 func databaseConfig(cfg config.Env) entstore.Config {
 	return entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
-}
-
-func migrateAttachmentMessages(ctx context.Context, cfg entstore.Config, args []string) error {
-	if len(args) != 1 || (args[0] != "--dry-run" && args[0] != "--apply") {
-		return errors.New("usage: clara-cloud migrate-message-attachments --dry-run|--apply")
-	}
-	if args[0] == "--dry-run" {
-		store, err := entstore.Open(ctx, cfg)
-		if err != nil {
-			return err
-		}
-		defer store.Close()
-		report, err := store.InspectAttachmentMigration(ctx)
-		if err == nil {
-			printAttachmentMigration("dry run", report)
-		}
-		return err
-	}
-	if cfg.DataRoot == "" {
-		return errors.New("DATA_ROOT is required")
-	}
-	lock := flock.New(filepath.Join(cfg.DataRoot, "server.lock"))
-	defer lock.Close()
-	locked, err := lock.TryLock()
-	if err != nil {
-		return err
-	}
-	if !locked {
-		return errors.New("stop the workspace server before migrating message attachments")
-	}
-	store, err := entstore.InitializeServer(ctx, cfg)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-	report, err := store.MigrateMessageAttachments(ctx)
-	if err == nil {
-		printAttachmentMigration("complete", report)
-	}
-	return err
-}
-
-func printAttachmentMigration(state string, report entstore.AttachmentMigrationReport) {
-	fmt.Printf("%s: scanned %d messages, normalized %d messages with %d attachments, added %d message rows\n",
-		state, report.Messages, report.LegacyMessages, report.Attachments, report.AddedMessages)
 }
 
 func serve(ctx context.Context, cfg config.Env, demo bool) error {
@@ -246,20 +198,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.WebSearch = webSearch
 	agents.WebFetchEnabled = cfg.WebSearchFetchEnabled
 	personalCalendar := calendar.New(database)
-	if err := personalCalendar.ReindexSearch(ctx); err != nil {
-		return fmt.Errorf("reindex calendar search: %w", err)
-	}
 	agents.Calendar = personalCalendar
 	spaces := knowledge.New(database, objects)
-	if err := spaces.MigrateStorage(ctx); err != nil {
-		return err
-	}
-	if err := agents.MigrateLegacyAgentFiles(ctx); err != nil {
-		return err
-	}
-	if err := objects.BackfillSearch(ctx); err != nil {
-		return err
-	}
 	agents.Knowledge = spaces
 	agents.AutomationSecrets = credentials
 	agents.ImageReferenceSecrets = credentials

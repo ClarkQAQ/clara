@@ -122,11 +122,16 @@ func asConversation(value *ent.Conversation) *v1.Conversation {
 	if value == nil {
 		return nil
 	}
+	clara := value.Kind == conversation.KindClara
+	avatarPath := value.AvatarPath
+	if clara {
+		avatarPath = agent.ResolvePersonalAgentAvatarPath(avatarPath)
+	}
 	return &v1.Conversation{
-		Id: value.ID, Title: value.Title, Clara: value.Kind == conversation.KindClara, Archived: value.Archived, HideDetails: value.HideDetails,
+		Id: value.ID, Title: value.Title, Clara: clara, Archived: value.Archived, HideDetails: value.HideDetails,
 		UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == conversation.KindOrdinary && value.PlanMode, Pinned: value.Pinned, Color: value.Color,
 		Paused: value.Paused, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
-		ManualOrder: value.ManualOrder, AvatarPath: value.AvatarPath, Locked: value.Locked, Temporary: value.Temporary,
+		ManualOrder: value.ManualOrder, AvatarPath: avatarPath, Locked: value.Locked, Temporary: value.Temporary,
 		BranchSourceId: value.BranchSourceID, BranchSourceTitle: value.BranchSourceTitle, BranchAfterMessageSequence: value.BranchAfterMessageSequence,
 		Meta: asConversationMeta(value.Meta),
 	}

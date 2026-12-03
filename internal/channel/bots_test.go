@@ -11,12 +11,12 @@ import (
 	"clara/internal/testutil/postgresfixture"
 )
 
-func TestPrepareRetiresWeComRoutes(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { testRetireWeCom(t, "") })
-	t.Run("Postgres", func(t *testing.T) { testRetireWeCom(t, postgresfixture.DSN(t)) })
+func TestPrepareLeavesHistoricWeComRoutesDormant(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { testDormantWeCom(t, "") })
+	t.Run("Postgres", func(t *testing.T) { testDormantWeCom(t, postgresfixture.DSN(t)) })
 }
 
-func testRetireWeCom(t *testing.T, dsn string) {
+func testDormantWeCom(t *testing.T, dsn string) {
 	t.Helper()
 	ctx := t.Context()
 	service, _ := pairingService(t, dsn, nil)
@@ -65,27 +65,23 @@ func testRetireWeCom(t *testing.T, dsn string) {
 		}
 	}
 	pairing, err := database.ChannelPairing.Get(ctx, "old-code")
-	if err != nil || pairing.ExpiresAt > time.Now().UnixMilli() {
-		t.Fatalf("old pairing not expired: %v %v", pairing, err)
+	if err != nil || pairing.ExpiresAt != now+time.Hour.Milliseconds() {
+		t.Fatalf("historic pairing changed: %v %v", pairing, err)
 	}
 	old, err := database.ChannelBinding.Get(ctx, "old-route")
-	if err != nil || old.Enabled || old.BotID != "" || old.Cursor != "" || old.CredentialHash != "retired:old-route" {
-		t.Fatalf("old route not retired: %v %v", old, err)
+	if err != nil || !old.Enabled || old.BotID != "old-bot" || old.Cursor != "old-cursor" || old.CredentialHash != "old-hash" {
+		t.Fatalf("historic route changed: %v %v", old, err)
 	}
 	if bindings, err := service.List(ctx, "one"); err != nil || len(bindings) != 1 || bindings[0].ID != "wechat-route" || !bindings[0].Enabled {
 		t.Fatalf("unexpected active routes: %v %v", bindings, err)
 	}
 	for _, previous := range states {
 		delivery, err := database.ChannelDelivery.Get(ctx, previous)
-		want := "canceled"
-		if previous == "delivered" {
-			want = previous
-		}
-		if err != nil || delivery.State != want || !bytes.Equal(delivery.Credential, old.Credential) {
+		if err != nil || delivery.State != previous || !bytes.Equal(delivery.Credential, old.Credential) {
 			t.Fatalf("old %s delivery: %v %v", previous, delivery, err)
 		}
 		msg, err := database.Message.Query().Where(message.KeyEQ("message-" + previous)).Only(ctx)
-		if err != nil || msg.DeliveryState != want {
+		if err != nil || msg.DeliveryState != previous {
 			t.Fatalf("old %s message: %v %v", previous, msg, err)
 		}
 	}

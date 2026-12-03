@@ -10,13 +10,13 @@
 
 ## Build and local development
 
-Use Go 1.27, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache.
+Use Go 1.27.4, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to download dependencies and verify the module cache.
 
 - `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
 - `go generate ./cmd/clara-cloud` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
 - `go generate ./...` generates RPC, Ent, Code session queries, and web assets. Use `go generate ./internal/db/ent` for Ent or `go generate ./internal/session` for Code's SQLite query code.
 - Follow the [Cloud setup guide](docs/cloud/README.md) before first startup. Run `go run ./cmd/clara-cloud keygen` to generate keys and `go run ./cmd/clara-cloud server` to start the service. Pass `--demo` to `server` for the deterministic test model.
-- `(cd web && bun run dev)` starts Vite and proxies to the local Go service. `make build-cloud` builds a binary with the embedded web assets. `make build-code` builds the standalone CLI. Use `go run ./cmd/clara-code --demo` to try it in a terminal.
+- `(cd web && bun run dev)` starts Vite and proxies to the local Go service. Run `(cd web && bun run build)` before `go build -o clara-cloud ./cmd/clara-cloud` to embed the WebUI. Build the standalone CLI with `go build -o clara-code ./cmd/clara-code`, or try it with `go run ./cmd/clara-code --demo`.
 
 ## Code style
 
@@ -30,7 +30,7 @@ Format Go with `gofmt` and tabs. Use two-space indentation for frontend code, `P
 
 Go tests use the standard library's `testing` package. Place tests beside their implementation, in `*_test.go` files with `TestXxx` functions. Run `go test ./...`, and run `go test -race ./...` for changes involving concurrency. There is no coverage threshold. Cover key paths and regressions when changing behavior.
 
-Run `make check-code` for the CLI and shared Go packages. For terminal changes, run the platform PTY or tmux tests. Use local deterministic model and HTTP fixtures for protocol and tool tests.
+Run `sh scripts/check-code.sh` for the CLI and shared Go packages. For terminal changes, run the platform PTY or tmux tests. Use local deterministic model and HTTP fixtures for protocol and tool tests.
 
 For new or changed frontend features, run `(cd web && bun run build && bun test)` and verify the affected flows and regressions in a browser as directed by [DESIGN.md](DESIGN.md). Choose browsers and viewports relevant to the change. Use a separate temporary data directory if starting the backend. Start with `go run ./cmd/clara-cloud server --demo` when a model reply is needed.
 
