@@ -18,13 +18,18 @@ import (
 	"time"
 
 	"clara/internal/filelock"
-	"clara/internal/session/internal/sessiondb"
+	"clara/internal/session/internal/ent"
+	entsession "clara/internal/session/internal/ent/session"
+	"clara/internal/session/internal/ent/sessionturn"
+	entturn "clara/internal/session/internal/ent/turn"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	"clara/pkg/tool"
 	"clara/pkg/util/errs"
 	"clara/pkg/util/id"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const maxCheckpoint = core.MaxStateBytes + 12<<20
@@ -114,7 +119,7 @@ type Store struct {
 	home            string
 	mu              sync.Mutex
 	lock            *os.File
-	db              *sql.DB
+	db              *ent.Client
 	draft           bool
 	data            sessionData
 	compactionCount uint64
@@ -143,14 +148,14 @@ func Open(home, sessionID, project string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	savedProject, err := sessiondb.New(db).GetSessionProject(ctx, sessionID)
-	if errors.Is(err, sql.ErrNoRows) {
+	row, err := db.Session.Query().Where(entsession.IDEQ(sessionID)).Select(entsession.FieldProject).Only(ctx)
+	if ent.IsNotFound(err) {
 		err = os.ErrNotExist
 	}
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	if savedProject != project {
+	if row.Project != project {
 		return nil, errors.Join(ErrProjectMismatch, db.Close())
 	}
 	s := New(home, Meta{})
@@ -165,9 +170,9 @@ func Open(home, sessionID, project string) (*Store, error) {
 }
 
 func (s *Store) restore(ctx context.Context, sessionID, project string) error {
-	queries := sessiondb.New(s.db)
-	row, err := queries.GetSession(ctx, sessionID)
-	if errors.Is(err, sql.ErrNoRows) {
+	row, err := s.db.Session.Query().Where(entsession.IDEQ(sessionID)).
+		Select(entsession.FieldMetadata, entsession.FieldCheckpoint).Only(ctx)
+	if ent.IsNotFound(err) {
 		return os.ErrNotExist
 	}
 	if err != nil {
@@ -190,7 +195,8 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 	if data.State.ID != sessionID {
 		return errors.New("invalid session checkpoint")
 	}
-	data.Turns, err = queries.ListSessionTurns(ctx, sessionID)
+	data.Turns, err = s.db.SessionTurn.Query().Where(sessionturn.SessionIDEQ(sessionID)).
+		Order(sessionturn.ByPosition()).Select(sessionturn.FieldTurnID).Strings(ctx)
 	if err != nil {
 		return err
 	}
@@ -358,7 +364,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		if err != nil {
 			return err
 		}
-		changes.started = &sessiondb.InsertTurnParams{ID: state.ActiveRun, BeforeMessages: body}
+		changes.started = &turnStart{id: state.ActiveRun, beforeMessages: body}
 		next.Active = &Turn{ID: state.ActiveRun, started: started}
 		next.Active.Planning, _ = ctx.Value(planningKey{}).(bool)
 		if at := len(before); at < len(state.Messages) {
@@ -526,8 +532,13 @@ func cloneState(state core.State) core.State {
 	return state
 }
 
+type turnStart struct {
+	id             string
+	beforeMessages []byte
+}
+
 type turnChanges struct {
-	started   *sessiondb.InsertTurnParams
+	started   *turnStart
 	completed *Turn
 }
 
@@ -563,17 +574,17 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 		}
 	}
 	key := next.Meta.Updated.Format(updatedKey)
-	err = transact(ctx, s.db, func(q *sessiondb.Queries) error {
-		if err := saveSessionRow(ctx, q, next.Meta, key, meta, body, first); err != nil {
+	err = transact(ctx, s.db, func(tx *ent.Tx) error {
+		if err := saveSessionRow(ctx, tx.Session, next.Meta, key, meta, body, first); err != nil {
 			return err
 		}
 		if changes.started != nil {
-			if err := q.InsertTurn(ctx, *changes.started); err != nil {
+			if err := tx.Turn.Create().SetID(changes.started.id).SetBeforeMessages(changes.started.beforeMessages).Exec(ctx); err != nil {
 				return err
 			}
 		}
 		if changes.completed != nil {
-			if err := updateTranscript(ctx, q, changes.completed.ID, transcript); err != nil {
+			if err := updateTranscript(ctx, tx.Turn, changes.completed.ID, transcript); err != nil {
 				return err
 			}
 		}
@@ -582,9 +593,8 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 			start = 0
 		}
 		for index := start; index < len(next.Turns); index++ {
-			if err := q.AppendSessionTurn(ctx, sessiondb.AppendSessionTurnParams{
-				SessionID: next.Meta.ID, Position: int64(index), TurnID: next.Turns[index],
-			}); err != nil {
+			if err := tx.SessionTurn.Create().SetSessionID(next.Meta.ID).SetPosition(index).
+				SetTurnID(next.Turns[index]).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -598,28 +608,26 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 	return nil
 }
 
-func saveSessionRow(ctx context.Context, q *sessiondb.Queries, meta Meta, key string, metadata, checkpoint []byte, first bool) error {
-	var rows int64
-	var err error
+func saveSessionRow(ctx context.Context, sessions *ent.SessionClient, meta Meta, key string, metadata, checkpoint []byte, first bool) error {
 	if first {
-		rows, err = q.InsertSession(ctx, sessiondb.InsertSessionParams{
-			ID: meta.ID, Project: meta.Project, Cwd: meta.Cwd,
-			UpdatedKey: key, Metadata: metadata, Checkpoint: checkpoint,
-		})
-	} else {
-		rows, err = q.UpdateSession(ctx, sessiondb.UpdateSessionParams{
-			ID: meta.ID, Project: meta.Project, Cwd: meta.Cwd,
-			UpdatedKey: key, Metadata: metadata, Checkpoint: checkpoint,
-		})
+		err := sessions.Create().SetID(meta.ID).SetProject(meta.Project).SetCwd(meta.Cwd).
+			SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint).Exec(ctx)
+		var constraint *sqlite.Error
+		if errors.As(err, &constraint) && constraint.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY {
+			return errs.ErrConflict
+		}
+		return err
 	}
+	rows, err := sessions.Update().Where(entsession.IDEQ(meta.ID)).SetProject(meta.Project).SetCwd(meta.Cwd).
+		SetUpdatedKey(key).SetMetadata(metadata).SetCheckpoint(checkpoint).Save(ctx)
 	if err == nil && rows != 1 {
 		return errs.ErrConflict
 	}
 	return err
 }
 
-func updateTranscript(ctx context.Context, q *sessiondb.Queries, runID string, body []byte) error {
-	rows, err := q.UpdateTranscript(ctx, sessiondb.UpdateTranscriptParams{ID: runID, Transcript: body})
+func updateTranscript(ctx context.Context, turns *ent.TurnClient, runID string, body []byte) error {
+	rows, err := turns.Update().Where(entturn.IDEQ(runID)).SetTranscript(body).Save(ctx)
 	if err == nil && rows != 1 {
 		return errs.ErrNotFound
 	}
@@ -720,7 +728,7 @@ func (s *Store) ReadTurn(index int) (Turn, error) {
 	if s.db == nil || index < 0 || index >= len(s.data.Turns) {
 		return Turn{}, errs.ErrNotFound
 	}
-	turn, err := s.readTurn(context.Background(), sessiondb.New(s.db), s.data.Turns[index])
+	turn, err := s.readTurn(context.Background(), s.db.Turn, s.data.Turns[index])
 	if err != nil {
 		return Turn{}, err
 	}
@@ -741,16 +749,19 @@ func validRunID(id string) bool {
 	return strings.HasPrefix(id, "run_") && safeID.MatchString(id)
 }
 
-func (s *Store) readTurn(ctx context.Context, q *sessiondb.Queries, runID string) (Turn, error) {
+func (s *Store) readTurn(ctx context.Context, turns *ent.TurnClient, runID string) (Turn, error) {
 	var turn Turn
 	if !validRunID(runID) {
 		return turn, errors.New("invalid stored run ID")
 	}
-	body, err := q.GetTranscript(ctx, runID)
+	row, err := turns.Query().Where(entturn.IDEQ(runID)).Select(entturn.FieldTranscript).Only(ctx)
+	if ent.IsNotFound(err) {
+		return turn, sql.ErrNoRows
+	}
 	if err != nil {
 		return turn, err
 	}
-	err = decodePayload(s.home, body, maxTurn, &turn)
+	err = decodePayload(s.home, row.Transcript, maxTurn, &turn)
 	return turn, err
 }
 
@@ -765,7 +776,6 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	if s.data.Active != nil {
 		return nil, errs.ErrBusy
 	}
-	queries := sessiondb.New(s.db)
 	meta := s.data.Meta
 	meta.Parent, meta.ID = meta.ID, ""
 	meta.ForkPoint = nil
@@ -780,12 +790,15 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 		if index >= len(turns) || !validRunID(turns[index]) {
 			return nil, errors.New("invalid rewind position")
 		}
-		body, err := queries.GetBeforeMessages(ctx, turns[index])
+		row, err := s.db.Turn.Query().Where(entturn.IDEQ(turns[index])).Select(entturn.FieldBeforeMessages).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, sql.ErrNoRows
+		}
 		if err != nil {
 			return nil, err
 		}
 		messages = nil
-		if err := decodePayload(s.home, body, core.MaxStateBytes, &messages); err != nil {
+		if err := decodePayload(s.home, row.BeforeMessages, core.MaxStateBytes, &messages); err != nil {
 			return nil, err
 		}
 		turns = turns[:index]
@@ -816,7 +829,7 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	child.data.Commands = map[string]ToolActivity{}
 	allowed := map[string]bool{}
 	for _, turnID := range turns {
-		turn, err := s.readTurn(ctx, queries, turnID)
+		turn, err := s.readTurn(ctx, s.db.Turn, turnID)
 		if err != nil {
 			return nil, err
 		}
@@ -861,8 +874,8 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 		return errs.ErrNotFound
 	}
 	ctx := context.Background()
-	return transact(ctx, s.db, func(q *sessiondb.Queries) error {
-		turn, err := s.readTurn(ctx, q, runID)
+	return transact(ctx, s.db, func(tx *ent.Tx) error {
+		turn, err := s.readTurn(ctx, tx.Turn, runID)
 		if err != nil {
 			return err
 		}
@@ -874,7 +887,7 @@ func (s *Store) RecordFiles(runID, text string, attachments []Attachment) error 
 		if err != nil {
 			return err
 		}
-		return updateTranscript(ctx, q, runID, body)
+		return updateTranscript(ctx, tx.Turn, runID, body)
 	})
 }
 

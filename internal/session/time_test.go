@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/session/internal/sessiondb"
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/util/id"
@@ -31,7 +30,7 @@ func TestPersistedTimestampsKeepOffsetsPrecisionAndOldMessages(t *testing.T) {
 	if err := store.UpdateCommand(command); err != nil {
 		t.Fatal(err)
 	}
-	row, err := sessiondb.New(store.db).GetSession(t.Context(), sessionID)
+	row, err := store.db.Session.Get(t.Context(), sessionID)
 	if err != nil {
 		t.Fatal(err)
 	}

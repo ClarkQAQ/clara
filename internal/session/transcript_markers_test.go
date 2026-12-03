@@ -104,7 +104,8 @@ func TestCompactionAndForkMarkersFollowSessionBoundaries(t *testing.T) {
 	}
 	save()
 	finish("run_first", "Source title")
-	if _, err := store.db.ExecContext(ctx, `CREATE TRIGGER reject_compaction BEFORE UPDATE ON sessions
+	db := openFixtureDatabase(t, home)
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER reject_compaction BEFORE UPDATE ON sessions
 		BEGIN SELECT RAISE(ABORT, 'compaction checkpoint failed'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestCompactionAndForkMarkersFollowSessionBoundaries(t *testing.T) {
 	if saved, err := store.Load(ctx, state.ID); err != nil || len(saved.Messages) != 1 || Text(saved.Messages[0]) != "Source title" {
 		t.Fatalf("failed compaction changed model history: %+v, %v", saved.Messages, err)
 	}
-	if _, err := store.db.ExecContext(ctx, `DROP TRIGGER reject_compaction`); err != nil {
+	if _, err := db.ExecContext(ctx, `DROP TRIGGER reject_compaction`); err != nil {
 		t.Fatal(err)
 	}
 	compact(store, 1200)
@@ -173,7 +174,8 @@ func TestCompactionAndForkMarkersFollowSessionBoundaries(t *testing.T) {
 
 func TestRunWithoutFinalCheckpointDoesNotArchiveSuccessfulDuration(t *testing.T) {
 	ctx := t.Context()
-	store := New(t.TempDir(), Meta{Project: "/project"})
+	home := t.TempDir()
+	store := New(home, Meta{Project: "/project"})
 	defer store.Close()
 	started := time.Now().UTC()
 	state := core.State{
@@ -184,7 +186,8 @@ func TestRunWithoutFinalCheckpointDoesNotArchiveSuccessfulDuration(t *testing.T)
 	if err := store.Save(ctx, state); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.ExecContext(ctx, `CREATE TRIGGER reject_final_checkpoint BEFORE UPDATE OF transcript ON turns
+	db := openFixtureDatabase(t, home)
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER reject_final_checkpoint BEFORE UPDATE OF transcript ON turns
 		BEGIN SELECT RAISE(ABORT, 'test final checkpoint failure'); END`); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +197,7 @@ func TestRunWithoutFinalCheckpointDoesNotArchiveSuccessfulDuration(t *testing.T)
 	if err := store.Save(ctx, state); err == nil || store.TurnCount() != 0 {
 		t.Fatalf("failed checkpoint archived an ostensibly successful turn: %v", err)
 	}
-	if _, err := store.db.ExecContext(ctx, `DROP TRIGGER reject_final_checkpoint`); err != nil {
+	if _, err := db.ExecContext(ctx, `DROP TRIGGER reject_final_checkpoint`); err != nil {
 		t.Fatal(err)
 	}
 	state.ActiveRun = "run_second"

@@ -80,11 +80,14 @@ func TestGoalCheckpointMaterializesDraftAndRestoresHistory(t *testing.T) {
 func TestSaveGoalRollsBackWithItsTranscript(t *testing.T) {
 	ctx, home := t.Context(), t.TempDir()
 	const project = "/project"
-	db, err := openDatabase(ctx, home, true)
+	client, err := openDatabase(ctx, home, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db := openFixtureDatabase(t, home)
 	query := func(sql string) {
 		t.Helper()
 		if _, err := db.ExecContext(ctx, sql); err != nil {

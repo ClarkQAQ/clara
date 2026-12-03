@@ -2,8 +2,10 @@ package session
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,10 +14,25 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/session/internal/sessiondb"
+	"clara/internal/session/internal/ent/sessionturn"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/util/errs"
 )
+
+func openFixtureDatabase(t *testing.T, home string) *sql.DB {
+	t.Helper()
+	uri := databaseURI(filepath.Join(home, databaseName), url.Values{
+		"mode":    {"rw"},
+		"_pragma": {"busy_timeout(5000)", "foreign_keys(ON)"},
+	})
+	db, err := sql.Open("sqlite", uri.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
 
 func TestDraftSurvivesFailedFirstSave(t *testing.T) {
 	ctx, home := t.Context(), t.TempDir()
@@ -53,6 +70,14 @@ func TestDraftSurvivesFailedFirstSave(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].ID != state.ID || items[0].FirstPrompt != "first message" ||
 		items[0].Provider != "provider" || items[0].Model != "selected" || items[0].Effort != "high" || items[0].PlanEffort != "low" {
 		t.Fatalf("draft metadata was not saved with the first run: %+v, %v", items, err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := New(home, Meta{Project: "/project"})
+	defer duplicate.Close()
+	if err := duplicate.Save(ctx, state); !errors.Is(err, errs.ErrConflict) {
+		t.Fatalf("duplicate initial save returned %v", err)
 	}
 }
 
@@ -93,14 +118,16 @@ func TestConcurrentSQLiteInitialization(t *testing.T) {
 	if err != nil || len(items) != 4 {
 		t.Fatalf("sessions %+v, %v", items, err)
 	}
-	db, err := openDatabase(ctx, home, false)
-	if err != nil {
-		t.Fatal(err)
+	db := openFixtureDatabase(t, home)
+	var tables int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_schema
+		WHERE type = 'table' AND name IN ('sessions', 'turns', 'session_turns')`).Scan(&tables); err != nil || tables != 3 {
+		t.Fatalf("initialized %d session tables: %v", tables, err)
 	}
-	defer db.Close()
-	var applied int
-	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id = 1 AND is_applied").Scan(&applied); err != nil || applied != 1 {
-		t.Fatalf("initial migration applied %d times: %v", applied, err)
+	var indexes int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM pragma_index_list('sessions') i, pragma_index_xinfo(i.name) x
+		WHERE x.name = 'updated_key' AND x."desc" = 1`).Scan(&indexes); err != nil || indexes != 3 {
+		t.Fatalf("initialized %d descending session indexes: %v", indexes, err)
 	}
 	for _, item := range items {
 		store, err := Open(home, item.ID, item.Project)
@@ -139,7 +166,8 @@ func TestForkSharesTurnAndSerializesLateInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer child.Close()
-	refs, err := sessiondb.New(child.db).ListSessionTurns(ctx, child.Meta().ID)
+	refs, err := child.db.SessionTurn.Query().Where(sessionturn.SessionIDEQ(child.Meta().ID)).
+		Select(sessionturn.FieldTurnID).Strings(ctx)
 	if err != nil || !slices.Equal(refs, []string{"run_shared"}) {
 		t.Fatalf("branch references %+v, %v", refs, err)
 	}

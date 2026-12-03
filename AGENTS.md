@@ -5,7 +5,7 @@
 - The root Go module is `clara`. `cmd/clara-cloud/` and `cmd/clara-code/` are independent process entry points. Application packages live directly under `internal/` by responsibility. Cloud uses packages such as `internal/agent/`, `internal/server/`, and `internal/db/`. Code uses packages such as `internal/cli/`, `internal/coding/`, and `internal/session/`.
 - Desktop can use `cmd/clara-desktop/` and add internal packages by responsibility. Its packaged Code subprocess communicates over ACP stdio using the extension types in `pkg/appwire/`.
 - The shared Agent runtime, model protocols, reusable tools, and Code ACP extension types live in `pkg/core/`, `pkg/model/`, `pkg/tool/`, and `pkg/appwire/`. Keep product-specific policies and storage in the product's internal packages. `pkg/go-bash/` contains the Cloud shell implementation.
-- RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Ent schemas and generated code live under `internal/db/ent/`.
+- RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Cloud's Ent schemas and generated code live under `internal/db/ent/`. Code's session Ent schemas and generated code live under `internal/session/internal/ent/`.
 - React and TypeScript sources and styles live in `web/src/`. Static assets live in `web/public/`. The Cloud binary embeds the Vite build output in `web/dist/`.
 
 ## Build and local development
@@ -14,7 +14,7 @@ Use Go 1.27.4, Bun, and `protoc`. Run `sh scripts/verify-go-modules.sh` to downl
 
 - `(cd web && bun install --frozen-lockfile)` installs the frontend dependencies from the lockfile.
 - `go generate ./cmd/clara-cloud` generates Go Protobuf and Connect code and API documentation. `(cd web && bun run generate:rpc)` generates TypeScript alone. The frontend `dev` and `build` commands run it automatically.
-- `go generate ./...` generates RPC, Ent, Code session queries, and web assets. Use `go generate ./internal/db/ent` for Ent or `go generate ./internal/session` for Code's SQLite query code.
+- `go generate ./...` generates RPC, Ent, and web assets. Generate each Ent package with `go generate ./internal/db/ent` for Cloud or `go generate ./internal/session/internal/ent` for Code.
 - Follow the [Cloud setup guide](docs/cloud/README.md) before first startup. Run `go run ./cmd/clara-cloud keygen` to generate keys and `go run ./cmd/clara-cloud server` to start the service. Pass `--demo` to `server` for the deterministic test model.
 - `(cd web && bun run dev)` starts Vite and proxies to the local Go service. Run `(cd web && bun run build)` before `go build -o clara-cloud ./cmd/clara-cloud` to embed the WebUI. Build the standalone CLI with `go build -o clara-code ./cmd/clara-code`, or try it with `go run ./cmd/clara-code --demo`.
 

@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/session/internal/sessiondb"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -76,13 +75,14 @@ func TestCompactedContextUsageFollowsCheckpoint(t *testing.T) {
 				}
 				return store.Save(t.Context(), state)
 			}
-			if _, err := store.db.ExecContext(t.Context(), "CREATE TRIGGER reject_meter BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'failed'); END"); err != nil {
+			db := openFixtureDatabase(t, home)
+			if _, err := db.ExecContext(t.Context(), "CREATE TRIGGER reject_meter BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'failed'); END"); err != nil {
 				t.Fatal(err)
 			}
 			if err := replace(); err == nil || store.Meta().ContextTokens != nil || store.Meta().LastUsage == nil {
 				t.Fatalf("failed checkpoint changed context usage: %v", err)
 			}
-			if _, err := store.db.ExecContext(t.Context(), "DROP TRIGGER reject_meter"); err != nil {
+			if _, err := db.ExecContext(t.Context(), "DROP TRIGGER reject_meter"); err != nil {
 				t.Fatal(err)
 			}
 			if err := replace(); err != nil {
@@ -222,7 +222,7 @@ func TestListPageUsesMetadataAndPreciseCursor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := saveSessionRow(ctx, sessiondb.New(db), meta, meta.Updated.UTC().Format(updatedKey), body, []byte("invalid checkpoint"), true); err != nil {
+		if err := saveSessionRow(ctx, db.Session, meta, meta.Updated.UTC().Format(updatedKey), body, []byte("invalid checkpoint"), true); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -242,11 +242,14 @@ func TestSaveRollsBackCheckpointAndTurnTogether(t *testing.T) {
 	store := New(home, Meta{Project: "/project"})
 	defer store.Close()
 	state := core.State{ID: id.New("session"), Revision: 1}
-	db, err := openDatabase(ctx, home, true)
+	client, err := openDatabase(ctx, home, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db := openFixtureDatabase(t, home)
 	if _, err := db.ExecContext(ctx, `
 		CREATE TRIGGER reject_session BEFORE INSERT ON sessions
 		BEGIN SELECT RAISE(ABORT, 'test initial save failure'); END`); err != nil {
@@ -286,8 +289,8 @@ func TestSaveRollsBackCheckpointAndTurnTogether(t *testing.T) {
 		current.ActiveRun != runID || store.TurnCount() != 0 {
 		t.Fatalf("failed save changed memory: %+v, %v", current, err)
 	}
-	queries := sessiondb.New(db)
-	if body, err := queries.GetTranscript(ctx, runID); err != nil || body != nil {
+	var body []byte
+	if err := db.QueryRowContext(ctx, "SELECT transcript FROM turns WHERE id = ?", runID).Scan(&body); err != nil || body != nil {
 		t.Fatalf("failed save published transcript: %q, %v", body, err)
 	}
 	if err := store.Close(); err != nil {

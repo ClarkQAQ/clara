@@ -3,27 +3,22 @@ package session
 import (
 	"context"
 	"database/sql"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
 	"time"
 
 	"clara/internal/filelock"
-	"clara/internal/session/internal/sessiondb"
+	"clara/internal/session/internal/ent"
+	entsession "clara/internal/session/internal/ent/session"
 	"clara/pkg/util/errs"
-	"github.com/pressly/goose/v3"
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
 	_ "modernc.org/sqlite"
 )
-
-//go:generate go tool sqlc generate
-
-//go:embed migrations/*.sql
-var migrations embed.FS
 
 const (
 	databaseName = "sessions.sqlite3"
@@ -32,7 +27,7 @@ const (
 	updatedKey   = "2006-01-02T15:04:05.000000000Z"
 )
 
-func openDatabase(ctx context.Context, home string, create bool) (*sql.DB, error) {
+func openDatabase(ctx context.Context, home string, create bool) (*ent.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -83,10 +78,11 @@ func openDatabase(ctx context.Context, home string, create bool) (*sql.DB, error
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	if err := migrate(ctx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("migrate session database: %w", err), db.Close())
+	client := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.SQLite, db)))
+	if err := migrate(ctx, db, client); err != nil {
+		return nil, errors.Join(fmt.Errorf("migrate session database: %w", err), client.Close())
 	}
-	return db, nil
+	return client, nil
 }
 
 func lockMigrations(ctx context.Context, path string) (*os.File, error) {
@@ -99,40 +95,13 @@ func lockMigrations(ctx context.Context, path string) (*os.File, error) {
 	return lock, nil
 }
 
-func migrate(ctx context.Context, db *sql.DB) error {
-	var journal string
-	if err := db.QueryRowContext(ctx, "PRAGMA journal_mode = WAL").Scan(&journal); err != nil {
-		return err
-	}
-	if journal != "wal" {
-		return fmt.Errorf("expected WAL journal mode, got %q", journal)
-	}
-	files, err := fs.Sub(migrations, "migrations")
-	if err != nil {
-		return err
-	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, db, files, goose.WithDisableGlobalRegistry(true))
-	if err != nil {
-		return err
-	}
-	current, target, err := provider.GetVersions(ctx)
-	if err != nil {
-		return err
-	}
-	if current > target {
-		return fmt.Errorf("schema version %d exceeds supported version %d", current, target)
-	}
-	_, err = provider.Up(ctx)
-	return err
-}
-
-func transact(ctx context.Context, db *sql.DB, write func(*sessiondb.Queries) error) error {
-	tx, err := db.BeginTx(ctx, nil)
+func transact(ctx context.Context, db *ent.Client, write func(*ent.Tx) error) error {
+	tx, err := db.Tx(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if err := write(sessiondb.New(tx)); err != nil {
+	if err := write(tx); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -184,10 +153,11 @@ func List(home, project string) ([]Meta, error) {
 	}
 	defer db.Close()
 	const maxProjectSessions = 64 << 10
-	rows, err := sessiondb.New(db).ListProjectSessions(ctx, sessiondb.ListProjectSessionsParams{
-		Project: project, PageLimit: maxProjectSessions + 1,
-	})
-	if err != nil {
+	query := db.Session.Query().Where(entsession.ProjectEQ(project)).
+		Order(entsession.ByUpdatedKey(entsql.OrderDesc()), entsession.ByID()).
+		Limit(maxProjectSessions + 1)
+	var rows [][]byte
+	if err := query.Select(entsession.FieldMetadata).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}
 	if len(rows) > maxProjectSessions {
@@ -213,15 +183,23 @@ func ListPage(ctx context.Context, home, cwd string, after *Meta) ([]Meta, error
 	if after != nil {
 		key, id = after.Updated.UTC().Format(updatedKey), after.ID
 	}
-	queries := sessiondb.New(db)
-	var rows [][]byte
+	query := db.Session.Query().Where(
+		entsession.UpdatedKeyLTE(key),
+		entsession.Or(entsession.UpdatedKeyLT(key), entsession.IDGT(id)),
+	)
 	switch {
 	case cwd == "":
-		rows, err = queries.ListSessionsPage(ctx, sessiondb.ListSessionsPageParams{AfterUpdated: key, AfterID: id, PageLimit: SessionPageSize + 1})
+		query.Where(func(selector *entsql.Selector) {
+			selector.Where(entsql.ExprP(selector.C(entsession.FieldCwd)+" GLOB ?", "/*"))
+		})
 	case filepath.IsAbs(cwd):
-		rows, err = queries.ListCwdSessionsPage(ctx, sessiondb.ListCwdSessionsPageParams{Cwd: cwd, AfterUpdated: key, AfterID: id, PageLimit: SessionPageSize + 1})
+		query.Where(entsession.CwdEQ(cwd))
+	default:
+		return []Meta{}, nil
 	}
-	if err != nil {
+	var rows [][]byte
+	if err := query.Order(entsession.ByUpdatedKey(entsql.OrderDesc()), entsession.ByID()).
+		Limit(SessionPageSize+1).Select(entsession.FieldMetadata).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}
 	return decodeListedMeta(rows)
