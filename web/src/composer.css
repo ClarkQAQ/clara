@@ -555,8 +555,14 @@
   align-self: end;
 }
 @media (max-width: 760px) {
+  .composer[data-compact='true'] {
+    --compact-model-max-width: min(90px, 24vw);
+  }
+  .clara-chat .composer[data-compact='true'] .model-anchor {
+    max-width: var(--compact-model-max-width);
+  }
   .composer[data-compact='true'] .model-trigger {
-    max-width: min(100%, 90px, 24vw);
+    max-width: min(100%, var(--compact-model-max-width));
     gap: 3px;
   }
 }

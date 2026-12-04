@@ -166,17 +166,43 @@
   border-radius: 14px;
   background: var(--base);
 }
-.clara-chat .clara-identity h1 { padding: 0; border: 0; border-radius: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.clara-caption h1 { padding: 0; border: 0; border-radius: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .clara-status { display: block; min-height: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 16px; color: var(--muted); }
 .clara-status:empty { display: none; }
 .clara-status[data-active="true"] { animation: clara-status-breathe 2s ease-in-out infinite; }
 @keyframes clara-status-breathe { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .clara-status[data-active="true"] { animation: none; } }
 [data-reduced-motion="true"] .clara-status[data-active="true"] { animation: none; }
-.clara-chat .floating-actions { gap: 5px; }
-.clara-chat .floating-actions .chat-options { order: -1; }
-.clara-chat .floating-actions > .icon:last-of-type { border-radius: 12px; }
-.clara-chat .floating-actions > .icon[aria-expanded="true"] { background: var(--hover); }
+:is(.clara-chat, .clara-topbar-slot) .floating-actions { gap: 5px; }
+:is(.clara-chat, .clara-topbar-slot) .floating-actions > .icon { border-radius: 12px; }
+:is(.clara-chat, .clara-topbar-slot) .floating-actions > .icon[aria-expanded="true"] { background: var(--hover); }
+
+@media (max-width: 760px) {
+  .topbar[data-clara="true"] {
+    --clara-topbar-avatar: 42px;
+    --clara-topbar-side: calc(2 * var(--action-height) + 5px);
+    display: grid;
+    grid-template-columns: minmax(var(--clara-topbar-side), 1fr) minmax(0, 240px) minmax(var(--clara-topbar-side), 1fr);
+    align-items: start;
+    height: auto;
+    padding-block: calc(4px + env(safe-area-inset-top)) 8px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .clara-topbar-slot { display: contents; }
+  .clara-topbar-slot .clara-identity {
+    grid-template-columns: minmax(0, 1fr);
+    justify-self: center;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .clara-topbar-slot .clara-mark { width: var(--clara-topbar-avatar); height: var(--clara-topbar-avatar); }
+  .topbar[data-clara="true"] > .nav-open, .clara-topbar-slot .floating-actions {
+    margin-block-start: calc((var(--clara-topbar-avatar) - var(--action-height)) / 2);
+  }
+  .clara-topbar-slot .floating-actions { position: relative; inset: auto; justify-self: end; }
+}
 
 .clara-chat .chat-center { position: relative; }
 .clara-chat .clara-panel {

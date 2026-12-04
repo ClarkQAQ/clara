@@ -82,9 +82,7 @@
   background: linear-gradient(color-mix(in srgb, var(--panel) 83%, transparent), var(--panel));
 }
 .clara-chat .clara-identity { z-index: 2; }
-@media (max-width: 760px) {
-  .chat-layout.clara-chat { --timeline-top-overlap: 72px; }
-}
+.chat-layout.clara-chat[data-mobile-topbar] { --timeline-top-overlap: 0px; }
 .composer[hidden] { display: none; }
 
 .ordinary-message.message { flex-direction: column; gap: 4px; min-width: 0; align-items: stretch; margin-bottom: 18px; }

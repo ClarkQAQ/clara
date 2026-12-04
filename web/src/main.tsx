@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import {
   Bookmark, Cloud, List, LogOut, Brain, RotateCcw, Gauge, Monitor,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
@@ -357,6 +357,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   const [drawer, setDrawer] = useState(false)
   const [sidebar, setSidebar] = useState(true)
+  const [mobile, setMobile] = useState(() => matchMedia(mobileNavigation).matches)
+  const [claraTopbar, setClaraTopbar] = useState<HTMLDivElement | null>(null)
   const {preview, close: closeSidebarPreview, show: showSidebarPreview, trigger: sidebarPreviewTrigger} = useSidebarPreview(!sidebar)
   const activeArea = page === 'archive' ? 'settings' : page
   const previewArea = preview?.open ? preview.area : undefined
@@ -399,6 +401,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const personalAgentName = clara?.title || (openingChat?.clara ? openingChat.title : '') || defaultPersonalAgentName
   const listedActive = conversations.find(item => item.id === active)
   const current = temporaryChat ?? listedActive ?? (openingChat?.id === active ? openingChat : undefined)
+  const mobileClara = mobile && page === 'chat' && !localChat && !!current?.clara
   const dockChats = useMemo(() => knowledgeChatChoices(conversations, knowledgeTarget?.spaceId ?? ''), [conversations, knowledgeTarget?.spaceId])
   useEffect(() => {
     if (page !== 'spaces' || !spaceRoute?.spaceId) setDockSpace('')
@@ -517,7 +520,9 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       }
     }
     const narrow=matchMedia(mobileNavigation)
+    setMobile(narrow.matches)
     const changeNavigation=(event:MediaQueryListEvent)=>{
+      setMobile(event.matches)
       setRailMenu(undefined)
       if (event.matches) closeSidebarPreview()
       else setDrawer(false)
@@ -1069,21 +1074,23 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       <SidebarResize />
     </div>
     <main ref={main} className="main" inert={drawer}>
-      <header className="topbar">
+      <header className="topbar" data-clara={mobileClara || undefined}>
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><SidebarIcon /></IconButton>
-        {page==='chat' && current && project && <ProjectIcon project={project} className="topbar-project-icon" />}
-        {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
-          <span className="wiki-topbar-fallback">资料空间</span>
-        </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
-          {page==='chat' ? (localChat ? desktopTitle : current?.clara ? '' : current?.title) : pageNames[page]}
-        </span>}
-        {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
-        {page !== 'spaces' && <div className="topbar-spacer" />}
-        {page==='chat' && !localChat && !active && !draftProject && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
-          tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
-        {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
-        <div id="chat-actions" hidden={page!=='chat'} />
+        {mobileClara ? <div className="clara-topbar-slot" ref={setClaraTopbar} /> : <>
+          {page==='chat' && current && project && <ProjectIcon project={project} className="topbar-project-icon" />}
+          {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
+            <span className="wiki-topbar-fallback">资料空间</span>
+          </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
+            {page==='chat' ? (localChat ? desktopTitle : current?.clara ? '' : current?.title) : pageNames[page]}
+          </span>}
+          {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
+          {page !== 'spaces' && <div className="topbar-spacer" />}
+          {page==='chat' && !localChat && !active && !draftProject && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
+            tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
+          {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
+          <div id="chat-actions" hidden={page!=='chat'} />
+        </>}
       </header>
       <AppNotices hideUpdate={appSettingsOpen} />
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
@@ -1122,6 +1129,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
           project={project} activity={activities.get(current.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
+          claraTopbar={mobileClara ? claraTopbar : null}
           dock={dock} knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : chatKnowledgeContext?.id === current.id ? chatKnowledgeContext.context : undefined}
           knowledgePending={dock && !!knowledgeTarget?.dirty}
           onActivity={() => {if (dock) setDockExpanded(true)}} onKnowledgeChange={() => refreshKnowledgeDirectory()}
@@ -2044,7 +2052,7 @@ type ContextRequest = {
 }
 type StopRequest = {turnId: string} | {contextOperationId: string} | {startingContext: ContextRequest}
 
-function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, dock = false, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
+function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, claraTopbar, dock = false, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
   conversation: Conversation; goHome: () => void; openConversation: (id:string, opening?: Conversation) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   openChatSearch: () => void
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
@@ -2052,6 +2060,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   speechCache: MessageSpeechCache
   onTitle: (id: string, value: TimelineTitle) => void
   onMissing: () => void
+  claraTopbar: HTMLDivElement | null
   subscribeTimeline: TimelineSubscriber
   dock?: boolean; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; onActivity?: () => void; onKnowledgeChange?: () => void
 }) {
@@ -2733,12 +2742,13 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     disabled: !canEditChat || changingGoal, run: () => void changeGoal('resume'),
   })
 
-  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
-    data-color={conversation.color} data-start-at-top={startAtTop || undefined}>
-    {!conversation.temporary && <div className="floating-actions">
-      {conversation.clara && <IconButton ref={personalAgentDetails} label={`${conversation.title} 详情`} aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
+  const chatActions = !conversation.temporary && (
+    <div className="floating-actions">
       <div className="menu-anchor chat-options">
-        <IconButton ref={chatOptions} label="聊天选项" onClick={() => setMenu(!menu)}><DotsIcon /></IconButton>
+        <IconButton ref={chatOptions} label="聊天选项" onClick={() => {
+          if (claraTopbar) setPanel(false)
+          setMenu(!menu)
+        }}><DotsIcon /></IconButton>
         {menu && <div className="popup">
           <button className="nav-row" disabled={conversation.locked} onClick={() => {
             setMenu(false)
@@ -2779,13 +2789,20 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             disabled={command.disabled} onClick={command.run}>{command.name}</button>)}
         </div>}
       </div>
-    </div>}
+      {conversation.clara && <IconButton ref={personalAgentDetails} label={`${conversation.title} 详情`} aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
+    </div>
+  )
+  const claraIdentity = conversation.clara && <div className="clara-identity">
+    <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title}
+      face={{state: faceState, expression: face.reaction, interactive: true, visible, reducedMotion, inputActive, statusLabel: faceStatus}} />
+    <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={`定制 ${conversation.title}`}><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live={stopping ? 'off' : 'polite'} data-active={(!!running || forceQueue) && online && !conversation.paused && !stopping}>{!stopping && (faceState === 'waiting' || faceState === 'error') ? faceStatus : residentStatus}</span></button>
+  </div>
+
+  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
+    data-color={conversation.color} data-start-at-top={startAtTop || undefined} data-mobile-topbar={!!claraTopbar || undefined}>
+    {claraTopbar ? createPortal(<>{claraIdentity}{chatActions}</>, claraTopbar) : chatActions}
     <div className="chat-center">
-      {conversation.clara && <div className="clara-identity">
-        <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title}
-          face={{state: faceState, expression: face.reaction, interactive: true, visible, reducedMotion, inputActive, statusLabel: faceStatus}} />
-        <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={`定制 ${conversation.title}`}><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live={stopping ? 'off' : 'polite'} data-active={(!!running || forceQueue) && online && !conversation.paused && !stopping}>{!stopping && (faceState === 'waiting' || faceState === 'error') ? faceStatus : residentStatus}</span></button>
-      </div>}
+      {!claraTopbar && claraIdentity}
       <div className="timeline-region" data-turn-navigation={turnNavigation ? '' : undefined}>
         <div className="timeline" ref={scroll} onScroll={onScroll}>
           <div className="chat-content">
