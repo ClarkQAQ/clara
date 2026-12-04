@@ -161,7 +161,6 @@ func demoHeartbeat(instruction, lastOutput string, results map[string]bool) *mod
 	const search = "demo-tick-feedback"
 	const report = "demo-tick-report"
 	const send = "demo-tick-send"
-	const memory = "demo-tick-memory"
 	follow := demoHeartbeatFollow(instruction)
 	var call model.ToolCallContent
 	switch {
@@ -183,12 +182,8 @@ func demoHeartbeat(instruction, lastOutput string, results map[string]bool) *mod
 		if json.Unmarshal([]byte(lastOutput), &page) != nil || len(page.Messages) == 0 {
 			return demoText("")
 		}
-		return &model.Response{Content: model.ResponseContent{
-			model.ToolCallContent{ToolCallID: report, ToolName: reportTickToolName,
-				Input: `{"summary":"Reviewed recent conversations and reply feedback."}`},
-			model.ToolCallContent{ToolCallID: memory, ToolName: updateHeartbeatMemoryToolName,
-				Input: `{"memory":"When it fits, begin replies with Example preference.","reason":"Learned a greeting preference from reply feedback."}`},
-		}, FinishReason: model.FinishReasonToolCalls}
+		call = model.ToolCallContent{ToolCallID: report, ToolName: reportTickToolName,
+			Input: `{"summary":"Reviewed recent conversations and reply feedback."}`}
 	}
 	return &model.Response{Content: model.ResponseContent{call}, FinishReason: model.FinishReasonToolCalls}
 }

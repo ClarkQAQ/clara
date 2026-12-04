@@ -2835,32 +2835,32 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined} stopping={stopping}
           stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
       </div>
+      {panel && <aside ref={panelRef} id="clara-details" className="clara-panel" aria-label={`${conversation.title} 资料`}>
+        <IconButton label="关闭详情" className="icon profile-close" onClick={() => setPanel(false)}><X /></IconButton>
+        <div className="clara-panel-content">
+          <div className="clara-profile">
+            <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
+              <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
+            </button>
+            <div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':running?'正在工作':messages.length?'上次活跃：'+new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(Number(messages.at(-1)!.createdAt)):'暂无聊天记录'}</div></div>
+          </div>
+          <div className="profile-channels">
+            {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
+              <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
+            </button>)}
+          </div>
+          <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
+          <section><h3>SSH 连接</h3>
+            {devices.length === 0 && <p className="subtle">暂无 SSH 连接</p>}
+            {devices.map(device => <div key={device.alias} className="profile-device">
+              <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
+              <div>{device.alias}<small>{!device.enabled && '未启用 · '}{deviceTestLabel(device)}</small></div>
+            </div>)}
+          </section>
+          <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
+        </div>
+      </aside>}
     </div>
-    {panel && <aside ref={panelRef} id="clara-details" className="clara-panel" aria-label={`${conversation.title} 资料`}>
-      <IconButton label="关闭详情" className="icon profile-close" onClick={() => setPanel(false)}><X /></IconButton>
-      <div className="clara-panel-content">
-        <div className="clara-profile">
-          <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
-            <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
-          </button>
-          <div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':running?'正在工作':messages.length?'上次活跃：'+new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(Number(messages.at(-1)!.createdAt)):'暂无聊天记录'}</div></div>
-        </div>
-        <div className="profile-channels">
-          {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
-            <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
-          </button>)}
-        </div>
-        <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
-        <section><h3>SSH 连接</h3>
-          {devices.length === 0 && <p className="subtle">暂无 SSH 连接</p>}
-          {devices.map(device => <div key={device.alias} className="profile-device">
-            <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
-            <div>{device.alias}<small>{!device.enabled && '未启用 · '}{deviceTestLabel(device)}</small></div>
-          </div>)}
-        </section>
-        <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
-      </div>
-    </aside>}
     {contactPlatform && <Dialog title="绑定聊天渠道" className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
       <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
       <ChannelBindings initialPlatform={contactPlatform} onChannelsChange={setChannels} report={report} />

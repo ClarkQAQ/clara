@@ -123,6 +123,9 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		if err := store.Client.Schema.Create(ctx); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
+		if err := dropLegacyHeartbeatMemory(ctx, pool, backend); err != nil {
+			return nil, fmt.Errorf("remove legacy heartbeat memory: %w", err)
+		}
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
 		}
@@ -131,6 +134,38 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 	}
 	ready = true
 	return store, nil
+}
+
+func dropLegacyHeartbeatMemory(ctx context.Context, pool *sql.DB, backend string) error {
+	tx, err := pool.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	columnExists := "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = ?)"
+	dropColumn := " DROP COLUMN "
+	if backend == dialect.Postgres {
+		columnExists = "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid = pg_catalog.to_regclass($1) AND attname = $2 AND NOT attisdropped)"
+		dropColumn += "IF EXISTS "
+	}
+	for _, field := range []struct{ table, column string }{
+		{"resident_agents", "tick_memory"},
+		{"resident_agents", "tick_context_version"},
+		{"agent_tick_runs", "context_version"},
+	} {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, columnExists, field.table, field.column).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE "+field.table+dropColumn+field.column); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) lockPostgres(ctx context.Context, pool *sql.DB) error {

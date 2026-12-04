@@ -2047,9 +2047,7 @@ type ListAgentTicksResponse struct {
 	Running bool            `protobuf:"varint,4,opt,name=running,proto3" json:"running,omitempty"`
 	Runs    []*AgentTickRun `protobuf:"bytes,5,rep,name=runs,proto3" json:"runs,omitempty"`
 	// Cursor for older runs. Zero when there is no next page.
-	NextBefore int64 `protobuf:"varint,6,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
-	// The current memory maintained by the personal Agent's background runs.
-	Memory        string `protobuf:"bytes,7,opt,name=memory,proto3" json:"memory,omitempty"`
+	NextBefore    int64 `protobuf:"varint,6,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2124,13 +2122,6 @@ func (x *ListAgentTicksResponse) GetNextBefore() int64 {
 		return x.NextBefore
 	}
 	return 0
-}
-
-func (x *ListAgentTicksResponse) GetMemory() string {
-	if x != nil {
-		return x.Memory
-	}
-	return ""
 }
 
 type ListTickSubscriptionsRequest struct {
@@ -3214,7 +3205,7 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"deliveries\x18\x10 \x03(\v2\x1b.cloud.v1.AgentTickDeliveryR\n" +
 	"deliveries\"/\n" +
 	"\x15ListAgentTicksRequest\x12\x16\n" +
-	"\x06before\x18\x01 \x01(\x03R\x06before\"\xe9\x01\n" +
+	"\x06before\x18\x01 \x01(\x03R\x06before\"\xdf\x01\n" +
 	"\x16ListAgentTicksResponse\x12\x1f\n" +
 	"\vinterval_ms\x18\x01 \x01(\x03R\n" +
 	"intervalMs\x12\x17\n" +
@@ -3223,8 +3214,7 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\arunning\x18\x04 \x01(\bR\arunning\x12*\n" +
 	"\x04runs\x18\x05 \x03(\v2\x16.cloud.v1.AgentTickRunR\x04runs\x12\x1f\n" +
 	"\vnext_before\x18\x06 \x01(\x03R\n" +
-	"nextBefore\x12\x16\n" +
-	"\x06memory\x18\a \x01(\tR\x06memory\"\x1e\n" +
+	"nextBeforeJ\x04\b\a\x10\bR\x06memory\"\x1e\n" +
 	"\x1cListTickSubscriptionsRequest\"a\n" +
 	"\x1dListTickSubscriptionsResponse\x12@\n" +
 	"\rsubscriptions\x18\x01 \x03(\v2\x1a.cloud.v1.TickSubscriptionR\rsubscriptions\"D\n" +

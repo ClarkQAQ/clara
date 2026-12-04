@@ -239,8 +239,7 @@
   margin-block: 4px 0;
 }
 
-.tick-run-summary,
-.tick-memory {
+.tick-run-summary {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

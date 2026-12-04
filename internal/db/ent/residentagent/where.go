@@ -79,16 +79,6 @@ func TickScheduleBase(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldEQ(FieldTickScheduleBase, v))
 }
 
-// TickContextVersion applies equality check predicate on the "tick_context_version" field. It's identical to TickContextVersionEQ.
-func TickContextVersion(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldEQ(FieldTickContextVersion, v))
-}
-
-// TickMemory applies equality check predicate on the "tick_memory" field. It's identical to TickMemoryEQ.
-func TickMemory(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldEQ(FieldTickMemory, v))
-}
-
 // ConversationIDEQ applies the EQ predicate on the "conversation_id" field.
 func ConversationIDEQ(v string) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldEQ(FieldConversationID, v))
@@ -309,46 +299,6 @@ func TickScheduleBaseLTE(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldLTE(FieldTickScheduleBase, v))
 }
 
-// TickContextVersionEQ applies the EQ predicate on the "tick_context_version" field.
-func TickContextVersionEQ(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldEQ(FieldTickContextVersion, v))
-}
-
-// TickContextVersionNEQ applies the NEQ predicate on the "tick_context_version" field.
-func TickContextVersionNEQ(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldNEQ(FieldTickContextVersion, v))
-}
-
-// TickContextVersionIn applies the In predicate on the "tick_context_version" field.
-func TickContextVersionIn(vs ...int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldIn(FieldTickContextVersion, vs...))
-}
-
-// TickContextVersionNotIn applies the NotIn predicate on the "tick_context_version" field.
-func TickContextVersionNotIn(vs ...int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldNotIn(FieldTickContextVersion, vs...))
-}
-
-// TickContextVersionGT applies the GT predicate on the "tick_context_version" field.
-func TickContextVersionGT(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldGT(FieldTickContextVersion, v))
-}
-
-// TickContextVersionGTE applies the GTE predicate on the "tick_context_version" field.
-func TickContextVersionGTE(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldGTE(FieldTickContextVersion, v))
-}
-
-// TickContextVersionLT applies the LT predicate on the "tick_context_version" field.
-func TickContextVersionLT(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldLT(FieldTickContextVersion, v))
-}
-
-// TickContextVersionLTE applies the LTE predicate on the "tick_context_version" field.
-func TickContextVersionLTE(v int64) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldLTE(FieldTickContextVersion, v))
-}
-
 // TickFindingsIsNil applies the IsNil predicate on the "tick_findings" field.
 func TickFindingsIsNil() predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldIsNull(FieldTickFindings))
@@ -357,71 +307,6 @@ func TickFindingsIsNil() predicate.ResidentAgent {
 // TickFindingsNotNil applies the NotNil predicate on the "tick_findings" field.
 func TickFindingsNotNil() predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldNotNull(FieldTickFindings))
-}
-
-// TickMemoryEQ applies the EQ predicate on the "tick_memory" field.
-func TickMemoryEQ(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldEQ(FieldTickMemory, v))
-}
-
-// TickMemoryNEQ applies the NEQ predicate on the "tick_memory" field.
-func TickMemoryNEQ(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldNEQ(FieldTickMemory, v))
-}
-
-// TickMemoryIn applies the In predicate on the "tick_memory" field.
-func TickMemoryIn(vs ...string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldIn(FieldTickMemory, vs...))
-}
-
-// TickMemoryNotIn applies the NotIn predicate on the "tick_memory" field.
-func TickMemoryNotIn(vs ...string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldNotIn(FieldTickMemory, vs...))
-}
-
-// TickMemoryGT applies the GT predicate on the "tick_memory" field.
-func TickMemoryGT(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldGT(FieldTickMemory, v))
-}
-
-// TickMemoryGTE applies the GTE predicate on the "tick_memory" field.
-func TickMemoryGTE(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldGTE(FieldTickMemory, v))
-}
-
-// TickMemoryLT applies the LT predicate on the "tick_memory" field.
-func TickMemoryLT(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldLT(FieldTickMemory, v))
-}
-
-// TickMemoryLTE applies the LTE predicate on the "tick_memory" field.
-func TickMemoryLTE(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldLTE(FieldTickMemory, v))
-}
-
-// TickMemoryContains applies the Contains predicate on the "tick_memory" field.
-func TickMemoryContains(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldContains(FieldTickMemory, v))
-}
-
-// TickMemoryHasPrefix applies the HasPrefix predicate on the "tick_memory" field.
-func TickMemoryHasPrefix(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldHasPrefix(FieldTickMemory, v))
-}
-
-// TickMemoryHasSuffix applies the HasSuffix predicate on the "tick_memory" field.
-func TickMemoryHasSuffix(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldHasSuffix(FieldTickMemory, v))
-}
-
-// TickMemoryEqualFold applies the EqualFold predicate on the "tick_memory" field.
-func TickMemoryEqualFold(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldEqualFold(FieldTickMemory, v))
-}
-
-// TickMemoryContainsFold applies the ContainsFold predicate on the "tick_memory" field.
-func TickMemoryContainsFold(v string) predicate.ResidentAgent {
-	return predicate.ResidentAgent(sql.FieldContainsFold(FieldTickMemory, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

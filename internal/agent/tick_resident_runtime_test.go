@@ -16,7 +16,6 @@ import (
 	"clara/internal/db/ent/channelbinding"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/ent/run"
 	"clara/internal/websearch"
@@ -316,9 +315,7 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			s, _, at := testAgentTickOwner(t)
 			ctx := t.Context()
-			if err := s.DB.ResidentAgent.Update().Where(residentagent.AccountIDEQ("one")).SetTickMemory(memory).SetTickContextVersion(7).Exec(ctx); err != nil {
-				t.Fatal(err)
-			}
+			writeTestMemory(t, s, memory)
 			store := s.Blobs.Scope(blob.Space)
 			if err := store.Write(ctx, "one", "/heartbeat.txt", []byte("original"), 0644, false, true); err != nil {
 				t.Fatal(err)
@@ -337,8 +334,8 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 			claim := requireTickClaim(t, s, "heartbeat-activity", at+s.agentTickInterval().Milliseconds())
 			s.executeAgentTick(ctx, ctx, claim)
 			status, err := s.ListAgentTicks(ctx, "one", 0)
-			if err != nil || len(status.Runs) != 1 || status.Memory != memory || status.ContextVersion != 7 {
-				t.Fatalf("routine summary affected memory: %+v, %v", status, err)
+			if err != nil || len(status.Runs) != 1 {
+				t.Fatalf("expected one heartbeat run: %+v, %v", status, err)
 			}
 			result := status.Runs[0]
 			if result.State != test.state || result.Reason != test.reason || result.OrganizationSummary != summary {
@@ -348,45 +345,80 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 			if err != nil || string(read) != test.contents {
 				t.Fatalf("stored contents = %q, %v", read, err)
 			}
+			read, err = s.Blobs.Scope(blob.Memory).Read(ctx, "one", blob.MemoryPath)
+			if err != nil || string(read) != memory {
+				t.Fatalf("routine report changed account memory: %q, %v", read, err)
+			}
 		})
 	}
 }
 
-func TestTickResidentKeepsFullHeartbeatMemory(t *testing.T) {
+func TestTickResidentUpdatesAccountMemory(t *testing.T) {
 	s, chat, at := testAgentTickOwner(t)
 	ctx := t.Context()
-	memory := strings.Repeat("长期记忆\n", 6_000) + "Last saved preference."
-	input := promptJSON(map[string]string{"memory": memory, "reason": "Record learned preferences."})
-	wantPrompt := promptJSON(memory)
-	s.Model = &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
-		if step == 1 {
-			return webFixtureCall(updateHeartbeatMemoryToolName, input), nil
+	const previous = "Prefer plain text."
+	const updated = "Prefer Markdown."
+	writeTestMemory(t, s, previous+"\n")
+	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1:
+			requireMemoryImmediatelyBefore(t, call, previous, "This is your heartbeat")
+			return webFixtureCall("read", `{"path":"local:///mnt/MEMORY.md","anchored":true}`), nil
+		case 2:
+			result := memoryToolResult(t, call, "read")
+			requirePromptText(t, result, previous)
+			header, _, _ := strings.Cut(result, "\n")
+			input := promptJSON(map[string]string{"input": header + "\nPUT 1.=1:\n+" + updated})
+			return webFixtureCall("edit", input), nil
+		default:
+			return residentTextStream(""), nil
 		}
-		return residentTextStream(""), nil
 	}}
-	claim := requireTickClaim(t, s, "save-long-heartbeat-memory", at+s.agentTickInterval().Milliseconds())
+	claim := requireTickClaim(t, s, "update-account-memory", at+s.agentTickInterval().Milliseconds())
 	s.executeAgentTick(ctx, ctx, claim)
 	status, err := s.ListAgentTicks(ctx, "one", 0)
-	if err != nil || status.ContextVersion != 1 || status.Memory != memory {
-		t.Fatalf("heartbeat memory not saved in full: version=%d bytes=%d want=%d err=%v", status.ContextVersion, len(status.Memory), len(memory), err)
+	if err != nil || len(status.Runs) != 1 || status.Runs[0].State != "committed" {
+		t.Fatalf("account memory update was not committed: %+v, %v", status, err)
 	}
-
-	preview, err := s.InspectContext(ctx, "one", chat.ID, nil, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !inspectionHasPrompt(preview, "tick_organization_memory", wantPrompt) {
-		t.Fatal("heartbeat memory missing or truncated in context inspection")
+	body, err := s.Blobs.Scope(blob.Memory).Read(ctx, "one", blob.MemoryPath)
+	if err != nil || string(body) != updated+"\n" {
+		t.Fatalf("account memory = %q, %v", body, err)
 	}
 
 	language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
 		return residentTextStream(""), nil
 	}}
 	s.Model = language
-	claim = requireTickClaim(t, s, "load-long-heartbeat-memory", status.NextAt)
+	claim = requireTickClaim(t, s, "load-account-memory", status.NextAt)
 	s.executeAgentTick(ctx, ctx, claim)
-	if len(language.calls) != 1 || !strings.Contains(promptLayerText(language.calls[0], model.MessageRoleUser), wantPrompt) {
-		t.Fatalf("next heartbeat did not receive the full saved memory: model calls=%d", len(language.calls))
+	if len(language.calls) != 1 {
+		t.Fatalf("expected one model call during the next heartbeat, got %d", len(language.calls))
+	}
+	requireMemoryImmediatelyBefore(t, language.calls[0], updated, "This is your heartbeat")
+
+	const input = "How should replies be formatted?"
+	submitTest(t, s, chat.ID, input, "steer")
+	foreground := nextJob(t, s, chat.ID)
+	if err := s.execute(ctx, foreground, s.Clara.stream, s.Clara.checkReply); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 2 {
+		t.Fatalf("expected one more model call during the foreground chat, got %d total", len(language.calls))
+	}
+	requireMemoryImmediatelyBefore(t, language.calls[1], updated, input)
+}
+
+func TestReportTickRecordsSummaryFollowAndSchedule(t *testing.T) {
+	var report tickOrganizationReport
+	tool := reportTickTool(&report, 2*time.Hour)
+	legacy, err := tool.Run(t.Context(), model.ToolCall{Input: `{"memory":"Routine checks: no changes."}`})
+	if err != nil || !legacy.IsError {
+		t.Fatalf("report_tick accepted a legacy memory argument: %+v, %v", legacy, err)
+	}
+	result, err := tool.Run(t.Context(), model.ToolCall{Input: `{"summary":"Routine checks: no changes.","next_after_seconds":90,"checked_follow_ids":["follow-1"]}`})
+	if err != nil || result.IsError || report.Summary != "Routine checks: no changes." ||
+		report.NextAfter != 90*time.Second || len(report.CheckedFollowIDs) != 1 || report.CheckedFollowIDs[0] != "follow-1" {
+		t.Fatalf("unexpected heartbeat report: %+v, %v", report, err)
 	}
 }
 
@@ -394,20 +426,16 @@ func TestTickResidentKeepsAcceptedSendWhenLoopFails(t *testing.T) {
 	s, chat, at := testAgentTickOwner(t)
 	ctx := t.Context()
 	claim := requireTickClaim(t, s, "heartbeat-send-before-failure", at+s.agentTickInterval().Milliseconds())
-	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		switch step {
-		case 1:
-			return webFixtureCall(updateHeartbeatMemoryToolName, `{"memory":"Prefer plain text.","reason":"New reply preference."}`), nil
-		case 2:
+	s.Model = &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		if step == 1 {
 			return webFixtureCall("message_send", `{"channel":"web","text":"An important update."}`), nil
-		default:
-			return nil, errors.New("fixture model failed after sending")
 		}
+		return nil, errors.New("fixture model failed after sending")
 	}}
 	s.executeAgentTick(ctx, ctx, claim)
 	status, err := s.ListAgentTicks(ctx, "one", 0)
-	if err != nil || len(status.Runs) != 1 || status.Runs[0].State != "failed" || status.ContextVersion != 0 || status.Memory != "" {
-		t.Fatalf("failed Tick committed pending memory: %+v, %v", status, err)
+	if err != nil || len(status.Runs) != 1 || status.Runs[0].State != "failed" {
+		t.Fatalf("failed Tick did not report a failure: %+v, %v", status, err)
 	}
 	row, err := s.DB.Message.Query().Where(message.ConversationIDEQ(chat.ID), message.TurnIDEQ(claim.input.ID), message.RoleEQ("assistant")).Only(ctx)
 	if err != nil || row.Body != "An important update." || row.DeliveryState != "delivered" {

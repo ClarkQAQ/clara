@@ -92,19 +92,6 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			return requestPrompt{}, err
 		}
 	}
-	if role == residentRole {
-		memory, err := s.agentTickMemory(ctx, j.account)
-		if err != nil {
-			return requestPrompt{}, err
-		}
-		if memory != "" {
-			text, err := prompts.Render("tick-organization-memory", promptJSON(memory))
-			if err != nil {
-				return requestPrompt{}, err
-			}
-			live = append(live, requestContext("tick_organization_memory", "agent tick", "account", text))
-		}
-	}
 	mode, access := prompt.Execute, "account_workspace"
 	if restricted {
 		access = "project_workspace"

@@ -20,7 +20,7 @@ func (s *Server) ListAgentTicks(ctx context.Context, req *connect.Request[v1.Lis
 		return nil, s.rpcError(ctx, err)
 	}
 	result := &v1.ListAgentTicksResponse{IntervalMs: status.Interval.Milliseconds(), Paused: status.Paused, Running: status.Running,
-		NextAt: status.NextAt, NextBefore: status.NextBefore, Memory: status.Memory}
+		NextAt: status.NextAt, NextBefore: status.NextBefore}
 	if len(status.Runs) == 0 {
 		return connect.NewResponse(result), nil
 	}

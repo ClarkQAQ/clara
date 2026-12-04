@@ -143,20 +143,6 @@ func (_c *AgentTickRunCreate) SetNillableFinishedAt(v *int64) *AgentTickRunCreat
 	return _c
 }
 
-// SetContextVersion sets the "context_version" field.
-func (_c *AgentTickRunCreate) SetContextVersion(v int64) *AgentTickRunCreate {
-	_c.mutation.SetContextVersion(v)
-	return _c
-}
-
-// SetNillableContextVersion sets the "context_version" field if the given value is not nil.
-func (_c *AgentTickRunCreate) SetNillableContextVersion(v *int64) *AgentTickRunCreate {
-	if v != nil {
-		_c.SetContextVersion(*v)
-	}
-	return _c
-}
-
 // SetChecked sets the "checked" field.
 func (_c *AgentTickRunCreate) SetChecked(v int) *AgentTickRunCreate {
 	_c.mutation.SetChecked(v)
@@ -261,10 +247,6 @@ func (_c *AgentTickRunCreate) defaults() {
 		v := agenttickrun.DefaultFinishedAt
 		_c.mutation.SetFinishedAt(v)
 	}
-	if _, ok := _c.mutation.ContextVersion(); !ok {
-		v := agenttickrun.DefaultContextVersion
-		_c.mutation.SetContextVersion(v)
-	}
 	if _, ok := _c.mutation.Checked(); !ok {
 		v := agenttickrun.DefaultChecked
 		_c.mutation.SetChecked(v)
@@ -322,9 +304,6 @@ func (_c *AgentTickRunCreate) check() error {
 	}
 	if _, ok := _c.mutation.FinishedAt(); !ok {
 		return &ValidationError{Name: "finished_at", err: errors.New(`ent: missing required field "AgentTickRun.finished_at"`)}
-	}
-	if _, ok := _c.mutation.ContextVersion(); !ok {
-		return &ValidationError{Name: "context_version", err: errors.New(`ent: missing required field "AgentTickRun.context_version"`)}
 	}
 	if _, ok := _c.mutation.Checked(); !ok {
 		return &ValidationError{Name: "checked", err: errors.New(`ent: missing required field "AgentTickRun.checked"`)}
@@ -411,10 +390,6 @@ func (_c *AgentTickRunCreate) createSpec() (*AgentTickRun, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.FinishedAt(); ok {
 		_spec.SetField(agenttickrun.FieldFinishedAt, field.TypeInt64, value)
 		_node.FinishedAt = value
-	}
-	if value, ok := _c.mutation.ContextVersion(); ok {
-		_spec.SetField(agenttickrun.FieldContextVersion, field.TypeInt64, value)
-		_node.ContextVersion = value
 	}
 	if value, ok := _c.mutation.Checked(); ok {
 		_spec.SetField(agenttickrun.FieldChecked, field.TypeInt, value)
@@ -656,24 +631,6 @@ func (u *AgentTickRunUpsert) UpdateFinishedAt() *AgentTickRunUpsert {
 // AddFinishedAt adds v to the "finished_at" field.
 func (u *AgentTickRunUpsert) AddFinishedAt(v int64) *AgentTickRunUpsert {
 	u.Add(agenttickrun.FieldFinishedAt, v)
-	return u
-}
-
-// SetContextVersion sets the "context_version" field.
-func (u *AgentTickRunUpsert) SetContextVersion(v int64) *AgentTickRunUpsert {
-	u.Set(agenttickrun.FieldContextVersion, v)
-	return u
-}
-
-// UpdateContextVersion sets the "context_version" field to the value that was provided on create.
-func (u *AgentTickRunUpsert) UpdateContextVersion() *AgentTickRunUpsert {
-	u.SetExcluded(agenttickrun.FieldContextVersion)
-	return u
-}
-
-// AddContextVersion adds v to the "context_version" field.
-func (u *AgentTickRunUpsert) AddContextVersion(v int64) *AgentTickRunUpsert {
-	u.Add(agenttickrun.FieldContextVersion, v)
 	return u
 }
 
@@ -959,27 +916,6 @@ func (u *AgentTickRunUpsertOne) AddFinishedAt(v int64) *AgentTickRunUpsertOne {
 func (u *AgentTickRunUpsertOne) UpdateFinishedAt() *AgentTickRunUpsertOne {
 	return u.Update(func(s *AgentTickRunUpsert) {
 		s.UpdateFinishedAt()
-	})
-}
-
-// SetContextVersion sets the "context_version" field.
-func (u *AgentTickRunUpsertOne) SetContextVersion(v int64) *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetContextVersion(v)
-	})
-}
-
-// AddContextVersion adds v to the "context_version" field.
-func (u *AgentTickRunUpsertOne) AddContextVersion(v int64) *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.AddContextVersion(v)
-	})
-}
-
-// UpdateContextVersion sets the "context_version" field to the value that was provided on create.
-func (u *AgentTickRunUpsertOne) UpdateContextVersion() *AgentTickRunUpsertOne {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateContextVersion()
 	})
 }
 
@@ -1439,27 +1375,6 @@ func (u *AgentTickRunUpsertBulk) AddFinishedAt(v int64) *AgentTickRunUpsertBulk 
 func (u *AgentTickRunUpsertBulk) UpdateFinishedAt() *AgentTickRunUpsertBulk {
 	return u.Update(func(s *AgentTickRunUpsert) {
 		s.UpdateFinishedAt()
-	})
-}
-
-// SetContextVersion sets the "context_version" field.
-func (u *AgentTickRunUpsertBulk) SetContextVersion(v int64) *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.SetContextVersion(v)
-	})
-}
-
-// AddContextVersion adds v to the "context_version" field.
-func (u *AgentTickRunUpsertBulk) AddContextVersion(v int64) *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.AddContextVersion(v)
-	})
-}
-
-// UpdateContextVersion sets the "context_version" field to the value that was provided on create.
-func (u *AgentTickRunUpsertBulk) UpdateContextVersion() *AgentTickRunUpsertBulk {
-	return u.Update(func(s *AgentTickRunUpsert) {
-		s.UpdateContextVersion()
 	})
 }
 

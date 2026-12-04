@@ -22,12 +22,8 @@ const (
 	FieldTickNextAt = "tick_next_at"
 	// FieldTickScheduleBase holds the string denoting the tick_schedule_base field in the database.
 	FieldTickScheduleBase = "tick_schedule_base"
-	// FieldTickContextVersion holds the string denoting the tick_context_version field in the database.
-	FieldTickContextVersion = "tick_context_version"
 	// FieldTickFindings holds the string denoting the tick_findings field in the database.
 	FieldTickFindings = "tick_findings"
-	// FieldTickMemory holds the string denoting the tick_memory field in the database.
-	FieldTickMemory = "tick_memory"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
@@ -98,9 +94,7 @@ var Columns = []string{
 	FieldPaused,
 	FieldTickNextAt,
 	FieldTickScheduleBase,
-	FieldTickContextVersion,
 	FieldTickFindings,
-	FieldTickMemory,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -120,10 +114,6 @@ var (
 	DefaultTickNextAt int64
 	// DefaultTickScheduleBase holds the default value on creation for the "tick_schedule_base" field.
 	DefaultTickScheduleBase int64
-	// DefaultTickContextVersion holds the default value on creation for the "tick_context_version" field.
-	DefaultTickContextVersion int64
-	// DefaultTickMemory holds the default value on creation for the "tick_memory" field.
-	DefaultTickMemory string
 )
 
 // OrderOption defines the ordering options for the ResidentAgent queries.
@@ -157,16 +147,6 @@ func ByTickNextAt(opts ...sql.OrderTermOption) OrderOption {
 // ByTickScheduleBase orders the results by the tick_schedule_base field.
 func ByTickScheduleBase(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTickScheduleBase, opts...).ToFunc()
-}
-
-// ByTickContextVersion orders the results by the tick_context_version field.
-func ByTickContextVersion(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldTickContextVersion, opts...).ToFunc()
-}
-
-// ByTickMemory orders the results by the tick_memory field.
-func ByTickMemory(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldTickMemory, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

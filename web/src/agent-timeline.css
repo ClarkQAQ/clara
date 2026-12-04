@@ -1,6 +1,12 @@
 .main {
   --chat-top-overlap: 22px;
+  --chat-topbar-fade: 16px;
   --timeline-bottom-overlap: 26px;
+}
+.main:has(> :is(.pwa-notice, .server-status:not([data-empty]))) {
+  --chat-top-overlap: 0px;
+  --chat-topbar-fade: 0px;
+  --clara-identity-offset: 0px;
 }
 .main:has(.chat-workspace:not([hidden], [data-docked="true"]) .chat-layout:not(.clara-chat)) .topbar {
   position: relative;
@@ -11,8 +17,8 @@
 .main:has(.chat-workspace:not([hidden], [data-docked="true"]) .chat-layout:not(.clara-chat)) .topbar::before {
   position: absolute;
   z-index: -1;
-  inset: 0 0 -16px;
-  background: linear-gradient(var(--base) calc(100% - var(--chat-top-overlap) - 16px), transparent);
+  inset: 0 0 calc(0px - var(--chat-topbar-fade));
+  background: linear-gradient(var(--base) calc(100% - var(--chat-top-overlap) - var(--chat-topbar-fade)), transparent);
   pointer-events: none;
   content: "";
 }

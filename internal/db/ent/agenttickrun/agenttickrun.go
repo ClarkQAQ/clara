@@ -38,8 +38,6 @@ const (
 	FieldStartedAt = "started_at"
 	// FieldFinishedAt holds the string denoting the finished_at field in the database.
 	FieldFinishedAt = "finished_at"
-	// FieldContextVersion holds the string denoting the context_version field in the database.
-	FieldContextVersion = "context_version"
 	// FieldChecked holds the string denoting the checked field in the database.
 	FieldChecked = "checked"
 	// FieldFindings holds the string denoting the findings field in the database.
@@ -76,7 +74,6 @@ var Columns = []string{
 	FieldScheduledAt,
 	FieldStartedAt,
 	FieldFinishedAt,
-	FieldContextVersion,
 	FieldChecked,
 	FieldFindings,
 	FieldMessageID,
@@ -105,8 +102,6 @@ var (
 	DefaultWebReason string
 	// DefaultFinishedAt holds the default value on creation for the "finished_at" field.
 	DefaultFinishedAt int64
-	// DefaultContextVersion holds the default value on creation for the "context_version" field.
-	DefaultContextVersion int64
 	// DefaultChecked holds the default value on creation for the "checked" field.
 	DefaultChecked int
 	// DefaultMessageID holds the default value on creation for the "message_id" field.
@@ -228,11 +223,6 @@ func ByStartedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByFinishedAt orders the results by the finished_at field.
 func ByFinishedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFinishedAt, opts...).ToFunc()
-}
-
-// ByContextVersion orders the results by the context_version field.
-func ByContextVersion(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldContextVersion, opts...).ToFunc()
 }
 
 // ByChecked orders the results by the checked field.

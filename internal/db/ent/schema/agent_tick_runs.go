@@ -34,7 +34,6 @@ func (AgentTickRun) Fields() []ent.Field {
 		field.Int64("scheduled_at"),
 		field.Int64("started_at"),
 		field.Int64("finished_at").Default(0),
-		field.Int64("context_version").Default(0),
 		field.Int("checked").Default(0),
 		field.JSON("findings", json.RawMessage{}).Optional(),
 		field.String("message_id").Default(""),

@@ -100,10 +100,6 @@ export function AgentTickPage() {
         <div className="automation-meta-row"><span>下次执行</span><span>{dateLabel(status.paused ? 0n : status.nextAt)}</span></div>
         <div className="automation-meta-row"><span>状态</span><span role="status">{status.running ? '执行中' : status.paused ? '已暂停' : status.nextAt ? '等待执行' : '未安排'}</span></div>
       </div>}
-      {status?.memory && <section className="automation-inbox" aria-labelledby="tick-memory-heading">
-        <header className="automation-message-heading"><h2 id="tick-memory-heading">整理记忆</h2></header>
-        <p className="tick-memory">{status.memory}</p>
-      </section>}
       <section className="automation-inbox" aria-labelledby="tick-follows-heading">
         <header className="automation-message-heading">
           <h2 id="tick-follows-heading">关注</h2>
