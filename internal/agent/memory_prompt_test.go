@@ -8,6 +8,7 @@ import (
 
 	"clara/internal/blob"
 	"clara/internal/db/ent/agentcontext"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
 
@@ -42,7 +43,7 @@ func TestImportantMemoryOnlyChangesAtInputBoundaries(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
-	writeTestMemory(t, s, "remember-first")
+	writeTestMemory(t, s, strings.Repeat("长期记忆\n", 5200)+"remember-first")
 	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			writeTestMemory(t, s, "remember-second")
@@ -124,6 +125,100 @@ func TestImportantMemoryRecoversInputBatchesWithTheirSnapshots(t *testing.T) {
 	history := string(row.History)
 	if strings.Contains(history, "snapshot-first") || strings.Contains(history, "snapshot-steered") {
 		t.Fatalf("important memory was persisted as conversation history: %s", history)
+	}
+}
+
+func TestImportantMemoryRestoresLegacySnapshotsOnResume(t *testing.T) {
+	const notice = "\n[File truncated; read the source for more.]"
+	const restoredTail = "迁移后的完整记忆"
+	const newerMemory = "newer revision marker"
+	prefix := strings.Repeat("x", (64<<10)-1)
+	full := prefix + restoredTail
+	truncated, err := renderMemoryFile([]byte(prefix + notice))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name    string
+		window  bool
+		changed bool
+	}{
+		{name: "saved window", window: true},
+		{name: "pending input"},
+		{name: "different file revision", changed: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			s := testService(t)
+			ctx := t.Context()
+			chat := ordinaryTest(t, s)
+			writeTestMemory(t, s, "earlier memory marker")
+			submitTest(t, s, chat.ID, "earlier batch input", "steer")
+			j := nextJob(t, s, chat.ID)
+			state, err := s.begin(ctx, j)
+			if err != nil || state == nil {
+				t.Fatalf("begin turn: %v", err)
+			}
+			receive := func() {
+				t.Helper()
+				if input, err := s.receive(ctx, j, state); err != nil || len(input) != 1 {
+					t.Fatalf("receive input: %d messages, %v", len(input), err)
+				}
+			}
+			receive()
+			writeTestMemory(t, s, full)
+			submitTest(t, s, chat.ID, "legacy batch input", "steer")
+			receive()
+			if len(state.PendingMemory) != 2 {
+				t.Fatalf("received %d memory snapshots", len(state.PendingMemory))
+			}
+			state.PendingMemory[1].Text = truncated
+			if test.window {
+				p := requestPrompt{memory: state.PendingMemory}
+				_, window, err := p.prepareWindow(state.History, prompt.Window{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				state.PromptWindow, err = window.Marshal()
+				if err != nil {
+					t.Fatal(err)
+				}
+				state.PendingMemory = nil
+			}
+			if err := s.save(ctx, j, state); err != nil {
+				t.Fatal(err)
+			}
+			if test.changed {
+				writeTestMemory(t, s, newerMemory)
+			}
+			language := &capturedPromptModel{}
+			s.Model = language
+			if err := s.run(ctx, j); err != nil || len(language.calls) != 1 {
+				t.Fatalf("resume turn: %d model calls, %v", len(language.calls), err)
+			}
+			call := language.calls[0]
+			requireMemoryImmediatelyBefore(t, call, "earlier memory marker", "earlier batch input")
+			user := promptLayerText(call, model.MessageRoleUser)
+			if test.changed {
+				requireMemoryImmediatelyBefore(t, call, notice, "legacy batch input")
+				if strings.Contains(user, restoredTail) || strings.Contains(user, newerMemory) {
+					t.Fatal("resuming replaced the memory captured for an earlier input")
+				}
+			} else {
+				requireMemoryImmediatelyBefore(t, call, restoredTail, "legacy batch input")
+				if !strings.Contains(user, full) || strings.Contains(user, notice) {
+					t.Fatal("resuming did not restore the original memory in full")
+				}
+			}
+			submitTest(t, s, chat.ID, "next batch input", "steer")
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil || len(language.calls) != 2 {
+				t.Fatalf("continue conversation: %d model calls, %v", len(language.calls), err)
+			}
+			if test.changed {
+				requireMemoryImmediatelyBefore(t, language.calls[1], newerMemory, "next batch input")
+			} else if strings.Count(promptLayerText(language.calls[1], model.MessageRoleUser), restoredTail) != 1 {
+				t.Fatal("the restored memory was duplicated or missing on the next input")
+			}
+		})
 	}
 }
 

@@ -14,12 +14,12 @@ const probeTimeout = 5000
 const retryInterval = 5000
 const healthyInterval = 30000
 
-export async function probeServer(signal: AbortSignal, request = fetch) {
-  const response = await request('/api/health', {cache:'no-store', credentials:'omit', redirect:'error', signal})
+export async function probeServer(signal: AbortSignal, request = fetch, credentials: RequestCredentials = 'omit') {
+  const response = await request('/api/health', {cache:'no-store', credentials, redirect:'error', signal})
   return response.status === 204 && response.headers.get('X-Clara-Status') === 'ok'
 }
 
-export function ServerStatusProvider({children}: {children: ReactNode}) {
+export function ServerStatusProvider({children, credentials = 'omit'}: {children: ReactNode; credentials?: RequestCredentials}) {
   const [status, setStatus] = useState<Reachability>(() => navigator.onLine ? 'checking' : 'offline')
   const [checking, setChecking] = useState(false)
   const runProbe = useRef<() => void>(() => {})
@@ -56,7 +56,7 @@ export function ServerStatusProvider({children}: {children: ReactNode}) {
       const timeout = window.setTimeout(() => controller.abort(), probeTimeout)
       let reachable = false
       try {
-        reachable = await probeServer(controller.signal)
+        reachable = await probeServer(controller.signal, fetch, credentials)
       } catch {
         // A network failure or timeout marks the server as unreachable.
       } finally {
@@ -99,7 +99,7 @@ export function ServerStatusProvider({children}: {children: ReactNode}) {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', visibilityChanged)
     }
-  }, [])
+  }, [credentials])
 
   return <ServerStatusContext value={{status, checking, retry}}>{children}</ServerStatusContext>
 }

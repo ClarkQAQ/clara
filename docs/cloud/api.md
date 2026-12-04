@@ -17,3 +17,11 @@ Page routes are declared in [`web/app-routes.json`](../../web/app-routes.json). 
 The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
 
 Conversation speech playback uses a Connect RPC server stream. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
+
+## Clara Desktop
+
+Desktop checks compatibility with `GET /api/desktop/status`. It opens the Cloud authorization page at `/desktop/authorize` in the system browser. A signed-in browser calls `POST /api/desktop/authorize` with the loopback redirect URI and PKCE challenge. Desktop exchanges the returned code through `POST /api/desktop/token` with its verifier.
+
+Forward WebSocket upgrades on `/api/desktop/connect`. Desktop initiates the connection using its Cloud Desktop session. Browser requests to `POST /api/desktop/devices` and `POST /api/desktop/call` discover and address devices on the current account. The connected device owns the execution and transcript. An offline device retains its listing and becomes available after reconnecting. Route device requests and WebSocket connections to the same Cloud process.
+
+Desktop model requests use `POST /api/desktop/models/v1/responses` and `POST /api/desktop/models/v1/responses/compact`. Preserve response streaming and disconnect handling in the proxy. These endpoints use the Cloud Agent model catalog and account billing. Cloud request logs retain usage metadata for Desktop model requests, and the transcript stays on the device.

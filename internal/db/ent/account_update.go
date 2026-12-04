@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/channelpairing"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/desktopdevice"
 	"clara/internal/db/ent/device"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
@@ -407,6 +408,21 @@ func (_u *AccountUpdate) AddConversations(v ...*Conversation) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddConversationIDs(ids...)
+}
+
+// AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
+func (_u *AccountUpdate) AddDesktopDeviceIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddDesktopDeviceIDs(ids...)
+	return _u
+}
+
+// AddDesktopDevices adds the "desktop_devices" edges to the DesktopDevice entity.
+func (_u *AccountUpdate) AddDesktopDevices(v ...*DesktopDevice) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDesktopDeviceIDs(ids...)
 }
 
 // AddDeviceIDs adds the "devices" edge to the Device entity by IDs.
@@ -924,6 +940,27 @@ func (_u *AccountUpdate) RemoveConversations(v ...*Conversation) *AccountUpdate 
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveConversationIDs(ids...)
+}
+
+// ClearDesktopDevices clears all "desktop_devices" edges to the DesktopDevice entity.
+func (_u *AccountUpdate) ClearDesktopDevices() *AccountUpdate {
+	_u.mutation.ClearDesktopDevices()
+	return _u
+}
+
+// RemoveDesktopDeviceIDs removes the "desktop_devices" edge to DesktopDevice entities by IDs.
+func (_u *AccountUpdate) RemoveDesktopDeviceIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveDesktopDeviceIDs(ids...)
+	return _u
+}
+
+// RemoveDesktopDevices removes "desktop_devices" edges to DesktopDevice entities.
+func (_u *AccountUpdate) RemoveDesktopDevices(v ...*DesktopDevice) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDesktopDeviceIDs(ids...)
 }
 
 // ClearDevices clears all "devices" edges to the Device entity.
@@ -1895,6 +1932,51 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DesktopDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDesktopDevicesIDs(); len(nodes) > 0 && !_u.mutation.DesktopDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DesktopDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -2963,6 +3045,21 @@ func (_u *AccountUpdateOne) AddConversations(v ...*Conversation) *AccountUpdateO
 	return _u.AddConversationIDs(ids...)
 }
 
+// AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
+func (_u *AccountUpdateOne) AddDesktopDeviceIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddDesktopDeviceIDs(ids...)
+	return _u
+}
+
+// AddDesktopDevices adds the "desktop_devices" edges to the DesktopDevice entity.
+func (_u *AccountUpdateOne) AddDesktopDevices(v ...*DesktopDevice) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDesktopDeviceIDs(ids...)
+}
+
 // AddDeviceIDs adds the "devices" edge to the Device entity by IDs.
 func (_u *AccountUpdateOne) AddDeviceIDs(ids ...int64) *AccountUpdateOne {
 	_u.mutation.AddDeviceIDs(ids...)
@@ -3478,6 +3575,27 @@ func (_u *AccountUpdateOne) RemoveConversations(v ...*Conversation) *AccountUpda
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveConversationIDs(ids...)
+}
+
+// ClearDesktopDevices clears all "desktop_devices" edges to the DesktopDevice entity.
+func (_u *AccountUpdateOne) ClearDesktopDevices() *AccountUpdateOne {
+	_u.mutation.ClearDesktopDevices()
+	return _u
+}
+
+// RemoveDesktopDeviceIDs removes the "desktop_devices" edge to DesktopDevice entities by IDs.
+func (_u *AccountUpdateOne) RemoveDesktopDeviceIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveDesktopDeviceIDs(ids...)
+	return _u
+}
+
+// RemoveDesktopDevices removes "desktop_devices" edges to DesktopDevice entities.
+func (_u *AccountUpdateOne) RemoveDesktopDevices(v ...*DesktopDevice) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDesktopDeviceIDs(ids...)
 }
 
 // ClearDevices clears all "devices" edges to the Device entity.
@@ -4479,6 +4597,51 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DesktopDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDesktopDevicesIDs(); len(nodes) > 0 && !_u.mutation.DesktopDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DesktopDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -2,6 +2,8 @@ package fs_test
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	clarafs "clara/pkg/tool/fs"
@@ -12,6 +14,37 @@ import (
 	"clara/pkg/tool/fs/virtual"
 	"clara/pkg/util/errs"
 )
+
+type instructionStreamFS struct{ *memory.FS }
+
+func (instructionStreamFS) ReadFile(context.Context, clarafs.Path, int64) ([]byte, error) {
+	return nil, errors.New("instructions must use the file stream")
+}
+
+func TestInstructionsFromReadsFullRules(t *testing.T) {
+	ctx := t.Context()
+	storage := instructionStreamFS{memory.New()}
+	rootRules := strings.Repeat("root rule\n", 5000) + "root tail"
+	nestedRules := strings.Repeat("目录规则\n", 5000) + "nested tail"
+	for _, file := range []struct{ path, body string }{
+		{"/project/AGENTS.md", rootRules},
+		{"/project/nested/AGENTS.md", "overridden rules"},
+		{"/project/nested/AGENTS.override.md", nestedRules},
+		{"/project/nested/child.txt", "target"},
+	} {
+		if _, err := storage.WriteFile(ctx, clarafs.Path(file.path), []byte(file.body), clarafs.WriteOptions{CreateDirs: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := clarafs.InstructionsFrom(ctx, storage, "/project", "/project/nested/child.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "/project/AGENTS.md\n" + rootRules + "\n\n/project/nested/AGENTS.override.md\n" + nestedRules
+	if got != want {
+		t.Fatalf("unexpected instructions of %d bytes (want %d)", len(got), len(want))
+	}
+}
 
 func TestProvidersShareBehavior(t *testing.T) {
 	t.Run("local", func(t *testing.T) {

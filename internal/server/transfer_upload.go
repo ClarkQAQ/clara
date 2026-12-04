@@ -61,7 +61,7 @@ func (s *Server) prepareTransferUpload(w http.ResponseWriter, r *http.Request, a
 		s.transferUploadError(w, r, err)
 		return
 	}
-	if s.Blobs.UploadMode() == "presigned" {
+	if s.Blobs.UploadMode() == "presigned" && r.Header.Get(apipath.TransferModeHeader) != "relay" {
 		intent, err := json.Marshal(req.transferUploadIntent)
 		if err != nil {
 			s.transferUploadError(w, r, err)

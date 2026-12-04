@@ -2,6 +2,8 @@ package tool
 
 import (
 	"context"
+	"errors"
+	"io"
 	"strings"
 
 	"clara/pkg/tool/fs"
@@ -23,12 +25,13 @@ func ReadSkill(storage fs.Reader, catalog map[string]fs.Path) Tool {
 			if !ok {
 				return Result{}, errs.ErrNotFound
 			}
-			data, err := reader.ReadFile(ctx, path, 64<<10+1)
+			file, err := reader.Open(ctx, path)
 			if err != nil {
 				return Result{}, err
 			}
-			if len(data) > 64<<10 {
-				return Result{}, errs.New(errs.CodeLimit, "skill is too large")
+			data, err := io.ReadAll(file)
+			if err := errors.Join(err, file.Close()); err != nil {
+				return Result{}, err
 			}
 			return TextResult(string(data)), nil
 		})

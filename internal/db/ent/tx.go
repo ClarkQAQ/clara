@@ -80,6 +80,10 @@ type Tx struct {
 	ConversationTitleJob *ConversationTitleJobClient
 	// Delegation is the client for interacting with the Delegation builders.
 	Delegation *DelegationClient
+	// DesktopDevice is the client for interacting with the DesktopDevice builders.
+	DesktopDevice *DesktopDeviceClient
+	// DesktopLoginCode is the client for interacting with the DesktopLoginCode builders.
+	DesktopLoginCode *DesktopLoginCodeClient
 	// Device is the client for interacting with the Device builders.
 	Device *DeviceClient
 	// EmailChange is the client for interacting with the EmailChange builders.
@@ -345,6 +349,8 @@ func (tx *Tx) init() {
 	tx.ConversationCreateRequest = NewConversationCreateRequestClient(tx.config)
 	tx.ConversationTitleJob = NewConversationTitleJobClient(tx.config)
 	tx.Delegation = NewDelegationClient(tx.config)
+	tx.DesktopDevice = NewDesktopDeviceClient(tx.config)
+	tx.DesktopLoginCode = NewDesktopLoginCodeClient(tx.config)
 	tx.Device = NewDeviceClient(tx.config)
 	tx.EmailChange = NewEmailChangeClient(tx.config)
 	tx.EmailChangeNotice = NewEmailChangeNoticeClient(tx.config)

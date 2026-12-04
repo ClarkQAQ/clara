@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"clara/internal/session/internal/ent"
+	entmigrate "clara/internal/session/internal/ent/migrate"
 	entsession "clara/internal/session/internal/ent/session"
 
 	"ariga.io/atlas/sql/schema"
@@ -37,7 +38,12 @@ func migrate(ctx context.Context, db *sql.DB, client *ent.Client) error {
 			return fmt.Errorf("schema version %d exceeds supported version %d", version, legacySchemaVersion)
 		}
 	}
-	return client.Schema.Create(ctx, entschema.WithDiffHook(sessionIndexOrder))
+	// Atlas mutates table definitions during migration.
+	tables, err := entschema.CopyTables(entmigrate.Tables)
+	if err != nil {
+		return err
+	}
+	return entmigrate.Create(ctx, client.Schema, tables, entschema.WithDiffHook(sessionIndexOrder))
 }
 
 func sessionIndexOrder(next entschema.Differ) entschema.Differ {

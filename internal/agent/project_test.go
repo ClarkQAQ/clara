@@ -119,6 +119,10 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := "/project-" + project.ID
+	longInstructions := strings.Repeat("项目规则\n", 5200)
+	if err := s.Blobs.Scope(blob.ProjectInstructions).Write(ctx, "one", blob.ProjectInstructionsFile(project.ID), []byte(longInstructions+"project-instruction-fixture"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("account-rule-marker"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +131,7 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	}
 	for name, body := range map[string]string{
 		"/uploads/private.txt":       "account-file-marker",
-		root + "/AGENTS.md":          "project-rule-marker",
+		root + "/AGENTS.md":          longInstructions + "project-rule-marker",
 		root + "/uploads/public.txt": "project-file-marker",
 	} {
 		if err := s.Blobs.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {

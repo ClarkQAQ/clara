@@ -1219,6 +1219,64 @@ var (
 			},
 		},
 	}
+	// DesktopDevicesColumns holds the columns for the "desktop_devices" table.
+	DesktopDevicesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "device_id", Type: field.TypeString},
+		{Name: "name", Type: field.TypeString},
+		{Name: "last_seen_at", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// DesktopDevicesTable holds the schema information for the "desktop_devices" table.
+	DesktopDevicesTable = &schema.Table{
+		Name:       "desktop_devices",
+		Columns:    DesktopDevicesColumns,
+		PrimaryKey: []*schema.Column{DesktopDevicesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "desktop_devices_accounts_desktop_devices",
+				Columns:    []*schema.Column{DesktopDevicesColumns[4]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "desktopdevice_account_id_device_id",
+				Unique:  true,
+				Columns: []*schema.Column{DesktopDevicesColumns[4], DesktopDevicesColumns[1]},
+			},
+		},
+	}
+	// DesktopLoginCodesColumns holds the columns for the "desktop_login_codes" table.
+	DesktopLoginCodesColumns = []*schema.Column{
+		{Name: "digest", Type: field.TypeString},
+		{Name: "redirect_uri", Type: field.TypeString},
+		{Name: "code_challenge", Type: field.TypeString},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "source_session", Type: field.TypeString},
+	}
+	// DesktopLoginCodesTable holds the schema information for the "desktop_login_codes" table.
+	DesktopLoginCodesTable = &schema.Table{
+		Name:       "desktop_login_codes",
+		Columns:    DesktopLoginCodesColumns,
+		PrimaryKey: []*schema.Column{DesktopLoginCodesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "desktop_login_codes_sessions_desktop_login_codes",
+				Columns:    []*schema.Column{DesktopLoginCodesColumns[4]},
+				RefColumns: []*schema.Column{SessionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "desktop_login_codes_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{DesktopLoginCodesColumns[3]},
+			},
+		},
+	}
 	// DevicesColumns holds the columns for the "devices" table.
 	DevicesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2224,6 +2282,7 @@ var (
 		{Name: "expires_at", Type: field.TypeInt64},
 		{Name: "origin_id", Type: field.TypeString, Default: ""},
 		{Name: "security_verified_at", Type: field.TypeInt64, Default: 0},
+		{Name: "desktop", Type: field.TypeBool, Default: false},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// SessionsTable holds the schema information for the "sessions" table.
@@ -2234,7 +2293,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sessions_accounts_sessions",
-				Columns:    []*schema.Column{SessionsColumns[4]},
+				Columns:    []*schema.Column{SessionsColumns[5]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2248,7 +2307,7 @@ var (
 			{
 				Name:    "sessions_account",
 				Unique:  false,
-				Columns: []*schema.Column{SessionsColumns[4]},
+				Columns: []*schema.Column{SessionsColumns[5]},
 			},
 		},
 	}
@@ -3035,6 +3094,8 @@ var (
 		ConversationCreateRequestsTable,
 		ConversationTitleJobsTable,
 		DelegationsTable,
+		DesktopDevicesTable,
+		DesktopLoginCodesTable,
 		DevicesTable,
 		EmailChangesTable,
 		EmailChangeNoticesTable,
@@ -3226,6 +3287,14 @@ func init() {
 	DelegationsTable.ForeignKeys[0].RefTable = ConversationsTable
 	DelegationsTable.Annotation = &entsql.Annotation{
 		Table: "delegations",
+	}
+	DesktopDevicesTable.ForeignKeys[0].RefTable = AccountsTable
+	DesktopDevicesTable.Annotation = &entsql.Annotation{
+		Table: "desktop_devices",
+	}
+	DesktopLoginCodesTable.ForeignKeys[0].RefTable = SessionsTable
+	DesktopLoginCodesTable.Annotation = &entsql.Annotation{
+		Table: "desktop_login_codes",
 	}
 	DevicesTable.ForeignKeys[0].RefTable = AccountsTable
 	DevicesTable.Annotation = &entsql.Annotation{

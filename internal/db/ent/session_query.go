@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/session"
@@ -22,13 +23,14 @@ import (
 // SessionQuery is the builder for querying Session entities.
 type SessionQuery struct {
 	config
-	ctx             *QueryContext
-	order           []session.OrderOption
-	inters          []Interceptor
-	predicates      []predicate.Session
-	withAccount     *AccountQuery
-	withLoginGrants *LoginGrantQuery
-	modifiers       []func(*sql.Selector)
+	ctx                   *QueryContext
+	order                 []session.OrderOption
+	inters                []Interceptor
+	predicates            []predicate.Session
+	withAccount           *AccountQuery
+	withLoginGrants       *LoginGrantQuery
+	withDesktopLoginCodes *DesktopLoginCodeQuery
+	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -102,6 +104,28 @@ func (_q *SessionQuery) QueryLoginGrants() *LoginGrantQuery {
 			sqlgraph.From(session.Table, session.FieldID, selector),
 			sqlgraph.To(logingrant.Table, logingrant.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, session.LoginGrantsTable, session.LoginGrantsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDesktopLoginCodes chains the current query on the "desktop_login_codes" edge.
+func (_q *SessionQuery) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
+	query := (&DesktopLoginCodeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, selector),
+			sqlgraph.To(desktoplogincode.Table, desktoplogincode.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopLoginCodesTable, session.DesktopLoginCodesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -296,13 +320,14 @@ func (_q *SessionQuery) Clone() *SessionQuery {
 		return nil
 	}
 	return &SessionQuery{
-		config:          _q.config,
-		ctx:             _q.ctx.Clone(),
-		order:           append([]session.OrderOption{}, _q.order...),
-		inters:          append([]Interceptor{}, _q.inters...),
-		predicates:      append([]predicate.Session{}, _q.predicates...),
-		withAccount:     _q.withAccount.Clone(),
-		withLoginGrants: _q.withLoginGrants.Clone(),
+		config:                _q.config,
+		ctx:                   _q.ctx.Clone(),
+		order:                 append([]session.OrderOption{}, _q.order...),
+		inters:                append([]Interceptor{}, _q.inters...),
+		predicates:            append([]predicate.Session{}, _q.predicates...),
+		withAccount:           _q.withAccount.Clone(),
+		withLoginGrants:       _q.withLoginGrants.Clone(),
+		withDesktopLoginCodes: _q.withDesktopLoginCodes.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -329,6 +354,17 @@ func (_q *SessionQuery) WithLoginGrants(opts ...func(*LoginGrantQuery)) *Session
 		opt(query)
 	}
 	_q.withLoginGrants = query
+	return _q
+}
+
+// WithDesktopLoginCodes tells the query-builder to eager-load the nodes that are connected to
+// the "desktop_login_codes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SessionQuery) WithDesktopLoginCodes(opts ...func(*DesktopLoginCodeQuery)) *SessionQuery {
+	query := (&DesktopLoginCodeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDesktopLoginCodes = query
 	return _q
 }
 
@@ -410,9 +446,10 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 	var (
 		nodes       = []*Session{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withAccount != nil,
 			_q.withLoginGrants != nil,
+			_q.withDesktopLoginCodes != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -446,6 +483,15 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 		if err := _q.loadLoginGrants(ctx, query, nodes,
 			func(n *Session) { n.Edges.LoginGrants = []*LoginGrant{} },
 			func(n *Session, e *LoginGrant) { n.Edges.LoginGrants = append(n.Edges.LoginGrants, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDesktopLoginCodes; query != nil {
+		if err := _q.loadDesktopLoginCodes(ctx, query, nodes,
+			func(n *Session) { n.Edges.DesktopLoginCodes = []*DesktopLoginCode{} },
+			func(n *Session, e *DesktopLoginCode) {
+				n.Edges.DesktopLoginCodes = append(n.Edges.DesktopLoginCodes, e)
+			}); err != nil {
 			return nil, err
 		}
 	}
@@ -496,6 +542,36 @@ func (_q *SessionQuery) loadLoginGrants(ctx context.Context, query *LoginGrantQu
 	}
 	query.Where(predicate.LoginGrant(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(session.LoginGrantsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SourceSession
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "source_session" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SessionQuery) loadDesktopLoginCodes(ctx context.Context, query *DesktopLoginCodeQuery, nodes []*Session, init func(*Session), assign func(*Session, *DesktopLoginCode)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Session)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(desktoplogincode.FieldSourceSession)
+	}
+	query.Where(predicate.DesktopLoginCode(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(session.DesktopLoginCodesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

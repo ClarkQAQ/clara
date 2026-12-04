@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -18,6 +17,7 @@ import (
 const (
 	memoryFragmentKind = "account_memory_file"
 	memoryLifecycle    = "input:sha256:"
+	legacyMemoryNotice = "\n[File truncated; read the source for more.]"
 )
 
 var emptyMemoryDigest = fmt.Sprintf("%x", sha256.Sum256(nil))
@@ -43,26 +43,98 @@ func (s *Service) readMemoryChange(ctx context.Context, j job, state *checkpoint
 	previous := emptyMemoryDigest
 	if len(state.PendingMemory) > 0 {
 		previous = state.PendingMemory[len(state.PendingMemory)-1].Digest
-	} else if memory := memoryFromWindow(state.PromptWindow); memory.Digest != "" {
-		previous = memory.Digest
+	} else {
+		window, _ := prompt.LoadWindow(state.PromptWindow)
+		if memory := memoryFromWindow(window); memory.Digest != "" {
+			previous = memory.Digest
+		}
 	}
 	body, digest, err := s.Blobs.Scope(blob.Memory).ReadChanged(ctx, j.account, blob.MemoryPath, previous)
 	if err != nil || digest == previous {
 		return nil, err
 	}
-	text := promptFile(body)
-	if strings.TrimSpace(text) == "" {
-		text = prompts.MustRender("memory-cleared", nil)
-	}
-	text, err = prompts.Render("memory-file", text)
+	text, err := renderMemoryFile(body)
 	if err != nil {
 		return nil, err
 	}
 	return &memoryChange{At: len(state.History), Digest: digest, Text: text}, nil
 }
 
-func memoryFromWindow(raw json.RawMessage) memoryChange {
-	window, _ := prompt.LoadWindow(raw)
+func renderMemoryFile(body []byte) (string, error) {
+	text := string(body)
+	if strings.TrimSpace(text) == "" {
+		text = prompts.MustRender("memory-cleared", nil)
+	}
+	return prompts.Render("memory-file", text)
+}
+
+func (m memoryChange) wasTruncated() bool {
+	if m.Digest == "" || !strings.HasSuffix(m.Text, legacyMemoryNotice+"\n</MEMORY>") {
+		return false
+	}
+	_, body, ok := strings.Cut(m.Text, "\n<MEMORY>\n")
+	if !ok {
+		return false
+	}
+	// The original digest was computed over the full file, before clipping.
+	body = strings.TrimSuffix(body, "\n</MEMORY>")
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(body))) != m.Digest
+}
+
+// Restore the same file revision in a freshly decoded window without moving its input anchors.
+func (s *Service) restorePromptMemory(ctx context.Context, j job, window *prompt.Window, pending []memoryChange) ([]memoryChange, error) {
+	if !j.memoryAllowed() {
+		return pending, nil
+	}
+	prior := memoryFromWindow(*window)
+	if !prior.wasTruncated() && !slices.ContainsFunc(pending, memoryChange.wasTruncated) {
+		return pending, nil
+	}
+	store := s.Blobs.Scope(blob.Memory)
+	digest, err := store.Revision(ctx, j.account, blob.MemoryPath)
+	if err != nil {
+		return nil, err
+	}
+	needsRestore := func(memory memoryChange) bool {
+		return memory.Digest == digest && memory.wasTruncated()
+	}
+	restorePending := slices.ContainsFunc(pending, needsRestore)
+	if !needsRestore(prior) && !restorePending {
+		return pending, nil
+	}
+	body, currentDigest, err := store.ReadVersion(ctx, j.account, blob.MemoryPath)
+	if err != nil || currentDigest != digest {
+		return pending, err
+	}
+	text, err := renderMemoryFile(body)
+	if err != nil {
+		return nil, err
+	}
+	restore := func(fragment *prompt.Fragment) {
+		if fragment.Kind == memoryFragmentKind && needsRestore(memoryFromFragment(*fragment)) {
+			fragment.Text = text
+		}
+	}
+	for i := range window.Snapshot {
+		restore(&window.Snapshot[i])
+	}
+	for i := range window.Entries {
+		for k := range window.Entries[i].Changes {
+			restore(&window.Entries[i].Changes[k].Fragment)
+		}
+	}
+	if restorePending {
+		pending = slices.Clone(pending)
+		for i := range pending {
+			if needsRestore(pending[i]) {
+				pending[i].Text = text
+			}
+		}
+	}
+	return pending, nil
+}
+
+func memoryFromWindow(window prompt.Window) memoryChange {
 	for _, fragment := range window.Snapshot {
 		if fragment.Kind == memoryFragmentKind {
 			return memoryFromFragment(fragment)

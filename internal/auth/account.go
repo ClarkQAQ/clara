@@ -9,6 +9,7 @@ import (
 	"clara/internal/db/ent"
 	entaccount "clara/internal/db/ent/account"
 	"clara/internal/db/ent/apikey"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
 	"clara/internal/db/ent/logingrant"
@@ -167,6 +168,9 @@ func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
 			return err
 		}
 		if _, err := tx.LoginGrant.Delete().Where(logingrant.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.DesktopLoginCode.Delete().Where(desktoplogincode.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.EmailChange.Delete().Where(emailchange.ExpiresAtLTE(expired), emailchange.RetryAtLTE(expired)).Exec(ctx); err != nil {

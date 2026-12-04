@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"clara/internal/apipath"
 	"clara/internal/apperror"
 	"clara/internal/blob"
 )
@@ -166,7 +167,7 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 }
 
 func canRedirectDownload(r *http.Request) bool {
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodGet || r.Header.Get(apipath.TransferModeHeader) == "relay" {
 		return false
 	}
 	for _, header := range []string{"Range", "If-Range", "If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since"} {

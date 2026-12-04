@@ -28,6 +28,8 @@ import (
 	"clara/internal/db/ent/conversationcreaterequest"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
+	"clara/internal/db/ent/desktopdevice"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/device"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
@@ -667,6 +669,22 @@ func init() {
 	delegationDescID := delegationFields[0].Descriptor()
 	// delegation.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	delegation.IDValidator = delegationDescID.Validators[0].(func(string) error)
+	desktopdeviceFields := schema.DesktopDevice{}.Fields()
+	_ = desktopdeviceFields
+	// desktopdeviceDescDeviceID is the schema descriptor for device_id field.
+	desktopdeviceDescDeviceID := desktopdeviceFields[2].Descriptor()
+	// desktopdevice.DeviceIDValidator is a validator for the "device_id" field. It is called by the builders before save.
+	desktopdevice.DeviceIDValidator = desktopdeviceDescDeviceID.Validators[0].(func(string) error)
+	// desktopdeviceDescName is the schema descriptor for name field.
+	desktopdeviceDescName := desktopdeviceFields[3].Descriptor()
+	// desktopdevice.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	desktopdevice.NameValidator = desktopdeviceDescName.Validators[0].(func(string) error)
+	desktoplogincodeFields := schema.DesktopLoginCode{}.Fields()
+	_ = desktoplogincodeFields
+	// desktoplogincodeDescID is the schema descriptor for id field.
+	desktoplogincodeDescID := desktoplogincodeFields[0].Descriptor()
+	// desktoplogincode.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	desktoplogincode.IDValidator = desktoplogincodeDescID.Validators[0].(func(string) error)
 	deviceFields := schema.Device{}.Fields()
 	_ = deviceFields
 	// deviceDescKeyID is the schema descriptor for key_id field.
@@ -1127,6 +1145,10 @@ func init() {
 	sessionDescSecurityVerifiedAt := sessionFields[4].Descriptor()
 	// session.DefaultSecurityVerifiedAt holds the default value on creation for the security_verified_at field.
 	session.DefaultSecurityVerifiedAt = sessionDescSecurityVerifiedAt.Default.(int64)
+	// sessionDescDesktop is the schema descriptor for desktop field.
+	sessionDescDesktop := sessionFields[5].Descriptor()
+	// session.DefaultDesktop holds the default value on creation for the desktop field.
+	session.DefaultDesktop = sessionDescDesktop.Default.(bool)
 	// sessionDescID is the schema descriptor for id field.
 	sessionDescID := sessionFields[0].Descriptor()
 	// session.IDValidator is a validator for the "id" field. It is called by the builders before save.

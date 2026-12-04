@@ -24,6 +24,7 @@ import (
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/swagger"
 	"clara/internal/weborigin"
+	"clara/pkg/appwire"
 	"clara/web"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
@@ -60,6 +61,15 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		c.Response().Header().Set("X-Clara-Status", "ok")
 		return c.NoContent(http.StatusNoContent)
 	})
+	api.GET("/desktop/status", func(c *echo.Context) error {
+		c.Response().Header().Set("Cache-Control", "no-store")
+		return c.JSON(http.StatusOK, map[string]int{"version": appwire.DesktopVersion})
+	})
+	api.POST("/desktop/authorize", echo.WrapHandler(http.HandlerFunc(s.DesktopAuthorize)))
+	api.POST("/desktop/token", echo.WrapHandler(http.HandlerFunc(s.DesktopToken)))
+	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.connectDesktop)))
+	api.POST("/desktop/devices", echo.WrapHandler(http.HandlerFunc(s.listDesktopDevices)))
+	api.POST("/desktop/call", echo.WrapHandler(http.HandlerFunc(s.callDesktop)))
 	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(handler), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
@@ -89,6 +99,9 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	if s.Relay != nil {
 		api.Any("/v1/*", echo.WrapHandler(http.StripPrefix(apipath.Prefix, s.Relay)))
 		api.Any("/v1", appendTrailingSlash)
+		desktopModels := echo.WrapHandler(http.StripPrefix(apipath.Prefix+"/desktop/models", http.HandlerFunc(s.Relay.DesktopResponses)))
+		api.POST("/desktop/models/v1/responses", desktopModels)
+		api.POST("/desktop/models/v1/responses/compact", desktopModels)
 	}
 	var root fs.FS = web.Assets()
 	if cfg.WebRoot != "" {

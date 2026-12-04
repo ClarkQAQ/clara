@@ -66,9 +66,9 @@ function hasEditFocus() {
   return !!active?.matches('input:not([type=button], [type=checkbox], [type=radio], [readonly], [disabled]), textarea:not([readonly], [disabled]), [contenteditable=true]')
 }
 
-export function PwaProvider({serverAvailable, children}: {serverAvailable: boolean; children: ReactNode}) {
+export function PwaProvider({serverAvailable, children, enabled = true}: {serverAvailable: boolean; children: ReactNode; enabled?: boolean}) {
   const build = document.querySelector<HTMLMetaElement>('meta[name="clara-build"]')?.content
-  const workers = import.meta.env.PROD && build && 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
+  const workers = enabled && import.meta.env.PROD && build && 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
   const [automatic, setAutomatic] = useState(readAutomaticUpdate)
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>()
   const [workerState, setWorkerState] = useState(emptyWorker)

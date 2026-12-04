@@ -416,6 +416,30 @@ func (f DelegationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DelegationMutation", m)
 }
 
+// The DesktopDeviceFunc type is an adapter to allow the use of ordinary
+// function as DesktopDevice mutator.
+type DesktopDeviceFunc func(context.Context, *ent.DesktopDeviceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DesktopDeviceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DesktopDeviceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DesktopDeviceMutation", m)
+}
+
+// The DesktopLoginCodeFunc type is an adapter to allow the use of ordinary
+// function as DesktopLoginCode mutator.
+type DesktopLoginCodeFunc func(context.Context, *ent.DesktopLoginCodeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DesktopLoginCodeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DesktopLoginCodeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DesktopLoginCodeMutation", m)
+}
+
 // The DeviceFunc type is an adapter to allow the use of ordinary
 // function as Device mutator.
 type DeviceFunc func(context.Context, *ent.DeviceMutation) (ent.Value, error)

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/apipath"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent/file"
@@ -238,6 +239,7 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 		body   string
 	}{
 		{header: "Range", value: "bytes=2-4", status: http.StatusPartialContent, body: "xtu"},
+		{header: apipath.TransferModeHeader, value: "relay", status: http.StatusOK, body: "fixture"},
 		{header: "If-None-Match", value: `"` + transfer.Revision + `"`, status: http.StatusNotModified},
 		{header: "If-Match", value: `"another-revision"`, status: http.StatusPreconditionFailed},
 	} {

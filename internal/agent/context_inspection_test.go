@@ -43,7 +43,8 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			if scenario.clara {
 				instructionScope = blob.ResidentInstructions
 			}
-			if err := s.Blobs.Scope(instructionScope).Write(ctx, "one", "/AGENTS.md", []byte("workspace-rule-marker"), 0600, true, true); err != nil {
+			rules := strings.Repeat("界", contextDetailLimit/3+1) + "\nworkspace-rule-marker"
+			if err := s.Blobs.Scope(instructionScope).Write(ctx, "one", "/AGENTS.md", []byte(rules), 0600, true, true); err != nil {
 				t.Fatal(err)
 			}
 			initial, err := workingContext(ctx, s.DB.Client, c.ID)
@@ -68,9 +69,14 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 				preview.PromptSections[0].Role != string(model.MessageRoleDeveloper) {
 				t.Fatal("inspection lost the leading developer base")
 			}
-			if !inspectionHasPrompt(preview, memoryFragmentKind, "account-memory-marker") ||
-				!inspectionHasPrompt(preview, "workspace_instructions", "workspace-rule-marker") {
-				t.Fatal("runtime memory or workspace instructions missing")
+			if !inspectionHasPrompt(preview, memoryFragmentKind, "account-memory-marker") {
+				t.Fatal("runtime memory missing")
+			}
+			if !slices.ContainsFunc(preview.PromptSections, func(section ContextPromptSection) bool {
+				return section.Kind == "workspace_instructions" && section.Text == rules &&
+					section.Characters == int64(utf8.RuneCountInString(rules)) && !section.Truncated
+			}) {
+				t.Fatal("workspace instructions missing or truncated")
 			}
 			working, err := workingContext(ctx, s.DB.Client, c.ID)
 			if err != nil || working.Version != initial.Version || len(language.calls) != 0 {

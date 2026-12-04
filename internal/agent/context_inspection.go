@@ -148,6 +148,10 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 		}
 	}
 	window, _ := prompt.LoadWindow(state.PromptWindow)
+	p.memory, err = s.restorePromptMemory(ctx, j, &window, p.memory)
+	if err != nil {
+		return ContextInspection{}, err
+	}
 	request, next, err := p.prepareWindow(state.History, window)
 	if err != nil {
 		return ContextInspection{}, err
@@ -157,7 +161,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 		definitions = append(definitions, tool.Info())
 	}
 	if !summaryOnly {
-		if err := inspection.setPromptPreviews(p.base, next, definitions); err != nil {
+		if err := inspection.setPromptPreviews(p, next, definitions); err != nil {
 			return ContextInspection{}, err
 		}
 	}
@@ -268,9 +272,12 @@ func (s *Service) inspectionModel(ctx context.Context, j *job, explicit bool) (m
 	return language, nil
 }
 
-func (out *ContextInspection) setPromptPreviews(base string, window prompt.Window, definitions []model.ToolInfo) error {
-	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleDeveloper, Text: base})
+func (out *ContextInspection) setPromptPreviews(p requestPrompt, window prompt.Window, definitions []model.ToolInfo) error {
+	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleDeveloper, Text: p.base})
 	for _, fragment := range window.Snapshot {
+		out.addPrompt(fragment)
+	}
+	for _, fragment := range p.live {
 		out.addPrompt(fragment)
 	}
 
@@ -340,11 +347,9 @@ func (out *ContextInspection) addPrompt(fragment prompt.Fragment) {
 	if fragment.Text == "" {
 		return
 	}
-	text, truncated := clipActivity(fragment.Text, contextDetailLimit)
-	out.Truncated = out.Truncated || truncated
 	out.PromptSections = append(out.PromptSections, ContextPromptSection{
 		Kind: fragment.Kind, Source: fragment.Source, Scope: fragment.Scope, Role: string(fragment.Role),
-		Text: text, Characters: int64(utf8.RuneCountInString(fragment.Text)), Truncated: truncated,
+		Text: strings.ToValidUTF8(fragment.Text, "�"), Characters: int64(utf8.RuneCountInString(fragment.Text)),
 	})
 }
 

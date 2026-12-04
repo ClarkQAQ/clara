@@ -84,6 +84,14 @@ func Run(ctx context.Context, args []string, input, output, stderr *os.File, ver
 	if len(args) > 0 && args[0] == "__acp_exec" {
 		return coding.ExecACP(ctx, args[1:])
 	}
+	var managedModels, standaloneWorkspace string
+	if (len(args) == 2 || len(args) == 3) && args[0] == "__desktop_acp" {
+		managedModels = args[1]
+		if len(args) == 3 {
+			standaloneWorkspace = args[2]
+		}
+		args = []string{"acp"}
+	}
 	options, err := parse(args, stderr)
 	if err != nil {
 		return err
@@ -100,11 +108,11 @@ func Run(ctx context.Context, args []string, input, output, stderr *os.File, ver
 	if err != nil {
 		return err
 	}
-	config, err := setting.LoadWith(ctx, setting.LoadOptions{Cwd: workspace.Cwd, Root: workspace.Root, Overrides: options.overrides, Model: options.model})
+	config, err := setting.LoadWith(ctx, setting.LoadOptions{Cwd: workspace.Cwd, Root: workspace.Root, Overrides: options.overrides, Model: options.model, ManagedModels: managedModels})
 	if err != nil {
 		return err
 	}
-	host := coding.Host{Config: config}
+	host := coding.Host{Config: config, ACPStandaloneWorkspace: standaloneWorkspace}
 	if options.demo {
 		host.Config.Options.Reload = false
 		host.Config.Providers = nil

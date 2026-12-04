@@ -187,20 +187,24 @@ func TestCodingLoopUsesRealHashlineAndShell(t *testing.T) {
 func TestPlanToolsAndProjectInstructions(t *testing.T) {
 	root := t.TempDir()
 	initTestGit(t, root)
-	writeTestFile(t, root, "AGENTS.md", "project instructions")
+	padding := strings.Repeat("Follow the fixture rule.\n", 1600)
+	writeTestFile(t, root, "AGENTS.md", padding+"project instructions")
 	writeTestFile(t, root, "sub/AGENTS.md", "overridden")
-	writeTestFile(t, root, "sub/AGENTS.override.md", "nearby instructions")
+	writeTestFile(t, root, "sub/AGENTS.override.md", padding+"nearby instructions")
 	writeTestFile(t, root, ".agents/skills/example/SKILL.md", "---\nname: example\ndescription: project skill\n---\nroot secret")
 	writeTestFile(t, root, "sub/.agents/skills/example/SKILL.md", "---\nname: example\ndescription: nearer skill\n---\nonly load on request")
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
-		if !strings.Contains(contextText(call.Prompt), "global instructions") {
+		dynamic := contextText(call.Prompt)
+		if !strings.Contains(dynamic, padding+"global instructions") {
 			return nil, fmt.Errorf("missing global instructions")
 		}
-		dynamic := contextText(call.Prompt)
-		for _, expected := range []string{"project instructions", "nearby instructions", "nearer skill"} {
-			if !strings.Contains(dynamic, expected) {
-				return nil, fmt.Errorf("missing %s", expected)
+		for _, expected := range []string{"project instructions", "nearby instructions"} {
+			if !strings.Contains(dynamic, padding+expected) {
+				return nil, fmt.Errorf("missing complete %s", expected)
 			}
+		}
+		if !strings.Contains(dynamic, "nearer skill") {
+			return nil, fmt.Errorf("missing nearer skill")
 		}
 		for _, hidden := range []string{"overridden", "root secret", "only load on request", "project skill"} {
 			if strings.Contains(dynamic, hidden) {
@@ -232,7 +236,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 		return toolReply("read_skill", map[string]any{"name": "example"}, 1), nil
 	}}
 	c, host := testHost(t, filepath.Join(root, "sub"), model)
-	writeTestFile(t, host.Config.Home, "AGENTS.md", "global instructions")
+	writeTestFile(t, host.Config.Home, "AGENTS.md", padding+"global instructions")
 	writeTestFile(t, host.Config.Home, "skills/example/SKILL.md", "---\nname: example\ndescription: global skill\n---\nglobal secret")
 	plan := c.Call(prompt.Plan, false)
 	review := c.Call(prompt.Plan, true)

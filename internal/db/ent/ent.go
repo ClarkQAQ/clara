@@ -37,6 +37,8 @@ import (
 	"clara/internal/db/ent/conversationcreaterequest"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
+	"clara/internal/db/ent/desktopdevice"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/device"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
@@ -190,6 +192,8 @@ func checkColumn(t, c string) error {
 			conversationcreaterequest.Table:   conversationcreaterequest.ValidColumn,
 			conversationtitlejob.Table:        conversationtitlejob.ValidColumn,
 			delegation.Table:                  delegation.ValidColumn,
+			desktopdevice.Table:               desktopdevice.ValidColumn,
+			desktoplogincode.Table:            desktoplogincode.ValidColumn,
 			device.Table:                      device.ValidColumn,
 			emailchange.Table:                 emailchange.ValidColumn,
 			emailchangenotice.Table:           emailchangenotice.ValidColumn,

@@ -58,6 +58,8 @@ const (
 	EdgeConversationCreateRequests = "conversation_create_requests"
 	// EdgeConversations holds the string denoting the conversations edge name in mutations.
 	EdgeConversations = "conversations"
+	// EdgeDesktopDevices holds the string denoting the desktop_devices edge name in mutations.
+	EdgeDesktopDevices = "desktop_devices"
 	// EdgeDevices holds the string denoting the devices edge name in mutations.
 	EdgeDevices = "devices"
 	// EdgeFiles holds the string denoting the files edge name in mutations.
@@ -200,6 +202,13 @@ const (
 	ConversationsInverseTable = "conversations"
 	// ConversationsColumn is the table column denoting the conversations relation/edge.
 	ConversationsColumn = "account_id"
+	// DesktopDevicesTable is the table that holds the desktop_devices relation/edge.
+	DesktopDevicesTable = "desktop_devices"
+	// DesktopDevicesInverseTable is the table name for the DesktopDevice entity.
+	// It exists in this package in order to avoid circular dependency with the "desktopdevice" package.
+	DesktopDevicesInverseTable = "desktop_devices"
+	// DesktopDevicesColumn is the table column denoting the desktop_devices relation/edge.
+	DesktopDevicesColumn = "account_id"
 	// DevicesTable is the table that holds the devices relation/edge.
 	DevicesTable = "devices"
 	// DevicesInverseTable is the table name for the Device entity.
@@ -590,6 +599,20 @@ func ByConversations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByDesktopDevicesCount orders the results by desktop_devices count.
+func ByDesktopDevicesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDesktopDevicesStep(), opts...)
+	}
+}
+
+// ByDesktopDevices orders the results by desktop_devices terms.
+func ByDesktopDevices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDesktopDevicesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByDevicesCount orders the results by devices count.
 func ByDevicesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -895,6 +918,13 @@ func newConversationsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ConversationsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ConversationsTable, ConversationsColumn),
+	)
+}
+func newDesktopDevicesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DesktopDevicesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DesktopDevicesTable, DesktopDevicesColumn),
 	)
 }
 func newDevicesStep() *sqlgraph.Step {

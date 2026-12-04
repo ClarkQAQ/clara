@@ -26,7 +26,9 @@ import (
 type Host struct {
 	Config setting.Config
 	Models func(context.Context, string) (modelapi.LanguageModel, error)
-	now    func() time.Time
+	// ACPStandaloneWorkspace is its own root even inside a Git checkout.
+	ACPStandaloneWorkspace string
+	now                    func() time.Time
 }
 
 type Conversation struct {
@@ -80,6 +82,26 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	if meta.ID == "" && h.Config.DefaultModel != "" {
 		store.SetInitialModel(h.Config.DefaultModel, string(h.Config.Models[h.Config.DefaultModel].Effort))
 		meta = store.Meta()
+	}
+	if meta.ID != "" && h.Config.Options.ManagedModels != "" {
+		selection, exists := h.Config.Models[meta.Model]
+		name, effort, plan := meta.Model, meta.Effort, meta.PlanEffort
+		if !exists {
+			name = h.Config.DefaultModel
+			selection = h.Config.Models[name]
+		}
+		if !exists || !selection.Allows(modelapi.ReasoningEffort(effort)) {
+			effort = string(selection.Effort)
+		}
+		if !exists || !selection.Allows(modelapi.ReasoningEffort(plan)) {
+			plan = string(selection.Effort)
+		}
+		if name != meta.Model || effort != meta.Effort || plan != meta.PlanEffort {
+			if err := store.SetSelection(h.Config.ModelProvider, name, effort, plan); err != nil {
+				return nil, errors.Join(err, store.Close())
+			}
+			meta = store.Meta()
+		}
 	}
 	if meta.ID == "" || meta.Provider == "" {
 		planEffort := meta.PlanEffort

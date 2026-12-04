@@ -25,6 +25,8 @@ type Session struct {
 	OriginID string `json:"origin_id,omitempty"`
 	// SecurityVerifiedAt holds the value of the "security_verified_at" field.
 	SecurityVerifiedAt int64 `json:"security_verified_at,omitempty"`
+	// Desktop holds the value of the "desktop" field.
+	Desktop bool `json:"desktop,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SessionQuery when eager-loading is set.
 	Edges        SessionEdges `json:"edges"`
@@ -37,9 +39,11 @@ type SessionEdges struct {
 	Account *Account `json:"account,omitempty"`
 	// LoginGrants holds the value of the login_grants edge.
 	LoginGrants []*LoginGrant `json:"login_grants,omitempty"`
+	// DesktopLoginCodes holds the value of the desktop_login_codes edge.
+	DesktopLoginCodes []*DesktopLoginCode `json:"desktop_login_codes,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -62,11 +66,22 @@ func (e SessionEdges) LoginGrantsOrErr() ([]*LoginGrant, error) {
 	return nil, &NotLoadedError{edge: "login_grants"}
 }
 
+// DesktopLoginCodesOrErr returns the DesktopLoginCodes value or an error if the edge
+// was not loaded in eager-loading.
+func (e SessionEdges) DesktopLoginCodesOrErr() ([]*DesktopLoginCode, error) {
+	if e.loadedTypes[2] {
+		return e.DesktopLoginCodes, nil
+	}
+	return nil, &NotLoadedError{edge: "desktop_login_codes"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Session) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case session.FieldDesktop:
+			values[i] = new(sql.NullBool)
 		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt:
 			values[i] = new(sql.NullInt64)
 		case session.FieldID, session.FieldAccountID, session.FieldOriginID:
@@ -116,6 +131,12 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SecurityVerifiedAt = value.Int64
 			}
+		case session.FieldDesktop:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field desktop", values[i])
+			} else if value.Valid {
+				_m.Desktop = value.Bool
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -137,6 +158,11 @@ func (_m *Session) QueryAccount() *AccountQuery {
 // QueryLoginGrants queries the "login_grants" edge of the Session entity.
 func (_m *Session) QueryLoginGrants() *LoginGrantQuery {
 	return NewSessionClient(_m.config).QueryLoginGrants(_m)
+}
+
+// QueryDesktopLoginCodes queries the "desktop_login_codes" edge of the Session entity.
+func (_m *Session) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
+	return NewSessionClient(_m.config).QueryDesktopLoginCodes(_m)
 }
 
 // Update returns a builder for updating this Session.
@@ -173,6 +199,9 @@ func (_m *Session) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("security_verified_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SecurityVerifiedAt))
+	builder.WriteString(", ")
+	builder.WriteString("desktop=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Desktop))
 	builder.WriteByte(')')
 	return builder.String()
 }

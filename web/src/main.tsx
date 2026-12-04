@@ -1,8 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import {
-  Bookmark, List, LogOut, Brain, RotateCcw, Gauge,
+  Bookmark, Cloud, List, LogOut, Brain, RotateCcw, Gauge, Monitor,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
   AppWindow, CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
@@ -10,7 +9,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
 import { settingInteger } from './admin-settings-values'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
-import { ErrorProvider, useErrorReporter } from './error-provider'
+import { useErrorReporter } from './error-provider'
 import { DisplayError, checkHttpResponse, errorMessage, isCanceled, isFormError, reasonMessage, storedErrorMessage } from './errors'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
 import type { Channel } from './rpc/cloud/v1/integrations_pb'
@@ -20,11 +19,11 @@ import type { Device, Skill } from './rpc/cloud/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
 import { AccountSettings, browserToken } from './account'
 import { AccountUsage, UsagePopover } from './account-usage'
-import { assertPasskey, passkeyError, readSecurityReturn, supportsPasskeys, type SecurityReturn } from './account-security-auth'
+import { assertPasskey, passkeyError, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavList, NavSearch } from './panels'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
 import { PwaNotice, PwaProvider, PwaSettings, usePwaUnregister, usePwaUpdateGuard } from './pwa'
-import { ServerStatusNotice, ServerStatusProvider, useServerStatus } from './server-status'
+import { ServerStatusNotice, useServerStatus } from './server-status'
 import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { appPages, canonicalPagePath } from './app-routes'
 import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
@@ -68,7 +67,7 @@ import { useInputActivity } from './use-input-activity'
 import { useDeleteConversationConfirmation } from './conversation-delete'
 import { ProjectIcon, SidebarConversations } from './sidebar-conversations'
 import { conversationIndicator, ReplyNotices, retryAfter, useConversationWorkspace, type ConversationIndicator, type TimelineSubscriber } from './conversation-activity'
-import { ClaraAvatar, HomeGreeting, defaultPersonalAgentAvatarPath } from './clara-avatar'
+import { ClaraAvatar, defaultPersonalAgentAvatarPath } from './clara-avatar'
 import { PersonalAgentCustomize } from './personal-agent-customize'
 import { ClaraReactionBadges, rememberClaraReaction, type ClaraReactionProps } from './clara-reactions'
 import type { ClaraMessageReactionState } from './rpc/cloud/v1/resident_pb'
@@ -82,10 +81,16 @@ import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
 import { TooltipButton } from './tooltip'
+import { DesktopAuthorization, DesktopLogin, rememberDesktopAuthorization } from './desktop-auth'
+import { cloudLocation, nativeDesktop, nativeLocation, nativeRequest, setDesktopInstance, type DesktopStatus, type DesktopLocation, type DesktopWorkspaceID } from './desktop-api'
+import { DesktopChat, useDesktopDevices, type DesktopComposerProps } from './desktop-chat'
+import { ChatHome, ComposerWorkspace, type ComposerWorkspaceProps } from './chat-home'
+import { clearHomeComposerDraft, createHomeComposerDraft, type ComposerAttachment, type HomeComposerDraft } from './home-composer-draft'
+import { DesktopSettings } from './desktop-settings'
 import {
-  ArchiveIcon, ArrowDownIcon, ArrowUpIcon, BookOpenIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
+  ArchiveIcon, ArrowDownIcon, ArrowUpIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
   DesktopIcon, DotsIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
-  HomeIcon, PaletteIcon, PaperclipIcon, PauseIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
+  HomeIcon, PaletteIcon, PauseIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
   ShieldLockIcon, SidebarIcon, StackIcon, StopIcon, StorageIcon, TemporaryChatIcon, TrashIcon,
 } from './openai-icons'
 import './style.css'
@@ -99,22 +104,6 @@ import './clara-chat.css'
 import './delegation.css'
 import type { ReplyReveal } from './reply-playback'
 import './temporary-chat.css'
-
-document.documentElement.dataset.theme=localStorage.getItem('clara.theme') || 'dark'
-document.documentElement.dataset.accent=localStorage.getItem('clara.accent') || 'pink'
-
-const viewport=window.visualViewport
-if(viewport){
-  const updateViewport=()=>{
-    if(viewport.scale===1&&viewport.height<window.innerHeight){
-      document.documentElement.style.setProperty('--visible-height',viewport.height+'px')
-    }else{
-      document.documentElement.style.removeProperty('--visible-height')
-    }
-  }
-  viewport.addEventListener('resize',updateViewport)
-  updateViewport()
-}
 
 const AdminPage=lazy(()=>import('./admin').then(module=>({default:module.AdminPage})))
 const ProposalCard = lazy(() => import('./proposal-card'))
@@ -285,6 +274,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       </button>}
       {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
       {!register && methods.oidc.map(name => <a className="chip" key={name} href={apiURL('/oidc/' + encodeURIComponent(name) + '/start').href} onClick={() => {
+        rememberDesktopAuthorization()
         const path = location.pathname
         if (canonicalPagePath(path) === appPages.admin || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
         else sessionStorage.removeItem(pendingAdminLogin)
@@ -297,7 +287,11 @@ function conversationHash(id: string) {
   return id ? '#chat=' + encodeURIComponent(id) : ''
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn }: {
+function workLocationKey(value: DesktopLocation) {
+  return value.kind === 'device' ? 'device:' + value.device.id : value.kind
+}
+
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn, desktopLocation }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
@@ -311,8 +305,17 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   updateCalendarRoute: (section?: CalendarSection) => void
   securityReturn?: SecurityReturn
   consumeSecurityReturn: () => void
+  desktopLocation?: DesktopStatus['location']
 }) {
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
+  const [locationChoice, setLocationChoice] = useState<DesktopLocation>(() => !active && desktopLocation === 'native' ? nativeLocation : cloudLocation)
+  const [locationDrafts, setLocationDrafts] = useState<Record<string, HomeComposerDraft>>(() => ({
+    cloud: createHomeComposerDraft(), native: createHomeComposerDraft(),
+  }))
+  const [localProjects, setLocalProjects] = useState<Record<string, DesktopWorkspaceID | ''>>({})
+  const locationKey = workLocationKey(locationChoice)
+  const [desktopTitle, setDesktopTitle] = useState('')
+  const locationPreference = useRef(Promise.resolve())
   const [draftProject, setDraftProject] = useState('')
   const [workspacePage, setPage] = useState<WorkspacePage>(() => securityReturn ? 'settings' : 'chat')
   const calendarOpen = calendarSection !== undefined
@@ -325,6 +328,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [dockExpanded, setDockExpanded] = useState(false)
   const dock = page === 'spaces' && !!knowledgeTarget && knowledgeTarget.spaceId === spaceRoute?.spaceId
   const chatOpen = page === 'chat' || dock && dockExpanded
+  const desktopDevices = useDesktopDevices(!nativeDesktop && page === 'chat' && !active && !dock)
+  const localChat = page === 'chat' && !dock && locationChoice.kind !== 'cloud'
   const currentChat = chatOpen ? active : ''
   const { conversations, activities, sidebar: projects, sidebarSettings, ready: workspaceReady,
     notices, foreground, markRead, dismiss, subscribeTimeline } = useConversationWorkspace(currentChat)
@@ -386,7 +391,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const usageButton = useRef<HTMLButtonElement>(null)
   const usageMenu = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
-  const draft = useRef<{ requestId: string; conversation?: Conversation; planModeUnknown?: boolean }>(undefined)
+  const draft = useRef<HomeComposerDraft['cloudCreation']>(undefined)
   const temporary = useRef<TemporaryChat>(undefined)
   const navigationVersion = useRef(0)
   const knownActive = useRef('')
@@ -446,14 +451,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     knownActive.current = listedActive?.id ?? ''
   }, [active, listedActive, clearActive])
   const branchSource = current?.branchSourceId ? conversations.find(item => item.id === current.branchSourceId) : undefined
-  const activeProject = current?.groupId || (!active ? draftProject : '')
+  const activeProject = current?.groupId || (!active && !localChat && !dock && !temporaryMode ? draftProject : '')
   const project = projects?.groups.find(item => item.id === activeProject)
-  useEffect(() => {
-    if (projects && draftProject && !project) {
-      draft.current = undefined
-      setDraftProject('')
-    }
-  }, [draftProject, project, projects])
   const kind=current?.clara?'clara':'chat'
   const modelChoice=resolveModelChoice(current
     ? {alias:current.modelAlias,effort:current.reasoningEffort}
@@ -603,7 +602,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     return true
   }
 
-  function choose(next: WorkspacePage, id = '', opening?: Conversation) {
+  function choose(next: WorkspacePage, id = '', opening?: Conversation, homeLocation = cloudLocation) {
     if (spaceRoute && !confirmKnowledgeNavigation()) return
     prepareNavigation()
     if (admin) leaveAdmin()
@@ -611,13 +610,16 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (calendarOpen) updateCalendarRoute()
     setPage(next)
     if (next==='chat') {
+      setLocationChoice(id ? cloudLocation : homeLocation)
       setChatKnowledgeContext(undefined)
       if (id !== current?.id) setTimelineTitle(undefined)
       setActive(id)
       setOpeningChat(opening)
-      setDraftProject('')
       updateWorkspace(id)
       if(!id) {
+        const key = workLocationKey(homeLocation)
+        setLocationDrafts(previous => ({...previous, [key]: createHomeComposerDraft()}))
+        if (homeLocation.kind === 'cloud') setDraftProject('')
         setHomeDraft(value=>value+1)
         setHomeKnowledgeContext(undefined)
         draft.current = undefined
@@ -655,6 +657,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     prepareNavigation()
     updateSpaceRoute()
     setPage('chat')
+    setLocationChoice(cloudLocation)
     if (!active && knowledgeTarget) setHomeKnowledgeContext({spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''})
   }
 
@@ -705,6 +708,17 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     setDraftProject(item.id)
   }
 
+  function newChat() {
+    choose('chat', '', undefined, locationChoice)
+  }
+
+  function selectDraftProject(id: string) {
+    if (id === draftProject || sendingDraft !== undefined) return
+    locationDrafts.cloud.cloudCreation = undefined
+    locationDrafts.cloud.retry = undefined
+    setDraftProject(id)
+  }
+
   async function openClara() {
     const origin = navigationVersion.current
     try {
@@ -738,11 +752,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   async function start(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
     const origin = navigationVersion.current
     const session = temporary.current
-    const submission = draft.current ??= { requestId: crypto.randomUUID() }
+    const home = !session && !dock ? locationDrafts.cloud : undefined
+    const submission = home ? (home.cloudCreation ??= {requestId: crypto.randomUUID()}) : (draft.current ??= {requestId: crypto.randomUUID()})
     setSendingDraft(homeDraft)
     try {
       if (!submission.conversation) {
-        const result = await api.createConversation({ projectId: draftProject, requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天',
+        const result = await api.createConversation({ projectId: home ? draftProject : '', requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天',
           meta: options.knowledgeContext ? knowledgeChatMeta(options.knowledgeContext) : undefined })
         if (!result.conversation) throw new DisplayError('无法创建聊天')
         submission.conversation = result.conversation
@@ -773,6 +788,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         return
       }
       if (draft.current === submission) draft.current = undefined
+      if (home?.cloudCreation === submission) home.cloudCreation = undefined
       if (origin === navigationVersion.current) {
         if (dock) {
           setActive(id)
@@ -791,7 +807,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (spaceRoute && !confirmKnowledgeNavigation()) return
     navigationVersion.current++
     await endTemporary()
-    try { await api.logout({}) } catch (reason) {
+    try {
+      if (nativeDesktop) await nativeRequest('logout')
+      else await api.logout({})
+    } catch (reason) {
       if (ConnectError.from(reason).code !== Code.Unauthenticated) return report(reason)
     }
     if (sessionStorage.getItem(tokenKey)) sessionStorage.removeItem(tokenKey)
@@ -915,6 +934,53 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   const newTask=()=>{openSchedule();if(scheduleID===agentTickSelection)setScheduleID('');setTaskDraft(emptyAutomationDraft())}
   const homeSelected = activeArea === 'chat'
+  function selectWorkLocation(value: DesktopLocation) {
+    const key = workLocationKey(value)
+    if (key === locationKey) return
+    setLocationDrafts(previous => previous[key] ? previous : {...previous, [key]: createHomeComposerDraft()})
+    setLocationChoice(value)
+    setHomeInputActive(false)
+    requestAnimationFrame(() => main.current?.querySelector<HTMLButtonElement>('button.composer-workspace-location')?.focus({preventScroll: true}))
+    if (nativeDesktop) {
+      locationPreference.current = locationPreference.current.then(async () => {
+        await nativeRequest('preferences', {location: value.kind === 'native' ? 'native' : 'cloud'})
+      }).catch(report)
+    }
+  }
+  const locationLabels = {cloud: '云端', native: '此电脑'}
+  const workLocation: ComposerWorkspaceProps['location'] = {
+    label: locationChoice.kind === 'device' ? locationChoice.device.name : locationLabels[locationChoice.kind],
+    cloud: locationChoice.kind === 'cloud',
+    items: nativeDesktop || desktopDevices.length ? [
+      {id: 'cloud', label: locationLabels.cloud, icon: <Cloud />, checked: locationKey === 'cloud', action: () => selectWorkLocation(cloudLocation)},
+      ...(nativeDesktop ? [{id: 'native', label: locationLabels.native, icon: <Monitor />, checked: locationKey === 'native', action: () => selectWorkLocation(nativeLocation)}] : []),
+      ...desktopDevices.map(device => ({id: 'device:' + device.id,
+        label: device.online === false ? `${device.name}（离线）` : device.name, icon: <Monitor />,
+        disabled: device.online === false, checked: locationKey === 'device:' + device.id,
+        action: () => selectWorkLocation({kind: 'device', device}),
+      })),
+    ] : undefined,
+  }
+  const homeGreeting = {avatar: clara?.avatarPath, color: clara?.color, name: personalAgentName,
+    inputActive: homeInputActive, visible: foreground && !drawer && !search && !homeActionsOpen && page === 'chat'}
+  const ordinaryHome = !temporaryMode && !dock
+  const homeComposer = <Composer key={homeDraft} compact={!ordinaryHome} docked={dock} focusRequest={homeDraft}
+    onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
+    draft={ordinaryHome ? locationDrafts.cloud : undefined}
+    workspaceBar={ordinaryHome ? (onOpen, busy) => <ComposerWorkspace location={workLocation} busy={busy || sendingDraft !== undefined}
+      projects={(projects?.groups ?? []).map(item => ({id: item.id, label: item.title, icon: <ProjectIcon project={item} />,
+        checked: draftProject === item.id, action: () => selectDraftProject(item.id)}))}
+      projectLoading={!projects}
+      selectedProject={draftProject ? {label: project?.title ?? (projects ? '项目不可用' : '正在读取项目'),
+        icon: project ? <ProjectIcon project={project} /> : undefined} : undefined}
+      clearProject={() => selectDraftProject('')} onOpen={onOpen} /> : undefined}
+    report={report} busy={sendingDraft === homeDraft || savingModel || ordinaryHome && !!draftProject && !project || dock && !workspaceReady}
+    placeholder={temporaryMode ? '发送消息' : dock ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : `交给${conversationAgentName}`}
+    openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: () => setPlannedHomeDraft(homePlanMode ? undefined : homeDraft)}}
+    knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : homeKnowledgeContext}
+    knowledgePending={dock && !!knowledgeTarget?.dirty}
+    project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock}
+    visible={foreground && !drawer && !search && (page === 'chat' || dock)} />
 
   return <PreferencesProvider key={account.id} account={account.id} workspaceSidebar={sidebarSettings}><PersonalAgentNameContext value={personalAgentName}><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-sidebar-preview={previewArea}>
@@ -987,14 +1053,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         </Suspense> : null}
         <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
           <div className="nav-shortcuts">
-            <button className="nav-row" onClick={() => choose('chat')}><ComposeIcon />新聊天</button>
+            <button className="nav-row" onClick={newChat}><ComposeIcon />新聊天</button>
             <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={personalAgentName} onClick={() => void openClara()}>
               <ClaraAvatar path={clara?.avatarPath ?? defaultPersonalAgentAvatarPath} color={clara?.color} name={personalAgentName} />
               <span className="sidebar-clara-label">{personalAgentName}</span>
               {claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}
             </button>
           </div>
-          <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={()=>choose('chat')}
+          <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={newChat}
             rename={setRenameItem} report={report} projects={projects}
             activeProject={activeProject} newProjectChat={newProjectChat} activity={indicators} titlePending={titlePending}
             visible={sidebarArea==='chat' && (sidebar || drawer || !!previewArea)} />
@@ -1006,15 +1072,15 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       <header className="topbar">
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><SidebarIcon /></IconButton>
-        {page==='chat' && project && <ProjectIcon project={project} className="topbar-project-icon" />}
+        {page==='chat' && current && project && <ProjectIcon project={project} className="topbar-project-icon" />}
         {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
           <span className="wiki-topbar-fallback">资料空间</span>
         </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
-          {page==='chat' ? (current?.clara ? '' : current?.title ?? project?.title) : pageNames[page]}
+          {page==='chat' ? (localChat ? desktopTitle : current?.clara ? '' : current?.title) : pageNames[page]}
         </span>}
         {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
         {page !== 'spaces' && <div className="topbar-spacer" />}
-        {page==='chat' && !active && !project && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
+        {page==='chat' && !localChat && !active && !draftProject && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
           tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
         {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
         <div id="chat-actions" hidden={page!=='chat'} />
@@ -1041,7 +1107,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           setView={setCalendarView} section={calendarSection} />
       </Suspense>}
       {page === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
-      <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={knowledgeTarget}
+      {localChat ? <DesktopChat key={locationKey + ':' + homeDraft}
+        location={locationChoice} workspaceLocation={workLocation} homeGreeting={homeGreeting} homePlaceholder={`交给${conversationAgentName}`}
+        visible={foreground && !drawer && !search}
+        onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} draft={locationDrafts[locationKey]}
+        workspaceID={localProjects[locationKey] ?? ''} setWorkspaceID={id => setLocalProjects(previous => ({...previous, [locationKey]: id}))}
+        catalog={catalog} choice={modelChoice}
+        changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} openChatSearch={openChatSearch}
+        onTitle={setDesktopTitle} Composer={DesktopSharedComposer} /> : <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={knowledgeTarget}
         conversation={current} chats={dockChats} expanded={dockExpanded} expand={setDockExpanded}
         create={newDockChat} select={selectDockChat} openFull={openDockFull}>{current ?
         <Chat key={current.id} conversation={current} branchSource={branchSource} onTitle={updateTimelineTitle} subscribeTimeline={subscribeTimeline}
@@ -1055,20 +1128,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           visible={foreground && !drawer && !search && chatOpen && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
         active ? <div className="empty-main"><p>{workspaceReady ? '会话已不存在' : '正在读取会话'}</p>
           <button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
+          ordinaryHome ? <ChatHome {...homeGreeting}>{homeComposer}</ChatHome> :
           <section className={temporaryMode ? 'home temporary-home' : 'home'}>
-            {temporaryMode ? <div className="temporary-intro">
+            {temporaryMode && <div className="temporary-intro">
               <h1>临时聊天</h1>
               <p>离开或刷新时，未保存的临时聊天将结束。</p>
-            </div> : !project && !dock && <HomeGreeting key={homeDraft} avatar={clara?.avatarPath} color={clara?.color} name={personalAgentName}
-              inputActive={homeInputActive} visible={foreground && !drawer && !search && !homeActionsOpen && page === 'chat'} />}
-            <div className="home-compose" key="home-compose"><Composer key={homeDraft} compact={temporaryMode || dock} docked={dock} quickActions={!temporaryMode && !dock} focusRequest={homeDraft} onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
-              report={report} busy={sendingDraft === homeDraft || savingModel || !!draftProject && !project || dock && !workspaceReady} placeholder={temporaryMode ? '发送消息' : dock ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : project ? '在「' + project.title + '」中新建聊天' : `交给${conversationAgentName}`}
-              openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: () => setPlannedHomeDraft(homePlanMode ? undefined : homeDraft)}}
-              knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : homeKnowledgeContext}
-              knowledgePending={dock && !!knowledgeTarget?.dirty}
-              project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock} visible={foreground && !drawer && !search && (page === 'chat' || dock)} />
-            </div>
-          </section>}</KnowledgeChatWindow>
+            </div>}
+            <div className="home-compose">{homeComposer}</div>
+          </section>}</KnowledgeChatWindow>}
     </main>
     <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
     {renameItem && <Dialog title="重命名会话" close={()=>setRenameItem(undefined)}><form className="work-form" onSubmit={event=>{
@@ -1134,7 +1201,11 @@ function editComposerSearch(search: ComposerSearch, text: string, caret: number,
   }
 }
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, quickActions = false, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, docked = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision }: {
+function DesktopSharedComposer(props: DesktopComposerProps) {
+  return <Composer {...props} knowledgeEnabled={false} />
+}
+
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, showAlongsidePlan = false, compact = false, docked = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void; contextUsageRevision?: string
   queueReceipt?: (id: string) => ReceiptText | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
@@ -1142,20 +1213,25 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   plan?: ComposerPlanMode; commands?: readonly ComposerCommand[]; openChatSearch: () => void
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; knowledgeEnabled?: boolean
-  knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; quickActions?: boolean
+  knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean
   suspended?: boolean; questionOpen?: boolean; showAlongsidePlan?: boolean; docked?: boolean
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; pageActive?: boolean; visible?: boolean; timelineRevision?: bigint
+  localImages?: DesktopComposerProps['localImages']
+  workspaceBar?: (onOpen: () => void, busy: boolean) => React.ReactNode
+  draft?: HomeComposerDraft
 }) {
-  const [value, setValue] = useState('')
+  const [value, setValue] = useState(homeDraftState?.text ?? '')
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
   const punctuation=useSmartPunctuation(appearance.smartPunctuation,value=>{requestId.current='';setValue(value)})
   const [sending, setSending] = useState(false)
-  const [attachments, setAttachments] = useState<{path:string;name:string;staged?:boolean}[]>([])
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>(homeDraftState?.attachments ?? [])
   const projectFolder = project?.folderPath ?? ''
   const projectReady = !project || !!projectFolder
   const knowledgeAccess = knowledgeEnabled
-  const requestId = useRef('')
-  const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean; knowledgeContext?: KnowledgeChatReference}>(undefined)
+  const requestId = useRef(homeDraftState?.retry?.requestId ?? '')
+  const submission = useRef<{draftKey: string; modeKey: string; contextQueue: boolean; knowledgeContext?: KnowledgeChatReference}>(
+    homeDraftState?.retry ? {...homeDraftState.retry, contextQueue: false} : undefined,
+  )
   const [acting, setActing] = useState(false)
   const actionLock = useRef(false)
   const queueRequest = useRef<{key:string;id:string;version:bigint} | undefined>(undefined)
@@ -1179,8 +1255,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const inputPlaceholder = actionSearch
     ? actionSearch.priority === 'knowledge' ? '查找 Wiki 页面或空间' : docked && actionSearch.priority === 'default' ? placeholder : '搜索操作和技能'
     : plan?.enabled ? '描述你的任务以生成计划…' : placeholder
-  const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>([])
-  const [knowledge,setKnowledge]=useState<KnowledgeSelection[]>([])
+  const [skills,setSkills]=useState<Pick<Skill,'name'|'path'>[]>(homeDraftState?.skills ?? [])
+  const [knowledge,setKnowledge]=useState<KnowledgeSelection[]>(homeDraftState?.knowledge ?? [])
   const actions=useRef<ComposerActionsHandle>(null)
   const modelPicker = useRef<ModelPickerHandle>(null)
   const hideComposer = !stopping && (questionOpen || (!!planPrompt && !showAlongsidePlan))
@@ -1204,6 +1280,11 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     onActionsOpenChange?.(addMenu)
   }, [addMenu, onActionsOpenChange])
   useEffect(() => () => onActionsOpenChange?.(false), [onActionsOpenChange])
+  useLayoutEffect(() => {
+    if (!homeDraftState) return
+    Object.assign(homeDraftState, {text: value, attachments, skills, knowledge})
+    if (!requestId.current) homeDraftState.retry = undefined
+  }, [homeDraftState, value, attachments, skills, knowledge])
   useEffect(() => {
     if (!addMenu) return
     function outside(event: PointerEvent) {
@@ -1238,8 +1319,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   useLayoutEffect(() => {
     setRestoredReply(undefined)
     setRestoredQuestion(undefined)
-    requestId.current = ''
-  }, [timelineRevision])
+    if (!homeDraftState) requestId.current = ''
+  }, [homeDraftState, timelineRevision])
   useEffect(() => {
     if (forceQueue || stopping) setConfirmation(undefined)
   }, [forceQueue, stopping])
@@ -1282,10 +1363,10 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       for (const file of accepted) {
         const name = composerAttachmentName(file)
         try {
-          const path = await uploadAttachment(file, name, request.signal)
+          const path = await (localImages ? localImages.upload(file, request.signal) : uploadAttachment(file, name, request.signal))
           if (request.signal.aborted) break
           requestId.current = ''
-          setAttachments(items => [...items, {path, name, staged: true}])
+          setAttachments(items => [...items, {path, name, staged: !localImages}])
         } catch (reason) {
           if (request.signal.aborted) break
           report(new DisplayError(`无法上传「${name}」。${errorMessage(reason) || '请重试'}`))
@@ -1389,18 +1470,21 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     }
     const queueVersion = queueAction ? confirmation?.version : undefined
     const modeKey = JSON.stringify([mode, queueAction, String(queueVersion ?? '')])
-    if (!requestId.current || submission.current?.draftKey !== draftKey || submission.current.modeKey !== modeKey) {
+    if (!requestId.current || submission.current?.draftKey !== draftKey || submission.current.modeKey !== modeKey ||
+        homeDraftState && homeDraftState.retry?.requestId !== requestId.current) {
       requestId.current = ''
       submission.current = {draftKey, modeKey, contextQueue:queueOnly, knowledgeContext:draft.knowledgeContext}
     }
     const options: ComposerSubmission = {...draft, knowledgeContext:submission.current?.knowledgeContext, mode, queueAction, queueVersion}
     requestId.current ||= crypto.randomUUID()
+    if (homeDraftState) homeDraftState.retry = {requestId: requestId.current, draftKey, modeKey, knowledgeContext: options.knowledgeContext}
     sendLock.current=true
     inputActivity.clear()
     setSending(true)
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
       await onSend(text, paths, requestId.current, options)
+      if (homeDraftState) clearHomeComposerDraft(homeDraftState)
       setValue('');setAttachments([]);setSkills([]);setKnowledge([]);setRestoredReply(undefined);setRestoredQuestion(undefined);setRestoredKnowledgeContext(undefined);requestId.current='';setConfirmation(undefined)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
@@ -1425,6 +1509,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     disabled: queueSchedulingBlocked, run: () => queueAction('resume'),
   })
   const buttonLabel = stopping ? '正在停止'
+    : localImages && stop ? stopLabel
     : hasContent ? sendMode(altHeld) === 'queue' ? '排队发送' : '发送消息'
     : stop ? stopLabel : queuePaused ? '继续队列' : '发送消息'
   const sendShortcut = !stopping && hasContent && followup && !queueOnly
@@ -1434,6 +1519,10 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   </div>}
   {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
+  {!hideComposer && workspaceBar?.(() => {
+    modelPicker.current?.close()
+    dismissActions()
+  }, sending || acting || uploading)}
   <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments} hidden={hideComposer}
     onSubmit={event => {event.preventDefault(); void send()}}
     onDragOver={event => {
@@ -1457,7 +1546,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     {(attachments.length>0 || skills.length>0 || knowledge.length>0 || uploading) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
-      if (file.staged) void discardConversationUpload(file.path).catch(report)
+      if (localImages) localImages.discard(file.path)
+      else if (file.staged) void discardConversationUpload(file.path).catch(report)
     }}><X /></IconButton></div>)}
     {skills.map(skill => <span className="attachment-chip" key={skill.path}>
       <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
@@ -1498,7 +1588,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         const {data, inputType, isComposing} = event.nativeEvent as InputEvent
         const wikiTrigger = data === '@' && knowledgeAccess && knowledge.length < 10 &&
           (selectionStart === 1 || /\s/.test(text[selectionStart - 2]))
-        if ((inputType === 'insertText' || inputType === 'insertCompositionText') && !isComposing && !composing.current &&
+        if (!localImages && (inputType === 'insertText' || inputType === 'insertCompositionText') && !isComposing && !composing.current &&
           (wikiTrigger || data === '$' || (data === '/' && inputValue === '')) && text[selectionStart - 1] === data) {
           modelPicker.current?.close()
           setActionSearch(startComposerSearch(text, wikiTrigger ? 'knowledge' : data === '$' ? 'skills' : 'commands', selectionStart - 1))
@@ -1526,6 +1616,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       }} />
     <div className="composer-tools">
       <div className="composer-start-tools">
+        {localImages ? <IconButton label="添加图片" disabled={busy || !canAddAttachments}
+          onClick={() => uploader.current?.click()}><ComposerPlusIcon /></IconButton> :
         <div className="add-anchor"><IconButton label="添加内容" disabled={sending || acting} aria-expanded={addMenu} aria-haspopup="listbox" onClick={()=>{
           if (addMenu) dismissActions()
           else {
@@ -1533,11 +1625,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
             setActionSearch(startComposerSearch(value))
           }
           input.current?.focus()
-        }}><ComposerPlusIcon /></IconButton></div>
-        {plan?.enabled && planCommand && <TooltipButton className="composer-plan-mode" label={planCommand.name} disabled={planCommand.disabled}
+        }}><ComposerPlusIcon /></IconButton></div>}
+        {(localImages || plan?.enabled) && planCommand && <TooltipButton className="composer-plan-mode" label={planCommand.name}
+          aria-pressed={plan?.enabled} disabled={planCommand.disabled}
           onClick={() => {dismissActions();input.current?.focus();planCommand.run()}}><Lightbulb aria-hidden="true" />计划</TooltipButton>}
       </div>
-      <input type="file" hidden multiple ref={uploader} onChange={event => {
+      <input type="file" hidden multiple ref={uploader} accept={localImages?.accept} onChange={event => {
         const files = Array.from(event.currentTarget.files ?? [])
         event.currentTarget.value = ''
         void addFiles(files)
@@ -1556,9 +1649,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         data-sync-pending={!stopping && hasContent && knowledgePending ? true : undefined}
         tooltip={sendShortcut ? `${buttonLabel} · 切换${sendMode(altHeld) === 'queue' ? '引导' : '排队'}` : buttonLabel}
         shortcut={sendShortcut ? 'Alt' : undefined}
-        disabled={stopping || addMenu || sending || acting || (hasContent ? !canSend : !stop && (!queuePaused || queueSchedulingBlocked))}
-        onClick={event => {if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
-        {stopping ? <LoaderCircle size={18} aria-hidden="true" /> : !hasContent && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
+        disabled={stopping || addMenu || sending || acting || (!(localImages && stop) && (hasContent ? !canSend : !stop && (!queuePaused || queueSchedulingBlocked)))}
+        onClick={event => {if(localImages && stop)void stopReply();else if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
+        {stopping ? <LoaderCircle size={18} aria-hidden="true" /> : (localImages || !hasContent) && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
       </TooltipButton>
     </div>
     {actionSearch && !hideComposer && pageActive && <ComposerActions ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
@@ -1568,16 +1661,6 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
       pick={skill=>{setSkills(items=>items.some(item=>item.path===skill.path)?items:[...items,skill]);requestId.current='';closeActions()}} />}
   </form>
-  {quickActions && !hideComposer && <div className="composer-quick-actions" aria-label="快捷操作">
-    <button type="button" disabled={!canAddAttachments} onClick={() => uploader.current?.click()}><PaperclipIcon />添加文件</button>
-    {knowledgeAccess && <button type="button" disabled={sending || acting || knowledge.length >= 10}
-      onClick={() => {dismissActions();setKnowledgePicker(true)}}><StackIcon />引用资料</button>}
-    <button type="button" disabled={sending || acting} onClick={() => {
-      modelPicker.current?.close()
-      setActionSearch(startComposerSearch(value, 'skills'))
-      input.current?.focus()
-    }}><BookOpenIcon />选择技能</button>
-  </div>}
   {confirmation && !queueSchedulingBlocked && !questionOpen && <Dialog title="发送消息？" close={() => {if(!sending)setConfirmation(undefined)}} className="send-confirmation">
     <p>你即将发送一条消息。要清除之前已排队的 {confirmation.count} 条消息吗？</p>
     <footer><button type="button" className="chip danger" disabled={sending} onClick={() => void send(false,'clear')}>清空队列</button><button type="button" className="primary" disabled={sending} onClick={() => void send(false,'keep')}>发送消息</button></footer>
@@ -2885,7 +2968,7 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='usage' && <AccountUsage />}
     {section==='devices' && <Connections report={report} />}
-    {section==='app' && <PwaSettings />}
+    {section==='app' && (nativeDesktop ? <DesktopSettings report={report} /> : <PwaSettings />)}
     {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
   </section>
@@ -2907,21 +2990,15 @@ function ArchivedChats({conversations, open, report}: {
   </section>
 }
 
-const loginHash = new URLSearchParams(location.hash.slice(1))
-const loginGrant = loginHash.get('login-link')
-const authFailure = loginHash.get('auth-error')
-const initialAuthError = authFailure === 'oidc_sign_in_failed' ? reasonMessage(authFailure) ?? '' : ''
-if(loginGrant) history.replaceState(null,'',location.pathname)
-else if (initialAuthError) {
-  loginHash.delete('auth-error')
-  const remainingHash = loginHash.toString()
-  history.replaceState(history.state, '', location.pathname + location.search + (remainingHash ? '#' + remainingHash : ''))
-  sessionStorage.removeItem(pendingAdminLogin)
+type AppStartup = {
+  loginGrant: string | null
+  initialAuthError: string
+  initialSecurityReturn: SecurityReturn | undefined
 }
-const initialSecurityReturn = readSecurityReturn()
 
-function App() {
+function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) {
   const [account, setAccount] = useState<Account>()
+  const [desktopLocation, setDesktopLocation] = useState<DesktopStatus['location']>()
   const [securityReturn, setSecurityReturn] = useState(initialSecurityReturn)
   const consumeSecurityReturn = useCallback(() => setSecurityReturn(undefined), [])
   const [loading, setLoading] = useState(() => {
@@ -2932,7 +3009,7 @@ function App() {
       sessionStorage.removeItem(pendingAdminLogin)
       if (pending && (canonicalPagePath(pending) === appPages.admin || adminSection(pending))) history.replaceState(null, '', pending)
     }
-    return !!token || !!loginGrant
+    return nativeDesktop || !!token || !!loginGrant
   })
   const [path, setPath] = useState(() => location.pathname)
   const activePath = useRef(path)
@@ -2958,6 +3035,18 @@ function App() {
   }, [])
 
   useRetryOnReconnect(!loading && restoreFailure === 'connection' && !pendingGrant.current, retryRestore)
+
+  useEffect(() => {
+    if (!nativeDesktop || !account) return
+    const controller = new AbortController()
+    const timer = setInterval(() => {
+      void nativeRequest<DesktopStatus>('status', {}, controller.signal).then(status => {
+        if (controller.signal.aborted || status.authenticated) return
+        setAccount(undefined)
+      }).catch(() => {})
+    }, 5000)
+    return () => { clearInterval(timer); controller.abort() }
+  }, [account?.id])
 
   function navigateAdmin(next: AdminSection, replace = false) {
     const destination = adminPath(next)
@@ -3050,6 +3139,12 @@ function App() {
     async function restore() {
       try {
         const options = {signal: controller.signal, timeoutMs: 15000}
+        if (nativeDesktop) {
+          const status = await nativeRequest<DesktopStatus>('status', {}, controller.signal)
+          if (controller.signal.aborted || !status.authenticated) return
+          setDesktopInstance(status.instance)
+          setDesktopLocation(status.location)
+        }
         const result = grant
           ? await api.redeemLoginLink({grant}, options)
           : await api.getAccount({}, options)
@@ -3058,6 +3153,7 @@ function App() {
         if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
         setAccount(result.account)
         setRestoreFailure(undefined)
+        if (nativeDesktop) probeServer()
       } catch (reason) {
         if (!current()) return
         if (ConnectError.from(reason).code === Code.Unauthenticated) {
@@ -3090,17 +3186,17 @@ function App() {
   if (loading) return <main className="login" aria-busy="true">{disconnected ? <div className="login-card">
     <ClaraMark /><AppNotices />
   </div> : <ClaraMark />}</main>
+  if (!account && nativeDesktop) return <DesktopLogin onLogin={retryRestore} notice={linkError} mark={<ClaraMark />} />
   if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value);consumeSecurityReturn()}} notice={linkError} />
+  if (canonicalPagePath(path) === appPages.desktopAuthorize) return <DesktopAuthorization email={account.email} mark={<ClaraMark />} />
   return <Shell key={account.id} account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
       calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}
-      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />
+      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} desktopLocation={desktopLocation} />
 }
 
-function Application() {
+export function Application(startup: AppStartup) {
   const {status} = useServerStatus()
-  return <PwaProvider serverAvailable={status === 'reachable'}><App /></PwaProvider>
+  return <PwaProvider serverAvailable={status === 'reachable'} enabled={!nativeDesktop}><App {...startup} /></PwaProvider>
 }
-
-createRoot(document.getElementById('root')!).render(<ErrorProvider><ServerStatusProvider><Application /></ServerStatusProvider></ErrorProvider>)

@@ -1,0 +1,134 @@
+package auth
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"clara/internal/apperror"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/desktoplogincode"
+	"clara/internal/db/ent/session"
+)
+
+const desktopCodeTTL = 5 * time.Minute
+
+var ErrDesktopLoginRequest = apperror.New("invalid_request", "Invalid desktop sign-in request")
+
+func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectURI, challenge string) (string, error) {
+	if !validDesktopRedirect(redirectURI) || !validDesktopChallenge(challenge) {
+		return "", ErrDesktopLoginRequest
+	}
+	source := sessionDigest(authorization)
+	if source == "" {
+		return "", ErrCredentials
+	}
+	code, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		now := time.Now()
+		browser, err := desktopBrowserSession(ctx, tx, source, now.UnixMilli())
+		if err != nil {
+			return err
+		}
+		return tx.DesktopLoginCode.Create().SetID(digest(code)).SetSourceSession(browser.ID).
+			SetRedirectURI(redirectURI).SetCodeChallenge(challenge).
+			SetExpiresAt(min(now.Add(desktopCodeTTL).UnixMilli(), browser.ExpiresAt)).Exec(ctx)
+	})
+	if err != nil {
+		return "", err
+	}
+	return code, nil
+}
+
+func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, verifier string) (string, error) {
+	if !validDesktopRedirect(redirectURI) || !validDesktopVerifier(verifier) || len(code) != 64 {
+		return "", ErrDesktopLoginRequest
+	}
+	hash := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
+	token, err := randomToken()
+	if err != nil {
+		return "", err
+	}
+	err = s.write(ctx, func(tx *ent.Tx) error {
+		now := time.Now().UnixMilli()
+		grant, err := tx.DesktopLoginCode.Query().Where(desktoplogincode.IDEQ(digest(code)),
+			desktoplogincode.RedirectURIEQ(redirectURI), desktoplogincode.ExpiresAtGT(now)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrCredentials
+		}
+		if err != nil {
+			return err
+		}
+		if subtle.ConstantTimeCompare([]byte(grant.CodeChallenge), []byte(challenge)) != 1 {
+			return ErrCredentials
+		}
+		browser, err := desktopBrowserSession(ctx, tx, grant.SourceSession, now)
+		if err != nil {
+			return err
+		}
+		if err := tx.DesktopLoginCode.DeleteOneID(grant.ID).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.Session.Create().SetID(digest(token)).SetAccountID(browser.AccountID).
+			SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).SetDesktop(true).Exec(ctx)
+	})
+	if err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func (s Service) AuthenticateDesktop(ctx context.Context, authorization string) (*ent.Account, error) {
+	id := sessionDigest(authorization)
+	if id == "" {
+		return nil, ErrCredentials
+	}
+	value, err := s.DB.Account.Query().Where(account.DisabledEQ(false), account.HasSessionsWith(
+		session.IDEQ(id), session.DesktopEQ(true), session.ExpiresAtGT(time.Now().UnixMilli()))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrCredentials
+	}
+	return value, err
+}
+
+func desktopBrowserSession(ctx context.Context, tx *ent.Tx, id string, now int64) (*ent.Session, error) {
+	row, err := tx.Session.Query().Where(session.IDEQ(id), session.ExpiresAtGT(now), session.OriginIDEQ(""),
+		session.DesktopEQ(false), session.HasAccountWith(account.DisabledEQ(false))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrCredentials
+	}
+	return row, err
+}
+
+func validDesktopRedirect(value string) bool {
+	redirect, err := url.Parse(value)
+	if err != nil || redirect.Scheme != "http" || redirect.Hostname() != "127.0.0.1" {
+		return false
+	}
+	port, err := strconv.ParseUint(redirect.Port(), 10, 16)
+	return err == nil && port != 0 && value == "http://127.0.0.1:"+strconv.FormatUint(port, 10)+"/oauth/callback"
+}
+
+func validDesktopChallenge(value string) bool {
+	if len(value) != 43 {
+		return false
+	}
+	decoded, err := base64.RawURLEncoding.Strict().DecodeString(value)
+	return err == nil && len(decoded) == sha256.Size
+}
+
+func validDesktopVerifier(value string) bool {
+	return len(value) >= 43 && len(value) <= 128 && strings.IndexFunc(value, func(ch rune) bool {
+		return !(ch >= '0' && ch <= '9' || ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || strings.ContainsRune("-._~", ch))
+	}) < 0
+}

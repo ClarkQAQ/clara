@@ -196,15 +196,18 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err := store.Write(ctx, "one", "/output/AGENTS.md", []byte("account workspace rules"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte("device workspace rules"), 0600); err != nil {
+	const deviceRule = "device workspace rules\n"
+	const deviceRuleTail = "device workspace final rule"
+	remoteRules := strings.Repeat(deviceRule, int(store.MaxFileBytes())/len(deviceRule)+1) + deviceRuleTail
+	if err := os.WriteFile(filepath.Join(root, "AGENTS.md"), []byte(remoteRules), 0600); err != nil {
 		t.Fatal(err)
 	}
 	read, err := runTool(fileTools.Read(), map[string]any{"path": "local:///output/fixture.txt", "anchored": true})
 	if err != nil || read.IsError || !strings.Contains(read.Content, "account workspace rules") || strings.Contains(read.Content, "device workspace rules") {
 		t.Fatalf("local read through a remote working directory %+v: %v", read, err)
 	}
-	if output, err := runTool(fileTools.Instructions(), map[string]string{"path": "fixture.txt"}); err != nil || output.IsError || !strings.Contains(output.Content, "device workspace rules") || strings.Contains(output.Content, "account workspace rules") {
-		t.Fatalf("device file instructions %+v: %v", output, err)
+	if output, err := runTool(fileTools.Instructions(), map[string]string{"path": "fixture.txt"}); err != nil || output.IsError || !strings.HasSuffix(output.Content, remoteRules) || strings.Contains(output.Content, "account workspace rules") {
+		t.Fatalf("device file instructions: read %d bytes (want at least %d), tool error: %t, %v", len(output.Content), len(remoteRules), output.IsError, err)
 	}
 	active = "local:///"
 	header, _, _ := strings.Cut(read.Content, "\n")

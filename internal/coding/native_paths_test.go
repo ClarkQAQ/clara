@@ -25,7 +25,8 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 	}
 	initTestGit(t, other)
 	writeTestFile(t, other, "AGENTS.md", "TARGET RULES")
-	writeTestFile(t, other, "AGENTS.override.md", "OVERRIDE TARGET RULES")
+	override := strings.Repeat("Follow the target rules.\n", 1500) + "OVERRIDE TARGET RULES"
+	writeTestFile(t, other, "AGENTS.override.md", override)
 	writeTestFile(t, other, ".gitignore", "ignored.go\n")
 	writeTestFile(t, other, "ignored.go", "needle")
 	writeTestFile(t, other, ".git/fixture.txt", "metadata needle")
@@ -43,8 +44,8 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 	}
 	target := filepath.Join(other, "new.go")
 	rules := invoke("fs_instructions", map[string]any{"path": target})
-	if rules.IsError || !strings.Contains(rules.Content, "OVERRIDE TARGET RULES") || strings.Contains(rules.Content, "/AGENTS.md\n") {
-		t.Fatal(rules.Content)
+	if rules.IsError || !strings.Contains(rules.Content, override) || strings.Contains(rules.Content, "/AGENTS.md\n") {
+		t.Fatalf("missing complete override rules or regular rules were applied: error=%t, response size=%d", rules.IsError, len(rules.Content))
 	}
 	created := invoke("write", map[string]any{"path": target, "content": "package old\n"})
 	if created.IsError {

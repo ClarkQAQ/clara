@@ -48,6 +48,7 @@ func (Account) Edges() []ent.Edge {
 		edge.To("channel_pairings", ChannelPairing.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("conversation_create_requests", ConversationCreateRequest.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("conversations", Conversation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("desktop_devices", DesktopDevice.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("devices", Device.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("files", File.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("login_grants", LoginGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

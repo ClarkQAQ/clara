@@ -18,6 +18,7 @@ import (
 type LoadOptions struct {
 	Cwd, Root, Model string
 	Overrides        []string
+	ManagedModels    string
 	Reload           bool
 }
 
@@ -170,6 +171,20 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 	}
 	if o.Model != "" {
 		apply(map[string]any{"model": o.Model}, "--model")
+	}
+	if o.ManagedModels != "" {
+		body, err := os.ReadFile(o.ManagedModels)
+		if err != nil {
+			return Config{}, err
+		}
+		var managed map[string]any
+		if err := toml.Unmarshal(body, &managed); err != nil {
+			return Config{}, errors.New("invalid Desktop model catalog")
+		}
+		for _, key := range []string{"model", "model_provider", "model_providers", "model_reasoning_effort", "plan_mode_reasoning_effort"} {
+			delete(merged, key)
+		}
+		apply(managed, o.ManagedModels)
 	}
 	body, err := toml.Marshal(merged)
 	if err != nil {

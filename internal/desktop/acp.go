@@ -1,0 +1,333 @@
+package desktop
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"clara/pkg/appwire"
+	acp "github.com/coder/acp-go-sdk"
+)
+
+type worker struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	done   chan struct{}
+	conn   *acp.ClientSideConnection
+
+	opMu    sync.Mutex
+	created map[string]sessionSnapshot
+	mu      sync.Mutex
+	open    map[string]appwire.Session
+	runs    map[string]*execution
+}
+
+type activeTurn struct {
+	ID        string             `json:"id"`
+	Prompt    string             `json:"prompt"`
+	Text      string             `json:"text"`
+	Thought   string             `json:"thought"`
+	Tools     []appwire.Activity `json:"tools"`
+	Questions []appwire.Question `json:"questions,omitempty"`
+	Error     string             `json:"error,omitempty"`
+}
+
+type execution struct {
+	activeTurn
+	answer chan map[string]any
+	done   bool
+	ready  chan struct{}
+	cancel context.CancelFunc
+}
+
+func startWorker(ctx, parent context.Context, binary, home, managed, standaloneWorkspace string, env []string) (*worker, error) {
+	lifetime, stop := context.WithCancel(parent)
+	worker := &worker{
+		ctx: lifetime, cancel: stop, done: make(chan struct{}),
+		open: map[string]appwire.Session{}, runs: map[string]*execution{}, created: map[string]sessionSnapshot{},
+	}
+	child := exec.CommandContext(lifetime, binary, "__desktop_acp", managed, standaloneWorkspace)
+	child.Dir, child.Env, child.Stderr = home, env, os.Stderr
+	child.Cancel = func() error { return child.Process.Signal(syscall.SIGTERM) }
+	child.WaitDelay = 3 * time.Second
+	input, err := child.StdinPipe()
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	output, err := child.StdoutPipe()
+	if err != nil {
+		stop()
+		_ = input.Close()
+		return nil, err
+	}
+	if err := child.Start(); err != nil {
+		stop()
+		_ = input.Close()
+		_ = output.Close()
+		return nil, err
+	}
+	worker.conn = acp.NewClientSideConnection(worker, input, output)
+	go func() {
+		defer close(worker.done)
+		_ = child.Wait()
+	}()
+	initializeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	response, err := worker.conn.Initialize(initializeCtx, acp.InitializeRequest{
+		ProtocolVersion: acp.ProtocolVersionNumber,
+		ClientCapabilities: acp.ClientCapabilities{
+			Meta:        map[string]any{appwire.Capability: appwire.Version},
+			Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}},
+		},
+		ClientInfo: &acp.Implementation{Name: "clara-desktop", Version: "1"},
+	})
+	if err != nil {
+		worker.close()
+		return nil, err
+	}
+	version, _ := response.AgentCapabilities.Meta[appwire.Capability].(float64)
+	if int(version) != appwire.Version {
+		worker.close()
+		return nil, errors.New("packaged Clara Code does not support the Desktop ACP protocol")
+	}
+	return worker, nil
+}
+
+func (w *worker) close() {
+	w.cancel()
+	<-w.done
+}
+
+func (w *worker) exited() bool {
+	select {
+	case <-w.done:
+		return true
+	default:
+		return false
+	}
+}
+
+func (w *worker) extension(ctx context.Context, method string, request appwire.Request, response any) error {
+	raw, err := w.conn.CallExtension(ctx, appwire.Prefix+method, request)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, response)
+}
+
+func (w *worker) SessionUpdate(_ context.Context, note acp.SessionNotification) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	run := w.runs[string(note.SessionId)]
+	if run == nil || run.done {
+		return nil
+	}
+	update := note.Update
+	switch {
+	case update.AgentMessageChunk != nil && update.AgentMessageChunk.Content.Text != nil:
+		run.Text += update.AgentMessageChunk.Content.Text.Text
+	case update.AgentThoughtChunk != nil && update.AgentThoughtChunk.Content.Text != nil:
+		run.Thought += update.AgentThoughtChunk.Content.Text.Text
+	case update.ToolCall != nil:
+		item := update.ToolCall
+		title, _ := item.Meta[appwire.Namespace+"title"].(string)
+		detail, _ := item.Meta[appwire.Namespace+"detail"].(string)
+		run.Tools = append(run.Tools, appwire.Activity{
+			ID: string(item.ToolCallId), Name: item.Title, Title: title, Detail: detail, Status: string(item.Status),
+		})
+	case update.ToolCallUpdate != nil:
+		item := update.ToolCallUpdate
+		for i := range run.Tools {
+			tool := &run.Tools[i]
+			if tool.ID != string(item.ToolCallId) {
+				continue
+			}
+			if item.Status != nil {
+				tool.Status = string(*item.Status)
+			}
+			for _, content := range item.Content {
+				if content.Content != nil && content.Content.Content.Text != nil {
+					tool.Output += content.Content.Content.Text.Text
+				}
+			}
+			break
+		}
+	}
+	return nil
+}
+
+func (w *worker) UnstableCreateElicitation(ctx context.Context, request acp.UnstableCreateElicitationRequest) (acp.UnstableCreateElicitationResponse, error) {
+	if request.Form == nil {
+		return acp.UnstableCreateElicitationResponse{}, acp.NewMethodNotFound("elicitation mode")
+	}
+	sid, _ := request.Form.Meta[appwire.Namespace+"sessionId"].(string)
+	raw, _ := json.Marshal(request.Form.Meta[appwire.Namespace+"questions"])
+	var questions []struct {
+		appwire.Question
+		QuestionText string `json:"question"`
+	}
+	if json.Unmarshal(raw, &questions) != nil || len(questions) == 0 {
+		return acp.UnstableCreateElicitationResponse{}, acp.NewInvalidParams("missing Desktop question")
+	}
+	w.mu.Lock()
+	run := w.runs[sid]
+	if run == nil || run.done || run.answer != nil {
+		w.mu.Unlock()
+		return acp.UnstableCreateElicitationResponse{}, acp.NewInvalidParams("Desktop has no active prompt")
+	}
+	for _, item := range questions {
+		if item.Text == "" {
+			item.Text = item.QuestionText
+		}
+		run.Questions = append(run.Questions, item.Question)
+	}
+	answer := make(chan map[string]any, 1)
+	run.answer = answer
+	w.mu.Unlock()
+	defer func() {
+		w.mu.Lock()
+		run.answer, run.Questions = nil, nil
+		w.mu.Unlock()
+	}()
+	select {
+	case value := <-answer:
+		if value == nil {
+			return acp.UnstableCreateElicitationResponse{Decline: &acp.UnstableCreateElicitationDecline{Action: "decline"}}, nil
+		}
+		return acp.UnstableCreateElicitationResponse{Accept: &acp.UnstableCreateElicitationAccept{Action: "accept", Content: value}}, nil
+	case <-w.ctx.Done():
+		return acp.UnstableCreateElicitationResponse{}, w.ctx.Err()
+	case <-ctx.Done():
+		return acp.UnstableCreateElicitationResponse{}, ctx.Err()
+	}
+}
+
+func (w *worker) answer(session string, answers map[string]string, dismiss bool) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	run := w.runs[session]
+	if run == nil || run.answer == nil {
+		return fail(http.StatusConflict, "question_closed", "The question is no longer pending")
+	}
+	var result map[string]any
+	if !dismiss {
+		result = make(map[string]any, len(answers))
+		for _, question := range run.Questions {
+			value := strings.TrimSpace(answers[question.ID])
+			if value == "" || len(value) > 4096 {
+				return errInvalid
+			}
+			if len(question.Options) > 0 && !slices.ContainsFunc(question.Options, func(option appwire.QuestionOption) bool { return option.Label == value && value != "Other" }) {
+				result[question.ID] = "Other"
+				result[question.ID+".other"] = value
+			} else {
+				result[question.ID] = value
+			}
+		}
+	}
+	select {
+	case run.answer <- result:
+		return nil
+	default:
+		return fail(http.StatusConflict, "question_closed", "The question is no longer pending")
+	}
+}
+
+func (w *worker) configure(ctx context.Context, session string, input callParams) error {
+	sid := acp.SessionId(session)
+	set := func(key, value string) error {
+		_, err := w.conn.SetSessionConfigOption(ctx, acp.SetSessionConfigOptionRequest{
+			ValueId: &acp.SetSessionConfigOptionValueId{SessionId: sid, ConfigId: acp.SessionConfigId(key), Value: acp.SessionConfigValueId(value)},
+		})
+		return err
+	}
+	mode := "agent"
+	if input.Plan {
+		mode = "plan"
+	}
+	if err := set("mode", mode); err != nil {
+		return err
+	}
+	if input.Model != "" {
+		encoded, _ := json.Marshal([2]string{"cloud", input.Model})
+		if err := set("model", base64.RawURLEncoding.EncodeToString(encoded)); err != nil {
+			return fail(http.StatusBadRequest, "model_unavailable", "The selected model is unavailable")
+		}
+	}
+	if input.Effort != "" {
+		if err := set(mode+"_effort", "effort:"+input.Effort); err != nil {
+			return fail(http.StatusBadRequest, "reasoning_unavailable", "The selected reasoning effort is unavailable")
+		}
+	}
+	return nil
+}
+
+func (w *worker) prompt(ctx context.Context, session string, input callParams, id string) {
+	blocks := make([]acp.ContentBlock, 0, len(input.Images)+1)
+	if strings.TrimSpace(input.Text) != "" {
+		blocks = append(blocks, acp.TextBlock(input.Text))
+	}
+	for _, image := range input.Images {
+		blocks = append(blocks, acp.ContentBlock{Image: &acp.ContentBlockImage{
+			Type: "image", Data: image.Data, MimeType: image.MediaType,
+		}})
+	}
+	response, err := w.conn.Prompt(ctx, acp.PromptRequest{SessionId: acp.SessionId(session), Prompt: blocks})
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	run := w.runs[session]
+	if run == nil || run.ID != id {
+		return
+	}
+	run.cancel()
+	run.done = true
+	close(run.ready)
+	if runID, _ := response.Meta[appwire.Namespace+"runId"].(string); runID != "" {
+		run.ID = runID
+	}
+	if err != nil && !errors.Is(err, context.Canceled) {
+		run.Error = err.Error()
+	}
+}
+
+func (w *worker) RequestPermission(context.Context, acp.RequestPermissionRequest) (acp.RequestPermissionResponse, error) {
+	return acp.RequestPermissionResponse{Outcome: acp.RequestPermissionOutcome{Cancelled: &acp.RequestPermissionOutcomeCancelled{Outcome: "cancelled"}}}, nil
+}
+
+func (w *worker) ReadTextFile(context.Context, acp.ReadTextFileRequest) (acp.ReadTextFileResponse, error) {
+	return acp.ReadTextFileResponse{}, acp.NewMethodNotFound("fs/read_text_file")
+}
+
+func (w *worker) WriteTextFile(context.Context, acp.WriteTextFileRequest) (acp.WriteTextFileResponse, error) {
+	return acp.WriteTextFileResponse{}, acp.NewMethodNotFound("fs/write_text_file")
+}
+
+func (w *worker) CreateTerminal(context.Context, acp.CreateTerminalRequest) (acp.CreateTerminalResponse, error) {
+	return acp.CreateTerminalResponse{}, acp.NewMethodNotFound("terminal/create")
+}
+
+func (w *worker) KillTerminal(context.Context, acp.KillTerminalRequest) (acp.KillTerminalResponse, error) {
+	return acp.KillTerminalResponse{}, acp.NewMethodNotFound("terminal/kill")
+}
+
+func (w *worker) TerminalOutput(context.Context, acp.TerminalOutputRequest) (acp.TerminalOutputResponse, error) {
+	return acp.TerminalOutputResponse{}, acp.NewMethodNotFound("terminal/output")
+}
+
+func (w *worker) ReleaseTerminal(context.Context, acp.ReleaseTerminalRequest) (acp.ReleaseTerminalResponse, error) {
+	return acp.ReleaseTerminalResponse{}, acp.NewMethodNotFound("terminal/release")
+}
+
+func (w *worker) WaitForTerminalExit(context.Context, acp.WaitForTerminalExitRequest) (acp.WaitForTerminalExitResponse, error) {
+	return acp.WaitForTerminalExitResponse{}, acp.NewMethodNotFound("terminal/wait_for_exit")
+}

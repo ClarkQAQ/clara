@@ -38,6 +38,8 @@ import (
 	"clara/internal/db/ent/conversationcreaterequest"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
+	"clara/internal/db/ent/desktopdevice"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/device"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
@@ -142,6 +144,8 @@ const (
 	TypeConversationCreateRequest   = "ConversationCreateRequest"
 	TypeConversationTitleJob        = "ConversationTitleJob"
 	TypeDelegation                  = "Delegation"
+	TypeDesktopDevice               = "DesktopDevice"
+	TypeDesktopLoginCode            = "DesktopLoginCode"
 	TypeDevice                      = "Device"
 	TypeEmailChange                 = "EmailChange"
 	TypeEmailChangeNotice           = "EmailChangeNotice"
@@ -781,6 +785,9 @@ type AccountMutation struct {
 	conversations                       map[string]struct{}
 	removedconversations                map[string]struct{}
 	clearedconversations                bool
+	desktop_devices                     map[int64]struct{}
+	removeddesktop_devices              map[int64]struct{}
+	cleareddesktop_devices              bool
 	devices                             map[int64]struct{}
 	removeddevices                      map[int64]struct{}
 	cleareddevices                      bool
@@ -2006,6 +2013,60 @@ func (m *AccountMutation) ResetConversations() {
 	m.removedconversations = nil
 }
 
+// AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by ids.
+func (m *AccountMutation) AddDesktopDeviceIDs(ids ...int64) {
+	if m.desktop_devices == nil {
+		m.desktop_devices = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.desktop_devices[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDesktopDevices clears the "desktop_devices" edge to the DesktopDevice entity.
+func (m *AccountMutation) ClearDesktopDevices() {
+	m.cleareddesktop_devices = true
+}
+
+// DesktopDevicesCleared reports if the "desktop_devices" edge to the DesktopDevice entity was cleared.
+func (m *AccountMutation) DesktopDevicesCleared() bool {
+	return m.cleareddesktop_devices
+}
+
+// RemoveDesktopDeviceIDs removes the "desktop_devices" edge to the DesktopDevice entity by IDs.
+func (m *AccountMutation) RemoveDesktopDeviceIDs(ids ...int64) {
+	if m.removeddesktop_devices == nil {
+		m.removeddesktop_devices = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.desktop_devices, ids[i])
+		m.removeddesktop_devices[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDesktopDevices returns the removed IDs of the "desktop_devices" edge to the DesktopDevice entity.
+func (m *AccountMutation) RemovedDesktopDevicesIDs() (ids []int64) {
+	for id := range m.removeddesktop_devices {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DesktopDevicesIDs returns the "desktop_devices" edge IDs in the mutation.
+func (m *AccountMutation) DesktopDevicesIDs() (ids []int64) {
+	for id := range m.desktop_devices {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDesktopDevices resets all changes to the "desktop_devices" edge.
+func (m *AccountMutation) ResetDesktopDevices() {
+	m.desktop_devices = nil
+	m.cleareddesktop_devices = false
+	m.removeddesktop_devices = nil
+}
+
 // AddDeviceIDs adds the "devices" edge to the Device entity by ids.
 func (m *AccountMutation) AddDeviceIDs(ids ...int64) {
 	if m.devices == nil {
@@ -3124,7 +3185,7 @@ func (m *AccountMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AccountMutation) AddedEdges() []string {
-	edges := make([]string, 0, 30)
+	edges := make([]string, 0, 31)
 	if m.account_preferences != nil {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -3166,6 +3227,9 @@ func (m *AccountMutation) AddedEdges() []string {
 	}
 	if m.conversations != nil {
 		edges = append(edges, account.EdgeConversations)
+	}
+	if m.desktop_devices != nil {
+		edges = append(edges, account.EdgeDesktopDevices)
 	}
 	if m.devices != nil {
 		edges = append(edges, account.EdgeDevices)
@@ -3302,6 +3366,12 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeDesktopDevices:
+		ids := make([]ent.Value, 0, len(m.desktop_devices))
+		for id := range m.desktop_devices {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeDevices:
 		ids := make([]ent.Value, 0, len(m.devices))
 		for id := range m.devices {
@@ -3400,7 +3470,7 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AccountMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 30)
+	edges := make([]string, 0, 31)
 	if m.removedautomation_runs != nil {
 		edges = append(edges, account.EdgeAutomationRuns)
 	}
@@ -3436,6 +3506,9 @@ func (m *AccountMutation) RemovedEdges() []string {
 	}
 	if m.removedconversations != nil {
 		edges = append(edges, account.EdgeConversations)
+	}
+	if m.removeddesktop_devices != nil {
+		edges = append(edges, account.EdgeDesktopDevices)
 	}
 	if m.removeddevices != nil {
 		edges = append(edges, account.EdgeDevices)
@@ -3558,6 +3631,12 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeDesktopDevices:
+		ids := make([]ent.Value, 0, len(m.removeddesktop_devices))
+		for id := range m.removeddesktop_devices {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeDevices:
 		ids := make([]ent.Value, 0, len(m.removeddevices))
 		for id := range m.removeddevices {
@@ -3648,7 +3727,7 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AccountMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 30)
+	edges := make([]string, 0, 31)
 	if m.clearedaccount_preferences {
 		edges = append(edges, account.EdgeAccountPreferences)
 	}
@@ -3690,6 +3769,9 @@ func (m *AccountMutation) ClearedEdges() []string {
 	}
 	if m.clearedconversations {
 		edges = append(edges, account.EdgeConversations)
+	}
+	if m.cleareddesktop_devices {
+		edges = append(edges, account.EdgeDesktopDevices)
 	}
 	if m.cleareddevices {
 		edges = append(edges, account.EdgeDevices)
@@ -3774,6 +3856,8 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedconversation_create_requests
 	case account.EdgeConversations:
 		return m.clearedconversations
+	case account.EdgeDesktopDevices:
+		return m.cleareddesktop_devices
 	case account.EdgeDevices:
 		return m.cleareddevices
 	case account.EdgeFiles:
@@ -3875,6 +3959,9 @@ func (m *AccountMutation) ResetEdge(name string) error {
 		return nil
 	case account.EdgeConversations:
 		m.ResetConversations()
+		return nil
+	case account.EdgeDesktopDevices:
+		m.ResetDesktopDevices()
 		return nil
 	case account.EdgeDevices:
 		m.ResetDevices()
@@ -33735,6 +33822,1187 @@ func (m *DelegationMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Delegation edge %s", name)
 }
 
+// DesktopDeviceMutation represents an operation that mutates the DesktopDevice nodes in the graph.
+type DesktopDeviceMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	device_id       *string
+	name            *string
+	last_seen_at    *int64
+	addlast_seen_at *int64
+	clearedFields   map[string]struct{}
+	account         *string
+	clearedaccount  bool
+	done            bool
+	oldValue        func(context.Context) (*DesktopDevice, error)
+	predicates      []predicate.DesktopDevice
+}
+
+var _ ent.Mutation = (*DesktopDeviceMutation)(nil)
+
+// desktopdeviceOption allows management of the mutation configuration using functional options.
+type desktopdeviceOption func(*DesktopDeviceMutation)
+
+// newDesktopDeviceMutation creates new mutation for the DesktopDevice entity.
+func newDesktopDeviceMutation(c config, op Op, opts ...desktopdeviceOption) *DesktopDeviceMutation {
+	m := &DesktopDeviceMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDesktopDevice,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDesktopDeviceID sets the ID field of the mutation.
+func withDesktopDeviceID(id int64) desktopdeviceOption {
+	return func(m *DesktopDeviceMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DesktopDevice
+		)
+		m.oldValue = func(ctx context.Context) (*DesktopDevice, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DesktopDevice.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDesktopDevice sets the old DesktopDevice of the mutation.
+func withDesktopDevice(node *DesktopDevice) desktopdeviceOption {
+	return func(m *DesktopDeviceMutation) {
+		m.oldValue = func(context.Context) (*DesktopDevice, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DesktopDeviceMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DesktopDeviceMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DesktopDevice entities.
+func (m *DesktopDeviceMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DesktopDeviceMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DesktopDeviceMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DesktopDevice.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAccountID sets the "account_id" field.
+func (m *DesktopDeviceMutation) SetAccountID(s string) {
+	m.account = &s
+}
+
+// AccountID returns the value of the "account_id" field in the mutation.
+func (m *DesktopDeviceMutation) AccountID() (r string, exists bool) {
+	v := m.account
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAccountID returns the old "account_id" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldAccountID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAccountID: %w", err)
+	}
+	return oldValue.AccountID, nil
+}
+
+// ResetAccountID resets all changes to the "account_id" field.
+func (m *DesktopDeviceMutation) ResetAccountID() {
+	m.account = nil
+}
+
+// SetDeviceID sets the "device_id" field.
+func (m *DesktopDeviceMutation) SetDeviceID(s string) {
+	m.device_id = &s
+}
+
+// DeviceID returns the value of the "device_id" field in the mutation.
+func (m *DesktopDeviceMutation) DeviceID() (r string, exists bool) {
+	v := m.device_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeviceID returns the old "device_id" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldDeviceID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeviceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeviceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeviceID: %w", err)
+	}
+	return oldValue.DeviceID, nil
+}
+
+// ResetDeviceID resets all changes to the "device_id" field.
+func (m *DesktopDeviceMutation) ResetDeviceID() {
+	m.device_id = nil
+}
+
+// SetName sets the "name" field.
+func (m *DesktopDeviceMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *DesktopDeviceMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *DesktopDeviceMutation) ResetName() {
+	m.name = nil
+}
+
+// SetLastSeenAt sets the "last_seen_at" field.
+func (m *DesktopDeviceMutation) SetLastSeenAt(i int64) {
+	m.last_seen_at = &i
+	m.addlast_seen_at = nil
+}
+
+// LastSeenAt returns the value of the "last_seen_at" field in the mutation.
+func (m *DesktopDeviceMutation) LastSeenAt() (r int64, exists bool) {
+	v := m.last_seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSeenAt returns the old "last_seen_at" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldLastSeenAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSeenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSeenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSeenAt: %w", err)
+	}
+	return oldValue.LastSeenAt, nil
+}
+
+// AddLastSeenAt adds i to the "last_seen_at" field.
+func (m *DesktopDeviceMutation) AddLastSeenAt(i int64) {
+	if m.addlast_seen_at != nil {
+		*m.addlast_seen_at += i
+	} else {
+		m.addlast_seen_at = &i
+	}
+}
+
+// AddedLastSeenAt returns the value that was added to the "last_seen_at" field in this mutation.
+func (m *DesktopDeviceMutation) AddedLastSeenAt() (r int64, exists bool) {
+	v := m.addlast_seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastSeenAt resets all changes to the "last_seen_at" field.
+func (m *DesktopDeviceMutation) ResetLastSeenAt() {
+	m.last_seen_at = nil
+	m.addlast_seen_at = nil
+}
+
+// ClearAccount clears the "account" edge to the Account entity.
+func (m *DesktopDeviceMutation) ClearAccount() {
+	m.clearedaccount = true
+	m.clearedFields[desktopdevice.FieldAccountID] = struct{}{}
+}
+
+// AccountCleared reports if the "account" edge to the Account entity was cleared.
+func (m *DesktopDeviceMutation) AccountCleared() bool {
+	return m.clearedaccount
+}
+
+// AccountIDs returns the "account" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AccountID instead. It exists only for internal usage by the builders.
+func (m *DesktopDeviceMutation) AccountIDs() (ids []string) {
+	if id := m.account; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAccount resets all changes to the "account" edge.
+func (m *DesktopDeviceMutation) ResetAccount() {
+	m.account = nil
+	m.clearedaccount = false
+}
+
+// Where appends a list predicates to the DesktopDeviceMutation builder.
+func (m *DesktopDeviceMutation) Where(ps ...predicate.DesktopDevice) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DesktopDeviceMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DesktopDeviceMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DesktopDevice, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DesktopDeviceMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DesktopDeviceMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DesktopDevice).
+func (m *DesktopDeviceMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DesktopDeviceMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.account != nil {
+		fields = append(fields, desktopdevice.FieldAccountID)
+	}
+	if m.device_id != nil {
+		fields = append(fields, desktopdevice.FieldDeviceID)
+	}
+	if m.name != nil {
+		fields = append(fields, desktopdevice.FieldName)
+	}
+	if m.last_seen_at != nil {
+		fields = append(fields, desktopdevice.FieldLastSeenAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DesktopDeviceMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case desktopdevice.FieldAccountID:
+		return m.AccountID()
+	case desktopdevice.FieldDeviceID:
+		return m.DeviceID()
+	case desktopdevice.FieldName:
+		return m.Name()
+	case desktopdevice.FieldLastSeenAt:
+		return m.LastSeenAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DesktopDeviceMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case desktopdevice.FieldAccountID:
+		return m.OldAccountID(ctx)
+	case desktopdevice.FieldDeviceID:
+		return m.OldDeviceID(ctx)
+	case desktopdevice.FieldName:
+		return m.OldName(ctx)
+	case desktopdevice.FieldLastSeenAt:
+		return m.OldLastSeenAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DesktopDevice field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DesktopDeviceMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case desktopdevice.FieldAccountID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAccountID(v)
+		return nil
+	case desktopdevice.FieldDeviceID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeviceID(v)
+		return nil
+	case desktopdevice.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case desktopdevice.FieldLastSeenAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSeenAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDevice field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DesktopDeviceMutation) AddedFields() []string {
+	var fields []string
+	if m.addlast_seen_at != nil {
+		fields = append(fields, desktopdevice.FieldLastSeenAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DesktopDeviceMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case desktopdevice.FieldLastSeenAt:
+		return m.AddedLastSeenAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DesktopDeviceMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case desktopdevice.FieldLastSeenAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastSeenAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDevice numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DesktopDeviceMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DesktopDeviceMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DesktopDeviceMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DesktopDevice nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DesktopDeviceMutation) ResetField(name string) error {
+	switch name {
+	case desktopdevice.FieldAccountID:
+		m.ResetAccountID()
+		return nil
+	case desktopdevice.FieldDeviceID:
+		m.ResetDeviceID()
+		return nil
+	case desktopdevice.FieldName:
+		m.ResetName()
+		return nil
+	case desktopdevice.FieldLastSeenAt:
+		m.ResetLastSeenAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDevice field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DesktopDeviceMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.account != nil {
+		edges = append(edges, desktopdevice.EdgeAccount)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DesktopDeviceMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case desktopdevice.EdgeAccount:
+		if id := m.account; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DesktopDeviceMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DesktopDeviceMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DesktopDeviceMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedaccount {
+		edges = append(edges, desktopdevice.EdgeAccount)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DesktopDeviceMutation) EdgeCleared(name string) bool {
+	switch name {
+	case desktopdevice.EdgeAccount:
+		return m.clearedaccount
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DesktopDeviceMutation) ClearEdge(name string) error {
+	switch name {
+	case desktopdevice.EdgeAccount:
+		m.ClearAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDevice unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DesktopDeviceMutation) ResetEdge(name string) error {
+	switch name {
+	case desktopdevice.EdgeAccount:
+		m.ResetAccount()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDevice edge %s", name)
+}
+
+// DesktopLoginCodeMutation represents an operation that mutates the DesktopLoginCode nodes in the graph.
+type DesktopLoginCodeMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *string
+	redirect_uri   *string
+	code_challenge *string
+	expires_at     *int64
+	addexpires_at  *int64
+	clearedFields  map[string]struct{}
+	session        *string
+	clearedsession bool
+	done           bool
+	oldValue       func(context.Context) (*DesktopLoginCode, error)
+	predicates     []predicate.DesktopLoginCode
+}
+
+var _ ent.Mutation = (*DesktopLoginCodeMutation)(nil)
+
+// desktoplogincodeOption allows management of the mutation configuration using functional options.
+type desktoplogincodeOption func(*DesktopLoginCodeMutation)
+
+// newDesktopLoginCodeMutation creates new mutation for the DesktopLoginCode entity.
+func newDesktopLoginCodeMutation(c config, op Op, opts ...desktoplogincodeOption) *DesktopLoginCodeMutation {
+	m := &DesktopLoginCodeMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDesktopLoginCode,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDesktopLoginCodeID sets the ID field of the mutation.
+func withDesktopLoginCodeID(id string) desktoplogincodeOption {
+	return func(m *DesktopLoginCodeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DesktopLoginCode
+		)
+		m.oldValue = func(ctx context.Context) (*DesktopLoginCode, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DesktopLoginCode.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDesktopLoginCode sets the old DesktopLoginCode of the mutation.
+func withDesktopLoginCode(node *DesktopLoginCode) desktoplogincodeOption {
+	return func(m *DesktopLoginCodeMutation) {
+		m.oldValue = func(context.Context) (*DesktopLoginCode, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DesktopLoginCodeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DesktopLoginCodeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DesktopLoginCode entities.
+func (m *DesktopLoginCodeMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DesktopLoginCodeMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DesktopLoginCodeMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DesktopLoginCode.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetSourceSession sets the "source_session" field.
+func (m *DesktopLoginCodeMutation) SetSourceSession(s string) {
+	m.session = &s
+}
+
+// SourceSession returns the value of the "source_session" field in the mutation.
+func (m *DesktopLoginCodeMutation) SourceSession() (r string, exists bool) {
+	v := m.session
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceSession returns the old "source_session" field's value of the DesktopLoginCode entity.
+// If the DesktopLoginCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopLoginCodeMutation) OldSourceSession(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceSession is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceSession requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceSession: %w", err)
+	}
+	return oldValue.SourceSession, nil
+}
+
+// ResetSourceSession resets all changes to the "source_session" field.
+func (m *DesktopLoginCodeMutation) ResetSourceSession() {
+	m.session = nil
+}
+
+// SetRedirectURI sets the "redirect_uri" field.
+func (m *DesktopLoginCodeMutation) SetRedirectURI(s string) {
+	m.redirect_uri = &s
+}
+
+// RedirectURI returns the value of the "redirect_uri" field in the mutation.
+func (m *DesktopLoginCodeMutation) RedirectURI() (r string, exists bool) {
+	v := m.redirect_uri
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedirectURI returns the old "redirect_uri" field's value of the DesktopLoginCode entity.
+// If the DesktopLoginCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopLoginCodeMutation) OldRedirectURI(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedirectURI is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedirectURI requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedirectURI: %w", err)
+	}
+	return oldValue.RedirectURI, nil
+}
+
+// ResetRedirectURI resets all changes to the "redirect_uri" field.
+func (m *DesktopLoginCodeMutation) ResetRedirectURI() {
+	m.redirect_uri = nil
+}
+
+// SetCodeChallenge sets the "code_challenge" field.
+func (m *DesktopLoginCodeMutation) SetCodeChallenge(s string) {
+	m.code_challenge = &s
+}
+
+// CodeChallenge returns the value of the "code_challenge" field in the mutation.
+func (m *DesktopLoginCodeMutation) CodeChallenge() (r string, exists bool) {
+	v := m.code_challenge
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCodeChallenge returns the old "code_challenge" field's value of the DesktopLoginCode entity.
+// If the DesktopLoginCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopLoginCodeMutation) OldCodeChallenge(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCodeChallenge is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCodeChallenge requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCodeChallenge: %w", err)
+	}
+	return oldValue.CodeChallenge, nil
+}
+
+// ResetCodeChallenge resets all changes to the "code_challenge" field.
+func (m *DesktopLoginCodeMutation) ResetCodeChallenge() {
+	m.code_challenge = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *DesktopLoginCodeMutation) SetExpiresAt(i int64) {
+	m.expires_at = &i
+	m.addexpires_at = nil
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *DesktopLoginCodeMutation) ExpiresAt() (r int64, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the DesktopLoginCode entity.
+// If the DesktopLoginCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopLoginCodeMutation) OldExpiresAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// AddExpiresAt adds i to the "expires_at" field.
+func (m *DesktopLoginCodeMutation) AddExpiresAt(i int64) {
+	if m.addexpires_at != nil {
+		*m.addexpires_at += i
+	} else {
+		m.addexpires_at = &i
+	}
+}
+
+// AddedExpiresAt returns the value that was added to the "expires_at" field in this mutation.
+func (m *DesktopLoginCodeMutation) AddedExpiresAt() (r int64, exists bool) {
+	v := m.addexpires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *DesktopLoginCodeMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	m.addexpires_at = nil
+}
+
+// SetSessionID sets the "session" edge to the Session entity by id.
+func (m *DesktopLoginCodeMutation) SetSessionID(id string) {
+	m.session = &id
+}
+
+// ClearSession clears the "session" edge to the Session entity.
+func (m *DesktopLoginCodeMutation) ClearSession() {
+	m.clearedsession = true
+	m.clearedFields[desktoplogincode.FieldSourceSession] = struct{}{}
+}
+
+// SessionCleared reports if the "session" edge to the Session entity was cleared.
+func (m *DesktopLoginCodeMutation) SessionCleared() bool {
+	return m.clearedsession
+}
+
+// SessionID returns the "session" edge ID in the mutation.
+func (m *DesktopLoginCodeMutation) SessionID() (id string, exists bool) {
+	if m.session != nil {
+		return *m.session, true
+	}
+	return
+}
+
+// SessionIDs returns the "session" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SessionID instead. It exists only for internal usage by the builders.
+func (m *DesktopLoginCodeMutation) SessionIDs() (ids []string) {
+	if id := m.session; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSession resets all changes to the "session" edge.
+func (m *DesktopLoginCodeMutation) ResetSession() {
+	m.session = nil
+	m.clearedsession = false
+}
+
+// Where appends a list predicates to the DesktopLoginCodeMutation builder.
+func (m *DesktopLoginCodeMutation) Where(ps ...predicate.DesktopLoginCode) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DesktopLoginCodeMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DesktopLoginCodeMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DesktopLoginCode, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DesktopLoginCodeMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DesktopLoginCodeMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DesktopLoginCode).
+func (m *DesktopLoginCodeMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DesktopLoginCodeMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.session != nil {
+		fields = append(fields, desktoplogincode.FieldSourceSession)
+	}
+	if m.redirect_uri != nil {
+		fields = append(fields, desktoplogincode.FieldRedirectURI)
+	}
+	if m.code_challenge != nil {
+		fields = append(fields, desktoplogincode.FieldCodeChallenge)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, desktoplogincode.FieldExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DesktopLoginCodeMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case desktoplogincode.FieldSourceSession:
+		return m.SourceSession()
+	case desktoplogincode.FieldRedirectURI:
+		return m.RedirectURI()
+	case desktoplogincode.FieldCodeChallenge:
+		return m.CodeChallenge()
+	case desktoplogincode.FieldExpiresAt:
+		return m.ExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DesktopLoginCodeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case desktoplogincode.FieldSourceSession:
+		return m.OldSourceSession(ctx)
+	case desktoplogincode.FieldRedirectURI:
+		return m.OldRedirectURI(ctx)
+	case desktoplogincode.FieldCodeChallenge:
+		return m.OldCodeChallenge(ctx)
+	case desktoplogincode.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DesktopLoginCode field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DesktopLoginCodeMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case desktoplogincode.FieldSourceSession:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceSession(v)
+		return nil
+	case desktoplogincode.FieldRedirectURI:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedirectURI(v)
+		return nil
+	case desktoplogincode.FieldCodeChallenge:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCodeChallenge(v)
+		return nil
+	case desktoplogincode.FieldExpiresAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopLoginCode field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DesktopLoginCodeMutation) AddedFields() []string {
+	var fields []string
+	if m.addexpires_at != nil {
+		fields = append(fields, desktoplogincode.FieldExpiresAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DesktopLoginCodeMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case desktoplogincode.FieldExpiresAt:
+		return m.AddedExpiresAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DesktopLoginCodeMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case desktoplogincode.FieldExpiresAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopLoginCode numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DesktopLoginCodeMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DesktopLoginCodeMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DesktopLoginCodeMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DesktopLoginCode nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DesktopLoginCodeMutation) ResetField(name string) error {
+	switch name {
+	case desktoplogincode.FieldSourceSession:
+		m.ResetSourceSession()
+		return nil
+	case desktoplogincode.FieldRedirectURI:
+		m.ResetRedirectURI()
+		return nil
+	case desktoplogincode.FieldCodeChallenge:
+		m.ResetCodeChallenge()
+		return nil
+	case desktoplogincode.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopLoginCode field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DesktopLoginCodeMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.session != nil {
+		edges = append(edges, desktoplogincode.EdgeSession)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DesktopLoginCodeMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case desktoplogincode.EdgeSession:
+		if id := m.session; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DesktopLoginCodeMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DesktopLoginCodeMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DesktopLoginCodeMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsession {
+		edges = append(edges, desktoplogincode.EdgeSession)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DesktopLoginCodeMutation) EdgeCleared(name string) bool {
+	switch name {
+	case desktoplogincode.EdgeSession:
+		return m.clearedsession
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DesktopLoginCodeMutation) ClearEdge(name string) error {
+	switch name {
+	case desktoplogincode.EdgeSession:
+		m.ClearSession()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopLoginCode unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DesktopLoginCodeMutation) ResetEdge(name string) error {
+	switch name {
+	case desktoplogincode.EdgeSession:
+		m.ResetSession()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopLoginCode edge %s", name)
+}
+
 // DeviceMutation represents an operation that mutates the Device nodes in the graph.
 type DeviceMutation struct {
 	config
@@ -59224,23 +60492,27 @@ func (m *SSHKeyMutation) ResetEdge(name string) error {
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
 type SessionMutation struct {
 	config
-	op                      Op
-	typ                     string
-	id                      *string
-	expires_at              *int64
-	addexpires_at           *int64
-	origin_id               *string
-	security_verified_at    *int64
-	addsecurity_verified_at *int64
-	clearedFields           map[string]struct{}
-	account                 *string
-	clearedaccount          bool
-	login_grants            map[string]struct{}
-	removedlogin_grants     map[string]struct{}
-	clearedlogin_grants     bool
-	done                    bool
-	oldValue                func(context.Context) (*Session, error)
-	predicates              []predicate.Session
+	op                         Op
+	typ                        string
+	id                         *string
+	expires_at                 *int64
+	addexpires_at              *int64
+	origin_id                  *string
+	security_verified_at       *int64
+	addsecurity_verified_at    *int64
+	desktop                    *bool
+	clearedFields              map[string]struct{}
+	account                    *string
+	clearedaccount             bool
+	login_grants               map[string]struct{}
+	removedlogin_grants        map[string]struct{}
+	clearedlogin_grants        bool
+	desktop_login_codes        map[string]struct{}
+	removeddesktop_login_codes map[string]struct{}
+	cleareddesktop_login_codes bool
+	done                       bool
+	oldValue                   func(context.Context) (*Session, error)
+	predicates                 []predicate.Session
 }
 
 var _ ent.Mutation = (*SessionMutation)(nil)
@@ -59531,6 +60803,42 @@ func (m *SessionMutation) ResetSecurityVerifiedAt() {
 	m.addsecurity_verified_at = nil
 }
 
+// SetDesktop sets the "desktop" field.
+func (m *SessionMutation) SetDesktop(b bool) {
+	m.desktop = &b
+}
+
+// Desktop returns the value of the "desktop" field in the mutation.
+func (m *SessionMutation) Desktop() (r bool, exists bool) {
+	v := m.desktop
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDesktop returns the old "desktop" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldDesktop(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDesktop is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDesktop requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDesktop: %w", err)
+	}
+	return oldValue.Desktop, nil
+}
+
+// ResetDesktop resets all changes to the "desktop" field.
+func (m *SessionMutation) ResetDesktop() {
+	m.desktop = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *SessionMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -59612,6 +60920,60 @@ func (m *SessionMutation) ResetLoginGrants() {
 	m.removedlogin_grants = nil
 }
 
+// AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by ids.
+func (m *SessionMutation) AddDesktopLoginCodeIDs(ids ...string) {
+	if m.desktop_login_codes == nil {
+		m.desktop_login_codes = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.desktop_login_codes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDesktopLoginCodes clears the "desktop_login_codes" edge to the DesktopLoginCode entity.
+func (m *SessionMutation) ClearDesktopLoginCodes() {
+	m.cleareddesktop_login_codes = true
+}
+
+// DesktopLoginCodesCleared reports if the "desktop_login_codes" edge to the DesktopLoginCode entity was cleared.
+func (m *SessionMutation) DesktopLoginCodesCleared() bool {
+	return m.cleareddesktop_login_codes
+}
+
+// RemoveDesktopLoginCodeIDs removes the "desktop_login_codes" edge to the DesktopLoginCode entity by IDs.
+func (m *SessionMutation) RemoveDesktopLoginCodeIDs(ids ...string) {
+	if m.removeddesktop_login_codes == nil {
+		m.removeddesktop_login_codes = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.desktop_login_codes, ids[i])
+		m.removeddesktop_login_codes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDesktopLoginCodes returns the removed IDs of the "desktop_login_codes" edge to the DesktopLoginCode entity.
+func (m *SessionMutation) RemovedDesktopLoginCodesIDs() (ids []string) {
+	for id := range m.removeddesktop_login_codes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DesktopLoginCodesIDs returns the "desktop_login_codes" edge IDs in the mutation.
+func (m *SessionMutation) DesktopLoginCodesIDs() (ids []string) {
+	for id := range m.desktop_login_codes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDesktopLoginCodes resets all changes to the "desktop_login_codes" edge.
+func (m *SessionMutation) ResetDesktopLoginCodes() {
+	m.desktop_login_codes = nil
+	m.cleareddesktop_login_codes = false
+	m.removeddesktop_login_codes = nil
+}
+
 // Where appends a list predicates to the SessionMutation builder.
 func (m *SessionMutation) Where(ps ...predicate.Session) {
 	m.predicates = append(m.predicates, ps...)
@@ -59646,7 +61008,7 @@ func (m *SessionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.account != nil {
 		fields = append(fields, session.FieldAccountID)
 	}
@@ -59658,6 +61020,9 @@ func (m *SessionMutation) Fields() []string {
 	}
 	if m.security_verified_at != nil {
 		fields = append(fields, session.FieldSecurityVerifiedAt)
+	}
+	if m.desktop != nil {
+		fields = append(fields, session.FieldDesktop)
 	}
 	return fields
 }
@@ -59675,6 +61040,8 @@ func (m *SessionMutation) Field(name string) (ent.Value, bool) {
 		return m.OriginID()
 	case session.FieldSecurityVerifiedAt:
 		return m.SecurityVerifiedAt()
+	case session.FieldDesktop:
+		return m.Desktop()
 	}
 	return nil, false
 }
@@ -59692,6 +61059,8 @@ func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldOriginID(ctx)
 	case session.FieldSecurityVerifiedAt:
 		return m.OldSecurityVerifiedAt(ctx)
+	case session.FieldDesktop:
+		return m.OldDesktop(ctx)
 	}
 	return nil, fmt.Errorf("unknown Session field %s", name)
 }
@@ -59728,6 +61097,13 @@ func (m *SessionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSecurityVerifiedAt(v)
+		return nil
+	case session.FieldDesktop:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDesktop(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)
@@ -59817,18 +61193,24 @@ func (m *SessionMutation) ResetField(name string) error {
 	case session.FieldSecurityVerifiedAt:
 		m.ResetSecurityVerifiedAt()
 		return nil
+	case session.FieldDesktop:
+		m.ResetDesktop()
+		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SessionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.account != nil {
 		edges = append(edges, session.EdgeAccount)
 	}
 	if m.login_grants != nil {
 		edges = append(edges, session.EdgeLoginGrants)
+	}
+	if m.desktop_login_codes != nil {
+		edges = append(edges, session.EdgeDesktopLoginCodes)
 	}
 	return edges
 }
@@ -59847,15 +61229,24 @@ func (m *SessionMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case session.EdgeDesktopLoginCodes:
+		ids := make([]ent.Value, 0, len(m.desktop_login_codes))
+		for id := range m.desktop_login_codes {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SessionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.removedlogin_grants != nil {
 		edges = append(edges, session.EdgeLoginGrants)
+	}
+	if m.removeddesktop_login_codes != nil {
+		edges = append(edges, session.EdgeDesktopLoginCodes)
 	}
 	return edges
 }
@@ -59870,18 +61261,27 @@ func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case session.EdgeDesktopLoginCodes:
+		ids := make([]ent.Value, 0, len(m.removeddesktop_login_codes))
+		for id := range m.removeddesktop_login_codes {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SessionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedaccount {
 		edges = append(edges, session.EdgeAccount)
 	}
 	if m.clearedlogin_grants {
 		edges = append(edges, session.EdgeLoginGrants)
+	}
+	if m.cleareddesktop_login_codes {
+		edges = append(edges, session.EdgeDesktopLoginCodes)
 	}
 	return edges
 }
@@ -59894,6 +61294,8 @@ func (m *SessionMutation) EdgeCleared(name string) bool {
 		return m.clearedaccount
 	case session.EdgeLoginGrants:
 		return m.clearedlogin_grants
+	case session.EdgeDesktopLoginCodes:
+		return m.cleareddesktop_login_codes
 	}
 	return false
 }
@@ -59918,6 +61320,9 @@ func (m *SessionMutation) ResetEdge(name string) error {
 		return nil
 	case session.EdgeLoginGrants:
 		m.ResetLoginGrants()
+		return nil
+	case session.EdgeDesktopLoginCodes:
+		m.ResetDesktopLoginCodes()
 		return nil
 	}
 	return fmt.Errorf("unknown Session edge %s", name)

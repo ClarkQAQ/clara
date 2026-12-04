@@ -1,6 +1,7 @@
 {
   "pages": {
     "home": "/",
+    "desktopAuthorize": "/desktop/authorize",
     "calendar": "/calendar",
     "reminders": "/calendar/reminders",
     "spaces": "/spaces",

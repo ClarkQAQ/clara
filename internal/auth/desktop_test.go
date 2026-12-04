@@ -1,0 +1,152 @@
+package auth
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"clara/internal/config"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil"
+	"clara/internal/testutil/postgresfixture"
+)
+
+const (
+	testDesktopRedirect  = "http://127.0.0.1:49234/oauth/callback"
+	testDesktopVerifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	testDesktopChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+)
+
+func TestDesktopAuthorization(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) {
+		testDesktopAuthorization(t, "")
+	})
+	t.Run("PostgreSQL", func(t *testing.T) {
+		testDesktopAuthorization(t, postgresfixture.DSN(t))
+	})
+}
+
+func testDesktopAuthorization(t *testing.T, databaseURL string) {
+	t.Helper()
+	ctx := t.Context()
+	store, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: databaseURL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	service := Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}
+	if err := testutil.Account(ctx, store, "desktop-user", "desktop@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	browser, err := service.Issue(ctx, "desktop-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	browserHeader := "Bearer " + browser
+	if _, err := service.AuthenticateDesktop(ctx, browserHeader); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("browser token accepted as a desktop token: %v", err)
+	}
+	if _, err := service.AuthorizeDesktop(ctx, "", testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("authorization without a browser session: %v", err)
+	}
+	delegated, err := service.Issue(ctx, "desktop-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Session.UpdateOneID(digest(delegated)).SetOriginID("delegated").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.AuthorizeDesktop(ctx, "Bearer "+delegated, testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("authorization with a delegated session: %v", err)
+	}
+	for _, redirect := range []string{
+		"https://127.0.0.1:49234/oauth/callback",
+		"http://localhost:49234/oauth/callback",
+		"http://example.test:49234/oauth/callback",
+		"http://127.0.0.1/oauth/callback",
+		"http://127.0.0.1:0/oauth/callback",
+		"http://127.0.0.1:49234/%6fauth/callback",
+		"http://127.0.0.1:49234/oauth/callback?extra=1",
+	} {
+		if _, err := service.AuthorizeDesktop(ctx, browserHeader, redirect, testDesktopChallenge); !errors.Is(err, ErrDesktopLoginRequest) {
+			t.Fatalf("accepted invalid redirect %q: %v", redirect, err)
+		}
+	}
+	if _, err := service.AuthorizeDesktop(ctx, browserHeader, testDesktopRedirect, testDesktopChallenge+"="); !errors.Is(err, ErrDesktopLoginRequest) {
+		t.Fatalf("accepted padded challenge: %v", err)
+	}
+	authorize := func() string {
+		t.Helper()
+		code, err := service.AuthorizeDesktop(ctx, browserHeader, testDesktopRedirect, testDesktopChallenge)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return code
+	}
+	code := authorize()
+	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, strings.Repeat("x", 43)); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("accepted another verifier: %v", err)
+	}
+	if _, err := service.ExchangeDesktopCode(ctx, "http://127.0.0.1:49235/oauth/callback", code, testDesktopVerifier); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("accepted another redirect: %v", err)
+	}
+	type exchangeResult struct {
+		token string
+		err   error
+	}
+	results := make(chan exchangeResult, 2)
+	for range 2 {
+		go func() {
+			token, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier)
+			results <- exchangeResult{token, err}
+		}()
+	}
+	var token string
+	var rejected int
+	for range 2 {
+		result := <-results
+		switch {
+		case result.err == nil && result.token != "":
+			token = result.token
+		case errors.Is(result.err, ErrCredentials):
+			rejected++
+		default:
+			t.Fatalf("unexpected exchange result: %v", result.err)
+		}
+	}
+	if rejected != 1 || token == "" || token == browser {
+		t.Fatal("concurrent exchange did not create exactly one independent desktop session")
+	}
+	header := "Bearer " + token
+	if value, err := service.AuthenticateDesktop(ctx, header); err != nil || value.ID != "desktop-user" {
+		t.Fatalf("desktop authentication = %v, %v", value, err)
+	}
+	if value, err := service.AuthenticateSession(ctx, header); err != nil || value.ID != "desktop-user" {
+		t.Fatalf("desktop token could not use the ordinary Cloud API: %v, %v", value, err)
+	}
+	if _, err := service.AuthorizeDesktop(ctx, header, testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("desktop token can issue another desktop login code: %v", err)
+	}
+	if err := service.Revoke(ctx, header); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.AuthenticateDesktop(ctx, header); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("revoked desktop token accepted: %v", err)
+	}
+
+	expired := authorize()
+	if err := store.DesktopLoginCode.UpdateOneID(digest(expired)).SetExpiresAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, expired, testDesktopVerifier); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("expired code accepted: %v", err)
+	}
+	pending := authorize()
+	if err := service.Revoke(ctx, browserHeader); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, pending, testDesktopVerifier); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("code from revoked browser session accepted: %v", err)
+	}
+}

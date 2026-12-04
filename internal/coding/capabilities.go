@@ -266,6 +266,11 @@ func (c *Conversation) setReasoningSelection(ctx context.Context, config setting
 
 func (c *Conversation) CurrentConfig() setting.Config {
 	config := c.Host.Config
+	if config.Options.ManagedModels != "" {
+		if loaded, err := config.Reload(context.Background(), c.Workspace.Cwd, c.Workspace.Root); err == nil {
+			config = loaded
+		}
+	}
 	if provider := c.Store.Meta().Provider; provider != "" && provider != config.ModelProvider {
 		if selected, err := config.SelectProvider(provider); err == nil {
 			return selected

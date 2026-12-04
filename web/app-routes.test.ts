@@ -26,6 +26,12 @@ describe('direct page routes', () => {
     expect(isAppPage('/calendar/reminders/')).toBe(true)
   })
 
+  test('serves the desktop browser authorization page separately from its API', () => {
+    expect(appPages.desktopAuthorize).toBe('/desktop/authorize')
+    expect(isAppPage('/desktop/authorize')).toBe(true)
+    expect(isAppPage('/api/desktop/authorize')).toBe(false)
+  })
+
   test('unknown paths, API requests, and assets bypass the app entry', () => {
     expect(calendarSectionAt('/calendar/reminders/extra')).toBeUndefined()
     for (const path of ['/calendar/extra', '/calendar/reminders/extra', '/admin/unknown', '/spaces/team/notes', '/api/calendar', '/assets/missing.js']) {

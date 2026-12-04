@@ -212,6 +212,7 @@ func TestHostTemplateUsesConfiguredToolDefaults(t *testing.T) {
 }
 
 func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
+	const workflowEnd = "Finish this workflow."
 	m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		if !strings.Contains(contextText(call.Prompt), "task_assignment") || !strings.Contains(contextText(call.Prompt), "skill_child") {
 			t.Error("child assignment missing")
@@ -222,8 +223,8 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 		for _, message := range call.Prompt {
 			if message.Role == model.MessageRoleTool {
 				body, _ := json.Marshal(message)
-				if !strings.Contains(string(body), "Read this workflow.") {
-					t.Error("child did not receive the skill body", string(body))
+				if !strings.Contains(string(body), "Read this workflow.") || !strings.Contains(string(body), workflowEnd) {
+					t.Error("child did not receive the complete skill body")
 				}
 				return demoText("Skill read successfully."), nil
 			}
@@ -237,7 +238,9 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 		return demoText("missing reader"), nil
 	}}
 	c, _ := testHost(t, t.TempDir(), m)
-	writeTestFile(t, c.Workspace.Cwd, ".agents/skills/example/SKILL.md", "---\nname: example\ndescription: test skill\n---\nRead this workflow.")
+	skill := "---\nname: example\ndescription: test skill\n#" + strings.Repeat("metadata ", 8000) +
+		"\n---\nRead this workflow.\n" + strings.Repeat("Follow the workflow.\n", 4000) + workflowEnd
+	writeTestFile(t, c.Workspace.Cwd, ".agents/skills/example/SKILL.md", skill)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 	info, err := c.backend.Spawn(ctx, tool.TaskSpec{Name: "skill_child", Role: "explorer", Message: "Read the example skill."})

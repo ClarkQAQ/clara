@@ -112,7 +112,7 @@ func contextMessage(message model.Message, redact func(string) string) appwire.C
 	}
 	entry.Text = redact(text)
 	const limit = 2048
-	if utf8.RuneCountInString(entry.Text) > limit {
+	if entry.Kind != "context" && utf8.RuneCountInString(entry.Text) > limit {
 		entry.Text = string([]rune(entry.Text)[:limit]) + "…"
 	}
 	return entry
