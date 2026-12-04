@@ -53,6 +53,9 @@ done
 [[ $DEPLOY_PORT =~ ^[0-9]{1,5}$ ]] && ((10#$DEPLOY_PORT >= 1 && 10#$DEPLOY_PORT <= 65535)) || fail 'Invalid SSH port'
 [[ $DEPLOY_USER =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || fail 'Invalid SSH user'
 [[ $DEPLOY_PATH == /* && $DEPLOY_PATH != / && $DEPLOY_PATH != *[[:cntrl:]]* ]] || fail 'Invalid deployment directory'
+if [[ -n ${DEPLOY_EXPECTED_PATH:-} && $DEPLOY_PATH != "$DEPLOY_EXPECTED_PATH" ]]; then
+  fail 'Deployment directory does not match DEPLOY_EXPECTED_PATH'
+fi
 [[ $DEPLOY_URL == https://?* && $DEPLOY_URL != *[[:space:][:cntrl:]]* ]] || fail 'Invalid HTTPS health check URL'
 
 image="$CONTAINER_IMAGE:$VERSION"

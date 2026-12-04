@@ -11,33 +11,21 @@ cd -- "$1" 2>/dev/null || fail 'Deployment directory is unavailable'
 archive_image=$2
 image_id=$3
 health_url=$4
-service=clara
+service=clara-cloud
 latest_image="${archive_image%:*}:latest"
-rollback_image=clara-cloud-release:rollback
+rollback_image="${latest_image%:*}:rollback"
+
+compose() {
+  docker compose --project-name "$service" --env-file /dev/null --file compose.yaml "$@"
+}
+
+configured_services=$(compose config --services 2>/dev/null) || fail 'Invalid Compose configuration'
+[[ $configured_services == "$service" ]] || fail 'Expected a single Clara Cloud service'
+configured_image=$(compose config --images 2>/dev/null) || fail 'Invalid Compose image configuration'
+[[ $configured_image == "$latest_image" ]] || fail 'Compose must use the published image with the latest tag'
 
 exec 9>>.deploy.lock
 flock -w 180 9 || fail 'Timed out waiting for the deployment lock'
-
-compose_base=(docker compose --project-name "$service" --env-file /dev/null --file compose.yaml)
-configured_services=$("${compose_base[@]}" config --services 2>/dev/null) || fail 'Invalid Compose configuration'
-[[ $configured_services == "$service" ]] || fail 'Expected a single Clara Cloud service'
-configured_image=$("${compose_base[@]}" config --images 2>/dev/null) || fail 'Invalid Compose image configuration'
-[[ $configured_image == "$latest_image" ]] || fail 'Compose must use the published image with the latest tag'
-
-compose() {
-  "${compose_base[@]}" --file - "$@" <<'YAML'
-services:
-  clara:
-    environment:
-      BILLING_CURRENCY: CNY
-      LISTEN: "0.0.0.0:8080"
-    healthcheck:
-      test: [CMD, curl, --fail, --silent, --show-error, "http://127.0.0.1:8080/api/health"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-YAML
-}
 
 inspect_image_id() {
   docker image inspect --format '{{.Id}}' "$1" 2>/dev/null
