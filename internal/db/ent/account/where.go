@@ -826,6 +826,29 @@ func HasConversationsWith(preds ...predicate.Conversation) predicate.Account {
 	})
 }
 
+// HasDesktopDevices applies the HasEdge predicate on the "desktop_devices" edge.
+func HasDesktopDevices() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DesktopDevicesTable, DesktopDevicesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDesktopDevicesWith applies the HasEdge predicate on the "desktop_devices" edge with a given conditions (other predicates).
+func HasDesktopDevicesWith(preds ...predicate.DesktopDevice) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newDesktopDevicesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasDevices applies the HasEdge predicate on the "devices" edge.
 func HasDevices() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {

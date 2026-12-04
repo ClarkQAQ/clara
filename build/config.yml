@@ -1,0 +1,21 @@
+version: '3'
+
+dev_mode:
+  root_path: .
+  debounce: 500
+  log_level: warn
+  ignore:
+    dir: [.git, web, dist, data, test-results]
+    watched_extension: ['*.go']
+    git_ignore: true
+  executes:
+    - cmd: go tool wails3 build DEV=true
+      type: blocking
+    - dir: web
+      cmd: bun install --frozen-lockfile && exec bun run dev --host localhost --port "$WAILS_VITE_PORT" --strictPort
+      type: background
+      exit_policy: fail
+    - cmd: exec sh scripts/run-desktop-dev.sh
+      type: primary
+      exit_policy: shutdown
+      shutdown_timeout: 5s

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/session"
 	"context"
@@ -64,6 +65,20 @@ func (_c *SessionCreate) SetNillableSecurityVerifiedAt(v *int64) *SessionCreate 
 	return _c
 }
 
+// SetDesktop sets the "desktop" field.
+func (_c *SessionCreate) SetDesktop(v bool) *SessionCreate {
+	_c.mutation.SetDesktop(v)
+	return _c
+}
+
+// SetNillableDesktop sets the "desktop" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableDesktop(v *bool) *SessionCreate {
+	if v != nil {
+		_c.SetDesktop(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SessionCreate) SetID(v string) *SessionCreate {
 	_c.mutation.SetID(v)
@@ -88,6 +103,21 @@ func (_c *SessionCreate) AddLoginGrants(v ...*LoginGrant) *SessionCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddLoginGrantIDs(ids...)
+}
+
+// AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by IDs.
+func (_c *SessionCreate) AddDesktopLoginCodeIDs(ids ...string) *SessionCreate {
+	_c.mutation.AddDesktopLoginCodeIDs(ids...)
+	return _c
+}
+
+// AddDesktopLoginCodes adds the "desktop_login_codes" edges to the DesktopLoginCode entity.
+func (_c *SessionCreate) AddDesktopLoginCodes(v ...*DesktopLoginCode) *SessionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDesktopLoginCodeIDs(ids...)
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -133,6 +163,10 @@ func (_c *SessionCreate) defaults() {
 		v := session.DefaultSecurityVerifiedAt
 		_c.mutation.SetSecurityVerifiedAt(v)
 	}
+	if _, ok := _c.mutation.Desktop(); !ok {
+		v := session.DefaultDesktop
+		_c.mutation.SetDesktop(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -148,6 +182,9 @@ func (_c *SessionCreate) check() error {
 	}
 	if _, ok := _c.mutation.SecurityVerifiedAt(); !ok {
 		return &ValidationError{Name: "security_verified_at", err: errors.New(`ent: missing required field "Session.security_verified_at"`)}
+	}
+	if _, ok := _c.mutation.Desktop(); !ok {
+		return &ValidationError{Name: "desktop", err: errors.New(`ent: missing required field "Session.desktop"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := session.IDValidator(v); err != nil {
@@ -205,6 +242,10 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 		_spec.SetField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 		_node.SecurityVerifiedAt = value
 	}
+	if value, ok := _c.mutation.Desktop(); ok {
+		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
+		_node.Desktop = value
+	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -231,6 +272,22 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(logingrant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DesktopLoginCodesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -350,6 +407,18 @@ func (u *SessionUpsert) AddSecurityVerifiedAt(v int64) *SessionUpsert {
 	return u
 }
 
+// SetDesktop sets the "desktop" field.
+func (u *SessionUpsert) SetDesktop(v bool) *SessionUpsert {
+	u.Set(session.FieldDesktop, v)
+	return u
+}
+
+// UpdateDesktop sets the "desktop" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateDesktop() *SessionUpsert {
+	u.SetExcluded(session.FieldDesktop)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -465,6 +534,20 @@ func (u *SessionUpsertOne) AddSecurityVerifiedAt(v int64) *SessionUpsertOne {
 func (u *SessionUpsertOne) UpdateSecurityVerifiedAt() *SessionUpsertOne {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateSecurityVerifiedAt()
+	})
+}
+
+// SetDesktop sets the "desktop" field.
+func (u *SessionUpsertOne) SetDesktop(v bool) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetDesktop(v)
+	})
+}
+
+// UpdateDesktop sets the "desktop" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateDesktop() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateDesktop()
 	})
 }
 
@@ -750,6 +833,20 @@ func (u *SessionUpsertBulk) AddSecurityVerifiedAt(v int64) *SessionUpsertBulk {
 func (u *SessionUpsertBulk) UpdateSecurityVerifiedAt() *SessionUpsertBulk {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateSecurityVerifiedAt()
+	})
+}
+
+// SetDesktop sets the "desktop" field.
+func (u *SessionUpsertBulk) SetDesktop(v bool) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetDesktop(v)
+	})
+}
+
+// UpdateDesktop sets the "desktop" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateDesktop() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateDesktop()
 	})
 }
 

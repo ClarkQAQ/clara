@@ -1,0 +1,69 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+
+	"clara/internal/apperror"
+	"clara/internal/auth"
+)
+
+func (s *Server) DesktopAuthorize(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		RedirectURI   string `json:"redirect_uri"`
+		CodeChallenge string `json:"code_challenge"`
+	}
+	if !readDesktopAuth(w, r, &request) {
+		return
+	}
+	code, err := s.Auth.AuthorizeDesktop(r.Context(), r.Header.Get("Authorization"), request.RedirectURI, request.CodeChallenge)
+	s.writeDesktopAuth(w, r, "code", code, err)
+}
+
+func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		RedirectURI  string `json:"redirect_uri"`
+		Code         string `json:"code"`
+		CodeVerifier string `json:"code_verifier"`
+	}
+	if !readDesktopAuth(w, r, &request) {
+		return
+	}
+	token, err := s.Auth.ExchangeDesktopCode(r.Context(), request.RedirectURI, request.Code, request.CodeVerifier)
+	s.writeDesktopAuth(w, r, "token", token, err)
+}
+
+func readDesktopAuth(w http.ResponseWriter, r *http.Request, dst any) bool {
+	w.Header().Set("Cache-Control", "no-store")
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Expected an application/json request")
+		return false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	if err != nil || json.Unmarshal(body, dst) != nil {
+		apperror.WriteHTTP(w, http.StatusBadRequest, "invalid_request", "Invalid desktop sign-in request")
+		return false
+	}
+	return true
+}
+
+func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, field, value string, err error) {
+	switch {
+	case err == nil:
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{field: value})
+	case errors.Is(err, auth.ErrCredentials):
+		apperror.WriteHTTP(w, http.StatusUnauthorized, "credentials_invalid", "The authorization or login session is invalid or expired")
+	case errors.Is(err, auth.ErrDesktopLoginRequest):
+		apperror.WriteHTTP(w, http.StatusBadRequest, "invalid_request", apperror.PublicMessage(err))
+	default:
+		if s.Log != nil {
+			s.Log.ErrorContext(r.Context(), "desktop sign-in failed", "error_type", errorType(err))
+		}
+		apperror.WriteHTTP(w, http.StatusInternalServerError, "internal", "Could not complete desktop sign-in")
+	}
+}

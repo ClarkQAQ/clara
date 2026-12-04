@@ -278,7 +278,7 @@ export function browserToken() {
   const oidc = hash.get('auth')
   if (oidc && /^[0-9a-f]{64}$/.test(oidc)) {
     localStorage.setItem(tokenKey, oidc)
-    history.replaceState(null, '', location.pathname)
+    history.replaceState(null, '', location.pathname + location.search)
   }
   return sessionStorage.getItem(tokenKey) ?? localStorage.getItem(tokenKey)
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -51,8 +52,13 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	if err != nil || initialize.AgentCapabilities.Meta[wire.Capability] != float64(wire.Version) {
 		t.Fatalf("ACP extension negotiation: %+v, %v", initialize, err)
 	}
+	cwd := t.TempDir()
+	rules := strings.Repeat("Keep the project instructions.\n", 1200) + "End of the project instructions."
+	if err := os.WriteFile(filepath.Join(cwd, "AGENTS.md"), []byte(rules), 0600); err != nil {
+		t.Fatal(err)
+	}
 	session, err := client.NewSession(ctx, sdk.NewSessionRequest{
-		Cwd: t.TempDir(), McpServers: []sdk.McpServer{},
+		Cwd: cwd, McpServers: []sdk.McpServer{},
 	})
 	if err != nil || session.SessionId == "" {
 		t.Fatalf("ACP session: %+v, %v", session, err)
@@ -106,6 +112,11 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	if before.Model != "demo" || before.Mode != "execute" || before.Tokens.InputTokens <= 0 || len(before.Prompt) == 0 ||
 		!hasText(before, first) || !hasText(before, second) {
 		t.Fatalf("unexpected context before fold: model=%q mode=%q tokens=%+v history=%+v", before.Model, before.Mode, before.Tokens, before.History)
+	}
+	if !slices.ContainsFunc(before.Prompt, func(message wire.ContextMessage) bool {
+		return strings.Contains(message.Text, rules)
+	}) {
+		t.Fatal("context snapshot did not include the complete project instructions")
 	}
 	if !slices.ContainsFunc(before.Tools, func(item wire.ContextTool) bool {
 		return item.Name == "message_search" && json.Valid(item.InputSchema)

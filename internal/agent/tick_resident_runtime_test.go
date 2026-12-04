@@ -352,6 +352,44 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 	}
 }
 
+func TestTickResidentKeepsFullHeartbeatMemory(t *testing.T) {
+	s, chat, at := testAgentTickOwner(t)
+	ctx := t.Context()
+	memory := strings.Repeat("长期记忆\n", 6_000) + "Last saved preference."
+	input := promptJSON(map[string]string{"memory": memory, "reason": "Record learned preferences."})
+	wantPrompt := promptJSON(memory)
+	s.Model = &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		if step == 1 {
+			return webFixtureCall(updateHeartbeatMemoryToolName, input), nil
+		}
+		return residentTextStream(""), nil
+	}}
+	claim := requireTickClaim(t, s, "save-long-heartbeat-memory", at+s.agentTickInterval().Milliseconds())
+	s.executeAgentTick(ctx, ctx, claim)
+	status, err := s.ListAgentTicks(ctx, "one", 0)
+	if err != nil || status.ContextVersion != 1 || status.Memory != memory {
+		t.Fatalf("heartbeat memory not saved in full: version=%d bytes=%d want=%d err=%v", status.ContextVersion, len(status.Memory), len(memory), err)
+	}
+
+	preview, err := s.InspectContext(ctx, "one", chat.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !inspectionHasPrompt(preview, "tick_organization_memory", wantPrompt) {
+		t.Fatal("heartbeat memory missing or truncated in context inspection")
+	}
+
+	language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
+		return residentTextStream(""), nil
+	}}
+	s.Model = language
+	claim = requireTickClaim(t, s, "load-long-heartbeat-memory", status.NextAt)
+	s.executeAgentTick(ctx, ctx, claim)
+	if len(language.calls) != 1 || !strings.Contains(promptLayerText(language.calls[0], model.MessageRoleUser), wantPrompt) {
+		t.Fatalf("next heartbeat did not receive the full saved memory: model calls=%d", len(language.calls))
+	}
+}
+
 func TestTickResidentKeepsAcceptedSendWhenLoopFails(t *testing.T) {
 	s, chat, at := testAgentTickOwner(t)
 	ctx := t.Context()

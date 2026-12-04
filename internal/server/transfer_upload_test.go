@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/apipath"
 	"clara/internal/apperror"
 	"clara/internal/blob"
 	"clara/internal/config"
@@ -214,6 +215,18 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	t.Cleanup(func() { database.Close() })
 	fixture := testLibraryWithStore(t, cfg, database)
 	const route = "/api/transfers/uploads"
+	t.Run("same-origin relay", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodPost, route,
+			strings.NewReader(`{"target":{"kind":"file","path":"/relay.txt"},"size":7}`)).WithContext(t.Context())
+		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
+		request.Header.Set(apipath.TransferModeHeader, "relay")
+		response := httptest.NewRecorder()
+		fixture.app.Handler(cfg).ServeHTTP(response, request)
+		var plan transferUploadPlan
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &plan) != nil || plan.Mode != "relay" {
+			t.Fatalf("Desktop upload = %d %s", response.Code, response.Body.String())
+		}
+	})
 	prepare := func(t *testing.T, target string, size int, revision string) transferUploadPlan {
 		t.Helper()
 		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d,"overwrite":%t,"revision":%q}`, target, size, revision != "", revision))

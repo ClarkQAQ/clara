@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/channelpairing"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/desktopdevice"
 	"clara/internal/db/ent/device"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
@@ -376,6 +377,21 @@ func (_c *AccountCreate) AddConversations(v ...*Conversation) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddConversationIDs(ids...)
+}
+
+// AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
+func (_c *AccountCreate) AddDesktopDeviceIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddDesktopDeviceIDs(ids...)
+	return _c
+}
+
+// AddDesktopDevices adds the "desktop_devices" edges to the DesktopDevice entity.
+func (_c *AccountCreate) AddDesktopDevices(v ...*DesktopDevice) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDesktopDeviceIDs(ids...)
 }
 
 // AddDeviceIDs adds the "devices" edge to the Device entity by IDs.
@@ -1010,6 +1026,22 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DesktopDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.DesktopDevicesTable,
+			Columns: []string{account.DesktopDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevice.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -34,7 +34,7 @@ func TestLegacyFinishCallsAreRemovedOnlyFromModelRequests(t *testing.T) {
 	}
 	snapshot := promptHistoryJSON(t, history)
 	p := requestPrompt{}
-	prepared, err := p.prepare(ctx, nil, history, nil, false)
+	prepared, err := p.prepare(ctx, nil, history, prompt.Window{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestCompactionProjectsLegacyFinishCallsAndRetainsUserMessages(t *testing.T)
 		transcript = promptHistoryJSON(t, call.Prompt)
 	}}
 	p := requestPrompt{}
-	prepared, err := p.prepare(ctx, language, history, nil, true)
+	prepared, err := p.prepare(ctx, language, history, prompt.Window{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,11 @@ func TestCompactionProjectsLegacyFinishCallsAndRetainsUserMessages(t *testing.T)
 		prepared.History[2].Metadata == nil || prepared.History[2].Metadata.Kind != "handoff" {
 		t.Fatalf("compaction changed retained history: %s", promptHistoryJSON(t, prepared.History))
 	}
-	reloaded, err := p.prepare(ctx, nil, prepared.History, prepared.ContextState, false)
+	window, err := prompt.LoadWindow(prepared.ContextState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := p.prepare(ctx, nil, prepared.History, window, false)
 	if err != nil || !reflect.DeepEqual(reloaded.Messages, prepared.Messages) {
 		t.Fatalf("reloaded model request differs from compacted request: %v", err)
 	}
@@ -195,7 +199,7 @@ func TestCompactionDescribesMediaAndKeepsPendingInput(t *testing.T) {
 		}
 	}}
 	p := requestPrompt{pendingInputs: 1}
-	prepared, err := p.prepare(t.Context(), lang, history, nil, true)
+	prepared, err := p.prepare(t.Context(), lang, history, prompt.Window{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

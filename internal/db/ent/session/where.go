@@ -84,6 +84,11 @@ func SecurityVerifiedAt(v int64) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldSecurityVerifiedAt, v))
 }
 
+// Desktop applies equality check predicate on the "desktop" field. It's identical to DesktopEQ.
+func Desktop(v bool) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldDesktop, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldAccountID, v))
@@ -294,6 +299,16 @@ func SecurityVerifiedAtLTE(v int64) predicate.Session {
 	return predicate.Session(sql.FieldLTE(FieldSecurityVerifiedAt, v))
 }
 
+// DesktopEQ applies the EQ predicate on the "desktop" field.
+func DesktopEQ(v bool) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldDesktop, v))
+}
+
+// DesktopNEQ applies the NEQ predicate on the "desktop" field.
+func DesktopNEQ(v bool) predicate.Session {
+	return predicate.Session(sql.FieldNEQ(FieldDesktop, v))
+}
+
 // HasAccount applies the HasEdge predicate on the "account" edge.
 func HasAccount() predicate.Session {
 	return predicate.Session(func(s *sql.Selector) {
@@ -332,6 +347,29 @@ func HasLoginGrants() predicate.Session {
 func HasLoginGrantsWith(preds ...predicate.LoginGrant) predicate.Session {
 	return predicate.Session(func(s *sql.Selector) {
 		step := newLoginGrantsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDesktopLoginCodes applies the HasEdge predicate on the "desktop_login_codes" edge.
+func HasDesktopLoginCodes() predicate.Session {
+	return predicate.Session(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DesktopLoginCodesTable, DesktopLoginCodesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDesktopLoginCodesWith applies the HasEdge predicate on the "desktop_login_codes" edge with a given conditions (other predicates).
+func HasDesktopLoginCodesWith(preds ...predicate.DesktopLoginCode) predicate.Session {
+	return predicate.Session(func(s *sql.Selector) {
+		step := newDesktopLoginCodesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

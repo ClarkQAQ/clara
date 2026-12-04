@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
 import { ConfirmAction } from './dialog'
+import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
@@ -57,7 +58,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
     setCopied(false)
     try {
       const result=await api.issueLoginLink({id:account.id})
-      setLink({url:location.origin+'/#login-link='+result.grant,expires:result.expiresAt})
+      setLink({url:cloudPageURL('/#login-link='+result.grant),expires:result.expiresAt})
     } catch (reason) {report(reason)}
     finally {setIssuing(false)}
   }

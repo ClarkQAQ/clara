@@ -764,7 +764,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 		compress: func(ctx context.Context, history []model.Message) ([]model.Message, error) {
-			result, err := currentPrompt.prepare(ctx, language, history, state.PromptWindow, true)
+			window, _ := prompt.LoadWindow(state.PromptWindow)
+			result, err := currentPrompt.prepare(ctx, language, history, window, true)
 			return result.History, err
 		},
 	}
@@ -851,7 +852,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if private {
 					history = redactImageReasoning(history, prompt.ActiveTurn(history))
 				}
-				result, err := childPrompt.prepare(ctx, language, history, step.ContextState, false)
+				window, _ := prompt.LoadWindow(step.ContextState)
+				result, err := childPrompt.prepare(ctx, language, history, window, false)
 				if err == nil {
 					var viewed bool
 					result.Messages, viewed = childImages.project(ctx, childPrompt, language, step.StepNumber, result.Messages)
@@ -971,10 +973,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			window := state.PromptWindow
+			window, _ := prompt.LoadWindow(state.PromptWindow)
 			if j.memoryAllowed() {
+				pending, err := s.restorePromptMemory(ctx, j, &window, state.PendingMemory)
+				if err != nil {
+					return ctx, core.PrepareStepResult{}, err
+				}
 				prior := memoryFromWindow(window)
-				p.memory = translateMemoryChanges(state.PendingMemory, len(step.Messages)-len(history))
+				p.memory = translateMemoryChanges(pending, len(step.Messages)-len(history))
 				memory := prior
 				if len(p.memory) > 0 {
 					memory = p.memory[len(p.memory)-1]
@@ -996,7 +1002,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			p.pendingInputs = state.PendingInputs
 			p.startCompaction = startCompaction
 			if rewritten {
-				window = nil
+				window = prompt.Window{}
 			}
 			result, err := p.prepare(ctx, language, history, window, false)
 			if err != nil {

@@ -34,6 +34,7 @@ import (
 type Server struct {
 	requestExports exportTickets
 	wikiPresence   wikiPresenceHub
+	desktops       desktopHub
 	Relay          *relay.Service
 	OIDC           *auth.OIDC
 	Passkeys       *auth.Passkeys

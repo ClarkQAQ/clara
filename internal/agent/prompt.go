@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
@@ -31,8 +30,6 @@ const (
 	residentRole   agentRole = "resident"
 	researcherRole agentRole = "researcher"
 )
-
-var truncatedSourceNotice = prompts.MustRender("truncated-source", nil)
 
 type requestPrompt struct {
 	base              string
@@ -305,16 +302,16 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) (
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	if text := promptFile(body); text != "" {
-		fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", text))
+	if len(body) != 0 {
+		fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.InstructionsPath, "local:///mnt", string(body)))
 	}
 	if j.project != nil && j.project.ID != "" {
 		body, err := s.Blobs.Scope(blob.ProjectInstructions).Read(ctx, j.account, blob.ProjectInstructionsFile(j.project.ID))
 		if err != nil {
 			return nil, err
 		}
-		if text := promptFile(body); text != "" {
-			fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.ProjectInstructionsPath, j.project.Title, text))
+		if len(body) != 0 {
+			fragments = append(fragments, requestContext("workspace_instructions", "local://"+agentfs.ProjectInstructionsPath, j.project.Title, string(body)))
 		}
 	}
 	space := agentfs.SpaceRoot
@@ -331,18 +328,6 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) (
 		fragments = append(fragments, requestContext("workspace_instructions", "local://"+space, "local://"+agentfs.SpaceRoot, rules))
 	}
 	return fragments, nil
-}
-
-func promptFile(body []byte) string {
-	const limit = 64 << 10
-	if len(body) <= limit {
-		return string(body)
-	}
-	end := limit
-	for end > 0 && !utf8.RuneStart(body[end]) {
-		end--
-	}
-	return string(body[:end]) + "\n" + truncatedSourceNotice
 }
 
 type skillCatalogItem struct{ Name, Path string }
@@ -461,8 +446,7 @@ func promptJSON(value any) string {
 	return string(raw)
 }
 
-func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel, history []model.Message, raw json.RawMessage, forceCompact bool) (core.PrepareStepResult, error) {
-	window, _ := prompt.LoadWindow(raw)
+func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel, history []model.Message, window prompt.Window, forceCompact bool) (core.PrepareStepResult, error) {
 	request, next, err := p.prepareWindow(history, window)
 	if err != nil {
 		return core.PrepareStepResult{}, err

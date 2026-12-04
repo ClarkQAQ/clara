@@ -48,11 +48,15 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	return server.Serve(ctx, input, scopedACPOutput{output})
 }
 
+func (h Host) resolveACPWorkspace(cwd string) (Workspace, error) {
+	return resolveWorkspace(cwd, h.ACPStandaloneWorkspace)
+}
+
 func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpServer, resume bool, server *core.ACPServer, live *sync.Map) (core.ACPBinding, error) {
 	if !filepath.IsAbs(cwd) {
 		return core.ACPBinding{}, acpsdk.NewInvalidParams("ACP cwd must be absolute")
 	}
-	workspace, err := ResolveWorkspace(cwd)
+	workspace, err := h.resolveACPWorkspace(cwd)
 	if err != nil {
 		if resume && errors.Is(err, os.ErrNotExist) {
 			return core.ACPBinding{}, acpSessionNotFound()
@@ -72,7 +76,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			return core.ACPBinding{}, err
 		}
 		meta := store.Meta()
-		saved, err := ResolveWorkspace(meta.Cwd)
+		saved, err := h.resolveACPWorkspace(meta.Cwd)
 		if err != nil || saved.Root != meta.Project || (resume && saved.Cwd != workspace.Cwd) {
 			closeErr := store.Close()
 			if resume {
@@ -182,7 +186,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			if !filepath.IsAbs(path) {
 				return false
 			}
-			current, err := ResolveWorkspace(path)
+			current, err := h.resolveACPWorkspace(path)
 			return err == nil && current.Cwd == workspace.Cwd && current.Root == workspace.Root
 		},
 	}, nil

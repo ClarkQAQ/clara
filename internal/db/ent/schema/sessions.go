@@ -24,6 +24,7 @@ func (Session) Fields() []ent.Field {
 		field.Int64("expires_at"),
 		field.String("origin_id").Default(""),
 		field.Int64("security_verified_at").Default(0),
+		field.Bool("desktop").Default(false),
 	}
 }
 
@@ -31,6 +32,7 @@ func (Session) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.From("account", Account.Type).Ref("sessions").Field("account_id").Unique().Required(),
 		edge.To("login_grants", LoginGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("desktop_login_codes", DesktopLoginCode.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

@@ -2,6 +2,8 @@ package fs
 
 import (
 	"context"
+	"errors"
+	"io"
 	"strings"
 
 	"clara/pkg/util/errs"
@@ -43,24 +45,27 @@ func InstructionsFrom(ctx context.Context, storage Reader, root, target Path) (s
 		dir = ruleParent(root, dir)
 		dirs = append(dirs, dir)
 	}
-	remaining := 32 << 10
 	var text strings.Builder
 	for i := len(dirs) - 1; i >= 0; i-- {
 		for _, name := range []string{"AGENTS.override.md", "AGENTS.md"} {
 			path := Path(strings.TrimSuffix(dirs[i].String(), "/") + "/" + name)
-			data, err := readStorageFile(ctx, storage, path, int64(remaining+1))
+			file, err := storage.Open(ctx, path)
 			if errs.IsCode(err, errs.CodeNotFound) {
 				continue
 			}
 			if err != nil {
 				return "", err
 			}
-			if len(data) > remaining {
-				return "", errs.New(errs.CodeLimit, "project instructions exceed 32 KiB")
+			data, err := io.ReadAll(file)
+			if err := errors.Join(err, file.Close()); err != nil {
+				return "", err
 			}
-			remaining -= len(data)
 			if len(data) > 0 {
-				text.WriteString("\n" + path.String() + "\n" + string(data) + "\n")
+				text.WriteByte('\n')
+				text.WriteString(path.String())
+				text.WriteByte('\n')
+				text.Write(data)
+				text.WriteByte('\n')
 			}
 			break
 		}

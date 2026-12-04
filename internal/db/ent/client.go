@@ -45,6 +45,8 @@ import (
 	"clara/internal/db/ent/conversationcreaterequest"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
+	"clara/internal/db/ent/desktopdevice"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/device"
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
@@ -175,6 +177,10 @@ type Client struct {
 	ConversationTitleJob *ConversationTitleJobClient
 	// Delegation is the client for interacting with the Delegation builders.
 	Delegation *DelegationClient
+	// DesktopDevice is the client for interacting with the DesktopDevice builders.
+	DesktopDevice *DesktopDeviceClient
+	// DesktopLoginCode is the client for interacting with the DesktopLoginCode builders.
+	DesktopLoginCode *DesktopLoginCodeClient
 	// Device is the client for interacting with the Device builders.
 	Device *DeviceClient
 	// EmailChange is the client for interacting with the EmailChange builders.
@@ -320,6 +326,8 @@ func (c *Client) init() {
 	c.ConversationCreateRequest = NewConversationCreateRequestClient(c.config)
 	c.ConversationTitleJob = NewConversationTitleJobClient(c.config)
 	c.Delegation = NewDelegationClient(c.config)
+	c.DesktopDevice = NewDesktopDeviceClient(c.config)
+	c.DesktopLoginCode = NewDesktopLoginCodeClient(c.config)
 	c.Device = NewDeviceClient(c.config)
 	c.EmailChange = NewEmailChangeClient(c.config)
 	c.EmailChangeNotice = NewEmailChangeNoticeClient(c.config)
@@ -496,6 +504,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
+		DesktopDevice:               NewDesktopDeviceClient(cfg),
+		DesktopLoginCode:            NewDesktopLoginCodeClient(cfg),
 		Device:                      NewDeviceClient(cfg),
 		EmailChange:                 NewEmailChangeClient(cfg),
 		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
@@ -599,6 +609,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
+		DesktopDevice:               NewDesktopDeviceClient(cfg),
+		DesktopLoginCode:            NewDesktopLoginCodeClient(cfg),
 		Device:                      NewDeviceClient(cfg),
 		EmailChange:                 NewEmailChangeClient(cfg),
 		EmailChangeNotice:           NewEmailChangeNoticeClient(cfg),
@@ -687,17 +699,18 @@ func (c *Client) Use(hooks ...Hook) {
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
 		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
 		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
-		c.Delegation, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
-		c.Goal, c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel,
-		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
-		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
-		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
-		c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
-		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
-		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
-		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
+		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
+		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
+		c.LoginGrant, c.ManagedModel, c.Message, c.MessageFeedback,
+		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.OIDCIdentity,
+		c.Passkey, c.QuestionWait, c.QueueOperation, c.RequestBody, c.RequestChange,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
+		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
+		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
+		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
+		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
+		c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
 	}
@@ -716,17 +729,18 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
 		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
 		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
-		c.Delegation, c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
-		c.Goal, c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel,
-		c.Message, c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel,
-		c.ModelPrice, c.OIDCIdentity, c.Passkey, c.QuestionWait, c.QueueOperation,
-		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun, c.Run,
-		c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
-		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
-		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
-		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
+		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
+		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
+		c.LoginGrant, c.ManagedModel, c.Message, c.MessageFeedback,
+		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.OIDCIdentity,
+		c.Passkey, c.QuestionWait, c.QueueOperation, c.RequestBody, c.RequestChange,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
+		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
+		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
+		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
+		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
+		c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -803,6 +817,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ConversationTitleJob.mutate(ctx, m)
 	case *DelegationMutation:
 		return c.Delegation.mutate(ctx, m)
+	case *DesktopDeviceMutation:
+		return c.DesktopDevice.mutate(ctx, m)
+	case *DesktopLoginCodeMutation:
+		return c.DesktopLoginCode.mutate(ctx, m)
 	case *DeviceMutation:
 		return c.Device.mutate(ctx, m)
 	case *EmailChangeMutation:
@@ -1382,6 +1400,22 @@ func (c *AccountClient) QueryConversations(_m *Account) *ConversationQuery {
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(conversation.Table, conversation.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.ConversationsTable, account.ConversationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDesktopDevices queries the desktop_devices edge of a Account.
+func (c *AccountClient) QueryDesktopDevices(_m *Account) *DesktopDeviceQuery {
+	query := (&DesktopDeviceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(desktopdevice.Table, desktopdevice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.DesktopDevicesTable, account.DesktopDevicesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -6790,6 +6824,304 @@ func (c *DelegationClient) mutate(ctx context.Context, m *DelegationMutation) (V
 	}
 }
 
+// DesktopDeviceClient is a client for the DesktopDevice schema.
+type DesktopDeviceClient struct {
+	config
+}
+
+// NewDesktopDeviceClient returns a client for the DesktopDevice from the given config.
+func NewDesktopDeviceClient(c config) *DesktopDeviceClient {
+	return &DesktopDeviceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `desktopdevice.Hooks(f(g(h())))`.
+func (c *DesktopDeviceClient) Use(hooks ...Hook) {
+	c.hooks.DesktopDevice = append(c.hooks.DesktopDevice, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `desktopdevice.Intercept(f(g(h())))`.
+func (c *DesktopDeviceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DesktopDevice = append(c.inters.DesktopDevice, interceptors...)
+}
+
+// Create returns a builder for creating a DesktopDevice entity.
+func (c *DesktopDeviceClient) Create() *DesktopDeviceCreate {
+	mutation := newDesktopDeviceMutation(c.config, OpCreate)
+	return &DesktopDeviceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DesktopDevice entities.
+func (c *DesktopDeviceClient) CreateBulk(builders ...*DesktopDeviceCreate) *DesktopDeviceCreateBulk {
+	return &DesktopDeviceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DesktopDeviceClient) MapCreateBulk(slice any, setFunc func(*DesktopDeviceCreate, int)) *DesktopDeviceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DesktopDeviceCreateBulk{err: fmt.Errorf("calling to DesktopDeviceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DesktopDeviceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DesktopDeviceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DesktopDevice.
+func (c *DesktopDeviceClient) Update() *DesktopDeviceUpdate {
+	mutation := newDesktopDeviceMutation(c.config, OpUpdate)
+	return &DesktopDeviceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DesktopDeviceClient) UpdateOne(_m *DesktopDevice) *DesktopDeviceUpdateOne {
+	mutation := newDesktopDeviceMutation(c.config, OpUpdateOne, withDesktopDevice(_m))
+	return &DesktopDeviceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DesktopDeviceClient) UpdateOneID(id int64) *DesktopDeviceUpdateOne {
+	mutation := newDesktopDeviceMutation(c.config, OpUpdateOne, withDesktopDeviceID(id))
+	return &DesktopDeviceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DesktopDevice.
+func (c *DesktopDeviceClient) Delete() *DesktopDeviceDelete {
+	mutation := newDesktopDeviceMutation(c.config, OpDelete)
+	return &DesktopDeviceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DesktopDeviceClient) DeleteOne(_m *DesktopDevice) *DesktopDeviceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DesktopDeviceClient) DeleteOneID(id int64) *DesktopDeviceDeleteOne {
+	builder := c.Delete().Where(desktopdevice.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DesktopDeviceDeleteOne{builder}
+}
+
+// Query returns a query builder for DesktopDevice.
+func (c *DesktopDeviceClient) Query() *DesktopDeviceQuery {
+	return &DesktopDeviceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDesktopDevice},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DesktopDevice entity by its id.
+func (c *DesktopDeviceClient) Get(ctx context.Context, id int64) (*DesktopDevice, error) {
+	return c.Query().Where(desktopdevice.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DesktopDeviceClient) GetX(ctx context.Context, id int64) *DesktopDevice {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a DesktopDevice.
+func (c *DesktopDeviceClient) QueryAccount(_m *DesktopDevice) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(desktopdevice.Table, desktopdevice.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, desktopdevice.AccountTable, desktopdevice.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DesktopDeviceClient) Hooks() []Hook {
+	return c.hooks.DesktopDevice
+}
+
+// Interceptors returns the client interceptors.
+func (c *DesktopDeviceClient) Interceptors() []Interceptor {
+	return c.inters.DesktopDevice
+}
+
+func (c *DesktopDeviceClient) mutate(ctx context.Context, m *DesktopDeviceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DesktopDeviceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DesktopDeviceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DesktopDeviceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DesktopDeviceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DesktopDevice mutation op: %q", m.Op())
+	}
+}
+
+// DesktopLoginCodeClient is a client for the DesktopLoginCode schema.
+type DesktopLoginCodeClient struct {
+	config
+}
+
+// NewDesktopLoginCodeClient returns a client for the DesktopLoginCode from the given config.
+func NewDesktopLoginCodeClient(c config) *DesktopLoginCodeClient {
+	return &DesktopLoginCodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `desktoplogincode.Hooks(f(g(h())))`.
+func (c *DesktopLoginCodeClient) Use(hooks ...Hook) {
+	c.hooks.DesktopLoginCode = append(c.hooks.DesktopLoginCode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `desktoplogincode.Intercept(f(g(h())))`.
+func (c *DesktopLoginCodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DesktopLoginCode = append(c.inters.DesktopLoginCode, interceptors...)
+}
+
+// Create returns a builder for creating a DesktopLoginCode entity.
+func (c *DesktopLoginCodeClient) Create() *DesktopLoginCodeCreate {
+	mutation := newDesktopLoginCodeMutation(c.config, OpCreate)
+	return &DesktopLoginCodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DesktopLoginCode entities.
+func (c *DesktopLoginCodeClient) CreateBulk(builders ...*DesktopLoginCodeCreate) *DesktopLoginCodeCreateBulk {
+	return &DesktopLoginCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DesktopLoginCodeClient) MapCreateBulk(slice any, setFunc func(*DesktopLoginCodeCreate, int)) *DesktopLoginCodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DesktopLoginCodeCreateBulk{err: fmt.Errorf("calling to DesktopLoginCodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DesktopLoginCodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DesktopLoginCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DesktopLoginCode.
+func (c *DesktopLoginCodeClient) Update() *DesktopLoginCodeUpdate {
+	mutation := newDesktopLoginCodeMutation(c.config, OpUpdate)
+	return &DesktopLoginCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DesktopLoginCodeClient) UpdateOne(_m *DesktopLoginCode) *DesktopLoginCodeUpdateOne {
+	mutation := newDesktopLoginCodeMutation(c.config, OpUpdateOne, withDesktopLoginCode(_m))
+	return &DesktopLoginCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DesktopLoginCodeClient) UpdateOneID(id string) *DesktopLoginCodeUpdateOne {
+	mutation := newDesktopLoginCodeMutation(c.config, OpUpdateOne, withDesktopLoginCodeID(id))
+	return &DesktopLoginCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DesktopLoginCode.
+func (c *DesktopLoginCodeClient) Delete() *DesktopLoginCodeDelete {
+	mutation := newDesktopLoginCodeMutation(c.config, OpDelete)
+	return &DesktopLoginCodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DesktopLoginCodeClient) DeleteOne(_m *DesktopLoginCode) *DesktopLoginCodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DesktopLoginCodeClient) DeleteOneID(id string) *DesktopLoginCodeDeleteOne {
+	builder := c.Delete().Where(desktoplogincode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DesktopLoginCodeDeleteOne{builder}
+}
+
+// Query returns a query builder for DesktopLoginCode.
+func (c *DesktopLoginCodeClient) Query() *DesktopLoginCodeQuery {
+	return &DesktopLoginCodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDesktopLoginCode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DesktopLoginCode entity by its id.
+func (c *DesktopLoginCodeClient) Get(ctx context.Context, id string) (*DesktopLoginCode, error) {
+	return c.Query().Where(desktoplogincode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DesktopLoginCodeClient) GetX(ctx context.Context, id string) *DesktopLoginCode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySession queries the session edge of a DesktopLoginCode.
+func (c *DesktopLoginCodeClient) QuerySession(_m *DesktopLoginCode) *SessionQuery {
+	query := (&SessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(desktoplogincode.Table, desktoplogincode.FieldID, id),
+			sqlgraph.To(session.Table, session.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, desktoplogincode.SessionTable, desktoplogincode.SessionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DesktopLoginCodeClient) Hooks() []Hook {
+	return c.hooks.DesktopLoginCode
+}
+
+// Interceptors returns the client interceptors.
+func (c *DesktopLoginCodeClient) Interceptors() []Interceptor {
+	return c.inters.DesktopLoginCode
+}
+
+func (c *DesktopLoginCodeClient) mutate(ctx context.Context, m *DesktopLoginCodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DesktopLoginCodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DesktopLoginCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DesktopLoginCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DesktopLoginCodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DesktopLoginCode mutation op: %q", m.Op())
+	}
+}
+
 // DeviceClient is a client for the Device schema.
 type DeviceClient struct {
 	config
@@ -11445,6 +11777,22 @@ func (c *SessionClient) QueryLoginGrants(_m *Session) *LoginGrantQuery {
 	return query
 }
 
+// QueryDesktopLoginCodes queries the desktop_login_codes edge of a Session.
+func (c *SessionClient) QueryDesktopLoginCodes(_m *Session) *DesktopLoginCodeQuery {
+	query := (&DesktopLoginCodeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, id),
+			sqlgraph.To(desktoplogincode.Table, desktoplogincode.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopLoginCodesTable, session.DesktopLoginCodesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *SessionClient) Hooks() []Hook {
 	return c.hooks.Session
@@ -14558,17 +14906,17 @@ type (
 		BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
 		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationTitleJob, Delegation, Device,
-		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
-		LoginGrant, ManagedModel, Message, MessageFeedback,
-		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, OIDCIdentity, Passkey,
-		QuestionWait, QueueOperation, RequestBody, RequestChange, RequestLog,
-		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
-		RuntimeSetting, SSHKey, Session, SidebarGroup, SidebarVersion, SpecialFile,
-		StorageChange, StorageGrant, StorageTerm, Submission, TrashFile, TrashItem,
-		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
-		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
-		WikiSpace []ent.Hook
+		ConversationCreateRequest, ConversationTitleJob, Delegation, DesktopDevice,
+		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File, Goal,
+		IndexDocument, Installation, LoginGrant, ManagedModel, Message,
+		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
+		OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
+		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
+		ResidentRetiredRun, Run, RuntimeSetting, SSHKey, Session, SidebarGroup,
+		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
+		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
+		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
+		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
@@ -14578,16 +14926,16 @@ type (
 		BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
 		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationTitleJob, Delegation, Device,
-		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
-		LoginGrant, ManagedModel, Message, MessageFeedback,
-		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, OIDCIdentity, Passkey,
-		QuestionWait, QueueOperation, RequestBody, RequestChange, RequestLog,
-		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
-		RuntimeSetting, SSHKey, Session, SidebarGroup, SidebarVersion, SpecialFile,
-		StorageChange, StorageGrant, StorageTerm, Submission, TrashFile, TrashItem,
-		TurnInput, UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation,
-		WikiPage, WikiRevision, WikiSearchDocument, WikiSearchTerm,
-		WikiSpace []ent.Interceptor
+		ConversationCreateRequest, ConversationTitleJob, Delegation, DesktopDevice,
+		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File, Goal,
+		IndexDocument, Installation, LoginGrant, ManagedModel, Message,
+		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
+		OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
+		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
+		ResidentRetiredRun, Run, RuntimeSetting, SSHKey, Session, SidebarGroup,
+		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
+		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
+		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
+		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
 	}
 )

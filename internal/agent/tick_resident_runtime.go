@@ -172,9 +172,6 @@ func updateHeartbeatMemoryTool(result *tickResidentResult) tool.Tool {
 		Memory string `json:"memory" description:"Complete revised durable heartbeat memory. Use an empty string to clear it."`
 		Reason string `json:"reason" description:"Short description of what changed and why it is worth remembering."`
 	}) (tool.Result, error) {
-		if len(input.Memory) > 64<<10 {
-			return tool.ErrorResult("Keep the heartbeat memory under 64 KiB."), nil
-		}
 		reason := strings.TrimSpace(input.Reason)
 		if reason == "" || len(reason) > 8192 {
 			return tool.ErrorResult("Provide a heartbeat memory change reason of 1 to 8192 bytes."), nil

@@ -19,7 +19,7 @@ type skillPreferences struct {
 
 func readSkillPreferences(home string) (skillPreferences, error) {
 	state := skillPreferences{Version: 1}
-	body, err := boundedFile(filepath.Join(home, "skills-state.json"), 1<<20)
+	body, err := readRegularFile(filepath.Join(home, "skills-state.json"), 1<<20)
 	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
 	}

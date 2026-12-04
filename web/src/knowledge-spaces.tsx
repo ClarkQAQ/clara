@@ -1,6 +1,7 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Brain, Mail, MessageCircle, Sparkles, Sticker } from 'lucide-react'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
+import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
@@ -108,7 +109,7 @@ type SpaceAction = 'share' | 'settings' | 'remove'
 type SpaceDialog = {space: KnowledgeSpace; action: SpaceAction}
 
 function copySpaceLink(spaceId: string) {
-  return navigator.clipboard.writeText(new URL(knowledgePath({spaceId}), location.origin).href)
+  return navigator.clipboard.writeText(cloudPageURL(knowledgePath({spaceId})))
 }
 
 function useSpaceLinkCopy() {

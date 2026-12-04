@@ -162,44 +162,89 @@
   }
 }
 
-.composer-quick-actions {
+.composer-workspace {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin: -8px 12px 0;
-  padding: 16px 8px 8px;
-  border-radius: 0 0 16px 16px;
-  background: color-mix(in srgb, var(--panel) 70%, var(--base));
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px 12px;
+  margin-inline: 12px;
+  margin-block-end: -12px;
+  border-radius: 18px 18px 0 0;
+  background: var(--raised);
   color: var(--text-secondary);
 }
-.composer-quick-actions button {
+.composer-workspace-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  font-size: .93rem;
-  white-space: nowrap;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 18px;
+  color: inherit;
 }
-.composer-quick-actions button:is(:hover, :focus-visible):enabled {
-  background: var(--hover);
+.composer-workspace-location {
+  max-width: min(44%, 15rem);
+}
+.composer-workspace-location,
+.composer-workspace-trigger[data-selected='true'] {
   color: var(--foreground);
 }
-.composer-quick-actions svg {
+.composer-workspace-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composer-workspace-trigger:is(:hover, :focus-visible, [aria-expanded='true']):enabled,
+.composer-workspace-clear:is(:hover, :focus-visible):enabled {
+  background: var(--control);
+  color: var(--foreground);
+}
+.composer-workspace :is(.composer-workspace-trigger, .composer-workspace-clear) svg {
   width: 16px;
   height: 16px;
-  color: var(--muted);
+  flex: none;
+}
+.composer-workspace-project {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(64%, 22rem);
+}
+.composer-workspace-clear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 36px;
+  flex: none;
+  border-radius: 18px;
+  color: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .composer-workspace-chevron {
+    opacity: 0;
+  }
+  .composer-workspace-trigger:is(:hover, :focus-visible, [aria-expanded='true']):enabled .composer-workspace-chevron {
+    opacity: 1;
+  }
+  .composer-workspace-clear {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .composer-workspace-project:is(:hover, :focus-within) .composer-workspace-clear {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 @media (max-width: 760px) {
-  .composer-quick-actions {
+  .composer-workspace {
+    gap: 4px;
     margin-inline: 8px;
-    padding-inline: 4px;
-    gap: 0;
   }
-  .composer-quick-actions button {
-    gap: 6px;
-    padding-inline: 6px;
+  .composer-workspace-trigger {
+    padding-inline: 7px;
   }
 }
 
@@ -218,6 +263,18 @@
   padding: 16px 10px 9px;
   border-radius: 28px;
   box-shadow: none;
+}
+.composer-workspace + .composer {
+  padding: 14px 10px 8px;
+  gap: 12px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--raised) 93%, var(--foreground));
+}
+:root[data-resolved-theme='light'] .composer-workspace {
+  background: color-mix(in srgb, var(--raised) 98%, var(--foreground));
+}
+:root[data-resolved-theme='light'] .composer-workspace + .composer {
+  background: var(--panel);
 }
 .composer textarea,
 .home .composer textarea {

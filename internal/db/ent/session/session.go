@@ -20,10 +20,14 @@ const (
 	FieldOriginID = "origin_id"
 	// FieldSecurityVerifiedAt holds the string denoting the security_verified_at field in the database.
 	FieldSecurityVerifiedAt = "security_verified_at"
+	// FieldDesktop holds the string denoting the desktop field in the database.
+	FieldDesktop = "desktop"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeLoginGrants holds the string denoting the login_grants edge name in mutations.
 	EdgeLoginGrants = "login_grants"
+	// EdgeDesktopLoginCodes holds the string denoting the desktop_login_codes edge name in mutations.
+	EdgeDesktopLoginCodes = "desktop_login_codes"
 	// AccountFieldID holds the string denoting the ID field of the Account.
 	AccountFieldID = "id"
 	// Table holds the table name of the session in the database.
@@ -42,6 +46,13 @@ const (
 	LoginGrantsInverseTable = "login_grants"
 	// LoginGrantsColumn is the table column denoting the login_grants relation/edge.
 	LoginGrantsColumn = "source_session"
+	// DesktopLoginCodesTable is the table that holds the desktop_login_codes relation/edge.
+	DesktopLoginCodesTable = "desktop_login_codes"
+	// DesktopLoginCodesInverseTable is the table name for the DesktopLoginCode entity.
+	// It exists in this package in order to avoid circular dependency with the "desktoplogincode" package.
+	DesktopLoginCodesInverseTable = "desktop_login_codes"
+	// DesktopLoginCodesColumn is the table column denoting the desktop_login_codes relation/edge.
+	DesktopLoginCodesColumn = "source_session"
 )
 
 // Columns holds all SQL columns for session fields.
@@ -51,6 +62,7 @@ var Columns = []string{
 	FieldExpiresAt,
 	FieldOriginID,
 	FieldSecurityVerifiedAt,
+	FieldDesktop,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -68,6 +80,8 @@ var (
 	DefaultOriginID string
 	// DefaultSecurityVerifiedAt holds the default value on creation for the "security_verified_at" field.
 	DefaultSecurityVerifiedAt int64
+	// DefaultDesktop holds the default value on creation for the "desktop" field.
+	DefaultDesktop bool
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -100,6 +114,11 @@ func BySecurityVerifiedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSecurityVerifiedAt, opts...).ToFunc()
 }
 
+// ByDesktop orders the results by the desktop field.
+func ByDesktop(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDesktop, opts...).ToFunc()
+}
+
 // ByAccountField orders the results by account field.
 func ByAccountField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -120,6 +139,20 @@ func ByLoginGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newLoginGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByDesktopLoginCodesCount orders the results by desktop_login_codes count.
+func ByDesktopLoginCodesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDesktopLoginCodesStep(), opts...)
+	}
+}
+
+// ByDesktopLoginCodes orders the results by desktop_login_codes terms.
+func ByDesktopLoginCodes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDesktopLoginCodesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newAccountStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -132,5 +165,12 @@ func newLoginGrantsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(LoginGrantsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, LoginGrantsTable, LoginGrantsColumn),
+	)
+}
+func newDesktopLoginCodesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DesktopLoginCodesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DesktopLoginCodesTable, DesktopLoginCodesColumn),
 	)
 }

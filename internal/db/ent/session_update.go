@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/session"
@@ -100,6 +101,20 @@ func (_u *SessionUpdate) AddSecurityVerifiedAt(v int64) *SessionUpdate {
 	return _u
 }
 
+// SetDesktop sets the "desktop" field.
+func (_u *SessionUpdate) SetDesktop(v bool) *SessionUpdate {
+	_u.mutation.SetDesktop(v)
+	return _u
+}
+
+// SetNillableDesktop sets the "desktop" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableDesktop(v *bool) *SessionUpdate {
+	if v != nil {
+		_u.SetDesktop(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SessionUpdate) SetAccount(v *Account) *SessionUpdate {
 	return _u.SetAccountID(v.ID)
@@ -118,6 +133,21 @@ func (_u *SessionUpdate) AddLoginGrants(v ...*LoginGrant) *SessionUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddLoginGrantIDs(ids...)
+}
+
+// AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by IDs.
+func (_u *SessionUpdate) AddDesktopLoginCodeIDs(ids ...string) *SessionUpdate {
+	_u.mutation.AddDesktopLoginCodeIDs(ids...)
+	return _u
+}
+
+// AddDesktopLoginCodes adds the "desktop_login_codes" edges to the DesktopLoginCode entity.
+func (_u *SessionUpdate) AddDesktopLoginCodes(v ...*DesktopLoginCode) *SessionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDesktopLoginCodeIDs(ids...)
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -150,6 +180,27 @@ func (_u *SessionUpdate) RemoveLoginGrants(v ...*LoginGrant) *SessionUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLoginGrantIDs(ids...)
+}
+
+// ClearDesktopLoginCodes clears all "desktop_login_codes" edges to the DesktopLoginCode entity.
+func (_u *SessionUpdate) ClearDesktopLoginCodes() *SessionUpdate {
+	_u.mutation.ClearDesktopLoginCodes()
+	return _u
+}
+
+// RemoveDesktopLoginCodeIDs removes the "desktop_login_codes" edge to DesktopLoginCode entities by IDs.
+func (_u *SessionUpdate) RemoveDesktopLoginCodeIDs(ids ...string) *SessionUpdate {
+	_u.mutation.RemoveDesktopLoginCodeIDs(ids...)
+	return _u
+}
+
+// RemoveDesktopLoginCodes removes "desktop_login_codes" edges to DesktopLoginCode entities.
+func (_u *SessionUpdate) RemoveDesktopLoginCodes(v ...*DesktopLoginCode) *SessionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDesktopLoginCodeIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -220,6 +271,9 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedSecurityVerifiedAt(); ok {
 		_spec.AddField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.Desktop(); ok {
+		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
+	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -287,6 +341,51 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(logingrant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DesktopLoginCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDesktopLoginCodesIDs(); len(nodes) > 0 && !_u.mutation.DesktopLoginCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DesktopLoginCodesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -386,6 +485,20 @@ func (_u *SessionUpdateOne) AddSecurityVerifiedAt(v int64) *SessionUpdateOne {
 	return _u
 }
 
+// SetDesktop sets the "desktop" field.
+func (_u *SessionUpdateOne) SetDesktop(v bool) *SessionUpdateOne {
+	_u.mutation.SetDesktop(v)
+	return _u
+}
+
+// SetNillableDesktop sets the "desktop" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableDesktop(v *bool) *SessionUpdateOne {
+	if v != nil {
+		_u.SetDesktop(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SessionUpdateOne) SetAccount(v *Account) *SessionUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -404,6 +517,21 @@ func (_u *SessionUpdateOne) AddLoginGrants(v ...*LoginGrant) *SessionUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddLoginGrantIDs(ids...)
+}
+
+// AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by IDs.
+func (_u *SessionUpdateOne) AddDesktopLoginCodeIDs(ids ...string) *SessionUpdateOne {
+	_u.mutation.AddDesktopLoginCodeIDs(ids...)
+	return _u
+}
+
+// AddDesktopLoginCodes adds the "desktop_login_codes" edges to the DesktopLoginCode entity.
+func (_u *SessionUpdateOne) AddDesktopLoginCodes(v ...*DesktopLoginCode) *SessionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDesktopLoginCodeIDs(ids...)
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -436,6 +564,27 @@ func (_u *SessionUpdateOne) RemoveLoginGrants(v ...*LoginGrant) *SessionUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLoginGrantIDs(ids...)
+}
+
+// ClearDesktopLoginCodes clears all "desktop_login_codes" edges to the DesktopLoginCode entity.
+func (_u *SessionUpdateOne) ClearDesktopLoginCodes() *SessionUpdateOne {
+	_u.mutation.ClearDesktopLoginCodes()
+	return _u
+}
+
+// RemoveDesktopLoginCodeIDs removes the "desktop_login_codes" edge to DesktopLoginCode entities by IDs.
+func (_u *SessionUpdateOne) RemoveDesktopLoginCodeIDs(ids ...string) *SessionUpdateOne {
+	_u.mutation.RemoveDesktopLoginCodeIDs(ids...)
+	return _u
+}
+
+// RemoveDesktopLoginCodes removes "desktop_login_codes" edges to DesktopLoginCode entities.
+func (_u *SessionUpdateOne) RemoveDesktopLoginCodes(v ...*DesktopLoginCode) *SessionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDesktopLoginCodeIDs(ids...)
 }
 
 // Where appends a list predicates to the SessionUpdate builder.
@@ -536,6 +685,9 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 	if value, ok := _u.mutation.AddedSecurityVerifiedAt(); ok {
 		_spec.AddField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.Desktop(); ok {
+		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
+	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -603,6 +755,51 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(logingrant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DesktopLoginCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDesktopLoginCodesIDs(); len(nodes) > 0 && !_u.mutation.DesktopLoginCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DesktopLoginCodesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopLoginCodesTable,
+			Columns: []string{session.DesktopLoginCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

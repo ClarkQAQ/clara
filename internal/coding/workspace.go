@@ -32,6 +32,10 @@ type Workspace struct {
 }
 
 func ResolveWorkspace(path string) (Workspace, error) {
+	return resolveWorkspace(path, "")
+}
+
+func resolveWorkspace(path, standaloneWorkspace string) (Workspace, error) {
 	if filepath.VolumeName(path) != "" && !filepath.IsAbs(path) {
 		return Workspace{}, fmt.Errorf("drive-relative working directory %q requires an absolute drive path", path)
 	}
@@ -52,13 +56,15 @@ func ResolveWorkspace(path string) (Workspace, error) {
 	}
 	root := cwd
 	git := false
-	for dir := cwd; ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			root, git = dir, true
-			break
-		}
-		if filepath.Dir(dir) == dir {
-			break
+	if cwd != standaloneWorkspace {
+		for dir := cwd; ; dir = filepath.Dir(dir) {
+			if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+				root, git = dir, true
+				break
+			}
+			if filepath.Dir(dir) == dir {
+				break
+			}
 		}
 	}
 	storage, err := local.New(root)
@@ -126,24 +132,19 @@ func (w Workspace) directories() []string {
 
 func (w Workspace) instructionFragments(ctx context.Context, home string) ([]prompt.Fragment, error) {
 	var fragments []prompt.Fragment
-	remaining := int64(32 << 10)
 	for index, dir := range append([]string{home}, w.directories()...) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if index == 1 {
-			remaining = 32 << 10
-		}
 		for _, name := range []string{"AGENTS.override.md", "AGENTS.md"} {
 			path := filepath.Join(dir, name)
-			body, err := boundedFile(path, remaining)
+			body, err := readRegularFile(path, 0)
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
 			if err != nil {
 				return nil, err
 			}
-			remaining -= int64(len(body))
 			kind, scope := "workspace_instructions", dir
 			if index == 0 {
 				kind, scope = "global_instructions", "all workspaces"
@@ -210,11 +211,12 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 				continue
 			}
 			rel := entry.Name() + "/SKILL.md"
-			body, err := storage.ReadFile(ctx, corefs.Path("/"+rel), 64<<10)
+			reader, err := storage.Open(ctx, corefs.Path("/"+rel))
 			if err != nil {
 				continue
 			}
-			header, ok := parseSkill(string(body))
+			header, ok := parseSkill(reader)
+			_ = reader.Close()
 			if !ok {
 				continue
 			}
@@ -286,40 +288,44 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 	return skills, []model.AgentTool{tool.ReadSkill(mounted, paths), resourceTool}, nil
 }
 
-func parseSkill(body string) (skillHeader, bool) {
-	lines := bufio.NewScanner(strings.NewReader(body))
-	if !lines.Scan() {
+func parseSkill(body io.Reader) (skillHeader, bool) {
+	lines := bufio.NewReader(body)
+	first, err := lines.ReadString('\n')
+	if err != nil {
 		return skillHeader{}, false
 	}
-	delimiter := strings.TrimSpace(lines.Text())
+	delimiter := strings.TrimSpace(first)
 	if delimiter != "---" && delimiter != "+++" {
 		return skillHeader{}, false
 	}
 	var head strings.Builder
-	for lines.Scan() {
-		line := lines.Text()
-		if strings.TrimSpace(line) == delimiter {
-			var result skillHeader
-			decode := yaml.Unmarshal
-			if delimiter == "+++" {
-				decode = toml.Unmarshal
-			}
-			if err := decode([]byte(head.String()), &result); err != nil {
-				return skillHeader{}, false
-			}
-			result.Name, result.Description = strings.TrimSpace(result.Name), strings.TrimSpace(result.Description)
-			return result, result.Name != "" && len(result.Name) <= 80 && result.Description != "" && len(result.Description) <= 1024
+	for {
+		line, err := lines.ReadString('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return skillHeader{}, false
 		}
-		head.WriteString(line)
-		head.WriteString("\n")
-		if head.Len() > 8<<10 {
+		if strings.TrimSpace(line) == delimiter {
 			break
 		}
+		if err != nil {
+			return skillHeader{}, false
+		}
+		head.WriteString(strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"))
+		head.WriteByte('\n')
 	}
-	return skillHeader{}, false
+	var result skillHeader
+	decode := yaml.Unmarshal
+	if delimiter == "+++" {
+		decode = toml.Unmarshal
+	}
+	if err := decode([]byte(head.String()), &result); err != nil {
+		return skillHeader{}, false
+	}
+	result.Name, result.Description = strings.TrimSpace(result.Name), strings.TrimSpace(result.Description)
+	return result, result.Name != "" && len(result.Name) <= 80 && result.Description != "" && len(result.Description) <= 1024
 }
 
-func boundedFile(path string, limit int64) ([]byte, error) {
+func readRegularFile(path string, limit int64) ([]byte, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, err
@@ -332,6 +338,9 @@ func boundedFile(path string, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
+	if limit == 0 {
+		return io.ReadAll(file)
+	}
 	body, err := io.ReadAll(io.LimitReader(file, limit+1))
 	if int64(len(body)) > limit {
 		return nil, fmt.Errorf("%s exceeds its size limit", path)

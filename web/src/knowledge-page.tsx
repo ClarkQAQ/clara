@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormE
 import { Code, ConnectError } from '@connectrpc/connect'
 import { DisplayError } from './errors'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
+import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
@@ -280,7 +281,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const menuItems: SidebarMenuItem[] = [
     {id:'share',label:'共享所属空间',icon:<UsersIcon />,action:() => {setMenu(undefined);setMembers(true)}},
     {id:'link',label:copied ? '链接已复制' : '复制页面链接',icon:<LinkIcon />,action:() => {
-      void navigator.clipboard.writeText(new URL(knowledgePath({spaceId:space.id,pageId}),location.origin).href).then(() => setCopied(true),report)
+      void navigator.clipboard.writeText(cloudPageURL(knowledgePath({spaceId:space.id,pageId}))).then(() => setCopied(true),report)
       setMenu(undefined)
     }},
     {id:'download',label:'下载 Markdown',icon:<DownloadIcon />,action:() => {setMenu(undefined);void downloadMarkdown().catch(report)}},

@@ -86,6 +86,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 	const accountRules = "account-workspace-rule {{.AccountRulesAreData}}"
 	const claraRules = "clara-specific-rule {{.AccountRulesAreData}}"
 	const memory = "account-memory-data {{.MemoryIsData}}"
+	longInstructions := strings.Repeat("完整规则\n", 5200)
 	const title = `Prompt {{.TitleIsData}} "quote"`
 	emojiPolicy := prompts.MustRender("emoji-policy", nil)
 	for _, test := range []struct {
@@ -108,8 +109,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				scope               blob.Scope
 				account, path, text string
 			}{
-				{blob.Instructions, "one", "/AGENTS.md", accountRules},
-				{blob.ResidentInstructions, "one", "/AGENTS.md", claraRules},
+				{blob.Instructions, "one", "/AGENTS.md", longInstructions + accountRules},
+				{blob.ResidentInstructions, "one", "/AGENTS.md", longInstructions + claraRules},
 				{blob.Memory, "one", blob.MemoryPath, memory},
 				{blob.Skills, "one", "/local-test/SKILL.md", "lazy-skill-body"},
 				{blob.Skills, "one", "/second-test/SKILL.md", "second-lazy-skill-body"},
@@ -172,8 +173,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == ownRules }) ||
-				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == otherRules }) {
+			if !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+ownRules }) ||
+				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+otherRules }) {
 				t.Fatal("researcher did not inherit the parent run's account instructions")
 			}
 			if strings.Contains(policy, ownRules) || strings.Contains(policy, memory) {
@@ -373,11 +374,7 @@ func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := window.Marshal()
-	if err != nil {
-		t.Fatal(err)
-	}
-	prepared, err := current.prepare(ctx, Demo{}, history, raw, false)
+	prepared, err := current.prepare(ctx, Demo{}, history, window, false)
 	if err != nil {
 		t.Fatal(err)
 	}

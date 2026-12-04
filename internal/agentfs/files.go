@@ -180,30 +180,38 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 	}
 	if target.Scheme == "local" {
 		value, err := local(target.Path)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			err = errs.Wrap(errs.CodeNotFound, "path not found", err)
-		case errors.Is(err, fs.ErrExist):
-			err = errs.Wrap(errs.CodeConflict, "path already exists", err)
-		case errors.Is(err, blob.ErrVersionConflict):
-			err = errs.Wrap(errs.CodeConflict, "file changed after it was read", err)
-		case errors.Is(err, fs.ErrPermission):
-			err = errs.Wrap(errs.CodeForbidden, "permission denied", err)
-		case errors.Is(err, fs.ErrInvalid):
-			err = errs.Wrap(errs.CodeInvalidArgument, "invalid filesystem operation", err)
-		}
-		return value, err
+		return value, localFileError(err)
 	}
-	connect := f.Devices.Files
-	if f.PinnedRemoteOnly {
-		connect = f.Devices.PinnedFiles
-	}
-	files, close, err := connect(ctx, f.Account, target.Alias)
+	files, close, err := f.connectFiles(ctx, target.Alias)
 	if err != nil {
 		return zero, err
 	}
 	defer close()
 	return remote(files, target)
+}
+
+func localFileError(err error) error {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return errs.Wrap(errs.CodeNotFound, "path not found", err)
+	case errors.Is(err, fs.ErrExist):
+		return errs.Wrap(errs.CodeConflict, "path already exists", err)
+	case errors.Is(err, blob.ErrVersionConflict):
+		return errs.Wrap(errs.CodeConflict, "file changed after it was read", err)
+	case errors.Is(err, fs.ErrPermission):
+		return errs.Wrap(errs.CodeForbidden, "permission denied", err)
+	case errors.Is(err, fs.ErrInvalid):
+		return errs.Wrap(errs.CodeInvalidArgument, "invalid filesystem operation", err)
+	default:
+		return err
+	}
+}
+
+func (f Files) connectFiles(ctx context.Context, alias string) (corefs.FS, func() error, error) {
+	if f.PinnedRemoteOnly {
+		return f.Devices.PinnedFiles(ctx, f.Account, alias)
+	}
+	return f.Devices.Files(ctx, f.Account, alias)
 }
 
 func (f Files) entry(value blob.Entry) corefs.Entry {
@@ -240,11 +248,44 @@ func (f Files) ReadDir(ctx context.Context, value corefs.Path) ([]corefs.Entry, 
 }
 
 func (f Files) Open(ctx context.Context, value corefs.Path) (io.ReadCloser, error) {
-	body, err := f.ReadFile(ctx, value, f.Store.MaxFileBytes())
+	target, err := f.target(value)
 	if err != nil {
 		return nil, err
 	}
-	return io.NopCloser(bytes.NewReader(body)), nil
+	if target.Scheme == "local" {
+		body, err := f.readLocalFile(ctx, target.Path)
+		if err != nil {
+			return nil, localFileError(err)
+		}
+		return io.NopCloser(bytes.NewReader(body)), nil
+	}
+	files, disconnect, err := f.connectFiles(ctx, target.Alias)
+	if err != nil {
+		return nil, err
+	}
+	file, err := files.Open(ctx, corefs.Path(target.Path))
+	if err != nil {
+		_ = disconnect()
+		return nil, err
+	}
+	return remoteFileReader{ReadCloser: file, disconnect: disconnect}, nil
+}
+
+type remoteFileReader struct {
+	io.ReadCloser
+	disconnect func() error
+}
+
+func (r remoteFileReader) Close() error {
+	return errors.Join(r.ReadCloser.Close(), r.disconnect())
+}
+
+func (f Files) readLocalFile(ctx context.Context, name string) ([]byte, error) {
+	body, revision, err := f.namespace().readVersion(ctx, name)
+	if revisions, _ := ctx.Value(editRevisionsKey{}).(map[string]string); revisions != nil && err == nil && revision != "" {
+		revisions[name] = revision
+	}
+	return body, err
 }
 
 func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]byte, error) {
@@ -252,10 +293,7 @@ func (f Files) ReadFile(ctx context.Context, value corefs.Path, limit int64) ([]
 		limit = f.Store.MaxFileBytes()
 	}
 	return access(ctx, f, value, func(name string) ([]byte, error) {
-		body, revision, err := f.namespace().readVersion(ctx, name)
-		if revisions, _ := ctx.Value(editRevisionsKey{}).(map[string]string); revisions != nil && err == nil && revision != "" {
-			revisions[name] = revision
-		}
+		body, err := f.readLocalFile(ctx, name)
 		if int64(len(body)) > limit {
 			return nil, fmt.Errorf("file exceeds read limit")
 		}
