@@ -431,7 +431,7 @@ small, .subtle { color: var(--muted); }
 .effort-track input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:24px; }
 .effort-track input[aria-disabled="true"] { cursor:progress; }
 .chat-layout.clara-chat { gap:0; }
-.clara-identity { display:grid;justify-items:center;gap:4px;align-self:center;padding:0 8px 7px;margin-top:-39px;z-index:1; }
+.clara-identity { display:grid;justify-items:center;gap:4px;align-self:center;padding:0 8px 7px;margin-top:var(--clara-identity-offset,-39px);z-index:1; }
 .clara-identity h1 { font-size:14px;line-height:1.25;border:1px solid var(--line);border-radius:16px;padding:3px 9px; }
 .clara-identity .clara-mark { width:51px;height:51px; }
 .clara-mark { background:var(--clara-color,var(--cyan)); }

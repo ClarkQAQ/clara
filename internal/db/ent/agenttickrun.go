@@ -43,8 +43,6 @@ type AgentTickRun struct {
 	StartedAt int64 `json:"started_at,omitempty"`
 	// FinishedAt holds the value of the "finished_at" field.
 	FinishedAt int64 `json:"finished_at,omitempty"`
-	// ContextVersion holds the value of the "context_version" field.
-	ContextVersion int64 `json:"context_version,omitempty"`
 	// Checked holds the value of the "checked" field.
 	Checked int `json:"checked,omitempty"`
 	// Findings holds the value of the "findings" field.
@@ -84,7 +82,7 @@ func (*AgentTickRun) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case agenttickrun.FieldFindings:
 			values[i] = new([]byte)
-		case agenttickrun.FieldID, agenttickrun.FieldAgentID, agenttickrun.FieldScheduledAt, agenttickrun.FieldStartedAt, agenttickrun.FieldFinishedAt, agenttickrun.FieldContextVersion, agenttickrun.FieldChecked:
+		case agenttickrun.FieldID, agenttickrun.FieldAgentID, agenttickrun.FieldScheduledAt, agenttickrun.FieldStartedAt, agenttickrun.FieldFinishedAt, agenttickrun.FieldChecked:
 			values[i] = new(sql.NullInt64)
 		case agenttickrun.FieldKey, agenttickrun.FieldTrigger, agenttickrun.FieldState, agenttickrun.FieldReason, agenttickrun.FieldOrganizationState, agenttickrun.FieldOrganizationSummary, agenttickrun.FieldOrganizationReason, agenttickrun.FieldWebReason, agenttickrun.FieldMessageID:
 			values[i] = new(sql.NullString)
@@ -180,12 +178,6 @@ func (_m *AgentTickRun) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field finished_at", values[i])
 			} else if value.Valid {
 				_m.FinishedAt = value.Int64
-			}
-		case agenttickrun.FieldContextVersion:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field context_version", values[i])
-			} else if value.Valid {
-				_m.ContextVersion = value.Int64
 			}
 		case agenttickrun.FieldChecked:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -283,9 +275,6 @@ func (_m *AgentTickRun) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("finished_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.FinishedAt))
-	builder.WriteString(", ")
-	builder.WriteString("context_version=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ContextVersion))
 	builder.WriteString(", ")
 	builder.WriteString("checked=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Checked))

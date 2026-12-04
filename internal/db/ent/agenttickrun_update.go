@@ -220,27 +220,6 @@ func (_u *AgentTickRunUpdate) AddFinishedAt(v int64) *AgentTickRunUpdate {
 	return _u
 }
 
-// SetContextVersion sets the "context_version" field.
-func (_u *AgentTickRunUpdate) SetContextVersion(v int64) *AgentTickRunUpdate {
-	_u.mutation.ResetContextVersion()
-	_u.mutation.SetContextVersion(v)
-	return _u
-}
-
-// SetNillableContextVersion sets the "context_version" field if the given value is not nil.
-func (_u *AgentTickRunUpdate) SetNillableContextVersion(v *int64) *AgentTickRunUpdate {
-	if v != nil {
-		_u.SetContextVersion(*v)
-	}
-	return _u
-}
-
-// AddContextVersion adds value to the "context_version" field.
-func (_u *AgentTickRunUpdate) AddContextVersion(v int64) *AgentTickRunUpdate {
-	_u.mutation.AddContextVersion(v)
-	return _u
-}
-
 // SetChecked sets the "checked" field.
 func (_u *AgentTickRunUpdate) SetChecked(v int) *AgentTickRunUpdate {
 	_u.mutation.ResetChecked()
@@ -414,12 +393,6 @@ func (_u *AgentTickRunUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedFinishedAt(); ok {
 		_spec.AddField(agenttickrun.FieldFinishedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.ContextVersion(); ok {
-		_spec.SetField(agenttickrun.FieldContextVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedContextVersion(); ok {
-		_spec.AddField(agenttickrun.FieldContextVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Checked(); ok {
 		_spec.SetField(agenttickrun.FieldChecked, field.TypeInt, value)
@@ -681,27 +654,6 @@ func (_u *AgentTickRunUpdateOne) AddFinishedAt(v int64) *AgentTickRunUpdateOne {
 	return _u
 }
 
-// SetContextVersion sets the "context_version" field.
-func (_u *AgentTickRunUpdateOne) SetContextVersion(v int64) *AgentTickRunUpdateOne {
-	_u.mutation.ResetContextVersion()
-	_u.mutation.SetContextVersion(v)
-	return _u
-}
-
-// SetNillableContextVersion sets the "context_version" field if the given value is not nil.
-func (_u *AgentTickRunUpdateOne) SetNillableContextVersion(v *int64) *AgentTickRunUpdateOne {
-	if v != nil {
-		_u.SetContextVersion(*v)
-	}
-	return _u
-}
-
-// AddContextVersion adds value to the "context_version" field.
-func (_u *AgentTickRunUpdateOne) AddContextVersion(v int64) *AgentTickRunUpdateOne {
-	_u.mutation.AddContextVersion(v)
-	return _u
-}
-
 // SetChecked sets the "checked" field.
 func (_u *AgentTickRunUpdateOne) SetChecked(v int) *AgentTickRunUpdateOne {
 	_u.mutation.ResetChecked()
@@ -905,12 +857,6 @@ func (_u *AgentTickRunUpdateOne) sqlSave(ctx context.Context) (_node *AgentTickR
 	}
 	if value, ok := _u.mutation.AddedFinishedAt(); ok {
 		_spec.AddField(agenttickrun.FieldFinishedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.ContextVersion(); ok {
-		_spec.SetField(agenttickrun.FieldContextVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedContextVersion(); ok {
-		_spec.AddField(agenttickrun.FieldContextVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Checked(); ok {
 		_spec.SetField(agenttickrun.FieldChecked, field.TypeInt, value)

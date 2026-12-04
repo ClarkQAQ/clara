@@ -183,16 +183,12 @@ func init() {
 	agenttickrunDescFinishedAt := agenttickrunFields[12].Descriptor()
 	// agenttickrun.DefaultFinishedAt holds the default value on creation for the finished_at field.
 	agenttickrun.DefaultFinishedAt = agenttickrunDescFinishedAt.Default.(int64)
-	// agenttickrunDescContextVersion is the schema descriptor for context_version field.
-	agenttickrunDescContextVersion := agenttickrunFields[13].Descriptor()
-	// agenttickrun.DefaultContextVersion holds the default value on creation for the context_version field.
-	agenttickrun.DefaultContextVersion = agenttickrunDescContextVersion.Default.(int64)
 	// agenttickrunDescChecked is the schema descriptor for checked field.
-	agenttickrunDescChecked := agenttickrunFields[14].Descriptor()
+	agenttickrunDescChecked := agenttickrunFields[13].Descriptor()
 	// agenttickrun.DefaultChecked holds the default value on creation for the checked field.
 	agenttickrun.DefaultChecked = agenttickrunDescChecked.Default.(int)
 	// agenttickrunDescMessageID is the schema descriptor for message_id field.
-	agenttickrunDescMessageID := agenttickrunFields[16].Descriptor()
+	agenttickrunDescMessageID := agenttickrunFields[15].Descriptor()
 	// agenttickrun.DefaultMessageID holds the default value on creation for the message_id field.
 	agenttickrun.DefaultMessageID = agenttickrunDescMessageID.Default.(string)
 	agentticksubscriptionFields := schema.AgentTickSubscription{}.Fields()
@@ -1055,14 +1051,6 @@ func init() {
 	residentagentDescTickScheduleBase := residentagentFields[5].Descriptor()
 	// residentagent.DefaultTickScheduleBase holds the default value on creation for the tick_schedule_base field.
 	residentagent.DefaultTickScheduleBase = residentagentDescTickScheduleBase.Default.(int64)
-	// residentagentDescTickContextVersion is the schema descriptor for tick_context_version field.
-	residentagentDescTickContextVersion := residentagentFields[6].Descriptor()
-	// residentagent.DefaultTickContextVersion holds the default value on creation for the tick_context_version field.
-	residentagent.DefaultTickContextVersion = residentagentDescTickContextVersion.Default.(int64)
-	// residentagentDescTickMemory is the schema descriptor for tick_memory field.
-	residentagentDescTickMemory := residentagentFields[8].Descriptor()
-	// residentagent.DefaultTickMemory holds the default value on creation for the tick_memory field.
-	residentagent.DefaultTickMemory = residentagentDescTickMemory.Default.(string)
 	residenteventFields := schema.ResidentEvent{}.Fields()
 	_ = residenteventFields
 	// residenteventDescMessageID is the schema descriptor for message_id field.

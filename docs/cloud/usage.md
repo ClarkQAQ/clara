@@ -86,6 +86,6 @@ A `202` confirms acceptance and returns the event `id`. Retry with the same `Ide
 
 ### Heartbeat
 
-Open **Automations → 心跳** to see the next run, heartbeat memory, and the messages sent during each run. The service waits `AGENT_TICK_INTERVAL` after each run by default (`2h`). The personal Agent can request an earlier run.
+Open **Automations → 心跳** to see the next run, run history, and messages sent. The service waits `AGENT_TICK_INTERVAL` after each run by default (`2h`). The personal Agent can request an earlier run.
 
-Each heartbeat is one personal Agent run with its usual tools, including messaging and any configured web tools. The Agent chooses whether to review recent chats, feedback, or followed topics, whether to update memory, and whether to send a message. Add followed topics or URLs under **关注** or ask the personal Agent to manage them. Saving a changed follow schedules a heartbeat, and its displayed check time reflects the Agent's report of an actual review.
+Each heartbeat is one personal Agent run with its usual tools, including messaging and any configured web tools. The Agent chooses whether to review recent chats, feedback, or followed topics and whether to send a message. It uses the same account memory as in chat, keeping stable account-wide preferences in `/mnt/MEMORY.md` and topical notes in `/mnt/index`. Add followed topics or URLs under **关注** or ask the personal Agent to manage them. Saving a changed follow schedules a heartbeat, and its displayed check time reflects the Agent's report of an actual review.

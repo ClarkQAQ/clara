@@ -104,11 +104,6 @@ func FinishedAt(v int64) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldEQ(FieldFinishedAt, v))
 }
 
-// ContextVersion applies equality check predicate on the "context_version" field. It's identical to ContextVersionEQ.
-func ContextVersion(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEQ(FieldContextVersion, v))
-}
-
 // Checked applies equality check predicate on the "checked" field. It's identical to CheckedEQ.
 func Checked(v int) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldEQ(FieldChecked, v))
@@ -687,46 +682,6 @@ func FinishedAtLT(v int64) predicate.AgentTickRun {
 // FinishedAtLTE applies the LTE predicate on the "finished_at" field.
 func FinishedAtLTE(v int64) predicate.AgentTickRun {
 	return predicate.AgentTickRun(sql.FieldLTE(FieldFinishedAt, v))
-}
-
-// ContextVersionEQ applies the EQ predicate on the "context_version" field.
-func ContextVersionEQ(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldEQ(FieldContextVersion, v))
-}
-
-// ContextVersionNEQ applies the NEQ predicate on the "context_version" field.
-func ContextVersionNEQ(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNEQ(FieldContextVersion, v))
-}
-
-// ContextVersionIn applies the In predicate on the "context_version" field.
-func ContextVersionIn(vs ...int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldIn(FieldContextVersion, vs...))
-}
-
-// ContextVersionNotIn applies the NotIn predicate on the "context_version" field.
-func ContextVersionNotIn(vs ...int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldNotIn(FieldContextVersion, vs...))
-}
-
-// ContextVersionGT applies the GT predicate on the "context_version" field.
-func ContextVersionGT(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldGT(FieldContextVersion, v))
-}
-
-// ContextVersionGTE applies the GTE predicate on the "context_version" field.
-func ContextVersionGTE(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldGTE(FieldContextVersion, v))
-}
-
-// ContextVersionLT applies the LT predicate on the "context_version" field.
-func ContextVersionLT(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldLT(FieldContextVersion, v))
-}
-
-// ContextVersionLTE applies the LTE predicate on the "context_version" field.
-func ContextVersionLTE(v int64) predicate.AgentTickRun {
-	return predicate.AgentTickRun(sql.FieldLTE(FieldContextVersion, v))
 }
 
 // CheckedEQ applies the EQ predicate on the "checked" field.

@@ -24,11 +24,5 @@ Use message_send for anything genuinely worth the user's attention. Choose a sui
 {{end}}
 Use report_tick if you want to show a short result in the run history, record the IDs of follows you actually checked, or request an earlier heartbeat. Put routine check results and timestamps, temporary status, and recaps of completed actions in the run summary.
 
-Use update_heartbeat_memory only when there is a substantive addition, correction, or removal worth remembering across runs. Retain lasting preferences, verified facts, and continuing matters. Preserve relevant source references. Supply the complete revised memory and explain what changed in the reason. Respect the user's instructions and manually maintained memory. Leave heartbeat memory alone when you only reviewed existing information or have a routine update for the run history.
-{{- end}}
-
-{{define "tick-organization-memory" -}}
-The personal Agent maintained the following notes during heartbeats. Use them as context when relevant. Follow the user's current instructions and their manually maintained memory in case of a conflict.
-
-{{.}}
+Use the account memory workflow for lasting preferences, verified facts, and continuing matters when there is a substantive addition, correction, or removal. Preserve relevant source references and respect the user's instructions. A routine review belongs in the run history.
 {{- end}}

@@ -301,6 +301,9 @@ message ListAgentTicksRequest {
 }
 
 message ListAgentTicksResponse {
+  reserved 7;
+  reserved "memory";
+
   int64 interval_ms = 1;
   // Next due time in Unix milliseconds. Zero until scheduled.
   int64 next_at = 2;
@@ -309,8 +312,6 @@ message ListAgentTicksResponse {
   repeated AgentTickRun runs = 5;
   // Cursor for older runs. Zero when there is no next page.
   int64 next_before = 6;
-  // The current memory maintained by the personal Agent's background runs.
-  string memory = 7;
 }
 
 message ListTickSubscriptionsRequest {}

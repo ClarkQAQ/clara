@@ -21,16 +21,15 @@ import (
 const TickRunPageSize = 30
 
 type TickStatus struct {
-	Interval                           time.Duration
-	NextAt, ContextVersion, NextBefore int64
-	Paused, Running                    bool
-	Runs                               []TickRun
-	Memory                             string
+	Interval           time.Duration
+	NextAt, NextBefore int64
+	Paused, Running    bool
+	Runs               []TickRun
 }
 
 type TickRun struct {
 	ID, State, Trigger, Reason, MessageID                      string
-	Cursor, ScheduledAt, StartedAt, FinishedAt, ContextVersion int64
+	Cursor, ScheduledAt, StartedAt, FinishedAt                 int64
 	Checked                                                    int
 	Findings                                                   []TickFinding
 	OrganizationState, OrganizationSummary, OrganizationReason string
@@ -66,8 +65,7 @@ func (s *Service) ListAgentTicks(ctx context.Context, account string, before int
 		if err != nil {
 			return err
 		}
-		result.NextAt, result.ContextVersion, result.Paused = agent.TickNextAt, agent.TickContextVersion, agent.Paused
-		result.Memory = agent.TickMemory
+		result.NextAt, result.Paused = agent.TickNextAt, agent.Paused
 		result.Running, err = agent.QueryTickRuns().Where(agenttickrun.StateEQ(agenttickrun.StateRunning)).Exist(ctx)
 		if err != nil {
 			return err
@@ -91,7 +89,7 @@ func (s *Service) ListAgentTicks(ctx context.Context, account string, before int
 			value := TickRun{
 				ID: row.Key, State: string(row.State), Trigger: string(row.Trigger), Reason: row.Reason,
 				MessageID: row.MessageID, Cursor: row.ID, ScheduledAt: row.ScheduledAt, StartedAt: row.StartedAt,
-				FinishedAt: row.FinishedAt, ContextVersion: row.ContextVersion, Checked: row.Checked,
+				FinishedAt: row.FinishedAt, Checked: row.Checked,
 				OrganizationState: row.OrganizationState, OrganizationSummary: row.OrganizationSummary,
 				OrganizationReason: row.OrganizationReason, WebReason: row.WebReason,
 			}
@@ -269,11 +267,6 @@ func readTickFindings(raw json.RawMessage) ([]TickFinding, error) {
 	}
 	err := json.Unmarshal(raw, &findings)
 	return findings, err
-}
-
-func (s *Service) agentTickMemory(ctx context.Context, account string) (string, error) {
-	memory, err := s.DB.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Select(residentagent.FieldTickMemory).String(ctx)
-	return memory, ent.MaskNotFound(err)
 }
 
 func (s *Service) agentTickFindings(ctx context.Context, account string) ([]TickFinding, error) {

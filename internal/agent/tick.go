@@ -206,8 +206,7 @@ func (s *Service) claimAgentTick(ctx context.Context, accountID, key string, at 
 			return err
 		}
 		run, err := tx.AgentTickRun.Create().SetAgentID(agent.ID).SetKey(key).SetTrigger(input.Trigger).
-			SetState(agenttickrun.StateRunning).SetScheduledAt(agent.TickNextAt).SetStartedAt(at).
-			SetContextVersion(agent.TickContextVersion).Save(ctx)
+			SetState(agenttickrun.StateRunning).SetScheduledAt(agent.TickNextAt).SetStartedAt(at).Save(ctx)
 		if err != nil {
 			return err
 		}
@@ -331,26 +330,13 @@ func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result 
 			reason, organizationState = tickFailureReason(runErr), "failed"
 			updateRun.SetOrganizationReason(reason)
 		default:
-			var memory string
-			if result.Memory != nil {
-				memory = normalizeHeartbeatMemory(*result.Memory)
-			}
-			memoryChanged := result.Memory != nil && memory != normalizeHeartbeatMemory(agent.TickMemory)
-			summary := result.Summary
-			if memoryChanged {
-				updateAgent.SetTickMemory(memory).AddTickContextVersion(1)
-				updateRun.SetContextVersion(agent.TickContextVersion + 1)
-				if summary == "" {
-					summary = result.MemoryReason
-				}
-			}
-			if memoryChanged || result.Acted {
+			if result.Acted {
 				state, reason = agenttickrun.StateCommitted, "organization_completed"
 			}
-			if state == agenttickrun.StateCommitted || summary != "" || checked > 0 {
+			if state == agenttickrun.StateCommitted || result.Summary != "" || checked > 0 {
 				organizationState = "completed"
 			}
-			updateRun.SetOrganizationSummary(summary)
+			updateRun.SetOrganizationSummary(result.Summary)
 			next = result.NextAfter
 		}
 		updateAgent.SetTickNextAt(agentTickNextAt(at, claim.input.Interval, next, pending))

@@ -189,7 +189,6 @@ var (
 		{Name: "scheduled_at", Type: field.TypeInt64},
 		{Name: "started_at", Type: field.TypeInt64},
 		{Name: "finished_at", Type: field.TypeInt64, Default: 0},
-		{Name: "context_version", Type: field.TypeInt64, Default: 0},
 		{Name: "checked", Type: field.TypeInt, Default: 0},
 		{Name: "findings", Type: field.TypeJSON, Nullable: true},
 		{Name: "message_id", Type: field.TypeString, Default: ""},
@@ -203,7 +202,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "agent_tick_runs_resident_agents_tick_runs",
-				Columns:    []*schema.Column{AgentTickRunsColumns[16]},
+				Columns:    []*schema.Column{AgentTickRunsColumns[15]},
 				RefColumns: []*schema.Column{ResidentAgentsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -212,12 +211,12 @@ var (
 			{
 				Name:    "agent_tick_history",
 				Unique:  false,
-				Columns: []*schema.Column{AgentTickRunsColumns[16], AgentTickRunsColumns[0]},
+				Columns: []*schema.Column{AgentTickRunsColumns[15], AgentTickRunsColumns[0]},
 			},
 			{
 				Name:    "agent_tick_active",
 				Unique:  true,
-				Columns: []*schema.Column{AgentTickRunsColumns[16]},
+				Columns: []*schema.Column{AgentTickRunsColumns[15]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state='running'",
 				},
@@ -2065,9 +2064,7 @@ var (
 		{Name: "paused", Type: field.TypeBool, Default: false},
 		{Name: "tick_next_at", Type: field.TypeInt64, Default: 0},
 		{Name: "tick_schedule_base", Type: field.TypeInt64, Default: 0},
-		{Name: "tick_context_version", Type: field.TypeInt64, Default: 0},
 		{Name: "tick_findings", Type: field.TypeJSON, Nullable: true},
-		{Name: "tick_memory", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "account_id", Type: field.TypeString, Unique: true},
 		{Name: "conversation_id", Type: field.TypeString, Unique: true},
 	}
@@ -2079,13 +2076,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "resident_agents_accounts_resident_agents",
-				Columns:    []*schema.Column{ResidentAgentsColumns[7]},
+				Columns:    []*schema.Column{ResidentAgentsColumns[5]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "resident_agents_conversations_resident_agents",
-				Columns:    []*schema.Column{ResidentAgentsColumns[8]},
+				Columns:    []*schema.Column{ResidentAgentsColumns[6]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},

@@ -7424,8 +7424,6 @@ type AgentTickRunMutation struct {
 	addstarted_at        *int64
 	finished_at          *int64
 	addfinished_at       *int64
-	context_version      *int64
-	addcontext_version   *int64
 	checked              *int
 	addchecked           *int
 	findings             *jsontext.Value
@@ -8035,62 +8033,6 @@ func (m *AgentTickRunMutation) ResetFinishedAt() {
 	m.addfinished_at = nil
 }
 
-// SetContextVersion sets the "context_version" field.
-func (m *AgentTickRunMutation) SetContextVersion(i int64) {
-	m.context_version = &i
-	m.addcontext_version = nil
-}
-
-// ContextVersion returns the value of the "context_version" field in the mutation.
-func (m *AgentTickRunMutation) ContextVersion() (r int64, exists bool) {
-	v := m.context_version
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldContextVersion returns the old "context_version" field's value of the AgentTickRun entity.
-// If the AgentTickRun object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AgentTickRunMutation) OldContextVersion(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldContextVersion is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldContextVersion requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldContextVersion: %w", err)
-	}
-	return oldValue.ContextVersion, nil
-}
-
-// AddContextVersion adds i to the "context_version" field.
-func (m *AgentTickRunMutation) AddContextVersion(i int64) {
-	if m.addcontext_version != nil {
-		*m.addcontext_version += i
-	} else {
-		m.addcontext_version = &i
-	}
-}
-
-// AddedContextVersion returns the value that was added to the "context_version" field in this mutation.
-func (m *AgentTickRunMutation) AddedContextVersion() (r int64, exists bool) {
-	v := m.addcontext_version
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetContextVersion resets all changes to the "context_version" field.
-func (m *AgentTickRunMutation) ResetContextVersion() {
-	m.context_version = nil
-	m.addcontext_version = nil
-}
-
 // SetChecked sets the "checked" field.
 func (m *AgentTickRunMutation) SetChecked(i int) {
 	m.checked = &i
@@ -8309,7 +8251,7 @@ func (m *AgentTickRunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AgentTickRunMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 15)
 	if m.key != nil {
 		fields = append(fields, agenttickrun.FieldKey)
 	}
@@ -8345,9 +8287,6 @@ func (m *AgentTickRunMutation) Fields() []string {
 	}
 	if m.finished_at != nil {
 		fields = append(fields, agenttickrun.FieldFinishedAt)
-	}
-	if m.context_version != nil {
-		fields = append(fields, agenttickrun.FieldContextVersion)
 	}
 	if m.checked != nil {
 		fields = append(fields, agenttickrun.FieldChecked)
@@ -8390,8 +8329,6 @@ func (m *AgentTickRunMutation) Field(name string) (ent.Value, bool) {
 		return m.StartedAt()
 	case agenttickrun.FieldFinishedAt:
 		return m.FinishedAt()
-	case agenttickrun.FieldContextVersion:
-		return m.ContextVersion()
 	case agenttickrun.FieldChecked:
 		return m.Checked()
 	case agenttickrun.FieldFindings:
@@ -8431,8 +8368,6 @@ func (m *AgentTickRunMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldStartedAt(ctx)
 	case agenttickrun.FieldFinishedAt:
 		return m.OldFinishedAt(ctx)
-	case agenttickrun.FieldContextVersion:
-		return m.OldContextVersion(ctx)
 	case agenttickrun.FieldChecked:
 		return m.OldChecked(ctx)
 	case agenttickrun.FieldFindings:
@@ -8532,13 +8467,6 @@ func (m *AgentTickRunMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFinishedAt(v)
 		return nil
-	case agenttickrun.FieldContextVersion:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetContextVersion(v)
-		return nil
 	case agenttickrun.FieldChecked:
 		v, ok := value.(int)
 		if !ok {
@@ -8577,9 +8505,6 @@ func (m *AgentTickRunMutation) AddedFields() []string {
 	if m.addfinished_at != nil {
 		fields = append(fields, agenttickrun.FieldFinishedAt)
 	}
-	if m.addcontext_version != nil {
-		fields = append(fields, agenttickrun.FieldContextVersion)
-	}
 	if m.addchecked != nil {
 		fields = append(fields, agenttickrun.FieldChecked)
 	}
@@ -8597,8 +8522,6 @@ func (m *AgentTickRunMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedStartedAt()
 	case agenttickrun.FieldFinishedAt:
 		return m.AddedFinishedAt()
-	case agenttickrun.FieldContextVersion:
-		return m.AddedContextVersion()
 	case agenttickrun.FieldChecked:
 		return m.AddedChecked()
 	}
@@ -8630,13 +8553,6 @@ func (m *AgentTickRunMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFinishedAt(v)
-		return nil
-	case agenttickrun.FieldContextVersion:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddContextVersion(v)
 		return nil
 	case agenttickrun.FieldChecked:
 		v, ok := value.(int)
@@ -8716,9 +8632,6 @@ func (m *AgentTickRunMutation) ResetField(name string) error {
 		return nil
 	case agenttickrun.FieldFinishedAt:
 		m.ResetFinishedAt()
-		return nil
-	case agenttickrun.FieldContextVersion:
-		m.ResetContextVersion()
 		return nil
 	case agenttickrun.FieldChecked:
 		m.ResetChecked()
@@ -54063,11 +53976,8 @@ type ResidentAgentMutation struct {
 	addtick_next_at           *int64
 	tick_schedule_base        *int64
 	addtick_schedule_base     *int64
-	tick_context_version      *int64
-	addtick_context_version   *int64
 	tick_findings             *jsontext.Value
 	appendtick_findings       jsontext.Value
-	tick_memory               *string
 	clearedFields             map[string]struct{}
 	account                   *string
 	clearedaccount            bool
@@ -54414,62 +54324,6 @@ func (m *ResidentAgentMutation) ResetTickScheduleBase() {
 	m.addtick_schedule_base = nil
 }
 
-// SetTickContextVersion sets the "tick_context_version" field.
-func (m *ResidentAgentMutation) SetTickContextVersion(i int64) {
-	m.tick_context_version = &i
-	m.addtick_context_version = nil
-}
-
-// TickContextVersion returns the value of the "tick_context_version" field in the mutation.
-func (m *ResidentAgentMutation) TickContextVersion() (r int64, exists bool) {
-	v := m.tick_context_version
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldTickContextVersion returns the old "tick_context_version" field's value of the ResidentAgent entity.
-// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ResidentAgentMutation) OldTickContextVersion(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldTickContextVersion is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldTickContextVersion requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldTickContextVersion: %w", err)
-	}
-	return oldValue.TickContextVersion, nil
-}
-
-// AddTickContextVersion adds i to the "tick_context_version" field.
-func (m *ResidentAgentMutation) AddTickContextVersion(i int64) {
-	if m.addtick_context_version != nil {
-		*m.addtick_context_version += i
-	} else {
-		m.addtick_context_version = &i
-	}
-}
-
-// AddedTickContextVersion returns the value that was added to the "tick_context_version" field in this mutation.
-func (m *ResidentAgentMutation) AddedTickContextVersion() (r int64, exists bool) {
-	v := m.addtick_context_version
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetTickContextVersion resets all changes to the "tick_context_version" field.
-func (m *ResidentAgentMutation) ResetTickContextVersion() {
-	m.tick_context_version = nil
-	m.addtick_context_version = nil
-}
-
 // SetTickFindings sets the "tick_findings" field.
 func (m *ResidentAgentMutation) SetTickFindings(j jsontext.Value) {
 	m.tick_findings = &j
@@ -54533,42 +54387,6 @@ func (m *ResidentAgentMutation) ResetTickFindings() {
 	m.tick_findings = nil
 	m.appendtick_findings = nil
 	delete(m.clearedFields, residentagent.FieldTickFindings)
-}
-
-// SetTickMemory sets the "tick_memory" field.
-func (m *ResidentAgentMutation) SetTickMemory(s string) {
-	m.tick_memory = &s
-}
-
-// TickMemory returns the value of the "tick_memory" field in the mutation.
-func (m *ResidentAgentMutation) TickMemory() (r string, exists bool) {
-	v := m.tick_memory
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldTickMemory returns the old "tick_memory" field's value of the ResidentAgent entity.
-// If the ResidentAgent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ResidentAgentMutation) OldTickMemory(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldTickMemory is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldTickMemory requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldTickMemory: %w", err)
-	}
-	return oldValue.TickMemory, nil
-}
-
-// ResetTickMemory resets all changes to the "tick_memory" field.
-func (m *ResidentAgentMutation) ResetTickMemory() {
-	m.tick_memory = nil
 }
 
 // ClearAccount clears the "account" edge to the Account entity.
@@ -54875,7 +54693,7 @@ func (m *ResidentAgentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ResidentAgentMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 6)
 	if m.conversation != nil {
 		fields = append(fields, residentagent.FieldConversationID)
 	}
@@ -54891,14 +54709,8 @@ func (m *ResidentAgentMutation) Fields() []string {
 	if m.tick_schedule_base != nil {
 		fields = append(fields, residentagent.FieldTickScheduleBase)
 	}
-	if m.tick_context_version != nil {
-		fields = append(fields, residentagent.FieldTickContextVersion)
-	}
 	if m.tick_findings != nil {
 		fields = append(fields, residentagent.FieldTickFindings)
-	}
-	if m.tick_memory != nil {
-		fields = append(fields, residentagent.FieldTickMemory)
 	}
 	return fields
 }
@@ -54918,12 +54730,8 @@ func (m *ResidentAgentMutation) Field(name string) (ent.Value, bool) {
 		return m.TickNextAt()
 	case residentagent.FieldTickScheduleBase:
 		return m.TickScheduleBase()
-	case residentagent.FieldTickContextVersion:
-		return m.TickContextVersion()
 	case residentagent.FieldTickFindings:
 		return m.TickFindings()
-	case residentagent.FieldTickMemory:
-		return m.TickMemory()
 	}
 	return nil, false
 }
@@ -54943,12 +54751,8 @@ func (m *ResidentAgentMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldTickNextAt(ctx)
 	case residentagent.FieldTickScheduleBase:
 		return m.OldTickScheduleBase(ctx)
-	case residentagent.FieldTickContextVersion:
-		return m.OldTickContextVersion(ctx)
 	case residentagent.FieldTickFindings:
 		return m.OldTickFindings(ctx)
-	case residentagent.FieldTickMemory:
-		return m.OldTickMemory(ctx)
 	}
 	return nil, fmt.Errorf("unknown ResidentAgent field %s", name)
 }
@@ -54993,26 +54797,12 @@ func (m *ResidentAgentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTickScheduleBase(v)
 		return nil
-	case residentagent.FieldTickContextVersion:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetTickContextVersion(v)
-		return nil
 	case residentagent.FieldTickFindings:
 		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTickFindings(v)
-		return nil
-	case residentagent.FieldTickMemory:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetTickMemory(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent field %s", name)
@@ -55028,9 +54818,6 @@ func (m *ResidentAgentMutation) AddedFields() []string {
 	if m.addtick_schedule_base != nil {
 		fields = append(fields, residentagent.FieldTickScheduleBase)
 	}
-	if m.addtick_context_version != nil {
-		fields = append(fields, residentagent.FieldTickContextVersion)
-	}
 	return fields
 }
 
@@ -55043,8 +54830,6 @@ func (m *ResidentAgentMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedTickNextAt()
 	case residentagent.FieldTickScheduleBase:
 		return m.AddedTickScheduleBase()
-	case residentagent.FieldTickContextVersion:
-		return m.AddedTickContextVersion()
 	}
 	return nil, false
 }
@@ -55067,13 +54852,6 @@ func (m *ResidentAgentMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddTickScheduleBase(v)
-		return nil
-	case residentagent.FieldTickContextVersion:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddTickContextVersion(v)
 		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent numeric field %s", name)
@@ -55126,14 +54904,8 @@ func (m *ResidentAgentMutation) ResetField(name string) error {
 	case residentagent.FieldTickScheduleBase:
 		m.ResetTickScheduleBase()
 		return nil
-	case residentagent.FieldTickContextVersion:
-		m.ResetTickContextVersion()
-		return nil
 	case residentagent.FieldTickFindings:
 		m.ResetTickFindings()
-		return nil
-	case residentagent.FieldTickMemory:
-		m.ResetTickMemory()
 		return nil
 	}
 	return fmt.Errorf("unknown ResidentAgent field %s", name)

@@ -19,10 +19,7 @@ import (
 	"clara/pkg/tool"
 )
 
-const (
-	reportTickToolName            = "report_tick"
-	updateHeartbeatMemoryToolName = "update_heartbeat_memory"
-)
+const reportTickToolName = "report_tick"
 
 type tickOrganizationReport struct {
 	Summary          string
@@ -32,9 +29,7 @@ type tickOrganizationReport struct {
 
 type tickResidentResult struct {
 	tickOrganizationReport
-	Memory       *string
-	MemoryReason string
-	Acted        bool
+	Acted bool
 }
 
 // The caller holds the conversation lock.
@@ -64,7 +59,7 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	j.researchCleanup = newResearchTaskCleanup(ctx)
 	defer func() { j.researchCleanup.finish(ctx, err) }()
 	tools, cwd := s.assembleTools(j)
-	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval), updateHeartbeatMemoryTool(&result))
+	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval))
 	instruction, err := renderTickPrompt(input, tools)
 	if err != nil {
 		return result, err
@@ -159,32 +154,9 @@ func reportTickTool(report *tickOrganizationReport, interval time.Duration) tool
 	})
 }
 
-func normalizeHeartbeatMemory(memory string) string {
-	memory = strings.ReplaceAll(memory, "\r\n", "\n")
-	return strings.TrimSpace(strings.ReplaceAll(memory, "\r", "\n"))
-}
-
-func updateHeartbeatMemoryTool(result *tickResidentResult) tool.Tool {
-	return tool.Func(tool.Definition{Name: updateHeartbeatMemoryToolName,
-		Description: "Optionally stage a substantive change to durable heartbeat memory. Provide the complete revised memory and a short reason describing the lasting fact, preference, or continuing matter that changed. Send an empty memory string to clear it deliberately. Routine summaries belong in report_tick. The staged memory is saved when the heartbeat completes successfully.",
-		Effects:     []tool.Effect{tool.EffectState},
-	}, func(_ context.Context, input struct {
-		Memory string `json:"memory" description:"Complete revised durable heartbeat memory. Use an empty string to clear it."`
-		Reason string `json:"reason" description:"Short description of what changed and why it is worth remembering."`
-	}) (tool.Result, error) {
-		reason := strings.TrimSpace(input.Reason)
-		if reason == "" || len(reason) > 8192 {
-			return tool.ErrorResult("Provide a heartbeat memory change reason of 1 to 8192 bytes."), nil
-		}
-		memory := normalizeHeartbeatMemory(input.Memory)
-		result.Memory, result.MemoryReason = &memory, reason
-		return tool.TextResult("Staged memory for heartbeat completion."), nil
-	})
-}
-
 func tickToolMayNeedRecovery(call model.ToolCall) bool {
 	switch call.Name {
-	case "pwd", "update_plan", reportTickToolName, updateHeartbeatMemoryToolName, faceExpressionToolName:
+	case "pwd", "update_plan", reportTickToolName, faceExpressionToolName:
 		return false
 	case "manage_conversations", "manage_tick_subscriptions":
 		var input struct{ Action string }

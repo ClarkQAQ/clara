@@ -10369,10 +10369,6 @@
           "type": "string",
           "format": "int64",
           "description": "Cursor for older runs. Zero when there is no next page."
-        },
-        "memory": {
-          "type": "string",
-          "description": "The current memory maintained by the personal Agent's background runs."
         }
       }
     },

@@ -120,27 +120,6 @@ func (_u *ResidentAgentUpdate) AddTickScheduleBase(v int64) *ResidentAgentUpdate
 	return _u
 }
 
-// SetTickContextVersion sets the "tick_context_version" field.
-func (_u *ResidentAgentUpdate) SetTickContextVersion(v int64) *ResidentAgentUpdate {
-	_u.mutation.ResetTickContextVersion()
-	_u.mutation.SetTickContextVersion(v)
-	return _u
-}
-
-// SetNillableTickContextVersion sets the "tick_context_version" field if the given value is not nil.
-func (_u *ResidentAgentUpdate) SetNillableTickContextVersion(v *int64) *ResidentAgentUpdate {
-	if v != nil {
-		_u.SetTickContextVersion(*v)
-	}
-	return _u
-}
-
-// AddTickContextVersion adds value to the "tick_context_version" field.
-func (_u *ResidentAgentUpdate) AddTickContextVersion(v int64) *ResidentAgentUpdate {
-	_u.mutation.AddTickContextVersion(v)
-	return _u
-}
-
 // SetTickFindings sets the "tick_findings" field.
 func (_u *ResidentAgentUpdate) SetTickFindings(v jsontext.Value) *ResidentAgentUpdate {
 	_u.mutation.SetTickFindings(v)
@@ -156,20 +135,6 @@ func (_u *ResidentAgentUpdate) AppendTickFindings(v jsontext.Value) *ResidentAge
 // ClearTickFindings clears the value of the "tick_findings" field.
 func (_u *ResidentAgentUpdate) ClearTickFindings() *ResidentAgentUpdate {
 	_u.mutation.ClearTickFindings()
-	return _u
-}
-
-// SetTickMemory sets the "tick_memory" field.
-func (_u *ResidentAgentUpdate) SetTickMemory(v string) *ResidentAgentUpdate {
-	_u.mutation.SetTickMemory(v)
-	return _u
-}
-
-// SetNillableTickMemory sets the "tick_memory" field if the given value is not nil.
-func (_u *ResidentAgentUpdate) SetNillableTickMemory(v *string) *ResidentAgentUpdate {
-	if v != nil {
-		_u.SetTickMemory(*v)
-	}
 	return _u
 }
 
@@ -415,12 +380,6 @@ func (_u *ResidentAgentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.AddedTickScheduleBase(); ok {
 		_spec.AddField(residentagent.FieldTickScheduleBase, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.TickContextVersion(); ok {
-		_spec.SetField(residentagent.FieldTickContextVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedTickContextVersion(); ok {
-		_spec.AddField(residentagent.FieldTickContextVersion, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.TickFindings(); ok {
 		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
 	}
@@ -431,9 +390,6 @@ func (_u *ResidentAgentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if _u.mutation.TickFindingsCleared() {
 		_spec.ClearField(residentagent.FieldTickFindings, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.TickMemory(); ok {
-		_spec.SetField(residentagent.FieldTickMemory, field.TypeString, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -779,27 +735,6 @@ func (_u *ResidentAgentUpdateOne) AddTickScheduleBase(v int64) *ResidentAgentUpd
 	return _u
 }
 
-// SetTickContextVersion sets the "tick_context_version" field.
-func (_u *ResidentAgentUpdateOne) SetTickContextVersion(v int64) *ResidentAgentUpdateOne {
-	_u.mutation.ResetTickContextVersion()
-	_u.mutation.SetTickContextVersion(v)
-	return _u
-}
-
-// SetNillableTickContextVersion sets the "tick_context_version" field if the given value is not nil.
-func (_u *ResidentAgentUpdateOne) SetNillableTickContextVersion(v *int64) *ResidentAgentUpdateOne {
-	if v != nil {
-		_u.SetTickContextVersion(*v)
-	}
-	return _u
-}
-
-// AddTickContextVersion adds value to the "tick_context_version" field.
-func (_u *ResidentAgentUpdateOne) AddTickContextVersion(v int64) *ResidentAgentUpdateOne {
-	_u.mutation.AddTickContextVersion(v)
-	return _u
-}
-
 // SetTickFindings sets the "tick_findings" field.
 func (_u *ResidentAgentUpdateOne) SetTickFindings(v jsontext.Value) *ResidentAgentUpdateOne {
 	_u.mutation.SetTickFindings(v)
@@ -815,20 +750,6 @@ func (_u *ResidentAgentUpdateOne) AppendTickFindings(v jsontext.Value) *Resident
 // ClearTickFindings clears the value of the "tick_findings" field.
 func (_u *ResidentAgentUpdateOne) ClearTickFindings() *ResidentAgentUpdateOne {
 	_u.mutation.ClearTickFindings()
-	return _u
-}
-
-// SetTickMemory sets the "tick_memory" field.
-func (_u *ResidentAgentUpdateOne) SetTickMemory(v string) *ResidentAgentUpdateOne {
-	_u.mutation.SetTickMemory(v)
-	return _u
-}
-
-// SetNillableTickMemory sets the "tick_memory" field if the given value is not nil.
-func (_u *ResidentAgentUpdateOne) SetNillableTickMemory(v *string) *ResidentAgentUpdateOne {
-	if v != nil {
-		_u.SetTickMemory(*v)
-	}
 	return _u
 }
 
@@ -1104,12 +1025,6 @@ func (_u *ResidentAgentUpdateOne) sqlSave(ctx context.Context) (_node *ResidentA
 	if value, ok := _u.mutation.AddedTickScheduleBase(); ok {
 		_spec.AddField(residentagent.FieldTickScheduleBase, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.TickContextVersion(); ok {
-		_spec.SetField(residentagent.FieldTickContextVersion, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedTickContextVersion(); ok {
-		_spec.AddField(residentagent.FieldTickContextVersion, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.TickFindings(); ok {
 		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
 	}
@@ -1120,9 +1035,6 @@ func (_u *ResidentAgentUpdateOne) sqlSave(ctx context.Context) (_node *ResidentA
 	}
 	if _u.mutation.TickFindingsCleared() {
 		_spec.ClearField(residentagent.FieldTickFindings, field.TypeJSON)
-	}
-	if value, ok := _u.mutation.TickMemory(); ok {
-		_spec.SetField(residentagent.FieldTickMemory, field.TypeString, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

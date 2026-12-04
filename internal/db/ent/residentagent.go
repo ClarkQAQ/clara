@@ -30,12 +30,8 @@ type ResidentAgent struct {
 	TickNextAt int64 `json:"tick_next_at,omitempty"`
 	// TickScheduleBase holds the value of the "tick_schedule_base" field.
 	TickScheduleBase int64 `json:"tick_schedule_base,omitempty"`
-	// TickContextVersion holds the value of the "tick_context_version" field.
-	TickContextVersion int64 `json:"tick_context_version,omitempty"`
 	// TickFindings holds the value of the "tick_findings" field.
 	TickFindings jsontext.Value `json:"tick_findings,omitempty"`
-	// TickMemory holds the value of the "tick_memory" field.
-	TickMemory string `json:"tick_memory,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ResidentAgentQuery when eager-loading is set.
 	Edges        ResidentAgentEdges `json:"edges"`
@@ -128,9 +124,9 @@ func (*ResidentAgent) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case residentagent.FieldPaused:
 			values[i] = new(sql.NullBool)
-		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase, residentagent.FieldTickContextVersion:
+		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase:
 			values[i] = new(sql.NullInt64)
-		case residentagent.FieldConversationID, residentagent.FieldAccountID, residentagent.FieldTickMemory:
+		case residentagent.FieldConversationID, residentagent.FieldAccountID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -183,12 +179,6 @@ func (_m *ResidentAgent) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TickScheduleBase = value.Int64
 			}
-		case residentagent.FieldTickContextVersion:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field tick_context_version", values[i])
-			} else if value.Valid {
-				_m.TickContextVersion = value.Int64
-			}
 		case residentagent.FieldTickFindings:
 			if value, ok := values[i].(*[]byte); !ok {
 				return fmt.Errorf("unexpected type %T for field tick_findings", values[i])
@@ -196,12 +186,6 @@ func (_m *ResidentAgent) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.TickFindings); err != nil {
 					return fmt.Errorf("unmarshal field tick_findings: %w", err)
 				}
-			}
-		case residentagent.FieldTickMemory:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field tick_memory", values[i])
-			} else if value.Valid {
-				_m.TickMemory = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -284,14 +268,8 @@ func (_m *ResidentAgent) String() string {
 	builder.WriteString("tick_schedule_base=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TickScheduleBase))
 	builder.WriteString(", ")
-	builder.WriteString("tick_context_version=")
-	builder.WriteString(fmt.Sprintf("%v", _m.TickContextVersion))
-	builder.WriteString(", ")
 	builder.WriteString("tick_findings=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TickFindings))
-	builder.WriteString(", ")
-	builder.WriteString("tick_memory=")
-	builder.WriteString(_m.TickMemory)
 	builder.WriteByte(')')
 	return builder.String()
 }
