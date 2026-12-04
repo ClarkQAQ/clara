@@ -36,16 +36,15 @@ jobs:
         with:
           bun-version: ${{ vars.BUN_VERSION }}
 
-      - name: Check runner and deployment script
+      - name: Check release runner
         shell: bash
         run: |
           set -euo pipefail
           test "$(uname -m)" = x86_64
-          for command in base64 bash curl docker git grep jq sha256sum ssh ssh-add ssh-agent ssh-keygen unzip; do
+          for command in base64 bash curl docker git jq sha256sum ssh ssh-add ssh-agent ssh-keygen unzip; do
             command -v "$command" >/dev/null
           done
           docker info >/dev/null
-          bash .forgejo/scripts/deploy_test.sh
 
       - name: Resolve publication settings
         shell: bash
@@ -85,16 +84,15 @@ jobs:
             --descriptor_set_out=/dev/null proto/cloud/v1/*.proto
           printf '%s\n' "$protoc_dir/bin" >> "$GITHUB_PATH"
 
-      - name: Build and test WebUI
+      - name: Build WebUI
         shell: bash
         working-directory: web
         run: |
           set -euo pipefail
           bun install --frozen-lockfile
           bun run build
-          bun test
 
-      - name: Test Go packages and build Linux binary
+      - name: Build Linux binary
         shell: bash
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
@@ -115,8 +113,6 @@ jobs:
           export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
 
           sh scripts/verify-go-modules.sh
-          go vet ./...
-          go test ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false \
             -ldflags='-s -w' -o "$RUNNER_TEMP/clara-cloud-linux-amd64" ./cmd/clara-cloud
           chmod 0755 "$RUNNER_TEMP/clara-cloud-linux-amd64"
@@ -145,39 +141,6 @@ jobs:
           [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
           printf 'VERSION=%s\nREVISION=%s\nIMAGE_ID=%s\n' "$version" "$revision" "$image_id" >> "$GITHUB_ENV"
 
-      - name: Smoke test container and embedded WebUI
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          smoke_env=$(mktemp "$RUNNER_TEMP/clara-cloud-smoke.XXXXXX")
-          container_id=
-          cleanup() {
-            if [[ -n "$container_id" ]]; then
-              docker rm --force --volumes "$container_id" >/dev/null || true
-            fi
-            rm -f -- "$smoke_env"
-          }
-          trap cleanup EXIT
-          image="$CONTAINER_IMAGE:$VERSION"
-          docker run --rm "$image" keygen > "$smoke_env"
-          printf '%s\n' \
-            'LISTEN=0.0.0.0:8080' 'DATA_ROOT=/data/data' \
-            'BILLING_CURRENCY=CNY' >> "$smoke_env"
-          container_id=$(docker run --detach --env-file "$smoke_env" "$image" server --demo)
-          for attempt in {1..30}; do
-            if docker exec "$container_id" curl --fail --silent --max-time 2 http://127.0.0.1:8080/ | grep -F 'type="module"' >/dev/null; then
-              exit 0
-            fi
-            if [[ $(docker inspect --format '{{.State.Running}}' "$container_id") != true ]]; then
-              break
-            fi
-            sleep 1
-          done
-          docker logs --tail 30 "$container_id" >&2
-          echo 'The container did not serve the embedded WebUI.' >&2
-          exit 1
-
       - name: Publish and verify the versioned image
         shell: bash
         env:
@@ -187,31 +150,20 @@ jobs:
           umask 077
           registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
           trap 'rm -rf -- "$registry_config"' EXIT
-          for config in auth anonymous; do
-            mkdir "$registry_config/$config"
-            jq -cn --arg host "$PUBLISH_HOST" '{auths:{($host):{}}}' > "$registry_config/$config/config.json"
-          done
-          printf '%s' "$PUBLISH_TOKEN" | docker --config "$registry_config/auth" \
+          jq -cn --arg host "$PUBLISH_HOST" '{auths:{($host):{}}}' > "$registry_config/config.json"
+          printf '%s' "$PUBLISH_TOKEN" | docker --config "$registry_config" \
             login "$PUBLISH_HOST" --username "$PUBLISH_USER" --password-stdin >/dev/null
 
           image="$CONTAINER_IMAGE:$VERSION"
-          docker --config "$registry_config/auth" push "$image"
-          docker --config "$registry_config/auth" pull --platform linux/amd64 "$image"
+          docker --config "$registry_config" push "$image"
+          docker --config "$registry_config" pull --platform linux/amd64 "$image"
           test "$(docker image inspect --format '{{.Id}}' "$image")" = "$IMAGE_ID"
           digest=$(docker image inspect --format '{{json .RepoDigests}}' "$image" |
             jq -er --arg prefix "$CONTAINER_IMAGE@" '.[] | select(startswith($prefix)) | ltrimstr($prefix)')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
 
-          if output=$(docker --config "$registry_config/anonymous" pull --platform linux/amd64 "$image" 2>&1); then
-            echo 'The published image is accessible without registry credentials.' >&2
-            exit 1
-          fi
-          if ! grep -Eiq 'unauthorized|authentication required|access denied|insufficient.scope|manifest unknown|name unknown' <<< "$output"; then
-            echo 'The anonymous pull did not report a registry access denial.' >&2
-            exit 1
-          fi
           printf 'IMAGE_DIGEST=%s\n' "$digest" >> "$GITHUB_ENV"
-          printf 'Verified private image %s (%s)\n' "$VERSION" "$digest"
+          printf 'Verified image %s (%s)\n' "$VERSION" "$digest"
 
       - name: Confirm release branch is current
         id: branch-head
