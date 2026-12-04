@@ -23,7 +23,10 @@ export TEST_PRIOR_LATEST=sha256:cccccccccccccccccccccccccccccccccccccccccccccccc
 export TEST_LATEST="$CONTAINER_IMAGE:latest"
 export TEST_ROLLBACK=clara-cloud-release:rollback
 mkdir -p -- "$DEPLOY_PATH/data"
-touch -- "$DEPLOY_PATH/compose.yaml" "$DEPLOY_PATH/.env"
+base_compose=$(printf 'name: clara\nservices:\n  clara:\n    image: %s' "$TEST_LATEST")
+base_env=EXISTING_SETTING=value
+printf '%s\n' "$base_compose" > "$DEPLOY_PATH/compose.yaml"
+printf '%s\n' "$base_env" > "$DEPLOY_PATH/.env"
 
 cat > "$bin/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -68,35 +71,52 @@ case "$1 ${2:-}" in
     ;;
   'compose version')
     ;;
-  'compose --file')
-    [[ $3 == compose.yaml && $4 == --project-name && $5 == clara-cloud && $6 == --env-file && $7 == /dev/null ]]
+  'compose --project-name')
+    [[ $3 == clara && $4 == --env-file && $5 == /dev/null && $6 == --file && $7 == compose.yaml ]]
     shift 7
     case "$1 ${2:-}" in
-      'config --services') printf 'clara-cloud\n' ;;
+      'config --services')
+        printf 'clara\n'
+        if [[ $TEST_MODE == wrong-service ]]; then
+          printf 'another-service\n'
+        fi
+        exit 0
+        ;;
       'config --images')
         if [[ $TEST_MODE == wrong-compose ]]; then
           printf '%s\n' "$CONTAINER_IMAGE:other"
         else
           printf '%s\n' "$TEST_LATEST"
         fi
+        exit 0
         ;;
+    esac
+    [[ $1 == --file && $2 == - ]]
+    shift 2
+    override=$(cat)
+    grep -Fxq '  clara:' <<<"$override"
+    grep -Fxq '      BILLING_CURRENCY: CNY' <<<"$override"
+    grep -Fxq '      LISTEN: "0.0.0.0:8080"' <<<"$override"
+    grep -Fxq '    healthcheck:' <<<"$override"
+    grep -Fq 'http://127.0.0.1:8080/api/health' <<<"$override"
+    case "$1 ${2:-}" in
       'up --detach')
-        [[ "$*" == 'up --detach --no-build --no-deps --pull never --wait --wait-timeout 60 clara-cloud' ]]
+        [[ "$*" == 'up --detach --no-build --no-deps --pull never --wait --wait-timeout 60 clara' ]]
         cat "$TEST_ROOT/latest" >> "$TEST_ROOT/up"
         cp "$TEST_ROOT/latest" "$TEST_ROOT/running"
         ;;
       'ps --all')
-        [[ "$*" == 'ps --all --quiet clara-cloud' ]]
+        [[ "$*" == 'ps --all --quiet clara' ]]
         if [[ -e $TEST_ROOT/running ]]; then
           printf 'container\n'
         fi
         ;;
       'ps --status')
-        [[ "$*" == 'ps --status running --quiet clara-cloud' ]]
+        [[ "$*" == 'ps --status running --quiet clara' ]]
         printf 'container\n'
         ;;
       'rm --stop')
-        [[ "$*" == 'rm --stop --force clara-cloud' ]]
+        [[ "$*" == 'rm --stop --force clara' ]]
         rm -- "$TEST_ROOT/running"
         touch "$TEST_ROOT/removed"
         ;;
@@ -205,6 +225,8 @@ run_case() {
   bash "$scripts/deploy.sh" > "$test_root/output" 2>&1 || status=$?
   [[ $status == "$expected_status" ]] || fail "unexpected status for $TEST_MODE"
   [[ -e $test_root/agent-stopped ]] || fail 'ssh-agent was not stopped'
+  cmp -s "$DEPLOY_PATH/compose.yaml" <(printf '%s\n' "$base_compose") || fail 'deployment changed the base Compose file'
+  cmp -s "$DEPLOY_PATH/.env" <(printf '%s\n' "$base_env") || fail 'deployment changed the environment file'
   [[ ! -e $DEPLOY_PATH/.release.env ]] || fail 'deployment created an image environment file'
   if grep -Fq -e "$DEPLOY_URL" -e "$DEPLOY_HOST" -e "$DEPLOY_SSH_PRIVATE_KEY" "$test_root/output"; then
     fail 'deployment details appeared in the log'
@@ -219,8 +241,19 @@ assert_active_image() {
 run_case success '' '' 0
 assert_active_image "$IMAGE_ID"
 
-run_case success "$IMAGE_ID" "$IMAGE_ID" 0
+encoded_path=${DEPLOY_PATH//%/%25}
+encoded_path=${encoded_path// /%20}
+encoded_path=${encoded_path//\'/%27}
+DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PORT$encoded_path" run_case success "$IMAGE_ID" "$IMAGE_ID" 0
 assert_active_image "$IMAGE_ID"
+
+DEPLOY_PORT=22 DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST$encoded_path" run_case success "$IMAGE_ID" "$IMAGE_ID" 0
+assert_active_image "$IMAGE_ID"
+
+if DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST/invalid%00" bash "$scripts/deploy.sh" > "$test_root/output" 2>&1; then
+  fail 'deployment accepted an invalid target path'
+fi
+grep -Fq 'Invalid URL encoding in DEPLOY_TARGETS' "$test_root/output" || fail 'the target path was not rejected during parsing'
 
 run_case wrong-image "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
 [[ ! -e $test_root/up ]] || fail 'an unverified image was applied'
@@ -229,6 +262,11 @@ run_case wrong-image "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
 run_case wrong-compose "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
 [[ ! -e $test_root/up && ! -e $test_root/rollback ]] || fail 'the wrong Compose image was applied'
 [[ $(cat "$test_root/latest") == "$TEST_PRIOR_LATEST" ]] || fail 'latest changed before Compose validation'
+
+run_case wrong-service "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
+grep -Fq 'Expected a single Clara Cloud service' "$test_root/output" || fail 'the extra Compose service was not rejected'
+[[ ! -e $test_root/up && ! -e $test_root/rollback ]] || fail 'the invalid Compose service was applied'
+[[ $(cat "$test_root/latest") == "$TEST_PRIOR_LATEST" ]] || fail 'latest changed before Compose service validation'
 
 run_case no-route '' '' 1
 [[ -e $test_root/removed && -d $DEPLOY_PATH/data ]] || fail 'first deployment cleanup did not preserve data'

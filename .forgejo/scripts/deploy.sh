@@ -6,6 +6,42 @@ fail() {
   exit 1
 }
 
+decode_target_component() {
+  local encoded=$1
+  local hex decoded_char
+  REPLY=
+  while [[ $encoded == *%* ]]; do
+    REPLY+=${encoded%%\%*}
+    encoded=${encoded#*%}
+    hex=${encoded:0:2}
+    [[ $hex =~ ^[0-9A-Fa-f]{2}$ && $hex != 00 ]] || fail 'Invalid URL encoding in DEPLOY_TARGETS'
+    printf -v decoded_char '%b' "\\x$hex"
+    REPLY+=$decoded_char
+    encoded=${encoded:2}
+  done
+  REPLY+=$encoded
+}
+
+if [[ -n ${DEPLOY_TARGETS:-} ]]; then
+  target=${DEPLOY_TARGETS#"${DEPLOY_TARGETS%%[![:space:]]*}"}
+  target=${target%"${target##*[![:space:]]}"}
+  target_pattern='^ssh://([^/:@?#,]+)@(\[[A-Za-z0-9:%._-]+\]|[A-Za-z0-9%._-]+)(:([0-9]+))?(/[^?#,]*)$'
+  [[ $target =~ $target_pattern ]] || fail 'DEPLOY_TARGETS must contain one SSH URL with a user and path'
+  DEPLOY_USER=${BASH_REMATCH[1]}
+  DEPLOY_HOST=${BASH_REMATCH[2]}
+  DEPLOY_PORT=${BASH_REMATCH[4]:-22}
+  DEPLOY_PATH=${BASH_REMATCH[5]}
+
+  DEPLOY_HOST=${DEPLOY_HOST#\[}
+  DEPLOY_HOST=${DEPLOY_HOST%\]}
+  decode_target_component "$DEPLOY_USER"
+  DEPLOY_USER=$REPLY
+  decode_target_component "$DEPLOY_HOST"
+  DEPLOY_HOST=$REPLY
+  decode_target_component "$DEPLOY_PATH"
+  DEPLOY_PATH=$REPLY
+fi
+
 for name in CONTAINER_IMAGE VERSION IMAGE_ID DEPLOY_HOST DEPLOY_PORT DEPLOY_USER DEPLOY_PATH DEPLOY_URL DEPLOY_SSH_PRIVATE_KEY DEPLOY_KNOWN_HOSTS; do
   [[ -n ${!name:-} ]] || fail "$name is required"
 done

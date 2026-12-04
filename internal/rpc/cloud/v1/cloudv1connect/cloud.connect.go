@@ -618,7 +618,7 @@ type CloudServiceClient interface {
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
 	// SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
-	// ControlClara pauses, resumes, or resets the current account's personal Agent.
+	// ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	// ListConversations lists conversations visible to the current account.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)
@@ -2949,7 +2949,7 @@ type CloudServiceHandler interface {
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
 	// SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
 	SetConversationPresentation(context.Context, *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error)
-	// ControlClara pauses, resumes, or resets the current account's personal Agent.
+	// ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.
 	ControlClara(context.Context, *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error)
 	// ListConversations lists conversations visible to the current account.
 	ListConversations(context.Context, *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error)

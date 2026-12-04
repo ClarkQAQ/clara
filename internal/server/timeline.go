@@ -112,7 +112,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		includeActive := req.Before == 0
 		if selected.Kind == conversation.KindOrdinary {
 			msg.BranchAfterMessageSequence = selected.BranchAfterMessageSequence
-			msg.TimelineRevision, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id), event.KindEQ("timeline.regenerated"))
+			msg.TimelineRevision, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id), event.KindEQ(agent.TimelineRegeneratedEvent))
 			if err != nil {
 				return err
 			}
@@ -125,6 +125,16 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				if err != nil {
 					return err
 				}
+			}
+		} else if selected.Kind == conversation.KindClara && msg.Cursor != 0 {
+			// Clearing messages replaces the previous events with a marker at the start of the timeline.
+			first, err := tx.Event.Query().Where(event.ConversationIDEQ(id)).
+				Order(ent.Asc(event.FieldID)).Select(event.FieldKind).First(ctx)
+			if err != nil {
+				return err
+			}
+			if first.Kind == agent.TimelineClearedEvent {
+				msg.TimelineRevision = first.ID
 			}
 		}
 		msg.ContextOperations, err = timelineContextOperations(ctx, tx, id, rows, !msg.HasOlder && req.After == 0, includeActive)

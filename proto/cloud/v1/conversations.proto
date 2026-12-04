@@ -499,7 +499,7 @@ message GetTimelineResponse {
   string retry_turn_id = 12;
   // ID of the reply that can currently be retried. Omit retry_turn_id when using this value.
   string retry_message_id = 13;
-  // Sequence number of the most recent reply regeneration event in the timeline.
+  // Event sequence of the latest reply regeneration or personal Agent message clear.
   int64 timeline_revision = 14;
   // Turn file index used to resolve attachment: links in message text.
   repeated TurnFiles turn_files = 15;
@@ -957,9 +957,11 @@ enum ClaraAction {
   CLARA_ACTION_RESTART = 2;
   // Clears the working context after work has finished, preserving visible messages.
   CLARA_ACTION_RESET = 3;
+  // Permanently clears conversation messages and working context after work has finished.
+  CLARA_ACTION_CLEAR_MESSAGES = 4;
 }
 
-// Pauses, resumes, or resets the personal Agent.
+// Controls the personal Agent or clears its messages and working context.
 message ControlClaraRequest {
   // Personal Agent conversation ID.
   string id = 1;

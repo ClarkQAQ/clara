@@ -61,6 +61,100 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 	})
 }
 
+func TestControlClaraClearMessagesRevisesTimeline(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		fixture, client := testConversationStreams(t, database)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		owner, other := fixture.token["one"], fixture.token["two"]
+		clara, err := fixture.app.Agents.Clara.Ensure(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const oldText = "old clear timeline history"
+		seedUserMessages(t, ctx, database.Message, clara.ID, "clear-history-", oldText, 51, 0)
+		ordinary, err := fixture.app.Agents.Create(ctx, "one", "Other chat", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seedUserMessages(t, ctx, database.Message, ordinary.ID, "ordinary-history-", oldText, 1, 0)
+
+		clear := func(id, token string) error {
+			t.Helper()
+			_, err := client.ControlClara(ctx, preferenceRequest(&v1.ControlClaraRequest{
+				Id: id, Action: v1.ClaraAction_CLARA_ACTION_CLEAR_MESSAGES,
+			}, token))
+			return err
+		}
+		if err := clear(clara.ID, other); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("cross-account clear: %v", err)
+		}
+		if err := clear(ordinary.ID, owner); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("ordinary conversation clear: %v", err)
+		}
+		if _, err := client.SetClaraMessageReaction(ctx, preferenceRequest(&v1.SetClaraMessageReactionRequest{
+			Id: clara.ID, MessageId: "clear-history-51", Emoji: "👍",
+		}, owner)); err != nil {
+			t.Fatal(err)
+		}
+		page := func(before int64) *v1.GetClaraTimelineResponse {
+			t.Helper()
+			result, err := client.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{
+				Id: clara.ID, Before: before,
+			}, owner))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.Msg
+		}
+		old := page(0)
+		if len(old.Messages) != 50 || !old.HasOlder || len(old.Reactions) != 1 || old.TimelineRevision != 0 {
+			t.Fatalf("initial timeline: %d messages, older=%v, %d reactions, revision=%d",
+				len(old.Messages), old.HasOlder, len(old.Reactions), old.TimelineRevision)
+		}
+
+		stream, err := client.WatchClara(ctx, preferenceRequest(&v1.WatchClaraRequest{
+			Id: clara.ID, After: old.Cursor - 1,
+		}, owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stream.Close()
+		if event := receiveStream(t, stream).GetEvent(); event.GetSequence() != old.Cursor {
+			t.Fatalf("initial event: %v", event)
+		}
+		if err := clear(clara.ID, owner); err != nil {
+			t.Fatal(err)
+		}
+		cleared := receiveStream(t, stream).GetEvent()
+		if cleared.GetKind() != agent.TimelineClearedEvent || cleared.GetSequence() <= old.Cursor {
+			t.Fatalf("clear event: %v", cleared)
+		}
+		for _, before := range []int64{0, old.Messages[0].Sequence} {
+			snapshot := page(before)
+			if len(snapshot.Messages) != 0 || len(snapshot.Turns) != 0 || len(snapshot.Process) != 0 ||
+				len(snapshot.Reactions) != 0 || len(snapshot.ContextOperations) != 0 || snapshot.HasOlder ||
+				snapshot.TimelineRevision != cleared.Sequence {
+				t.Fatalf("cleared timeline before %d: %v", before, snapshot)
+			}
+		}
+		search, err := client.SearchMessages(ctx, preferenceRequest(&v1.SearchMessagesRequest{Term: oldText}, owner))
+		if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].ConversationId != ordinary.ID {
+			t.Fatalf("search after clear: %v, %v", search, err)
+		}
+		if _, err := client.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{
+			Id: clara.ID, Text: "first message after clear", RequestId: "after-clear",
+		}, owner)); err != nil {
+			t.Fatal(err)
+		}
+		next := page(0)
+		if len(next.Messages) != 1 || next.Messages[0].Text != "first message after clear" ||
+			next.Messages[0].Sequence <= old.Messages[49].Sequence || next.TimelineRevision != cleared.Sequence || next.Cursor <= cleared.Sequence {
+			t.Fatalf("timeline with new message: %v", next)
+		}
+	})
+}
+
 func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	ctx := context.Background()
 	database, err := testutil.Open(ctx, t.TempDir())

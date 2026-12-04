@@ -112,6 +112,8 @@ message GetClaraTimelineResponse {
   repeated ContextOperation context_operations = 8;
   // Reactions for this message page and requested changes, ordered by version ascending.
   repeated ClaraMessageReactionState reactions = 9;
+  // Event sequence of the last message clear. Discard cached pages when it changes.
+  int64 timeline_revision = 10;
 }
 
 // Reactions from the current account and personal Agent on the same message.

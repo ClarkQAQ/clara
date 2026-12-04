@@ -152,7 +152,7 @@ service CloudService {
   rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
   // SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
   rpc SetConversationPresentation(SetConversationPresentationRequest) returns (SetConversationPresentationResponse);
-  // ControlClara pauses, resumes, or resets the current account's personal Agent.
+  // ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.
   rpc ControlClara(ControlClaraRequest) returns (ControlClaraResponse);
   // ListConversations lists conversations visible to the current account.
   rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);

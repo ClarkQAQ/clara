@@ -159,7 +159,11 @@ func (s *Server) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.G
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	return connect.NewResponse(&v1.GetClaraTimelineResponse{Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process, HasOlder: m.HasOlder, Queue: m.Queue, ContextOperations: m.ContextOperations, Reactions: reactions.states}), nil
+	return connect.NewResponse(&v1.GetClaraTimelineResponse{
+		Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process,
+		HasOlder: m.HasOlder, Queue: m.Queue, ContextOperations: m.ContextOperations,
+		Reactions: reactions.states, TimelineRevision: m.TimelineRevision,
+	}), nil
 }
 func (s *Server) WatchClara(ctx context.Context, req *connect.Request[v1.WatchClaraRequest], stream *connect.ServerStream[v1.WatchClaraResponse]) error {
 	if err := s.residentAccess(ctx, req.Header(), req.Msg.Id); err != nil {
