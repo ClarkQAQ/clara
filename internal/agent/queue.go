@@ -280,6 +280,14 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if c.Kind == "clara" {
+			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID, legacyID)
+			if err != nil {
+				return err
+			}
+			if cleared != "" {
+				result.MessageID, result.Status = cleared, string(sub.StatusRemoved)
+				return nil
+			}
 			c.PlanMode = false
 		}
 		if source != nil && source.Approve {

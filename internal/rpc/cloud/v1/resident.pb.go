@@ -608,9 +608,11 @@ type GetClaraTimelineResponse struct {
 	// Context operations associated with the current timeline range.
 	ContextOperations []*ContextOperation `protobuf:"bytes,8,rep,name=context_operations,json=contextOperations,proto3" json:"context_operations,omitempty"`
 	// Reactions for this message page and requested changes, ordered by version ascending.
-	Reactions     []*ClaraMessageReactionState `protobuf:"bytes,9,rep,name=reactions,proto3" json:"reactions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Reactions []*ClaraMessageReactionState `protobuf:"bytes,9,rep,name=reactions,proto3" json:"reactions,omitempty"`
+	// Event sequence of the last message clear. Discard cached pages when it changes.
+	TimelineRevision int64 `protobuf:"varint,10,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetClaraTimelineResponse) Reset() {
@@ -704,6 +706,13 @@ func (x *GetClaraTimelineResponse) GetReactions() []*ClaraMessageReactionState {
 		return x.Reactions
 	}
 	return nil
+}
+
+func (x *GetClaraTimelineResponse) GetTimelineRevision() int64 {
+	if x != nil {
+		return x.TimelineRevision
+	}
+	return 0
 }
 
 // Reactions from the current account and personal Agent on the same message.
@@ -1135,7 +1144,7 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\x03R\x06before\x12,\n" +
 	"\x0freactions_after\x18\x04 \x01(\x03H\x00R\x0ereactionsAfter\x88\x01\x01B\x12\n" +
-	"\x10_reactions_after\"\xac\x03\n" +
+	"\x10_reactions_after\"\xd9\x03\n" +
 	"\x18GetClaraTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.cloud.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.cloud.v1.TurnR\x05turns\x12\x16\n" +
@@ -1145,7 +1154,9 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\tplan_mode\x18\x06 \x01(\bR\bplanMode\x12,\n" +
 	"\x05queue\x18\a \x01(\v2\x16.cloud.v1.MessageQueueR\x05queue\x12I\n" +
 	"\x12context_operations\x18\b \x03(\v2\x1a.cloud.v1.ContextOperationR\x11contextOperations\x12A\n" +
-	"\treactions\x18\t \x03(\v2#.cloud.v1.ClaraMessageReactionStateR\treactions\"\x94\x01\n" +
+	"\treactions\x18\t \x03(\v2#.cloud.v1.ClaraMessageReactionStateR\treactions\x12+\n" +
+	"\x11timeline_revision\x18\n" +
+	" \x01(\x03R\x10timelineRevision\"\x94\x01\n" +
 	"\x19ClaraMessageReactionState\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +

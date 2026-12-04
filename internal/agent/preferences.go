@@ -197,7 +197,7 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 			if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
 				return err
 			}
-		case "reset":
+		case "reset", "clear_messages":
 			if err := ensureIdle(ctx, tx, conversation); err != nil {
 				return err
 			}
@@ -227,6 +227,11 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 			}
 			if err := resetProjectContextFloor(ctx, tx, value); err != nil {
 				return err
+			}
+			if action == "clear_messages" {
+				if err := s.clearClaraMessages(ctx, tx, value); err != nil {
+					return err
+				}
 			}
 		default:
 			return ErrInvalid

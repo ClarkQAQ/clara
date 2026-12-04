@@ -574,6 +574,10 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if role == "goal" || approve {
 				return ErrNotOrdinary
 			}
+			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID, legacyID)
+			if err != nil || cleared != "" {
+				return err
+			}
 			value.PlanMode = false
 		}
 		if value.Archived && !approve {

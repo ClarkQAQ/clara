@@ -623,7 +623,7 @@ export const CloudService: GenService<{
     output: typeof SetConversationPresentationResponseSchema;
   },
   /**
-   * ControlClara pauses, resumes, or resets the current account's personal Agent.
+   * ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.
    *
    * @generated from rpc cloud.v1.CloudService.ControlClara
    */

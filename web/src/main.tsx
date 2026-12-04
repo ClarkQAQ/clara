@@ -1235,6 +1235,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const [acting, setActing] = useState(false)
   const actionLock = useRef(false)
   const queueRequest = useRef<{key:string;id:string;version:bigint} | undefined>(undefined)
+  const observedTimelineRevision = useRef(timelineRevision)
   const sendLock = useRef(false)
   const [altHeld, setAltHeld] = useState(false)
   const [restoredReply, setRestoredReply] = useState<string>()
@@ -1317,6 +1318,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     if (reply) setRestoredQuestion(undefined)
   }, [reply])
   useLayoutEffect(() => {
+    observedTimelineRevision.current = timelineRevision
     setRestoredReply(undefined)
     setRestoredQuestion(undefined)
     if (!homeDraftState) requestId.current = ''
@@ -1427,6 +1429,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     if (!conversationId || !queue || actionLock.current || sendLock.current) return
     if (action === 'withdraw' && uploadRequest.current) return
     if (queueSchedulingBlocked && (action === 'resume' || action === 'steer')) return
+    const revision = observedTimelineRevision.current
     actionLock.current = true
     setActing(true)
     try {
@@ -1437,14 +1440,15 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       if (result.queue) setQueue?.(result.queue)
       if (result.withdrawn) {
         const item = result.withdrawn
+        const currentRevision = observedTimelineRevision.current === revision
         setValue(item.draft)
         setAttachments(item.attachments.map(file => ({path:file.path,name:file.name})))
         setSkills(item.skills)
         setKnowledge(item.knowledgeReferences.map(({spaceId,pageId}) => ({spaceId,pageId,title:pageId ? 'Wiki 页面' : 'Wiki 空间'})))
         setRestoredKnowledgeContext(item.knowledgeContext)
         clearReply?.()
-        setRestoredReply(item.replyTo || undefined)
-        setRestoredQuestion(item.questionQuote ? {id: item.id, quote: item.questionQuote} : undefined)
+        setRestoredReply(currentRevision && item.replyTo ? item.replyTo : undefined)
+        setRestoredQuestion(currentRevision && item.questionQuote ? {id: item.id, quote: item.questionQuote} : undefined)
         requestId.current = ''
         setActionSearch(undefined)
         if (pendingWithdrawal) focusAfterWithdrawal.current = true
@@ -1771,6 +1775,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
     setReactions(previous => {
       let merged: Map<string, ClaraReactionState> | undefined
       for (const update of updates) {
+        if (update.version <= timelineRevision.current) continue
         const current = (merged ?? previous).get(update.messageId)
         if (current && current.version >= update.version) continue
         merged ??= new Map(previous)
@@ -1816,13 +1821,16 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
         ? api.getClaraTimeline({id, reactionsAfter: subscribed ? snapshotCursor : undefined}, {signal})
         : api.getTimeline({id}, {signal}))
       if (signal.aborted) return
-      if ('reactions' in value) mergeReactions(value.reactions)
       if ('titlePending' in value) updateTitle.current(id, value)
-      const revision = 'timelineRevision' in value ? value.timelineRevision : 0n
+      const revision = value.timelineRevision
       const invalidated = timelineRevision.current !== revision
       if (invalidated) {
         timelineRevision.current = revision
         loading.current?.abort()
+      }
+      if ('reactions' in value) {
+        if (invalidated) setReactions(new Map())
+        mergeReactions(value.reactions)
       }
       const recoveredFeedback = new Map<string, FeedbackState>()
       const first = value.messages[0]?.sequence
@@ -1833,7 +1841,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
         while (before > oldest) {
           const page = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before, after: oldest - 1n}, {signal})
           if (signal.aborted) return
-          if (('timelineRevision' in page && page.timelineRevision !== revision) || !page.messages.length) break
+          if (page.timelineRevision !== revision || !page.messages.length) break
           for (const message of page.messages) recoveredFeedback.set(message.id, message)
           before = page.messages[0].sequence
         }
@@ -1844,9 +1852,10 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
         const older = first !== undefined && !gap
           ? previous.messages.filter(item => item.sequence < first).map(message => mergeMessageFeedback(message, recoveredFeedback.get(message.id)))
           : []
+        const feedbackUpdates = resident && invalidated ? new Map<string, FeedbackState>() : previous.feedbackUpdates
         const previousByID = new Map(previous.messages.map(message => [message.id, message]))
         const messages = value.messages.map(message => mergeMessageFeedback(
-          mergeMessageFeedback(message, previousByID.get(message.id)), previous.feedbackUpdates.get(message.id)))
+          mergeMessageFeedback(message, previousByID.get(message.id)), feedbackUpdates.get(message.id)))
         const freshTurns = new Set(value.turns.map(turn => turn.id))
         const olderTurnIDs = new Set(older.map(message => message.turnId))
         const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id))
@@ -1868,7 +1877,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
             if (!known.has(message.id) || previous.liveMessages.has(message.id)) liveMessages.add(message.id)
           }
         }
-        return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates: previous.feedbackUpdates,
+        return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates,
           events: mergeEvents(oldEvents, value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
           oldestPagedSequence: gap ? undefined : previous.oldestPagedSequence,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
@@ -1933,7 +1942,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
               continue
             }
             flush()
-            if (['state', 'message', 'mode', 'queue', 'context.operation', 'conversation.title', 'timeline.regenerated'].includes(event.kind)) await snapshot(true)
+            if (['state', 'message', 'mode', 'queue', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) await snapshot(true)
             else {
               if (event.kind === 'lock') {
                 if (!resident) await snapshot(true)
@@ -1994,7 +2003,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
     setFailedPage(undefined)
     try {
       const value = await (resident ? api.getClaraTimeline : api.getTimeline)({id, before}, {signal: controller.signal})
-      if (controller.signal.aborted || ('timelineRevision' in value && value.timelineRevision !== timelineRevision.current)) return
+      if (controller.signal.aborted || value.timelineRevision !== timelineRevision.current) return
       commitPage(() => {
         if ('reactions' in value) mergeReactions(value.reactions)
         setTimeline(previous => {
@@ -2223,6 +2232,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     observedRevision.current = timelineRevision
     setReply(undefined)
     setTurnTarget(undefined)
+    if (conversation.clara) {
+      setContextOpen(false)
+      setReactionMenu(undefined)
+    }
     jumpToLatest()
   }, [timelineRevision])
 
@@ -2544,6 +2557,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   async function control(action:ClaraAction) {
     await api.controlClara({id: conversation.id, action})
     setMenu(false)
+    if (action === ClaraAction.CLEAR_MESSAGES) {
+      setReply(undefined)
+      void refreshTimeline()
+    }
   }
 
   const byTurn = new Map(turns.map(turn => [turn.id, turn]))
@@ -2743,6 +2760,14 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
               danger: true,
               run: () => control(ClaraAction.RESET),
             })}><RotateCcw />重置上下文</button>
+            <button type="button" className="nav-row danger" disabled={!canEditChat || !!running || forceQueue || !!queue?.messages.length}
+              onClick={() => confirmFromMenu({
+                title: '清空消息',
+                description: `将永久删除 ${conversation.title} 的聊天消息并清空上下文。`,
+                label: '清空消息',
+                danger: true,
+                run: () => control(ClaraAction.CLEAR_MESSAGES),
+              })}><TrashIcon />清空消息</button>
           </>}
           {!conversation.clara && <><button className="nav-row" disabled={conversation.locked} onClick={() => void archive()}><ArchiveIcon />{conversation.archived ? '恢复' : '归档'}</button>
             <button className="nav-row danger" disabled={conversation.locked} onClick={() => confirmFromMenu(deleteConversation(conversation, goHome))}><TrashIcon />永久删除</button></>}

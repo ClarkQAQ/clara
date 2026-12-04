@@ -1264,7 +1264,7 @@ Authorization: Bearer {{token}}
 }
 
 ### ControlClara
-# ControlClara pauses, resumes, or resets the current account's personal Agent.
+# ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.
 # id (string) — Personal Agent conversation ID.
 # action (cloud.v1.ClaraAction) — Control operation to perform.
 # @name ControlClara

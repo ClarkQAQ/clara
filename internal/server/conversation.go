@@ -169,7 +169,12 @@ func (s *Server) ControlClara(ctx context.Context, req *connect.Request[v1.Contr
 	if err != nil {
 		return nil, err
 	}
-	action := map[v1.ClaraAction]string{v1.ClaraAction_CLARA_ACTION_PAUSE: "pause", v1.ClaraAction_CLARA_ACTION_RESTART: "restart", v1.ClaraAction_CLARA_ACTION_RESET: "reset"}[req.Msg.Action]
+	action := map[v1.ClaraAction]string{
+		v1.ClaraAction_CLARA_ACTION_PAUSE:          "pause",
+		v1.ClaraAction_CLARA_ACTION_RESTART:        "restart",
+		v1.ClaraAction_CLARA_ACTION_RESET:          "reset",
+		v1.ClaraAction_CLARA_ACTION_CLEAR_MESSAGES: "clear_messages",
+	}[req.Msg.Action]
 	item, err := s.Agents.ControlClara(ctx, account.ID, req.Msg.Id, action)
 	return response(&v1.ControlClaraResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
 }

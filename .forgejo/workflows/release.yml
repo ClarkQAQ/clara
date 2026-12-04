@@ -2,6 +2,8 @@ name: Publish and deploy image
 
 on:
   push:
+    branches:
+      - master
   workflow_dispatch:
 
 concurrency:
@@ -10,9 +12,11 @@ concurrency:
 
 jobs:
   release:
-    if: ${{ forgejo.ref == format('refs/heads/{0}', vars.RELEASE_BRANCH) }}
+    if: ${{ forgejo.ref == 'refs/heads/master' }}
     runs-on: ${{ vars.RUNNER_LABEL }}
     timeout-minutes: 45
+    env:
+      PUBLISH_USER: ${{ vars.PUBLISH_USER }}
 
     steps:
       - name: Check out release revision
@@ -42,6 +46,21 @@ jobs:
           done
           docker info >/dev/null
           bash .forgejo/scripts/deploy_test.sh
+
+      - name: Resolve publication settings
+        shell: bash
+        env:
+          PUBLISH_URL: ${{ vars.PUBLISH_URL }}
+        run: |
+          set -euo pipefail
+          publish_host=${PUBLISH_URL#https://}
+          publish_host=${publish_host%/}
+          if [[ "$PUBLISH_URL" != https://* || ! "$publish_host" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ || -z "$PUBLISH_USER" ]]; then
+            echo 'Configure PUBLISH_URL as an HTTPS origin and set PUBLISH_USER.' >&2
+            exit 1
+          fi
+          printf 'PUBLISH_HOST=%s\nCONTAINER_IMAGE=%s/%s\n' \
+            "$publish_host" "$publish_host" "$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
 
       - name: Install Protocol Buffers compiler
         shell: bash
@@ -78,26 +97,21 @@ jobs:
       - name: Test Go packages and build Linux binary
         shell: bash
         env:
-          MODULE_HOST: ${{ secrets.MODULE_HOST }}
-          MODULE_USER: ${{ secrets.MODULE_USER }}
-          MODULE_TOKEN: ${{ secrets.MODULE_TOKEN }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ ! "$MODULE_HOST" =~ ^[A-Za-z0-9.-]+(:[0-9]+)?$ || -z "$MODULE_USER" || -z "$MODULE_TOKEN" ]]; then
-            echo 'Configure the private Go module host and credentials.' >&2
-            exit 1
-          fi
+          : "${PUBLISH_TOKEN:?Set the PUBLISH_TOKEN secret}"
 
           umask 077
           netrc=$(mktemp "$RUNNER_TEMP/clara-cloud-netrc.XXXXXX")
           trap 'rm -f -- "$netrc"' EXIT
           printf 'machine %s\nlogin %s\npassword %s\n' \
-            "${MODULE_HOST%%:*}" "$MODULE_USER" "$MODULE_TOKEN" > "$netrc"
-          auth=$(printf '%s:%s' "$MODULE_USER" "$MODULE_TOKEN" | base64 -w 0)
+            "${PUBLISH_HOST%%:*}" "$PUBLISH_USER" "$PUBLISH_TOKEN" > "$netrc"
+          auth=$(printf '%s:%s' "$PUBLISH_USER" "$PUBLISH_TOKEN" | base64 -w 0)
           printf '::add-mask::%s\n' "$auth"
-          export NETRC="$netrc" GOAUTH=netrc GOPRIVATE="$MODULE_HOST" GOWORK=off GOFLAGS=-mod=readonly
+          export NETRC="$netrc" GOAUTH=netrc GOPRIVATE="$PUBLISH_HOST" GOWORK=off GOFLAGS=-mod=readonly
           export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://$MODULE_HOST/.extraHeader"
+          export GIT_CONFIG_KEY_0="http.https://$PUBLISH_HOST/.extraHeader"
           export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
 
           sh scripts/verify-go-modules.sh
@@ -111,11 +125,9 @@ jobs:
         shell: bash
         env:
           BASE_IMAGE: ${{ vars.BASE_IMAGE }}
-          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
         run: |
           set -euo pipefail
           : "${BASE_IMAGE:?Set the BASE_IMAGE variable}"
-          : "${CONTAINER_IMAGE:?Set the CONTAINER_IMAGE secret}"
           revision=$(git rev-parse HEAD)
           test "$revision" = "$GITHUB_SHA"
           version="r$(git rev-list --count HEAD).g${revision:0:12}.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
@@ -135,8 +147,6 @@ jobs:
 
       - name: Smoke test container and embedded WebUI
         shell: bash
-        env:
-          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
         run: |
           set -euo pipefail
           umask 077
@@ -171,25 +181,18 @@ jobs:
       - name: Publish and verify the versioned image
         shell: bash
         env:
-          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
-          REGISTRY_HOST: ${{ secrets.REGISTRY_HOST }}
-          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ "$CONTAINER_IMAGE" != "$REGISTRY_HOST/"* || -z "$REGISTRY_USER" || -z "$REGISTRY_TOKEN" ]]; then
-            echo 'Configure the matching registry host, image and credentials.' >&2
-            exit 1
-          fi
           umask 077
           registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
           trap 'rm -rf -- "$registry_config"' EXIT
           for config in auth anonymous; do
             mkdir "$registry_config/$config"
-            jq -cn --arg host "$REGISTRY_HOST" '{auths:{($host):{}}}' > "$registry_config/$config/config.json"
+            jq -cn --arg host "$PUBLISH_HOST" '{auths:{($host):{}}}' > "$registry_config/$config/config.json"
           done
-          printf '%s' "$REGISTRY_TOKEN" | docker --config "$registry_config/auth" \
-            login "$REGISTRY_HOST" --username "$REGISTRY_USER" --password-stdin >/dev/null
+          printf '%s' "$PUBLISH_TOKEN" | docker --config "$registry_config/auth" \
+            login "$PUBLISH_HOST" --username "$PUBLISH_USER" --password-stdin >/dev/null
 
           image="$CONTAINER_IMAGE:$VERSION"
           docker --config "$registry_config/auth" push "$image"
@@ -216,7 +219,7 @@ jobs:
         env:
           API_URL: ${{ forgejo.api_url }}
           API_TOKEN: ${{ forgejo.token }}
-          RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH }}
+          RELEASE_BRANCH: ${{ forgejo.ref_name }}
         run: |
           set -euo pipefail
           encoded_branch=$(jq -rn --arg branch "$RELEASE_BRANCH" '$branch | @uri')
@@ -234,32 +237,25 @@ jobs:
         if: ${{ steps.branch-head.outputs.current == 'true' }}
         shell: bash
         env:
-          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_TARGETS: ${{ vars.DEPLOY_TARGETS }}
           DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
         run: bash .forgejo/scripts/deploy.sh
 
       - name: Promote the deployed image to latest
         if: ${{ steps.branch-head.outputs.current == 'true' }}
         shell: bash
         env:
-          CONTAINER_IMAGE: ${{ secrets.CONTAINER_IMAGE }}
-          REGISTRY_HOST: ${{ secrets.REGISTRY_HOST }}
-          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
           registry_config=$(mktemp -d "$RUNNER_TEMP/clara-cloud-registry.XXXXXX")
           trap 'rm -rf -- "$registry_config"' EXIT
-          jq -cn --arg host "$REGISTRY_HOST" '{auths:{($host):{}}}' > "$registry_config/config.json"
-          printf '%s' "$REGISTRY_TOKEN" | docker --config "$registry_config" \
-            login "$REGISTRY_HOST" --username "$REGISTRY_USER" --password-stdin >/dev/null
+          jq -cn --arg host "$PUBLISH_HOST" '{auths:{($host):{}}}' > "$registry_config/config.json"
+          printf '%s' "$PUBLISH_TOKEN" | docker --config "$registry_config" \
+            login "$PUBLISH_HOST" --username "$PUBLISH_USER" --password-stdin >/dev/null
 
           docker image tag "$CONTAINER_IMAGE:$VERSION" "$CONTAINER_IMAGE:latest"
           docker --config "$registry_config" push "$CONTAINER_IMAGE:latest"

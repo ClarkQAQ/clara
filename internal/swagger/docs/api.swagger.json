@@ -1065,7 +1065,7 @@
     },
     "/cloud.v1.CloudService/ControlClara": {
       "post": {
-        "summary": "ControlClara pauses, resumes, or resets the current account's personal Agent.",
+        "summary": "ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.",
         "operationId": "CloudService_ControlClara",
         "responses": {
           "200": {
@@ -1078,7 +1078,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Pauses, resumes, or resets the personal Agent.",
+            "description": "Controls the personal Agent or clears its messages and working context.",
             "in": "body",
             "required": true,
             "schema": {
@@ -7165,10 +7165,11 @@
         "CLARA_ACTION_UNSPECIFIED",
         "CLARA_ACTION_PAUSE",
         "CLARA_ACTION_RESTART",
-        "CLARA_ACTION_RESET"
+        "CLARA_ACTION_RESET",
+        "CLARA_ACTION_CLEAR_MESSAGES"
       ],
       "default": "CLARA_ACTION_UNSPECIFIED",
-      "description": "Control operations available for the personal Agent.\n\n - CLARA_ACTION_UNSPECIFIED: Unspecified operation. Invalid in requests.\n - CLARA_ACTION_PAUSE: Pauses the personal Agent and stops any running turn.\n - CLARA_ACTION_RESTART: Resumes the personal Agent and restarts queue progression.\n - CLARA_ACTION_RESET: Clears the working context after work has finished, preserving visible messages."
+      "description": "Control operations available for the personal Agent.\n\n - CLARA_ACTION_UNSPECIFIED: Unspecified operation. Invalid in requests.\n - CLARA_ACTION_PAUSE: Pauses the personal Agent and stops any running turn.\n - CLARA_ACTION_RESTART: Resumes the personal Agent and restarts queue progression.\n - CLARA_ACTION_RESET: Clears the working context after work has finished, preserving visible messages.\n - CLARA_ACTION_CLEAR_MESSAGES: Permanently clears conversation messages and working context after work has finished."
     },
     "v1ClaraMessageReactionState": {
       "type": "object",
@@ -7365,7 +7366,7 @@
           ]
         }
       },
-      "description": "Pauses, resumes, or resets the personal Agent."
+      "description": "Controls the personal Agent or clears its messages and working context."
     },
     "v1ControlClaraResponse": {
       "type": "object",
@@ -9291,6 +9292,11 @@
             "$ref": "#/definitions/v1ClaraMessageReactionState"
           },
           "description": "Reactions for this message page and requested changes, ordered by version ascending."
+        },
+        "timelineRevision": {
+          "type": "string",
+          "format": "int64",
+          "description": "Event sequence of the last message clear. Discard cached pages when it changes."
         }
       },
       "description": "A page of personal Agent messages and current timeline state."
@@ -9738,7 +9744,7 @@
         "timelineRevision": {
           "type": "string",
           "format": "int64",
-          "description": "Sequence number of the most recent reply regeneration event in the timeline."
+          "description": "Event sequence of the latest reply regeneration or personal Agent message clear."
         },
         "turnFiles": {
           "type": "array",

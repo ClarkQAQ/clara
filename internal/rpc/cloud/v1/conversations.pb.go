@@ -197,6 +197,8 @@ const (
 	ClaraAction_CLARA_ACTION_RESTART ClaraAction = 2
 	// Clears the working context after work has finished, preserving visible messages.
 	ClaraAction_CLARA_ACTION_RESET ClaraAction = 3
+	// Permanently clears conversation messages and working context after work has finished.
+	ClaraAction_CLARA_ACTION_CLEAR_MESSAGES ClaraAction = 4
 )
 
 // Enum value maps for ClaraAction.
@@ -206,12 +208,14 @@ var (
 		1: "CLARA_ACTION_PAUSE",
 		2: "CLARA_ACTION_RESTART",
 		3: "CLARA_ACTION_RESET",
+		4: "CLARA_ACTION_CLEAR_MESSAGES",
 	}
 	ClaraAction_value = map[string]int32{
-		"CLARA_ACTION_UNSPECIFIED": 0,
-		"CLARA_ACTION_PAUSE":       1,
-		"CLARA_ACTION_RESTART":     2,
-		"CLARA_ACTION_RESET":       3,
+		"CLARA_ACTION_UNSPECIFIED":    0,
+		"CLARA_ACTION_PAUSE":          1,
+		"CLARA_ACTION_RESTART":        2,
+		"CLARA_ACTION_RESET":          3,
+		"CLARA_ACTION_CLEAR_MESSAGES": 4,
 	}
 )
 
@@ -2964,7 +2968,7 @@ type GetTimelineResponse struct {
 	RetryTurnId string `protobuf:"bytes,12,opt,name=retry_turn_id,json=retryTurnId,proto3" json:"retry_turn_id,omitempty"`
 	// ID of the reply that can currently be retried. Omit retry_turn_id when using this value.
 	RetryMessageId string `protobuf:"bytes,13,opt,name=retry_message_id,json=retryMessageId,proto3" json:"retry_message_id,omitempty"`
-	// Sequence number of the most recent reply regeneration event in the timeline.
+	// Event sequence of the latest reply regeneration or personal Agent message clear.
 	TimelineRevision int64 `protobuf:"varint,14,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
 	// Turn file index used to resolve attachment: links in message text.
 	TurnFiles []*TurnFiles `protobuf:"bytes,15,rep,name=turn_files,json=turnFiles,proto3" json:"turn_files,omitempty"`
@@ -6006,7 +6010,7 @@ func (x *SetConversationPresentationResponse) GetConversation() *Conversation {
 	return nil
 }
 
-// Pauses, resumes, or resets the personal Agent.
+// Controls the personal Agent or clears its messages and working context.
 type ControlClaraRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Personal Agent conversation ID.
@@ -7518,12 +7522,13 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x18TimelineSubscriptionCode\x12*\n" +
 	"&TIMELINE_SUBSCRIPTION_CODE_UNSPECIFIED\x10\x00\x12-\n" +
 	")TIMELINE_SUBSCRIPTION_CODE_CURSOR_EXPIRED\x10\x01\x12(\n" +
-	"$TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND\x10\x02*u\n" +
+	"$TIMELINE_SUBSCRIPTION_CODE_NOT_FOUND\x10\x02*\x96\x01\n" +
 	"\vClaraAction\x12\x1c\n" +
 	"\x18CLARA_ACTION_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CLARA_ACTION_PAUSE\x10\x01\x12\x18\n" +
 	"\x14CLARA_ACTION_RESTART\x10\x02\x12\x16\n" +
-	"\x12CLARA_ACTION_RESET\x10\x03B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"\x12CLARA_ACTION_RESET\x10\x03\x12\x1f\n" +
+	"\x1bCLARA_ACTION_CLEAR_MESSAGES\x10\x04B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_conversations_proto_rawDescOnce sync.Once
