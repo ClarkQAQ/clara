@@ -21,9 +21,17 @@ export DEPLOY_KNOWN_HOSTS=test-host-key
 export TEST_PREVIOUS=sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 export TEST_PRIOR_LATEST=sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 export TEST_LATEST="$CONTAINER_IMAGE:latest"
-export TEST_ROLLBACK=clara-cloud-release:rollback
+export TEST_ROLLBACK="$CONTAINER_IMAGE:rollback"
 mkdir -p -- "$DEPLOY_PATH/data"
-base_compose=$(printf 'name: clara\nservices:\n  clara:\n    image: %s' "$TEST_LATEST")
+base_compose=$(cat <<YAML
+name: clara-cloud
+services:
+  clara-cloud:
+    image: $TEST_LATEST
+    healthcheck:
+      test: [CMD, curl, --fail, "http://127.0.0.1:8080/api/health"]
+YAML
+)
 base_env=EXISTING_SETTING=value
 printf '%s\n' "$base_compose" > "$DEPLOY_PATH/compose.yaml"
 printf '%s\n' "$base_env" > "$DEPLOY_PATH/.env"
@@ -31,6 +39,7 @@ printf '%s\n' "$base_env" > "$DEPLOY_PATH/.env"
 cat > "$bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+touch "$TEST_ROOT/docker-called"
 case "$1 ${2:-}" in
   'image inspect')
     if [[ $5 == "$CONTAINER_IMAGE:$VERSION" ]]; then
@@ -72,15 +81,15 @@ case "$1 ${2:-}" in
   'compose version')
     ;;
   'compose --project-name')
-    [[ $3 == clara && $4 == --env-file && $5 == /dev/null && $6 == --file && $7 == compose.yaml ]]
+    [[ $3 == clara-cloud && $4 == --env-file && $5 == /dev/null && $6 == --file && $7 == compose.yaml ]]
     shift 7
     case "$1 ${2:-}" in
       'config --services')
-        printf 'clara\n'
         if [[ $TEST_MODE == wrong-service ]]; then
-          printf 'another-service\n'
+          printf 'clara\n'
+        else
+          printf 'clara-cloud\n'
         fi
-        exit 0
         ;;
       'config --images')
         if [[ $TEST_MODE == wrong-compose ]]; then
@@ -88,35 +97,24 @@ case "$1 ${2:-}" in
         else
           printf '%s\n' "$TEST_LATEST"
         fi
-        exit 0
         ;;
-    esac
-    [[ $1 == --file && $2 == - ]]
-    shift 2
-    override=$(cat)
-    grep -Fxq '  clara:' <<<"$override"
-    grep -Fxq '      BILLING_CURRENCY: CNY' <<<"$override"
-    grep -Fxq '      LISTEN: "0.0.0.0:8080"' <<<"$override"
-    grep -Fxq '    healthcheck:' <<<"$override"
-    grep -Fq 'http://127.0.0.1:8080/api/health' <<<"$override"
-    case "$1 ${2:-}" in
       'up --detach')
-        [[ "$*" == 'up --detach --no-build --no-deps --pull never --wait --wait-timeout 60 clara' ]]
+        [[ "$*" == 'up --detach --no-build --no-deps --pull never --wait --wait-timeout 60 clara-cloud' ]]
         cat "$TEST_ROOT/latest" >> "$TEST_ROOT/up"
         cp "$TEST_ROOT/latest" "$TEST_ROOT/running"
         ;;
       'ps --all')
-        [[ "$*" == 'ps --all --quiet clara' ]]
+        [[ "$*" == 'ps --all --quiet clara-cloud' ]]
         if [[ -e $TEST_ROOT/running ]]; then
           printf 'container\n'
         fi
         ;;
       'ps --status')
-        [[ "$*" == 'ps --status running --quiet clara' ]]
+        [[ "$*" == 'ps --status running --quiet clara-cloud' ]]
         printf 'container\n'
         ;;
       'rm --stop')
-        [[ "$*" == 'rm --stop --force clara' ]]
+        [[ "$*" == 'rm --stop --force clara-cloud' ]]
         rm -- "$TEST_ROOT/running"
         touch "$TEST_ROOT/removed"
         ;;
@@ -144,6 +142,7 @@ STUB
 cat > "$bin/ssh" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+touch "$TEST_ROOT/ssh-called"
 [[ " $* " == *' -o StrictHostKeyChecking=yes '* && " $* " == *' -o IdentityFile=none '* ]]
 [[ " $* " == *" -p $DEPLOY_PORT -l $DEPLOY_USER -- $DEPLOY_HOST "* ]]
 [[ $SSH_AUTH_SOCK == test-agent ]]
@@ -211,6 +210,7 @@ run_case() {
   local status=0
   local file
 
+  rm -f -- "$DEPLOY_PATH/.deploy.lock"
   for file in load running latest rollback up removed agent-stopped; do
     if [[ -e $test_root/$file ]]; then
       rm -- "$test_root/$file"
@@ -244,7 +244,8 @@ assert_active_image "$IMAGE_ID"
 encoded_path=${DEPLOY_PATH//%/%25}
 encoded_path=${encoded_path// /%20}
 encoded_path=${encoded_path//\'/%27}
-DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PORT$encoded_path" run_case success "$IMAGE_ID" "$IMAGE_ID" 0
+DEPLOY_EXPECTED_PATH="$DEPLOY_PATH" DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PORT$encoded_path" \
+  run_case success "$IMAGE_ID" "$IMAGE_ID" 0
 assert_active_image "$IMAGE_ID"
 
 DEPLOY_PORT=22 DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST$encoded_path" run_case success "$IMAGE_ID" "$IMAGE_ID" 0
@@ -255,16 +256,26 @@ if DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST/invalid%00" bash "$scripts/de
 fi
 grep -Fq 'Invalid URL encoding in DEPLOY_TARGETS' "$test_root/output" || fail 'the target path was not rejected during parsing'
 
+rm -f -- "$test_root/docker-called" "$test_root/ssh-called"
+if DEPLOY_EXPECTED_PATH="$DEPLOY_PATH" DEPLOY_TARGETS="ssh://$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PORT/disk/runtime/clara" \
+  bash "$scripts/deploy.sh" > "$test_root/output" 2>&1; then
+  fail 'deployment accepted the old target path'
+fi
+grep -Fq 'Deployment directory does not match DEPLOY_EXPECTED_PATH' "$test_root/output" || fail 'the old path was not rejected'
+[[ ! -e $test_root/docker-called && ! -e $test_root/ssh-called ]] || fail 'deployment reached Docker or SSH before checking the path'
+
 run_case wrong-image "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
 [[ ! -e $test_root/up ]] || fail 'an unverified image was applied'
 [[ $(cat "$test_root/latest") == "$TEST_PRIOR_LATEST" ]] || fail 'latest changed before image verification'
 
 run_case wrong-compose "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
+[[ ! -e $DEPLOY_PATH/.deploy.lock ]] || fail 'deployment locked the directory before validating the Compose image'
 [[ ! -e $test_root/up && ! -e $test_root/rollback ]] || fail 'the wrong Compose image was applied'
 [[ $(cat "$test_root/latest") == "$TEST_PRIOR_LATEST" ]] || fail 'latest changed before Compose validation'
 
 run_case wrong-service "$TEST_PREVIOUS" "$TEST_PRIOR_LATEST" 1
-grep -Fq 'Expected a single Clara Cloud service' "$test_root/output" || fail 'the extra Compose service was not rejected'
+grep -Fq 'Expected a single Clara Cloud service' "$test_root/output" || fail 'the old Compose service was not rejected'
+[[ ! -e $DEPLOY_PATH/.deploy.lock ]] || fail 'deployment locked the directory before validating the Compose service'
 [[ ! -e $test_root/up && ! -e $test_root/rollback ]] || fail 'the invalid Compose service was applied'
 [[ $(cat "$test_root/latest") == "$TEST_PRIOR_LATEST" ]] || fail 'latest changed before Compose service validation'
 

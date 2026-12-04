@@ -59,7 +59,7 @@ jobs:
             exit 1
           fi
           printf 'PUBLISH_HOST=%s\nCONTAINER_IMAGE=%s/%s\n' \
-            "$publish_host" "$publish_host" "$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+            "$publish_host" "$publish_host" "${GITHUB_REPOSITORY%/*}/clara-cloud" >> "$GITHUB_ENV"
 
       - name: Install Protocol Buffers compiler
         shell: bash
@@ -190,6 +190,7 @@ jobs:
         shell: bash
         env:
           DEPLOY_TARGETS: ${{ vars.DEPLOY_TARGETS }}
+          DEPLOY_EXPECTED_PATH: /disk/runtime/clara-cloud
           DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_URL: ${{ vars.DEPLOY_URL }}
