@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL } from './api'
+import { formatAccountTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { DisplayError, errorMessage, isFormError, storedErrorMessage } from './errors'
@@ -10,8 +11,9 @@ import {
   ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon,
   EditIcon, EyeIcon, EyeOffIcon, PauseIcon, PlayIcon, PlusIcon, RefreshIcon, TrashIcon,
 } from './openai-icons'
-import { dateLabel, EditDialog, field, Pager, PanelStatus, usePagination } from './panels'
+import { EditDialog, field, Pager, PanelStatus, usePagination } from './panels'
 import { usePersonalAgentName } from './personal-agent-name'
+import { usePreferences } from './preferences'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/cloud/v1/integrations_pb'
@@ -189,6 +191,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
   item?: Automation; draft?: AutomationDraft; edit: (value: AutomationDraft) => void; close: () => void;
   pick: (id: string) => void; store: AutomationStore;
 }) {
+  const {timezone} = usePreferences()
   const report = useErrorReporter()
   const personalAgentName = usePersonalAgentName()
   const trigger = item?.trigger.case ?? 'cron'
@@ -218,13 +221,13 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
         <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
         {trigger === 'cron' ? <>
           <div className="automation-meta-row"><span>运行时间</span><code>{item.trigger.case === 'cron' ? item.trigger.value.expression : item.expression}</code></div>
-          {item.enabled && <div className="automation-meta-row"><span>下次执行</span><span>{dateLabel(item.nextAt)}</span></div>}
+          {item.enabled && <div className="automation-meta-row"><span>下次执行</span><span>{formatAccountTime(item.nextAt, timezone)}</span></div>}
         </> : null}
         {trigger === 'inbox' && <InboxEndpoint key={item.id} automationId={item.id} confirm={store.setConfirmation} />}
         {imap && <>
           <div className="automation-meta-row"><span>IMAP 服务器</span><p>{imap.host}:{imap.port}</p></div>
           <div className="automation-meta-row"><span>邮箱文件夹</span><p>{imap.username} · {imap.mailbox}</p></div>
-          <div className="automation-meta-row"><span>最近检查</span><span>{dateLabel(imap.lastCheckedAt)}</span></div>
+          <div className="automation-meta-row"><span>最近检查</span><span>{formatAccountTime(imap.lastCheckedAt, timezone)}</span></div>
           {imapError && <div className="automation-meta-row"><span>收信错误</span><p className="danger">{imapError}</p></div>}
         </>}
       </div>
@@ -646,9 +649,9 @@ function AddMessageDialog({ automationId, close, added }: { automationId: string
   </EditDialog>
 }
 
-const messageDateFormat = new Intl.DateTimeFormat('zh-CN', {
+const messageDateFormat: Intl.DateTimeFormatOptions = {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
-})
+}
 
 function messageSubject(message: AutomationMessage) {
   return message.subject || '（无标题）'
@@ -657,6 +660,7 @@ function messageSubject(message: AutomationMessage) {
 function AutomationMessageRow({ message, open, toggle, remove }: {
   message: AutomationMessage; open: boolean; toggle: () => void; remove: () => void;
 }) {
+  const {timezone} = usePreferences()
   const detailsId = 'automation-message-' + message.id
   const subject = messageSubject(message)
   const received = new Date(Number(message.receivedAt))
@@ -668,7 +672,7 @@ function AutomationMessageRow({ message, open, toggle, remove }: {
       <span className="automation-message-topic" title={message.topic || undefined}>
         <span className="automation-message-topic-label">主题 </span><span>{message.topic || '—'}</span>
       </span>
-      <time dateTime={received.toISOString()}>{messageDateFormat.format(received)}</time>
+      <time dateTime={received.toISOString()}>{formatAccountTime(received, timezone, messageDateFormat)}</time>
       <span className="automation-message-status">{message.readByClara ? '已读' : '未读'}</span>
       <div className="automation-message-actions">
         <TooltipButton className="icon" label={'删除消息 ' + subject} tooltip="删除消息" onClick={remove}><TrashIcon /></TooltipButton>

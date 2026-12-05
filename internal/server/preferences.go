@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/agent"
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
@@ -51,7 +52,7 @@ func validAppearance(a *v1.AppearanceSettings) bool {
 }
 
 func readPreferences(ctx context.Context, client *ent.Client, account string) (*v1.Preferences, error) {
-	result := &v1.Preferences{}
+	result := &v1.Preferences{Timezone: accounttimezone.Default}
 	row, err := client.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return result, nil
@@ -61,6 +62,7 @@ func readPreferences(ctx context.Context, client *ent.Client, account string) (*
 	}
 	result.AppearanceVersion, result.SidebarVersion, result.ComposerVersion = row.AppearanceVersion, row.SidebarVersion, row.ComposerVersion
 	result.DeleteConversationFiles = row.DeleteConversationFiles
+	result.Timezone, result.TimezoneVersion = accounttimezone.Name(row.CalendarTimezone), row.CalendarVersion
 	if len(row.Appearance) > 0 && string(row.Appearance) != "null" {
 		result.Appearance = &v1.AppearanceSettings{}
 		if err = protojson.Unmarshal(row.Appearance, result.Appearance); err != nil {
@@ -109,7 +111,22 @@ func (s *Server) GetPreferences(ctx context.Context, req *connect.Request[v1.Get
 	return response(&v1.GetPreferencesResponse{Preferences: result}, s.preferenceError(ctx, err))
 }
 
-func (s *Server) savePreference(ctx context.Context, account, field string, version int64, value proto.Message) (*v1.Preferences, error) {
+func (s *Server) UpdateTimezone(ctx context.Context, req *connect.Request[v1.UpdateTimezoneRequest]) (*connect.Response[v1.UpdateTimezoneResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	if _, err := accounttimezone.Load(req.Msg.Timezone); err != nil {
+		return nil, s.preferenceError(ctx, errPreferencesInvalid)
+	}
+	result, err := s.updatePreference(ctx, account.ID, func(_ *ent.Tx, update *ent.AccountPreferenceUpdate) error {
+		update.Where(accountpreference.CalendarVersionEQ(req.Msg.Version)).SetCalendarTimezone(req.Msg.Timezone).AddCalendarVersion(1)
+		return nil
+	})
+	return response(&v1.UpdateTimezoneResponse{Preferences: result}, err)
+}
+
+func (s *Server) updatePreference(ctx context.Context, account string, apply func(*ent.Tx, *ent.AccountPreferenceUpdate) error) (*v1.Preferences, error) {
 	var result *v1.Preferences
 	err := s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.Auth.DB.LockAccount(ctx, tx, account); err != nil {
@@ -119,6 +136,25 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 			OnConflictColumns(accountpreference.FieldAccountID).Ignore().Exec(ctx); err != nil {
 			return err
 		}
+		update := tx.AccountPreference.Update().Where(accountpreference.AccountIDEQ(account))
+		if err := apply(tx, update); err != nil {
+			return err
+		}
+		count, err := update.Save(ctx)
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			return errPreferencesConflict
+		}
+		result, err = readPreferences(ctx, tx.Client(), account)
+		return err
+	})
+	return result, s.preferenceError(ctx, err)
+}
+
+func (s *Server) savePreference(ctx context.Context, account, field string, version int64, value proto.Message) (*v1.Preferences, error) {
+	return s.updatePreference(ctx, account, func(tx *ent.Tx, update *ent.AccountPreferenceUpdate) error {
 		saved := value
 		if composer, ok := value.(*v1.ComposerSettings); ok && composer.ShowContextUsage == nil {
 			current, err := readPreferences(ctx, tx.Client(), account)
@@ -138,7 +174,6 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 		if err != nil {
 			return err
 		}
-		update := tx.AccountPreference.Update().Where(accountpreference.AccountIDEQ(account))
 		switch field {
 		case "appearance":
 			update.Where(accountpreference.AppearanceVersionEQ(version)).SetAppearance(raw).AddAppearanceVersion(1)
@@ -150,17 +185,8 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 		default:
 			return errPreferencesInvalid
 		}
-		count, err := update.Save(ctx)
-		if err != nil {
-			return err
-		}
-		if count != 1 {
-			return errPreferencesConflict
-		}
-		result, err = readPreferences(ctx, tx.Client(), account)
-		return err
+		return nil
 	})
-	return result, s.preferenceError(ctx, err)
 }
 
 func (s *Server) UpdateAppearance(ctx context.Context, req *connect.Request[v1.UpdateAppearanceRequest]) (*connect.Response[v1.UpdateAppearanceResponse], error) {

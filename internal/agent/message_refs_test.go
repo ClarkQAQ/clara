@@ -24,7 +24,7 @@ func TestModelMessageReferencesKeepLegacyOrderAndSkipMissingIDs(t *testing.T) {
 		current.id: {ID: 51, ChannelSource: &wire.InboundSource{
 			Platform: "telegram", Chat: "group", SenderKind: "user", SenderID: "123", SenderName: "Alice\n] event=internal",
 		}},
-	}).project(inputs)
+	}).project(inputs, nil)
 	for index, expected := range []struct{ id, channel, event, body string }{
 		{"#14", modelChannelReference(legacyChannel), "channel", "first"},
 		{"", modelChannelReference(legacyChannel), "channel", "second"},

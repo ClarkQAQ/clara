@@ -3,9 +3,9 @@ import { ChevronLeft, ChevronRight, Plus, Search, Settings2, X } from 'lucide-re
 import { Code, ConnectError } from '@connectrpc/connect'
 import { calendarApi, calendarOperation, loadCalendar, type CalendarOperation } from './calendar-api'
 import {
-  calendarDate, calendarDateLabel, calendarDefaultTimezone, calendarEntriesByDay,
+  calendarDate, calendarDateLabel, calendarEntriesByDay,
   calendarShift, calendarToday, calendarViewLabel, calendarWeekdays,
-  supportsCalendarTimezone, type CalendarDate, type CalendarView,
+  type CalendarDate, type CalendarView,
 } from './calendar-date'
 import { CalendarEditor, CalendarSettingsEditor, type CalendarDraft } from './calendar-editor'
 import { calendarEventQuery, reminderFilters, reminderListQuery, type ReminderFilter } from './calendar-query'
@@ -14,7 +14,9 @@ import { CalendarEntryList, CalendarMonth, CalendarSidebar, CalendarTimeline, Ca
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { PanelStatus, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import { CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/cloud/v1/calendar_pb'
+import { defaultAccountTimezone, supportsAccountTimezone } from './timezone-options'
 import { TooltipButton } from './tooltip'
 
 const views: Record<CalendarView, string> = { day: '日', week: '周', month: '月', year: '年' }
@@ -26,7 +28,8 @@ export function CalendarNavigation({ date, today, select, section, choose }: {
   section: CalendarSection
   choose: (section: CalendarSection) => void
 }) {
-  const currentToday = today ?? calendarToday(calendarDefaultTimezone)
+  const { timezone } = usePreferences()
+  const currentToday = today ?? calendarToday(timezone)
   return <CalendarSidebar date={calendarDate(date ?? currentToday)} today={currentToday}
     select={value => select(value.toString())} section={section} choose={choose} />
 }
@@ -42,16 +45,25 @@ type CalendarPageProps = {
 
 export function CalendarPage({ date: selection, select, setToday, view, setView, section }: CalendarPageProps) {
   const report = useErrorReporter()
+  const { applyTimezone, savedTimezone, timezoneReady } = usePreferences()
   const reminders = section === 'reminders'
   const kind = reminders ? CalendarEntryKind.TASK : CalendarEntryKind.EVENT
   const itemName = reminders ? '提醒事项' : '日程'
   const searchLabel = reminders ? '搜索提醒事项' : '搜索日历'
-  const settingsPanel = usePanel(signal => calendarApi.getCalendarSettings({}, { signal }))
+  function applyCalendarTimezone(value: CalendarSettings) {
+    applyTimezone({ timezone: value.timezone, timezoneVersion: value.version })
+  }
+  const settingsPanel = usePanel(async signal => {
+    const value = await calendarApi.getCalendarSettings({}, { signal })
+    if (!signal.aborted) applyCalendarTimezone(value)
+    return value
+  })
   const [savedSettings, setSavedSettings] = useState<CalendarSettings>()
   const settings = settingsPanel.data && settingsPanel.data.version >= (savedSettings?.version ?? 0n) ? settingsPanel.data : savedSettings
-  const requestedTimezone = settings?.timezone ?? calendarDefaultTimezone
-  const unsupportedTimezone = !supportsCalendarTimezone(requestedTimezone)
-  const timezone = unsupportedTimezone ? calendarDefaultTimezone : requestedTimezone
+  const requestedTimezone = timezoneReady ? savedTimezone : settings?.timezone ?? defaultAccountTimezone
+  const timezoneLoaded = timezoneReady || !!settings
+  const unsupportedTimezone = !supportsAccountTimezone(requestedTimezone)
+  const timezone = unsupportedTimezone ? defaultAccountTimezone : requestedTimezone
   const [now, setNow] = useState(Date.now)
   const today = (unsupportedTimezone && settings?.today) || calendarToday(timezone)
   const date = calendarDate(selection ?? today)
@@ -103,6 +115,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
   if (readingDepth.current.key !== queryKey) readingDepth.current = { key: queryKey, pages: 1 }
   const list = usePanel(async signal => {
     const first = await loadCalendar(listQuery, signal)
+    if (!signal.aborted && first.settings) applyCalendarTimezone(first.settings)
     const entries = new Map(first.entries.map(entry => [entry.id, entry]))
     let nextCursor = first.nextCursor
     for (let page = 1; page < readingDepth.current.pages && nextCursor && !signal.aborted; page++) {
@@ -112,7 +125,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     }
     return { key: queryKey, value: { ...first, entries: [...entries.values()], nextCursor } }
   }, queryKey)
-  const result = !unsupportedTimezone && list.data?.key === queryKey ? list.data.value : undefined
+  const result = timezoneLoaded && !unsupportedTimezone && list.data?.key === queryKey ? list.data.value : undefined
   const [more, setMore] = useState<{ result: typeof result; entries: CalendarEntry[]; cursor: string }>()
   const [moreBusy, setMoreBusy] = useState(false)
   const moreRequest = useRef<AbortController>(undefined)
@@ -276,10 +289,10 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
       <div className="calendar-toolbar-actions">
         <TooltipButton type="button" ref={searchButton} className="icon" label={searchLabel} aria-expanded={searchOpen} disabled={unsupportedTimezone}
           onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Search aria-hidden="true" /></TooltipButton>
-        {(!reminders || unsupportedTimezone) && <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
+        {!reminders && <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
           onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>}
         <button type="button" ref={createButton} className="primary calendar-create" aria-label={'新建' + itemName} aria-haspopup="dialog"
-          disabled={unsupportedTimezone} onClick={create}><Plus aria-hidden="true" /><span>新建</span></button>
+          disabled={!timezoneLoaded || unsupportedTimezone} onClick={create}><Plus aria-hidden="true" /><span>新建</span></button>
       </div>
     </header>
     {!unsupportedTimezone && searchOpen && <form className="calendar-search" onSubmit={submitSearch}>
@@ -312,7 +325,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
       </div>
     </div>}
     <div className="calendar-status">{unsupportedTimezone
-      ? <p className="error" role="alert">此浏览器无法显示时区 {requestedTimezone}，请在日历设置中选择其他时区。</p>
+      ? <p className="error" role="alert">此浏览器无法显示时区 {requestedTimezone}，请在常规设置中选择其他时区。</p>
       : <PanelStatus busy={list.busy || (!result && !list.error)}
         error={list.error || settingsPanel.error} refresh={() => { void refreshList(); void refreshSettings() }} />}</div>
     {!unsupportedTimezone && (reminders || query ? <div className="calendar-collection">
@@ -339,10 +352,9 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
       }
     }} remove={setDeleteEntry} toggle={toggle} toggling={!!draft.entry && pending.has(draft.entry.id)} />}
     {settingsOpen && settings && <CalendarSettingsEditor settings={settings} close={() => setSettingsOpen(false)} saved={value => {
+      applyCalendarTimezone(value)
       setSavedSettings(value)
-      setToday(value.today)
       setSettingsOpen(false)
-      void refreshList(true)
     }} />}
     {deleteEntry && <ConfirmAction close={() => setDeleteEntry(undefined)} action={{
       title: '删除' + itemName, description: '「' + deleteEntry.data?.title + '」将被删除。', label: '删除' + itemName,

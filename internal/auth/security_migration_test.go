@@ -83,7 +83,7 @@ func verifyAccountSecurityMigration(t *testing.T, cfg entstore.Config, driver, d
 	if value, err := auth.Login(ctx, email, password); err != nil || value.ID != owner.ID {
 		t.Fatalf("existing password after migration: %v", err)
 	}
-	if id, _, err := auth.oidcLogin(ctx, issuer, oidcClaims{Subject: "legacy-identity"}); err != nil || id != owner.ID {
+	if id, _, err := auth.oidcLogin(ctx, issuer, oidcClaims{Subject: "legacy-identity"}, ""); err != nil || id != owner.ID {
 		t.Fatalf("existing OIDC identity after migration: %v", err)
 	}
 	if count, err := migrated.Passkey.Query().Count(ctx); err != nil || count != 0 {

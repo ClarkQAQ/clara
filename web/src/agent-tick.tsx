@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { agentTickLabel } from './automation-sidebar'
 import { ConfirmAction } from './dialog'
-import { dateLabel, EditDialog, field, Pager, PanelStatus, RowActions, usePagination, usePanel } from './panels'
+import { EditDialog, field, Pager, PanelStatus, RowActions, usePagination, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import type { AgentTickRun, TickSubscription } from './rpc/cloud/v1/integrations_pb'
 
 const states: Record<string, string> = {
@@ -32,6 +34,7 @@ function durationLabel(value: bigint) {
 }
 
 function TickRun({run}: {run: AgentTickRun}) {
+  const {timezone} = usePreferences()
   const duration = run.finishedAt - run.startedAt
   const summary = run.organizationSummary || reasons[run.organizationReason] || reasons[run.reason] || reasons[run.webReason]
   const deliveries = run.deliveries.length ? run.deliveries : run.notificationState
@@ -39,7 +42,7 @@ function TickRun({run}: {run: AgentTickRun}) {
   return <li className="tick-run">
     <div className="tick-row">
       <div className="tick-run-time">
-        <span>{dateLabel(run.startedAt || run.scheduledAt)}</span>
+        <span>{formatAccountTime(run.startedAt || run.scheduledAt, timezone)}</span>
         <small>{run.trigger === 'subscription' ? '关注' : '定时'}
           {run.checked > 0 ? ` · 查验 ${run.checked} 项` : ''}
           {run.finishedAt && run.startedAt ? ' · ' + durationLabel(duration < 0n ? 0n : duration) : ''}</small>
@@ -62,6 +65,7 @@ function TickRun({run}: {run: AgentTickRun}) {
 }
 
 export function AgentTickPage() {
+  const {timezone} = usePreferences()
   const pagination = usePagination(0n)
   const runs = usePanel(signal => api.listAgentTicks({before: pagination.cursor}, {signal}), String(pagination.cursor))
   const follows = usePanel(signal => api.listTickSubscriptions({}, {signal}))
@@ -97,7 +101,7 @@ export function AgentTickPage() {
       </header>
       {status && <div className="automation-metadata">
         <div className="automation-meta-row"><span>固定间隔</span><span>{durationLabel(status.intervalMs)}</span></div>
-        <div className="automation-meta-row"><span>下次执行</span><span>{dateLabel(status.paused ? 0n : status.nextAt)}</span></div>
+        <div className="automation-meta-row"><span>下次执行</span><span>{formatAccountTime(status.paused ? 0n : status.nextAt, timezone)}</span></div>
         <div className="automation-meta-row"><span>状态</span><span role="status">{status.running ? '执行中' : status.paused ? '已暂停' : status.nextAt ? '等待执行' : '未安排'}</span></div>
       </div>}
       <section className="automation-inbox" aria-labelledby="tick-follows-heading">
@@ -108,7 +112,7 @@ export function AgentTickPage() {
         <PanelStatus busy={follows.busy} error={follows.error} refresh={() => void refreshFollows()} />
         {follows.data && <ul className="tick-list">
           {follows.data.subscriptions.map(item => <li key={item.id} className="tick-row tick-follow">
-            <div><span>{item.target}</span>{item.lastCheckedAt > 0n && <small>上次查验 {dateLabel(item.lastCheckedAt)}</small>}</div>
+            <div><span>{item.target}</span>{item.lastCheckedAt > 0n && <small>上次查验 {formatAccountTime(item.lastCheckedAt, timezone)}</small>}</div>
             <RowActions label={'关注选项 ' + item.target} items={[
               {id: 'edit', label: '编辑', action: () => setDraft(item)},
               {id: 'delete', label: '取消关注', danger: true, action: () => setRemoval(item)},

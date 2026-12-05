@@ -1,13 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { accountDate } from './account-time'
 import type { UsageDay } from './rpc/cloud/v1/observability_pb'
-
-function localDate(value:Date) {
-  const y=value.getFullYear()
-  const m=String(value.getMonth()+1).padStart(2,'0')
-  const d=String(value.getDate()).padStart(2,'0')
-  return `${y}-${m}-${d}`
-}
 
 function moveDay(date:string, offset:number) {
   const day=new Date(date+'T00:00:00Z')
@@ -19,8 +13,8 @@ function dayLabel(day:UsageDay) {
   return `${day.date} · ${day.count.toLocaleString()} 请求 · ${day.tokens.toLocaleString()} token`
 }
 
-export function Heatmap({days,from,until,end,change}: {
-  days:UsageDay[];from:bigint;until:bigint;end:string;change:(end:string)=>void
+export function Heatmap({days,from,until,end,timezone,change}: {
+  days:UsageDay[];from:bigint;until:bigint;end:string;timezone:string;change:(end:string)=>void
 }) {
   const [selected,setSelected]=useState('')
   const grid=useRef<HTMLDivElement>(null)
@@ -43,8 +37,8 @@ export function Heatmap({days,from,until,end,change}: {
     return ()=>resize.disconnect()
   },[first,last])
   if (!first) return null
-  const latest=localDate(until?new Date(Number(until)-1):new Date())
-  const earliest=from?localDate(new Date(Number(from))):''
+  const latest=accountDate(until ? until - 1n : Date.now(), timezone).toString()
+  const earliest=from ? accountDate(from, timezone).toString() : ''
   const byTokens=days.some(day=>day.tokens>0n)
   const max=days.reduce((n,day)=>Math.max(n,Number(byTokens?day.tokens:day.count)),1)
   const offset=(new Date(first+'T00:00:00Z').getUTCDay()+6)%7

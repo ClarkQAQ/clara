@@ -3,24 +3,21 @@ package calendar
 import (
 	"strings"
 	"time"
-	_ "time/tzdata"
 	"unicode"
 	"unicode/utf8"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 )
 
-const defaultTimezone = "Asia/Shanghai"
+const defaultTimezone = accounttimezone.Default
 
 func invalid(reason, message string) error {
 	return apperror.Wrap(ErrInvalid, reason, message, nil)
 }
 
 func loadTimezone(name string) (*time.Location, error) {
-	if !validToken(name) || name == "Local" || strings.HasPrefix(name, "right/") || strings.HasPrefix(name, "posix/") {
-		return nil, invalid("calendar_timezone_invalid", "Select a valid calendar time zone")
-	}
-	location, err := time.LoadLocation(name)
+	location, err := accounttimezone.Load(name)
 	if err != nil {
 		return nil, invalid("calendar_timezone_invalid", "Select a valid calendar time zone")
 	}

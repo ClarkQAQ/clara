@@ -28,6 +28,8 @@ message RegisterRequest {
   string email = 1;
   // Initial password, 10 to 1024 bytes.
   string password = 2;
+  // Initial IANA time zone reported by the browser. Omit to use the account default.
+  string timezone = 3;
 }
 
 // Registration result and newly created session.

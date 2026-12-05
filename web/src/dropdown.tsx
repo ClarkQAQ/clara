@@ -7,6 +7,12 @@ export type LoadOptions = (search:string,offset:number,signal:AbortSignal)=>Prom
   options:DropdownOption[];nextOffset?:number;total:number
 }>
 
+export function filterDropdownOptions(options:readonly DropdownOption[],query:string) {
+  const normalize=(value:string)=>value.normalize('NFKC').toLowerCase().replaceAll('_',' ')
+  const search=normalize(query.trim())
+  return options.filter(option=>normalize(option.label).includes(search) || normalize(option.value).includes(search))
+}
+
 export function useDropdownOptions(open:boolean,query:string,sourceKey:string,load?:LoadOptions) {
   const read=useRef(load)
   read.current=load
@@ -153,6 +159,7 @@ export function DropdownItems({id,options,index,select,selected,multiple=false,l
 }
 
 export function dropdownKey(event:KeyboardEvent,index:number,count:number,setIndex:(index:number)=>void,select:(index:number)=>void,close:()=>void,more?:()=>void) {
+  if(event.nativeEvent.isComposing || event.keyCode===229)return
   switch(event.key) {
     case 'Tab':
       close()
@@ -176,9 +183,20 @@ export function dropdownKey(event:KeyboardEvent,index:number,count:number,setInd
   }
 }
 
-export function AsyncSelect({label,selected,placeholder,sourceKey,load,change,disabled=false,compact=false}: {
-  label:string;selected?:DropdownOption;placeholder:string;sourceKey:string;load:LoadOptions;
-  change:(option:DropdownOption)=>void;disabled?:boolean;compact?:boolean
+type SelectProps = {
+  id?:string;label:string;selected?:DropdownOption;placeholder:string;change:(option:DropdownOption)=>void;disabled?:boolean
+}
+
+export function SearchSelect(props:SelectProps & {options:readonly DropdownOption[]}) {
+  return <SearchableSelect {...props} />
+}
+
+export function AsyncSelect(props:SelectProps & {sourceKey:string;load:LoadOptions;compact?:boolean}) {
+  return <SearchableSelect {...props} />
+}
+
+function SearchableSelect({id:controlId,label,selected,placeholder,options,sourceKey='',load,change,disabled=false,compact=false}: SelectProps & {
+  options?:readonly DropdownOption[];sourceKey?:string;load?:LoadOptions;compact?:boolean
 }) {
   const id=useId()
   const root=useRef<HTMLDivElement>(null)
@@ -188,7 +206,8 @@ export function AsyncSelect({label,selected,placeholder,sourceKey,load,change,di
   const [query,setQuery]=useState('')
   const [index,setIndex]=useState(0)
   const page=useDropdownOptions(open,query,sourceKey,load)
-  const active=Math.min(index,Math.max(0,page.options.length-1))
+  const choices=open && options?filterDropdownOptions(options,query):page.options
+  const active=Math.min(index,Math.max(0,choices.length-1))
   useEffect(()=>{if(open)input.current?.focus({preventScroll:true})},[open])
   function pick(option:DropdownOption) {
     setOpen(false)
@@ -196,8 +215,8 @@ export function AsyncSelect({label,selected,placeholder,sourceKey,load,change,di
     change(option)
   }
   return <div ref={root} className={'async-select'+(compact?' async-select-compact':'')}>
-    <button ref={trigger} className="async-select-trigger" type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open}
-      aria-controls={id} disabled={disabled} onClick={()=>{
+    <button id={controlId} ref={trigger} className="async-select-trigger" type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open}
+      aria-controls={open?id:undefined} disabled={disabled} onClick={()=>{
         if(open){setOpen(false);return}
         setQuery('')
         setIndex(0)
@@ -207,13 +226,13 @@ export function AsyncSelect({label,selected,placeholder,sourceKey,load,change,di
     </button>
     {open && !disabled && <FloatingOptions anchor={trigger} root={root} close={()=>setOpen(false)} id={id+'-popup'} label={label} minWidth={compact?300:176}>
       <label className="dropdown-search"><Search aria-hidden="true" /><input ref={input} role="combobox" aria-label={'搜索'+label}
-        aria-expanded="true" aria-controls={id} aria-autocomplete="list" aria-activedescendant={page.options.length?id+'-'+active:undefined}
-        value={query} maxLength={255} placeholder="搜索选项" onChange={event=>{setQuery(event.target.value);setIndex(0)}}
-        onKeyDown={event=>dropdownKey(event,active,page.options.length,setIndex,index=>pick(page.options[index]),()=>{
+        aria-expanded="true" aria-controls={id} aria-autocomplete="list" aria-activedescendant={choices.length?id+'-'+active:undefined}
+        value={query} maxLength={255} autoComplete="off" placeholder="搜索选项" onChange={event=>{setQuery(event.target.value);setIndex(0)}}
+        onKeyDown={event=>dropdownKey(event,active,choices.length,setIndex,index=>pick(choices[index]),()=>{
           setOpen(false)
           if(event.key==='Escape')trigger.current?.focus({preventScroll:true})
         },page.more)} /></label>
-      <DropdownItems id={id} options={page.options} index={active} select={pick} selected={selected?.value}
+      <DropdownItems id={id} options={choices} index={active} select={pick} selected={selected?.value}
         loading={page.busy} error={page.error} more={page.more} />
     </FloatingOptions>}
   </div>

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type AriaAttributes, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import { accountLocalInput, parseAccountLocalTime } from './account-time'
 import { Dialog } from './workspace'
 import { useErrorReporter } from './error-provider'
 import { errorMessage, isFormError } from './errors'
 import { DotsIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
+import { usePreferences } from './preferences'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import './settings-list.css'
 
@@ -141,22 +143,36 @@ export function Filters({children, apply, advanced, variant}: {
   children: ReactNode; apply: (data: FormData) => void; advanced?: ReactNode; variant?: 'workspace'
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [error, setError] = useState('')
+  const report = useErrorReporter()
   const advancedId = useId()
-  return <form className={variant === 'workspace' ? 'panel-filters workspace-filters' : 'panel-filters'}
-    aria-label={variant === 'workspace' ? '筛选记录' : undefined}
-    onSubmit={event => {event.preventDefault(); apply(new FormData(event.currentTarget))}}>
-    {variant === 'workspace' ? <>
-      <div className="workspace-filter-main">
-        <div className="workspace-filter-fields">{children}</div>
-        <div className="workspace-filter-actions">
-          {advanced && <button type="button" className="chip" aria-expanded={expanded} aria-controls={advancedId}
-            onClick={() => setExpanded(!expanded)}><SettingsSliderIcon aria-hidden="true" />更多筛选</button>}
-          <button type="submit" className="chip">筛选</button>
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    try {
+      apply(new FormData(event.currentTarget))
+    } catch (reason) {
+      if (isFormError(reason)) setError(message(reason))
+      else report(reason)
+    }
+  }
+  return <>
+    <form className={variant === 'workspace' ? 'panel-filters workspace-filters' : 'panel-filters'}
+      aria-label={variant === 'workspace' ? '筛选记录' : undefined} onSubmit={submit}>
+      {variant === 'workspace' ? <>
+        <div className="workspace-filter-main">
+          <div className="workspace-filter-fields">{children}</div>
+          <div className="workspace-filter-actions">
+            {advanced && <button type="button" className="chip" aria-expanded={expanded} aria-controls={advancedId}
+              onClick={() => setExpanded(!expanded)}><SettingsSliderIcon aria-hidden="true" />更多筛选</button>}
+            <button type="submit" className="chip">筛选</button>
+          </div>
         </div>
-      </div>
-      {advanced && <div className="workspace-filter-fields workspace-filter-extra" id={advancedId} hidden={!expanded}>{advanced}</div>}
-    </> : <>{children}<button type="submit" className="chip"><SettingsSliderIcon />筛选</button></>}
-  </form>
+        {advanced && <div className="workspace-filter-fields workspace-filter-extra" id={advancedId} hidden={!expanded}>{advanced}</div>}
+      </> : <>{children}<button type="submit" className="chip"><SettingsSliderIcon />筛选</button></>}
+    </form>
+    {error && <p className="error" role="alert">{error}</p>}
+  </>
 }
 
 export function EditDialog({title,close,save,children,submit='保存',className}: {
@@ -189,16 +205,15 @@ export function EditDialog({title,close,save,children,submit='保存',className}
 }
 
 export function TimeRange({from,until,labelPrefix='',endLabel='结束时间（不含）'}: {
-  from?:string;until?:string;labelPrefix?:string;endLabel?:string
+  from?:bigint;until?:bigint;labelPrefix?:string;endLabel?:string
 }) {
-  return <><label>{labelPrefix}开始时间<input type="datetime-local" name="from" defaultValue={from} /></label>
-    <label>{labelPrefix}{endLabel}<input type="datetime-local" name="until" defaultValue={until} /></label></>
+  const {timezone} = usePreferences()
+  return <><label>{labelPrefix}开始时间<input key={timezone} type="datetime-local" name="from" defaultValue={from ? accountLocalInput(from, timezone) : ''} /></label>
+    <label>{labelPrefix}{endLabel}<input key={timezone} type="datetime-local" name="until" defaultValue={until ? accountLocalInput(until, timezone) : ''} /></label></>
 }
 
 export function field(data:FormData,name:string) {return String(data.get(name) ?? '').trim()}
-export function timeValue(data:FormData,name:string) {
+export function timeValue(data:FormData,name:string,timezone:string,original?:bigint) {
   const value=field(data,name)
-  return value ? BigInt(new Date(value).getTime()) : 0n
+  return value ? parseAccountLocalTime(value, timezone, original || undefined) : 0n
 }
-
-export function dateLabel(value:bigint) {return value ? new Date(Number(value)).toLocaleString('zh-CN') : '—'}

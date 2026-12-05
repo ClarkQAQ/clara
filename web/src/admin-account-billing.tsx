@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { DurationInput } from './admin-settings-inputs'
 import { billingAmountPattern, billingDurationSetting } from './admin-settings-values'
 import { billingAmountLabel, billingBalanceLabel } from './billing-display'
-import { DataTable, dateLabel, EditDialog, field, PanelStatus, usePanel } from './panels'
+import { DataTable, EditDialog, field, PanelStatus, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import type { AdminBillingOverview, SubscriptionTier } from './rpc/cloud/v1/billing_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog } from './workspace'
@@ -47,6 +49,7 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
   tiers: SubscriptionTier[]
   close: () => void
 }) {
+  const {timezone} = usePreferences()
   const billing = overview.billing
   const currency = billing?.currency ?? ''
   const subscription = billing?.subscription
@@ -81,7 +84,7 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
       <dl className="log-fields">
         <dt>账号</dt><dd>{label}</dd>
         <dt>当前套餐</dt><dd>{subscription?.name || '暂无生效订阅'}</dd>
-        {subscription && <><dt>到期时间</dt><dd>{dateLabel(subscription.endsAt)}</dd></>}
+        {subscription && <><dt>到期时间</dt><dd>{formatAccountTime(subscription.endsAt, timezone)}</dd></>}
         {subscription && !subscription.active && <><dt>状态</dt><dd><StatusLabel>已结束</StatusLabel></dd></>}
         <dt>当前余额</dt><dd>{billingBalanceLabel(billing?.balance, currency)}</dd>
       </dl>

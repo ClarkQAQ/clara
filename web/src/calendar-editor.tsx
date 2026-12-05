@@ -3,7 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { CircleCheck, Trash2 } from 'lucide-react'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { calendarApi, calendarOperation, type CalendarOperation } from './calendar-api'
-import { calendarDate, calendarEntryTime, calendarLocalInput, calendarParseLocal, supportsCalendarTimezone } from './calendar-date'
+import { calendarDate, calendarEntryTime, calendarLocalInput, calendarParseLocal } from './calendar-date'
 import { Dialog } from './dialog'
 import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
@@ -217,24 +217,18 @@ export function CalendarSettingsEditor({ settings, close, saved }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [latest, setLatest] = useState<CalendarSettings>()
-  const timezones = useRef<HTMLInputElement>(null)
+  const lunar = useRef<HTMLInputElement>(null)
   const pending = useRef(false)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending.current || latest) return
     const fields = new FormData(event.currentTarget)
-    const timezone = field(fields, 'timezone').trim()
-    if (!supportsCalendarTimezone(timezone)) {
-      setError('请选择此浏览器支持的时区。')
-      timezones.current?.focus()
-      return
-    }
     pending.current = true
     setBusy(true)
     setError('')
     try {
-      const result = await calendarApi.updateCalendarSettings({ version, timezone, showLunar: fields.has('lunar') })
+      const result = await calendarApi.updateCalendarSettings({ version, showLunar: fields.has('lunar') })
       saved(result)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) {
@@ -247,16 +241,12 @@ export function CalendarSettingsEditor({ settings, close, saved }: {
     }
   }
 
-  const zones = ['UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])]
-
-  return <Dialog title="日历设置" initialFocus={timezones} close={close} closeDisabled={busy} className="calendar-dialog">
+  return <Dialog title="日历设置" initialFocus={lunar} close={close} closeDisabled={busy} className="calendar-dialog">
     <form className="work-form calendar-form" onSubmit={event => void save(event)}>
-      <label>时区<input ref={timezones} name="timezone" list="calendar-timezones" defaultValue={settings.timezone} required disabled={busy} /></label>
-      <datalist id="calendar-timezones">{zones.map(timezone => <option key={timezone} value={timezone} />)}</datalist>
-      <Switch label="显示农历" name="lunar" defaultChecked={settings.showLunar} disabled={busy} />
+      <Switch ref={lunar} label="显示农历" name="lunar" defaultChecked={settings.showLunar} disabled={busy} />
       {error && <p className="error" role="alert">{error}</p>}
       {latest && <div className="calendar-conflict" role="status">
-        <p>设置已更新。当前时区为 {latest.timezone}，农历已{latest.showLunar ? '开启' : '关闭'}。</p>
+        <p>日历设置已更新，农历已{latest.showLunar ? '开启' : '关闭'}。</p>
         <button type="button" className="chip" onClick={() => {setVersion(latest.version);setLatest(undefined)}}>保留我的设置</button>
       </div>}
       <div className="dialog-actions">

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatAccountTime } from './account-time'
 import { AutomationMenu, triggerLabels, type AutomationStore } from './automations'
 import { ChevronRightIcon, ClockIcon, PlusIcon, SearchIcon, SettingsSliderIcon } from './openai-icons'
-import { dateLabel } from './panels'
+import { usePreferences } from './preferences'
 import type { Automation } from './rpc/cloud/v1/integrations_pb'
 import { SidebarMenu } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
@@ -52,6 +53,7 @@ export function AutomationSidebar({ sidebar, store, selected, create, open, edit
   sidebar: SidebarState; store: AutomationStore; selected: string; create: () => void;
   open: (id: string) => void; edit: (item: Automation) => void;
 }) {
+  const {timezone} = usePreferences()
   const [expanded, setExpanded] = useState({ enabled: true, paused: true })
   const term = sidebar.term.trim().toLocaleLowerCase()
   const categories = groups.filter(({ key }) => sidebar.filter[key]).map(group => ({
@@ -80,7 +82,7 @@ export function AutomationSidebar({ sidebar, store, selected, create, open, edit
         {rules.map(item => {
           const kind = item.trigger.case ?? 'cron'
           const summary = item.enabled && kind === 'cron' && item.nextAt
-            ? dateLabel(item.nextAt) + ' · ' + triggerLabels[kind]
+            ? formatAccountTime(item.nextAt, timezone) + ' · ' + triggerLabels[kind]
             : triggerLabels[kind]
           const summaryId = 'automation-task-summary-' + item.id
           return <div key={item.id} className={'recent-row automation-sidebar-row ' + (selected === item.id ? 'selected' : '')}>

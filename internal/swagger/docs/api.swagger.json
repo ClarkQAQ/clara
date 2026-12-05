@@ -539,7 +539,7 @@
     },
     "/cloud.v1.CalendarService/UpdateCalendarSettings": {
       "post": {
-        "summary": "UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.",
+        "summary": "UpdateCalendarSettings updates lunar calendar display and can change the account time zone using the current version.",
         "operationId": "CalendarService_UpdateCalendarSettings",
         "responses": {
           "200": {
@@ -2378,7 +2378,7 @@
     },
     "/cloud.v1.CloudService/GetPreferences": {
       "post": {
-        "summary": "GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.",
+        "summary": "GetPreferences reads the current account's appearance, sidebar, composer, and time zone settings and their versions.",
         "operationId": "CloudService_GetPreferences",
         "responses": {
           "200": {
@@ -4893,6 +4893,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateSidebarSettingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/UpdateTimezone": {
+      "post": {
+        "summary": "UpdateTimezone updates the current account's time zone using the current version.",
+        "operationId": "CloudService_UpdateTimezone",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateTimezoneResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Changes the account time zone using the current version.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateTimezoneRequest"
             }
           }
         ],
@@ -11909,6 +11937,15 @@
         "deleteConversationFiles": {
           "type": "boolean",
           "description": "Whether files were included the last time conversation deletion was confirmed."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Current account time zone as an IANA identifier."
+        },
+        "timezoneVersion": {
+          "type": "string",
+          "format": "int64",
+          "description": "Current time zone and calendar settings version."
         }
       },
       "description": "Current account preferences and their independent versions."
@@ -12349,6 +12386,10 @@
         "password": {
           "type": "string",
           "description": "Initial password, 10 to 1024 bytes."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Initial IANA time zone reported by the browser. Omit to use the account default."
         }
       },
       "description": "Creates an account with an email address and password."
@@ -14461,7 +14502,8 @@
           "format": "int64"
         },
         "timezone": {
-          "type": "string"
+          "type": "string",
+          "description": "Account time zone. Omit to keep it unchanged."
         },
         "showLunar": {
           "type": "boolean"
@@ -14765,6 +14807,30 @@
           "description": "editor or viewer."
         }
       }
+    },
+    "v1UpdateTimezoneRequest": {
+      "type": "object",
+      "properties": {
+        "timezone": {
+          "type": "string",
+          "description": "IANA time zone identifier."
+        },
+        "version": {
+          "type": "string",
+          "format": "int64",
+          "description": "Time zone and calendar settings version read by the client. A mismatch returns ABORTED."
+        }
+      },
+      "description": "Changes the account time zone using the current version."
+    },
+    "v1UpdateTimezoneResponse": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "$ref": "#/definitions/v1Preferences"
+        }
+      },
+      "description": "Account preferences after changing the time zone."
     },
     "v1UsageDay": {
       "type": "object",

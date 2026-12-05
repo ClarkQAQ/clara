@@ -304,9 +304,9 @@ Authorization: Bearer {{token}}
 {}
 
 ### UpdateCalendarSettings
-# UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.
+# UpdateCalendarSettings updates lunar calendar display and can change the account time zone using the current version.
 # version (int64)
-# timezone (string)
+# timezone (string) — Account time zone. Omit to keep it unchanged.
 # showLunar (bool)
 # @name UpdateCalendarSettings
 POST {{host}}/cloud.v1.CalendarService/UpdateCalendarSettings
@@ -525,7 +525,7 @@ Authorization: Bearer {{token}}
 }
 
 ### GetPreferences
-# GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.
+# GetPreferences reads the current account's appearance, sidebar, composer, and time zone settings and their versions.
 # @name GetPreferences
 POST {{host}}/cloud.v1.CloudService/GetPreferences
 Content-Type: application/json
@@ -534,6 +534,22 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {}
+
+### UpdateTimezone
+# UpdateTimezone updates the current account's time zone using the current version.
+# timezone (string) — IANA time zone identifier.
+# version (int64) — Time zone and calendar settings version read by the client. A mismatch returns ABORTED.
+# @name UpdateTimezone
+POST {{host}}/cloud.v1.CloudService/UpdateTimezone
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "timezone": "<timezone>",
+  "version": "0"
+}
 
 ### UpdateAppearance
 # UpdateAppearance updates the current account's appearance settings using the current version.
@@ -1081,6 +1097,7 @@ Authorization: Bearer {{token}}
 # This method requires no session token. Password registration must be enabled.
 # email (string) — Email address to use for sign-in.
 # password (string) — Initial password, 10 to 1024 bytes.
+# timezone (string) — Initial IANA time zone reported by the browser. Omit to use the account default.
 # @name Register
 POST {{host}}/cloud.v1.CloudService/Register
 Content-Type: application/json
@@ -1089,7 +1106,8 @@ Connect-Protocol-Version: 1
 
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "timezone": "<timezone>"
 }
 
 ### Login

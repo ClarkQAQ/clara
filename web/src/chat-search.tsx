@@ -2,9 +2,11 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { ArrowLeft, Download, File, Image, MessageCircle, X } from 'lucide-react'
 import { checkHttpResponse } from './errors'
 import { api, downloadResource, workspaceFileRequest } from './api'
+import { accountDate, formatAccountTime } from './account-time'
 import { messageDisplayText } from './agent-turn-groups'
 import { useErrorDialogTarget, useErrorReporter } from './error-provider'
 import { ProjectIcon } from './project-settings'
+import { usePreferences } from './preferences'
 import type { Conversation, SearchHit } from './rpc/cloud/v1/conversations_pb'
 import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
 import type { File as CloudFile } from './rpc/cloud/v1/workspace_pb'
@@ -62,13 +64,11 @@ function excerpt(text: string, needle: string) {
   return (start > 0 ? '…' : '') + line.slice(start, end).trim() + (line.length > end ? '…' : '')
 }
 
-function resultDate(timestamp: bigint) {
-  const date = new Date(Number(timestamp))
-  const today = new Date()
-  if (date.toDateString() === today.toDateString()) return '今天'
-  today.setDate(today.getDate() - 1)
-  if (date.toDateString() === today.toDateString()) return '昨天'
-  return date.toLocaleDateString('zh-CN')
+function resultDate(timestamp: bigint, timezone: string, today: ReturnType<typeof accountDate>) {
+  const date = accountDate(timestamp, timezone)
+  if (date.equals(today)) return '今天'
+  if (date.equals(today.subtract({ days: 1 }))) return '昨天'
+  return formatAccountTime(timestamp, timezone, { year: 'numeric', month: 'numeric', day: 'numeric' })
 }
 
 function SearchImage({ path, mime, title = '' }: { path: string; mime: string; title?: string }) {
@@ -118,6 +118,8 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   openConversation: (id: string) => void
   openProject: (project: SidebarGroup) => void
 }) {
+  const {timezone} = usePreferences()
+  const today = accountDate(Date.now(), timezone)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [selected, setSelected] = useState('')
@@ -331,7 +333,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
                 <strong>{item.title}</strong>
                 {item.subtitle && <small>{item.subtitle}</small>}
               </span>
-              {term && !!item.date && <small className="chat-search-date">{resultDate(item.date)}</small>}
+              {term && !!item.date && <small className="chat-search-date">{resultDate(item.date, timezone, today)}</small>}
             </>}
           </div>)}
         </div>

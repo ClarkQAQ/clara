@@ -7,6 +7,7 @@
   --chat-top-overlap: 0px;
   --chat-topbar-fade: 0px;
   --clara-identity-offset: 0px;
+  --clara-mobile-top-overlap: 0px;
 }
 .main:has(.chat-workspace:not([hidden], [data-docked="true"]) .chat-layout:not(.clara-chat)) .topbar {
   position: relative;
@@ -82,7 +83,7 @@
   background: linear-gradient(color-mix(in srgb, var(--panel) 83%, transparent), var(--panel));
 }
 .clara-chat .clara-identity { z-index: 2; }
-.chat-layout.clara-chat[data-mobile-topbar] { --timeline-top-overlap: 0px; }
+.chat-layout.clara-chat[data-mobile-topbar] { --timeline-top-overlap: var(--clara-mobile-top-overlap, 72px); }
 .composer[hidden] { display: none; }
 
 .ordinary-message.message { flex-direction: column; gap: 4px; min-width: 0; align-items: stretch; margin-bottom: 18px; }

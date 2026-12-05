@@ -75,7 +75,7 @@ type CalendarServiceClient interface {
 	SetCalendarTaskCompleted(context.Context, *connect.Request[v1.SetCalendarTaskCompletedRequest]) (*connect.Response[v1.CalendarMutation], error)
 	// GetCalendarSettings reads account calendar settings and the current date.
 	GetCalendarSettings(context.Context, *connect.Request[v1.GetCalendarSettingsRequest]) (*connect.Response[v1.CalendarSettings], error)
-	// UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.
+	// UpdateCalendarSettings updates lunar calendar display and can change the account time zone using the current version.
 	UpdateCalendarSettings(context.Context, *connect.Request[v1.UpdateCalendarSettingsRequest]) (*connect.Response[v1.CalendarSettings], error)
 }
 
@@ -209,7 +209,7 @@ type CalendarServiceHandler interface {
 	SetCalendarTaskCompleted(context.Context, *connect.Request[v1.SetCalendarTaskCompletedRequest]) (*connect.Response[v1.CalendarMutation], error)
 	// GetCalendarSettings reads account calendar settings and the current date.
 	GetCalendarSettings(context.Context, *connect.Request[v1.GetCalendarSettingsRequest]) (*connect.Response[v1.CalendarSettings], error)
-	// UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.
+	// UpdateCalendarSettings updates lunar calendar display and can change the account time zone using the current version.
 	UpdateCalendarSettings(context.Context, *connect.Request[v1.UpdateCalendarSettingsRequest]) (*connect.Response[v1.CalendarSettings], error)
 }
 

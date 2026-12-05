@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/agent"
 	"clara/internal/auth"
+	"clara/internal/calendar"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -38,6 +40,82 @@ func appearanceFixture() *v1.AppearanceSettings {
 	profile := &v1.AppearanceProfile{Preset: "clara", Accent: "pink", InterfaceSize: 14, ContentSize: 15, CodeSize: 12, Contrast: 60}
 	return &v1.AppearanceSettings{Mode: "dark", Shared: profile, Light: proto.Clone(profile).(*v1.AppearanceProfile), Dark: proto.Clone(profile).(*v1.AppearanceProfile), ReducedMotion: "system", DiffStyle: "color"}
 }
+
+func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		app := Server{Auth: accounts, Calendar: calendar.New(database), Log: slog.Default()}
+		register := func(email, timezone string) *v1.RegisterResponse {
+			t.Helper()
+			result, err := app.Register(ctx, connect.NewRequest(&v1.RegisterRequest{
+				Email: email, Password: "fixture password", Timezone: timezone,
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.Msg
+		}
+		read := func(token string) *v1.Preferences {
+			t.Helper()
+			result, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.Msg.Preferences
+		}
+		owner := register("owner@timezone.test", "Asia/Kathmandu")
+		if settings := read(owner.Token); settings.Timezone != "Asia/Kathmandu" || settings.TimezoneVersion != 0 {
+			t.Fatalf("registered settings = %v", settings)
+		}
+		other := register("other@timezone.test", "Local")
+		if settings := read(other.Token); settings.Timezone != accounttimezone.Default || settings.TimezoneVersion != 0 {
+			t.Fatalf("invalid registration time zone did not fall back: %v", settings)
+		}
+
+		device, err := accounts.Issue(ctx, owner.Account.Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		updatedCalendar, err := app.UpdateCalendarSettings(ctx, preferenceRequest(&v1.UpdateCalendarSettingsRequest{ShowLunar: true}, owner.Token))
+		if err != nil || updatedCalendar.Msg.Timezone != "Asia/Kathmandu" || !updatedCalendar.Msg.ShowLunar || updatedCalendar.Msg.Version != 1 {
+			t.Fatalf("lunar update = %v, %v", updatedCalendar, err)
+		}
+
+		update := func(zone string, version int64) (*connect.Response[v1.UpdateTimezoneResponse], error) {
+			return app.UpdateTimezone(ctx, preferenceRequest(&v1.UpdateTimezoneRequest{Timezone: zone, Version: version}, device))
+		}
+		if _, err := update("America/Los_Angeles", 0); connect.CodeOf(err) != connect.CodeAborted {
+			t.Fatalf("stale settings accepted: %v", err)
+		}
+		if _, err := update("Local", 1); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid time zone accepted: %v", err)
+		}
+		updated, err := update("America/Los_Angeles", 1)
+		if err != nil || updated.Msg.Preferences.Timezone != "America/Los_Angeles" || updated.Msg.Preferences.TimezoneVersion != 2 {
+			t.Fatalf("time zone update = %v, %v", updated, err)
+		}
+		result, err := app.GetCalendarSettings(ctx, preferenceRequest(&v1.GetCalendarSettingsRequest{}, owner.Token))
+		if err != nil || result.Msg.Timezone != "America/Los_Angeles" || !result.Msg.ShowLunar || result.Msg.Version != 2 {
+			t.Fatalf("calendar after time zone update = %v, %v", result, err)
+		}
+		if settings := read(owner.Token); settings.Timezone != "America/Los_Angeles" || settings.TimezoneVersion != 2 {
+			t.Fatalf("time zone on second session = %v", settings)
+		}
+		updatedCalendar, err = app.UpdateCalendarSettings(ctx,
+			preferenceRequest(&v1.UpdateCalendarSettingsRequest{Timezone: "UTC", Version: 2, ShowLunar: true}, owner.Token))
+		if err != nil || updatedCalendar.Msg.Timezone != "UTC" || updatedCalendar.Msg.Version != 3 {
+			t.Fatalf("legacy calendar update = %v, %v", updatedCalendar, err)
+		}
+		if settings := read(device); settings.Timezone != "UTC" || settings.TimezoneVersion != 3 {
+			t.Fatalf("time zone after legacy calendar update = %v", settings)
+		}
+		if settings := read(other.Token); settings.Timezone != accounttimezone.Default || settings.TimezoneVersion != 0 {
+			t.Fatalf("time zone leaked across accounts = %v", settings)
+		}
+	})
+}
+
 func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
 	forEachServerDatabase(t, checkPreferencesIsolationVersionsAndSidebar)
 }

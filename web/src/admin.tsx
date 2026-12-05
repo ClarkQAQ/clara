@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { ConfirmAction } from './dialog'
 import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
@@ -14,7 +15,8 @@ import { Audit, Requests } from './admin-logs'
 import { AdminRuntimeSettings } from './admin-runtime-settings'
 import { CopyIcon, EditIcon, LinkIcon, PlusIcon, TrashIcon } from './openai-icons'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
-import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, RowActions, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, EditDialog, field, Filters, Pager, PanelStatus, RowActions, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import { PageHeading, SettingRow, SettingsGroup, StatusLabel } from './settings-components'
 import type { SidebarMenuItem } from './sidebar-menu'
 import { Dialog, formatBytes } from './workspace'
@@ -38,6 +40,7 @@ export function AdminPage({section,currentAccount,onAccount}: {section:AdminSect
 }
 
 function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onAccount:(account:Account)=>void;heading:AdminHeading}) {
+  const {timezone} = usePreferences()
   const [filter,setFilter]=useState({search:'',role:'',status:'',oldestFirst:false,from:0n,until:0n})
   const [version,setVersion]=useState(0)
   const page=usePagination('')
@@ -76,10 +79,10 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
     </>)}
     <Filters variant="workspace" advanced={<>
       <label>创建顺序<select name="sort"><option value="desc">最新优先</option><option value="asc">最早优先</option></select></label>
-      <TimeRange labelPrefix="创建" />
+      <TimeRange from={filter.from} until={filter.until} labelPrefix="创建" />
     </>} apply={data=>{
       setFilter({search:field(data,'search'),role:field(data,'role'),status:field(data,'status'),
-        oldestFirst:field(data,'sort')==='asc',from:timeValue(data,'from'),until:timeValue(data,'until')})
+        oldestFirst:field(data,'sort')==='asc',from:timeValue(data,'from',timezone,filter.from),until:timeValue(data,'until',timezone,filter.until)})
       page.reset()
       setVersion(value=>value+1)
     }}>
@@ -105,7 +108,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
           <AdminEntityButton label={name} detail={account.displayName ? account.email : account.id} onClick={() => setEdit(account)} />,
           <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
           <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
-          dateLabel(account.createdAt),
+          formatAccountTime(account.createdAt, timezone),
           <RowActions label={`${name}的操作`} items={actions} />,
         ]}
       })} />}
@@ -138,7 +141,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
       },
     }} />}
     {link && <Dialog title="一次性登录链接" close={()=>setLink(undefined)}>
-      <div className="work-form"><p>有效至 {dateLabel(link.expires)}。打开后将以目标账号身份登录。</p>
+      <div className="work-form"><p>有效至 {formatAccountTime(link.expires, timezone)}。打开后将以目标账号身份登录。</p>
         <input aria-label="登录链接" value={link.url} readOnly onFocus={event=>event.currentTarget.select()} />
         <div className="panel-actions"><button className="primary" disabled={copying} onClick={()=>void copy()}><CopyIcon />{copied?'已复制':'复制链接'}</button>
           <a className="chip" href={link.url} target="_blank" rel="noopener noreferrer">在新标签页打开</a></div>

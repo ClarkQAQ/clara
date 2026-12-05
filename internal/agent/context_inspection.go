@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/run"
@@ -87,8 +88,14 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	}
 	if summaryOnly {
 		inspection.MessageCount = int64(len(state.History))
-	} else if err := inspection.setMessagePage(refs.project(state.History), before); err != nil {
-		return ContextInspection{}, err
+	} else if before != nil {
+		zone, err := accounttimezone.Read(ctx, s.DB.Client, j.account)
+		if err != nil {
+			return ContextInspection{}, err
+		}
+		if err := inspection.setMessagePage(refs.project(state.History, zone), before); err != nil {
+			return ContextInspection{}, err
+		}
 	}
 	if before != nil {
 		return inspection, nil
@@ -161,11 +168,14 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 		definitions = append(definitions, tool.Info())
 	}
 	if !summaryOnly {
+		if err := inspection.setMessagePage(refs.project(state.History, p.timezone), nil); err != nil {
+			return ContextInspection{}, err
+		}
 		if err := inspection.setPromptPreviews(p, next, definitions); err != nil {
 			return ContextInspection{}, err
 		}
 	}
-	if err := inspection.setUsageEstimates(p.withLive(refs.project(withoutLegacyFinishCalls(request))), definitions, language); err != nil {
+	if err := inspection.setUsageEstimates(p.withLive(refs.project(withoutLegacyFinishCalls(request), p.timezone)), definitions, language); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil

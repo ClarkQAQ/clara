@@ -7,11 +7,14 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
+	"clara/internal/calendar"
 	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/message"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -81,6 +84,64 @@ func requireDeveloperPrefix(t *testing.T, call model.Call) string {
 }
 
 const memoryReviewInstruction = "Before finishing a substantial task"
+
+func TestAgentAccountTimezone(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	s.Calendar = calendar.New(s.DB)
+	settings, err := s.Calendar.UpdateSettings(ctx, "one", 0, "America/Los_Angeles", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat := ordinaryTest(t, s)
+	input := submitTest(t, s, chat.ID, "Check the time", "steer")
+	instant := time.Date(2026, time.July, 1, 1, 0, 0, 0, time.UTC)
+	if err := s.DB.Message.Update().Where(message.KeyEQ(input.MessageID)).SetCreatedAt(instant.UnixMilli()).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	language := &capturedPromptModel{reply: func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		user := promptLayerText(call, model.MessageRoleUser)
+		switch step {
+		case 1:
+			requirePromptText(t, user, "<timezone>America/Los_Angeles</timezone>", "timestamp=2026-06-30T18:00:00-07:00")
+			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "The account calendar uses timezone America/Los_Angeles.")
+			return calendarFixtureCall("exec_command", `{"cmd":"date -d '2026-07-01T01:00:00Z' -Iseconds; date -u -d '2026-07-01T01:00:00Z' -Iseconds"}`), nil
+		case 2:
+			requirePromptText(t, memoryToolResult(t, call, "exec_command"), "2026-06-30T18:00:00-0700", "2026-07-01T01:00:00+0000")
+			if _, err := s.Calendar.UpdateSettings(ctx, "one", settings.Version, "Asia/Shanghai", false); err != nil {
+				return nil, err
+			}
+			return calendarFixtureCall(calendarListToolName, `{"scope":"tasks"}`), nil
+		default:
+			requirePromptText(t, user, "<timezone>Asia/Shanghai</timezone>", "timestamp=2026-07-01T09:00:00+08:00")
+			requirePromptText(t, memoryToolResult(t, call, calendarListToolName), `"timezone":"Asia/Shanghai"`)
+			return residentTextStream("Checked"), nil
+		}
+	}}
+	s.Model = language
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 3 {
+		t.Fatalf("got %d model calls, want 3", len(language.calls))
+	}
+}
+
+func TestTickPromptTimezone(t *testing.T) {
+	zone, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := tickResidentInput{
+		StartedAt:  time.Date(2026, time.July, 1, 1, 0, 0, 0, time.UTC).UnixMilli(),
+		BaselineAt: time.Date(2026, time.January, 1, 1, 0, 0, 0, time.UTC).UnixMilli(),
+	}
+	instruction, err := renderTickPrompt(input, nil, zone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requirePromptText(t, instruction, "2026-06-30T18:00:00-07:00", "2025-12-31T17:00:00-08:00")
+}
 
 func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 	const accountRules = "account-workspace-rule {{.AccountRulesAreData}}"

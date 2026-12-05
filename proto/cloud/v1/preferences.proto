@@ -113,6 +113,23 @@ message Preferences {
   int64 composer_version = 6;
   // Whether files were included the last time conversation deletion was confirmed.
   bool delete_conversation_files = 7;
+  // Current account time zone as an IANA identifier.
+  string timezone = 8;
+  // Current time zone and calendar settings version.
+  int64 timezone_version = 9;
+}
+
+// Changes the account time zone using the current version.
+message UpdateTimezoneRequest {
+  // IANA time zone identifier.
+  string timezone = 1;
+  // Time zone and calendar settings version read by the client. A mismatch returns ABORTED.
+  int64 version = 2;
+}
+
+// Account preferences after changing the time zone.
+message UpdateTimezoneResponse {
+  Preferences preferences = 1;
 }
 
 // Replaces appearance settings using the current version.

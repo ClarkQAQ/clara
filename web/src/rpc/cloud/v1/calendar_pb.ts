@@ -496,6 +496,8 @@ export type UpdateCalendarSettingsRequest = Message<"cloud.v1.UpdateCalendarSett
   version: bigint;
 
   /**
+   * Account time zone. Omit to keep it unchanged.
+   *
    * @generated from field: string timezone = 2;
    */
   timezone: string;
@@ -692,7 +694,7 @@ export const CalendarService: GenService<{
     output: typeof CalendarSettingsSchema;
   },
   /**
-   * UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.
+   * UpdateCalendarSettings updates lunar calendar display and can change the account time zone using the current version.
    *
    * @generated from rpc cloud.v1.CalendarService.UpdateCalendarSettings
    */

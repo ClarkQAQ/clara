@@ -43,6 +43,7 @@ func (f BashFS) Stat(name string) (fs.FileInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	entry.Modified = inTimezone(f.Context, entry.Modified)
 	return info{entry}, nil
 }
 
@@ -53,6 +54,7 @@ func (f BashFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	}
 	result := make([]fs.DirEntry, 0, len(entries))
 	for _, entry := range entries {
+		entry.Modified = inTimezone(f.Context, entry.Modified)
 		result = append(result, fs.FileInfoToDirEntry(info{entry}))
 	}
 	return result, nil
@@ -97,7 +99,7 @@ func (f BashFS) OpenFile(name string, flags int, mode os.FileMode) (bashfs.File,
 	case missing:
 		err = nil
 		file.dirty = true
-		file.stat = info{blob.Entry{Path: name, Mode: mode, Modified: time.Now()}}
+		file.stat = info{blob.Entry{Path: name, Mode: mode, Modified: inTimezone(f.Context, time.Now())}}
 	case stat.IsDir():
 		if writable {
 			return nil, bashfs.ErrIsDirectory
