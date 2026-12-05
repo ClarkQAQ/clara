@@ -20,7 +20,7 @@ service CalendarService {
   rpc SetCalendarTaskCompleted(SetCalendarTaskCompletedRequest) returns (CalendarMutation);
   // GetCalendarSettings reads account calendar settings and the current date.
   rpc GetCalendarSettings(GetCalendarSettingsRequest) returns (CalendarSettings);
-  // UpdateCalendarSettings updates the time zone and lunar calendar display settings using the current version.
+  // UpdateCalendarSettings updates lunar calendar display and can change the account time zone using the current version.
   rpc UpdateCalendarSettings(UpdateCalendarSettingsRequest) returns (CalendarSettings);
 }
 
@@ -163,6 +163,7 @@ message GetCalendarSettingsRequest {}
 
 message UpdateCalendarSettingsRequest {
   int64 version = 1;
+  // Account time zone. Omit to keep it unchanged.
   string timezone = 2;
   bool show_lunar = 3;
 }

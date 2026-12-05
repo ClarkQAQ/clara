@@ -188,7 +188,7 @@ func (s *Service) attachInputImages(ctx context.Context, j job, language model.L
 			continue
 		}
 		body := withAttachments("Attachments from this message.", input.files, "")
-		message := model.NewUserMessage(input.header.forModel(input.reference).prepend(body))
+		message := model.NewUserMessage(input.header.forModel(input.reference).prependAt(body, request.timezone))
 		restored = append(restored, appendInputImages(message, parts, notes.String()))
 	}
 	if out == nil {

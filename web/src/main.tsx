@@ -3,7 +3,7 @@ import { createPortal, flushSync } from 'react-dom'
 import {
   Bookmark, Cloud, List, LogOut, Brain, RotateCcw, Gauge, Monitor,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
-  AppWindow, CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
+  CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck, Target,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
@@ -19,6 +19,7 @@ import type { Device, Skill } from './rpc/cloud/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
 import { AccountSettings, browserToken } from './account'
 import { AccountUsage, UsagePopover } from './account-usage'
+import { accountDate, clockTime, formatAccountTime } from './account-time'
 import { assertPasskey, passkeyError, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NavList, NavSearch } from './panels'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
@@ -87,6 +88,8 @@ import { DesktopChat, useDesktopDevices, type DesktopComposerProps } from './des
 import { ChatHome, ComposerWorkspace, type ComposerWorkspaceProps } from './chat-home'
 import { clearHomeComposerDraft, createHomeComposerDraft, type ComposerAttachment, type HomeComposerDraft } from './home-composer-draft'
 import { DesktopSettings } from './desktop-settings'
+import { GeneralSettings } from './general-settings'
+import { browserTimezone } from './timezone-options'
 import {
   ArchiveIcon, ArrowDownIcon, ArrowUpIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
   DesktopIcon, DotsIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
@@ -116,10 +119,10 @@ const CalendarNavigation = lazy(() => import('./calendar').then(module => ({defa
 type WorkspacePage = Exclude<NavigationArea, 'spaces' | 'calendar'> | 'settings' | 'archive'
 type Page = WorkspacePage | 'spaces' | 'calendar' | 'admin'
 const settingsSections=[
+  ['general','常规',SettingsIcon],
   ['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
   ['usage','使用情况',Gauge],
   ['archive','已归档的聊天',ArchiveIcon],['storage','存储',StorageIcon],['devices','连接',DesktopIcon],
-  ['app','应用',AppWindow],
 ] as const
 type Section = typeof settingsSections[number][0]
 const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage, shared:SharedStoragePage}
@@ -202,6 +205,12 @@ function AppNotices({hideUpdate = false}: {hideUpdate?: boolean}) {
   </>
 }
 
+function oidcLoginURL(provider: string) {
+  const url = apiURL('/oidc/' + encodeURIComponent(provider) + '/start')
+  url.searchParams.set('timezone', browserTimezone())
+  return url.href
+}
+
 function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice?:string}) {
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState<'password' | 'passkey'>()
@@ -251,7 +260,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const payload = {email: String(form.get('email')), password: String(form.get('password'))}
-    void signIn('password', () => register ? api.register(payload) : api.login(payload))
+    void signIn('password', () => register ? api.register({...payload, timezone: browserTimezone()}) : api.login(payload))
   }
   return <main className="login">
     <form onSubmit={submit} className="login-card" onInput={event => {
@@ -273,7 +282,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
         <KeyRound aria-hidden="true" />{busy === 'passkey' ? '正在验证通行密钥…' : '使用通行密钥登录'}
       </button>}
       {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
-      {!register && methods.oidc.map(name => <a className="chip" key={name} href={apiURL('/oidc/' + encodeURIComponent(name) + '/start').href} onClick={() => {
+      {!register && methods.oidc.map(name => <a className="chip" key={name} href={oidcLoginURL(name)} onClick={() => {
         rememberDesktopAuthorization()
         const path = location.pathname
         if (canonicalPagePath(path) === appPages.admin || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
@@ -333,8 +342,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const currentChat = chatOpen ? active : ''
   const { conversations, activities, sidebar: projects, sidebarSettings, ready: workspaceReady,
     notices, foreground, markRead, dismiss, subscribeTimeline } = useConversationWorkspace(currentChat)
-  const [section,setSection]=useState<Section>(() => securityReturn ? 'account' : 'personalization')
-  const appSettingsOpen = page === 'settings' && section === 'app'
+  const [section,setSection]=useState<Section>(() => securityReturn ? 'account' : 'general')
+  const generalSettingsOpen = page === 'settings' && section === 'general'
   const [settingsTerm,setSettingsTerm]=useState('')
   const [adminTerm,setAdminTerm]=useState('')
   const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
@@ -379,7 +388,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [timelineTitle, setTimelineTitle] = useState<{ id: string; pending: boolean }>()
   const [savingTemporary, setSavingTemporary] = useState(false)
   usePwaUpdateGuard({
-    autoAllowed: appSettingsOpen || page === 'chat' && workspaceReady || page === 'spaces' && !!knowledgeTarget,
+    autoAllowed: generalSettingsOpen || page === 'chat' && workspaceReady || page === 'spaces' && !!knowledgeTarget,
     autoBlocked: drawer || !!railMenu || search || !!renameItem || !!knowledgeCreate || homeInputActive ||
       homeActionsOpen || temporaryMode || !!securityReturn,
     dirty: !!temporaryChat || !!taskDraft,
@@ -859,7 +868,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   function openAccountPage(target: 'settings' | 'admin') {
     if (!matchMedia(mobileNavigation).matches) setSidebar(true)
-    if (target === 'settings') openSetting('personalization')
+    if (target === 'settings') openSetting('general')
     else openManagement(rememberedAdminSection())
   }
 
@@ -1092,7 +1101,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           <div id="chat-actions" hidden={page!=='chat'} />
         </>}
       </header>
-      <AppNotices hideUpdate={appSettingsOpen} />
+      <AppNotices hideUpdate={generalSettingsOpen} />
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
       {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report}
         account={account} updateAccount={setAccount} revokeCurrent={logout} securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
@@ -2064,7 +2073,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   subscribeTimeline: TimelineSubscriber
   dock?: boolean; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; onActivity?: () => void; onKnowledgeChange?: () => void
 }) {
-  const {reducedMotion} = usePreferences()
+  const {reducedMotion, timezone} = usePreferences()
   const personalAgentDetails = useRef<HTMLButtonElement>(null)
   const [inputActive, setInputActive] = useState(false)
   const faceVisible = conversation.clara && visible
@@ -2604,17 +2613,19 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     const ordered = [...members.values()].sort((a, b) => a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0)
     filesByGroup.set(groupId, collectTurnFiles(ordered))
   }
-  let previousDate: Date | undefined
+  const today = accountDate(Date.now(), timezone)
+  let previousDate: ReturnType<typeof accountDate> | undefined
+  let previousTimestamp = 0n
   function timelineDate(id: string, timestamp: bigint) {
-    const created = new Date(Number(timestamp))
-    const groupDate = !previousDate || previousDate.toDateString() !== created.toDateString() ||
-      (conversation.clara && +created - +previousDate > 30*60_000)
-    previousDate = created
+    const date = accountDate(timestamp, timezone)
+    const groupDate = !previousDate?.equals(date) || (conversation.clara && timestamp - previousTimestamp > 30n * 60_000n)
+    previousDate = date
+    previousTimestamp = timestamp
     if (!groupDate) return null
-    return <time className="time" key={'date:' + id} dateTime={created.toISOString()}>
-      {!conversation.clara && created.toDateString() === new Date().toDateString()
-        ? '今天 ' + created.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})
-        : new Intl.DateTimeFormat('zh-CN', {month:'long', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(created)}
+    return <time className="time" key={'date:' + id} dateTime={new Date(Number(timestamp)).toISOString()}>
+      {!conversation.clara && date.equals(today)
+        ? '今天 ' + formatAccountTime(timestamp, timezone, clockTime)
+        : formatAccountTime(timestamp, timezone, { month: 'long', day: 'numeric', ...clockTime })}
     </time>
   }
   const contextRows: ContextRow[] = optimisticContextOperation ? [...contextOperations, optimisticContextOperation] : contextOperations
@@ -2859,7 +2870,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
               <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
             </button>
-            <div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':running?'正在工作':messages.length?'上次活跃：'+new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(Number(messages.at(-1)!.createdAt)):'暂无聊天记录'}</div></div>
+            <div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':running?'正在工作':messages.length?'上次活跃：'+formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }):'暂无聊天记录'}</div></div>
           </div>
           <div className="profile-channels">
             {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
@@ -2918,6 +2929,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   reaction?: ClaraReactionProps
   retryDelivery: (turnId: string, trigger: HTMLButtonElement, messageId: string) => void
 }) {
+  const {timezone} = usePreferences()
   const personalAgentName = usePersonalAgentName()
   const [feedbackBusy, setFeedbackBusy] = useState(false)
   const [fading, setFading] = useState(live ?? false)
@@ -2974,7 +2986,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>
         <span className="message-receipt">{({read:'已读',pending:'待发送',sending:'发送中',delivered:'已送达',interrupted:'待核对',quote_unavailable:'引用失败',attachment_unavailable:'附件发送失败',canceled:'已取消'} as Record<string,string>)[message.deliveryState] ?? (mine?'已发送':message.deliveryState)}</span>
-        {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{new Date(Number(message.createdAt)).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})}</time>}
+        {mine && !attachment && <time dateTime={new Date(Number(message.createdAt)).toISOString()}>{formatAccountTime(message.createdAt, timezone, {...clockTime, hourCycle: 'h23'})}</time>}
         {message.deliveryState === 'interrupted' && message.id === message.sendKey && <button className="chip"
           onClick={event => retryDelivery(message.turnId, event.currentTarget, message.id)}>重新发送</button>}
       </div>}
@@ -3010,7 +3022,10 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='usage' && <AccountUsage />}
     {section==='devices' && <Connections report={report} />}
-    {section==='app' && (nativeDesktop ? <DesktopSettings report={report} /> : <PwaSettings />)}
+    {section==='general' && <>
+      <GeneralSettings />
+      {nativeDesktop ? <DesktopSettings report={report} /> : <PwaSettings />}
+    </>}
     {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
   </section>

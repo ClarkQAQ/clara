@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { AccountLink } from './admin-account-ref'
 import { billingAmountLabel, requestStateLabels } from './billing-display'
 import { DownloadIcon } from './openai-icons'
-import { DataTable, dateLabel, PanelStatus, TextPreview, usePanel } from './panels'
+import { DataTable, PanelStatus, TextPreview, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import type { AccountReference, RequestLog } from './rpc/cloud/v1/observability_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog, formatBytes } from './workspace'
@@ -27,10 +29,11 @@ function RequestStatus({entry}: {entry: RequestLog}) {
 export function RequestTable({label,entries,details,account,speeds,empty}: {
   label:string;entries:RequestLog[];details:(entry:RequestLog)=>void;account:(account:AccountReference)=>void;speeds:Map<bigint,number>;empty?:string
 }) {
+  const {timezone} = usePreferences()
   return <DataTable variant="workspace" label={label} nowrap empty={empty} columns={['开始时间','账号','请求模型','成功上游','输入 / 输出','缓存命中率','请求金额','状态','耗时','速度','操作']} rows={entries.map(item=>{
     const value=item.finishedAt?item.tps:speeds.get(item.sequence)
     return {id:String(item.sequence),cells:[
-      dateLabel(item.startedAt),<AccountLink account={item.accountReference} open={account} />,
+      formatAccountTime(item.startedAt, timezone),<AccountLink account={item.accountReference} open={account} />,
       <span>{item.alias||'—'}<small>{protocol(item.inboundProtocol)}</small></span>,
       item.upstream?<span>{item.upstream.model}<small>{item.upstream.channelName||item.upstream.channelId||'环境配置'} · {protocol(item.upstream.protocol)}</small></span>:'—',
       `${tokens(item.inputTokens)} / ${tokens(item.outputTokens)}`,hit(item.cacheHitRate),
@@ -45,6 +48,7 @@ export function RequestTable({label,entries,details,account,speeds,empty}: {
 export function RequestDetail({entry,account,close}: {
   entry:RequestLog;account:(account:AccountReference)=>void;close:()=>void
 }) {
+  const {timezone} = usePreferences()
   const upstream=entry.upstream
   const [direction,setDirection]=useState<'input'|'output'>('input')
   return <Dialog title="请求详情" close={close} className="request-detail">
@@ -54,7 +58,7 @@ export function RequestDetail({entry,account,close}: {
           <dt>账号</dt><dd><AccountLink account={entry.accountReference} open={account} /></dd>
           <dt>模型与入站协议</dt><dd>{entry.alias||'—'} · {protocol(entry.inboundProtocol)}{entry.protocol==='responses.websocket'?' · WebSocket':entry.protocol==='agent'?' · 应用内':''}</dd>
           <dt>状态</dt><dd><RequestStatus entry={entry} /></dd>
-          <dt>开始与结束</dt><dd>{dateLabel(entry.startedAt)} → {dateLabel(entry.finishedAt)}</dd>
+          <dt>开始与结束</dt><dd>{formatAccountTime(entry.startedAt, timezone)} → {formatAccountTime(entry.finishedAt, timezone)}</dd>
           <dt>成功上游</dt><dd>{upstream?[upstream.channelName||upstream.channelId,upstream.model,upstream.keyName,protocol(upstream.protocol)].filter(Boolean).join(' · '):'—'}</dd>
           <dt>输入与输出</dt><dd>{tokens(entry.inputTokens)} / {tokens(entry.outputTokens)} token</dd>
           <dt>缓存命中率</dt><dd>{hit(entry.cacheHitRate)}</dd>
@@ -126,6 +130,7 @@ type Attempt = {
 }
 
 function Attempts({value}: {value:string}) {
+  const {timezone} = usePreferences()
   const attempts:Attempt[]=value?JSON.parse(value)??[]:[]
   return <SettingsGroup title="候选尝试与错误" headingLevel="h3" className="log-detail-section">
     {attempts.length?<ol className="log-attempts">{attempts.map((item,i)=><li key={i}>
@@ -133,7 +138,7 @@ function Attempts({value}: {value:string}) {
       <small className="subtle">{[item.result,item.status,item.duration_ms===undefined?'':item.duration_ms.toLocaleString()+' ms'].filter(Boolean).join(' · ')}</small>
       {item.errors?.length? <ul>{item.errors.map((failure,j)=><li key={j}>
         <p>{[failure.status,failure.code,failure.message].filter(Boolean).join(' · ')}</p>
-        <small className="subtle">{dateLabel(BigInt(failure.at))} · {failure.duration_ms.toLocaleString()} ms</small>
+        <small className="subtle">{formatAccountTime(failure.at, timezone)} · {failure.duration_ms.toLocaleString()} ms</small>
       </li>)}</ul>:null}
     </li>)}</ol>:<small className="subtle">无</small>}
   </SettingsGroup>

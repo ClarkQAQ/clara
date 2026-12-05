@@ -1,11 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { api, tokenKey } from './api'
+import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction } from './dialog'
 import { DesktopIcon, GlobeIcon, PlusIcon } from './openai-icons'
 import { PanelStatus, usePanel } from './panels'
-import { ChangePasswordDialog, SecurityTaskDialog, securityTime } from './account-security-dialogs'
+import { ChangePasswordDialog, SecurityTaskDialog } from './account-security-dialogs'
 import { supportsPasskeys, type SecurityReturn, type SecurityTask } from './account-security-auth'
+import { usePreferences } from './preferences'
 import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
 import type { Account, Session } from './rpc/cloud/v1/accounts_pb'
 import type { GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
@@ -32,6 +34,7 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
   account: Account; updateAccount: (account: Account) => void; revokeCurrent: () => Promise<void>; report: Report
   securityReturn?: SecurityReturn; consumeSecurityReturn: () => void
 }) {
+  const {timezone} = usePreferences()
   const security = usePanel(signal => api.getAccountSecurity({}, {signal}), account.id)
   const sessions = usePanel(signal => api.listSessions({}, {signal}), account.id)
   const tabsId = useId()
@@ -122,7 +125,7 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
         {sessions.data?.sessions.length === 0 && <p className="subtle account-list-status">暂无活动会话</p>}
         {sessions.data?.sessions.map(item => <SettingRow key={item.id}
           label={<><DesktopIcon aria-hidden="true" />{item.current ? '当前会话' : `登录会话 · ${item.id.slice(0, 8)}`}</>}
-          description={`有效至 ${securityTime(item.expiresAt)}`}>
+          description={`有效至 ${formatAccountTime(item.expiresAt, timezone, shortDateTime)}`}>
           <button type="button" className="chip danger" onClick={event => {
             trigger.current = event.currentTarget
             setRevoke(item)
@@ -159,6 +162,7 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
 }
 
 function PasskeySettings({methods, choose}: {methods: GetAccountSecurityResponse; choose: OpenSecurityTask}) {
+  const {timezone} = usePreferences()
   const supported = methods.passkeysEnabled && supportsPasskeys(methods.passkeyOrigin)
   return <SettingsGroup title="通行密钥" actions={supported && methods.allowChanges &&
     <button type="button" className="chip" onClick={event => choose({kind: 'passkey-add'}, event.currentTarget)}>
@@ -168,7 +172,7 @@ function PasskeySettings({methods, choose}: {methods: GetAccountSecurityResponse
     {methods.passkeysEnabled && !supported && <p className="subtle account-list-status">当前浏览器或站点地址无法使用通行密钥。</p>}
     {supported && methods.passkeys.length === 0 && <p className="subtle account-list-status">尚未添加通行密钥。</p>}
     {methods.passkeys.map(item => <SettingRow key={item.id} label={<><KeyRound aria-hidden="true" />{item.name}</>}
-      description={`创建于 ${securityTime(item.createdAt)}${item.lastUsedAt > 0n ? ` · 最近使用 ${securityTime(item.lastUsedAt)}` : ''}`}>
+      description={`创建于 ${formatAccountTime(item.createdAt, timezone, shortDateTime)}${item.lastUsedAt > 0n ? ` · 最近使用 ${formatAccountTime(item.lastUsedAt, timezone, shortDateTime)}` : ''}`}>
       {methods.allowChanges && <>
         <button type="button" className="chip" aria-label={`重命名 ${item.name}`}
           onClick={event => choose({kind: 'passkey-rename', id: item.id}, event.currentTarget)}>重命名</button>

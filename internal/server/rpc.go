@@ -248,7 +248,7 @@ func response[T any](msg *T, err error) (*connect.Response[T], error) {
 }
 
 func (s *Server) Register(ctx context.Context, req *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error) {
-	account, err := s.Auth.Register(ctx, req.Msg.Email, req.Msg.Password)
+	account, err := s.Auth.RegisterWithTimezone(ctx, req.Msg.Email, req.Msg.Password, req.Msg.Timezone)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}

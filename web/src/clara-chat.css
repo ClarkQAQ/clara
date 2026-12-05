@@ -181,13 +181,18 @@
   .topbar[data-clara="true"] {
     --clara-topbar-avatar: 42px;
     --clara-topbar-side: calc(2 * var(--action-height) + 5px);
+    position: relative;
+    z-index: 4;
     display: grid;
     grid-template-columns: minmax(var(--clara-topbar-side), 1fr) minmax(0, 240px) minmax(var(--clara-topbar-side), 1fr);
     align-items: start;
     height: auto;
     padding-block: calc(4px + env(safe-area-inset-top)) 8px;
     padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+    pointer-events: none;
   }
+  .topbar[data-clara="true"] > .nav-open,
+  .clara-topbar-slot :is(.clara-face, .clara-caption, .floating-actions) { pointer-events: auto; }
   .clara-topbar-slot { display: contents; }
   .clara-topbar-slot .clara-identity {
     grid-template-columns: minmax(0, 1fr);

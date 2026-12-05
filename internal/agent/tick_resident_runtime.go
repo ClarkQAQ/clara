@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/agent/prompts"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agenttickrun"
@@ -60,7 +61,11 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	defer func() { j.researchCleanup.finish(ctx, err) }()
 	tools, cwd := s.assembleTools(j)
 	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval))
-	instruction, err := renderTickPrompt(input, tools)
+	zone, err := accounttimezone.Read(ctx, s.DB.Client, j.account)
+	if err != nil {
+		return result, err
+	}
+	instruction, err := renderTickPrompt(input, tools, zone)
 	if err != nil {
 		return result, err
 	}
@@ -99,12 +104,12 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	return result, ctx.Err()
 }
 
-func renderTickPrompt(input tickResidentInput, tools []tool.Tool) (string, error) {
+func renderTickPrompt(input tickResidentInput, tools []tool.Tool, zone *time.Location) (string, error) {
 	data := struct {
 		Trigger, StartedAt, PreviousAt, PendingFollows              string
 		MessageSearch, WebSearch, WebFetch, MessageSend, FollowList bool
 	}{
-		Trigger: "scheduled", StartedAt: time.UnixMilli(input.StartedAt).UTC().Format(time.RFC3339),
+		Trigger: "scheduled", StartedAt: time.UnixMilli(input.StartedAt).In(zone).Format(time.RFC3339),
 		MessageSearch: promptToolDescription(tools, "message_search") != "",
 		WebSearch:     promptToolDescription(tools, "web_search") != "",
 		WebFetch:      promptToolDescription(tools, "web_fetch") != "",
@@ -115,7 +120,7 @@ func renderTickPrompt(input tickResidentInput, tools []tool.Tool) (string, error
 		data.Trigger = "follow updated"
 	}
 	if input.BaselineAt > 0 {
-		data.PreviousAt = time.UnixMilli(input.BaselineAt).UTC().Format(time.RFC3339)
+		data.PreviousAt = time.UnixMilli(input.BaselineAt).In(zone).Format(time.RFC3339)
 	}
 	if len(input.PendingFollows) != 0 {
 		data.PendingFollows = promptJSON(input.PendingFollows)

@@ -1,8 +1,10 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -11,6 +13,7 @@ import { create, fromJson, toJson } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { DisplayError, errorMessage as message } from './errors'
+import { defaultAccountTimezone, supportsAccountTimezone } from './timezone-options'
 import type { ConversationWorkspaceSidebarSettings } from './rpc/cloud/v1/conversations_pb'
 import {
   ComposerSettingsSchema,
@@ -20,6 +23,7 @@ import {
   SidebarSettingsSchema,
   type AppearanceProfile,
   type AppearanceSettings,
+  type Preferences as AccountPreferences,
   type SidebarSettings,
 } from './rpc/cloud/v1/preferences_pb'
 
@@ -190,8 +194,15 @@ function cachedAppearance(account: string) {
 }
 
 type ComposerChanges = Partial<Pick<ComposerSettings, 'followupMode' | 'showContextUsage'>>
+type TimezonePreference = Pick<AccountPreferences, 'timezone' | 'timezoneVersion'>
 
 type Preferences = {
+  timezone: string
+  savedTimezone: string
+  timezoneReady: boolean
+  timezoneSaving: boolean
+  applyTimezone: (value: TimezonePreference) => void
+  setTimezone: (timezone: string) => Promise<void>
   composer: ComposerSettings
   setComposer: (changes: ComposerChanges) => Promise<void>
   composerSaving: boolean
@@ -206,6 +217,12 @@ type Preferences = {
   setSidebar: (s: SidebarSettings) => Promise<void>
 }
 const PreferencesContext = createContext<Preferences>({
+  timezone: defaultAccountTimezone,
+  savedTimezone: defaultAccountTimezone,
+  timezoneReady: false,
+  timezoneSaving: false,
+  applyTimezone: () => {},
+  setTimezone: async () => {},
   composer: defaultComposer(),
   setComposer: async () => {},
   composerSaving: false,
@@ -224,6 +241,13 @@ export const usePreferences = () => useContext(PreferencesContext)
 export function PreferencesProvider({ account, workspaceSidebar, children }: {
   account: string; workspaceSidebar?: ConversationWorkspaceSidebarSettings; children: ReactNode
 }) {
+  const [savedTimezone, setSavedTimezone] = useState<string>()
+  const timezone = useMemo(() => savedTimezone && supportsAccountTimezone(savedTimezone)
+    ? savedTimezone : defaultAccountTimezone, [savedTimezone])
+  const [timezoneSaving, setTimezoneSaving] = useState(false)
+  const timezonePreference = useRef<TimezonePreference>(undefined)
+  const timezoneWriting = useRef(false)
+  const timezoneConflict = useRef(false)
   const [appearance, setAppearanceState] = useState(() => cachedAppearance(account))
   const [composer, setComposerState] = useState(defaultComposer)
   const [composerSaving, setComposerSaving] = useState(false)
@@ -283,6 +307,43 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     setSidebarState(value ?? defaultSidebar())
   }
 
+  const applyTimezone = useCallback((value: TimezonePreference) => {
+    if (!alive.current) return
+    const saved = value.timezone || defaultAccountTimezone
+    if (timezonePreference.current && value.timezoneVersion < timezonePreference.current.timezoneVersion) return
+    timezonePreference.current = { timezone: saved, timezoneVersion: value.timezoneVersion }
+    timezoneConflict.current = false
+    setSavedTimezone(saved)
+  }, [])
+
+  async function refreshTimezone() {
+    const result = await api.getPreferences({})
+    if (alive.current && result.preferences) applyTimezone(result.preferences)
+  }
+
+  async function setTimezone(value: string) {
+    if (timezoneWriting.current) return
+    timezoneWriting.current = true
+    setTimezoneSaving(true)
+    try {
+      if (timezoneConflict.current) await refreshTimezone()
+      if (!alive.current) return
+      const current = timezonePreference.current
+      if (!current) throw new DisplayError('无法读取已保存的时区。')
+      if (current.timezone === value) return
+      const result = await api.updateTimezone({ timezone: value, version: current.timezoneVersion })
+      if (alive.current && result.preferences) applyTimezone(result.preferences)
+    } catch (reason) {
+      if (ConnectError.from(reason).code !== Code.Aborted) throw reason
+      timezoneConflict.current = true
+      try { await refreshTimezone() } catch {}
+      if (timezonePreference.current?.timezone !== value) throw new DisplayError('账号设置已更新，时区尚未保存。')
+    } finally {
+      timezoneWriting.current = false
+      if (alive.current) setTimezoneSaving(false)
+    }
+  }
+
   function setDeleteConversationFiles(checked: boolean) {
     deletionPreferenceRevision.current++
     setDeleteConversationFilesState(checked)
@@ -293,13 +354,16 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   }, [workspaceSidebar])
 
   async function refresh() {
-    if (composerWriting.current || writing.current || dirty.current || sidebarWriting.current || pendingSidebar.current) return
-    const generation = ++request.current
+    const refreshOther = !composerWriting.current && !writing.current && !dirty.current &&
+      !sidebarWriting.current && !pendingSidebar.current
+    const generation = refreshOther ? ++request.current : request.current
     const deletionRevision = deletionPreferenceRevision.current
     try {
       const value = await api.getPreferences({}).then((result) => result.preferences!)
+      if (!alive.current) return
+      applyTimezone(value)
       if (
-        !alive.current ||
+        !refreshOther ||
         generation !== request.current ||
         dirty.current ||
         writing.current ||
@@ -345,7 +409,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
       }
       if (dirty.current) void save()
     } catch (reason) {
-      if (alive.current) setLoadIssue('未能读取账号设置：' + message(reason))
+      if (alive.current && (refreshOther || !timezonePreference.current)) setLoadIssue('未能读取账号设置：' + message(reason))
     }
   }
   async function save() {
@@ -460,8 +524,11 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   useEffect(() => {
     alive.current = true
     void refresh()
+    let last = 0
     const visible = () => {
-      if (!document.hidden) void refresh()
+      if (document.hidden || Date.now() - last < 1000) return
+      last = Date.now()
+      void refresh()
     }
     const system = () => setSystemTick((value) => value + 1)
     const media = [
@@ -470,17 +537,20 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     ]
     media.forEach((m) => m.addEventListener('change', system))
     document.addEventListener('visibilitychange', visible)
+    window.addEventListener('focus', visible)
     return () => {
       alive.current = false
       request.current++
       clearTimeout(timer.current)
       document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('focus', visible)
       media.forEach((m) => m.removeEventListener('change', system))
     }
   }, [account])
   return (
     <PreferencesContext.Provider
-      value={{ appearance, sidebar, composer, composerSaving, deleteConversationFiles, setDeleteConversationFiles,
+      value={{ timezone, savedTimezone: savedTimezone ?? defaultAccountTimezone, timezoneReady: !!savedTimezone,
+        timezoneSaving, applyTimezone, setTimezone, appearance, sidebar, composer, composerSaving, deleteConversationFiles, setDeleteConversationFiles,
         reducedMotion, mode, ready, setAppearance, setSidebar, setComposer }}
     >
       {children}

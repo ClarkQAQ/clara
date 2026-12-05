@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
@@ -20,7 +21,6 @@ import (
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
-	"clara/pkg/util/localtime"
 )
 
 type agentRole string
@@ -39,6 +39,7 @@ type requestPrompt struct {
 	startCompaction   func(context.Context) error
 	pendingInputs     int
 	memory            []memoryChange
+	timezone          *time.Location
 	messageReferences func(context.Context, []model.Message) (modelMessageReferences, error)
 }
 
@@ -142,15 +143,15 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			return requestPrompt{}, err
 		}
 	}
-	at := time.Now()
-	fragments = append(fragments, (prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: at.Format(time.DateOnly),
-		Timezone: localtime.Zone(at), WorkspaceRoots: roots, FileSystemAccess: access}).Fragments()...)
+	zone, err := accounttimezone.Read(ctx, s.DB.Client, j.account)
+	if err != nil {
+		return requestPrompt{}, err
+	}
+	environment := prompt.Environment{Cwd: cwd, Shell: shell, CurrentDate: time.Now().In(zone).Format(time.DateOnly),
+		Timezone: zone.String(), WorkspaceRoots: roots, FileSystemAccess: access}
+	fragments = append(fragments, environment.Fragments()...)
 	if s.Calendar != nil && promptToolDescription(tools, calendarListToolName) != "" {
-		settings, err := s.Calendar.GetSettings(ctx, j.account)
-		if err != nil {
-			return requestPrompt{}, err
-		}
-		policy, err := prompts.Render("calendar-policy", settings)
+		policy, err := prompts.Render("calendar-policy", environment)
 		if err != nil {
 			return requestPrompt{}, err
 		}
@@ -173,6 +174,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		result.base += "\n\n" + identity
 	}
 	result.live = live
+	result.timezone = zone
 	result.messageReferences = func(ctx context.Context, history []model.Message) (modelMessageReferences, error) {
 		return s.modelMessageReferences(ctx, j, history)
 	}
@@ -446,7 +448,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		}
 	}
 	project := func(messages []model.Message) []model.Message {
-		return refs.project(withoutLegacyFinishCalls(messages))
+		return refs.project(withoutLegacyFinishCalls(messages), p.timezone)
 	}
 	request = project(request)
 	compact := modelCompactor(language)

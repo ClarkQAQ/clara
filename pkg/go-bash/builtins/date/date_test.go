@@ -61,6 +61,20 @@ func TestDateForceUTC(t *testing.T) {
 	}
 }
 
+func TestDateParsesUnzonedInputInTZ(t *testing.T) {
+	ctx := &command.Context{Env: map[string]string{"TZ": "America/New_York"}}
+	for _, test := range []struct{ input, expected string }{
+		{"2026-07-01 09:00:00", "2026-07-01 09:00:00 -0400"},
+		{"2026-01-01 09:00:00", "2026-01-01 09:00:00 -0500"},
+		{"2026-07-01T09:00:00Z", "2026-07-01 05:00:00 -0400"},
+	} {
+		out, stderr, code := runCmd(t, ctx, "-d", test.input, "+%Y-%m-%d %H:%M:%S %z")
+		if code != 0 || strings.TrimSpace(out) != test.expected {
+			t.Errorf("date -d %q = %q (%d, %q), want %q", test.input, out, code, stderr, test.expected)
+		}
+	}
+}
+
 func TestDateRFile(t *testing.T) {
 	fsys := memfs.New()
 	mtime := time.Date(2024, 6, 15, 10, 30, 0, 0, time.UTC)

@@ -78,9 +78,13 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 			if err != nil {
 				return tool.Result{}, err
 			}
+			var env map[string]string
+			if zone := timezone(ctx); zone != nil {
+				env = map[string]string{"TZ": zone.String()}
+			}
 			switch target.Scheme {
 			case "local":
-				return runBash(ctx, namespace, target.Path, in.Script)
+				return runBash(ctx, namespace, target.Path, in.Script, env)
 			case "ssh":
 				if !remote {
 					return tool.Result{}, fmt.Errorf("SSH commands are unavailable in this workspace")
@@ -89,7 +93,7 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 				if err != nil {
 					return tool.Result{}, err
 				}
-				process, err := runner.Start(ctx, tool.Spec{Command: in.Script, Workdir: target.Path, Timeout: remoteCommandTimeout, MaxOutput: commandOutputLimit})
+				process, err := runner.Start(ctx, tool.Spec{Command: in.Script, Workdir: target.Path, Env: env, Timeout: remoteCommandTimeout, MaxOutput: commandOutputLimit})
 				if err != nil {
 					return tool.Result{}, err
 				}
@@ -113,7 +117,7 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 		})
 }
 
-func runBash(ctx context.Context, namespace Namespace, cwd, script string) (tool.Result, error) {
+func runBash(ctx context.Context, namespace Namespace, cwd, script string, env map[string]string) (tool.Result, error) {
 	base := BashFS{Context: ctx, Namespace: namespace}
 	workspace, err := mountfs.New(mountfs.Options{Base: base})
 	if err != nil {
@@ -134,8 +138,12 @@ func runBash(ctx context.Context, namespace Namespace, cwd, script string) (tool
 	if err := workspace.Mount("/home", memfs.New()); err != nil {
 		return tool.Result{}, err
 	}
+	shellEnv := map[string]string{"HOME": SpaceRoot, "PATH": "/bin:/usr/bin"}
+	for name, value := range env {
+		shellEnv[name] = value
+	}
 	runner, err := gobash.New(gobash.BashOptions{FS: shellWorkspace{FileSystem: workspace, namespace: base.Namespace, ctx: ctx},
-		Env:             map[string]string{"HOME": SpaceRoot, "PATH": "/bin:/usr/bin"},
+		Env:             shellEnv,
 		CustomCommands:  []command.Command{safeMove(), safeLink()},
 		ExecutionLimits: &gobash.ExecutionLimits{MaxOutputSize: &outputLimit, MaxCommandCount: &commandLimit}})
 	if err != nil {

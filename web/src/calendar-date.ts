@@ -1,24 +1,17 @@
 import { Temporal } from '@js-temporal/polyfill'
-import { DisplayError } from './errors'
+import { accountInstant as calendarInstant } from './account-time'
 import type { CalendarEntry } from './rpc/cloud/v1/calendar_pb'
+
+export { calendarInstant }
+export { accountLocalInput as calendarLocalInput, parseAccountLocalTime as calendarParseLocal } from './account-time'
 
 export type CalendarView = 'day' | 'week' | 'month' | 'year'
 export type CalendarDate = Temporal.PlainDate
 
-export const calendarDefaultTimezone = 'Asia/Shanghai'
 export const calendarWeekdays = ['一', '二', '三', '四', '五', '六', '日']
 export const calendarHours = Array.from({ length: 24 }, (_, hour) => hour)
 const minuteMs = 60_000
 const dayMs = 1440 * minuteMs
-
-export function supportsCalendarTimezone(timezone: string) {
-  try {
-    new Intl.DateTimeFormat('zh-CN', { timeZone: timezone })
-    return true
-  } catch {
-    return false
-  }
-}
 
 export function calendarToday(timezone: string) {
   return Temporal.Now.plainDateISO(timezone).toString()
@@ -26,22 +19,6 @@ export function calendarToday(timezone: string) {
 
 export function calendarDate(value: string) {
   return Temporal.PlainDate.from(value)
-}
-
-export function calendarInstant(value: bigint | number, timezone: string) {
-  return Temporal.Instant.fromEpochMilliseconds(Number(value)).toZonedDateTimeISO(timezone)
-}
-
-export function calendarLocalInput(value: bigint | number, timezone: string) {
-  return calendarInstant(value, timezone).toPlainDateTime().toString({ smallestUnit: 'minute' })
-}
-
-export function calendarParseLocal(value: string, timezone: string, original?: bigint) {
-  if (original !== undefined && calendarLocalInput(original, timezone) === value) return original
-  const input = Temporal.PlainDateTime.from(value)
-  const instant = input.toZonedDateTime(timezone, { disambiguation: 'earlier' })
-  if (!input.equals(instant.toPlainDateTime())) throw new DisplayError('所选时刻因夏令时切换而不存在，请选择其他时间。')
-  return BigInt(instant.epochMilliseconds)
 }
 
 export function calendarShift(date: CalendarDate, view: CalendarView, direction: number) {

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Brain, Mail, MessageCircle, Sparkles, Sticker } from 'lucide-react'
+import { formatAccountTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
@@ -17,6 +18,7 @@ import {
   FileIcon, FolderOpenIcon, LinkIcon, PlusIcon, SearchIcon, StackIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
 import { usePanel } from './panels'
+import { usePreferences } from './preferences'
 import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
 import type { KnowledgeInvitation, KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import { ResourceMembersDialog, roleLabel } from './storage-sharing'
@@ -25,15 +27,10 @@ import './knowledge-spaces.css'
 
 const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
 type Navigate = (route: KnowledgeRoute) => void
-const dateFormat = new Intl.DateTimeFormat('zh-CN', {dateStyle:'medium'})
 const librarySections = [
   ['files','文件',FileIcon], ['conversations','对话',MessageCircle], ['skills','技能',Sparkles], ['stickers','贴纸',Sticker], ['memory','记忆',Brain],
   ['shared','与我共享',UsersIcon],
 ] as const
-
-export function knowledgeDate(value: bigint) {
-  return value ? dateFormat.format(Number(value)) : ''
-}
 
 export function KnowledgeLink({route, navigate, children, className, current}: {
   route: KnowledgeRoute; navigate: Navigate; children: ReactNode; className?: string; current?: boolean
@@ -351,6 +348,8 @@ export function MembersDialog({space, close}: {space: KnowledgeSpace; close: () 
 }
 
 function SpacePageList({spaceId, trash, navigate}: {spaceId: string; trash: boolean; navigate: Navigate}) {
+  const {timezone} = usePreferences()
+  const date = (value: bigint) => value ? formatAccountTime(value, timezone, { dateStyle: 'medium' }) : ''
   const [restoring, setRestoring] = useState('')
   const report = useErrorReporter()
   const pages = useKnowledgeCursor(spaceId + ':' + trash, async (cursor, signal) => {
@@ -362,14 +361,14 @@ function SpacePageList({spaceId, trash, navigate}: {spaceId: string; trash: bool
       <span>名称</span><span>更新时间</span>
     </div>}
     <ul className="wiki-page-list">{pages.items.map(page => <li key={page.id}>
-      {trash ? <div className="wiki-document-link"><FileIcon /><span><strong>{page.title}</strong><small>{knowledgeDate(page.deletedAt)}</small></span>
+      {trash ? <div className="wiki-document-link"><FileIcon /><span><strong>{page.title}</strong><small>{date(page.deletedAt)}</small></span>
         <button className="chip" disabled={!!restoring} onClick={async () => {
           setRestoring(page.id)
           try {await knowledgeApi.restorePage({spaceId,pageId:page.id});void pages.refresh()}
           catch (reason) {report(reason)} finally {setRestoring('')}
         }}>恢复页面</button></div> : <KnowledgeLink route={{spaceId,pageId:page.id}} navigate={navigate} className="wiki-document-link">
         <FileIcon /><span><strong>{page.title}</strong>{page.description && <small>{page.description}</small>}</span>
-        <small className="wiki-row-meta">{knowledgeDate(page.updatedAt)}</small><ChevronRightIcon />
+        <small className="wiki-row-meta">{date(page.updatedAt)}</small><ChevronRightIcon />
       </KnowledgeLink>}
     </li>)}</ul>
     {!pages.busy && !pages.error && !pages.items.length && <p className="wiki-empty"><FolderOpenIcon />{trash ? '没有已删除的页面' : '这个空间还没有页面'}</p>}

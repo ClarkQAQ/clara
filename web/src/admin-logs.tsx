@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { AdminRefreshButton, type AdminHeading } from './admin-components'
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import type { AccountReference, AuditEntry, LogFilter, RequestLog } from './rpc/cloud/v1/observability_pb'
-import { DataTable, dateLabel, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import { Dialog } from './workspace'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { Heatmap } from './admin-log-calendar'
@@ -39,16 +41,17 @@ async function exportLog(name:string,stream:AsyncIterable<{jsonl:Uint8Array}>) {
 }
 
 function useLogFilters() {
+  const {timezone} = usePreferences()
   const [filter,setFilter]=useState(initialFilter)
   const [version,setVersion]=useState(0)
   const page=usePagination(0n)
   function apply(data:FormData) {
-    setFilter({from:timeValue(data,'from'),until:timeValue(data,'until'),account:field(data,'account'),model:field(data,'model'),
+    setFilter({from:timeValue(data,'from',timezone,filter.from),until:timeValue(data,'until',timezone,filter.until),account:field(data,'account'),model:field(data,'model'),
       state:field(data,'state'),actor:field(data,'actor'),action:field(data,'action')})
     page.reset()
     setVersion(value=>value+1)
   }
-  return {filter,page,key:version+':'+page.cursor,apply}
+  return {timezone,filter,page,key:version+':'+page.cursor,apply}
 }
 
 function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void;refresh:()=>Promise<void>}) {
@@ -79,10 +82,10 @@ function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void
 }
 
 export function Requests({heading}: {heading: AdminHeading}) {
-  const {filter,page,key,apply}=useLogFilters()
+  const {timezone,filter,page,key,apply}=useLogFilters()
   const [calendarEnd,setCalendarEnd]=useState('')
-  const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'
-  const panel=usePanel(signal=>api.listRequestLogs({filter,before:page.cursor,timezone,calendarEnd},{signal}),key+':'+calendarEnd)
+  const panel=usePanel(async signal=>({timezone, value: await api.listRequestLogs({filter,before:page.cursor,timezone,calendarEnd},{signal})}),key+':'+calendarEnd+':'+timezone)
+  const data=panel.data?.timezone===timezone?panel.data.value:undefined
   const [clear,setClear]=useState(false)
   const [retention,setRetention]=useState(false)
   const [selection,setDetail]=useState<RequestLog>()
@@ -90,9 +93,9 @@ export function Requests({heading}: {heading: AdminHeading}) {
   const [speeds,setSpeeds]=useState(new Map<bigint,number>())
   const [exporting,setExporting]=useState(false)
   const [streamState,setStreamState]=useState<keyof typeof streamLabels>('connecting')
-  const snapshot=useRef(panel.data)
-  snapshot.current=panel.data
-  const ready=panel.data!==undefined
+  const snapshot=useRef(data)
+  snapshot.current=data
+  const ready=data!==undefined
   useEffect(()=>{
     if (!ready) return
     const controller=new AbortController()
@@ -151,7 +154,6 @@ export function Requests({heading}: {heading: AdminHeading}) {
   },[ready,panel.refresh])
 
   const rangeValid=filter.until>filter.from
-  const data=panel.data
   const stats=data?.stats
   const detail=selection&&(selection.finishedAt?selection:data?.running.find(item=>item.sequence===selection.sequence)
     ?? data?.entries.find(item=>item.sequence===selection.sequence) ?? selection)
@@ -163,8 +165,8 @@ export function Requests({heading}: {heading: AdminHeading}) {
     </>)}
     <Filters variant="workspace" advanced={<>
       <label>账号 ID<input name="account" /></label><label>模型 ID<input name="model" /></label>
-    </>} apply={form=>{setCalendarEnd('');apply(form)}}>
-      <TimeRange endLabel="结束时间（不含，导出或清除时必填）" />
+    </>} apply={form=>{apply(form);setCalendarEnd('')}}>
+      <TimeRange from={filter.from} until={filter.until} endLabel="结束时间（不含，导出或清除时必填）" />
       <label>状态<select name="state"><option value="">全部</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </Filters>
     <PanelStatus {...panel} />
@@ -173,7 +175,7 @@ export function Requests({heading}: {heading: AdminHeading}) {
         ['请求数',stats.count.toLocaleString()],['成功率',stats.count?(Number(stats.succeeded)*100/Number(stats.count)).toFixed(1)+'%':'—'],
         ['P95 延迟',stats.count?stats.p95Ms.toLocaleString()+' ms':'—'],['已上报 token',stats.tokens.toLocaleString()],
       ].map(([name,value])=><div key={name}><small>{name}</small><strong>{value}</strong></div>)}</div>
-      <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} change={setCalendarEnd} />
+      <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} timezone={timezone} change={setCalendarEnd} />
     </>}
     {data && <>
       <SettingsGroup title={`进行中（${data.running.length}）`} actions={<span role="status">
@@ -195,12 +197,12 @@ export function Requests({heading}: {heading: AdminHeading}) {
       anchor.download='request-logs.jsonl'
       anchor.click()
     }}>
-      <p>{filter.from?dateLabel(filter.from):'最早记录'} 至 {dateLabel(filter.until)}（不含）</p>
+      <p>{filter.from?formatAccountTime(filter.from, timezone):'最早记录'} 至 {formatAccountTime(filter.until, timezone)}（不含）</p>
       <Switch label="包含请求和响应正文" name="includeBodies" />
     </EditDialog>}
     {clear && <ConfirmAction close={() => setClear(false)} action={{
       title: '清除指定时间段', label: '清除日志', danger: true,
-      description: <p>永久清除 {filter.from ? dateLabel(filter.from) : '最早记录'} 至 {dateLabel(filter.until)} 之间的已结束请求？</p>,
+      description: <p>永久清除 {filter.from ? formatAccountTime(filter.from, timezone) : '最早记录'} 至 {formatAccountTime(filter.until, timezone)} 之间的已结束请求？</p>,
       run: async () => {
         await api.clearRequestLogs({from: filter.from, until: filter.until})
         page.reset()
@@ -212,7 +214,7 @@ export function Requests({heading}: {heading: AdminHeading}) {
 }
 
 export function Audit({heading}: {heading: AdminHeading}) {
-  const {filter,page,key,apply}=useLogFilters()
+  const {timezone,filter,page,key,apply}=useLogFilters()
   const panel=usePanel(signal=>api.listAudit({filter,before:page.cursor},{signal}),key)
   const [detail,setDetail]=useState<AuditEntry>()
   const [account,setAccount]=useState<AccountReference>()
@@ -229,13 +231,13 @@ export function Audit({heading}: {heading: AdminHeading}) {
       }}><DownloadIcon aria-hidden="true" />{exporting?'正在导出…':'导出 JSONL'}</button>
     </>)}
     <Filters variant="workspace" advanced={<label>操作人 ID<input name="actor" /></label>} apply={apply}>
-      <TimeRange endLabel="结束时间（不含，导出时必填）" />
+      <TimeRange from={filter.from} until={filter.until} endLabel="结束时间（不含，导出时必填）" />
       <label>动作<input name="action" placeholder="例如 account.update" /></label>
     </Filters>
     <PanelStatus {...panel} />
     {panel.data && <DataTable variant="workspace" label="审计记录列表" columns={['时间','动作','操作人','目标','结果','操作']}
       rows={panel.data.entries.map(item => ({id: String(item.sequence), cells: [
-        dateLabel(item.createdAt),
+        formatAccountTime(item.createdAt, timezone),
         item.action,
         <span><AccountLink account={item.actorAccount} fallback={item.actor} open={setAccount} />
           {item.actor !== item.identity && <small>以 <AccountLink account={item.identityAccount} fallback={item.identity} open={setAccount} /> 身份</small>}
@@ -249,7 +251,7 @@ export function Audit({heading}: {heading: AdminHeading}) {
       <SettingsGroup title="操作信息" headingLevel="h3">
         <dl className="log-fields">
           <dt>动作</dt><dd>{detail.action}</dd>
-          <dt>时间</dt><dd>{dateLabel(detail.createdAt)}</dd>
+          <dt>时间</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>
           <dt>原始发起人</dt><dd><AccountLink account={detail.actorAccount} fallback={detail.actor} open={setAccount} /></dd>
           <dt>操作身份</dt><dd><AccountLink account={detail.identityAccount} fallback={detail.identity} open={setAccount} /></dd>
           <dt>目标</dt><dd><AccountLink account={detail.targetAccount} fallback={detail.target} open={setAccount} /></dd>

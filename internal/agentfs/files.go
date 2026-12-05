@@ -220,7 +220,7 @@ func (f Files) entry(value blob.Entry) corefs.Entry {
 }
 
 func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error) {
-	return access(ctx, f, value, func(name string) (corefs.Entry, error) {
+	entry, err := access(ctx, f, value, func(name string) (corefs.Entry, error) {
 		item, err := f.namespace().Stat(ctx, name)
 		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
@@ -228,6 +228,8 @@ func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error
 		item.Path = remotePath(target.Alias, item.Path.String())
 		return item, err
 	})
+	entry.ModTime = inTimezone(ctx, entry.ModTime)
+	return entry, err
 }
 
 func (f Files) ReadDir(ctx context.Context, value corefs.Path) ([]corefs.Entry, error) {

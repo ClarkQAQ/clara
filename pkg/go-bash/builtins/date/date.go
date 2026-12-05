@@ -120,6 +120,13 @@ done:
 	// the surface minimal).
 	_ = args[i:]
 
+	loc := time.UTC
+	if !forceUTC && c.Env["TZ"] != "" {
+		if zone, err := time.LoadLocation(c.Env["TZ"]); err == nil {
+			loc = zone
+		}
+	}
+
 	// Resolve the source time.
 	var t time.Time
 	switch {
@@ -134,7 +141,7 @@ done:
 		}
 		t = fi.ModTime()
 	case dateSet:
-		parsed, err := parseDateString(dateStr)
+		parsed, err := parseDateString(dateStr, loc)
 		if err != nil {
 			return builtinutil.Errorf(c.Stderr, "date", 1, "invalid date %q", dateStr)
 		}
@@ -143,16 +150,6 @@ done:
 		t = time.Now()
 	}
 
-	// Determine the timezone. The spec: defaults to UTC unless $TZ is
-	// set; -u forces UTC.
-	loc := time.UTC
-	if !forceUTC {
-		if tz := c.Env["TZ"]; tz != "" {
-			if l, err := time.LoadLocation(tz); err == nil {
-				loc = l
-			}
-		}
-	}
 	t = t.In(loc)
 
 	var out string
@@ -184,7 +181,7 @@ done:
 //   - RFC3339 / RFC3339Nano
 //   - "@<unix_seconds>" (possibly fractional)
 //   - Several common Go layouts (date-only, ISO date-time, ...)
-func parseDateString(s string) (time.Time, error) {
+func parseDateString(s string, location *time.Location) (time.Time, error) {
 	s = strings.TrimSpace(s)
 	switch strings.ToLower(s) {
 	case "now", "today":
@@ -215,7 +212,7 @@ func parseDateString(s string) (time.Time, error) {
 		"Jan 2 2006",
 	}
 	for _, l := range layouts {
-		if t, err := time.Parse(l, s); err == nil {
+		if t, err := time.ParseInLocation(l, s, location); err == nil {
 			return t, nil
 		}
 	}

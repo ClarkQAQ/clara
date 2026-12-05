@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, ty
 import { ArrowRight, Brain, FaceSlightlySmilingPlus, ListEnd, Wrench } from 'lucide-react'
 import { DisplayError } from './errors'
 import { api } from './api'
+import { accountInstant } from './account-time'
 import { isActiveContextOperation, isActiveTurn } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
@@ -512,10 +513,8 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speech?: MessageSpeechAction
   reaction?: ClaraReactionProps; feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean; placement: 'below' | 'side'
 }) {
+  const {timezone} = usePreferences()
   const sent = new Date(Number(message.createdAt))
-  const pad = (value: number, width = 2) => String(value).padStart(width, '0')
-  const date = [pad(sent.getFullYear(), 4), pad(sent.getMonth() + 1), pad(sent.getDate())].join('-')
-  const time = [sent.getHours(), sent.getMinutes(), sent.getSeconds()].map(value => pad(value)).join(':')
   const mine = message.role === 'user' || message.role === 'channel' || message.role === 'clara'
   const assistant = message.role === 'assistant'
   const attachment = message.attachment
@@ -526,7 +525,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   const more = <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}
     triggerRef={moreTrigger} onOpen={() => {if (reaction?.open) reaction.onOpenChange(false)}} focusFirst={side || !!attachment}>
     {close => <>
-      <time dateTime={sent.toISOString()}>{date} {time}</time>
+      <time dateTime={sent.toISOString()}>{accountInstant(sent, timezone).toPlainDateTime().toString({ smallestUnit: 'second' }).replace('T', ' ')}</time>
       {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
       {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />引用回复</button>}
       {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}

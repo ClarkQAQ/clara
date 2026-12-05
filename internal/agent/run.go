@@ -865,7 +865,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					}
 					err = ctx.Err()
 				}
-				return ctx, result, err
+				return agentfs.WithTimezone(ctx, childPrompt.timezone), result, err
 			}}, nil
 		}, 3, 1)
 		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message {
@@ -1038,7 +1038,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					reasoning = nil
 				}
 			}
-			return ctx, result, nil
+			return agentfs.WithTimezone(ctx, p.timezone), result, nil
 		},
 		OnHistory: func(history []model.Message) error {
 			var toolOperation string

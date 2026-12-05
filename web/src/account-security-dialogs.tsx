@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { api } from './api'
+import { formatAccountTime, shortDateTime } from './account-time'
 import { Dialog } from './dialog'
 import { DisplayError, errorMessage, errorReason } from './errors'
 import { assertPasskey, openOIDC, passkeyError, registerPasskey, supportsPasskeys, type SecurityTask } from './account-security-auth'
+import { usePreferences } from './preferences'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
 import type { BeginEmailChangeResponse, GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 
@@ -107,6 +109,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
   account: Account; security: GetAccountSecurityResponse; task: SecurityTask; close: () => void
   complete: (message: string, account?: Account) => void; refreshVerification: () => void
 }) {
+  const {timezone} = usePreferences()
   const [verified, setVerified] = useState(security.recentlyVerified)
   const request = useSecurityRequest(() => setVerified(false))
   const passkey = task.kind === 'passkey-rename' || task.kind === 'passkey-remove'
@@ -149,7 +152,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
         complete('邮箱已更新', result.account)
       }}>
       {verification ? <>
-        <p className="account-security-description">验证码已发送至 <strong>{address}</strong>，有效期至 {securityTime(verification.expiresAt)}。</p>
+        <p className="account-security-description">验证码已发送至 <strong>{address}</strong>，有效期至 {formatAccountTime(verification.expiresAt, timezone, shortDateTime)}。</p>
         <label>验证码<input ref={code} name="code" inputMode="numeric" autoComplete="one-time-code" disabled={request.busy} required pattern="[0-9]{6}" maxLength={6} /></label>
         <button type="button" className="plain account-resend" disabled={request.busy || wait > 0} onClick={() => void request.run(sendCode)}>
           {wait ? `${wait} 秒后可重发` : '重新发送验证码'}
@@ -197,8 +200,4 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
       </div>
     </div>
   </Dialog>
-}
-
-export function securityTime(timestamp: bigint) {
-  return new Date(Number(timestamp)).toLocaleString('zh-CN', {dateStyle: 'medium', timeStyle: 'short'})
 }

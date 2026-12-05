@@ -3,19 +3,20 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { Image, RotateCcw, Sparkles } from 'lucide-react'
 import { DisplayError, errorMessage } from './errors'
 import { api, downloadResource, libraryRequest, uploadResource } from './api'
+import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi } from './knowledge-api'
 import { refreshKnowledgeDirectory, useKnowledgeCursor } from './knowledge-data'
 import { checkLibraryResponse, downloadSkills, listManagedSkills, listStickers, uploadSkillZip, type ManagedSkill, type SkillConflict, type StickerFile } from './library-api'
 import { ArrowLeftIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, StackIcon, TrashIcon, UploadIcon, UsersIcon } from './openai-icons'
+import { usePreferences } from './preferences'
 import { StorageShareDialog } from './storage-sharing'
 import { TooltipButton } from './tooltip'
 import { formatBytes } from './workspace'
 import './library-assets.css'
 
 const nameOf = (path: string) => path.split('/').at(-1) || path
-const displayDate = (value: bigint | number) => value ? new Date(Number(value)).toLocaleString('zh-CN', {dateStyle:'medium', timeStyle:'short'}) : '—'
 const dateTime = (value: bigint | number) => value ? new Date(Number(value)).toISOString() : undefined
 const supportedStickerTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
@@ -32,6 +33,7 @@ export function Loading({ failed, retry }: {failed: boolean; retry: () => void})
 }
 
 export function SkillsPage() {
+  const {timezone} = usePreferences()
   const report = useErrorReporter()
   const [skills, setSkills] = useState<ManagedSkill[]>()
   const [selected, setSelected] = useState<string[]>([])
@@ -138,7 +140,7 @@ export function SkillsPage() {
             {skill.id !== skill.name && <small>{skill.id}</small>}
             {skill.description && <small>{skill.description}</small>}
             {!skill.valid && <small>缺少有效的 SKILL.md</small>}
-            <small><time dateTime={dateTime(skill.modifiedAt)}>{displayDate(skill.modifiedAt)}</time></small>
+            <small><time dateTime={dateTime(skill.modifiedAt)}>{formatAccountTime(skill.modifiedAt, timezone, shortDateTime)}</time></small>
           </div>
           <div className="library-row-actions">
             {skill.valid && skill.entryId && <TooltipButton type="button" className="icon" label={'共享技能 ' + skill.id}
@@ -424,6 +426,7 @@ type RecycledEntry = {
 }
 
 export function TrashPage() {
+  const {timezone} = usePreferences()
   const report = useErrorReporter()
   const [retention, setRetention] = useState<bigint>()
   const [action, setAction] = useState<ConfirmActionOptions>()
@@ -515,8 +518,8 @@ export function TrashPage() {
         <span className="library-file-icon"><item.icon /></span>
         <div className="library-managed-name">
           <strong>{item.name}</strong><small>{item.detail}</small>
-          <small>删除于 <time dateTime={dateTime(item.deletedAt)}>{displayDate(item.deletedAt)}</time>
-            {item.expiresAt !== undefined && <> · 到期于 <time dateTime={dateTime(item.expiresAt)}>{displayDate(item.expiresAt)}</time></>}
+          <small>删除于 <time dateTime={dateTime(item.deletedAt)}>{formatAccountTime(item.deletedAt, timezone, shortDateTime)}</time>
+            {item.expiresAt !== undefined && <> · 到期于 <time dateTime={dateTime(item.expiresAt)}>{formatAccountTime(item.expiresAt, timezone, shortDateTime)}</time></>}
           </small>
         </div>
         <div className="library-row-actions">

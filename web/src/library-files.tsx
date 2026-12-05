@@ -2,6 +2,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode,
 import { MessageCircle, X } from 'lucide-react'
 import { DisplayError, checkHttpResponse } from './errors'
 import { api, download, downloadResource, uploadResource } from './api'
+import { formatAccountTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { FilePreviewDialog } from './file-preview'
@@ -12,6 +13,7 @@ import {
   ArrowLeftIcon, BookOpenIcon, CopyIcon, DotsIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
 import type { File as WorkspaceFile } from './rpc/cloud/v1/workspace_pb'
+import { usePreferences } from './preferences'
 import { SidebarMenu } from './sidebar-menu'
 import { StorageShareDialog } from './storage-sharing'
 import { TooltipButton } from './tooltip'
@@ -117,6 +119,7 @@ function FileSearch({label, value, change}: {label: string; value: string; chang
 }
 
 function FileList({rows, selection}: {rows: ListRow[]; selection: FileDeletion}) {
+  const {timezone} = usePreferences()
   const focusId = selection.selected[0]?.id ?? rows[0]?.id
   return <div className="library-items">
     {rows.map(row => {
@@ -142,7 +145,7 @@ function FileList({rows, selection}: {rows: ListRow[]; selection: FileDeletion})
               </span>}
               {(date || !row.directory) && <span className="library-file-facts">
                 {row.source && <span aria-hidden="true">·</span>}
-                {date && <time dateTime={date.toISOString()}>{date.toLocaleDateString('zh-CN')}</time>}
+                {date && <time dateTime={date.toISOString()}>{formatAccountTime(date, timezone, { year: 'numeric', month: 'numeric', day: 'numeric' })}</time>}
                 {date && !row.directory && <span aria-hidden="true">·</span>}
                 {row.fileType && <><span>{row.fileType}</span><span aria-hidden="true">·</span></>}
                 {!row.directory && <span>{formatBytes(row.size)}</span>}

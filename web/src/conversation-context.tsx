@@ -3,9 +3,11 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { ChevronRight, File, RefreshCw } from 'lucide-react'
 import { CopyAction } from './agent-timeline'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { PanelStatus, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import { defaultEffortLabel, type ModelChoice } from './reasoning'
 import type {
   ConversationContextMessage, ConversationContextPart, ConversationContextPrompt, GetConversationContextResponse,
@@ -16,9 +18,8 @@ import './conversation-context.css'
 
 const count = new Intl.NumberFormat('zh-CN')
 const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
-const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium' })
+const dateTime: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' }
 const number = (value?: bigint) => value === undefined ? '—' : count.format(value)
-const timestamp = (value: bigint) => value ? date.format(Number(value)) : '—'
 const pair = (a?: bigint, b?: bigint) => `${number(a)} / ${number(b)}`
 const roles: Record<string, string> = { user: '用户', assistant: '助手', tool: '工具', system: '系统', developer: '开发者' }
 const runStates: Record<string, string> = { completed: '已完成', failed: '失败', interrupted: '已中断', stopped: '已停止', canceled: '已取消' }
@@ -38,7 +39,7 @@ const environmentLabels: Record<string, string> = {
 type Metric = { label: string; value: string; note?: string }
 type Page = { source: GetConversationContextResponse; older: ConversationContextMessage[]; nextBefore?: bigint }
 
-function runtimeMetrics(snapshot: GetConversationContextResponse): Metric[] {
+function runtimeMetrics(snapshot: GetConversationContextResponse, timezone: string): Metric[] {
   const run = snapshot.runtime
   if (!run) return []
   const thresholds = [
@@ -56,7 +57,7 @@ function runtimeMetrics(snapshot: GetConversationContextResponse): Metric[] {
     {label: '下一轮输入估算', value: run.estimatedInputTokens === undefined ? '—' : '约 ' + number(run.estimatedInputTokens) + ' Token'},
     {label: '提示词 / 工具 / 消息估算', value: [run.estimatedPromptTokens, run.estimatedToolTokens, run.estimatedMessageTokens].map(number).join(' / ')},
     {label: '上下文消息', value: number(snapshot.messageCount) + ' 条', note: snapshot.hasHandoff ? '包含历史摘要' : undefined},
-    {label: '快照时间', value: timestamp(snapshot.capturedAt)},
+    {label: '快照时间', value: formatAccountTime(snapshot.capturedAt, timezone, dateTime)},
   ]
 }
 
@@ -75,10 +76,10 @@ function usageMetrics(usage: NonNullable<GetConversationContextResponse['recentU
   ]
 }
 
-function usageNotes(usage: GetConversationContextResponse['recentUsage']) {
+function usageNotes(usage: GetConversationContextResponse['recentUsage'], timezone: string) {
   if (!usage) return ['还没有已结束的回合。']
   const state = runStates[usage.state] || usage.state
-  const notes = [[state, usage.finishedAt ? timestamp(usage.finishedAt) : ''].filter(Boolean).join(' · ')].filter(Boolean)
+  const notes = [[state, usage.finishedAt ? formatAccountTime(usage.finishedAt, timezone, dateTime) : ''].filter(Boolean).join(' · ')].filter(Boolean)
   if (!usage.calls) notes.push('这一轮没有已记录的模型调用用量。')
   else if (!usage.reportedCalls) notes.push('上游没有报告这轮调用的用量。')
   else if (usage.reportedCalls < usage.calls) notes.push(`用量合计来自 ${number(usage.reportedCalls)} / ${number(usage.calls)} 次已报告的调用。`)
@@ -86,22 +87,23 @@ function usageNotes(usage: GetConversationContextResponse['recentUsage']) {
   return notes
 }
 
-function diagnosticSummary(snapshot: GetConversationContextResponse) {
+function diagnosticSummary(snapshot: GetConversationContextResponse, timezone: string) {
   const summarize = (metrics: Metric[]) => metrics.map(({label, value, note}) => `${label}：${value}${note ? '（' + note + '）' : ''}`)
   return [
     '上下文诊断摘要',
-    ...summarize(runtimeMetrics(snapshot)),
+    ...summarize(runtimeMetrics(snapshot, timezone)),
     `系统提示词：${snapshot.prompts.length} 项`,
     `可用工具：${snapshot.tools.length} 项`,
     ...(snapshot.truncated ? ['部分内容已截断。'] : []),
     '',
     '最近一轮用量',
-    ...usageNotes(snapshot.recentUsage),
+    ...usageNotes(snapshot.recentUsage, timezone),
     ...(snapshot.recentUsage ? summarize(usageMetrics(snapshot.recentUsage)) : []),
   ].join('\n')
 }
 
 export function ConversationContext({ id, choice, close }: { id: string; choice: ModelChoice; close: () => void }) {
+  const {timezone} = usePreferences()
   const report = useErrorReporter()
   const {data, busy, error, refresh} = usePanel(signal => api.getConversationContext({id, modelSelection: choice}, {signal}), id)
   const [pages, setPages] = useState<Page>()
@@ -145,15 +147,15 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
 
   return <Dialog title="上下文" className="conversation-context" close={close} headerActions={<>
       <TooltipButton label="刷新上下文" className="icon" disabled={busy} onClick={refreshSnapshot}><RefreshCw aria-hidden="true" /></TooltipButton>
-      {data && <CopyAction label="复制诊断摘要" text={diagnosticSummary(data)} report={report} />}
+      {data && <CopyAction label="复制诊断摘要" text={diagnosticSummary(data, timezone)} report={report} />}
     </>}>
     <div className="context-content" tabIndex={0} role="region" aria-label="上下文详情">
       <PanelStatus busy={busy} error={error} refresh={refreshSnapshot} />
       {data && <div className="context-sections" key={String(data.capturedAt)}>
-        <ContextSection title="运行参数"><Metrics rows={runtimeMetrics(data)} /></ContextSection>
+        <ContextSection title="运行参数"><Metrics rows={runtimeMetrics(data, timezone)} /></ContextSection>
         <ContextSection title="最近一轮用量">
           {data.recentUsage && <Metrics rows={usageMetrics(data.recentUsage)} />}
-          {usageNotes(data.recentUsage).map(note => <p className="context-note" key={note}>{note}</p>)}
+          {usageNotes(data.recentUsage, timezone).map(note => <p className="context-note" key={note}>{note}</p>)}
         </ContextSection>
         <PromptSections prompts={data.prompts} />
         <ContextSection title="消息时序" meta={number(data.messageCount) + ' 条'}>

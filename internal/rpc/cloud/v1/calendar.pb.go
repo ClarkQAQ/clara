@@ -1189,10 +1189,11 @@ func (*GetCalendarSettingsRequest) Descriptor() ([]byte, []int) {
 }
 
 type UpdateCalendarSettingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Version       int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
-	Timezone      string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	ShowLunar     bool                   `protobuf:"varint,3,opt,name=show_lunar,json=showLunar,proto3" json:"show_lunar,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version int64                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	// Account time zone. Omit to keep it unchanged.
+	Timezone      string `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	ShowLunar     bool   `protobuf:"varint,3,opt,name=show_lunar,json=showLunar,proto3" json:"show_lunar,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

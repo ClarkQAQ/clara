@@ -3,8 +3,10 @@ import { storedErrorMessage } from './errors'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { AdminRefreshButton, type AdminHeading } from './admin-components'
 import { api } from './api'
+import { formatAccountTime } from './account-time'
 import { useErrorReporter } from './error-provider'
-import { DataTable, dateLabel, field, Filters, Pager, PanelStatus, TextPreview, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { DataTable, field, Filters, Pager, PanelStatus, TextPreview, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import { MessageFeedback } from './rpc/cloud/v1/conversations_pb'
 import type { FeedbackSnapshotItem, FeedbackSnapshotMessage, ListAdminMessageFeedbackRequest } from './rpc/cloud/v1/feedback_pb'
 import type { AccountReference } from './rpc/cloud/v1/observability_pb'
@@ -31,6 +33,7 @@ function FeedbackStatus({value}: {value: MessageFeedback}) {
 }
 
 export function AdminFeedback({heading}: {heading: AdminHeading}) {
+  const {timezone} = usePreferences()
   const [filter, setFilter] = useState<FeedbackFilter>({accountId: '', from: 0n, until: 0n})
   const [version, setVersion] = useState(0)
   const [selection, setSelection] = useState<{id: bigint; executionError: boolean}>()
@@ -44,8 +47,8 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
     setFilter({
       accountId: field(form, 'account'),
       status: feedbackStates.find(({value}) => String(value) === status)?.value,
-      from: timeValue(form, 'from'),
-      until: timeValue(form, 'until'),
+      from: timeValue(form, 'from', timezone, filter.from),
+      until: timeValue(form, 'until', timezone, filter.until),
     })
     page.reset()
     setVersion(value => value + 1)
@@ -53,7 +56,7 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
 
   return <>
     {heading(<AdminRefreshButton refresh={() => void panel.refresh()} />)}
-    <Filters variant="workspace" advanced={<TimeRange labelPrefix="最近变更" />} apply={apply}>
+    <Filters variant="workspace" advanced={<TimeRange from={filter.from} until={filter.until} labelPrefix="最近变更" />} apply={apply}>
       <label>账号 ID<input name="account" /></label>
       <label>评价<select name="status">
         <option value="">全部</option>
@@ -65,11 +68,11 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
       columns={['反馈时间', '账号', '评价', '对话', '最近变更', '操作']} rows={data.entries.map(entry => ({
       id: String(entry.id),
       cells: [
-        dateLabel(entry.createdAt),
+        formatAccountTime(entry.createdAt, timezone),
         <AccountLink account={entry.account} open={setAccount} />,
         <FeedbackStatus value={entry.feedback} />,
         entry.conversationTitle || entry.conversationId,
-        dateLabel(entry.updatedAt),
+        formatAccountTime(entry.updatedAt, timezone),
         <button type="button" className="workspace-row-detail" onClick={() => setSelection({id: entry.id, executionError: entry.feedback === MessageFeedback.EXECUTION_ERROR})}>
           {entry.feedback === MessageFeedback.EXECUTION_ERROR ? '查看详情' : '查看快照'}
         </button>,
@@ -84,6 +87,7 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
 function FeedbackDetail({id, executionError, account, close}: {
   id: bigint; executionError: boolean; account: (value: AccountReference) => void; close: () => void
 }) {
+  const {timezone} = usePreferences()
   const panel = usePanel(signal => api.getAdminMessageFeedback({id}, {signal}))
   const data = panel.data
   const entry = data?.entry
@@ -96,8 +100,8 @@ function FeedbackDetail({id, executionError, account, close}: {
         <dl className="log-fields">
           <dt>账号</dt><dd><AccountLink account={entry.account} open={account} /></dd>
           <dt>评价</dt><dd><FeedbackStatus value={entry.feedback} /></dd>
-          <dt>反馈时间</dt><dd>{dateLabel(entry.createdAt)}</dd>
-          <dt>最近变更</dt><dd>{dateLabel(entry.updatedAt)}</dd>
+          <dt>反馈时间</dt><dd>{formatAccountTime(entry.createdAt, timezone)}</dd>
+          <dt>最近变更</dt><dd>{formatAccountTime(entry.updatedAt, timezone)}</dd>
           {!executionError && <><dt>对话</dt><dd>{entry.conversationTitle || '未命名对话'}</dd></>}
           <dt>对话 ID</dt><dd>{entry.conversationId}</dd>
           {executionError ? <><dt>执行轮次 ID</dt><dd>{entry.turnId}</dd></> : <><dt>消息 ID</dt><dd>{entry.messageId}</dd></>}
@@ -155,11 +159,12 @@ function SnapshotItems({id, target, items, nextBefore}: {
 }
 
 function SnapshotMessage({message, createdAt, selected}: {message: FeedbackSnapshotMessage; createdAt: bigint; selected?: boolean}) {
+  const {timezone} = usePreferences()
   return <div className="feedback-snapshot-item" data-target={selected || undefined}>
     <div className="feedback-snapshot-heading">
       <strong>{roles[message.role] ?? message.role}</strong>
       {selected && <strong>被评回复</strong>}
-      <small>{dateLabel(createdAt)}</small>
+      <small>{formatAccountTime(createdAt, timezone)}</small>
     </div>
     {message.questionQuote && <blockquote>{message.questionQuote}</blockquote>}
     {!message.questionQuote && message.replyTo && <small>回复消息 {message.replyTo}</small>}
@@ -171,6 +176,7 @@ function SnapshotMessage({message, createdAt, selected}: {message: FeedbackSnaps
 }
 
 function SnapshotItem({item}: {item: FeedbackSnapshotItem}) {
+  const {timezone} = usePreferences()
   const {content} = item
   if (content.case === 'message') {
     return <li><SnapshotMessage message={content.value} createdAt={item.createdAt} /></li>
@@ -182,7 +188,7 @@ function SnapshotItem({item}: {item: FeedbackSnapshotItem}) {
     return <li className="feedback-snapshot-item">
       <details>
         <summary>
-          <strong>{tool.name || '工具调用'}</strong> <small>{status && `${status} · `}{dateLabel(item.createdAt)}</small>
+          <strong>{tool.name || '工具调用'}</strong> <small>{status && `${status} · `}{formatAccountTime(item.createdAt, timezone)}</small>
         </summary>
         {tool.label && <p className="feedback-snapshot-text">{tool.label}</p>}
         <SnapshotToolBody label="工具输入" value={tool.input} truncated={tool.inputTruncated} />

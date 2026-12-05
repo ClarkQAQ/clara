@@ -64,7 +64,7 @@ func (s accountStat) Run(ctx context.Context, call model.ToolCall) (tool.Result,
 
 func (f Files) stat(ctx context.Context, in statInput) (tool.Result, error) {
 	entry, err := f.localEntry(ctx, in.Path, f.namespace().Stat)
-	return statToolResult(entry, err)
+	return statToolResult(ctx, entry, err)
 }
 
 func (f *fileTools) SetMeta() tool.Tool {
@@ -81,7 +81,7 @@ func (f *fileTools) SetMeta() tool.Tool {
 			entry, err := f.storage.localEntry(ctx, in.Path, func(ctx context.Context, name string) (blob.Entry, error) {
 				return f.storage.namespace().PatchMeta(ctx, name, in.Meta, *in.BaseRevision)
 			})
-			return statToolResult(entry, err)
+			return statToolResult(ctx, entry, err)
 		}))
 }
 
@@ -99,7 +99,7 @@ func (f *fileTools) Mkdir() tool.Tool {
 				}
 				return namespace.Stat(ctx, name)
 			})
-			return statToolResult(entry, err)
+			return statToolResult(ctx, entry, err)
 		}))
 }
 
@@ -114,10 +114,11 @@ func (f Files) localEntry(ctx context.Context, raw string, run func(context.Cont
 	return run(ctx, target.Path)
 }
 
-func statToolResult(entry blob.Entry, err error) (tool.Result, error) {
+func statToolResult(ctx context.Context, entry blob.Entry, err error) (tool.Result, error) {
 	if err != nil {
 		return tool.ErrorResult(err.Error()), nil
 	}
+	entry.Modified = inTimezone(ctx, entry.Modified)
 	data, err := json.Marshal(entryResult(entry))
 	if err != nil {
 		return tool.Result{}, err

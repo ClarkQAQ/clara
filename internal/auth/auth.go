@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/config"
@@ -48,17 +49,21 @@ func (s Service) RegistrationEnabled() bool {
 }
 
 func (s Service) Register(ctx context.Context, email, password string) (*ent.Account, error) {
+	return s.RegisterWithTimezone(ctx, email, password, "")
+}
+
+func (s Service) RegisterWithTimezone(ctx context.Context, email, password, timezone string) (*ent.Account, error) {
 	if !s.RegistrationEnabled() {
 		return nil, ErrRegistration
 	}
-	return s.create(ctx, email, password, nil)
+	return s.create(ctx, email, password, browserTimezone(timezone), nil)
 }
 
 func (s Service) Create(ctx context.Context, email, password string, actor audit.Actor) (*ent.Account, error) {
-	return s.create(ctx, email, password, &actor)
+	return s.create(ctx, email, password, "", &actor)
 }
 
-func (s Service) create(ctx context.Context, email, password string, actor *audit.Actor) (*ent.Account, error) {
+func (s Service) create(ctx context.Context, email, password, timezone string, actor *audit.Actor) (*ent.Account, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return nil, err
@@ -72,7 +77,7 @@ func (s Service) create(ctx context.Context, email, password string, actor *audi
 		if actor == nil && !s.RegistrationEnabled() {
 			return ErrRegistration
 		}
-		created, err := insertEntAccount(ctx, tx, email, hash)
+		created, err := insertEntAccount(ctx, tx, email, hash, timezone)
 		if err != nil {
 			return err
 		}
@@ -88,7 +93,14 @@ func (s Service) create(ctx context.Context, email, password string, actor *audi
 	return value.Unwrap(), nil
 }
 
-func insertEntAccount(ctx context.Context, tx *ent.Tx, email, hash string) (*ent.Account, error) {
+func browserTimezone(value string) string {
+	if _, err := accounttimezone.Load(value); err != nil {
+		return ""
+	}
+	return value
+}
+
+func insertEntAccount(ctx context.Context, tx *ent.Tx, email, hash, timezone string) (*ent.Account, error) {
 	exists, err := tx.Account.Query().Where(entaccount.EmailEqualFold(email)).Exist(ctx)
 	if err != nil {
 		return nil, err
@@ -100,8 +112,12 @@ func insertEntAccount(ctx context.Context, tx *ent.Tx, email, hash string) (*ent
 	if err != nil {
 		return nil, err
 	}
-	return tx.Account.Create().SetID(id.New("account")).SetEmail(email).SetPasswordHash(hash).
+	created, err := tx.Account.Create().SetID(id.New("account")).SetEmail(email).SetPasswordHash(hash).
 		SetAdmin(!anyAccount).SetCreatedAt(time.Now().UnixMilli()).Save(ctx)
+	if err == nil && timezone != "" {
+		err = tx.AccountPreference.Create().SetAccountID(created.ID).SetCalendarTimezone(timezone).Exec(ctx)
+	}
+	return created, err
 }
 
 func (s Service) Login(ctx context.Context, email, password string) (*ent.Account, error) {

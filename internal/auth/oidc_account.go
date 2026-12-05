@@ -18,7 +18,7 @@ var (
 	ErrOIDCAlreadyLinked = apperror.New("oidc_already_linked", "This provider is already linked to the account")
 )
 
-func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims) (string, string, error) {
+func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims, timezone string) (string, string, error) {
 	token, err := randomToken()
 	if err != nil {
 		return "", "", err
@@ -33,7 +33,7 @@ func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims
 			if !claims.Verified || err != nil {
 				return ErrCredentials
 			}
-			value, err := insertEntAccount(ctx, tx, email, "")
+			value, err := insertEntAccount(ctx, tx, email, "", timezone)
 			if errors.Is(err, ErrEmailInUse) {
 				return ErrCredentials
 			}

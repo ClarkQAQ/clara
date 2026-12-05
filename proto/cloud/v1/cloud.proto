@@ -44,8 +44,10 @@ service CloudService {
   rpc GetMessageQueue(GetMessageQueueRequest) returns (GetMessageQueueResponse);
   // UpdateMessageQueue withdraws, removes, or immediately sends a queued message against the current version, or resumes a paused queue.
   rpc UpdateMessageQueue(UpdateMessageQueueRequest) returns (UpdateMessageQueueResponse);
-  // GetPreferences reads the current account's appearance, sidebar, and composer settings and their versions.
+  // GetPreferences reads the current account's appearance, sidebar, composer, and time zone settings and their versions.
   rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  // UpdateTimezone updates the current account's time zone using the current version.
+  rpc UpdateTimezone(UpdateTimezoneRequest) returns (UpdateTimezoneResponse);
   // UpdateAppearance updates the current account's appearance settings using the current version.
   rpc UpdateAppearance(UpdateAppearanceRequest) returns (UpdateAppearanceResponse);
   // UpdateSidebarSettings updates the current account's sidebar settings using the current version.

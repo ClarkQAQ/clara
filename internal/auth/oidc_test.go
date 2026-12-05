@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 	"clara/internal/config"
 	"clara/internal/db/ent/oidcidentity"
@@ -34,7 +35,8 @@ const (
 
 func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	auth, flow, provider := setupOIDCTest(t, "")
-	result := oidcSignInForTest(t, flow, provider, signedOIDCClaims{subject: "new-user", email: oidcFixtureEmail, verified: true})
+	claims := signedOIDCClaims{subject: "new-user", email: oidcFixtureEmail, verified: true}
+	result := oidcSignInForTest(t, flow, provider, claims, "Asia/Kathmandu")
 	fragment := oidcResultFragment(t, result)
 	token, ok := strings.CutPrefix(fragment, "auth=")
 	if !ok || len(token) != 64 {
@@ -47,6 +49,18 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	cleared := result.Result().Cookies()
 	if len(cleared) != 1 || cleared[0].Name != stateCookie || cleared[0].Path != oidcPath || cleared[0].MaxAge != -1 {
 		t.Fatalf("OIDC state cookie was not cleared at its original path: %v", cleared)
+	}
+	zone, err := accounttimezone.Read(t.Context(), auth.DB.Client, account.ID)
+	if err != nil || zone.String() != "Asia/Kathmandu" {
+		t.Fatalf("initial account time zone = %v, %v", zone, err)
+	}
+	result = oidcSignInForTest(t, flow, provider, claims, "Pacific/Honolulu")
+	if !strings.HasPrefix(oidcResultFragment(t, result), "auth=") {
+		t.Fatal("existing identity could not sign in")
+	}
+	zone, err = accounttimezone.Read(t.Context(), auth.DB.Client, account.ID)
+	if err != nil || zone.String() != "Asia/Kathmandu" {
+		t.Fatalf("time zone after signing in again = %v, %v", zone, err)
 	}
 }
 
@@ -124,7 +138,7 @@ func testOIDCLinkAccount(t *testing.T, databaseURL string) {
 	accountID, bearer := newOIDCTestAccount(t, auth, "member@example.test")
 	otherID, otherBearer := newOIDCTestAccount(t, auth, "other@example.test")
 	claims := signedOIDCClaims{subject: "oidc-subject", email: "member@example.test", verified: true}
-	sameEmail := oidcSignInForTest(t, flow, provider, claims)
+	sameEmail := oidcSignInForTest(t, flow, provider, claims, "")
 	if sameEmail.Code != http.StatusBadRequest {
 		t.Fatalf("OIDC sign-in linked a matching email: %d", sameEmail.Code)
 	}
@@ -172,7 +186,7 @@ func testOIDCLinkAccount(t *testing.T, databaseURL string) {
 	if sessions, err := auth.DB.Session.Query().Count(ctx); err != nil || sessions != 2 {
 		t.Fatalf("link changed the session count: %d (%v)", sessions, err)
 	}
-	login := oidcSignInForTest(t, flow, provider, signedOIDCClaims{subject: claims.subject})
+	login := oidcSignInForTest(t, flow, provider, signedOIDCClaims{subject: claims.subject}, "")
 	token, ok := strings.CutPrefix(oidcResultFragment(t, login), "auth=")
 	if !ok {
 		t.Fatal("linked identity did not sign in")
@@ -291,7 +305,7 @@ func testOIDCReauthRequiresFreshBoundIdentity(t *testing.T, databaseURL string) 
 	auth, flow, provider := setupOIDCTest(t, databaseURL)
 	ctx := t.Context()
 	claims := signedOIDCClaims{subject: "linked-subject", email: oidcFixtureEmail, verified: true}
-	result := oidcSignInForTest(t, flow, provider, claims)
+	result := oidcSignInForTest(t, flow, provider, claims, "")
 	token, ok := strings.CutPrefix(oidcResultFragment(t, result), "auth=")
 	if !ok {
 		t.Fatal("OIDC fixture login returned no session")
@@ -376,10 +390,14 @@ func newOIDCTestAccount(t *testing.T, auth Service, email string) (string, strin
 	return account.ID, "Bearer " + token
 }
 
-func oidcSignInForTest(t *testing.T, flow *OIDC, provider *oidcFixture, claims signedOIDCClaims) *httptest.ResponseRecorder {
+func oidcSignInForTest(t *testing.T, flow *OIDC, provider *oidcFixture, claims signedOIDCClaims, timezone string) *httptest.ResponseRecorder {
 	t.Helper()
 	start := httptest.NewRecorder()
-	flow.ServeHTTP(start, httptest.NewRequest(http.MethodGet, oidcFixtureOrigin+oidcPath+"fixture/start", nil))
+	startURL := oidcFixtureOrigin + oidcPath + "fixture/start"
+	if timezone != "" {
+		startURL += "?" + url.Values{"timezone": {timezone}}.Encode()
+	}
+	flow.ServeHTTP(start, httptest.NewRequest(http.MethodGet, startURL, nil))
 	location, err := start.Result().Location()
 	if start.Code != http.StatusFound || err != nil || location.Query().Get("redirect_uri") != oidcFixtureOrigin+oidcFixtureCallback {
 		t.Fatalf("OIDC flow did not start with the loopback origin: %d %v (%v)", start.Code, location, err)

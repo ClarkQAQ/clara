@@ -1,6 +1,8 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
-import { dateLabel, PanelStatus, usePanel } from './panels'
+import { formatAccountTime } from './account-time'
+import { PanelStatus, usePanel } from './panels'
+import { usePreferences } from './preferences'
 import type { AccountReference } from './rpc/cloud/v1/observability_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import { Dialog } from './workspace'
@@ -17,6 +19,7 @@ export function AccountLink({account, fallback='—', open}: {
 }
 
 export function AccountInfo({account,close}: {account:AccountReference;close:()=>void}) {
+  const {timezone} = usePreferences()
   const panel=usePanel(async signal=>{
     if (account.deleted) return null
     try {
@@ -37,7 +40,7 @@ export function AccountInfo({account,close}: {account:AccountReference;close:()=
           <dt>邮箱</dt><dd>{current.email}</dd>
           <dt>角色</dt><dd><StatusLabel>{current.admin ? '管理员' : '普通账号'}</StatusLabel></dd>
           <dt>状态</dt><dd><StatusLabel tone={current.disabled ? 'warning' : 'success'}>{current.disabled ? '已停用' : '已启用'}</StatusLabel></dd>
-          <dt>创建时间</dt><dd>{dateLabel(current.createdAt)}</dd>
+          <dt>创建时间</dt><dd>{formatAccountTime(current.createdAt, timezone)}</dd>
         </>}
         {current === null && <><dt>状态</dt><dd><StatusLabel tone="warning">已删除账号</StatusLabel></dd></>}
       </dl>

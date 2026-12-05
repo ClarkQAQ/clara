@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"clara/internal/accounttimezone"
 	"clara/internal/db/ent"
 	accountentity "clara/internal/db/ent/account"
 	"clara/internal/db/ent/accountpreference"
@@ -49,9 +50,7 @@ func readSettings(ctx context.Context, client *ent.Client, account string, now t
 	if row != nil {
 		settings.Version = row.CalendarVersion
 		settings.ShowLunar = row.CalendarShowLunar
-		if row.CalendarTimezone != "" {
-			settings.Timezone = row.CalendarTimezone
-		}
+		settings.Timezone = accounttimezone.Name(row.CalendarTimezone)
 	}
 	location, err := loadTimezone(settings.Timezone)
 	if err != nil {
@@ -62,34 +61,43 @@ func readSettings(ctx context.Context, client *ent.Client, account string, now t
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, account string, version int64, timezone string, showLunar bool) (Settings, error) {
-	location, err := loadTimezone(timezone)
-	if err != nil {
-		return Settings{}, err
+	if timezone != "" {
+		if _, err := loadTimezone(timezone); err != nil {
+			return Settings{}, err
+		}
 	}
+	var settings Settings
 	ctx = entstore.WithoutDebugLogging(ctx)
-	err = s.db.Write(ctx, func(tx *ent.Tx) error {
+	err := s.db.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.lockAccount(ctx, tx, account); err != nil {
 			return err
 		}
 		row, err := tx.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Only(ctx)
-		if ent.IsNotFound(err) {
+		switch {
+		case ent.IsNotFound(err):
 			if version != 0 {
 				return ErrConflict
 			}
-			return tx.AccountPreference.Create().SetAccountID(account).SetCalendarTimezone(timezone).
+			err = tx.AccountPreference.Create().SetAccountID(account).SetCalendarTimezone(timezone).
 				SetCalendarShowLunar(showLunar).SetCalendarVersion(1).Exec(ctx)
+		case err == nil:
+			if version != row.CalendarVersion {
+				return ErrConflict
+			}
+			update := tx.AccountPreference.UpdateOneID(row.ID).SetCalendarShowLunar(showLunar).AddCalendarVersion(1)
+			if timezone != "" {
+				update.SetCalendarTimezone(timezone)
+			}
+			err = update.Exec(ctx)
 		}
 		if err != nil {
 			return err
 		}
-		if version != row.CalendarVersion {
-			return ErrConflict
-		}
-		return tx.AccountPreference.UpdateOneID(row.ID).SetCalendarTimezone(timezone).
-			SetCalendarShowLunar(showLunar).AddCalendarVersion(1).Exec(ctx)
+		settings, _, err = readSettings(ctx, tx.Client(), account, s.now())
+		return err
 	})
 	if err != nil {
 		return Settings{}, err
 	}
-	return Settings{Timezone: timezone, Today: s.now().In(location).Format(time.DateOnly), ShowLunar: showLunar, Version: version + 1}, nil
+	return settings, nil
 }

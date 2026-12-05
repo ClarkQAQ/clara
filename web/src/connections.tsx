@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Check, Clipboard, KeyRound, Pencil, Plus, Terminal } from 'lucide-react'
 import { api } from './api'
+import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog } from './dialog'
 import { errorMessage } from './errors'
 import { Switch } from './form-controls'
 import { claraBrandName } from './personal-agent-name'
+import { usePreferences } from './preferences'
 import type { Device, ListDevicesResponse, SSHKey } from './rpc/cloud/v1/workspace_pb'
 import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
 import { TooltipButton } from './tooltip'
@@ -14,8 +16,6 @@ const views = [
   { id: 'ssh', label: 'SSH 连接', add: '添加 SSH 连接' },
   { id: 'keys', label: 'SSH 密钥', add: '创建 SSH 密钥' },
 ] as const
-
-const formatDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
 
 type View = typeof views[number]['id']
 type Overlay =
@@ -200,6 +200,7 @@ function KeyForm({ busy, close, save }: { busy: boolean; close: () => void; save
 }
 
 export function Connections({ report }: { report: Report }) {
+  const {timezone} = usePreferences()
   const id = useId()
   const add = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
@@ -353,7 +354,7 @@ export function Connections({ report }: { report: Report }) {
         <div><dt>连接链路</dt><dd>{[claraBrandName, ...route.aliases, device.alias].join(' → ')}
           {upstreamIssue && <small className="connection-upstream-issue">{upstreamIssue}</small>}</dd></div>
         <div><dt>最近测试</dt><dd role="status">{operation === 'probe' ? '测试中…' : deviceTestLabel(device)}
-          {!!device.keyId && !!device.checkedAt && <small>{formatDate.format(Number(device.checkedAt))}</small>}</dd></div>
+          {!!device.keyId && !!device.checkedAt && <small>{formatAccountTime(device.checkedAt, timezone, shortDateTime)}</small>}</dd></div>
       </dl>
       {!device.keyId && <p className="connections-feedback">请在编辑连接时分配账户 SSH 密钥，并将对应公钥添加到远程设备。</p>}
       {probeFailure && <p className="connection-error" role="status">{probeFailure}</p>}
@@ -379,7 +380,7 @@ export function Connections({ report }: { report: Report }) {
     {overlay?.kind === 'key' && key && <Dialog title={key.name} className="connection-dialog" close={close}>
       <dl className="connection-detail">
         <div><dt>公钥指纹</dt><dd>{key.fingerprint}</dd></div>
-        <div><dt>创建时间</dt><dd>{formatDate.format(Number(key.createdAt))}</dd></div>
+        <div><dt>创建时间</dt><dd>{formatAccountTime(key.createdAt, timezone, shortDateTime)}</dd></div>
       </dl>
       <PublicKey value={key} report={report} />
       <div className="dialog-actions connection-detail-actions">

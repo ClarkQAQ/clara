@@ -166,35 +166,38 @@ func modelInputHeader(item model.Message) (messageHeader, string, bool) {
 	return parseMessageHeader(part.Text)
 }
 
-func (refs modelMessageReferences) project(messages []model.Message) []model.Message {
-	if refs == nil {
+func (refs modelMessageReferences) project(messages []model.Message, zone *time.Location) []model.Message {
+	if refs == nil && zone == nil {
 		return messages
 	}
 	var projected []model.Message
 	for index, item := range messages {
 		header, body, ok := modelInputHeader(item)
-		if !ok || header.id == "" {
+		if !ok {
 			continue
 		}
 		row := refs[header.id]
-		if row == nil && header.event != "channel" {
+		projectReference := refs != nil && header.id != "" && (row != nil || header.event == "channel")
+		if !projectReference && zone == nil {
 			continue
 		}
 		if projected == nil {
 			projected = slices.Clone(messages)
 		}
-		reference := ""
-		if row != nil {
-			reference = messageReference(row)
-			header.channelLabel = row.ChannelLabel
-			if row.ChannelSource != nil {
-				header.source = row.ChannelSource
+		if projectReference {
+			reference := ""
+			if row != nil {
+				reference = messageReference(row)
+				header.channelLabel = row.ChannelLabel
+				if row.ChannelSource != nil {
+					header.source = row.ChannelSource
+				}
 			}
+			header = header.forModel(reference)
 		}
-		header = header.forModel(reference)
 		item.Content = slices.Clone(item.Content)
 		part, _ := model.AsMessagePart[model.TextPart](item.Content[0])
-		part.Text = header.prepend(body)
+		part.Text = header.prependAt(body, zone)
 		item.Content[0] = part
 		projected[index] = item
 	}
@@ -223,10 +226,17 @@ type messageSender struct {
 }
 
 func (header messageHeader) prepend(body string) string {
+	return header.prependAt(body, time.UTC)
+}
+
+func (header messageHeader) prependAt(body string, zone *time.Location) string {
 	if header.channel == "" {
 		return body
 	}
-	timestamp := time.UnixMilli(header.createdAt).UTC().Format(time.RFC3339Nano)
+	if zone == nil {
+		zone = time.UTC
+	}
+	timestamp := time.UnixMilli(header.createdAt).In(zone).Format(time.RFC3339Nano)
 	var output strings.Builder
 	fmt.Fprintf(&output, "[channel=%s", header.channel)
 	if header.id != "" {

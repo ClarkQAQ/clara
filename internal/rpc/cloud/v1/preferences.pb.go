@@ -585,8 +585,12 @@ type Preferences struct {
 	ComposerVersion int64 `protobuf:"varint,6,opt,name=composer_version,json=composerVersion,proto3" json:"composer_version,omitempty"`
 	// Whether files were included the last time conversation deletion was confirmed.
 	DeleteConversationFiles bool `protobuf:"varint,7,opt,name=delete_conversation_files,json=deleteConversationFiles,proto3" json:"delete_conversation_files,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Current account time zone as an IANA identifier.
+	Timezone string `protobuf:"bytes,8,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	// Current time zone and calendar settings version.
+	TimezoneVersion int64 `protobuf:"varint,9,opt,name=timezone_version,json=timezoneVersion,proto3" json:"timezone_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Preferences) Reset() {
@@ -668,6 +672,120 @@ func (x *Preferences) GetDeleteConversationFiles() bool {
 	return false
 }
 
+func (x *Preferences) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+func (x *Preferences) GetTimezoneVersion() int64 {
+	if x != nil {
+		return x.TimezoneVersion
+	}
+	return 0
+}
+
+// Changes the account time zone using the current version.
+type UpdateTimezoneRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// IANA time zone identifier.
+	Timezone string `protobuf:"bytes,1,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	// Time zone and calendar settings version read by the client. A mismatch returns ABORTED.
+	Version       int64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTimezoneRequest) Reset() {
+	*x = UpdateTimezoneRequest{}
+	mi := &file_cloud_v1_preferences_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTimezoneRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTimezoneRequest) ProtoMessage() {}
+
+func (x *UpdateTimezoneRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_preferences_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTimezoneRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTimezoneRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UpdateTimezoneRequest) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+func (x *UpdateTimezoneRequest) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+// Account preferences after changing the time zone.
+type UpdateTimezoneResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preferences   *Preferences           `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTimezoneResponse) Reset() {
+	*x = UpdateTimezoneResponse{}
+	mi := &file_cloud_v1_preferences_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTimezoneResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTimezoneResponse) ProtoMessage() {}
+
+func (x *UpdateTimezoneResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_preferences_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTimezoneResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTimezoneResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UpdateTimezoneResponse) GetPreferences() *Preferences {
+	if x != nil {
+		return x.Preferences
+	}
+	return nil
+}
+
 // Replaces appearance settings using the current version.
 type UpdateAppearanceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -681,7 +799,7 @@ type UpdateAppearanceRequest struct {
 
 func (x *UpdateAppearanceRequest) Reset() {
 	*x = UpdateAppearanceRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[8]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -693,7 +811,7 @@ func (x *UpdateAppearanceRequest) String() string {
 func (*UpdateAppearanceRequest) ProtoMessage() {}
 
 func (x *UpdateAppearanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[8]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -706,7 +824,7 @@ func (x *UpdateAppearanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAppearanceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAppearanceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateAppearanceRequest) GetAppearance() *AppearanceSettings {
@@ -736,7 +854,7 @@ type UpdateSidebarSettingsRequest struct {
 
 func (x *UpdateSidebarSettingsRequest) Reset() {
 	*x = UpdateSidebarSettingsRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[9]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +866,7 @@ func (x *UpdateSidebarSettingsRequest) String() string {
 func (*UpdateSidebarSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSidebarSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[9]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +879,7 @@ func (x *UpdateSidebarSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSidebarSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSidebarSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateSidebarSettingsRequest) GetSidebar() *SidebarSettings {
@@ -813,7 +931,7 @@ type SidebarGroup struct {
 
 func (x *SidebarGroup) Reset() {
 	*x = SidebarGroup{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[10]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +943,7 @@ func (x *SidebarGroup) String() string {
 func (*SidebarGroup) ProtoMessage() {}
 
 func (x *SidebarGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[10]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +956,7 @@ func (x *SidebarGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SidebarGroup.ProtoReflect.Descriptor instead.
 func (*SidebarGroup) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SidebarGroup) GetId() string {
@@ -929,7 +1047,7 @@ type GetSidebarRequest struct {
 
 func (x *GetSidebarRequest) Reset() {
 	*x = GetSidebarRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[11]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -941,7 +1059,7 @@ func (x *GetSidebarRequest) String() string {
 func (*GetSidebarRequest) ProtoMessage() {}
 
 func (x *GetSidebarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[11]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -954,7 +1072,7 @@ func (x *GetSidebarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSidebarRequest.ProtoReflect.Descriptor instead.
 func (*GetSidebarRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{13}
 }
 
 // Ordered account sidebar groups and their version.
@@ -970,7 +1088,7 @@ type SidebarState struct {
 
 func (x *SidebarState) Reset() {
 	*x = SidebarState{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[12]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +1100,7 @@ func (x *SidebarState) String() string {
 func (*SidebarState) ProtoMessage() {}
 
 func (x *SidebarState) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[12]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +1113,7 @@ func (x *SidebarState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SidebarState.ProtoReflect.Descriptor instead.
 func (*SidebarState) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SidebarState) GetGroups() []*SidebarGroup {
@@ -1025,7 +1143,7 @@ type PutSidebarGroupRequest struct {
 
 func (x *PutSidebarGroupRequest) Reset() {
 	*x = PutSidebarGroupRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[13]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1155,7 @@ func (x *PutSidebarGroupRequest) String() string {
 func (*PutSidebarGroupRequest) ProtoMessage() {}
 
 func (x *PutSidebarGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[13]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1168,7 @@ func (x *PutSidebarGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutSidebarGroupRequest.ProtoReflect.Descriptor instead.
 func (*PutSidebarGroupRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PutSidebarGroupRequest) GetGroup() *SidebarGroup {
@@ -1080,7 +1198,7 @@ type DeleteSidebarGroupRequest struct {
 
 func (x *DeleteSidebarGroupRequest) Reset() {
 	*x = DeleteSidebarGroupRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[14]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1210,7 @@ func (x *DeleteSidebarGroupRequest) String() string {
 func (*DeleteSidebarGroupRequest) ProtoMessage() {}
 
 func (x *DeleteSidebarGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[14]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1223,7 @@ func (x *DeleteSidebarGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSidebarGroupRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSidebarGroupRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteSidebarGroupRequest) GetId() string {
@@ -1137,7 +1255,7 @@ type ReorderSidebarRequest struct {
 
 func (x *ReorderSidebarRequest) Reset() {
 	*x = ReorderSidebarRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[15]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1149,7 +1267,7 @@ func (x *ReorderSidebarRequest) String() string {
 func (*ReorderSidebarRequest) ProtoMessage() {}
 
 func (x *ReorderSidebarRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[15]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1162,7 +1280,7 @@ func (x *ReorderSidebarRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderSidebarRequest.ProtoReflect.Descriptor instead.
 func (*ReorderSidebarRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReorderSidebarRequest) GetGroupIds() []string {
@@ -1203,7 +1321,7 @@ type MoveSidebarConversationRequest struct {
 
 func (x *MoveSidebarConversationRequest) Reset() {
 	*x = MoveSidebarConversationRequest{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[16]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1215,7 +1333,7 @@ func (x *MoveSidebarConversationRequest) String() string {
 func (*MoveSidebarConversationRequest) ProtoMessage() {}
 
 func (x *MoveSidebarConversationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[16]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1228,7 +1346,7 @@ func (x *MoveSidebarConversationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveSidebarConversationRequest.ProtoReflect.Descriptor instead.
 func (*MoveSidebarConversationRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MoveSidebarConversationRequest) GetId() string {
@@ -1270,7 +1388,7 @@ type GetPreferencesResponse struct {
 
 func (x *GetPreferencesResponse) Reset() {
 	*x = GetPreferencesResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[17]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1282,7 +1400,7 @@ func (x *GetPreferencesResponse) String() string {
 func (*GetPreferencesResponse) ProtoMessage() {}
 
 func (x *GetPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[17]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1295,7 +1413,7 @@ func (x *GetPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*GetPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetPreferencesResponse) GetPreferences() *Preferences {
@@ -1316,7 +1434,7 @@ type UpdateAppearanceResponse struct {
 
 func (x *UpdateAppearanceResponse) Reset() {
 	*x = UpdateAppearanceResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[18]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1328,7 +1446,7 @@ func (x *UpdateAppearanceResponse) String() string {
 func (*UpdateAppearanceResponse) ProtoMessage() {}
 
 func (x *UpdateAppearanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[18]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1341,7 +1459,7 @@ func (x *UpdateAppearanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAppearanceResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAppearanceResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{18}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *UpdateAppearanceResponse) GetPreferences() *Preferences {
@@ -1362,7 +1480,7 @@ type UpdateSidebarSettingsResponse struct {
 
 func (x *UpdateSidebarSettingsResponse) Reset() {
 	*x = UpdateSidebarSettingsResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[19]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1374,7 +1492,7 @@ func (x *UpdateSidebarSettingsResponse) String() string {
 func (*UpdateSidebarSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSidebarSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[19]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1387,7 +1505,7 @@ func (x *UpdateSidebarSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSidebarSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSidebarSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *UpdateSidebarSettingsResponse) GetPreferences() *Preferences {
@@ -1408,7 +1526,7 @@ type GetSidebarResponse struct {
 
 func (x *GetSidebarResponse) Reset() {
 	*x = GetSidebarResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[20]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1420,7 +1538,7 @@ func (x *GetSidebarResponse) String() string {
 func (*GetSidebarResponse) ProtoMessage() {}
 
 func (x *GetSidebarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[20]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1433,7 +1551,7 @@ func (x *GetSidebarResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSidebarResponse.ProtoReflect.Descriptor instead.
 func (*GetSidebarResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetSidebarResponse) GetSidebar() *SidebarState {
@@ -1454,7 +1572,7 @@ type PutSidebarGroupResponse struct {
 
 func (x *PutSidebarGroupResponse) Reset() {
 	*x = PutSidebarGroupResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[21]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1584,7 @@ func (x *PutSidebarGroupResponse) String() string {
 func (*PutSidebarGroupResponse) ProtoMessage() {}
 
 func (x *PutSidebarGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[21]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1597,7 @@ func (x *PutSidebarGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutSidebarGroupResponse.ProtoReflect.Descriptor instead.
 func (*PutSidebarGroupResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PutSidebarGroupResponse) GetSidebar() *SidebarState {
@@ -1500,7 +1618,7 @@ type DeleteSidebarGroupResponse struct {
 
 func (x *DeleteSidebarGroupResponse) Reset() {
 	*x = DeleteSidebarGroupResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[22]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1512,7 +1630,7 @@ func (x *DeleteSidebarGroupResponse) String() string {
 func (*DeleteSidebarGroupResponse) ProtoMessage() {}
 
 func (x *DeleteSidebarGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[22]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1525,7 +1643,7 @@ func (x *DeleteSidebarGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSidebarGroupResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSidebarGroupResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DeleteSidebarGroupResponse) GetSidebar() *SidebarState {
@@ -1546,7 +1664,7 @@ type ReorderSidebarResponse struct {
 
 func (x *ReorderSidebarResponse) Reset() {
 	*x = ReorderSidebarResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[23]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1558,7 +1676,7 @@ func (x *ReorderSidebarResponse) String() string {
 func (*ReorderSidebarResponse) ProtoMessage() {}
 
 func (x *ReorderSidebarResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[23]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1571,7 +1689,7 @@ func (x *ReorderSidebarResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderSidebarResponse.ProtoReflect.Descriptor instead.
 func (*ReorderSidebarResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ReorderSidebarResponse) GetSidebar() *SidebarState {
@@ -1592,7 +1710,7 @@ type MoveSidebarConversationResponse struct {
 
 func (x *MoveSidebarConversationResponse) Reset() {
 	*x = MoveSidebarConversationResponse{}
-	mi := &file_cloud_v1_preferences_proto_msgTypes[24]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1722,7 @@ func (x *MoveSidebarConversationResponse) String() string {
 func (*MoveSidebarConversationResponse) ProtoMessage() {}
 
 func (x *MoveSidebarConversationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_preferences_proto_msgTypes[24]
+	mi := &file_cloud_v1_preferences_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1735,7 @@ func (x *MoveSidebarConversationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveSidebarConversationResponse.ProtoReflect.Descriptor instead.
 func (*MoveSidebarConversationResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_preferences_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *MoveSidebarConversationResponse) GetSidebar() *SidebarState {
@@ -1677,7 +1795,7 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"Y\n" +
 	"\x1eUpdateComposerSettingsResponse\x127\n" +
 	"\vpreferences\x18\x01 \x01(\v2\x15.cloud.v1.PreferencesR\vpreferences\"\x17\n" +
-	"\x15GetPreferencesRequest\"\xf7\x02\n" +
+	"\x15GetPreferencesRequest\"\xbe\x03\n" +
 	"\vPreferences\x12<\n" +
 	"\n" +
 	"appearance\x18\x01 \x01(\v2\x1c.cloud.v1.AppearanceSettingsR\n" +
@@ -1687,7 +1805,14 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\x0fsidebar_version\x18\x04 \x01(\x03R\x0esidebarVersion\x126\n" +
 	"\bcomposer\x18\x05 \x01(\v2\x1a.cloud.v1.ComposerSettingsR\bcomposer\x12)\n" +
 	"\x10composer_version\x18\x06 \x01(\x03R\x0fcomposerVersion\x12:\n" +
-	"\x19delete_conversation_files\x18\a \x01(\bR\x17deleteConversationFiles\"q\n" +
+	"\x19delete_conversation_files\x18\a \x01(\bR\x17deleteConversationFiles\x12\x1a\n" +
+	"\btimezone\x18\b \x01(\tR\btimezone\x12)\n" +
+	"\x10timezone_version\x18\t \x01(\x03R\x0ftimezoneVersion\"M\n" +
+	"\x15UpdateTimezoneRequest\x12\x1a\n" +
+	"\btimezone\x18\x01 \x01(\tR\btimezone\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x03R\aversion\"Q\n" +
+	"\x16UpdateTimezoneResponse\x127\n" +
+	"\vpreferences\x18\x01 \x01(\v2\x15.cloud.v1.PreferencesR\vpreferences\"q\n" +
 	"\x17UpdateAppearanceRequest\x12<\n" +
 	"\n" +
 	"appearance\x18\x01 \x01(\v2\x1c.cloud.v1.AppearanceSettingsR\n" +
@@ -1766,7 +1891,7 @@ func file_cloud_v1_preferences_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_preferences_proto_rawDescData
 }
 
-var file_cloud_v1_preferences_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_cloud_v1_preferences_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_cloud_v1_preferences_proto_goTypes = []any{
 	(*AppearanceProfile)(nil),               // 0: cloud.v1.AppearanceProfile
 	(*AppearanceSettings)(nil),              // 1: cloud.v1.AppearanceSettings
@@ -1776,24 +1901,26 @@ var file_cloud_v1_preferences_proto_goTypes = []any{
 	(*UpdateComposerSettingsResponse)(nil),  // 5: cloud.v1.UpdateComposerSettingsResponse
 	(*GetPreferencesRequest)(nil),           // 6: cloud.v1.GetPreferencesRequest
 	(*Preferences)(nil),                     // 7: cloud.v1.Preferences
-	(*UpdateAppearanceRequest)(nil),         // 8: cloud.v1.UpdateAppearanceRequest
-	(*UpdateSidebarSettingsRequest)(nil),    // 9: cloud.v1.UpdateSidebarSettingsRequest
-	(*SidebarGroup)(nil),                    // 10: cloud.v1.SidebarGroup
-	(*GetSidebarRequest)(nil),               // 11: cloud.v1.GetSidebarRequest
-	(*SidebarState)(nil),                    // 12: cloud.v1.SidebarState
-	(*PutSidebarGroupRequest)(nil),          // 13: cloud.v1.PutSidebarGroupRequest
-	(*DeleteSidebarGroupRequest)(nil),       // 14: cloud.v1.DeleteSidebarGroupRequest
-	(*ReorderSidebarRequest)(nil),           // 15: cloud.v1.ReorderSidebarRequest
-	(*MoveSidebarConversationRequest)(nil),  // 16: cloud.v1.MoveSidebarConversationRequest
-	(*GetPreferencesResponse)(nil),          // 17: cloud.v1.GetPreferencesResponse
-	(*UpdateAppearanceResponse)(nil),        // 18: cloud.v1.UpdateAppearanceResponse
-	(*UpdateSidebarSettingsResponse)(nil),   // 19: cloud.v1.UpdateSidebarSettingsResponse
-	(*GetSidebarResponse)(nil),              // 20: cloud.v1.GetSidebarResponse
-	(*PutSidebarGroupResponse)(nil),         // 21: cloud.v1.PutSidebarGroupResponse
-	(*DeleteSidebarGroupResponse)(nil),      // 22: cloud.v1.DeleteSidebarGroupResponse
-	(*ReorderSidebarResponse)(nil),          // 23: cloud.v1.ReorderSidebarResponse
-	(*MoveSidebarConversationResponse)(nil), // 24: cloud.v1.MoveSidebarConversationResponse
-	(*ProjectKnowledgeSources)(nil),         // 25: cloud.v1.ProjectKnowledgeSources
+	(*UpdateTimezoneRequest)(nil),           // 8: cloud.v1.UpdateTimezoneRequest
+	(*UpdateTimezoneResponse)(nil),          // 9: cloud.v1.UpdateTimezoneResponse
+	(*UpdateAppearanceRequest)(nil),         // 10: cloud.v1.UpdateAppearanceRequest
+	(*UpdateSidebarSettingsRequest)(nil),    // 11: cloud.v1.UpdateSidebarSettingsRequest
+	(*SidebarGroup)(nil),                    // 12: cloud.v1.SidebarGroup
+	(*GetSidebarRequest)(nil),               // 13: cloud.v1.GetSidebarRequest
+	(*SidebarState)(nil),                    // 14: cloud.v1.SidebarState
+	(*PutSidebarGroupRequest)(nil),          // 15: cloud.v1.PutSidebarGroupRequest
+	(*DeleteSidebarGroupRequest)(nil),       // 16: cloud.v1.DeleteSidebarGroupRequest
+	(*ReorderSidebarRequest)(nil),           // 17: cloud.v1.ReorderSidebarRequest
+	(*MoveSidebarConversationRequest)(nil),  // 18: cloud.v1.MoveSidebarConversationRequest
+	(*GetPreferencesResponse)(nil),          // 19: cloud.v1.GetPreferencesResponse
+	(*UpdateAppearanceResponse)(nil),        // 20: cloud.v1.UpdateAppearanceResponse
+	(*UpdateSidebarSettingsResponse)(nil),   // 21: cloud.v1.UpdateSidebarSettingsResponse
+	(*GetSidebarResponse)(nil),              // 22: cloud.v1.GetSidebarResponse
+	(*PutSidebarGroupResponse)(nil),         // 23: cloud.v1.PutSidebarGroupResponse
+	(*DeleteSidebarGroupResponse)(nil),      // 24: cloud.v1.DeleteSidebarGroupResponse
+	(*ReorderSidebarResponse)(nil),          // 25: cloud.v1.ReorderSidebarResponse
+	(*MoveSidebarConversationResponse)(nil), // 26: cloud.v1.MoveSidebarConversationResponse
+	(*ProjectKnowledgeSources)(nil),         // 27: cloud.v1.ProjectKnowledgeSources
 }
 var file_cloud_v1_preferences_proto_depIdxs = []int32{
 	0,  // 0: cloud.v1.AppearanceSettings.shared:type_name -> cloud.v1.AppearanceProfile
@@ -1804,24 +1931,25 @@ var file_cloud_v1_preferences_proto_depIdxs = []int32{
 	1,  // 5: cloud.v1.Preferences.appearance:type_name -> cloud.v1.AppearanceSettings
 	2,  // 6: cloud.v1.Preferences.sidebar:type_name -> cloud.v1.SidebarSettings
 	3,  // 7: cloud.v1.Preferences.composer:type_name -> cloud.v1.ComposerSettings
-	1,  // 8: cloud.v1.UpdateAppearanceRequest.appearance:type_name -> cloud.v1.AppearanceSettings
-	2,  // 9: cloud.v1.UpdateSidebarSettingsRequest.sidebar:type_name -> cloud.v1.SidebarSettings
-	25, // 10: cloud.v1.SidebarGroup.knowledge_sources:type_name -> cloud.v1.ProjectKnowledgeSources
-	10, // 11: cloud.v1.SidebarState.groups:type_name -> cloud.v1.SidebarGroup
-	10, // 12: cloud.v1.PutSidebarGroupRequest.group:type_name -> cloud.v1.SidebarGroup
-	7,  // 13: cloud.v1.GetPreferencesResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 14: cloud.v1.UpdateAppearanceResponse.preferences:type_name -> cloud.v1.Preferences
-	7,  // 15: cloud.v1.UpdateSidebarSettingsResponse.preferences:type_name -> cloud.v1.Preferences
-	12, // 16: cloud.v1.GetSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
-	12, // 17: cloud.v1.PutSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
-	12, // 18: cloud.v1.DeleteSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
-	12, // 19: cloud.v1.ReorderSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
-	12, // 20: cloud.v1.MoveSidebarConversationResponse.sidebar:type_name -> cloud.v1.SidebarState
-	21, // [21:21] is the sub-list for method output_type
-	21, // [21:21] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	7,  // 8: cloud.v1.UpdateTimezoneResponse.preferences:type_name -> cloud.v1.Preferences
+	1,  // 9: cloud.v1.UpdateAppearanceRequest.appearance:type_name -> cloud.v1.AppearanceSettings
+	2,  // 10: cloud.v1.UpdateSidebarSettingsRequest.sidebar:type_name -> cloud.v1.SidebarSettings
+	27, // 11: cloud.v1.SidebarGroup.knowledge_sources:type_name -> cloud.v1.ProjectKnowledgeSources
+	12, // 12: cloud.v1.SidebarState.groups:type_name -> cloud.v1.SidebarGroup
+	12, // 13: cloud.v1.PutSidebarGroupRequest.group:type_name -> cloud.v1.SidebarGroup
+	7,  // 14: cloud.v1.GetPreferencesResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 15: cloud.v1.UpdateAppearanceResponse.preferences:type_name -> cloud.v1.Preferences
+	7,  // 16: cloud.v1.UpdateSidebarSettingsResponse.preferences:type_name -> cloud.v1.Preferences
+	14, // 17: cloud.v1.GetSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 18: cloud.v1.PutSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 19: cloud.v1.DeleteSidebarGroupResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 20: cloud.v1.ReorderSidebarResponse.sidebar:type_name -> cloud.v1.SidebarState
+	14, // 21: cloud.v1.MoveSidebarConversationResponse.sidebar:type_name -> cloud.v1.SidebarState
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_preferences_proto_init() }
@@ -1831,14 +1959,14 @@ func file_cloud_v1_preferences_proto_init() {
 	}
 	file_cloud_v1_knowledge_spaces_proto_init()
 	file_cloud_v1_preferences_proto_msgTypes[3].OneofWrappers = []any{}
-	file_cloud_v1_preferences_proto_msgTypes[10].OneofWrappers = []any{}
+	file_cloud_v1_preferences_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_preferences_proto_rawDesc), len(file_cloud_v1_preferences_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
