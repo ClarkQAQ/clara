@@ -14,6 +14,7 @@ import {
 import { EditDialog, field, Pager, PanelStatus, usePagination } from './panels'
 import { usePersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
+import { SettingsDisclosure, SettingsDisclosureChevron } from './settings-components'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/cloud/v1/integrations_pb'
@@ -313,33 +314,37 @@ function AutomationEditor({ draft, item, close, save, toggle, toggling }: {
     <form className="automation-editor-form" onSubmit={event => void submit(event)}>
       <div className="automation-editor-scroll">
         <fieldset className="work-form panel-edit" disabled={saving}>
-          <label>名称<input name="title" required defaultValue={draft.title} /></label>
-          <label>任务内容<RoundedTextarea name="prompt" required defaultValue={draft.prompt} rows={4} /></label>
-          <div className="automation-editor-group">
-            {draft.id ? <div className="automation-editor-kind"><span>触发方式</span><span>{triggerLabels[kind]}</span></div>
-              : <label><span>触发方式</span><select aria-label="触发方式" value={kind} onChange={event => setKind(event.target.value as TriggerKind)}>
-                {Object.entries(triggerLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select></label>}
-            {kind === 'cron' && <label><span>Cron 表达式（默认 UTC）</span><input name="expression" required maxLength={120}
-              defaultValue={draft.trigger?.case === 'cron' ? draft.trigger.value.expression : draft.expression} placeholder="0 9 * * 1-5" /></label>}
-            {kind === 'imap' && <>
-              <label><span>IMAP 主机</span><input name="host" required value={host} onChange={event => setHost(event.target.value)} placeholder="imap.example.com" /></label>
-              <label><span>账号</span><input name="username" autoComplete="off" required value={username} onChange={event => setUsername(event.target.value)} /></label>
-              <label><span>{passwordRequired ? '应用密码' : '应用密码（可选）'}</span>
-                <input type="password" name="password" required={passwordRequired} autoComplete="new-password"
-                  placeholder="密码或应用专用密码" /></label>
-            </>}
-          </div>
-          {kind === 'imap' && <Disclosure title="高级" className="automation-advanced">
-            <div className="automation-editor-group">
-              <label><span>端口</span><input name="port" type="number" min={1} max={65535} required value={port}
-                onChange={event => setPort(event.target.value)} onInvalid={event => {
-                  const details = event.currentTarget.closest('details')
-                  if (details) details.open = true
-                }} /></label>
-              <label><span>邮箱文件夹</span><input name="mailbox" defaultValue={imap?.mailbox || 'INBOX'} /></label>
+          <div className="automation-editor-groups">
+            <div className="automation-editor-fields">
+              <label>名称<input name="title" required defaultValue={draft.title} /></label>
+              <label>任务内容<RoundedTextarea name="prompt" required defaultValue={draft.prompt} rows={4} /></label>
             </div>
-          </Disclosure>}
+            <div className="automation-editor-group">
+              {draft.id ? <div className="automation-editor-kind"><span>触发方式</span><span>{triggerLabels[kind]}</span></div>
+                : <label><span>触发方式</span><select aria-label="触发方式" value={kind} onChange={event => setKind(event.target.value as TriggerKind)}>
+                  {Object.entries(triggerLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select></label>}
+              {kind === 'cron' && <label><span>Cron 表达式（默认 UTC）</span><input name="expression" required maxLength={120}
+                defaultValue={draft.trigger?.case === 'cron' ? draft.trigger.value.expression : draft.expression} placeholder="0 9 * * 1-5" /></label>}
+              {kind === 'imap' && <>
+                <label><span>IMAP 主机</span><input name="host" required value={host} onChange={event => setHost(event.target.value)} placeholder="imap.example.com" /></label>
+                <label><span>账号</span><input name="username" autoComplete="off" required value={username} onChange={event => setUsername(event.target.value)} /></label>
+                <label><span>{passwordRequired ? '应用密码' : '应用密码（可选）'}</span>
+                  <input type="password" name="password" required={passwordRequired} autoComplete="new-password"
+                    placeholder="密码或应用专用密码" /></label>
+              </>}
+            </div>
+            {kind === 'imap' && <SettingsDisclosure title="高级" className="automation-advanced">
+              <div className="automation-editor-group">
+                <label><span>端口</span><input name="port" type="number" min={1} max={65535} required value={port}
+                  onChange={event => setPort(event.target.value)} onInvalid={event => {
+                    const details = event.currentTarget.closest('details')
+                    if (details) details.open = true
+                  }} /></label>
+                <label><span>邮箱文件夹</span><input name="mailbox" defaultValue={imap?.mailbox || 'INBOX'} /></label>
+              </div>
+            </SettingsDisclosure>}
+          </div>
           {error && <p className="error" role="alert">{error}</p>}
         </fieldset>
       </div>
@@ -397,7 +402,7 @@ function InboxEndpoint({ automationId, confirm }: { automationId: string; confir
     <div className="automation-address-actions">
       <CopyField label="收件地址" value={address} copyLabel="复制地址" />
       <button type="button" className="automation-disclosure-button" aria-expanded={open} aria-controls="automation-api-help" onClick={() => setOpen(!open)}>
-        {open ? <ChevronDownIcon /> : <ChevronRightIcon />}API 用法
+        API 用法<SettingsDisclosureChevron />
       </button>
     </div>
     <div id="automation-api-help" className="automation-api" hidden={!open}>

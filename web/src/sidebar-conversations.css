@@ -292,10 +292,13 @@
 .project-settings-form,
 .project-settings-field {
   display: grid;
-  gap: 7px;
 }
-.project-settings-form {
-  gap: 16px;
+.project-settings-field { gap: 7px; }
+.project-settings-form > * + * {
+  margin-block-start: 16px;
+}
+.project-settings-form > .project-knowledge-sources {
+  margin-block-start: var(--settings-group-gap);
 }
 .project-settings-field textarea {
   resize: vertical;

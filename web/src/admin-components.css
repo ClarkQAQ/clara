@@ -2,9 +2,16 @@
   min-width: 0;
 }
 
-.work-dialog .admin-form-group + .admin-form-group,
 .admin-detail .settings-group + .settings-group {
   margin-block-start: 0;
+}
+
+.admin-content .panel-edit > .panel-scroll > fieldset > :is(.settings-group, .settings-disclosure) + :is(.settings-group, .settings-disclosure) {
+  margin-block-start: calc(var(--settings-group-gap) - var(--panel-fieldset-gap));
+}
+
+.admin-content .settings-group + .admin-request-history {
+  margin-block-start: 24px;
 }
 
 .admin-form-group > .settings-group-body,
@@ -15,7 +22,8 @@
   padding-block: 12px 0;
 }
 
-.admin-form-group > .settings-group-body > :is(.field-switch, .chip) {
+.admin-form-group > .settings-group-body > :is(.field-switch, .chip),
+.config-advanced-fields > .chip {
   justify-self: start;
 }
 
@@ -34,26 +42,18 @@
   align-self: center;
 }
 
-.model-editor .config-advanced > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  min-height: 28px;
-  list-style: none;
+.model-editor .settings-disclosure { min-width: 0; }
+
+.config-advanced-fields {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding-block-start: 12px;
 }
 
-.model-editor .config-advanced > summary::-webkit-details-marker {
-  display: none;
-}
-
-.model-editor .config-advanced > summary > svg {
-  width: 16px;
-  height: 16px;
-}
-
-.model-editor .config-advanced:not([open]) > summary > svg {
-  transform: rotate(-90deg);
+.config-advanced-fields > .chip > svg {
+  width: 14px;
+  height: 14px;
 }
 
 .admin-detail .log-fields {

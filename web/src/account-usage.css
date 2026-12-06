@@ -14,8 +14,9 @@
   display: grid;
   gap: 8px;
   padding-block: 16px;
-  border-block-end: 1px solid var(--line);
 }
+
+.usage-quota + .usage-quota { border-block-start: 1px solid var(--line); }
 
 .usage-quota progress {
   width: 100%;

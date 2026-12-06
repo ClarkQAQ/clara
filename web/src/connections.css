@@ -170,11 +170,17 @@
 
 .connection-form fieldset {
   display: grid;
-  gap: 12px;
+  gap: var(--settings-group-gap);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.connection-form-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
 }
 
 .connection-address-fields {
@@ -185,12 +191,6 @@
 
 .connection-form .connection-access {
   margin-top: 0;
-}
-
-.connection-key-preview > summary {
-  width: fit-content;
-  cursor: pointer;
-  color: var(--text-secondary);
 }
 
 .connection-public-key {

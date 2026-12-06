@@ -128,14 +128,11 @@
 
 .library-markdown-settings { display:grid; gap:10px; }
 .library-markdown-settings textarea,.library-markdown-form textarea { min-height:clamp(160px, 32dvh, 360px); width:100%; font-family:ui-monospace, monospace; line-height:1.55; }
-.library-markdown-settings + .library-markdown-settings,.project-settings-form + .library-markdown-settings { margin-top:24px; }
+.library-markdown-settings + .library-markdown-settings,.project-settings-form + .library-markdown-settings { margin-block-start:var(--settings-group-gap); }
 .project-settings-dialog .library-markdown-settings textarea { min-height:120px; }
 .library-markdown-settings > button { justify-self:start; }
 .library-editor-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .library-editor-actions button { flex-shrink:0; }
-.custom-instructions {
-  margin-block-end: 24px;
-}
 .work-dialog.personalization-editor {
   width: min(760px, calc(100% - 28px));
 }

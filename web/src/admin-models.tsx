@@ -10,11 +10,11 @@ import { createModelPriceDraft, modelPriceInput } from './admin-model-pricing-va
 import { ChipSelect, RoundedTextarea, Switch } from './form-controls'
 import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
-import { ArrowUpIcon, ChevronDownIcon, DownloadIcon, EditIcon, PlusIcon, TrashIcon } from './openai-icons'
+import { ArrowUpIcon, DownloadIcon, EditIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { defaultEffortLabel, effortOrder } from './reasoning'
 import { DataTable, EditDialog, field, message, PanelStatus, RowActions, usePanel } from './panels'
 import type { ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/cloud/v1/models_pb'
-import { SettingsGroup, StatusLabel } from './settings-components'
+import { SettingsDisclosure, SettingsGroup, StatusLabel } from './settings-components'
 
 const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
 const protocolOptions=protocols.map(([value,label])=>({value,label}))
@@ -144,21 +144,20 @@ function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>voi
         change={next=>setKeys(items=>items.map(item=>item.row===key.row?{...item,...next}:item))}
         remove={()=>setKeys(items=>items.filter(item=>item.row!==key.row))} />)}
     </SettingsGroup>
-    <details className="config-section config-advanced" open={headers.length>0 || !!value?.hasParameters || undefined}>
-      <summary><ChevronDownIcon aria-hidden="true" />自定义 Header 与参数</summary>
-      <div className="config-heading">
+    <SettingsDisclosure title="自定义 Header 与参数" open={headers.length>0 || !!value?.hasParameters || undefined}>
+      <div className="config-advanced-fields">
         <button type="button" className="chip"
           onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><PlusIcon aria-hidden="true" />添加 Header</button>
+        {headers.map(header=><CredentialLine key={header.row} kind="Header" draft={header} lockedName={header.stored}
+          reveal={value && header.stored?async signal=>(await api.revealModelChannelValue({
+            channelId:value.id,field:{case:'headerName',value:header.original},
+          },{signal})).value:undefined}
+          change={next=>setHeaders(items=>items.map(item=>item.row===header.row?{...item,...next}:item))}
+          remove={()=>setHeaders(items=>items.filter(item=>item.row!==header.row))} />)}
+        {value?.hasParameters && <Switch label="替换已存参数" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
+        {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
       </div>
-      {headers.map(header=><CredentialLine key={header.row} kind="Header" draft={header} lockedName={header.stored}
-        reveal={value && header.stored?async signal=>(await api.revealModelChannelValue({
-          channelId:value.id,field:{case:'headerName',value:header.original},
-        },{signal})).value:undefined}
-        change={next=>setHeaders(items=>items.map(item=>item.row===header.row?{...item,...next}:item))}
-        remove={()=>setHeaders(items=>items.filter(item=>item.row!==header.row))} />)}
-      {value?.hasParameters && <Switch label="替换已存参数" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
-      {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
-    </details>
+    </SettingsDisclosure>
     <SettingsGroup className="config-section admin-form-group" title="可用模型" headingLevel="h3" actions={
       <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><DownloadIcon aria-hidden="true" />{loading?'正在拉取…':'拉取模型'}</button>
     }>

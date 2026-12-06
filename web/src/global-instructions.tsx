@@ -121,7 +121,7 @@ export function MarkdownSettingsEditor({ resource, project, title, placeholder, 
 
 export function GlobalInstructions() {
   const personalAgentName = usePersonalAgentName()
-  return <SettingsGroup title="自定义指令" className="custom-instructions">
+  return <SettingsGroup title="自定义指令">
     <MarkdownSettingsEditor resource="resident_instructions" title={`${personalAgentName} 的 AGENTS.md`} label={personalAgentName} actionLabel="编辑" dialog
       placeholder={`写下你希望 ${personalAgentName} 遵循的指令`} />
     <MarkdownSettingsEditor resource="instructions" title="对话的 AGENTS.md" label="对话" actionLabel="编辑" dialog

@@ -8,7 +8,7 @@ import { Switch } from './form-controls'
 import { claraBrandName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 import type { Device, ListDevicesResponse, SSHKey } from './rpc/cloud/v1/workspace_pb'
-import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
+import { SettingRow, SettingsDisclosure, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
 import { TooltipButton } from './tooltip'
 import './connections.css'
 
@@ -141,31 +141,36 @@ function DeviceForm({ device, keys, devices, busy, close, save, report }: {
       }).then(close).catch(reason => setIssue(errorMessage(reason)))
     }}>
       <fieldset disabled={busy}>
-        <label>别名<input ref={aliasInput} name="alias" defaultValue={device?.alias} readOnly={!!device}
-          pattern="[a-z0-9][a-z0-9\-]{0,62}" maxLength={63} placeholder="dev" required /></label>
-        <div className="connection-address-fields">
-          <label>主机<input ref={hostInput} name="host" defaultValue={host} placeholder="host.example.com" required /></label>
-          <label>端口<input name="port" type="number" min={1} max={65535} step={1} defaultValue={port} required /></label>
+        <div className="connection-form-group">
+          <label>别名<input ref={aliasInput} name="alias" defaultValue={device?.alias} readOnly={!!device}
+            pattern="[a-z0-9][a-z0-9\-]{0,62}" maxLength={63} placeholder="dev" required /></label>
+          <div className="connection-address-fields">
+            <label>主机<input ref={hostInput} name="host" defaultValue={host} placeholder="host.example.com" required /></label>
+            <label>端口<input name="port" type="number" min={1} max={65535} step={1} defaultValue={port} required /></label>
+          </div>
+          <label>SSH 用户<input name="username" defaultValue={device?.username} maxLength={128} autoComplete="off" required /></label>
+          <label>服务器主机指纹<input name="fingerprint" defaultValue={device?.fingerprint} placeholder="SHA256:…" /></label>
         </div>
-        <label>SSH 用户<input name="username" defaultValue={device?.username} maxLength={128} autoComplete="off" required /></label>
-        <label>服务器主机指纹<input name="fingerprint" defaultValue={device?.fingerprint} placeholder="SHA256:…" /></label>
-        <label>账户 SSH 密钥<select name="key" value={keyId} onChange={event => setKeyId(event.target.value)} required>
-          <option value="" disabled>{keys.length ? '选择账户密钥' : '请先创建 SSH 密钥'}</option>
-          {keys.map(key => <option key={key.id} value={key.id}>{key.name}</option>)}
-        </select></label>
-        {selectedKey && <details className="connection-key-preview" key={selectedKey.id}>
-          <summary>查看所选公钥</summary>
-          <PublicKey value={selectedKey} report={report} />
-        </details>}
-        <label>上游 SSH 连接<select name="jump" value={jumpAlias} onChange={event => setJumpAlias(event.target.value)}>
-          <option value="">直接连接</option>
-          {jumps.map(jump => <option key={jump.alias} value={jump.alias}>
-            {jump.alias}{!jump.keyId ? '（需分配密钥）' : !jump.enabled ? '（未启用）' : ''}
-          </option>)}
-        </select></label>
-        {jumpIssue && <p className="connection-upstream-issue" role="status">{jumpIssue}</p>}
-        <div className="connection-access">
-          <Switch label="启用" name="enabled" defaultChecked={device?.enabled ?? false} />
+        <div className="connection-form-group">
+          <label>账户 SSH 密钥<select name="key" value={keyId} onChange={event => setKeyId(event.target.value)} required>
+            <option value="" disabled>{keys.length ? '选择账户密钥' : '请先创建 SSH 密钥'}</option>
+            {keys.map(key => <option key={key.id} value={key.id}>{key.name}</option>)}
+          </select></label>
+          {selectedKey && <SettingsDisclosure title="查看所选公钥" key={selectedKey.id}>
+            <PublicKey value={selectedKey} report={report} />
+          </SettingsDisclosure>}
+        </div>
+        <div className="connection-form-group">
+          <label>上游 SSH 连接<select name="jump" value={jumpAlias} onChange={event => setJumpAlias(event.target.value)}>
+            <option value="">直接连接</option>
+            {jumps.map(jump => <option key={jump.alias} value={jump.alias}>
+              {jump.alias}{!jump.keyId ? '（需分配密钥）' : !jump.enabled ? '（未启用）' : ''}
+            </option>)}
+          </select></label>
+          {jumpIssue && <p className="connection-upstream-issue" role="status">{jumpIssue}</p>}
+          <div className="connection-access">
+            <Switch label="启用" name="enabled" defaultChecked={device?.enabled ?? false} />
+          </div>
         </div>
       </fieldset>
       {issue && <p className="connection-error" role="alert">{issue}</p>}
