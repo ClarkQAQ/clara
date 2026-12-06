@@ -22,7 +22,8 @@ Type `/` to open the two-column command menu. Use Up/Down to select, Tab to comp
 | Select a model and reasoning effort | `/model [name [effort]]` |
 | Review current Git changes without writing | `/review` |
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
-| Run a goal or queue follow-up instructions | `/goal`, `/pause`, `/continue`, or `/follow` |
+| Start, replace, or cancel a goal | `/goal TEXT` or `/goal cancel` |
+| Pause or resume a goal, or queue follow-up instructions | `/pause`, `/continue`, or `/follow` |
 | View connections or manage skills | `/mcp` or `/skills` |
 | Show help or exit | `/help`, `/exit`, or `/quit` |
 
@@ -86,7 +87,7 @@ Run `clara-code resume --cwd /path/to/project` to reopen a conversation from a t
 
 Clara stores sessions and turns in `sessions.sqlite3` in the data directory. A blank conversation stays in memory until you submit a message or start a goal. Clara upgrades existing SQLite databases in place when it opens them. Legacy JSON files under `sessions/` and `turns/` stay on disk. Session discovery and resume use the SQLite database. Each session has its own lock, so separate processes can open different sessions in the same project. Closing a session ends its running subagents and Shell processes.
 
-Use `/goal TEXT` in Agent mode to start a goal for the current conversation. Its state appears in the status bar, and `/status` shows the full objective. Esc, Ctrl+C, `/cancel` and `/pause` pause a running goal. Use `/continue` to resume a paused or blocked goal. Clara records state changes in the conversation and saves the goal across context compaction and app exits. When you reopen a conversation, an active goal resumes in Agent mode. A fork starts with its own goal state.
+Use `/goal TEXT` in Agent mode to start or replace a goal for the current conversation. If the previous goal is running, Clara interrupts its turn before starting the replacement. Use `/goal cancel` to remove the current goal and stop its turn if it is running. The status bar shows the goal state, and `/status` shows the full objective. Esc, Ctrl+C, `/cancel` and `/pause` pause a running goal. Use `/continue` to resume a paused or blocked goal. Clara records state changes in the conversation and saves the goal across context compaction and app exits. When you reopen a conversation, an active goal resumes in Agent mode. A fork starts with its own goal state.
 
 Submitted prompts and slash commands are saved in `history.jsonl` in the data directory and loaded on startup for Up/Down recall across conversations. Menu commands record their canonical form, such as `/status` for `/sta`. Clara collapses consecutive identical inputs and omits `/clear`. Each JSONL record contains `session_id`, an RFC3339 `ts`, `text`, kind, and optional attachment references. The file uses private permissions, process locking, and atomic replacement. It retains up to 1000 entries and 4 MiB. Clara reports malformed records and still loads valid ones. Command dispatch and drafts survive history write failures.
 

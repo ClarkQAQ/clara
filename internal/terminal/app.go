@@ -39,6 +39,8 @@ type app struct {
 	resumeGoalOnAgent    bool
 	goalMarkerSequence   uint64
 	runGoalMarkers       []string
+	runHasGoal           bool
+	pendingGoal          *goalRequest
 	ctx                  context.Context
 	options              Options
 	view                 painter
@@ -525,12 +527,13 @@ func (a *app) switchSession(id string, fork bool, at int, draft, label string, a
 }
 
 func (a *app) start(text string, review bool) {
-	a.startTurn(text, text, a.attachments, func(ctx context.Context, files []model.FilePart) (*core.Run, error) {
+	hasGoal := !review && a.mode != prompt.Plan && a.goalState().Status == toolapi.GoalActive
+	a.startTurn(text, text, a.attachments, hasGoal, func(ctx context.Context, files []model.FilePart) (*core.Run, error) {
 		return a.conv.StartWithFiles(ctx, a.mode, text, review, files)
 	})
 }
 
-func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, start func(context.Context, []model.FilePart) (*core.Run, error)) {
+func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, hasGoal bool, start func(context.Context, []model.FilePart) (*core.Run, error)) {
 	state, err := a.conv.Store.Load(a.ctx, a.conv.Session.ID())
 	if err != nil {
 		a.notice(err)
@@ -573,6 +576,7 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 		a.resumeGoalOnAgent = false
 	}
 	a.run, a.stopRun = run, cancel
+	a.runHasGoal = hasGoal
 	a.submitted = input
 	a.submittedAttachments = slices.Clone(attachments)
 	if userInput {
@@ -668,6 +672,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity.retry = nil
 		a.stopRun()
 		a.events, a.stopRun, a.run, a.question = nil, nil, nil, nil
+		a.runHasGoal = false
 		var completion string
 		for ; a.loadedTurns < a.conv.Store.TurnCount(); a.loadedTurns++ {
 			turn, err := a.conv.Store.ReadTurn(a.loadedTurns)
@@ -695,7 +700,7 @@ func (a *app) onRunEvent(update runEvent) {
 			a.view.message("notice", "Interrupted")
 		case update.err != nil:
 			a.runError(update.err)
-			if a.editor.text == "" && len(a.pendingInput) == 0 && (a.submitted != "" || len(a.submittedAttachments) > 0) {
+			if a.editor.text == "" && len(a.pendingInput) == 0 && a.pendingGoal == nil && (a.submitted != "" || len(a.submittedAttachments) > 0) {
 				a.restoreDraft(a.submitted, a.submittedAttachments)
 			}
 		}
@@ -705,6 +710,9 @@ func (a *app) onRunEvent(update runEvent) {
 		a.view.message(turnCompletedKind, completion)
 		a.syncGoalMarkers()
 		a.branch = a.space.Branch(a.ctx)
+		if a.startPendingGoal() {
+			return
+		}
 		if len(a.pendingInput) > 0 {
 			draft := a.editor
 			a.editor = editor{}
