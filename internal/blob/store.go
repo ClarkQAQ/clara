@@ -332,6 +332,10 @@ func (s *storage) writeUploads(ctx context.Context, account string, run func(*en
 	err := s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
 		return s.publishUpload(ctx, tx, account, func() error { return run(tx, &uploads) })
 	})
+	return s.cleanupFailedUploads(ctx, err, uploads)
+}
+
+func (s *storage) cleanupFailedUploads(ctx context.Context, err error, uploads []string) error {
 	if err == nil || len(uploads) == 0 {
 		return err
 	}

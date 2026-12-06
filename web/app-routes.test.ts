@@ -11,8 +11,9 @@ describe('direct page routes', () => {
     expect(knowledgeRoute(page + '/')).toEqual(route)
     expect(knowledgeRoute(knowledgePath({view: 'trash'}))).toEqual({view: 'trash'})
     expect(adminSection(adminPath('diagnostics') + '/')).toBe('diagnostics')
+    expect(adminSection(adminPath('backup') + '/')).toBe('backup')
 
-    for (const path of ['/', '/calendar', '/calendar/', '/admin', '/admin/diagnostics', '/spaces', page]) {
+    for (const path of ['/', '/calendar', '/calendar/', '/admin', '/admin/diagnostics', '/admin/backup', '/spaces', page]) {
       expect(isAppPage(path)).toBe(true)
     }
     expect(appPages.calendar).toBe('/calendar')

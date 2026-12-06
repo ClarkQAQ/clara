@@ -80,6 +80,32 @@ const reasonMessages: Record<string, string> = {
   runtime_settings_conflict: '运行设置已被更新，请重新加载后再保存',
   runtime_settings_unavailable: '运行设置暂不可用',
   admin_required: '需要管理员权限',
+  backup_invalid_file: '备份文件格式无效或数据不完整',
+  backup_version_unsupported: '此实例不支持该备份文件版本',
+  backup_invalid_selection: '请选择备份中可用的类别',
+  backup_too_large: '备份文件超过 32 MiB',
+  backup_changed: '目标数据已变化，请重新预览',
+  backup_blocked: '请先解决预览中的导入问题',
+  backup_unavailable: '暂时无法处理备份，请稍后重试',
+  backup_runtime_currency_mismatch: '计费币种与目标实例账本不一致',
+  backup_log_retention_invalid: '日志保留策略无效',
+  backup_duplicate_id: '备份包含重复的标识',
+  backup_channel_encryption_unavailable: '目标实例未配置恢复渠道凭据所需的加密密钥',
+  backup_model_channel_missing: '模型路由所需的渠道不存在',
+  backup_model_upstream_missing: '模型路由所需的上游模型不存在',
+  backup_model_key_missing: '模型路由所需的渠道密钥不存在',
+  backup_model_channel_in_use: '模型仍在使用将被移除的渠道配置',
+  account_backup_invalid: '账号数据无效或在备份中重复',
+  account_backup_exists: '已跳过同一标识的现有账号',
+  account_backup_email_conflict: '已跳过，邮箱已被其他账号使用',
+  account_backup_oidc_conflict: '已跳过，第三方身份已关联其他账号',
+  account_backup_passkey_conflict: '已跳过，通行密钥已关联其他账号',
+  account_backup_api_key_conflict: '已跳过，API 密钥已关联其他账号',
+  account_backup_admin_protected: '此操作会移除当前管理员的权限或可用登录方式',
+  account_backup_passkey_key_required: '目标实例未配置恢复通行密钥所需的加密密钥',
+  account_backup_oidc_unavailable: '目标实例未启用此第三方登录方式',
+  account_backup_rp_id_mismatch: '通行密钥绑定的域名与目标实例不匹配',
+  account_backup_login_unavailable: '此账号在目标实例没有可用的登录方式',
   preferences_conflict: '偏好设置已被更新，请重新加载后再保存',
   preferences_invalid: '偏好设置无效',
   runtime_settings_empty_patch: '请选择要修改的运行设置',
@@ -346,6 +372,10 @@ export function reasonMessage(reason: string, params?: Record<string, string>) {
   const field = params?.field
   if (reason === 'duration_invalid' && field && Object.hasOwn(durationFields, field)) {
     return `${durationFields[field]}须为带单位的正数`
+  }
+  if (reason === 'backup_model_channel_missing' || reason === 'backup_model_upstream_missing' ||
+      reason === 'backup_model_key_missing' || reason === 'backup_model_channel_in_use') {
+    return [reasonMessages[reason], params?.model_id, params?.channel_id, params?.upstream_model, params?.key_id].filter(Boolean).join(' · ')
   }
   return Object.hasOwn(reasonMessages, reason) ? reasonMessages[reason] : undefined
 }

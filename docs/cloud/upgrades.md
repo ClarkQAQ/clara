@@ -12,6 +12,14 @@ Stop Cloud before taking the backup so the database and blob storage represent t
 
 When testing a restore, use a separate database and blob location with the original encryption key. Verify sign-in, conversation history, and file downloads before directing clients to the restored instance.
 
+## Move selected administration settings
+
+Open **Administration → Backup and restore** to download selected accounts, model channels, models and their prices, runtime settings, or log retention settings as JSON. The file stores account password hashes and channel credentials in plaintext. Keep it with your other deployment credentials. Export and import support files up to 32 MiB.
+
+On the destination, sign in as an administrator, select the file and sections, and review the preview before importing. To keep both the destination bootstrap administrator and the source administrator, create the bootstrap account with a different email address. Accounts, channels, and models match by ID. Enable overwrite to replace matching records. Selecting runtime or log retention settings replaces those settings, and the new retention rules can prune existing logs immediately.
+
+Import model channels alongside models unless the required channels and keys already exist at the destination. OIDC sign-in requires the same issuer, and passkeys require the same relying party ID. The destination uses its own deployment key to encrypt imported credentials. Use the installation backup above to recover conversations, files, sessions, account balances, subscriptions, and billing history.
+
 ## Start the new release
 
 Cloud initializes the current Ent schema on startup and applies supported schema changes. Follow any separate data migration procedure listed in the release notes. Older prerelease storage layouts require the intermediate releases that support them.

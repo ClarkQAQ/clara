@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"math"
 	"os"
 	"strings"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/entstore"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -287,17 +285,12 @@ func (s *Server) GetLogRetention(ctx context.Context, req *connect.Request[v1.Ge
 	}
 	msg := &v1.GetLogRetentionResponse{}
 	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
-		request, err := tx.RequestSetting.Query().Only(ctx)
+		value, err := s.readLogRetention(ctx, tx, false)
 		if err != nil {
 			return err
 		}
-		audit, err := tx.AuditSetting.Query().Only(ctx)
-		if err != nil {
-			return err
-		}
-		msg.RequestDays, msg.RequestCount, msg.RecordBodies = int32(request.Days), int32(request.MaxEntries), request.RecordBodies
-		msg.BodyLimitBytes = request.BodyLimitBytes
-		msg.AuditDays = int32(audit.Days)
+		msg.RequestDays, msg.RequestCount, msg.RecordBodies = value.RequestDays, value.RequestCount, value.RecordBodies
+		msg.BodyLimitBytes, msg.AuditDays = value.BodyLimitBytes, value.AuditDays
 		return nil
 	})
 	return response(msg, s.rpcError(ctx, err))
@@ -309,60 +302,29 @@ func (s *Server) SetLogRetention(ctx context.Context, req *connect.Request[v1.Se
 		return nil, err
 	}
 	m := req.Msg
-	for _, limit := range []struct {
-		value *int32
-		max   int32
-	}{{m.RequestDays, 3650}, {m.AuditDays, 3650}, {m.RequestCount, 1000000}} {
-		if limit.value != nil && (*limit.value < 1 || *limit.value > limit.max) {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
-		}
-	}
-	if m.BodyLimitBytes != nil && (*m.BodyLimitBytes < 1 || *m.BodyLimitBytes > math.MaxInt32) {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
-	}
 	err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
-		request, err := s.Auth.DB.LockRequestSettings(ctx, tx)
+		before, err := s.readLogRetention(ctx, tx, true)
 		if err != nil {
 			return err
 		}
-		settings, err := tx.AuditSetting.Query().Only(ctx)
-		if err != nil {
-			return err
-		}
-		days, count, recordBodies, auditDays := request.Days, request.MaxEntries, request.RecordBodies, settings.Days
-		bodyLimit := request.BodyLimitBytes
-		before := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies, "body_limit_bytes": bodyLimit}
+		after := before
 		if m.RequestDays != nil {
-			days = int64(*m.RequestDays)
+			after.RequestDays = *m.RequestDays
 		}
 		if m.RequestCount != nil {
-			count = int64(*m.RequestCount)
+			after.RequestCount = *m.RequestCount
 		}
 		if m.AuditDays != nil {
-			auditDays = int64(*m.AuditDays)
+			after.AuditDays = *m.AuditDays
 		}
 		if m.RecordBodies != nil {
-			recordBodies = *m.RecordBodies
+			after.RecordBodies = *m.RecordBodies
 		}
 		if m.BodyLimitBytes != nil {
-			bodyLimit = *m.BodyLimitBytes
+			after.BodyLimitBytes = *m.BodyLimitBytes
 		}
-		after := map[string]any{"request_days": days, "request_count": count, "audit_days": auditDays, "record_bodies": recordBodies, "body_limit_bytes": bodyLimit}
-		if err := tx.RequestSetting.UpdateOneID(request.ID).SetDays(days).SetMaxEntries(count).SetRecordBodies(recordBodies).SetBodyLimitBytes(bodyLimit).Exec(ctx); err != nil {
+		if err := s.writeLogRetention(ctx, tx, before, after); err != nil {
 			return err
-		}
-		if err := tx.AuditSetting.UpdateOneID(settings.ID).SetDays(auditDays).Exec(ctx); err != nil {
-			return err
-		}
-		if days != request.Days || count != request.MaxEntries {
-			if err := requestlog.New(s.Auth.DB).Prune(ctx, tx); err != nil {
-				return err
-			}
-		}
-		if auditDays != settings.Days {
-			if _, err := tx.AuditEntry.Delete().Where(auditentry.CreatedAtLT(time.Now().Add(-time.Duration(auditDays) * 24 * time.Hour).UnixMilli())).Exec(ctx); err != nil {
-				return err
-			}
 		}
 		return audit.Record(ctx, tx, actor, "logs.retention.update", "logs", before, after, nil)
 	})

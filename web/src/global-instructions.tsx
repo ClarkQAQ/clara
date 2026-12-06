@@ -5,7 +5,7 @@ import { useErrorReporter } from './error-provider'
 import { RoundedTextarea } from './form-controls'
 import { Dialog } from './dialog'
 import { DownloadIcon } from './openai-icons'
-import { conversationAgentName, usePersonalAgentName } from './personal-agent-name'
+import { usePersonalAgentName } from './personal-agent-name'
 import { usePwaUpdateGuard } from './pwa'
 import { SettingRow, SettingsGroup } from './settings-components'
 import './library-assets.css'
@@ -124,8 +124,8 @@ export function GlobalInstructions() {
   return <SettingsGroup title="自定义指令" className="custom-instructions">
     <MarkdownSettingsEditor resource="resident_instructions" title={`${personalAgentName} 的 AGENTS.md`} label={personalAgentName} actionLabel="编辑" dialog
       placeholder={`写下你希望 ${personalAgentName} 遵循的指令`} />
-    <MarkdownSettingsEditor resource="instructions" title={`${conversationAgentName} 的 AGENTS.md`} label={conversationAgentName} actionLabel="编辑" dialog
-      placeholder={`写下你希望${conversationAgentName}遵循的指令`} />
+    <MarkdownSettingsEditor resource="instructions" title="对话的 AGENTS.md" label="对话" actionLabel="编辑" dialog
+      placeholder="写下你希望对话遵循的指令" />
   </SettingsGroup>
 }
 

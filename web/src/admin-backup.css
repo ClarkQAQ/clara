@@ -1,0 +1,30 @@
+.admin-backup-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 8px;
+  accent-color: var(--accent);
+}
+
+.admin-backup-actions,
+.admin-backup-feedback {
+  margin-block: 12px 0;
+}
+
+.admin-backup-feedback.error,
+.admin-backup-issues .error {
+  color: light-dark(#a1282f, #ff9b9c);
+}
+
+.admin-backup-issues {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-backup-issues > li {
+  display: grid;
+  gap: 4px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}

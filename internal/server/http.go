@@ -92,6 +92,13 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.Match([]string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodPost, http.MethodDelete}, "/storage/shared/:id", s.sharedStorageFile)
 	registerGet(api, "/library/download/:ticket", http.HandlerFunc(s.ticketDownload))
 	registerGet(api, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.downloadRequestLogs))
+	api.POST("/admin/backup/export", echo.WrapHandler(http.HandlerFunc(s.exportBackup)))
+	api.POST("/admin/backup/preview", echo.WrapHandler(withWebOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.uploadBackup(w, r, false)
+	}))))
+	api.POST("/admin/backup/import", echo.WrapHandler(withWebOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.uploadBackup(w, r, true)
+	}))))
 	if s.OIDC != nil {
 		api.Any("/oidc/*", echo.WrapHandler(s.OIDC))
 		api.Any("/oidc", appendTrailingSlash)

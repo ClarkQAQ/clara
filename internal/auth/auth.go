@@ -13,6 +13,7 @@ import (
 	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
 	entaccount "clara/internal/db/ent/account"
@@ -24,6 +25,7 @@ import (
 
 type Service struct {
 	DB       *entstore.Store
+	Blobs    *blob.Store
 	Config   config.Env
 	Settings *runtimesettings.Store
 }
@@ -34,6 +36,16 @@ func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {
 			return err
 		}
 		return apply(tx)
+	})
+}
+
+func (s Service) writeAccountCreation(ctx context.Context, create func(*ent.Tx) (string, error)) error {
+	if s.Blobs != nil {
+		return s.Blobs.WriteAccountWithDefaults(ctx, create)
+	}
+	return s.write(ctx, func(tx *ent.Tx) error {
+		_, err := create(tx)
+		return err
 	})
 }
 
@@ -73,19 +85,19 @@ func (s Service) create(ctx context.Context, email, password, timezone string, a
 		return nil, err
 	}
 	var value *ent.Account
-	err = s.write(ctx, func(tx *ent.Tx) error {
+	err = s.writeAccountCreation(ctx, func(tx *ent.Tx) (string, error) {
 		if actor == nil && !s.RegistrationEnabled() {
-			return ErrRegistration
+			return "", ErrRegistration
 		}
 		created, err := insertEntAccount(ctx, tx, email, hash, timezone)
 		if err != nil {
-			return err
+			return "", err
 		}
 		value = created
 		if actor != nil {
-			return audit.Record(ctx, tx, *actor, "account.create", value.ID, nil, entSnapshot(value), nil)
+			err = audit.Record(ctx, tx, *actor, "account.create", value.ID, nil, entSnapshot(value), nil)
 		}
-		return nil
+		return value.ID, err
 	})
 	if err != nil {
 		return nil, err
