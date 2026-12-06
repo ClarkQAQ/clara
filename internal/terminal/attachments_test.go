@@ -152,3 +152,36 @@ func TestLateImageSubmissionKeepsTheNextComposerDraft(t *testing.T) {
 		t.Fatal("unsubmitted draft was lost", a.editor.text, a.attachments)
 	}
 }
+
+func TestFailedGoalReplacementKeepsComposerDraftAndInputHistory(t *testing.T) {
+	a := testApp(t)
+	a.submit("/goal CANCEL_SLOW_TURN Original goal")
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	attachment, err := session.SaveAttachment(a.host.Config.Home, session.Attachment{Filename: "goal.png", MediaType: "image/png"}, data.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const command = "/goal Replacement goal [Image #1]"
+	a.setDraft(command, []session.Attachment{attachment})
+	a.handle(key{code: "enter"})
+	if a.pendingGoal == nil {
+		t.Fatal("replacement was not queued")
+	}
+	if err := os.Remove(filepath.Join(a.host.Config.Home, "attachments", attachment.Hash)); err != nil {
+		t.Fatal(err)
+	}
+	const draft = "Unsubmitted draft"
+	a.editor.replace(draft)
+	finishGoalViewTurn(t, a)
+	if a.editor.text != draft {
+		t.Fatalf("failed replacement changed the composer draft: %q", a.editor.text)
+	}
+	a.editor.replace("")
+	a.recall("up")
+	if a.editor.text != command || len(a.attachments) != 1 || a.attachments[0] != attachment {
+		t.Fatalf("failed replacement was not retained in input history: %q, %+v", a.editor.text, a.attachments)
+	}
+}

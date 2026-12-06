@@ -89,6 +89,88 @@ func TestSavedActiveGoalDefersUntilAgentMode(t *testing.T) {
 	}
 }
 
+func TestGoalReplacementKeepsNewComposerDraft(t *testing.T) {
+	a := testApp(t)
+	a.submit("/goal CANCEL_SLOW_TURN Original goal")
+	oldRun := a.run
+	const objective = "CANCEL_SLOW_TURN Replacement goal"
+	a.submit("/goal CANCEL_SLOW_TURN Superseded replacement")
+	a.submit("/goal " + objective)
+	const follow = "/follow Verify the replacement"
+	a.submit(follow)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	for a.run == oldRun {
+		select {
+		case event := <-a.events:
+			a.onRunEvent(event)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	if state := a.goalState(); a.run == nil || state.Status != tool.GoalActive || state.Objective != objective {
+		t.Fatalf("latest replacement did not start: %+v", state)
+	}
+	if a.editor.text != follow || len(a.pendingInput) != 0 {
+		t.Fatalf("replacement did not keep follow-up input in the composer: %q, %v", a.editor.text, a.pendingInput)
+	}
+	a.submit("/goal cancel")
+	finishGoalViewTurn(t, a)
+}
+
+func TestInvalidGoalReplacementKeepsRunningGoal(t *testing.T) {
+	a := testApp(t)
+	const objective = "CANCEL_SLOW_TURN Keep running"
+	a.submit("/goal " + objective)
+	run := a.run
+	a.submit("/goal " + strings.Repeat("x", 9<<10))
+	if state := a.goalState(); a.pendingGoal != nil || a.run != run || state.Status != tool.GoalActive || state.Objective != objective {
+		t.Fatalf("invalid replacement changed the running goal: %+v", state)
+	}
+	a.submit("/goal cancel")
+	finishGoalViewTurn(t, a)
+}
+
+func TestInterruptDiscardsPendingGoalReplacement(t *testing.T) {
+	a := testApp(t)
+	const objective = "CANCEL_SLOW_TURN Original goal"
+	a.submit("/goal " + objective)
+	a.submit("/goal CANCEL_SLOW_TURN Pending replacement")
+	a.handle(key{code: "escape"})
+	finishGoalViewTurn(t, a)
+	if state := a.goalState(); state.Status != tool.GoalPaused || state.Objective != objective {
+		t.Fatalf("interrupt started the pending replacement: %+v", state)
+	}
+}
+
+func TestCancelPausedGoalLeavesOrdinaryTurnRunning(t *testing.T) {
+	a := testApp(t)
+	a.submit("/goal CANCEL_SLOW_TURN Goal to pause")
+	a.submit("/pause")
+	finishGoalViewTurn(t, a)
+	a.submit("CANCEL_SLOW_TURN Ordinary turn")
+	run := a.run
+	a.submit("/goal cancel")
+	if state := a.goalState(); state != (tool.GoalState{}) || a.run != run {
+		t.Fatalf("cancelling the paused goal changed the ordinary turn or left goal state: %+v", state)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	for {
+		select {
+		case event := <-a.events:
+			if event.done {
+				t.Fatalf("ordinary turn ended when the goal was cancelled: %v", event.err)
+			}
+			a.onRunEvent(event)
+		case <-ctx.Done():
+			a.interrupt()
+			finishGoalViewTurn(t, a)
+			return
+		}
+	}
+}
+
 func reopenGoalView(t *testing.T, a *app, draft string) {
 	t.Helper()
 	id := a.conv.Session.ID()

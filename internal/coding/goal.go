@@ -31,6 +31,9 @@ func (c *Conversation) saveGoal(state tool.GoalState) error {
 }
 
 func (c *Conversation) StartGoal(ctx context.Context, objective string, files []model.FilePart) (*core.Run, error) {
+	if err := tool.ValidateGoalObjective(objective); err != nil {
+		return nil, err
+	}
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	files, err := c.prepareGoalRun(ctx, files)
@@ -38,7 +41,7 @@ func (c *Conversation) StartGoal(ctx context.Context, objective string, files []
 		return nil, err
 	}
 	objective = strings.TrimSpace(objective)
-	if err := c.Goal.Start(objective, 0, 0); err != nil {
+	if err := c.Goal.Replace(objective, 0, 0); err != nil {
 		return nil, err
 	}
 	return c.startGoalRun(ctx, model.NewUserMessage(objective, files...))
@@ -62,6 +65,13 @@ func (c *Conversation) ContinueGoal(ctx context.Context, files []model.FilePart)
 
 func (c *Conversation) PauseGoal() error {
 	return c.Goal.Pause()
+}
+
+// CancelGoal clears the saved objective before the host stops its foreground turn.
+func (c *Conversation) CancelGoal() error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	return c.Goal.Cancel()
 }
 
 func (c *Conversation) prepareGoalRun(ctx context.Context, files []model.FilePart) ([]model.FilePart, error) {

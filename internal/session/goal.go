@@ -111,9 +111,16 @@ func goalTransition(previous, state tool.GoalState) Cell {
 	var words, detail string
 	switch state.Status {
 	case tool.GoalActive:
-		if previous.Objective == state.Objective && (previous.Status == tool.GoalPaused || previous.Status == tool.GoalBlocked) {
-			words = "Goal resumed"
-		} else {
+		switch previous.Status {
+		case tool.GoalPaused, tool.GoalBlocked:
+			if previous.Objective == state.Objective {
+				words = "Goal resumed"
+			} else {
+				words = "Goal replaced"
+			}
+		case tool.GoalActive:
+			words = "Goal replaced"
+		default:
 			words = "Goal started"
 		}
 	case tool.GoalPaused:
@@ -124,6 +131,13 @@ func goalTransition(previous, state tool.GoalState) Cell {
 		words, detail = "Goal blocked", state.Blocker
 	case tool.GoalExhausted:
 		words = "Goal budget exhausted"
+	case "":
+		switch previous.Status {
+		case tool.GoalCompleted, tool.GoalExhausted:
+			words = "Goal cleared"
+		default:
+			words = "Goal cancelled"
+		}
 	default:
 		return Cell{}
 	}

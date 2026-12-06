@@ -30,7 +30,7 @@ var commands = []commandSpec{
 	{name: "/stop", description: "stop all background terminals or a given ID", args: true, busy: true},
 	{name: "/pwd", description: "show the current working directory", busy: true},
 	{name: "/mcp", description: "list MCP servers and connection status", busy: true},
-	{name: "/goal", description: "set a goal for a long-running task", args: true, required: true},
+	{name: "/goal", description: "start or replace a goal, or use /goal cancel", args: true, required: true, busy: true},
 	{name: "/pause", description: "pause the active goal", busy: true},
 	{name: "/continue", description: "continue the current goal"},
 	{name: "/follow", description: "queue a follow-up instruction", args: true, required: true, busy: true},

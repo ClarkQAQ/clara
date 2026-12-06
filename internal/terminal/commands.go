@@ -290,7 +290,11 @@ func (a *app) submit(line string) bool {
 	case "/fork":
 		a.switchSession("", true, -1, "", "Forked conversation")
 	case "/goal":
-		a.startGoal(arg)
+		if arg == "cancel" {
+			a.cancelGoal()
+		} else {
+			a.startGoal(arg)
+		}
 	case "/continue":
 		a.continueGoal()
 	case "/mcp":
@@ -342,6 +346,14 @@ func (a *app) report(title, empty string, lines []string) {
 }
 
 func (a *app) steer(text string, follow bool) {
+	if a.pendingGoal != nil {
+		if follow {
+			text = strings.TrimSpace("/follow " + text)
+		}
+		a.setDraft(text, a.attachments)
+		a.notice(errors.New("wait for the replacement goal to start before sending input"))
+		return
+	}
 	files, fileErr := coding.AttachmentFiles(a.host.Config.Home, a.attachments, a.host.Config.Images)
 	if fileErr != nil {
 		a.notice(fileErr)
@@ -378,6 +390,7 @@ func (a *app) steer(text string, follow bool) {
 }
 
 func (a *app) interrupt() {
+	a.pendingGoal = nil
 	if a.run == nil {
 		return
 	}

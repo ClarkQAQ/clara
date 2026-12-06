@@ -51,16 +51,38 @@ func (g *Goal) State() GoalState {
 
 // Start records an explicitly requested objective. A zero token or turn budget is unlimited.
 func (g *Goal) Start(objective string, tokens int64, turns int) error {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	objective = strings.TrimSpace(objective)
-	if objective == "" || len(objective) > 8192 || tokens < 0 || turns < 0 {
+	return g.start(objective, tokens, turns, false)
+}
+
+// Replace starts a fresh objective after the host has stopped any previous run.
+func (g *Goal) Replace(objective string, tokens int64, turns int) error {
+	return g.start(objective, tokens, turns, true)
+}
+
+func (g *Goal) start(objective string, tokens int64, turns int, replace bool) error {
+	if ValidateGoalObjective(objective) != nil || tokens < 0 || turns < 0 {
 		return errs.ErrConflict
 	}
-	if g.state.Status == GoalActive || g.state.Status == GoalPaused {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !replace && (g.state.Status == GoalActive || g.state.Status == GoalPaused) {
 		return errs.ErrBusy
 	}
-	return g.commit(GoalState{Objective: objective, Status: GoalActive, TokenBudget: tokens, TurnBudget: turns})
+	return g.commit(GoalState{Objective: strings.TrimSpace(objective), Status: GoalActive, TokenBudget: tokens, TurnBudget: turns})
+}
+
+// ValidateGoalObjective checks an objective before the host stops work to replace it.
+func ValidateGoalObjective(objective string) error {
+	if size := len(strings.TrimSpace(objective)); size == 0 || size > 8192 {
+		return errs.New(errs.CodeInvalidArgument, "goal objective must contain 1 to 8192 bytes")
+	}
+	return nil
+}
+
+func (g *Goal) Cancel() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.commit(GoalState{})
 }
 
 func (g *Goal) Pause() error {
