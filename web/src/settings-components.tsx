@@ -1,4 +1,5 @@
 import { useId, useRef, type ReactNode, type Ref } from 'react'
+import { ChevronRightIcon } from './openai-icons'
 import './settings-components.css'
 
 export function PageHeading({ title, headingRef, actions }: {
@@ -22,6 +23,21 @@ export function SettingsGroup({ title, actions, children, variant = 'open', clas
     </header>}
     <div className="setting-group settings-group-body">{children}</div>
   </section>
+}
+
+export function SettingsDisclosure({ title, children, className, open }: {
+  title: string; children: ReactNode; className?: string; open?: boolean
+}) {
+  return <details className={['settings-disclosure', className].filter(Boolean).join(' ')} open={open}>
+    <summary className="settings-disclosure-trigger">
+      <span>{title}</span><SettingsDisclosureChevron />
+    </summary>
+    {children}
+  </details>
+}
+
+export function SettingsDisclosureChevron() {
+  return <ChevronRightIcon className="settings-disclosure-chevron" />
 }
 
 export function SettingRow({ label, description, children, controlId, className, stacked }: {

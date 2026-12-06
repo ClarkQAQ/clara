@@ -529,7 +529,7 @@ small, .subtle { color: var(--muted); }
 .panel-table-nowrap td { white-space:nowrap; }
 .panel-empty,.panel-error { padding:16px 0; margin:16px 0; }
 .panel-error { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.panel-edit fieldset { display:grid; gap:12px; border:0; min-width:0; padding:0; margin:0; }
+.panel-edit fieldset { --panel-fieldset-gap:12px; display:grid; gap:var(--panel-fieldset-gap); border:0; min-width:0; padding:0; margin:0; }
 .panel-subform { display:grid; justify-items:start; gap:9px; border-top:1px solid var(--line); padding-top:10px; }
 .panel-subform h3 { margin:0; }
 .panel-repeat { display:grid; width:100%; gap:9px; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); }
@@ -612,8 +612,6 @@ small, .subtle { color: var(--muted); }
 .config-section .chip { justify-self:start; }
 .config-section .chip svg { width:14px; height:14px; }
 .config-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.config-advanced:not([open]) > :not(summary) { display:none; }
-.config-advanced summary { cursor:pointer; font-size:0.9286rem; font-weight:600; }
 .reasoning-mapping { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px; align-items:center; gap:8px; }
 .reasoning-mapping .icon { width:32px; height:35px; }
 .reasoning-mapping .icon svg { width:15px; height:15px; }

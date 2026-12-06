@@ -161,8 +161,7 @@
   content: "";
 }
 
-.automation-disclosure > summary svg,
-.automation-disclosure-button svg {
+.automation-disclosure > summary svg {
   width: 16px;
   height: 16px;
 }
@@ -563,6 +562,20 @@
   border: 0;
 }
 
+.automation-editor-groups,
+.automation-editor-fields {
+  display: grid;
+  min-width: 0;
+}
+
+.automation-editor-groups {
+  gap: var(--settings-group-gap);
+}
+
+.automation-editor-fields {
+  gap: 13px;
+}
+
 .automation-editor .work-form .rounded-textarea {
   resize: vertical;
 }
@@ -604,7 +617,7 @@
 }
 
 .automation-advanced[open] > summary {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .automation-editor-actions {

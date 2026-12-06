@@ -183,7 +183,7 @@ export function Requests({heading}: {heading: AdminHeading}) {
       </span>}>
         <RequestTable label="进行中的请求列表" entries={data.running} details={setDetail} account={setAccount} speeds={speeds} empty="暂无进行中的请求" />
       </SettingsGroup>
-      <SettingsGroup title="历史请求">
+      <SettingsGroup title="历史请求" className="admin-request-history">
         <RequestTable label="历史请求列表" entries={data.entries} details={setDetail} account={setAccount} speeds={speeds} />
         <Pager variant="workspace" previous={page.previous} next={data.nextBefore?()=>page.next(data.nextBefore):undefined} />
       </SettingsGroup>

@@ -63,14 +63,18 @@ export function PageForm({spaceId,parent,existing,revision,close,saved}: {
 
   return <Dialog title={existing ? '页面设置' : parent ? '新建子页面' : '新建页面'} close={close} closeDisabled={busy}>
     <form className="work-form" onSubmit={event => void submit(event)}>
-      <label>页面名称<input value={title} required autoFocus maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
-      <label>页面摘要<textarea value={description} rows={3} maxLength={1000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
-      <label>标签<input value={tags} placeholder="用逗号分隔" disabled={busy} onChange={event => setTags(event.target.value)} /></label>
-      {existing && <div className="wiki-location-field">
-        <span>页面位置</span><small className="subtle">{parentId ? parentTitle || '上级页面' : '空间根目录'}</small>
-        <button type="button" className="chip" onClick={() => setPicker(true)} disabled={busy}>选择上级页面</button>
-        {parentId && <button type="button" className="chip" disabled={busy} onClick={() => {setParentId('');setParentTitle('')}}>移到根目录</button>}
-      </div>}
+      <div className="wiki-page-settings-groups">
+        <div className="work-form">
+          <label>页面名称<input value={title} required autoFocus maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
+          <label>页面摘要<textarea value={description} rows={3} maxLength={1000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
+          <label>标签<input value={tags} placeholder="用逗号分隔" disabled={busy} onChange={event => setTags(event.target.value)} /></label>
+        </div>
+        {existing && <div className="wiki-location-field">
+          <span>页面位置</span><small className="subtle">{parentId ? parentTitle || '上级页面' : '空间根目录'}</small>
+          <button type="button" className="chip" onClick={() => setPicker(true)} disabled={busy}>选择上级页面</button>
+          {parentId && <button type="button" className="chip" disabled={busy} onClick={() => {setParentId('');setParentTitle('')}}>移到根目录</button>}
+        </div>}
+      </div>
       <div className="dialog-actions">
         <button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
         <button className="primary" disabled={busy || !title.trim()}>{busy ? '正在保存…' : existing ? '保存设置' : '创建页面'}</button>

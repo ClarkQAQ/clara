@@ -50,7 +50,7 @@
 .account-tab-panel:not([hidden]) {
   display: grid;
   min-width: 0;
-  gap: 24px;
+  gap: var(--settings-group-gap);
 }
 
 .account-tab-panel .settings-row-text svg {
