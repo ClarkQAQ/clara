@@ -24,42 +24,44 @@ func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims
 		return "", "", err
 	}
 	var accountID string
-	err = s.write(ctx, func(tx *ent.Tx) error {
+	err = s.writeAccountCreation(ctx, func(tx *ent.Tx) (string, error) {
+		var createdID string
 		binding, err := tx.OIDCIdentity.Query().Where(oidcidentity.IssuerEQ(issuer),
 			oidcidentity.SubjectEQ(claims.Subject)).Only(ctx)
 		switch {
 		case ent.IsNotFound(err):
 			email, err := normalizeEmail(claims.Email)
 			if !claims.Verified || err != nil {
-				return ErrCredentials
+				return "", ErrCredentials
 			}
 			value, err := insertEntAccount(ctx, tx, email, "", timezone)
 			if errors.Is(err, ErrEmailInUse) {
-				return ErrCredentials
+				return "", ErrCredentials
 			}
 			if err != nil {
-				return err
+				return "", err
 			}
 			accountID = value.ID
+			createdID = value.ID
 			if err := tx.OIDCIdentity.Create().SetIssuer(issuer).SetSubject(claims.Subject).SetAccountID(accountID).Exec(ctx); err != nil {
-				return err
+				return "", err
 			}
 		case err != nil:
-			return err
+			return "", err
 		default:
 			value, err := s.DB.LockAccount(ctx, tx, binding.AccountID)
 			if ent.IsNotFound(err) {
-				return ErrCredentials
+				return "", ErrCredentials
 			}
 			if err != nil {
-				return err
+				return "", err
 			}
 			if value.Disabled {
-				return ErrCredentials
+				return "", ErrCredentials
 			}
 			accountID = value.ID
 		}
-		return s.issueSession(ctx, tx, accountID, token)
+		return createdID, s.issueSession(ctx, tx, accountID, token)
 	})
 	if err != nil {
 		return "", "", err

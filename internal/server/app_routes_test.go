@@ -20,7 +20,7 @@ func TestAppPageRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := (&Server{}).Handler(config.Env{WebRoot: root})
-	for _, path := range []string{"/", "/calendar?view=month", "/calendar/", "/calendar/reminders", "/calendar/reminders/", "/admin/diagnostics", "/spaces/team_01/pages/notes.2/"} {
+	for _, path := range []string{"/", "/calendar?view=month", "/calendar/", "/calendar/reminders", "/calendar/reminders/", "/admin/diagnostics", "/admin/backup", "/spaces/team_01/pages/notes.2/"} {
 		t.Run(path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				response := httptest.NewRecorder()

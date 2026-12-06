@@ -39,28 +39,37 @@ func HashPassword(password string) (string, error) {
 
 // VerifyPassword reports whether a password matches a stored hash.
 func VerifyPassword(encoded, password string) bool {
+	params, ok := parsePasswordHash(encoded)
+	if !ok {
+		return false
+	}
+	got := argon2.IDKey([]byte(password), params.salt, params.time, params.memory, params.threads, uint32(len(params.key)))
+	return subtle.ConstantTimeCompare(got, params.key) == 1
+}
+
+type passwordHashParameters struct {
+	time, memory uint32
+	threads      uint8
+	salt, key    []byte
+}
+
+func parsePasswordHash(encoded string) (params passwordHashParameters, ok bool) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 5 || parts[0] != "argon2id" {
-		return false
+		return params, false
 	}
 	var version int
 	if _, err := fmt.Sscanf(parts[1], "v=%d", &version); err != nil || version != argon2.Version {
-		return false
+		return params, false
 	}
-	var memory uint32
-	var time uint32
-	var threads uint8
-	if _, err := fmt.Sscanf(parts[2], "m=%d,t=%d,p=%d", &memory, &time, &threads); err != nil {
-		return false
+	if _, err := fmt.Sscanf(parts[2], "m=%d,t=%d,p=%d", &params.memory, &params.time, &params.threads); err != nil {
+		return params, false
 	}
-	salt, err := base64.RawStdEncoding.DecodeString(parts[3])
+	var err error
+	params.salt, err = base64.RawStdEncoding.DecodeString(parts[3])
 	if err != nil {
-		return false
+		return params, false
 	}
-	want, err := base64.RawStdEncoding.DecodeString(parts[4])
-	if err != nil {
-		return false
-	}
-	got := argon2.IDKey([]byte(password), salt, time, memory, threads, uint32(len(want)))
-	return subtle.ConstantTimeCompare(got, want) == 1
+	params.key, err = base64.RawStdEncoding.DecodeString(parts[4])
+	return params, err == nil
 }

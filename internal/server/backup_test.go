@@ -1,0 +1,321 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/blob"
+	"clara/internal/config"
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/auditentry"
+	"clara/internal/db/entstore"
+	"clara/internal/relay"
+	"clara/internal/requestlog"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/runtimesettings"
+	"clara/internal/testutil/postgresfixture"
+	"entgo.io/ent/dialect"
+	"google.golang.org/protobuf/proto"
+)
+
+func setupBackupServer(t *testing.T, db *entstore.Store, keyByte byte) (*Server, http.Handler) {
+	t.Helper()
+	ctx := t.Context()
+	settings, err := runtimesettings.Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", BillingCurrency: "CNY",
+		SecretsConfigKey: base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{keyByte}, 32))}
+	objects, err := blob.New(ctx, db, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects.UseRuntimeSettings(settings)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	authentication := auth.Service{DB: db, Config: cfg, Settings: settings, Blobs: objects}
+	routing, err := relay.New(db, authentication, cfg, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(routing.Close)
+	app := &Server{Auth: authentication, Blobs: objects, Relay: routing, Log: logger}
+	return app, app.Handler(cfg)
+}
+
+func backupPost(t *testing.T, handler http.Handler, path, token, contentType string, body []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodPost, "/api/admin/backup/"+path, bytes.NewReader(body))
+	request.Header.Set("Content-Type", contentType)
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response
+}
+
+func backupUploadRequest(t *testing.T, handler http.Handler, path, token string, file []byte, sections []string, overwrite bool, fingerprint string) *httptest.ResponseRecorder {
+	t.Helper()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("file", "backup.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(file); err != nil {
+		t.Fatal(err)
+	}
+	if sections != nil {
+		data, err := json.Marshal(sections)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := form.WriteField("sections", string(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := form.WriteField("overwrite", strconv.FormatBool(overwrite)); err != nil {
+		t.Fatal(err)
+	}
+	if fingerprint != "" {
+		if err := form.WriteField("fingerprint", fingerprint); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return backupPost(t, handler, path, token, form.FormDataContentType(), body.Bytes())
+}
+
+func readBackupTestPreview(t *testing.T, response *httptest.ResponseRecorder, status int, reason string) backupPreview {
+	t.Helper()
+	if response.Code != status || response.Header().Get(apperror.HTTPCodeHeader) != reason {
+		t.Fatalf("backup response = %d / %q: %s", response.Code, response.Header().Get(apperror.HTTPCodeHeader), response.Body)
+	}
+	var preview backupPreview
+	if err := json.Unmarshal(response.Body.Bytes(), &preview); err != nil {
+		t.Fatal(err)
+	}
+	return preview
+}
+
+func registerBackupAccount(t *testing.T, server *Server, email string) (*ent.Account, string) {
+	t.Helper()
+	account, err := server.Auth.Register(t.Context(), email, "backup-test-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := server.Auth.Issue(t.Context(), account.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return account, token
+}
+
+func TestAdminBackupRoundTrip(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, sourceDB *entstore.Store) {
+		ctx := t.Context()
+		source, from := setupBackupServer(t, sourceDB, 1)
+		sourceAdmin, sourceToken := registerBackupAccount(t, source, "admin@backup.test")
+		member, memberToken := registerBackupAccount(t, source, "member@backup.test")
+		actor := audit.Actor{Identity: sourceAdmin.ID}
+		credential := "backup-channel-secret"
+		channel, err := source.Relay.PutChannel(ctx, actor, relay.Channel{
+			Name: "upstream", Endpoint: "https://example.test/v1", Protocols: []string{"responses"}, Models: []string{"base"}, Enabled: true,
+			Keys:       []relay.Key{{ID: "key-1", Name: "key", Enabled: true, Secret: &credential}},
+			Headers:    []relay.Header{{Name: "X-Test-Key", Value: proto.String("backup-header-value")}},
+			Parameters: proto.String(`{"service_tier":"default"}`),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := source.Relay.PutModel(ctx, actor, relay.Model{ID: "model", APIEnabled: true,
+			Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "base"}}, ActiveKeyID: "key-1",
+			Price: &relay.Price{Input: "1", Output: "2"}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
+			value.Agent.MaxConcurrentTurns = 13
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := source.SetLogRetention(ctx, preferenceRequest(&v1.SetLogRetentionRequest{RequestDays: proto.Int32(1), AuditDays: proto.Int32(1)}, sourceToken)); err != nil {
+			t.Fatal(err)
+		}
+
+		const selectAll = `{"sections":["accounts","model_channels","models","runtime_settings","log_retention"]}`
+		for token, want := range map[string]int{"": http.StatusUnauthorized, memberToken: http.StatusForbidden} {
+			response := backupPost(t, from, "export", token, "application/json", []byte(selectAll))
+			if response.Code != want {
+				t.Fatalf("export authorized incorrectly = %d, want %d", response.Code, want)
+			}
+		}
+		response := backupPost(t, from, "export", sourceToken, "application/json", []byte(selectAll))
+		if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "private, no-store" ||
+			!strings.HasPrefix(response.Header().Get("Content-Disposition"), `attachment; filename="clara-cloud-backup-`) {
+			t.Fatalf("download = %d, %v", response.Code, response.Header())
+		}
+		data := response.Body.Bytes()
+		file, err := decodeBackupFile(data)
+		if err != nil || !slices.Equal(file.available(), backupSections) {
+			t.Fatalf("decode export = %v, %v", file.available(), err)
+		}
+		if len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
+			bytes.Contains(data, []byte(sourceToken)) || bytes.Contains(data, []byte(source.Auth.Config.SecretsConfigKey)) {
+			t.Fatal("backup did not preserve the selected credential values or included deployment credentials")
+		}
+
+		targetCfg := entstore.Config{DataRoot: t.TempDir()}
+		if sourceDB.Dialect() == dialect.Postgres {
+			targetCfg.DatabaseURL = postgresfixture.DSN(t)
+		}
+		targetDB, err := entstore.Initialize(ctx, targetCfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = targetDB.Close() })
+		target, to := setupBackupServer(t, targetDB, 2)
+		targetAdmin, targetToken := registerBackupAccount(t, target, sourceAdmin.Email)
+		logs := requestlog.New(targetDB)
+		oldRequest, err := logs.Start(ctx, targetAdmin.ID, "old", "responses", 0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := logs.Finish(ctx, oldRequest, "succeeded", 200, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := targetDB.RequestLog.UpdateOneID(oldRequest).SetCreatedAt(time.Now().Add(-72 * time.Hour).UnixMilli()).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+
+		modelsOnly := []string{backupModels}
+		blocked := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, modelsOnly, false, ""), http.StatusOK, "")
+		if len(blocked.Issues) != 1 || !blocked.Issues[0].Blocking || blocked.Issues[0].Reason != "backup_model_channel_missing" {
+			t.Fatalf("missing dependency preview = %+v", blocked)
+		}
+		readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, modelsOnly, false, blocked.Fingerprint), http.StatusConflict, "backup_blocked")
+
+		preview := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, nil, true, ""), http.StatusOK, "")
+		if !slices.Equal(preview.Available, backupSections) || preview.Sections[0].Created != 1 || preview.Sections[0].Skipped != 1 ||
+			len(preview.Issues) != 1 || preview.Issues[0].Reason != "account_backup_email_conflict" {
+			t.Fatalf("unexpected account preview = %+v", preview)
+		}
+		if _, err := target.Auth.Settings.Update(ctx, audit.Actor{Identity: targetAdmin.ID}, 0, func(value *runtimesettings.Values) error {
+			value.Agent.MaxConcurrentTurns = 3
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		stale := readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, backupSections, true, preview.Fingerprint), http.StatusConflict, "backup_changed")
+		if stale.Fingerprint == preview.Fingerprint {
+			t.Fatal("preview fingerprint did not change after settings change")
+		}
+		failAudit := true
+		targetDB.AuditEntry.Use(func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
+				if action, _ := mutation.Field(auditentry.FieldAction); failAudit && action == "backup.import" {
+					return nil, errors.New("injected audit write failure")
+				}
+				return next.Mutate(ctx, mutation)
+			})
+		})
+		failed := backupUploadRequest(t, to, "import", targetToken, data, backupSections, true, stale.Fingerprint)
+		if failed.Code != http.StatusInternalServerError {
+			t.Fatalf("injected failure = %d: %s", failed.Code, failed.Body)
+		}
+		if _, err := targetDB.Account.Get(ctx, member.ID); !ent.IsNotFound(err) || target.Auth.Settings.Agent().MaxConcurrentTurns != 3 {
+			t.Fatalf("failed import published accounts or settings: %v", err)
+		}
+		if _, err := targetDB.ModelChannel.Get(ctx, channel.ID); !ent.IsNotFound(err) {
+			t.Fatalf("failed import published a channel: %v", err)
+		}
+		if _, err := targetDB.RequestLog.Get(ctx, oldRequest); err != nil {
+			t.Fatalf("failed import pruned the log: %v", err)
+		}
+		failAudit = false
+		restored := readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, backupSections, true, stale.Fingerprint), http.StatusOK, "")
+		if restored.Reauthenticate || target.Auth.Settings.Agent().MaxConcurrentTurns != 13 {
+			t.Fatalf("successful import did not publish settings or kept wrong authentication state: %+v", restored)
+		}
+		if value, err := target.Auth.Login(ctx, member.Email, "backup-test-password"); err != nil || value.ID != member.ID {
+			t.Fatalf("restored account cannot sign in: %v", err)
+		}
+		if _, err := target.Blobs.Scope(blob.Instructions).Read(ctx, member.ID, blob.InstructionsPath); err != nil {
+			t.Fatalf("restored account is missing default instructions: %v", err)
+		}
+		if _, err := targetDB.RequestLog.Get(ctx, oldRequest); !ent.IsNotFound(err) {
+			t.Fatalf("updated retention did not prune the old log: %v", err)
+		}
+		result, err := target.RevealModelChannelValue(ctx, preferenceRequest(&v1.RevealModelChannelValueRequest{ChannelId: channel.ID,
+			Field: &v1.RevealModelChannelValueRequest_KeyId{KeyId: "key-1"}}, targetToken))
+		if err != nil || result.Msg.Value != credential {
+			t.Fatalf("target key cannot decrypt the restored channel: %v", err)
+		}
+		for _, check := range []struct {
+			db     *entstore.Store
+			action string
+		}{{sourceDB, "backup.export"}, {targetDB, "backup.import"}} {
+			entry, err := check.db.AuditEntry.Query().Where(auditentry.ActionEQ(check.action)).Only(ctx)
+			if err != nil || bytes.Contains(entry.DetailsJSON, []byte(credential)) || bytes.Contains(entry.DetailsJSON, []byte(member.Email)) ||
+				len(entry.BeforeJSON)+len(entry.AfterJSON) != 0 {
+				t.Fatalf("backup audit includes unexpected data: %v", err)
+			}
+		}
+	})
+}
+
+func TestAdminBackupFileValidation(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		app, handler := setupBackupServer(t, db, 3)
+		_, token := registerBackupAccount(t, app, "admin@invalid-backup.test")
+		_, member := registerBackupAccount(t, app, "member@invalid-backup.test")
+		valid := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","accounts":[]}`)
+		for _, path := range []string{"preview", "import"} {
+			response := backupUploadRequest(t, handler, path, member, valid, nil, false, "")
+			if response.Code != http.StatusForbidden {
+				t.Fatalf("member %s = %d", path, response.Code)
+			}
+		}
+		for _, check := range []struct {
+			data     []byte
+			sections []string
+			status   int
+			reason   string
+		}{
+			{[]byte(`{"format":"clara-cloud-backup","version":2}`), nil, http.StatusBadRequest, "backup_version_unsupported"},
+			{[]byte(`{"format":"clara-cloud-backup","version":1,"version":2}`), nil, http.StatusBadRequest, "backup_invalid_file"},
+			{[]byte(`{`), nil, http.StatusBadRequest, "backup_invalid_file"},
+			{valid, []string{backupRuntime}, http.StatusBadRequest, "backup_invalid_selection"},
+			{valid, []string{backupAccounts, backupAccounts}, http.StatusBadRequest, "backup_invalid_selection"},
+			{make([]byte, backupMaxSize+1), nil, http.StatusRequestEntityTooLarge, "backup_too_large"},
+		} {
+			response := backupUploadRequest(t, handler, "preview", token, check.data, check.sections, false, "")
+			if response.Code != check.status || response.Header().Get(apperror.HTTPCodeHeader) != check.reason {
+				t.Errorf("status = %d, reason = %s, want %d and %s", response.Code, response.Header().Get(apperror.HTTPCodeHeader), check.status, check.reason)
+			}
+		}
+		preview := readBackupTestPreview(t, backupUploadRequest(t, handler, "preview", token, valid, []string{backupAccounts}, false, ""), http.StatusOK, "")
+		if len(preview.Sections) != 1 || preview.Sections[0] != (backupCounts{Section: backupAccounts}) {
+			t.Fatalf("empty selected category was lost: %+v", preview.Sections)
+		}
+	})
+}

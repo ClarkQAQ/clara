@@ -215,7 +215,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	agents.ChannelTyping = channels.TrackTyping
 	agents.AwaitChannelDelivery = channels.AwaitDelivery
-	authentication := auth.Service{DB: database, Config: cfg, Settings: settings}
+	authentication := auth.Service{DB: database, Blobs: objects, Config: cfg, Settings: settings}
 	oidc, err := auth.NewOIDC(authentication, cfg)
 	if err != nil {
 		return err

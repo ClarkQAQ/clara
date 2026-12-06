@@ -20,6 +20,7 @@ import (
 
 	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
+	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/entstore"
@@ -35,6 +36,14 @@ const (
 
 func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	auth, flow, provider := setupOIDCTest(t, "")
+	objects, err := blob.New(t.Context(), auth.DB, config.Env{
+		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(objects.Close)
+	flow.auth.Blobs = objects
 	claims := signedOIDCClaims{subject: "new-user", email: oidcFixtureEmail, verified: true}
 	result := oidcSignInForTest(t, flow, provider, claims, "Asia/Kathmandu")
 	fragment := oidcResultFragment(t, result)
@@ -54,6 +63,18 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if err != nil || zone.String() != "Asia/Kathmandu" {
 		t.Fatalf("initial account time zone = %v, %v", zone, err)
 	}
+	conversation := objects.Scope(blob.Instructions)
+	if body, err := conversation.Read(t.Context(), account.ID, blob.InstructionsPath); err != nil || !strings.HasPrefix(string(body), "# Personal Agent Configuration\n") {
+		t.Fatalf("initial conversation instructions missing: %v", err)
+	}
+	resident := objects.Scope(blob.ResidentInstructions)
+	body, revision, err := resident.ReadVersion(t.Context(), account.ID, blob.InstructionsPath)
+	if err != nil || !strings.HasPrefix(string(body), "# Persona\n") {
+		t.Fatalf("initial personal instructions missing: %v", err)
+	}
+	if err := resident.WriteIfMatch(t.Context(), account.ID, blob.InstructionsPath, nil, 0600, false, revision); err != nil {
+		t.Fatal(err)
+	}
 	result = oidcSignInForTest(t, flow, provider, claims, "Pacific/Honolulu")
 	if !strings.HasPrefix(oidcResultFragment(t, result), "auth=") {
 		t.Fatal("existing identity could not sign in")
@@ -61,6 +82,9 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	zone, err = accounttimezone.Read(t.Context(), auth.DB.Client, account.ID)
 	if err != nil || zone.String() != "Asia/Kathmandu" {
 		t.Fatalf("time zone after signing in again = %v, %v", zone, err)
+	}
+	if body, err := resident.Read(t.Context(), account.ID, blob.InstructionsPath); err != nil || len(body) != 0 {
+		t.Fatalf("personal instructions were restored after signing in again: %v", err)
 	}
 }
 

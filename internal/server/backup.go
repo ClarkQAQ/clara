@@ -1,0 +1,466 @@
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"net/http"
+	"reflect"
+	"slices"
+	"time"
+
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/db/ent"
+	"clara/internal/db/entstore"
+	"clara/internal/relay"
+	"clara/internal/runtimesettings"
+	"clara/internal/secret"
+	"connectrpc.com/connect"
+)
+
+type backupCounts struct {
+	Section string `json:"section"`
+	Total   int    `json:"total"`
+	Created int    `json:"created"`
+	Updated int    `json:"updated"`
+	Skipped int    `json:"skipped"`
+}
+
+type backupIssue struct {
+	Section  string            `json:"section"`
+	Reason   string            `json:"reason"`
+	ID       string            `json:"id,omitempty"`
+	Blocking bool              `json:"blocking,omitempty"`
+	Params   map[string]string `json:"params,omitempty"`
+}
+
+type backupPreview struct {
+	Sections       []backupCounts `json:"sections"`
+	Available      []string       `json:"available"`
+	Issues         []backupIssue  `json:"issues"`
+	Fingerprint    string         `json:"fingerprint"`
+	Reauthenticate bool           `json:"reauthentication_required,omitempty"`
+}
+
+type backupPlan struct {
+	preview       backupPreview
+	accounts      auth.AccountBackupPlan
+	routing       relay.RoutingBackupPlan
+	runtimeBefore runtimesettings.Values
+	runtimeAfter  runtimesettings.Values
+	logsBefore    logRetention
+}
+
+func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	ctx := entstore.WithoutDebugLogging(r.Context())
+	actor, err := s.adminActor(ctx, r.Header)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	var request struct {
+		Sections []string `json:"sections"`
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	if err != nil || json.Unmarshal(raw, &request, json.RejectUnknownMembers(true)) != nil {
+		s.writeBackupError(ctx, w, errBackupSelection)
+		return
+	}
+	sections, err := orderedBackupSections(request.Sections, backupSections)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	file := backupFile{Format: backupFormat, Version: backupVersion, ExportedAt: time.Now().UTC(), BillingCurrency: s.billingService().Currency}
+	var counts []backupCounts
+	err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+		if err := s.Auth.VerifyBackupAdmin(ctx, tx, r.Header.Get("Authorization")); err != nil {
+			return err
+		}
+		return s.readBackupSections(ctx, tx, sections, &file, &counts)
+	})
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	data, err := encodeBackupFile(file)
+	if err == nil && len(data) > backupMaxSize {
+		err = errBackupSize
+	}
+	if err == nil {
+		err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+			return audit.Record(ctx, tx, actor, "backup.export", "backup", nil, nil, counts)
+		})
+	}
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Disposition", `attachment; filename="clara-cloud-backup-`+file.ExportedAt.Format("20060102-150405")+`.json"`)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []string, file *backupFile, counts *[]backupCounts) error {
+	if slices.Contains(sections, backupAccounts) {
+		box, err := secret.New(s.Auth.Config.SecretsConfigKey)
+		if err != nil {
+			return err
+		}
+		values, err := s.Auth.ExportBackupAccounts(ctx, tx, box)
+		if err != nil {
+			return err
+		}
+		file.Accounts = append([]auth.BackupAccount{}, values...)
+		*counts = append(*counts, backupCounts{Section: backupAccounts, Total: len(values)})
+	}
+	channels, models := slices.Contains(sections, backupChannels), slices.Contains(sections, backupModels)
+	if channels || models {
+		if s.Relay == nil {
+			return errBackupUnavailable
+		}
+		exportChannels, exportModels, err := s.Relay.ExportBackupRouting(ctx, tx, channels, models)
+		if err != nil {
+			return err
+		}
+		if channels {
+			file.Channels = append([]relay.BackupChannel{}, exportChannels...)
+			*counts = append(*counts, backupCounts{Section: backupChannels, Total: len(exportChannels)})
+		}
+		if models {
+			file.Models = append([]relay.BackupModel{}, exportModels...)
+			*counts = append(*counts, backupCounts{Section: backupModels, Total: len(exportModels)})
+		}
+	}
+	if slices.Contains(sections, backupRuntime) {
+		if s.Auth.Settings == nil {
+			return errBackupUnavailable
+		}
+		value, err := s.Auth.Settings.ReadInTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		file.Runtime = &backupRuntimeSettings{value.Account, value.Agent, value.Storage, value.Speech, value.Billing}
+		*counts = append(*counts, backupCounts{Section: backupRuntime, Total: 1})
+	}
+	if slices.Contains(sections, backupLogs) {
+		value, err := s.readLogRetention(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		file.LogRetention = &value
+		*counts = append(*counts, backupCounts{Section: backupLogs, Total: 1})
+	}
+	return nil
+}
+
+func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	ctx := entstore.WithoutDebugLogging(r.Context())
+	actor, err := s.adminActor(ctx, r.Header)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	upload, err := readBackupUpload(w, r)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	file, err := decodeBackupFile(upload.data)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	available := file.available()
+	if !apply && upload.sections == nil {
+		upload.sections = available
+	}
+	sections, err := orderedBackupSections(upload.sections, available)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	if apply && len(upload.fingerprint) != sha256.Size*2 {
+		s.writeBackupError(ctx, w, errBackupSelection)
+		return
+	}
+	if !slices.Contains(sections, backupAccounts) {
+		file.Accounts = nil
+	}
+	if !slices.Contains(sections, backupChannels) {
+		file.Channels = nil
+	}
+	if !slices.Contains(sections, backupModels) {
+		file.Models = nil
+	}
+	if !slices.Contains(sections, backupRuntime) {
+		file.Runtime = nil
+	}
+	if !slices.Contains(sections, backupLogs) {
+		file.LogRetention = nil
+	}
+	selectedRouting := file.Channels != nil || file.Models != nil
+	if (selectedRouting && s.Relay == nil) || (file.Runtime != nil && s.Auth.Settings == nil) {
+		s.writeBackupError(ctx, w, errBackupUnavailable)
+		return
+	}
+	box, err := secret.New(s.Auth.Config.SecretsConfigKey)
+	if err != nil {
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	fileDigest := sha256.Sum256(upload.data)
+	var plan backupPlan
+	prepare := func(tx *ent.Tx, lock bool) error {
+		plan, err = s.planBackup(ctx, tx, actor, box, file, available, upload.overwrite, lock)
+		if err != nil {
+			return err
+		}
+		fingerprint, err := json.Marshal(struct {
+			File      [sha256.Size]byte
+			Actor     audit.Actor
+			Sections  []string
+			Overwrite bool
+			Accounts  string
+			Routing   string
+			Runtime   int64
+			Log       logRetention
+			Preview   backupPreview
+		}{fileDigest, actor, sections, upload.overwrite, plan.accounts.Fingerprint, plan.routing.Fingerprint,
+			plan.runtimeBefore.Revision, plan.logsBefore, plan.preview}, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(fingerprint)
+		plan.preview.Fingerprint = hex.EncodeToString(sum[:])
+		return nil
+	}
+	if !apply {
+		err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error { return prepare(tx, false) })
+		if err != nil {
+			s.writeBackupError(ctx, w, err)
+			return
+		}
+		writeBackupPreview(w, http.StatusOK, "", plan.preview)
+		return
+	}
+	write := func(run func(*ent.Tx) error) error {
+		return s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
+			if err := s.Auth.DB.LockInstallation(ctx, tx); err != nil {
+				return err
+			}
+			return run(tx)
+		})
+	}
+	if selectedRouting {
+		write = func(run func(*ent.Tx) error) error { return s.Relay.WriteBackup(ctx, run) }
+	}
+	var addDefaults func(*ent.Tx, string) error
+	var cleanup func(error) error
+	if file.Accounts != nil && s.Blobs != nil {
+		addDefaults, cleanup = s.Blobs.AccountDefaults(ctx)
+	}
+	var next runtimesettings.Values
+	err = write(func(tx *ent.Tx) error {
+		if err := s.Auth.VerifyBackupAdmin(ctx, tx, r.Header.Get("Authorization")); err != nil {
+			return err
+		}
+		if err := prepare(tx, true); err != nil {
+			return err
+		}
+		if upload.fingerprint != plan.preview.Fingerprint {
+			return errBackupChanged
+		}
+		if slices.ContainsFunc(plan.preview.Issues, func(issue backupIssue) bool { return issue.Blocking }) {
+			return errBackupBlocked
+		}
+		if file.Runtime != nil {
+			var err error
+			next, err = s.Auth.Settings.RestoreInTx(ctx, tx, plan.runtimeBefore, plan.runtimeAfter)
+			if err != nil {
+				return err
+			}
+		}
+		if file.Accounts != nil {
+			if err := s.Auth.ApplyBackupAccounts(ctx, tx, box, plan.accounts, func(id string) error {
+				if addDefaults != nil {
+					return addDefaults(tx, id)
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		if selectedRouting {
+			if err := s.Relay.ApplyBackupRouting(ctx, tx, plan.routing); err != nil {
+				return err
+			}
+		}
+		if file.LogRetention != nil {
+			if err := s.writeLogRetention(ctx, tx, plan.logsBefore, *file.LogRetention); err != nil {
+				return err
+			}
+		}
+		return audit.Record(ctx, tx, actor, "backup.import", "backup", nil, nil, plan.preview.Sections)
+	})
+	if cleanup != nil {
+		err = cleanup(err)
+	}
+	if err != nil {
+		if errors.Is(err, errBackupChanged) || errors.Is(err, errBackupBlocked) {
+			reason, _ := apperror.Details(err)
+			writeBackupPreview(w, http.StatusConflict, reason.Reason, plan.preview)
+			return
+		}
+		s.writeBackupError(ctx, w, err)
+		return
+	}
+	if file.Runtime != nil {
+		s.Auth.Settings.PublishCommitted(next)
+		if s.Agents != nil && next.Agent != plan.runtimeBefore.Agent {
+			s.Agents.NotifyLimitsChanged()
+		}
+	}
+	if file.Accounts != nil {
+		_, err := s.Auth.Authenticate(ctx, r.Header.Get("Authorization"))
+		plan.preview.Reauthenticate = errors.Is(err, auth.ErrCredentials)
+	}
+	writeBackupPreview(w, http.StatusOK, "", plan.preview)
+}
+
+var (
+	errBackupChanged = apperror.New("backup_changed", "The target changed. Preview the backup again")
+	errBackupBlocked = apperror.New("backup_blocked", "Resolve the backup issues before importing")
+)
+
+func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, box *secret.Box, file backupFile, available []string, overwrite, lock bool) (backupPlan, error) {
+	plan := backupPlan{preview: backupPreview{Sections: make([]backupCounts, 0, len(available)), Available: available, Issues: []backupIssue{}}}
+	var err error
+	// Request logging and runtime settings can both lock accounts for billing.
+	// Lock the settings before any account or billing writes in the import.
+	if file.Runtime != nil {
+		plan.runtimeBefore, err = s.Auth.Settings.ReadInTx(ctx, tx, lock)
+		if err != nil {
+			return plan, err
+		}
+	}
+	if file.LogRetention != nil {
+		plan.logsBefore, err = s.readLogRetention(ctx, tx, lock)
+		if err != nil {
+			return plan, err
+		}
+	}
+	if file.Accounts != nil {
+		plan.accounts, err = s.Auth.PlanBackupAccounts(ctx, tx, box, actor, file.Accounts, overwrite, s.OIDC.Issuers(), s.requestPasskeys(ctx).RPID())
+		if err != nil {
+			return plan, err
+		}
+		plan.preview.Sections = append(plan.preview.Sections, backupCounts{
+			Section: backupAccounts, Total: len(file.Accounts), Created: plan.accounts.Created, Updated: plan.accounts.Updated, Skipped: plan.accounts.Skipped,
+		})
+		for _, issue := range plan.accounts.Issues {
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupAccounts, ID: issue.ID, Reason: issue.Reason, Blocking: issue.Blocking})
+		}
+	}
+	if file.Channels != nil || file.Models != nil {
+		plan.routing, err = s.Relay.PlanBackupRouting(ctx, tx, file.Channels, file.Models, overwrite, file.BillingCurrency)
+		if err != nil {
+			return plan, err
+		}
+		if file.Channels != nil {
+			plan.preview.Sections = append(plan.preview.Sections, backupCounts{
+				Section: backupChannels, Total: len(file.Channels), Created: plan.routing.ChannelCreated, Updated: plan.routing.ChannelUpdated, Skipped: plan.routing.ChannelSkipped,
+			})
+		}
+		if file.Models != nil {
+			plan.preview.Sections = append(plan.preview.Sections, backupCounts{
+				Section: backupModels, Total: len(file.Models), Created: plan.routing.ModelCreated, Updated: plan.routing.ModelUpdated, Skipped: plan.routing.ModelSkipped,
+			})
+		}
+		for _, issue := range plan.routing.Issues {
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{
+				Section: issue.Section, ID: issue.ID, Reason: issue.Reason, Blocking: issue.Blocking, Params: issue.Params,
+			})
+		}
+	}
+	if file.Runtime != nil {
+		value := file.Runtime
+		candidate := runtimesettings.Values{Revision: plan.runtimeBefore.Revision,
+			Account: value.Account, Agent: value.Agent, Storage: value.Storage, Speech: value.Speech, Billing: value.Billing}
+		plan.runtimeAfter, err = candidate.Normalized()
+		if err != nil {
+			detail, _ := apperror.Details(err)
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupRuntime, Reason: detail.Reason, Params: detail.Params, Blocking: true})
+		}
+		currency := s.billingService().Currency
+		if len(value.Billing.Tiers) > 0 && file.BillingCurrency != currency {
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupRuntime, Reason: "backup_runtime_currency_mismatch", Blocking: true,
+				Params: map[string]string{"source": file.BillingCurrency, "target": currency}})
+		}
+		plan.preview.Sections = append(plan.preview.Sections, settingsBackupCounts(backupRuntime, reflect.DeepEqual(plan.runtimeBefore, plan.runtimeAfter)))
+	}
+	if file.LogRetention != nil {
+		if !file.LogRetention.valid() {
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupLogs, Reason: "backup_log_retention_invalid", Blocking: true})
+		}
+		plan.preview.Sections = append(plan.preview.Sections, settingsBackupCounts(backupLogs, plan.logsBefore == *file.LogRetention))
+	}
+	return plan, nil
+}
+
+func settingsBackupCounts(section string, unchanged bool) backupCounts {
+	if unchanged {
+		return backupCounts{Section: section, Total: 1, Skipped: 1}
+	}
+	return backupCounts{Section: section, Total: 1, Updated: 1}
+}
+
+func writeBackupPreview(w http.ResponseWriter, status int, reason string, result backupPreview) {
+	if reason != "" {
+		w.Header().Set(apperror.HTTPCodeHeader, reason)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.MarshalWrite(w, result)
+}
+
+func (s *Server) writeBackupError(ctx context.Context, w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	switch {
+	case errors.Is(err, errBackupSize):
+		status = http.StatusRequestEntityTooLarge
+	case errors.Is(err, errBackupUnavailable):
+		status = http.StatusServiceUnavailable
+	case errors.Is(err, errBackupSelection), errors.Is(err, errBackupVersion), errors.Is(err, errBackupFile):
+	default:
+		var rpc *connect.Error
+		if !errors.As(err, &rpc) {
+			err = s.rpcError(ctx, err)
+		}
+		status = http.StatusInternalServerError
+		switch connect.CodeOf(err) {
+		case connect.CodeUnauthenticated:
+			status = http.StatusUnauthorized
+		case connect.CodePermissionDenied:
+			status = http.StatusForbidden
+		case connect.CodeInvalidArgument:
+			status = http.StatusBadRequest
+		case connect.CodeFailedPrecondition, connect.CodeAlreadyExists, connect.CodeAborted:
+			status = http.StatusConflict
+		case connect.CodeUnavailable:
+			status = http.StatusServiceUnavailable
+		}
+	}
+	if detail, ok := apperror.Details(err); ok {
+		apperror.WriteHTTP(w, status, detail.Reason, apperror.PublicMessage(err))
+		return
+	}
+	apperror.WriteHTTP(w, status, "backup_unavailable", http.StatusText(status))
+}

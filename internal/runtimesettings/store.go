@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -22,9 +21,8 @@ import (
 const singletonID int64 = 1
 
 type Store struct {
-	db        *entstore.Store
-	values    atomic.Pointer[Values]
-	publishMu sync.Mutex
+	db     *entstore.Store
+	values atomic.Pointer[Values]
 }
 
 func Open(ctx context.Context, db *entstore.Store) (*Store, error) {
@@ -92,48 +90,21 @@ func (s *Store) Billing() billing.Settings {
 }
 
 func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, change func(*Values) error) (Values, error) {
-	// Serializing publication with the write prevents a late publisher from restoring an older revision.
-	s.publishMu.Lock()
-	defer s.publishMu.Unlock()
-
 	var next Values
 	err := s.db.Write(ctx, func(tx *ent.Tx) error {
-		query := tx.RuntimeSetting.Query().Where(runtimesetting.IDEQ(singletonID))
-		if s.db.Dialect() == dialect.Postgres {
-			query.ForUpdate()
-		}
-		row, err := query.Only(ctx)
+		before, err := s.ReadInTx(ctx, tx, true)
 		if err != nil {
 			return err
 		}
-		if row.Revision != revision {
+		if before.Revision != revision {
 			return ErrConflict
-		}
-		before, err := readValues(row)
-		if err != nil {
-			return err
 		}
 		candidate := before.clone()
 		if err := change(&candidate); err != nil {
 			return err
 		}
-		next = candidate.clone()
-		next.Revision = before.Revision
-		if err := next.normalize(); err != nil {
-			return err
-		}
-		if reflect.DeepEqual(before, next) {
-			return nil
-		}
-		next.Revision++
-		update := tx.RuntimeSetting.UpdateOneID(singletonID)
-		if err := setValues(update.Mutation(), next); err != nil {
-			return err
-		}
-		if err := update.Exec(ctx); err != nil {
-			return err
-		}
-		if err := billing.ApplySettings(ctx, s.db, tx, before.Billing, next.Billing, time.Now()); err != nil {
+		next, err = s.RestoreInTx(ctx, tx, before, candidate)
+		if err != nil || next.Revision == before.Revision {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "settings.runtime.update", "runtime_settings", before, next, nil)
@@ -141,8 +112,61 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, c
 	if err != nil {
 		return Values{}, err
 	}
-	s.values.Store(&next)
+	s.PublishCommitted(next)
 	return next.clone(), nil
+}
+
+// ReadInTx obtains settings from a database snapshot. Writers must lock the row.
+func (s *Store) ReadInTx(ctx context.Context, tx *ent.Tx, lock bool) (Values, error) {
+	query := tx.RuntimeSetting.Query().Where(runtimesetting.IDEQ(singletonID))
+	if lock && s.db.Dialect() == dialect.Postgres {
+		query.ForUpdate()
+	}
+	row, err := query.Only(ctx)
+	if err != nil {
+		return Values{}, err
+	}
+	return readValues(row)
+}
+
+func (v Values) Normalized() (Values, error) {
+	next := v.clone()
+	err := next.normalize()
+	return next, err
+}
+
+// RestoreInTx applies settings using the target revision read under lock.
+// Call PublishCommitted after the containing transaction commits.
+func (s *Store) RestoreInTx(ctx context.Context, tx *ent.Tx, before, candidate Values) (Values, error) {
+	next, err := candidate.Normalized()
+	if err != nil {
+		return Values{}, err
+	}
+	next.Revision = before.Revision
+	if reflect.DeepEqual(before, next) {
+		return next, nil
+	}
+	next.Revision++
+	update := tx.RuntimeSetting.UpdateOneID(singletonID)
+	if err := setValues(update.Mutation(), next); err != nil {
+		return Values{}, err
+	}
+	if err := update.Exec(ctx); err != nil {
+		return Values{}, err
+	}
+	if err := billing.ApplySettings(ctx, s.db, tx, before.Billing, next.Billing, time.Now()); err != nil {
+		return Values{}, err
+	}
+	return next, nil
+}
+
+// PublishCommitted prevents a delayed publisher from restoring an older revision.
+func (s *Store) PublishCommitted(value Values) {
+	for current := s.values.Load(); current.Revision < value.Revision; current = s.values.Load() {
+		if s.values.CompareAndSwap(current, &value) {
+			return
+		}
+	}
 }
 
 func readValues(row *ent.RuntimeSetting) (Values, error) {

@@ -17,6 +17,7 @@
     "feedback": "/admin/feedback",
     "audit": "/admin/audit",
     "settings": "/admin/settings",
+    "backup": "/admin/backup",
     "diagnostics": "/admin/diagnostics"
   }
 }

@@ -148,6 +148,7 @@ func protectedParameter(name string) bool {
 
 type routingChange struct {
 	model, channel string
+	all            bool
 }
 
 func (s *Service) writeRouting(ctx context.Context, changed *routingChange, apply func(*ent.Tx) error) error {
@@ -162,6 +163,12 @@ func (s *Service) writeRouting(ctx context.Context, changed *routingChange, appl
 		return err
 	}
 	if changed != nil && s.routing.catalog != nil {
+		if changed.all {
+			s.routing.models.InvalidateAll()
+			s.routing.channels.InvalidateAll()
+			s.routing.catalog.InvalidateAll()
+			return nil
+		}
 		if changed.model != "" {
 			s.routing.models.Invalidate(changed.model)
 			s.routing.catalog.InvalidateAll()
@@ -236,24 +243,8 @@ func (s *Service) decryptChannelCredentials(key string, ciphertext []byte) (cred
 }
 
 func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Channel) (Channel, error) {
-	value.Name = strings.TrimSpace(value.Name)
-	if _, err := endpoint(value.Endpoint); err != nil {
+	if err := normalizeChannel(&value); err != nil {
 		return Channel{}, err
-	}
-	if value.Name == "" || len(value.Name) > 120 || len(value.Models) == 0 || len(value.Models) > 500 || len(value.Keys) > 50 || len(value.Headers) > 50 || len(value.Protocols) == 0 {
-		return Channel{}, ErrRoute
-	}
-	for _, p := range value.Protocols {
-		if p != "responses" && p != "completions" {
-			return Channel{}, ErrRoute
-		}
-	}
-	value.Protocols = unique(value.Protocols)
-	value.Models = unique(value.Models)
-	for _, m := range value.Models {
-		if strings.TrimSpace(m) != m || m == "" || len(m) > 255 {
-			return Channel{}, ErrRoute
-		}
 	}
 	if value.ID == "" {
 		value.ID = id.New("model_channel")
@@ -271,52 +262,11 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 				return err
 			}
 		}
-		next, err := channelCredentials(&value, previous)
+		next, err := prepareChannelCredentials(&value, previous)
 		if err != nil {
 			return err
 		}
-
-		if value.Parameters != nil {
-			raw := strings.TrimSpace(*value.Parameters)
-			next.Parameters = nil
-			if raw != "" && (len(raw) > 65536 || json.Unmarshal([]byte(raw), &next.Parameters) != nil || next.Parameters == nil) {
-				return ErrRoute
-			}
-		}
-		for name := range next.Parameters {
-			if protectedParameter(name) {
-				return apperror.Wrap(ErrRoute, "model_gateway_header_managed", fmt.Sprintf("Header %s is managed by the gateway", name), nil)
-			}
-		}
-		value.Parameters = nil
-		value.HasParameters = len(next.Parameters) > 0
-		var encrypted []byte
-		if len(next.Keys)+len(next.Headers)+len(next.Parameters) > 0 {
-			raw, err := json.Marshal(next)
-			if err != nil {
-				return err
-			}
-			encrypted, err = s.key.SealText("model-channel:"+value.ID, string(raw))
-			if err != nil {
-				return err
-			}
-		}
-		raw, err := json.Marshal(value)
-		if err != nil {
-			return err
-		}
-		if found {
-			update := tx.ModelChannel.UpdateOneID(value.ID).SetConfig(string(raw))
-			if encrypted == nil {
-				update.ClearCredentials()
-			} else {
-				update.SetCredentials(encrypted)
-			}
-			err = update.Exec(ctx)
-		} else {
-			err = tx.ModelChannel.Create().SetID(value.ID).SetConfig(string(raw)).SetCredentials(encrypted).Exec(ctx)
-		}
-		if err != nil {
+		if err := s.saveChannel(ctx, tx, value, next, found); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "model_channel.put", value.ID, before, value, map[string]bool{
@@ -325,6 +275,81 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 		})
 	})
 	return value, err
+}
+
+func normalizeChannel(value *Channel) error {
+	value.Name = strings.TrimSpace(value.Name)
+	if _, err := endpoint(value.Endpoint); err != nil {
+		return err
+	}
+	if value.Name == "" || len(value.Name) > 120 || len(value.Models) == 0 || len(value.Models) > 500 || len(value.Keys) > 50 || len(value.Headers) > 50 || len(value.Protocols) == 0 {
+		return ErrRoute
+	}
+	for _, p := range value.Protocols {
+		if p != "responses" && p != "completions" {
+			return ErrRoute
+		}
+	}
+	value.Protocols = unique(value.Protocols)
+	value.Models = unique(value.Models)
+	for _, m := range value.Models {
+		if strings.TrimSpace(m) != m || m == "" || len(m) > 255 {
+			return ErrRoute
+		}
+	}
+	return nil
+}
+
+func prepareChannelCredentials(value *Channel, previous credentials) (credentials, error) {
+	next, err := channelCredentials(value, previous)
+	if err != nil {
+		return credentials{}, err
+	}
+	if value.Parameters != nil {
+		raw := strings.TrimSpace(*value.Parameters)
+		next.Parameters = nil
+		if raw != "" && (len(raw) > 65536 || json.Unmarshal([]byte(raw), &next.Parameters) != nil || next.Parameters == nil) {
+			return credentials{}, ErrRoute
+		}
+	}
+	for name := range next.Parameters {
+		if protectedParameter(name) {
+			return credentials{}, apperror.Wrap(ErrRoute, "model_gateway_header_managed", fmt.Sprintf("Header %s is managed by the gateway", name), nil)
+		}
+	}
+	value.Parameters = nil
+	value.HasParameters = len(next.Parameters) > 0
+	return next, nil
+}
+
+func (c credentials) hasValues() bool {
+	return len(c.Keys)+len(c.Headers)+len(c.Parameters) > 0
+}
+
+func (s *Service) saveChannel(ctx context.Context, tx *ent.Tx, value Channel, next credentials, exists bool) error {
+	var encrypted []byte
+	if next.hasValues() {
+		raw, err := json.Marshal(next)
+		if err != nil {
+			return err
+		}
+		encrypted, err = s.key.SealText("model-channel:"+value.ID, string(raw))
+		if err != nil {
+			return err
+		}
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return tx.ModelChannel.Create().SetID(value.ID).SetConfig(string(raw)).SetCredentials(encrypted).Exec(ctx)
+	}
+	update := tx.ModelChannel.UpdateOneID(value.ID).SetConfig(string(raw))
+	if encrypted == nil {
+		return update.ClearCredentials().Exec(ctx)
+	}
+	return update.SetCredentials(encrypted).Exec(ctx)
 }
 
 func channelCredentials(value *Channel, previous credentials) (credentials, error) {
@@ -558,43 +583,9 @@ func managedModels(ctx context.Context, client *ent.Client) ([]Model, error) {
 }
 
 func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) (Model, error) {
-	value.DisplayName = strings.TrimSpace(value.DisplayName)
-	if !modelID.MatchString(value.ID) || len(value.DisplayName) > 120 || value.ContextWindow < 0 || value.MaxOutput < 0 ||
-		(value.ContextWindow > 0 && value.MaxOutput >= value.ContextWindow) || len(value.Candidates) > 32 || value.Active < 0 ||
-		(len(value.Candidates) > 0 && value.Active >= len(value.Candidates)) ||
-		(len(value.Candidates) == 0 && (value.Active != 0 || value.APIEnabled || value.InternalEnabled)) {
-		return Model{}, ErrRoute
-	}
-	for _, modality := range value.Modalities {
-		if !slices.Contains([]string{"text", "image", "audio", "file", "video"}, modality) {
-			return Model{}, ErrRoute
-		}
-	}
-	value.Modalities = unique(value.Modalities)
-	if len(value.Modalities) == 0 {
-		value.Modalities = []string{"text", "image"}
-	}
-	if err := normalizeEfforts(&value); err != nil {
+	preserveWeeklySchedule := value.Price != nil && value.Price.WeeklySchedule == nil
+	if err := s.normalizeModel(&value); err != nil {
 		return Model{}, err
-	}
-	var preserveWeeklySchedule bool
-	if price := value.Price; price != nil {
-		if !validPrice(price.Input, price.CacheRead, price.Output) {
-			return Model{}, apperror.Wrap(ErrPrice, "model_base_price_invalid", "Invalid base unit price format", nil)
-		}
-		preserveWeeklySchedule = price.WeeklySchedule == nil
-		schedule, err := normalizeWeeklyPriceSchedule(price.WeeklySchedule)
-		if err != nil {
-			return Model{}, err
-		}
-		current := *price
-		current.Name = strings.TrimSpace(current.Name)
-		if !validPriceName(current.Name) {
-			return Model{}, apperror.Wrap(ErrPrice, "model_default_price_name_invalid", "Invalid default price name", nil)
-		}
-		current.Currency = s.Config.BillingCurrency
-		current.WeeklySchedule = schedule
-		value.Price = &current
 	}
 	err := s.writeRouting(ctx, &routingChange{model: value.ID}, func(tx *ent.Tx) error {
 		old, err := modelConfig(ctx, tx.Client(), value.ID)
@@ -623,12 +614,7 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 				return ErrRoute
 			}
 			if index == value.Active {
-				if candidate.KeyID != "" {
-					value.ActiveKeyID = candidate.KeyID
-				}
-				if !hasKey(channel.Keys, value.ActiveKeyID) {
-					value.ActiveKeyID = ""
-				}
+				value.setActiveKey(channel, candidate)
 			}
 		}
 		if len(value.Candidates) == 0 {
@@ -643,39 +629,90 @@ func (s *Service) PutModel(ctx context.Context, actor audit.Actor, value Model) 
 				value.Price.Name = old.Price.Name
 			}
 		}
-		value.PriceVersion = old.PriceVersion
-		if !equalJSON(old.Price, value.Price) {
-			value.PriceVersion = 0
-			if value.Price != nil {
-				raw, err := json.Marshal(value.Price)
-				if err != nil {
-					return err
-				}
-				price, err := tx.ModelPrice.Create().SetModelID(value.ID).SetPrice(string(raw)).Save(ctx)
-				if err != nil {
-					return err
-				}
-				value.PriceVersion = price.ID
-			}
-		}
-		value.Revision++
-		raw, err := json.Marshal(storedModel{Model: value, ActiveIndex: value.Active})
-		if err != nil {
-			return err
-		}
-		if found {
-			err = tx.ManagedModel.UpdateOneID(value.ID).SetConfig(string(raw)).SetActive(value.Active != 0).
-				SetRevision(value.Revision).SetPriceVersion(value.PriceVersion).Exec(ctx)
-		} else {
-			err = tx.ManagedModel.Create().SetID(value.ID).SetConfig(string(raw)).SetActive(value.Active != 0).
-				SetRevision(value.Revision).SetPriceVersion(value.PriceVersion).Exec(ctx)
-		}
-		if err != nil {
+		if err := saveModel(ctx, tx, &value, old, found); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "model.put", value.ID, before, modelAudit(value), nil)
 	})
 	return value, err
+}
+
+func (m *Model) setActiveKey(channel Channel, candidate Candidate) {
+	if candidate.KeyID != "" {
+		m.ActiveKeyID = candidate.KeyID
+	}
+	if !hasKey(channel.Keys, m.ActiveKeyID) {
+		m.ActiveKeyID = ""
+	}
+}
+
+func (s *Service) normalizeModel(value *Model) error {
+	value.DisplayName = strings.TrimSpace(value.DisplayName)
+	if !modelID.MatchString(value.ID) || len(value.DisplayName) > 120 || value.ContextWindow < 0 || value.MaxOutput < 0 ||
+		(value.ContextWindow > 0 && value.MaxOutput >= value.ContextWindow) || len(value.Candidates) > 32 || value.Active < 0 ||
+		(len(value.Candidates) > 0 && value.Active >= len(value.Candidates)) ||
+		(len(value.Candidates) == 0 && (value.Active != 0 || value.APIEnabled || value.InternalEnabled)) {
+		return ErrRoute
+	}
+	for _, modality := range value.Modalities {
+		if !slices.Contains([]string{"text", "image", "audio", "file", "video"}, modality) {
+			return ErrRoute
+		}
+	}
+	value.Modalities = unique(value.Modalities)
+	if len(value.Modalities) == 0 {
+		value.Modalities = []string{"text", "image"}
+	}
+	if err := normalizeEfforts(value); err != nil {
+		return err
+	}
+	if price := value.Price; price != nil {
+		if !validPrice(price.Input, price.CacheRead, price.Output) {
+			return apperror.Wrap(ErrPrice, "model_base_price_invalid", "Invalid base unit price format", nil)
+		}
+		schedule, err := normalizeWeeklyPriceSchedule(price.WeeklySchedule)
+		if err != nil {
+			return err
+		}
+		current := *price
+		current.Name = strings.TrimSpace(current.Name)
+		if !validPriceName(current.Name) {
+			return apperror.Wrap(ErrPrice, "model_default_price_name_invalid", "Invalid default price name", nil)
+		}
+		current.Currency = s.Config.BillingCurrency
+		current.WeeklySchedule = schedule
+		value.Price = &current
+	}
+	return nil
+}
+
+func saveModel(ctx context.Context, tx *ent.Tx, value *Model, old Model, exists bool) error {
+	value.PriceVersion = old.PriceVersion
+	if !equalJSON(old.Price, value.Price) {
+		value.PriceVersion = 0
+		if value.Price != nil {
+			raw, err := json.Marshal(value.Price)
+			if err != nil {
+				return err
+			}
+			price, err := tx.ModelPrice.Create().SetModelID(value.ID).SetPrice(string(raw)).Save(ctx)
+			if err != nil {
+				return err
+			}
+			value.PriceVersion = price.ID
+		}
+	}
+	value.Revision = old.Revision + 1
+	raw, err := json.Marshal(storedModel{Model: *value, ActiveIndex: value.Active})
+	if err != nil {
+		return err
+	}
+	if exists {
+		return tx.ManagedModel.UpdateOneID(value.ID).SetConfig(string(raw)).SetActive(value.Active != 0).
+			SetRevision(value.Revision).SetPriceVersion(value.PriceVersion).Exec(ctx)
+	}
+	return tx.ManagedModel.Create().SetID(value.ID).SetConfig(string(raw)).SetActive(value.Active != 0).
+		SetRevision(value.Revision).SetPriceVersion(value.PriceVersion).Exec(ctx)
 }
 
 func modelAudit(value Model) any {

@@ -1,10 +1,11 @@
 import { adminPages, canonicalPagePath } from './app-routes'
-import { ApiKeysIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
+import { ApiKeysIcon, ArchiveIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
 export const adminNav=[
   ['accounts','账号管理',UsersIcon],['channels','模型渠道',ApiKeysIcon],['models','模型',RobotIcon],
   ['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],
-  ['audit','审计记录',NotebookCheckIcon],['settings','运行设置',SettingsIcon],['diagnostics','部署诊断',TerminalIcon],
+  ['audit','审计记录',NotebookCheckIcon],['settings','运行设置',SettingsIcon],
+  ['backup','备份与恢复',ArchiveIcon],['diagnostics','部署诊断',TerminalIcon],
 ] as const
 
 export type AdminSection = keyof typeof adminPages

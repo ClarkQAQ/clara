@@ -33,16 +33,50 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 	address := startEntTestServer(t, ctx, dsn)
 	httpClient := &http.Client{}
 	client := cloudv1connect.NewCloudServiceClient(httpClient, address+"/api/rpc")
-	register := func(email string) string {
+	const ownerEmail = "owner@example.test"
+	const visitorEmail = "visitor@example.test"
+	const password = "test-flow-password"
+	login := func(email string) string {
 		t.Helper()
-		response, err := client.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: email, Password: "test-flow-password"}))
+		response, err := client.Login(ctx, connect.NewRequest(&v1.LoginRequest{Email: email, Password: password}))
 		if err != nil || response.Msg.GetToken() == "" {
-			t.Fatalf("registration returned no session: %v", err)
+			t.Fatalf("login returned no session: %v", err)
 		}
 		return response.Msg.GetToken()
 	}
-	owner := register("owner@example.test")
-	visitor := register("visitor@example.test")
+	registered, err := client.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: ownerEmail, Password: password}))
+	if err != nil || registered.Msg.GetToken() == "" {
+		t.Fatalf("registration returned no session: %v", err)
+	}
+	owner := registered.Msg.GetToken()
+	if _, err := client.CreateAccount(ctx, testEntRequest(owner, &v1.CreateAccountRequest{Email: visitorEmail, Password: password})); err != nil {
+		t.Fatalf("administrator could not create account: %v", err)
+	}
+	visitor := login(visitorEmail)
+	instructions := []struct {
+		path, heading string
+	}{
+		{"/api/library/instructions", "# Personal Agent Configuration\n"},
+		{"/api/library/resident-instructions", "# Persona\n"},
+	}
+	for _, file := range instructions {
+		endpoint := address + file.path
+		body, revision := requestEntInstructions(t, ctx, httpClient, endpoint, owner, http.MethodGet, "", http.StatusOK)
+		if !strings.HasPrefix(body, file.heading) || strings.Contains(body, "## Unrestricted local execution mode") || revision == "" {
+			t.Fatalf("registration returned incorrect defaults for %s", file.path)
+		}
+		requestEntInstructions(t, ctx, httpClient, endpoint, owner, http.MethodPut, revision, http.StatusNoContent)
+		if other, _ := requestEntInstructions(t, ctx, httpClient, endpoint, visitor, http.MethodGet, "", http.StatusOK); other != body {
+			t.Fatalf("administrator-created account returned incorrect defaults for %s", file.path)
+		}
+	}
+	owner = login(ownerEmail)
+	for _, file := range instructions {
+		if body, _ := requestEntInstructions(t, ctx, httpClient, address+file.path, owner, http.MethodGet, "", http.StatusOK); body != "" {
+			t.Fatalf("login restored cleared instructions for %s", file.path)
+		}
+	}
+
 	proof := "native Ent \u4fbf\u643a\u5168\u6587\u6d4b\u8bd5"
 	path := url.QueryEscape("/portable.md")
 	indexFile := address + "/api/library/index/file?path=" + path
@@ -152,6 +186,31 @@ func testEntRequest[Message any](token string, message *Message) *connect.Reques
 	request := connect.NewRequest(message)
 	request.Header().Set("Authorization", "Bearer "+token)
 	return request
+}
+
+func requestEntInstructions(t *testing.T, ctx context.Context, client *http.Client, endpoint, token, method, revision string, status int) (string, string) {
+	t.Helper()
+	request, err := http.NewRequestWithContext(ctx, method, endpoint, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
+	if revision != "" {
+		request.Header.Set("If-Match", revision)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != status {
+		t.Fatalf("%s %s: HTTP %d, want %d", method, request.URL.Path, response.StatusCode, status)
+	}
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body), response.Header.Get("ETag")
 }
 
 func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base, file, proof, owner, visitor string) {

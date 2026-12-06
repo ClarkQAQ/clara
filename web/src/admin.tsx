@@ -8,6 +8,7 @@ import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
 import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
+import { AdminBackup } from './admin-backup'
 import { AdminFeedback } from './admin-feedback'
 import { AccountBillingDialog } from './admin-account-billing'
 import { Channels, Models } from './admin-models'
@@ -21,7 +22,7 @@ import { PageHeading, SettingRow, SettingsGroup, StatusLabel } from './settings-
 import type { SidebarMenuItem } from './sidebar-menu'
 import { Dialog, formatBytes } from './workspace'
 
-const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,diagnostics:Diagnostics}
+const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,backup:AdminBackup,diagnostics:Diagnostics}
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {
   const title=adminNav.find(([key])=>key===section)![1]
@@ -34,7 +35,7 @@ export function AdminPage({section,currentAccount,onAccount}: {section:AdminSect
   </section>
 
   const Panel=panels[section]
-  return <section className={'page-content settings-content admin-content' + (section === 'diagnostics' ? ' admin-compact-content' : '')}>
+  return <section className={'page-content settings-content admin-content' + (section === 'diagnostics' || section === 'backup' ? ' admin-compact-content' : '')}>
     <Panel key={section} currentAccount={currentAccount} onAccount={onAccount} heading={renderHeading} />
   </section>
 }
