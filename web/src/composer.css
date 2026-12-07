@@ -291,6 +291,12 @@
 .composer:focus-within { border-color: var(--edge); }
 .composer[data-file-drag='true'] { border-color: var(--accent); }
 .composer textarea::placeholder { color: var(--muted); }
+.cloud-composer-attachments {
+  align-content: flex-start;
+  max-height: min(160px, calc(var(--visible-height, 100dvh) * .3));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .composer-upload-status {
   align-self: center;
   color: var(--muted);

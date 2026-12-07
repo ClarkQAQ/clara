@@ -38,14 +38,14 @@ func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.
 	}
 	filePath := path.Join(agentfs.WikiRoot, pagePath, attachmentDirectory, asset.ID)
 	files := agentfs.Files{Store: service.Blobs, Account: "viewer", WorkspaceOptions: agentfs.WorkspaceOptions{Wiki: service}}
-	source, err := files.ReadImageSource(ctx, filePath, 256)
+	source, err := files.ReadFileSource(ctx, filePath, 256)
 	if err != nil || source.Name != asset.Name || !source.Sensitive || string(source.Data) != "image fixture" || source.Revision == "" {
 		t.Fatalf("wiki attachment source: %+v, %v", source, err)
 	}
 	if err := service.RemoveMember(ctx, "owner", space.ID, "viewer"); err != nil {
 		t.Fatal(err)
 	}
-	if err := files.ValidateImageSource(ctx, source, 256); !errors.Is(err, fs.ErrNotExist) {
+	if err := files.ValidateFileSource(ctx, source, 256); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("wiki source after revocation: %v", err)
 	}
 }

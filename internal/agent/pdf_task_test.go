@@ -1,0 +1,362 @@
+package agent
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"clara/internal/agentfs"
+	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/knowledge"
+	"clara/internal/relay"
+	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
+	"clara/pkg/model"
+)
+
+const pdfTaskReport = "Page 2 contains the scanned figure."
+
+func pdfTaskFixture(t *testing.T) []byte {
+	t.Helper()
+	body, err := os.ReadFile("../pdfrender/testdata/pages.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body
+}
+
+func writePDFRelayFixture(w http.ResponseWriter, name string, args map[string]any, reply string) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	var item map[string]any
+	if name == "" {
+		item = map[string]any{"type": "message", "id": "msg_fixture", "role": "assistant",
+			"content": []any{map[string]any{"type": "output_text", "text": reply}}}
+	} else {
+		input, _ := json.Marshal(args)
+		item = map[string]any{"type": "function_call", "id": "fc_" + name,
+			"call_id": name + "-fixture", "name": name, "arguments": string(input)}
+	}
+	raw, _ := json.Marshal(item)
+	fmt.Fprintf(w, `data: {"type":"response.output_item.added","output_index":0,"item":%s}`+"\n\n", raw)
+	if name == "" {
+		fmt.Fprintf(w, `data: {"type":"response.output_text.delta","item_id":"msg_fixture","delta":%q}`+"\n\n", reply)
+	}
+	fmt.Fprintf(w, `data: {"type":"response.output_item.done","output_index":0,"item":%s}`+"\n\n", raw)
+	fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"resp_fixture","status":"completed","output":[%s]}}`+"\n\n", raw)
+}
+
+func TestPDFTaskSendsSnapshotPageOnlyToChildModel(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	const filename = "scan.pdf"
+	if err := s.Blobs.Write(ctx, "one", "/"+filename, pdfTaskFixture(t), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Inspect the second page", Paths: []string{"/" + filename}, Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Write(ctx, "one", "/"+filename, []byte("replaced after attachment"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	attachment := (agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(sent.MessageID, 0, filename)}).String()
+	var steps atomic.Int32
+	requests := make(chan []byte, 5)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		select {
+		case requests <- body:
+		default:
+			t.Error("unexpected extra PDF model request")
+		}
+		switch steps.Add(1) {
+		case 1:
+			writePDFRelayFixture(w, "subagent_task", map[string]any{
+				"task_name": "inspect_pdf", "role": "pdf", "message": "Inspect page 2 of " + attachment,
+			}, "")
+		case 2:
+			writePDFRelayFixture(w, "pdf_info", map[string]any{"path": attachment}, "")
+		case 3:
+			writePDFRelayFixture(w, "pdf_page", map[string]any{"path": attachment, "page": 2, "width": 800}, "")
+		case 4:
+			writePDFRelayFixture(w, "", nil, pdfTaskReport)
+		default:
+			writePDFRelayFixture(w, "", nil, "The scan has been reviewed.")
+		}
+	}))
+	t.Cleanup(upstream.Close)
+	useTestModelRelayWithModel(t, s, upstream.URL, "responses", relay.Model{Modalities: []string{"text", "image"}})
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 5 {
+		t.Fatalf("expected five model requests, got %d", len(requests))
+	}
+	for step := 1; step <= 5; step++ {
+		raw := <-requests
+		if bytes.Contains(raw, []byte("data:application/pdf;base64,")) {
+			t.Fatalf("request %d received the original PDF", step)
+		}
+		var input imageWireInput
+		if err := json.Unmarshal(raw, &input); err != nil {
+			t.Fatal(err)
+		}
+		urls := input.imageURLs(t)
+		if step != 4 && len(urls) != 0 {
+			t.Fatalf("request %d received %d unexpected page images", step, len(urls))
+		}
+		switch step {
+		case 1:
+			if !bytes.Contains(raw, []byte("Attachment: "+attachment)) {
+				t.Fatal("parent model was not given the conversation attachment path")
+			}
+			if !bytes.Contains(raw, []byte(`use subagent_task with role \"pdf\"`)) {
+				t.Fatal("parent model was not told how to delegate PDF reading")
+			}
+		case 3:
+			if !bytes.Contains(raw, []byte("PDF pages: 2.")) {
+				t.Fatal("child model did not receive the PDF page count")
+			}
+		case 4:
+			if len(urls) != 1 {
+				t.Fatalf("child received %d page images, want 1", len(urls))
+			}
+			encoded, ok := strings.CutPrefix(urls[0], "data:image/jpeg;base64,")
+			if !ok {
+				t.Fatal("child did not receive a JPEG page image")
+			}
+			image, err := jpeg.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded)))
+			if err != nil || image.Width != 800 || image.Height <= 0 || image.Height > 2048 {
+				t.Fatalf("invalid rendered page: %+v, %v", image, err)
+			}
+			if !bytes.Contains(raw, []byte("PDF page 2 of 2 rendered.")) {
+				t.Fatal("child received a page image without a matching page result")
+			}
+		case 5:
+			if !bytes.Contains(raw, []byte(pdfTaskReport)) {
+				t.Fatal("parent did not receive the child's page-specific report")
+			}
+		}
+	}
+	requireNoPersistedInputImages(t, s, sent.TurnID)
+	logs, err := s.DB.RequestLog.Query().Order(logrow.ByID()).All(ctx)
+	if err != nil || len(logs) != 5 {
+		t.Fatalf("expected five request logs, got %d, %v", len(logs), err)
+	}
+	store := requestlog.New(s.DB)
+	for _, direction := range []string{"input", "output"} {
+		pageBody, err := store.Body(ctx, logs[3].ID, direction)
+		if err != nil || pageBody.State != requestlog.StateOmitted || len(pageBody.Data) != 0 {
+			t.Fatalf("the page image request %s was logged: state=%q, size=%d, error=%v", direction, pageBody.State, len(pageBody.Data), err)
+		}
+	}
+}
+
+func TestPDFTaskRechecksPageSource(t *testing.T) {
+	for _, revoke := range []bool{false, true} {
+		name := "replaced_workspace_file"
+		if revoke {
+			name = "revoked_wiki_attachment"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			account := "one"
+			const filename = "scan.pdf"
+			fixture := pdfTaskFixture(t)
+			if err := s.Blobs.Write(ctx, "one", "/"+filename, fixture, 0600, false, false); err != nil {
+				t.Fatal(err)
+			}
+			source := path.Join(agentfs.SpaceRoot, filename)
+			change := func() error {
+				return s.Blobs.Write(ctx, "one", "/"+filename, []byte("unavailable page"), 0600, false, true)
+			}
+			if revoke {
+				space, page := createTestKnowledge(t, s, "Report appendix")
+				asset, err := s.Knowledge.CopyAttachment(ctx, "one", space.ID, page.ID, "/"+filename)
+				if err != nil {
+					t.Fatal(err)
+				}
+				account = "two"
+				if _, err := s.Knowledge.InviteMember(ctx, "one", space.ID, "two@test.local", knowledge.RoleViewer); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.Knowledge.RespondInvitation(ctx, account, space.ID, true); err != nil {
+					t.Fatal(err)
+				}
+				location, err := s.Knowledge.StoragePath(ctx, account, space.ID, page.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				source = path.Join(agentfs.WikiRoot, location, "attachments", asset.ID)
+				change = func() error { return s.Knowledge.RemoveMember(ctx, "one", space.ID, account) }
+			}
+			uri := (agentfs.Target{Scheme: "local", Path: source}).String()
+			chat, err := s.Create(ctx, account, "Inspect PDF", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			capture := &inputImageCapture{modalities: []string{"text", "image"}}
+			capture.reply = func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+				switch step {
+				case 1:
+					return knowledgeFixtureCall(t, "subagent_task", map[string]any{
+						"task_name": "read_pdf", "role": "pdf", "message": "Inspect page 2 of " + uri,
+					}), nil
+				case 2:
+					return knowledgeFixtureCall(t, "pdf_page", map[string]any{"path": uri, "page": 2}), nil
+				case 3:
+					if err := change(); err != nil {
+						return nil, err
+					}
+					return knowledgeFixtureCall(t, "pdf_info", map[string]any{"path": uri}), nil
+				default:
+					return residentTextStream(pdfTaskReport), nil
+				}
+			}
+			s.Model = capture
+			sent, err := s.Submit(ctx, account, chat.ID, SubmitInput{Text: "Inspect the PDF", Mode: "steer"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(capture.calls) != 5 {
+				t.Fatalf("expected five model requests, got %d", len(capture.calls))
+			}
+			child := capture.calls[1]
+			if len(child.Tools) != 2 || !promptTool(child, "pdf_info") || !promptTool(child, "pdf_page") {
+				t.Fatalf("PDF child was not limited to its two tools: %+v", child.Tools)
+			}
+			if images := imageParts(capture.calls[2].Prompt); len(images) != 1 || images[0].MediaType != "image/jpeg" {
+				t.Fatal("child did not receive the authorized PDF page")
+			}
+			if images := imageParts(capture.calls[3].Prompt); len(images) != 0 {
+				t.Fatalf("child received %d page images after the source changed", len(images))
+			}
+			result := questionTestResults(capture.calls[3])["pdf_info-fixture"]
+			if _, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result); !ok {
+				t.Fatalf("reading the changed file did not return an error: %+v", result)
+			}
+			if report := memoryToolResult(t, capture.calls[4], "subagent_task"); !strings.Contains(report, pdfTaskReport) {
+				t.Fatalf("parent did not receive the page-specific report: %q", report)
+			}
+			requireNoPersistedInputImages(t, s, sent.TurnID)
+		})
+	}
+}
+
+func TestPDFTaskToolLimits(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	fixture := pdfTaskFixture(t)
+	if err := s.Blobs.Write(ctx, "one", "/scan.pdf", fixture, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
+	views := newImageViewSession(files, nil, "", "")
+	var renders atomic.Int32
+	renders.Store(pdfRenderBudget - 1)
+	tools := views.pdfTools(&renders)
+	info := knowledgeFixtureTool(t, tools, "pdf_info")
+	page := knowledgeFixtureTool(t, tools, "pdf_page")
+	pageCall := model.ToolCall{ID: "render", Name: "pdf_page", Input: `{"path":"scan.pdf","page":1}`}
+	lastPage, err := page.Run(ctx, pageCall)
+	if err != nil || lastPage.IsError {
+		t.Fatalf("last render within budget failed: %+v, %v", lastPage, err)
+	}
+	budget, err := page.Run(ctx, pageCall)
+	if err != nil || !budget.IsError || !strings.Contains(budget.Content, "render budget") {
+		t.Fatalf("render beyond budget: %+v, %v", budget, err)
+	}
+	limits := runtimesettings.Defaults()
+	limits.Storage.MaxFileBytes = int64(len(fixture) - 1)
+	settings, err := runtimesettings.OpenWithDefaults(ctx, s.DB, limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.UseRuntimeSettings(settings)
+	tooLarge, err := info.Run(ctx, model.ToolCall{ID: "info", Name: "pdf_info", Input: `{"path":"scan.pdf"}`})
+	if err != nil || !tooLarge.IsError || !strings.Contains(tooLarge.Content, "size limit") {
+		t.Fatalf("reading an oversized PDF: %+v, %v", tooLarge, err)
+	}
+}
+
+func TestPDFTaskGatesOnVisionAndExecutionMode(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		modalities []string
+		plan       bool
+	}{
+		{name: "text_only", modalities: []string{"text"}},
+		{name: "vision_in_plan_mode", modalities: []string{"text", "image"}, plan: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			chat := ordinaryTest(t, s)
+			if test.plan {
+				if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			capture := &inputImageCapture{modalities: test.modalities}
+			capture.reply = func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+				if step == 1 && !test.plan {
+					return knowledgeFixtureCall(t, "subagent_task", map[string]any{
+						"task_name": "read_pdf", "role": "pdf", "message": "Inspect scan.pdf",
+					}), nil
+				}
+				return residentTextStream("PDF inspection unavailable."), nil
+			}
+			s.Model = capture
+			sent := submitTest(t, s, chat.ID, "Inspect the document", "steer")
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			wantCalls := 2
+			if test.plan {
+				wantCalls = 1
+			}
+			if len(capture.calls) != wantCalls {
+				t.Fatalf("expected %d model requests, got %d", wantCalls, len(capture.calls))
+			}
+			parent := capture.calls[0]
+			if promptTool(parent, "pdf_info") || promptTool(parent, "pdf_page") || promptTool(parent, "subagent_task") != !test.plan {
+				t.Fatal("parent was offered tools outside the selected model and mode")
+			}
+			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `use subagent_task with role "pdf"`) {
+				t.Fatal("parent was directed to delegate to an unavailable PDF role")
+			}
+			if !test.plan {
+				result := questionTestResults(capture.calls[1])["subagent_task-fixture"]
+				failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result)
+				if !ok || !strings.Contains(strings.ToLower(failure.Error.Error()), "image") {
+					t.Fatalf("explicit delegation did not report the need for a vision model: %+v", result)
+				}
+			}
+			requireNoPersistedInputImages(t, s, sent.TurnID)
+		})
+	}
+}

@@ -172,7 +172,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		in.Mode = "steer"
 	}
 	if (in.Mode != "steer" && in.Mode != "queue") || (in.QueueAction != "" && in.QueueAction != "keep" && in.QueueAction != "clear") ||
-		(strings.TrimSpace(in.Text) == "" && len(in.Paths) == 0) || len(in.Text) > 65536 || len(in.RequestID) > 100 || len(in.Paths) > 10 || len(in.Skills) > 100 {
+		(strings.TrimSpace(in.Text) == "" && len(in.Paths) == 0) || len(in.Text) > 65536 || len(in.RequestID) > 100 || len(in.Skills) > 100 {
 		return result, ErrInvalid
 	}
 	if in.QueueAction != "" && in.Mode != "steer" {

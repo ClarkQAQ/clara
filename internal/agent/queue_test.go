@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"sync"
@@ -293,15 +294,23 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	c, _ := s.Create(ctx, "one", "", false)
 	first := submitTest(t, s, c.ID, "first", "steer")
 	draft := "edit me"
-	if err := s.Blobs.Write(ctx, "one", "/queued.txt", []byte("attachment"), 0600, true, false); err != nil {
-		t.Fatal(err)
+	paths := make([]string, 12)
+	for index := range paths {
+		name := fmt.Sprintf("/queued-%02d.txt", index)
+		if err := s.Blobs.Write(ctx, "one", name, []byte(name), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+		paths[index] = name
 	}
-	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/mnt/skills/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: []string{"/queued.txt"}}
+	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/mnt/skills/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: paths}
 	queued, err := s.Submit(ctx, "one", c.ID, in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	q := queueTest(t, s, c.ID)
+	if len(q.Messages) != 1 || q.Messages[0].ID != queued.MessageID || len(q.Messages[0].Attachments) != len(paths) {
+		t.Fatalf("attachments not queued: %+v", q)
+	}
 	if _, err := s.ChangeQueue(ctx, "two", c.ID, queued.MessageID, "withdraw", q.Version); err == nil {
 		t.Fatal("foreign withdrawal accepted")
 	}
@@ -309,12 +318,34 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Withdrawn == nil || result.Withdrawn.Draft != draft || !reflect.DeepEqual(result.Withdrawn.Skills, in.Skills) || result.Withdrawn.ReplyTo != first.MessageID || len(result.Withdrawn.Attachments) != 1 || !blob.IsConversationFilePath(result.Withdrawn.Attachments[0].Path) || result.Withdrawn.Attachments[0].SourcePath != "/queued.txt" {
+	if result.Withdrawn == nil || result.Withdrawn.Draft != draft || !reflect.DeepEqual(result.Withdrawn.Skills, in.Skills) || result.Withdrawn.ReplyTo != first.MessageID || !reflect.DeepEqual(result.Withdrawn.Attachments, q.Messages[0].Attachments) {
 		t.Fatalf("payload not restored: %+v", result.Withdrawn)
 	}
 	retried, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "withdraw", q.Version, "withdraw-once")
 	if err != nil || !reflect.DeepEqual(retried.Withdrawn, result.Withdrawn) {
 		t.Fatalf("withdraw retry lost draft: %+v %v", retried, err)
+	}
+	restoredPaths := make([]string, len(paths))
+	for index, file := range result.Withdrawn.Attachments {
+		if file.SourcePath != paths[index] || !blob.IsConversationFilePath(file.Path) {
+			t.Fatalf("withdrawn attachment %d = %+v", index, file)
+		}
+		restoredPaths[index] = file.Path
+	}
+	in.Paths, in.Mode, in.RequestID = restoredPaths, "steer", "resend"
+	resent, err := s.Submit(ctx, "one", c.ID, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.DB.Message.Query().Where(message.SendKeyEQ(resent.MessageID)).Order(message.ByID()).All(ctx)
+	if err != nil || len(rows) != len(restoredPaths) {
+		t.Fatalf("resent attachment rows = %+v, %v", rows, err)
+	}
+	for index, row := range rows {
+		file, err := MessageFile(row)
+		if err != nil || file == nil || file.Path != restoredPaths[index] {
+			t.Fatalf("resent attachment %d = %+v, %v", index, file, err)
+		}
 	}
 	// Two concurrent mutations may not both claim the same pending input.
 	queued = submitTest(t, s, c.ID, "race", "queue")

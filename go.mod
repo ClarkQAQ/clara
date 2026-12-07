@@ -36,6 +36,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/kaptinlin/jsonschema v0.9.9
 	github.com/klauspost/compress v1.20.2
+	github.com/klippa-app/go-pdfium v1.21.1
 	github.com/labstack/echo/v5 v5.4.1
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	github.com/lmittmann/tint v1.1.3
@@ -51,6 +52,7 @@ require (
 	github.com/sergi/go-diff v1.4.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tcolgate/mp3 v0.0.0-20170426193717-e79c5a46d300
+	github.com/tetratelabs/wazero v1.12.0
 	github.com/thesyncim/gopus v0.1.2
 	github.com/ulikunitz/xz v0.5.15
 	github.com/wailsapp/wails/v3 v3.1.0
@@ -263,6 +265,7 @@ require (
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
 	github.com/jgautheron/goconst v1.11.0 // indirect
 	github.com/jjti/go-spancheck v0.6.5 // indirect
+	github.com/jolestar/go-commons-pool/v2 v2.1.2 // indirect
 	github.com/julz/importas v0.2.0 // indirect
 	github.com/kaptinlin/jsonpointer v0.4.28 // indirect
 	github.com/karamaru-alpha/copyloopvar v1.2.2 // indirect
