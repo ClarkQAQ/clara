@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -16,6 +17,9 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
 	paths := []string{"/first.txt", "/second.txt"}
+	for index := len(paths); index < 101; index++ {
+		paths = append(paths, fmt.Sprintf("/file-%03d.txt", index))
+	}
 	for _, path := range paths {
 		if err := s.Blobs.Write(ctx, "one", path, []byte(path), 0600, false, false); err != nil {
 			t.Fatal(err)
@@ -30,7 +34,7 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 		t.Fatalf("resubmission = %+v, %v, want %+v", retry, err, first)
 	}
 	rows, err := s.DB.Message.Query().Where(message.ConversationIDEQ(chat.ID)).Order(message.ByID()).All(ctx)
-	if err != nil || len(rows) != 3 {
+	if err != nil || len(rows) != len(paths)+1 {
 		t.Fatalf("persisted messages = %+v, %v", rows, err)
 	}
 	if rows[0].Key != first.MessageID || rows[0].Body != in.Text || len(rows[0].Attachment) != 0 {
@@ -55,9 +59,14 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 		t.Fatalf("first model inputs = %+v, %v", inputs, err)
 	}
 	part, ok := model.AsMessagePart[model.TextPart](inputs[0].Content[0])
-	if !ok || !strings.Contains(part.Text, in.Text) || !strings.Contains(part.Text, uploaded[0]) || !strings.Contains(part.Text, uploaded[1]) ||
-		strings.Count(part.Text, "\nAttachment: ") != 2 {
+	modelInput := strings.Split(part.Text, "\nAttachment: ")
+	if !ok || !strings.Contains(modelInput[0], in.Text) || len(modelInput) != len(uploaded)+1 {
 		t.Fatalf("model received %q", part.Text)
+	}
+	for index, name := range uploaded {
+		if modelInput[index+1] != "local://"+name {
+			t.Fatalf("model attachment %d = %q, want path %q", index, modelInput[index+1], name)
+		}
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u8fd9\u4e00\u4efd", ReplyTo: rows[2].Key, Mode: "steer", RequestID: "quote-file"}); err != nil {
 		t.Fatal(err)

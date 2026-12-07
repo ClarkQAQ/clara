@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { composerAttachmentName, composerUploadBatch, transferFiles } from './src/composer-attachments'
+import { composerAttachmentName, composerLibraryBatch, desktopComposerAttachmentBatch, transferFiles } from './src/composer-attachments'
 
 function transfer(files: File[], items: Pick<DataTransferItem, 'kind' | 'getAsFile'>[] = []) {
   return {files, items} as unknown as Pick<DataTransfer, 'files' | 'items'>
@@ -36,10 +36,21 @@ test('attachment filenames remain valid path segments', () => {
   expect(composerAttachmentName({name: '..', type: 'image/webp'})).toBe('\u56FE\u7247.webp')
 })
 
-test('respects the remaining attachment limit and selection order', () => {
+test('respects the remaining Desktop attachment limit and selection order', () => {
   const files = [new File([], '1.txt'), new File([], '2.txt'), new File([], '3.txt')]
-  expect(composerUploadBatch(files, 0)).toEqual({accepted: files, skipped: 0})
-  expect(composerUploadBatch(files, 8)).toEqual({accepted: files.slice(0, 2), skipped: 1})
-  expect(composerUploadBatch(files, 10)).toEqual({accepted: [], skipped: 3})
-  expect(composerUploadBatch(files, 11)).toEqual({accepted: [], skipped: 3})
+  expect(desktopComposerAttachmentBatch(files, 0)).toEqual({accepted: files, skipped: 0})
+  expect(desktopComposerAttachmentBatch(files, 8)).toEqual({accepted: files.slice(0, 2), skipped: 1})
+  expect(desktopComposerAttachmentBatch(files, 10)).toEqual({accepted: [], skipped: 3})
+  expect(desktopComposerAttachmentBatch(files, 11)).toEqual({accepted: [], skipped: 3})
+})
+
+test('adds all new library files in selection order regardless of the attachment count', () => {
+  const attachments = Array.from({length: 10}, (_, index) => ({path: `/existing/${index}.txt`}))
+  const extraFiles = Array.from({length: 11}, (_, index) => ({path: `/extra/${index}.txt`, name: `${index}.txt`}))
+  const paths = ['/existing/0.txt', '/second/report.txt', '/first/report.txt', '/second/report.txt', ...extraFiles.map(file => file.path)]
+  expect(composerLibraryBatch(paths, attachments)).toEqual([
+    {path: '/second/report.txt', name: 'report.txt'},
+    {path: '/first/report.txt', name: 'report.txt'},
+    ...extraFiles,
+  ])
 })

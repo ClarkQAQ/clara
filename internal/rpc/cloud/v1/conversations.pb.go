@@ -3414,7 +3414,7 @@ type SendMessageRequest struct {
 	ReplyTo string `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
 	// Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
 	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// Up to ten file paths to send with the message.
+	// Paths of files to send with the message.
 	AttachmentPaths []string `protobuf:"bytes,5,rep,name=attachment_paths,json=attachmentPaths,proto3" json:"attachment_paths,omitempty"`
 	// Model and reasoning settings for this submission. Omit to use the conversation settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,6,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`

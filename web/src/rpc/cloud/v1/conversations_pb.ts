@@ -1860,7 +1860,7 @@ export type SendMessageRequest = Message<"cloud.v1.SendMessageRequest"> & {
   requestId: string;
 
   /**
-   * Up to ten file paths to send with the message.
+   * Paths of files to send with the message.
    *
    * @generated from field: repeated string attachment_paths = 5;
    */

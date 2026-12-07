@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"clara/internal/db/ent"
@@ -44,24 +45,27 @@ func createMessageBatch(ctx context.Context, tx *ent.Tx, root *ent.MessageCreate
 		childSource.QuotedText = ""
 		source = &childSource
 	}
-	children := make([]*ent.MessageCreate, 0, len(files)-firstChild)
-	for index, file := range files[firstChild:] {
-		data, err := json.Marshal(file)
-		if err != nil {
+	for batch := range slices.Chunk(files[firstChild:], 100) {
+		children := make([]*ent.MessageCreate, 0, len(batch))
+		for index, file := range batch {
+			data, err := json.Marshal(file)
+			if err != nil {
+				return nil, err
+			}
+			child := tx.Message.Create().SetKey(messageAttachmentKey(anchor.Key, firstChild+index)).
+				SetSendKey(anchor.Key).SetConversationID(anchor.ConversationID).SetTurnID(anchor.TurnID).
+				SetRole(anchor.Role).SetBody("").SetAttachment(data).SetCreatedAt(anchor.CreatedAt).
+				SetChannelID(anchor.ChannelID).SetChannelLabel(anchor.ChannelLabel).SetDeliveryState(anchor.DeliveryState).
+				SetSourceAgentID(anchor.SourceAgentID).SetSourceName(anchor.SourceName)
+			if source != nil {
+				child.SetChannelSource(source)
+			}
+			children = append(children, child)
+		}
+		if err := tx.Message.CreateBulk(children...).Exec(ctx); err != nil {
 			return nil, err
 		}
-		child := tx.Message.Create().SetKey(messageAttachmentKey(anchor.Key, firstChild+index)).
-			SetSendKey(anchor.Key).SetConversationID(anchor.ConversationID).SetTurnID(anchor.TurnID).
-			SetRole(anchor.Role).SetBody("").SetAttachment(data).SetCreatedAt(anchor.CreatedAt).
-			SetChannelID(anchor.ChannelID).SetChannelLabel(anchor.ChannelLabel).SetDeliveryState(anchor.DeliveryState).
-			SetSourceAgentID(anchor.SourceAgentID).SetSourceName(anchor.SourceName)
-		if source != nil {
-			child.SetChannelSource(source)
-		}
-		children = append(children, child)
-	}
-	if err := tx.Message.CreateBulk(children...).Exec(ctx); err != nil {
-		return nil, err
+		firstChild += len(batch)
 	}
 	return anchor, nil
 }

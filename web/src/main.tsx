@@ -76,7 +76,7 @@ import { conversationFaceState, faceStatusLabels, useFaceCompletion, useFaceFeed
 import { ClaraReceipt, ClaraTyping } from './clara-chat-status'
 import { useClaraReceipts, type ReceiptText } from './clara-receipts'
 import { ComposerActions, type ComposerActionsHandle, type ComposerCommand, type ComposerSearchPriority } from './composer-actions'
-import { composerAttachmentName, composerUploadBatch, maxComposerAttachments, transferFiles } from './composer-attachments'
+import { composerAttachmentName, composerLibraryBatch, desktopComposerAttachmentBatch, maxDesktopComposerAttachments, transferFiles } from './composer-attachments'
 import { ComposerContextUsage } from './composer-context-usage'
 import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
@@ -1279,7 +1279,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const modelPicker = useRef<ModelPickerHandle>(null)
   const hideComposer = !stopping && (questionOpen || (!!planPrompt && !showAlongsidePlan))
   const canEditAttachments = pageActive && !suspended && !hideComposer && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
-  const canAddAttachments = canEditAttachments && !uploading && attachments.length < maxComposerAttachments
+  const canAddAttachments = canEditAttachments && !uploading && (!localImages || attachments.length < maxDesktopComposerAttachments)
   const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !hideComposer && !addMenu && !sending && !acting)
   const [filePicker,setFilePicker]=useState(false)
   const [knowledgePicker,setKnowledgePicker]=useState(false)
@@ -1364,14 +1364,22 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     requestId.current = ''
     closeActions()
   }
+  function addLibraryFiles(paths: string[]) {
+    if (!canEditAttachments || uploading || uploadRequest.current || sendLock.current || actionLock.current) return
+    const accepted = composerLibraryBatch(paths, attachments)
+    if (!accepted.length) return
+    requestId.current = ''
+    setAttachments([...attachments, ...accepted])
+  }
   async function addFiles(files: File[], keepActionsOpen = false) {
     if (!files.length || !canEditAttachments || sendLock.current || actionLock.current) return
     if (uploading || uploadRequest.current) {
       report(new DisplayError('附件正在上传，请稍后再添加'))
       return
     }
-    const {accepted, skipped} = composerUploadBatch(files, attachments.length)
-    if (skipped) report(new DisplayError(`每条消息最多添加 ${maxComposerAttachments} 个附件，${skipped} 个文件未添加`))
+    const desktopBatch = localImages ? desktopComposerAttachmentBatch(files, attachments.length) : undefined
+    if (desktopBatch?.skipped) report(new DisplayError(`每条消息最多添加 ${maxDesktopComposerAttachments} 个附件，${desktopBatch.skipped} 个文件未添加`))
+    const accepted = desktopBatch?.accepted ?? files
     if (!accepted.length) return
 
     const request = new AbortController()
@@ -1564,7 +1572,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
       void addFiles(files)
     }}>
     {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? messageDisplayText(reply).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
-    {(attachments.length>0 || skills.length>0 || knowledge.length>0 || uploading) && <div className="composer-attachments">{attachments.map(file => <div className="attachment-chip" key={file.path}><FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
+    {(attachments.length>0 || skills.length>0 || knowledge.length>0 || uploading) && <div className={localImages ? 'composer-attachments' : 'composer-attachments cloud-composer-attachments'}>{attachments.map(file => <div className="attachment-chip" key={file.path}><FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting} onClick={() => {
       requestId.current=''
       setAttachments(items => items.filter(item => item.path !== file.path))
       if (localImages) localImages.discard(file.path)
@@ -1693,12 +1701,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     danger: true,
     run: () => updateQueue('withdraw', pendingWithdrawal),
   }} close={() => setPendingWithdrawal(undefined)} />}
-  {filePicker && projectReady && !questionOpen && <FilePicker key={projectFolder} root={projectFolder || '/'} close={()=>setFilePicker(false)} report={report} pick={file=>{
-    if (!canAddAttachments || uploadRequest.current || sendLock.current || actionLock.current) return
-    requestId.current=''
-    setAttachments(items => items.length >= maxComposerAttachments || items.some(item => item.path === file.path)
-      ? items : [...items, {path:file.path, name:file.path.split('/').at(-1) || file.path}])
-  }} />}
+  {filePicker && projectReady && !questionOpen && <FilePicker key={projectFolder} root={projectFolder || '/'}
+    close={() => setFilePicker(false)} pick={addLibraryFiles} />}
   {knowledgePicker && knowledgeAccess && !questionOpen && <KnowledgePicker title="从资料空间引用" pick={pickKnowledge} close={() => setKnowledgePicker(false)} />}
   </>
 }

@@ -13312,7 +13312,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Up to ten file paths to send with the message."
+          "description": "Paths of files to send with the message."
         },
         "modelSelection": {
           "description": "Model and reasoning settings for this submission. Omit to use the conversation settings.",

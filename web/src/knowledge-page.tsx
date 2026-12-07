@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { DisplayError } from './errors'
+import { DisplayError, errorMessage } from './errors'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
@@ -115,6 +115,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const canvas = useRef<HTMLDivElement>(null)
   const editor = useRef<KnowledgeEditorHandle>(null)
   const accessRequest = useRef<AbortController>(null)
+  const attachmentPending = useRef(false)
   const addInline = useRef(false)
   const report = useErrorReporter()
   const [sync,setSync] = useState<WikiSyncStatus>()
@@ -132,6 +133,17 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       const latest = await knowledgeApi.getPage(key, {signal})
       if (signal.aborted) return
       applyMetadata(latest)
+    } catch (reason) {
+      if (!signal.aborted) handleError(reason)
+    }
+  })
+  const loadAttachments = useEffectEvent(async (signal: AbortSignal) => {
+    const known = new Set(files.map(file => file.id))
+    try {
+      const {attachments} = await knowledgeApi.listAttachments(key,{signal})
+      if (signal.aborted) return
+      const listed = new Set(attachments.map(file => file.id))
+      setFiles(previous => [...attachments,...previous.filter(file => !known.has(file.id) && !listed.has(file.id))])
     } catch (reason) {
       if (!signal.aborted) handleError(reason)
     }
@@ -164,9 +176,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   useEffect(() => {
     if (pane !== 'attachments' || revoked) return
     const controller = new AbortController()
-    void knowledgeApi.listAttachments({spaceId:space.id,pageId},{signal:controller.signal}).then(result => {
-      if (!controller.signal.aborted) setFiles(result.attachments)
-    }).catch(reason => {if (!controller.signal.aborted) handleError(reason)})
+    void loadAttachments(controller.signal)
     return () => controller.abort()
   }, [pane, revoked, space.id, pageId])
 
@@ -232,14 +242,43 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     uploader.current.click()
   }
 
-  async function attach(save: () => Promise<KnowledgeAttachment>) {
-    if (uploadBusy) return
+  function addAttachment(file: KnowledgeAttachment) {
+    setFiles(previous => [...previous.filter(item => item.id !== file.id),file])
+  }
+
+  async function attach(source: File | string[]) {
+    if (attachmentPending.current) return
+    attachmentPending.current = true
     setUploadBusy(true)
     try {
-      const file = await save()
-      setFiles(previous => [...previous.filter(item => item.id !== file.id),file])
-      if (addInline.current) editor.current?.insertAttachment(file)
-    } catch(reason) {handleError(reason)} finally {setUploadBusy(false)}
+      if (!Array.isArray(source)) {
+        const inline = addInline.current
+        const file = await uploadKnowledgeAttachment(key,source)
+        addAttachment(file)
+        if (inline) editor.current?.insertAttachment(file)
+        return
+      }
+
+      const failed: string[] = []
+      let refreshAccess = false
+      for (const sourcePath of source) {
+        try {
+          addAttachment(await knowledgeApi.copyAttachment({...key,sourcePath}))
+        } catch (reason) {
+          const message = errorMessage(reason)
+          failed.push(message ? `${sourcePath}（${message}）` : sourcePath)
+          const code = ConnectError.from(reason).code
+          refreshAccess ||= code === Code.PermissionDenied || code === Code.Unauthenticated
+        }
+      }
+      if (failed.length) report(new DisplayError(`无法复制 ${failed.join('、')}`))
+      if (refreshAccess) void reloadAccess(true)
+    } catch (reason) {
+      handleError(reason)
+    } finally {
+      attachmentPending.current = false
+      setUploadBusy(false)
+    }
   }
 
   async function downloadMarkdown() {
@@ -348,7 +387,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       {pane && activePanel && <aside className="wiki-page-pane" aria-label={activePanel[1]}>
         <header><h2>{activePanel[1]}</h2><TooltipButton className="icon" label={'关闭' + activePanel[1]} onClick={() => setPane(undefined)}><CloseIcon /></TooltipButton></header>
         {pane === 'attachments' && <PageAttachments page={key} writable={writable} files={files} busy={uploadBusy}
-          upload={() => chooseFile(false)} copy={() => {addInline.current=false;setFilePicker(true)}} />}
+          upload={() => chooseFile(false)} copy={() => setFilePicker(true)} />}
         {pane === 'children' && <>
           {writable && <button className="chip wiki-icon-button" onClick={() => setChild(true)}><PlusIcon />新建子页面</button>}
           <ChildPages page={key} navigate={navigate} />
@@ -360,10 +399,9 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       event.target.value = ''
       if (!file) return
       if (imagesOnly && !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) return report(new DisplayError('请选择可预览的图片文件'))
-      void attach(() => uploadKnowledgeAttachment(key,file))
+      void attach(file)
     }} />
-    {filePicker && <FilePicker close={() => setFilePicker(false)} report={report}
-      pick={file => void attach(() => knowledgeApi.copyAttachment({...key,sourcePath:file.path}))} />}
+    {filePicker && <FilePicker close={() => setFilePicker(false)} pick={paths => void attach(paths)} />}
     {settings && <PageForm spaceId={space.id} existing={page} revision={revision} close={() => setSettings(false)} saved={result => {
       applyMetadata(result);setSettings(false)
     }} />}

@@ -815,18 +815,36 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			names = append(names, item.Info().Name)
 		}
 		if canViewImage {
-			names = append(names, imageViewToolName)
+			names = append(names, imageViewToolName, pdfInfoToolName, pdfPageToolName)
 		}
 		manager := tool.NewTaskManager(func(_ context.Context, spec tool.TaskSpec, _ *tool.TaskScope) (tool.TaskSetup, error) {
-			if spec.Role != "researcher" || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
+			childRole := agentRole(spec.Role)
+			if !childRole.readOnlyChild() || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
 				return tool.TaskSetup{}, ErrInvalid
+			}
+			if childRole == pdfRole && !canViewImage {
+				return tool.TaskSetup{}, errors.New("The PDF subagent requires a model that supports image inputs.")
 			}
 			memory := childMemory.Load()
 			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"))
-			taskTools := childImages.appendTool(childTools, language)
-			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+			var taskTools []tool.Tool
+			var privateTools []string
+			var pageRenders atomic.Int32
+			if childRole == pdfRole {
+				taskTools = childImages.pdfTools(&pageRenders)
+				privateTools = []string{pdfInfoToolName, pdfPageToolName}
+			} else {
+				taskTools = childImages.appendTool(childTools, language)
 				if canViewImage {
-					ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
+					privateTools = []string{imageViewToolName}
+				}
+			}
+			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+				if len(privateTools) > 0 {
+					ctx = relay.WithPrivateResponseTool(ctx, privateTools...)
+				}
+				if childRole == pdfRole && step.StepNumber == 0 {
+					pageRenders.Store(0)
 				}
 				access, err := s.activeKnowledgeAccess(ctx, j)
 				if err != nil {
@@ -838,7 +856,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					imageViews.privateUsed.Store(true)
 					ctx = relay.WithoutRequestBodyLogging(ctx)
 				}
-				childPrompt, err := s.modelPrompt(ctx, j, researcherRole, "local:///mnt/space", taskTools, nil)
+				childPrompt, err := s.modelPrompt(ctx, j, childRole, "local:///mnt/space", taskTools, nil)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}

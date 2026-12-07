@@ -1654,7 +1654,7 @@ Authorization: Bearer {{token}}
 # text (string) — Message body, up to 65536 bytes. An empty body requires at least one attachment.
 # replyTo (string) — ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
 # requestId (string) — Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
-# attachmentPaths (repeated string) — Up to ten file paths to send with the message.
+# attachmentPaths (repeated string) — Paths of files to send with the message.
 # modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
 # mode (string) — Submission mode, steer or queue. Empty uses steer.
 # queueAction (string) — Optional queue action when steering, keep or clear.

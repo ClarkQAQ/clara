@@ -1,4 +1,6 @@
-export const maxComposerAttachments = 10
+import type { ComposerAttachment } from './home-composer-draft'
+
+export const maxDesktopComposerAttachments = 10
 
 const imageExtensions = new Map([
   ['image/png', '.png'],
@@ -30,7 +32,13 @@ export function composerAttachmentName(file: Pick<File, 'name' | 'type'>): strin
   return /\.[^.]+$/.test(base) ? base : base + extension
 }
 
-export function composerUploadBatch(files: File[], attachedCount: number): {accepted: File[]; skipped: number} {
-  const accepted = files.slice(0, Math.max(0, maxComposerAttachments - attachedCount))
+export function desktopComposerAttachmentBatch(files: readonly File[], attachedCount: number): {accepted: File[]; skipped: number} {
+  const accepted = files.slice(0, Math.max(0, maxDesktopComposerAttachments - attachedCount))
   return {accepted, skipped: files.length - accepted.length}
+}
+
+export function composerLibraryBatch(paths: readonly string[], attachments: readonly Pick<ComposerAttachment, 'path'>[]) {
+  const attachedPaths = new Set(attachments.map(file => file.path))
+  return [...new Set(paths)].filter(path => !attachedPaths.has(path))
+    .map(path => ({path, name: path.split('/').at(-1) || path}))
 }

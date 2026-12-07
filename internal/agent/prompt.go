@@ -29,7 +29,10 @@ const (
 	codingRole     agentRole = "coding"
 	residentRole   agentRole = "resident"
 	researcherRole agentRole = "researcher"
+	pdfRole        agentRole = "pdf"
 )
+
+func (r agentRole) readOnlyChild() bool { return r == researcherRole || r == pdfRole }
 
 type requestPrompt struct {
 	base              string
@@ -77,7 +80,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		return requestPrompt{}, err
 	}
 	var live []prompt.Fragment
-	if role != researcherRole {
+	if !role.readOnlyChild() {
 		catalog, shared, err := s.promptSkills(ctx, j.account)
 		if err != nil {
 			return requestPrompt{}, err
@@ -100,7 +103,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if role == codingRole && j.inPlanMode() {
 		mode = prompt.Plan
 	}
-	if mode == prompt.Plan || role == researcherRole {
+	if mode == prompt.Plan || role.readOnlyChild() {
 		access = "read_only"
 	}
 	roots := []string{"local:///mnt/space", "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers", "local://" + agentfs.SharedRoot, "local://" + agentfs.SharedSkillsRoot}
@@ -113,7 +116,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if j.memoryAllowed() {
 		roots = append(roots, "local://"+agentfs.MemoryPath, "local://"+agentfs.IndexRoot)
 	}
-	remote := role != researcherRole && j.remoteWorkspaceAllowed()
+	remote := !role.readOnlyChild() && j.remoteWorkspaceAllowed()
 	hasDevices := false
 	if remote {
 		listAliases := s.Devices.EnabledAliases
@@ -201,7 +204,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 		Command, Pwd      string
 	}{
 		Mode: mode, Resident: role == residentRole, Plan: mode == prompt.Plan, Remote: remote,
-		ReadOnly: mode == prompt.Plan || role == researcherRole, CanCopy: promptToolDescription(tools, "copy") != "",
+		ReadOnly: mode == prompt.Plan || role.readOnlyChild(), CanCopy: promptToolDescription(tools, "copy") != "",
 		ProjectWorkspace: restricted, Project: project, Memory: memory,
 		Command: command, Pwd: promptToolDescription(tools, "pwd"),
 	}
@@ -230,8 +233,11 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 			return requestPrompt{}, err
 		}
 	}
-	if role != researcherRole && !data.Plan {
-		overrides["tasks"], err = prompts.Render("framework-child-tasks", prompt.Default("tasks"))
+	if !role.readOnlyChild() && !data.Plan {
+		overrides["tasks"], err = prompts.Render("framework-child-tasks", struct {
+			Default string
+			PDF     bool
+		}{Default: prompt.Default("tasks"), PDF: promptToolDescription(tools, imageViewToolName) != ""})
 		if err != nil {
 			return requestPrompt{}, err
 		}
@@ -242,6 +248,8 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	switch role {
 	case residentRole:
 		roleTemplate = "resident-messaging"
+	case pdfRole:
+		roleTemplate = "pdf-agent-role"
 	case researcherRole:
 		researcher, err := prompts.Render("researcher-system", nil)
 		if err != nil {
@@ -264,7 +272,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	if command != "" {
 		selected = append(selected, policyTemplate{"tool_workflow", "tool-workflow"})
 	}
-	if role != researcherRole {
+	if !role.readOnlyChild() {
 		selected = append(selected, policyTemplate{"message_history", "message-history"}, policyTemplate{"communication_style", "emoji-policy"})
 	}
 	if promptToolDescription(tools, faceExpressionToolName) != "" {

@@ -15,10 +15,10 @@ import (
 	corefs "clara/pkg/tool/fs"
 )
 
-var ErrImageSourceTooLarge = errors.New("image exceeds the source size limit")
+var ErrFileSourceTooLarge = errors.New("file exceeds the source size limit")
 
-// ImageSource identifies the authorized version of a file read for image inspection.
-type ImageSource struct {
+// FileSource identifies the authorized version of a file read for inspection.
+type FileSource struct {
 	Canonical string
 	Name      string
 	Revision  string
@@ -26,39 +26,39 @@ type ImageSource struct {
 	Sensitive bool
 }
 
-// ReadImageSource resolves the file through the workspace and bounds the read before decoding.
-func (f Files) ReadImageSource(ctx context.Context, value string, maxBytes int64) (ImageSource, error) {
-	return f.imageSource(ctx, value, maxBytes, "")
+// ReadFileSource resolves the file through the workspace and bounds the read.
+func (f Files) ReadFileSource(ctx context.Context, value string, maxBytes int64) (FileSource, error) {
+	return f.fileSource(ctx, value, maxBytes, "")
 }
 
-// ValidateImageSource checks current access to the exact version without relying on cached bytes.
-func (f Files) ValidateImageSource(ctx context.Context, source ImageSource, maxBytes int64) error {
+// ValidateFileSource checks current access to the exact version without relying on cached bytes.
+func (f Files) ValidateFileSource(ctx context.Context, source FileSource, maxBytes int64) error {
 	if source.Canonical == "" || source.Revision == "" {
 		return fs.ErrInvalid
 	}
-	_, err := f.imageSource(ctx, source.Canonical, maxBytes, source.Revision)
+	_, err := f.fileSource(ctx, source.Canonical, maxBytes, source.Revision)
 	return err
 }
 
-func (f Files) imageSource(ctx context.Context, value string, maxBytes int64, expected string) (ImageSource, error) {
+func (f Files) fileSource(ctx context.Context, value string, maxBytes int64, expected string) (FileSource, error) {
 	maxBytes = min(maxBytes, f.Store.MaxFileBytes())
 	if value == "" || maxBytes <= 0 || maxBytes == math.MaxInt64 {
-		return ImageSource{}, fs.ErrInvalid
+		return FileSource{}, fs.ErrInvalid
 	}
-	return access(ctx, f, corefs.Path(value), func(name string) (ImageSource, error) {
-		return f.namespace().localImageSource(ctx, name, maxBytes, expected)
-	}, func(files corefs.FS, target Target) (ImageSource, error) {
-		return readRemoteImageSource(ctx, files, target, maxBytes, expected)
+	return access(ctx, f, corefs.Path(value), func(name string) (FileSource, error) {
+		return f.namespace().localFileSource(ctx, name, maxBytes, expected)
+	}, func(files corefs.FS, target Target) (FileSource, error) {
+		return readRemoteFileSource(ctx, files, target, maxBytes, expected)
 	})
 }
 
-func (n Namespace) localImageSource(ctx context.Context, name string, maxBytes int64, expected string) (ImageSource, error) {
+func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes int64, expected string) (FileSource, error) {
 	entry, err := n.lookup(name)
 	if err != nil {
-		return ImageSource{}, err
+		return FileSource{}, err
 	}
 	if entry.synthetic || entry.virtual == SpaceRoot {
-		return ImageSource{}, fs.ErrInvalid
+		return FileSource{}, fs.ErrInvalid
 	}
 	var content blob.DownloadContent
 	switch {
@@ -74,9 +74,9 @@ func (n Namespace) localImageSource(ctx context.Context, name string, maxBytes i
 		content, err = n.storage(entry).DownloadMetadata(ctx, n.Account, entry.physical)
 	}
 	if err != nil {
-		return ImageSource{}, err
+		return FileSource{}, err
 	}
-	source := ImageSource{
+	source := FileSource{
 		Canonical: (Target{Scheme: "local", Path: entry.virtual}).String(), Name: path.Base(entry.virtual),
 		Revision: content.Revision, Sensitive: entry.sensitive(),
 	}
@@ -86,11 +86,11 @@ func (n Namespace) localImageSource(ctx context.Context, name string, maxBytes i
 		}
 	}
 	if content.Size > maxBytes {
-		return ImageSource{}, imageSourceSizeError(maxBytes)
+		return FileSource{}, fileSourceSizeError(maxBytes)
 	}
 	if expected != "" {
 		if content.Revision != expected {
-			return ImageSource{}, blob.ErrVersionConflict
+			return FileSource{}, blob.ErrVersionConflict
 		}
 		return source, nil
 	}
@@ -98,34 +98,34 @@ func (n Namespace) localImageSource(ctx context.Context, name string, maxBytes i
 	return source, err
 }
 
-func readRemoteImageSource(ctx context.Context, files corefs.FS, target Target, maxBytes int64, expected string) (ImageSource, error) {
+func readRemoteFileSource(ctx context.Context, files corefs.FS, target Target, maxBytes int64, expected string) (FileSource, error) {
 	name := corefs.Path(target.Path)
 	entry, err := files.Stat(ctx, name)
 	if err != nil {
-		return ImageSource{}, err
+		return FileSource{}, err
 	}
 	if !entry.Mode.IsRegular() {
-		return ImageSource{}, fs.ErrInvalid
+		return FileSource{}, fs.ErrInvalid
 	}
 	if entry.Size > maxBytes {
-		return ImageSource{}, imageSourceSizeError(maxBytes)
+		return FileSource{}, fileSourceSizeError(maxBytes)
 	}
 	reader, err := files.Open(ctx, name)
 	if err != nil {
-		return ImageSource{}, err
+		return FileSource{}, err
 	}
 	data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
 	if err := errors.Join(err, reader.Close()); err != nil {
-		return ImageSource{}, err
+		return FileSource{}, err
 	}
 	if int64(len(data)) > maxBytes {
-		return ImageSource{}, imageSourceSizeError(maxBytes)
+		return FileSource{}, fileSourceSizeError(maxBytes)
 	}
 	digest := sha256.Sum256(data)
-	source := ImageSource{Canonical: target.String(), Name: path.Base(target.Path), Revision: hex.EncodeToString(digest[:])}
+	source := FileSource{Canonical: target.String(), Name: path.Base(target.Path), Revision: hex.EncodeToString(digest[:])}
 	if expected != "" {
 		if source.Revision != expected {
-			return ImageSource{}, blob.ErrVersionConflict
+			return FileSource{}, blob.ErrVersionConflict
 		}
 		return source, nil
 	}
@@ -133,6 +133,6 @@ func readRemoteImageSource(ctx context.Context, files corefs.FS, target Target, 
 	return source, nil
 }
 
-func imageSourceSizeError(maxBytes int64) error {
-	return fmt.Errorf("%w (%d bytes)", ErrImageSourceTooLarge, maxBytes)
+func fileSourceSizeError(maxBytes int64) error {
+	return fmt.Errorf("%w (%d bytes)", ErrFileSourceTooLarge, maxBytes)
 }

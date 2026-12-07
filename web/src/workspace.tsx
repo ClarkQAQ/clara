@@ -2,11 +2,11 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import { Check, ChevronLeft, ChevronRight, File, Folder, RotateCcw, Search, Zap } from 'lucide-react'
 import { api } from './api'
 import { Dialog } from './dialog'
+import { useKnowledgeCursor } from './knowledge-data'
 import { TooltipButton } from './tooltip'
 import { ChevronDownIcon, SettingsSliderIcon } from './openai-icons'
 import { modelReasoningLevels, type ModelChoice } from './reasoning'
 import { SettingRow, SettingsGroup } from './settings-components'
-import type { File as CloudFile } from './rpc/cloud/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
 
 export { Dialog }
@@ -150,25 +150,78 @@ export function ModelPicker({ ref, catalog, choice, change, refresh, onTriggerOp
   </div>
 }
 
-export function FilePicker({ close, pick, report, root = '/' }: {close:()=>void;pick:(file:CloudFile)=>void;report:Report;root?:string}) {
-  const [path,setPath]=useState(root)
-  const [term,setTerm]=useState('')
-  const [files,setFiles]=useState<CloudFile[]>([])
-  useEffect(()=>{
-    const controller=new AbortController()
-    void api.listFiles({path,term},{signal:controller.signal}).then(value=>setFiles(value.files)).catch(reason=>{if(!controller.signal.aborted)report(reason)})
-    return ()=>controller.abort()
-  },[path,term])
+function parentPath(path: string) {
+  return path.slice(0, path.lastIndexOf('/')) || '/'
+}
+
+export function FilePicker({ close, pick, root = '/' }: {close: () => void; pick: (paths: string[]) => void; root?: string}) {
+  const [path, setPath] = useState(root)
+  const [term, setTerm] = useState('')
+  const [selected, setSelected] = useState<Set<string>>()
+  const search = useRef<HTMLInputElement>(null)
+  const {items, busy, error, refresh} = useKnowledgeCursor(JSON.stringify([path, term]), async (_cursor, signal) => {
+    const result = await api.listFiles({path, term}, {signal})
+    return {items: result.files, cursor: ''}
+  })
+
+  function submit(paths: string[]) {
+    pick(paths)
+    close()
+  }
+
+  function toggle(filePath: string) {
+    setSelected(current => {
+      const next = new Set(current)
+      if (!next.delete(filePath)) next.add(filePath)
+      return next
+    })
+  }
+
   return <Dialog title="从资料库添加" close={close}>
-    <div className="picker-search"><Search /><input aria-label="搜索资料库" value={term} onChange={event=>setTerm(event.target.value)} /></div>
-    <div className="file-picker-path"><button type="button" className="icon" aria-label="上一级" disabled={path===root} onClick={()=>setPath(path.slice(0,path.lastIndexOf('/')) || '/')}><ChevronLeft /></button>{path}</div>
-    <div className="file-picker-list">
-      {!files.length && <p className="subtle">没有匹配的文件</p>}
-      {files.map(file=><button type="button" className="nav-row" key={file.path} onClick={()=>{
-        if(file.directory){setPath(file.path);setTerm('');return}
-        pick(file);close()
-      }}>{file.directory?<Folder />:<File />}{file.path.split('/').at(-1)}</button>)}
+    <div className="picker-search"><Search aria-hidden="true" />
+      <input ref={search} aria-label="搜索资料库" value={term} onChange={event => setTerm(event.target.value)} />
     </div>
+    <div className="file-picker-path">
+      <button type="button" className="icon" aria-label="上一级" disabled={path === root} onClick={() => setPath(parentPath(path))}>
+        <ChevronLeft aria-hidden="true" />
+      </button>{path}
+    </div>
+    <div className="file-picker-list">
+      {busy && <p className="subtle" role="status">正在读取文件…</p>}
+      {error && <div className="file-picker-error" role="status">
+        {error}<button type="button" className="chip" onClick={() => void refresh()}>重试</button>
+      </div>}
+      {!busy && !error && !items.length && <p className="subtle">没有匹配的文件</p>}
+      {items.map(file => {
+        const parent = parentPath(file.path)
+        const checked = file.directory ? undefined : selected?.has(file.path)
+        return <button type="button" className="nav-row" key={file.path} aria-pressed={checked} onClick={event => {
+          if (file.directory) {
+            setPath(file.path)
+            setTerm('')
+          } else if (selected || event.ctrlKey || event.metaKey) {
+            toggle(file.path)
+          } else {
+            submit([file.path])
+          }
+        }}>
+          {file.directory ? <Folder aria-hidden="true" /> : <File aria-hidden="true" />}
+          <span className="file-picker-name">
+            {file.path.split('/').at(-1)}
+            {parent !== path && <small>{parent}</small>}
+          </span>
+          {checked && <Check size={18} aria-hidden="true" />}
+        </button>
+      })}
+    </div>
+    {selected && <div className="dialog-actions file-picker-selection">
+      <span role="status">已选择 {selected.size} 个文件</span>
+      <button type="button" className="chip" onClick={() => {
+        setSelected(undefined)
+        search.current?.focus()
+      }}>取消多选</button>
+      <button type="button" className="primary" disabled={!selected.size} onClick={() => submit([...selected])}>添加</button>
+    </div>}
   </Dialog>
 }
 
