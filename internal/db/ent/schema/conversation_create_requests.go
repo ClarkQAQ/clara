@@ -29,6 +29,7 @@ func (ConversationCreateRequest) Fields() []ent.Field {
 		field.String("title"),
 		field.Bool("plan_mode").Optional().Nillable(),
 		field.Bool("temporary").Default(false),
+		field.Bool("temporary_personalization").Optional().Nillable().Immutable(),
 		field.JSON("meta", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 	}
 }

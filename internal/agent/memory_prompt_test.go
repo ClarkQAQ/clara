@@ -3,9 +3,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 
+	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/ent/agentcontext"
 	"clara/pkg/core/prompt"
@@ -271,6 +274,117 @@ func TestImportantMemoryAfterSavingTemporaryChatAndRebuildingContext(t *testing.
 	writeTestMemory(t, s, "updated-after-fold")
 	call = run(chat.ID, "folded input")
 	requireMemoryImmediatelyBefore(t, call, "updated-after-fold", "folded input")
+}
+
+func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
+	for _, scenario := range []struct {
+		name           string
+		personalize    *bool
+		includeMemory  bool
+		includeAccount bool
+	}{
+		{name: "enabled", personalize: new(true), includeMemory: true, includeAccount: true},
+		{name: "disabled", personalize: new(false)},
+		{name: "legacy", includeAccount: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			s := testService(t)
+			ctx := t.Context()
+			chat, err := s.CreateConversationWithFallback(ctx, "one", "Temporary personalization", "", false, "", "", true, nil,
+				ConversationCreationOptions{PlanMode: new(false), TemporaryPersonalization: scenario.personalize})
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeTestMemory(t, s, "account-personalization-memory")
+			write := func(scope blob.Scope, path, text string) {
+				t.Helper()
+				if err := s.Blobs.Scope(scope).Write(ctx, "one", path, []byte(text), 0600, true, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(blob.Instructions, blob.InstructionsPath, "account-personalization-rule")
+			write(blob.Space, "/AGENTS.md", "workspace-local-rule")
+			write(blob.Skills, "/catalog-skill/SKILL.md", "---\nname: catalog-skill\ndescription: A test skill\n---\nExplicit skill content")
+
+			const input = "temporary message with Explicit skill content"
+			draft := "temporary message"
+			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: input, Draft: &draft,
+				Skills: []ComposerSkill{{Name: "catalog-skill", Path: "local:///mnt/skills/catalog-skill/SKILL.md"}}}); err != nil {
+				t.Fatal(err)
+			}
+			j := nextJob(t, s, chat.ID)
+			if state, err := s.begin(ctx, j); err != nil || state == nil {
+				t.Fatalf("begin temporary run: %+v, %v", state, err)
+			}
+			if _, err := s.SaveTemporaryConversation(ctx, "one", chat.ID); err != nil {
+				t.Fatal(err)
+			}
+			inspected, _, err := s.readContextInspection(ctx, "one", chat.ID, nil, nil, &ContextInspection{})
+			if err != nil || !inspected.temporary || inspected.importantMemoryAllowed() != scenario.includeMemory ||
+				inspected.personalizationAllowed() != scenario.includeAccount {
+				t.Fatalf("context inspection lost temporary settings: %+v, %v", inspected, err)
+			}
+			namespace := s.workspaceNamespace(inspected)
+			for _, path := range []string{agentfs.MemoryPath, agentfs.IndexRoot} {
+				if _, err := namespace.Stat(ctx, path); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("temporary memory path %s is visible: %v", path, err)
+				}
+			}
+			if body, err := namespace.Read(ctx, agentfs.InstructionsPath); scenario.includeAccount {
+				if err != nil || string(body) != "account-personalization-rule" {
+					t.Fatalf("missing account instruction mount: %q, %v", body, err)
+				}
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("account instruction mount is visible: %q, %v", body, err)
+			}
+			language := &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
+				return residentTextStream("Done"), nil
+			}}
+			s.Model = language
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(language.calls) != 1 {
+				t.Fatalf("model calls after recovery: %d", len(language.calls))
+			}
+			call := language.calls[0]
+			user := promptLayerText(call, model.MessageRoleUser)
+			developer := promptLayerText(call, model.MessageRoleDeveloper)
+			for _, marker := range []struct {
+				text, source string
+				present      bool
+			}{
+				{"account-personalization-memory", user, scenario.includeMemory},
+				{"account-personalization-rule", user, scenario.includeAccount},
+				{`"catalog-skill" (source: local:///mnt/skills/catalog-skill/SKILL.md)`, user, scenario.includeAccount},
+				{"workspace-local-rule", user, true},
+				{input, user, true},
+				{"local:///mnt/index", developer, false},
+				{"<account_memory>", developer, scenario.includeMemory},
+			} {
+				if strings.Contains(marker.source, marker.text) != marker.present {
+					t.Errorf("prompt presence of %q want %t", marker.text, marker.present)
+				}
+			}
+			if scenario.includeMemory {
+				requireMemoryImmediatelyBefore(t, call, "account-personalization-memory", input)
+			}
+
+			writeTestMemory(t, s, "memory-after-save")
+			submitTest(t, s, chat.ID, "saved follow-up", "steer")
+			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(language.calls) != 2 {
+				t.Fatalf("model calls after follow-up: %d", len(language.calls))
+			}
+			call = language.calls[1]
+			requireMemoryImmediatelyBefore(t, call, "memory-after-save", "saved follow-up")
+			if !strings.Contains(promptLayerText(call, model.MessageRoleUser), "account-personalization-rule") {
+				t.Fatal("saved chat lost the account instructions")
+			}
+		})
+	}
 }
 
 func TestSavingTemporaryChatKeepsActiveRunIsolatedOnRecovery(t *testing.T) {

@@ -75,13 +75,26 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 	if err != nil || stopped.State != run.StateInterrupted {
 		t.Fatalf("stop with an unknown effect: %v, %v", stopped, err)
 	}
+	if offered, _ := continueTestTarget(t, s, chat); offered != "" {
+		t.Fatalf("unconfirmed turn offered for continuation: %s", offered)
+	}
 	if err := s.ConfirmInterrupted(ctx, "one", chat.ID, j.turn); err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, chat.ID, "continue", "steer")
+	turn, sequence := continueTestTarget(t, s, chat)
+	if turn != j.turn || sequence == 0 {
+		t.Fatalf("confirmed continuation target = %s/%d", turn, sequence)
+	}
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); err != nil {
+		t.Fatal(err)
+	}
 	probe := &capturedPromptModel{}
 	s.Model = probe
-	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+	resumed := nextJob(t, s, chat.ID)
+	if resumed.turn != j.turn {
+		t.Fatalf("confirmation started a different turn: %s", resumed.turn)
+	}
+	if err := s.run(ctx, resumed); err != nil {
 		t.Fatal(err)
 	}
 	if len(probe.calls) == 0 {
@@ -93,7 +106,8 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 		t.Fatalf("local calls %v and results %v do not match %v", calls, ids, want)
 	}
 	if !strings.Contains(results["wiki"], `"action":"write_document"`) || results["saved"] != "durable stdout" ||
-		results["lost"] != toolResultLost || results["not-started"] != toolNotDispatched || results["unknown"] != toolOutcomeUnknown {
+		results["lost"] != toolResultLost || results["not-started"] != toolNotDispatched ||
+		!strings.Contains(results["unknown"], "Continue without repeating this tool call") {
 		t.Fatalf("incorrect recovered results: %v", results)
 	}
 }
@@ -162,10 +176,23 @@ func TestStoppedParallelReadResultsDoNotRequireConfirmation(t *testing.T) {
 	if err != nil || stopped.State != run.StateStopped {
 		t.Fatalf("read interruption required confirmation: %v, %v", stopped, err)
 	}
-	submitTest(t, s, chat.ID, "continue", "steer")
+	turn, sequence := continueTestTarget(t, s, chat)
+	if turn != j.turn || sequence == 0 {
+		t.Fatalf("stopped continuation target = %s/%d", turn, sequence)
+	}
+	if _, err := s.Regenerate(ctx, "one", chat.ID, turn, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
+		t.Fatalf("stopped tool run could be regenerated: %v", err)
+	}
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); err != nil {
+		t.Fatal(err)
+	}
 	probe := &capturedPromptModel{}
 	s.Model = probe
-	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+	resumed := nextJob(t, s, chat.ID)
+	if resumed.turn != j.turn {
+		t.Fatalf("continue started a different turn: %s", resumed.turn)
+	}
+	if err := s.run(ctx, resumed); err != nil {
 		t.Fatal(err)
 	}
 	if len(probe.calls) == 0 {
@@ -210,8 +237,11 @@ func TestStoppedToolRecoveryDropsOversizeExchangeAsUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	current, err := s.DB.Run.Get(ctx, j.turn)
-	if err != nil || current.State != run.StateInterrupted || current.Acknowledged {
-		t.Fatalf("oversize recovery lost the confirmation requirement: %v, %v", current, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.State != run.StateInterrupted || current.Acknowledged {
+		t.Fatalf("oversize recovery state = %s, acknowledged = %t", current.State, current.Acknowledged)
 	}
 	recovered, err := readRunCheckpoint(ctx, s.DB.Client, j.conversation, current.Checkpoint)
 	if err != nil {

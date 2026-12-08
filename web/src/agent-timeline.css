@@ -51,6 +51,8 @@
 .chat-layout .timeline {
   scroll-padding-block: calc(var(--timeline-top-overlap) + 8px) calc(var(--timeline-bottom-overlap) + 8px);
 }
+.clara-chat .timeline[data-following] { overflow-anchor: none; }
+.clara-chat .timeline:focus-visible { outline-offset: -2px; }
 .chat-layout .chat-content {
   position: relative;
   padding-block-start: calc(var(--timeline-top-overlap) + var(--history-leading-space, 16px));
@@ -91,6 +93,30 @@
 .ordinary-message .bubble { max-width: 100%; padding: 0; line-height: 1.6; }
 .ordinary-message.mine .bubble { max-width: 73%; padding: 9px 14px; border-radius: 19px; color: #fff; background: color-mix(in srgb, var(--accent) 78%, #201720); }
 .ordinary-message.mine .message-file-bubble { max-width: 73%; }
+.message-editor {
+  display: grid;
+  align-self: stretch;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--panel);
+}
+.message-editor textarea {
+  width: 100%;
+  min-width: 0;
+  max-height: min(40dvh, 20rem);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: var(--content-size);
+  line-height: 1.6;
+  resize: vertical;
+}
+.message-editor blockquote { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.message-editor-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.message-editor-actions button { min-height: 36px; }
 .ordinary-message[data-turn-target] :is(.bubble, .message-file) {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -160,6 +186,10 @@
 .message-footer .icon[aria-disabled='true'], .proposal-card .icon[aria-disabled='true'] { cursor: wait; opacity: .6; }
 .turn-retry { display: inline-flex; align-items: center; gap: 6px; margin-block-start: 6px; }
 .icon.jump-latest { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--timeline-bottom-overlap) + 8px); transform: translateX(-50%); width: 34px; height: 34px; border: 1px solid var(--edge); border-radius: 50%; color: var(--foreground); background: var(--panel); box-shadow: 0 2px 12px #0004; }
+.clara-chat .icon.jump-latest { width: 36px; height: 36px; }
+[data-reduced-motion="false"] .clara-chat .jump-latest { animation: clara-jump-latest-in 140ms ease-out; }
+@keyframes clara-jump-latest-in { from { opacity: 0; translate: 0 4px; } }
+@media (pointer: coarse) { .clara-chat .icon.jump-latest { width: 44px; height: 44px; } }
 
 .agent-turn { min-width: 0; margin-bottom: 12px; overflow-wrap: anywhere; }
 .turn-error { white-space: pre-wrap; }

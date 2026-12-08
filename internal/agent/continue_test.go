@@ -10,6 +10,7 @@ import (
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
+	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/relay"
 	"clara/pkg/model"
@@ -102,14 +103,24 @@ func TestContinueTurnResumesLegacyCheckpoint(t *testing.T) {
 		t.Fatalf("expected a stream error after the tool step, got %v (%d calls)", err, old.calls)
 	}
 	state.Final, state.ModelReplayable = "Legacy partial reply", nil
+	state.ToolBoundary = nil
 	finishContinueFixture(t, s, j, state)
-	submitTest(t, s, chat.ID, "Keep this queued", "queue")
 	turn, sequence := continueTestTarget(t, s, chat)
 	if turn != input.TurnID || sequence <= 0 {
 		t.Fatalf("resume target = %q/%d", turn, sequence)
 	}
-	if _, err := s.Regenerate(ctx, "one", chat.ID, turn, "", nil); !errors.Is(err, ErrStaleRetry) {
+	if _, err := s.Regenerate(ctx, "one", chat.ID, turn, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
 		t.Fatalf("legacy client could regenerate a resumable turn: %v", err)
+	}
+	next := submitTest(t, s, chat.ID, "Later queued message", "queue")
+	if offered, _ := continueTestTarget(t, s, chat); offered != "" {
+		t.Fatalf("continuation offered behind a queued message: %q", offered)
+	}
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); !errors.Is(err, ErrStaleContinue) {
+		t.Fatalf("older page continued ahead of a queued message: %v", err)
+	}
+	if err := s.DB.Submission.Update().Where(submission.KeyEQ(next.MessageID)).SetStatus(submission.StatusRemoved).Exec(ctx); err != nil {
+		t.Fatal(err)
 	}
 	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence+1, nil); !errors.Is(err, ErrStaleContinue) {
 		t.Fatalf("wrong failure sequence accepted: %v", err)
@@ -135,10 +146,6 @@ func TestContinueTurnResumesLegacyCheckpoint(t *testing.T) {
 	if err != nil || reply.Body != "Resumed answer" {
 		t.Fatalf("unexpected resumed reply: %v, %v", reply, err)
 	}
-	q := queueTest(t, s, chat.ID)
-	if !q.Paused || len(q.Messages) != 1 || q.Messages[0].Text != "Keep this queued" {
-		t.Fatalf("queue changed during continuation: %+v", q)
-	}
 	countTest(t, 1, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID)))
 	countTest(t, 1, s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(turn), turninput.DeliveredEQ(true)))
 	countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("tool.result")))
@@ -155,6 +162,8 @@ func TestContinueTurnRejectsStaleOrUnsafeCheckpoint(t *testing.T) {
 			j := nextJob(t, s, chat.ID)
 			state := startedContinueFixture(t, s, j)
 			state.ModelReplayable = new(name != "unsafe stream")
+			state.ToolBoundary = new(true)
+			state.RecoveryBlocked = name == "unsafe stream"
 			finishContinueFixture(t, s, j, state)
 			failed, err := s.DB.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("state"), event.BodyEQ("failed")).OnlyID(ctx)
 			if err != nil {
@@ -189,6 +198,109 @@ func TestContinueTurnRejectsStaleOrUnsafeCheckpoint(t *testing.T) {
 	}
 }
 
+func TestOrdinaryRecoveryDoesNotReplayUnfinishedProviderTool(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	input := submitTest(t, s, chat.ID, "Check the resource.", "steer")
+	s.Model = &capturedPromptModel{reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
+		return residentPartsStream(
+			model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "provider-tool", ToolCallName: "provider_action", ProviderExecuted: true},
+			model.StreamPart{Type: model.StreamPartTypeError, Error: errors.New("provider interrupted")},
+		), nil
+	}}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.DB.Run.Get(ctx, input.TurnID)
+	if err != nil || current.State != run.StateFailed {
+		t.Fatalf("provider break: %v, %v", current, err)
+	}
+	var saved checkpoint
+	if err := json.Unmarshal(current.Checkpoint, &saved); err != nil || !saved.RecoveryBlocked {
+		t.Fatalf("provider operation was not recorded: %v, %v", saved.RecoveryBlocked, err)
+	}
+	if turn, _ := continueTestTarget(t, s, chat); turn != "" {
+		t.Fatalf("unfinished provider operation would be replayed: %q", turn)
+	}
+	if _, err := s.Regenerate(ctx, "one", chat.ID, input.TurnID, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
+		t.Fatalf("unfinished provider operation could be regenerated: %v", err)
+	}
+}
+
+func TestOrdinaryRecoveryIgnoresToolsFromEarlierTurns(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	submitTest(t, s, chat.ID, "Earlier input.", "steer")
+	j := nextJob(t, s, chat.ID)
+	state := startedContinueFixture(t, s, j)
+	state.History = append(state.History,
+		model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+			model.ToolCallPart{ToolCallID: "earlier", ToolName: "read", Input: "{}"},
+		}},
+		model.Message{Role: model.MessageRoleTool, Content: []model.MessagePart{
+			model.ToolResultPart{ToolCallID: "earlier", Output: model.ToolResultOutputContentText{Text: "Earlier result."}},
+		}},
+	)
+	if err := s.finish(ctx, j, state, "completed", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	input := submitTest(t, s, chat.ID, "Latest input.", "steer")
+	j = nextJob(t, s, chat.ID)
+	state = startedContinueFixture(t, s, j)
+	state.ModelReplayable = new(true)
+	finishContinueFixture(t, s, j, state)
+	if turn, _ := continueTestTarget(t, s, chat); turn != "" {
+		t.Fatalf("earlier tool blocked regenerating %q", turn)
+	}
+	if replacement, err := s.Regenerate(ctx, "one", chat.ID, input.TurnID, "", nil, nil); err != nil || replacement == input.TurnID {
+		t.Fatalf("regenerate without a current tool call = %q, %v", replacement, err)
+	}
+}
+
+func TestContinueTrackedPlanWithoutNewInput(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	planID := saveTestProposal(t, s, chat.ID, "# Tracked plan")
+	if _, err := s.ApprovePlan(ctx, "one", chat.ID, planID, nil); err != nil {
+		t.Fatal(err)
+	}
+	first := nextJob(t, s, chat.ID)
+	state := startedContinueFixture(t, s, first)
+	if err := s.finish(ctx, first, state, "stopped", ""); err != nil {
+		t.Fatal(err)
+	}
+	_, resumed, err := s.ControlPlan(ctx, "one", chat.ID, planID, "resume")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err = s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.ToolBoundary = new(true)
+	if err := s.save(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Stop(ctx, "one", chat.ID, false, j.turn); err != nil {
+		t.Fatal(err)
+	}
+	turn, sequence := continueTestTarget(t, s, chat)
+	if turn != resumed || sequence == 0 {
+		t.Fatalf("tracked plan continuation = %s/%d, want %s", turn, sequence, resumed)
+	}
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); err != nil {
+		t.Fatal(err)
+	}
+	if next := nextJob(t, s, chat.ID); next.turn != turn || next.planID != planID {
+		t.Fatalf("tracked plan started a different turn: %+v", next)
+	}
+}
+
 func startedContinueFixture(t *testing.T, s *Service, j job) *checkpoint {
 	t.Helper()
 	state, err := s.begin(t.Context(), j)
@@ -214,8 +326,11 @@ func continueTestTarget(t *testing.T, s *Service, chat *ent.Conversation) (strin
 	var turn string
 	var sequence int64
 	if err := s.DB.Read(t.Context(), func(tx *ent.Tx) error {
-		var err error
-		turn, sequence, err = ContinueTarget(t.Context(), tx, chat)
+		current, err := tx.Conversation.Get(t.Context(), chat.ID)
+		if err != nil {
+			return err
+		}
+		turn, sequence, err = ContinueTarget(t.Context(), tx, current)
 		return err
 	}); err != nil {
 		t.Fatal(err)

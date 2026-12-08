@@ -53,6 +53,8 @@ message Conversation {
   int64 branch_after_message_sequence = 21;
   // Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space.
   google.protobuf.Struct meta = 22;
+  // The personalization choice for this temporary conversation. Absent for legacy and saved chats.
+  optional bool temporary_personalization = 23;
 }
 
 // A workspace file associated with a message.
@@ -201,7 +203,7 @@ message Turn {
   // End time in Unix milliseconds. Zero until the turn ends.
   int64 finished_at = 7;
   ErrorDetail error_detail = 8;
-  // Failure event sequence required to continue this turn. Zero when continuation is unavailable.
+  // Terminal event sequence required to continue this turn. Zero when continuation is unavailable.
   int64 continue_sequence = 9;
 }
 
@@ -405,6 +407,8 @@ message CreateConversationRequest {
   string fallback_title = 7;
   // Initial plan mode for an ordinary conversation. Omit to use the account preference.
   optional bool plan_mode = 8;
+  // Whether this temporary chat uses account personalization. Omit for legacy behavior.
+  optional bool temporary_personalization = 9;
 }
 
 // Result of creating a conversation or getting the existing personal Agent conversation.
@@ -513,6 +517,16 @@ message GetTimelineResponse {
   ConversationPlan plan = 17;
   // Current proposal awaiting approval.
   ConversationPlan pending_plan = 18;
+  // Original web message eligible for editing and retrying.
+  EditableTurnInput editable_input = 19;
+}
+
+message EditableTurnInput {
+  string message_id = 1;
+  // Message text before composer skill instructions are added.
+  string draft = 2;
+  // The message can be retried with empty text when it has attachments.
+  bool has_attachments = 3;
 }
 
 // Turn file messages used to resolve links in message text. Each file message is displayed separately.
@@ -618,6 +632,15 @@ message RegenerateReplyRequest {
   }
   // Model and reasoning settings for this retry. Omit to use the conversation settings.
   ModelSelection model_selection = 4;
+  // Optionally replace the original message text before retrying the turn.
+  TurnInputEdit edit = 5;
+}
+
+message TurnInputEdit {
+  // ID from the latest GetTimeline response.
+  string message_id = 1;
+  // Edited draft. Existing attachments and composer skills are retained.
+  string text = 2;
 }
 
 // The new turn created by regenerating a reply.
@@ -626,11 +649,11 @@ message RegenerateReplyResponse {
   string turn_id = 1;
 }
 
-// Continues the specified failure of an ordinary conversation or personal Agent turn.
+// Continues an eligible failed, stopped, or acknowledged interrupted turn.
 message ContinueTurnRequest {
   // Conversation ID.
   string id = 1;
-  // Failed turn ID.
+  // Turn ID to resume.
   string turn_id = 2;
   // Continuation sequence from the turn in the latest timeline snapshot.
   int64 failure_sequence = 3;

@@ -164,7 +164,7 @@ func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
 	}
 	checkRequest(wantSizes)
 	requireNoPersistedInputImages(t, s, first.TurnID)
-	regenerated, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil)
+	regenerated, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

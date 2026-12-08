@@ -13,6 +13,7 @@ import (
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agenttickrun"
+	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/residentagent"
 	"clara/pkg/model"
@@ -102,6 +103,11 @@ func TestAgentTickConditionalCommit(t *testing.T) {
 	}
 
 	third := requireTickClaim(t, s, "tick-3", status.NextAt)
+	stateEvents := s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ("state"), event.TurnIDEQ(""))
+	started, err := stateEvents.Clone().Order(ent.Desc(event.FieldID)).FirstID(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	finish = status.NextAt + 500
 	staged := tickResidentResult{
 		tickOrganizationReport: tickOrganizationReport{Summary: "Uncommitted summary.", NextAfter: time.Minute},
@@ -109,6 +115,7 @@ func TestAgentTickConditionalCommit(t *testing.T) {
 	if err := s.finishAgentTick(ctx, third, staged, context.DeadlineExceeded, finish); err != nil {
 		t.Fatal(err)
 	}
+	countTest(t, 1, stateEvents.Where(event.IDGT(started)))
 	status = requireTickStatus(t, s, finish+status.Interval.Milliseconds(), "failed", "timeout")
 	if status.Runs[0].OrganizationSummary != "" {
 		t.Fatalf("failed Tick published a summary: %+v", status)
@@ -243,7 +250,7 @@ func TestAgentTickFollowsSettleAgainstClaimedRevisions(t *testing.T) {
 }
 
 func TestAgentTickRecoveryAndHistory(t *testing.T) {
-	s, _, at := testAgentTickOwner(t)
+	s, chat, at := testAgentTickOwner(t)
 	ctx := t.Context()
 	s.TickInterval = 10 * time.Minute
 	if err := s.capAgentTickSchedules(ctx); err != nil {
@@ -272,9 +279,12 @@ func TestAgentTickRecoveryAndHistory(t *testing.T) {
 	if claimed.Load() != 1 || !status.Running {
 		t.Fatalf("concurrent Tick claim count %d, status %+v", claimed.Load(), status)
 	}
+	stateEvents := s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ("state"), event.TurnIDEQ(""))
+	countTest(t, 1, stateEvents.Clone())
 	if err := s.recoverAgentTicks(ctx, at+100); err != nil {
 		t.Fatal(err)
 	}
+	countTest(t, 2, stateEvents)
 	status = requireTickStatus(t, s, at+100+s.TickInterval.Milliseconds(), "interrupted", "server_restarted")
 	if status.Running {
 		t.Fatalf("recovered Tick still running: %+v", status)

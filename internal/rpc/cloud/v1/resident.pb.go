@@ -611,6 +611,8 @@ type GetClaraTimelineResponse struct {
 	Reactions []*ClaraMessageReactionState `protobuf:"bytes,9,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	// Event sequence of the last message clear. Discard cached pages when it changes.
 	TimelineRevision int64 `protobuf:"varint,10,opt,name=timeline_revision,json=timelineRevision,proto3" json:"timeline_revision,omitempty"`
+	// Whether the personal Agent is running a heartbeat. Set on the newest page only.
+	HeartbeatRunning bool `protobuf:"varint,11,opt,name=heartbeat_running,json=heartbeatRunning,proto3" json:"heartbeat_running,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -713,6 +715,13 @@ func (x *GetClaraTimelineResponse) GetTimelineRevision() int64 {
 		return x.TimelineRevision
 	}
 	return 0
+}
+
+func (x *GetClaraTimelineResponse) GetHeartbeatRunning() bool {
+	if x != nil {
+		return x.HeartbeatRunning
+	}
+	return false
 }
 
 // Reactions from the current account and personal Agent on the same message.
@@ -1144,7 +1153,7 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\x03R\x06before\x12,\n" +
 	"\x0freactions_after\x18\x04 \x01(\x03H\x00R\x0ereactionsAfter\x88\x01\x01B\x12\n" +
-	"\x10_reactions_after\"\xd9\x03\n" +
+	"\x10_reactions_after\"\x86\x04\n" +
 	"\x18GetClaraTimelineResponse\x121\n" +
 	"\bmessages\x18\x01 \x03(\v2\x15.cloud.v1.ChatMessageR\bmessages\x12$\n" +
 	"\x05turns\x18\x02 \x03(\v2\x0e.cloud.v1.TurnR\x05turns\x12\x16\n" +
@@ -1156,7 +1165,8 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\x12context_operations\x18\b \x03(\v2\x1a.cloud.v1.ContextOperationR\x11contextOperations\x12A\n" +
 	"\treactions\x18\t \x03(\v2#.cloud.v1.ClaraMessageReactionStateR\treactions\x12+\n" +
 	"\x11timeline_revision\x18\n" +
-	" \x01(\x03R\x10timelineRevision\"\x94\x01\n" +
+	" \x01(\x03R\x10timelineRevision\x12+\n" +
+	"\x11heartbeat_running\x18\v \x01(\bR\x10heartbeatRunning\"\x94\x01\n" +
 	"\x19ClaraMessageReactionState\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +

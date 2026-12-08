@@ -79,7 +79,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		return requestPrompt{}, err
 	}
 	var live []prompt.Fragment
-	if !role.readOnlyChild() {
+	if !role.readOnlyChild() && j.personalizationAllowed() {
 		catalog, shared, err := s.promptSkills(ctx, j.account)
 		if err != nil {
 			return requestPrompt{}, err
@@ -90,6 +90,8 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		if shared.Text != "" {
 			live = append(live, shared)
 		}
+	}
+	if !role.readOnlyChild() {
 		fragments, err = s.appendRunContext(ctx, j, role, tasks, fragments)
 		if err != nil {
 			return requestPrompt{}, err
@@ -105,18 +107,21 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if mode == prompt.Plan || role.readOnlyChild() {
 		access = "read_only"
 	}
-	roots := []string{
-		"local://" + agentfs.SpaceRoot, "local://" + agentfs.InstructionsPath,
-		"local://" + agentfs.SkillsRoot, "local://" + agentfs.StickersRoot,
-		"local://" + agentfs.SkillPacksRoot, "local://" + agentfs.StickerPacksRoot, "local://" + agentfs.SharedRoot,
+	roots := []string{"local://" + agentfs.SpaceRoot}
+	if j.personalizationAllowed() {
+		roots = append(roots, "local://"+agentfs.InstructionsPath)
 	}
+	roots = append(roots,
+		"local://"+agentfs.SkillsRoot, "local://"+agentfs.StickersRoot,
+		"local://"+agentfs.SkillPacksRoot, "local://"+agentfs.StickerPacksRoot, "local://"+agentfs.SharedRoot,
+	)
 	if s.Knowledge != nil {
 		roots = append(roots, "local://"+agentfs.WikiRoot)
 	}
 	if j.project != nil && j.project.ID != "" {
 		roots = append(roots, "local://"+agentfs.ProjectInstructionsRoot)
 	}
-	if j.memoryAllowed() {
+	if !j.temporary {
 		roots = append(roots, "local://"+agentfs.MemoryPath, "local://"+agentfs.IndexRoot)
 	}
 	remote := !role.readOnlyChild() && j.remoteWorkspaceAllowed()
@@ -163,7 +168,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		}
 		fragments = append(fragments, developerPolicy("calendar_instructions", policy))
 	}
-	result, err := assemblePrompt(role, mode, command, tools, fragments, restricted, j.project != nil && j.project.ID != "", j.memoryAllowed(), remote)
+	result, err := assemblePrompt(j, role, mode, command, tools, fragments, remote)
 	if err != nil {
 		return requestPrompt{}, err
 	}
@@ -196,19 +201,22 @@ func promptToolDescription(tools []tool.Tool, name string) string {
 	return ""
 }
 
-func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, restricted, project, memory, remote bool) (requestPrompt, error) {
+func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, remote bool) (requestPrompt, error) {
 	data := struct {
 		Mode              prompt.Mode
 		Resident, Plan    bool
 		Remote            bool
 		ReadOnly, CanCopy bool
 		ProjectWorkspace  bool
-		Project, Memory   bool
+		Project           bool
+		Personalized      bool
+		MemoryFiles       bool
 		Command, Pwd      string
 	}{
 		Mode: mode, Resident: role == residentRole, Plan: mode == prompt.Plan, Remote: remote,
 		ReadOnly: mode == prompt.Plan || role.readOnlyChild(), CanCopy: promptToolDescription(tools, "copy") != "",
-		ProjectWorkspace: restricted, Project: project, Memory: memory,
+		ProjectWorkspace: workspaceRoot(j.project) != "", Project: j.project != nil && j.project.ID != "",
+		Personalized: j.personalizationAllowed(), MemoryFiles: !j.temporary,
 		Command: command, Pwd: promptToolDescription(tools, "pwd"),
 	}
 	paths, err := prompts.Render("workspace-paths", data)
@@ -281,7 +289,7 @@ func assemblePrompt(role agentRole, mode prompt.Mode, command string, tools []to
 	if promptToolDescription(tools, faceExpressionToolName) != "" {
 		selected = append(selected, policyTemplate{"face_expression", "face-expression-policy"})
 	}
-	if data.Memory {
+	if j.importantMemoryAllowed() {
 		selected = append(selected, policyTemplate{"account_memory", "account-memory"})
 	}
 	policies := make([]prompt.Fragment, 0, len(selected))

@@ -131,7 +131,7 @@ func asConversation(value *ent.Conversation) *v1.Conversation {
 	if clara {
 		avatarPath = agent.ResolvePersonalAgentAvatarPath(avatarPath)
 	}
-	return &v1.Conversation{
+	result := &v1.Conversation{
 		Id: value.ID, Title: value.Title, Clara: clara, Archived: value.Archived, HideDetails: value.HideDetails,
 		UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == conversation.KindOrdinary && value.PlanMode, Pinned: value.Pinned, Color: value.Color,
 		Paused: value.Paused, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
@@ -139,6 +139,10 @@ func asConversation(value *ent.Conversation) *v1.Conversation {
 		BranchSourceId: value.BranchSourceID, BranchSourceTitle: value.BranchSourceTitle, BranchAfterMessageSequence: value.BranchAfterMessageSequence,
 		Meta: asConversationMeta(value.Meta),
 	}
+	if value.Temporary {
+		result.TemporaryPersonalization = value.TemporaryPersonalization
+	}
+	return result
 }
 
 func asConversationMeta(raw json.RawMessage) *structpb.Struct {
@@ -172,7 +176,9 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 	message.SendKey = sendMessageKey(value.Key, value.SendKey)
 	if file, err := agent.MessageFile(value); err == nil && file != nil {
 		message.Attachment = asFileAttachment(file)
-		message.Text = ""
+		if value.Role != "user" || value.ChannelID != "web" || value.SendKey != "" {
+			message.Text = ""
+		}
 	}
 	message.SpeechEligible = agent.MessageSpeechText(value) != ""
 	message.Feedback = v1.MessageFeedback(value.Feedback)
@@ -309,7 +315,9 @@ func (s *Server) CreateConversation(ctx context.Context, req *connect.Request[v1
 		return nil, s.rpcError(ctx, err)
 	}
 	value, err := s.Agents.CreateConversationWithFallback(ctx, account.ID, req.Msg.Title, req.Msg.FallbackTitle,
-		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta, req.Msg.PlanMode)
+		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta, agent.ConversationCreationOptions{
+			PlanMode: req.Msg.PlanMode, TemporaryPersonalization: req.Msg.TemporaryPersonalization,
+		})
 	return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }
 

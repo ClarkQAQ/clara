@@ -39,6 +39,7 @@ type job struct {
 	modelAlias, effort, retiredMode               string
 	planID                                        string
 	plan, temporary                               bool
+	temporaryPersonalization                      *bool
 	project                                       *projectWorkspace
 	researchCleanup                               *researchTaskCleanup
 	tick                                          *tickResidentResult
@@ -47,28 +48,31 @@ type job struct {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
-	PromptWindow         json.RawMessage `json:"-"`
-	Temporary            bool            `json:",omitempty"`
-	PrivateImage         bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
-	PendingMemory        []memoryChange  `json:",omitempty"`
-	PendingInputs        int             `json:",omitempty"` // Unsent messages at the end of History.
-	Rewrite              *contextRewrite `json:",omitempty"`
-	ContextVersion       int64
-	StagedFinal          bool
-	History              []model.Message
-	Staged               []model.Message
-	Results              map[string]model.Message
-	Effects              map[string]bool
-	ReadCalls            map[string]bool
-	Final                string
-	Complete             bool
-	PlanOutcome          string `json:",omitempty"`
-	PlanSummary          string `json:",omitempty"`
-	ReplyReminderFor     int64  `json:",omitempty"`
-	ReplyAcceptedFor     *int64 `json:",omitempty"`
-	StagedReplyInputID   int64  `json:",omitempty"`
-	ModelReplayable      *bool  `json:",omitempty"`
-	ContinuationSequence int64  `json:",omitempty"`
+	PromptWindow             json.RawMessage `json:"-"`
+	Temporary                bool            `json:",omitempty"`
+	TemporaryPersonalization *bool           `json:",omitempty"`
+	PrivateImage             bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
+	PendingMemory            []memoryChange  `json:",omitempty"`
+	PendingInputs            int             `json:",omitempty"` // Unsent messages at the end of History.
+	Rewrite                  *contextRewrite `json:",omitempty"`
+	ContextVersion           int64
+	StagedFinal              bool
+	History                  []model.Message
+	Staged                   []model.Message
+	Results                  map[string]model.Message
+	Effects                  map[string]bool
+	ReadCalls                map[string]bool
+	Final                    string
+	Complete                 bool
+	PlanOutcome              string `json:",omitempty"`
+	PlanSummary              string `json:",omitempty"`
+	ReplyReminderFor         int64  `json:",omitempty"`
+	ReplyAcceptedFor         *int64 `json:",omitempty"`
+	StagedReplyInputID       int64  `json:",omitempty"`
+	ModelReplayable          *bool  `json:",omitempty"`
+	ToolBoundary             *bool  `json:",omitempty"` // Nil in checkpoints written before tool boundaries were tracked.
+	RecoveryBlocked          bool   `json:",omitempty"`
+	ContinuationSequence     int64  `json:",omitempty"`
 }
 
 func (state *checkpoint) appendPendingInputs(messages ...model.Message) {
@@ -81,7 +85,6 @@ func (s *Service) run(ctx context.Context, j job) error {
 	if err != nil {
 		return err
 	}
-	j.temporary = conversation.Temporary
 	j.project, err = readProject(ctx, s.DB.Client, j.account, conversation.GroupID)
 	if errors.Is(err, blob.ErrProjectFolderRequired) {
 		state, beginErr := s.begin(ctx, j)
@@ -109,8 +112,11 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		j.researchCleanup = newResearchTaskCleanup(ctx)
 		defer func() { j.researchCleanup.finish(ctx, runErr) }()
 	}
-	j.temporary = j.temporary || state.Temporary
+	j.temporary, j.temporaryPersonalization = state.Temporary, state.TemporaryPersonalization
 	state.ModelReplayable = new(false)
+	if j.kind == "ordinary" && state.ToolBoundary == nil {
+		state.ToolBoundary = new(false)
+	}
 	if j.temporary {
 		ctx = relay.WithoutRequestBodyLogging(ctx)
 	}
@@ -277,6 +283,9 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			return err
 		}
 
+		if chat.Temporary && !state.Temporary {
+			state.Temporary, state.TemporaryPersonalization = true, chat.TemporaryPersonalization
+		}
 		if current.State == run.StateRunning {
 			resumed = true
 			var pendingOperation string
@@ -298,8 +307,7 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		if !chat.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 		}
-		if j.temporary {
-			state.Temporary = true
+		if state.Temporary {
 			if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 				return err
 			}
@@ -971,6 +979,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	stopPreview := func() {}
 	defer func() { stopPreview() }()
 	attempt := 0
+	providerToolIDs := make(map[string]struct{})
+	var recoveryAlreadyBlocked bool
 	startAttempt := func(attemptCtx context.Context) (context.Context, error) {
 		stopPreview()
 		reasoning = nil
@@ -1001,6 +1011,8 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnStepStart: func(step int) error {
 			attempt = 0
+			clear(providerToolIDs)
+			recoveryAlreadyBlocked = state.RecoveryBlocked
 			state.ModelReplayable = new(false)
 			stepNumber, stepStarted = step, time.Now()
 			s.Log.DebugContext(ctx, "agent model step started", "step", step)
@@ -1065,7 +1077,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return ctx, core.PrepareStepResult{}, err
 			}
 			window, _ := prompt.LoadWindow(state.PromptWindow)
-			if j.memoryAllowed() {
+			if j.importantMemoryAllowed() {
 				pending, err := s.restorePromptMemory(ctx, j, &window, state.PendingMemory)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
@@ -1163,6 +1175,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 		OnChunk: func(part model.StreamPart) error {
+			if j.kind == "ordinary" {
+				if id, ok := providerToolPart(part); ok {
+					providerToolIDs[id] = struct{}{}
+					if !state.RecoveryBlocked {
+						if err := s.recordProviderToolBoundary(ctx, j, state); err != nil {
+							return err
+						}
+					}
+				}
+			}
 			if part.Type == model.StreamPartTypeFinish {
 				stepUsage = part.Usage
 				state.StagedFinal = part.FinishReason == model.FinishReasonStop
@@ -1174,6 +1196,12 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnModelMessages: func(messages []model.Message) error {
 			messages = pairedProviderTools(messages)
+			if j.kind == "ordinary" && toolExchange(messages) {
+				state.ToolBoundary = new(true)
+				if !recoveryAlreadyBlocked && len(providerToolIDs) > 0 && providerToolsSaved(messages, providerToolIDs) {
+					state.RecoveryBlocked = false
+				}
+			}
 			state.PendingInputs = 0
 			state.StagedReplyInputID = 0
 			if stepReplyInput != nil {

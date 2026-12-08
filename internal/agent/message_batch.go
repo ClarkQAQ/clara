@@ -141,7 +141,7 @@ func replyMessageText(row *ent.Message) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if file != nil {
+	if file != nil && (row.Role != "user" || row.ChannelID != "web" || row.SendKey != "" || row.Body == "") {
 		return file.Name, nil
 	}
 	return row.Body, nil

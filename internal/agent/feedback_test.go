@@ -182,6 +182,11 @@ func checkAutomaticExecutionFeedback(t *testing.T, s *Service) {
 	chat := ordinaryTest(t, s)
 	first := submitTest(t, s, chat.ID, "\u751f\u6210\u56de\u590d", "steer")
 	firstJob := nextJob(t, s, chat.ID)
+	state := startedContinueFixture(t, s, firstJob)
+	language := &continueModel{}
+	if err := s.stream(ctx, firstJob, state, language); err == nil || language.calls != 2 {
+		t.Fatalf("expected interruption after a completed tool: %v (%d calls)", err, language.calls)
+	}
 	s.Model = nil
 	for range 2 {
 		if err := s.run(ctx, firstJob); err != nil {
@@ -278,7 +283,7 @@ func checkMessageFeedbackSurvivesRegenerationAndChatDeletion(t *testing.T, s *Se
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Regenerate(ctx, "one", chat.ID, turn.TurnID, "", nil); err != nil {
+	if _, err := s.Regenerate(ctx, "one", chat.ID, turn.TurnID, "", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	countTest(t, 0, s.DB.Message.Query().Where(message.KeyEQ(reply)))

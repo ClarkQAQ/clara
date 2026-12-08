@@ -46,6 +46,7 @@ func (Conversation) Fields() []ent.Field {
 		field.Bool("locked").Default(false),
 		field.Int64("read_sequence").Default(0),
 		field.Bool("temporary").Default(false),
+		field.Bool("temporary_personalization").Optional().Nillable().Immutable(),
 		field.String("branch_source_id").Default(""),
 		field.String("branch_source_title").Default(""),
 		field.Int64("branch_after_message_sequence").Default(0),

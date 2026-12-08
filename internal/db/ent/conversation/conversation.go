@@ -63,6 +63,8 @@ const (
 	FieldReadSequence = "read_sequence"
 	// FieldTemporary holds the string denoting the temporary field in the database.
 	FieldTemporary = "temporary"
+	// FieldTemporaryPersonalization holds the string denoting the temporary_personalization field in the database.
+	FieldTemporaryPersonalization = "temporary_personalization"
 	// FieldBranchSourceID holds the string denoting the branch_source_id field in the database.
 	FieldBranchSourceID = "branch_source_id"
 	// FieldBranchSourceTitle holds the string denoting the branch_source_title field in the database.
@@ -249,6 +251,7 @@ var Columns = []string{
 	FieldLocked,
 	FieldReadSequence,
 	FieldTemporary,
+	FieldTemporaryPersonalization,
 	FieldBranchSourceID,
 	FieldBranchSourceTitle,
 	FieldBranchAfterMessageSequence,
@@ -466,6 +469,11 @@ func ByReadSequence(opts ...sql.OrderTermOption) OrderOption {
 // ByTemporary orders the results by the temporary field.
 func ByTemporary(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTemporary, opts...).ToFunc()
+}
+
+// ByTemporaryPersonalization orders the results by the temporary_personalization field.
+func ByTemporaryPersonalization(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTemporaryPersonalization, opts...).ToFunc()
 }
 
 // ByBranchSourceID orders the results by the branch_source_id field.

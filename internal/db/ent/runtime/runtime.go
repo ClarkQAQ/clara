@@ -610,27 +610,27 @@ func init() {
 	// conversation.DefaultTemporary holds the default value on creation for the temporary field.
 	conversation.DefaultTemporary = conversationDescTemporary.Default.(bool)
 	// conversationDescBranchSourceID is the schema descriptor for branch_source_id field.
-	conversationDescBranchSourceID := conversationFields[25].Descriptor()
+	conversationDescBranchSourceID := conversationFields[26].Descriptor()
 	// conversation.DefaultBranchSourceID holds the default value on creation for the branch_source_id field.
 	conversation.DefaultBranchSourceID = conversationDescBranchSourceID.Default.(string)
 	// conversationDescBranchSourceTitle is the schema descriptor for branch_source_title field.
-	conversationDescBranchSourceTitle := conversationFields[26].Descriptor()
+	conversationDescBranchSourceTitle := conversationFields[27].Descriptor()
 	// conversation.DefaultBranchSourceTitle holds the default value on creation for the branch_source_title field.
 	conversation.DefaultBranchSourceTitle = conversationDescBranchSourceTitle.Default.(string)
 	// conversationDescBranchAfterMessageSequence is the schema descriptor for branch_after_message_sequence field.
-	conversationDescBranchAfterMessageSequence := conversationFields[27].Descriptor()
+	conversationDescBranchAfterMessageSequence := conversationFields[28].Descriptor()
 	// conversation.DefaultBranchAfterMessageSequence holds the default value on creation for the branch_after_message_sequence field.
 	conversation.DefaultBranchAfterMessageSequence = conversationDescBranchAfterMessageSequence.Default.(int64)
 	// conversationDescKnowledgeSpaceID is the schema descriptor for knowledge_space_id field.
-	conversationDescKnowledgeSpaceID := conversationFields[28].Descriptor()
+	conversationDescKnowledgeSpaceID := conversationFields[29].Descriptor()
 	// conversation.DefaultKnowledgeSpaceID holds the default value on creation for the knowledge_space_id field.
 	conversation.DefaultKnowledgeSpaceID = conversationDescKnowledgeSpaceID.Default.(string)
 	// conversationDescKnowledgePageID is the schema descriptor for knowledge_page_id field.
-	conversationDescKnowledgePageID := conversationFields[29].Descriptor()
+	conversationDescKnowledgePageID := conversationFields[30].Descriptor()
 	// conversation.DefaultKnowledgePageID holds the default value on creation for the knowledge_page_id field.
 	conversation.DefaultKnowledgePageID = conversationDescKnowledgePageID.Default.(string)
 	// conversationDescMeta is the schema descriptor for meta field.
-	conversationDescMeta := conversationFields[30].Descriptor()
+	conversationDescMeta := conversationFields[31].Descriptor()
 	// conversation.DefaultMeta holds the default value on creation for the meta field.
 	conversation.DefaultMeta = conversationDescMeta.Default.(jsontext.Value)
 	// conversationDescID is the schema descriptor for id field.
@@ -644,7 +644,7 @@ func init() {
 	// conversationcreaterequest.DefaultTemporary holds the default value on creation for the temporary field.
 	conversationcreaterequest.DefaultTemporary = conversationcreaterequestDescTemporary.Default.(bool)
 	// conversationcreaterequestDescMeta is the schema descriptor for meta field.
-	conversationcreaterequestDescMeta := conversationcreaterequestFields[8].Descriptor()
+	conversationcreaterequestDescMeta := conversationcreaterequestFields[9].Descriptor()
 	// conversationcreaterequest.DefaultMeta holds the default value on creation for the meta field.
 	conversationcreaterequest.DefaultMeta = conversationcreaterequestDescMeta.Default.(jsontext.Value)
 	conversationplanFields := schema.ConversationPlan{}.Fields()

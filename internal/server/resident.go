@@ -115,19 +115,20 @@ func (s *Server) SetClaraMessageReaction(ctx context.Context, req *connect.Reque
 	}}, s.rpcError(ctx, err))
 }
 
-type timelineReactions struct {
-	after  int64
-	states []*v1.ClaraMessageReactionState
+type claraTimeline struct {
+	reactionsAfter   int64
+	reactions        []*v1.ClaraMessageReactionState
+	heartbeatRunning bool
 }
 
-func (r *timelineReactions) load(ctx context.Context, tx *ent.Tx, conversation string, messages []*ent.Message) error {
+func (r *claraTimeline) loadReactions(ctx context.Context, tx *ent.Tx, conversation string, messages []*ent.Message) error {
 	ids := make([]int64, 0, len(messages))
 	for _, message := range messages {
 		ids = append(ids, message.ID)
 	}
 	selected := claramessagereaction.MessageIDIn(ids...)
-	if r.after >= 0 {
-		selected = claramessagereaction.Or(selected, claramessagereaction.And(claramessagereaction.VersionGT(r.after),
+	if r.reactionsAfter >= 0 {
+		selected = claramessagereaction.Or(selected, claramessagereaction.And(claramessagereaction.VersionGT(r.reactionsAfter),
 			claramessagereaction.HasMessageWith(message.ConversationIDEQ(conversation))))
 	}
 	values, err := tx.ClaraMessageReaction.Query().Where(selected).Order(ent.Asc(claramessagereaction.FieldVersion)).
@@ -136,7 +137,7 @@ func (r *timelineReactions) load(ctx context.Context, tx *ent.Tx, conversation s
 		return err
 	}
 	for _, value := range values {
-		r.states = append(r.states, &v1.ClaraMessageReactionState{
+		r.reactions = append(r.reactions, &v1.ClaraMessageReactionState{
 			MessageId: value.Edges.Message.Key, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version,
 		})
 	}
@@ -148,21 +149,21 @@ func (s *Server) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.G
 	if err != nil {
 		return nil, err
 	}
-	reactions := timelineReactions{after: -1}
+	clara := claraTimeline{reactionsAfter: -1}
 	if req.Msg.ReactionsAfter != nil {
-		reactions.after = req.Msg.GetReactionsAfter()
-		if reactions.after < 0 {
+		clara.reactionsAfter = req.Msg.GetReactionsAfter()
+		if clara.reactionsAfter < 0 {
 			return nil, s.rpcError(ctx, agent.ErrInvalid)
 		}
 	}
-	m, err := s.getTimeline(ctx, account.ID, &v1.GetTimelineRequest{Id: req.Msg.Id, After: req.Msg.After, Before: req.Msg.Before}, &reactions)
+	m, err := s.getTimeline(ctx, account.ID, &v1.GetTimelineRequest{Id: req.Msg.Id, After: req.Msg.After, Before: req.Msg.Before}, &clara)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
 	return connect.NewResponse(&v1.GetClaraTimelineResponse{
 		Messages: m.Messages, Turns: m.Turns, Cursor: m.Cursor, Process: m.Process,
 		HasOlder: m.HasOlder, Queue: m.Queue, ContextOperations: m.ContextOperations,
-		Reactions: reactions.states, TimelineRevision: m.TimelineRevision,
+		Reactions: clara.reactions, TimelineRevision: m.TimelineRevision, HeartbeatRunning: clara.heartbeatRunning,
 	}), nil
 }
 func (s *Server) WatchClara(ctx context.Context, req *connect.Request[v1.WatchClaraRequest], stream *connect.ServerStream[v1.WatchClaraResponse]) error {

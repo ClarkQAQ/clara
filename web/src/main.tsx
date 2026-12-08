@@ -93,6 +93,7 @@ import { ChatHome, ComposerWorkspace, type ComposerWorkspaceProps } from './chat
 import { clearHomeComposerDraft, createHomeComposerDraft, type ComposerAttachment, type HomeComposerDraft } from './home-composer-draft'
 import { DesktopSettings } from './desktop-settings'
 import { GeneralSettings } from './general-settings'
+import { TemporaryPersonalization } from './temporary-personalization'
 import { browserTimezone } from './timezone-options'
 import {
   ArchiveIcon, ArrowDownIcon, ArrowUpIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
@@ -154,7 +155,8 @@ function IconButton({ className = 'icon', ...props }: React.ComponentProps<typeo
 
 const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
 
-type TemporaryChat = { id?: string; saving?: Promise<Conversation> }
+type TemporaryPersonalizationChoice = {enabled: boolean; locked: boolean}
+type TemporaryChat = { id?: string; saving?: Promise<Conversation>; personalization: TemporaryPersonalizationChoice }
 type TimelineTitle = Pick<GetTimelineResponse, 'title' | 'titlePending'>
 
 function discardTemporary(id: string) {
@@ -396,7 +398,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const homePlanMode = plannedHomeDraft?.draft === homeDraft ? plannedHomeDraft.enabled : undefined
   const [homeInputActive, setHomeInputActive] = useState(false)
   const [homeActionsOpen, setHomeActionsOpen] = useState(false)
-  const [temporaryMode, setTemporaryMode] = useState(false)
+  const [temporaryPersonalization, setTemporaryPersonalization] = useState<TemporaryPersonalizationChoice>()
+  const temporaryMode = !!temporaryPersonalization
   const [temporaryChat, setTemporaryChat] = useState<Conversation>()
   const [openingChat, setOpeningChat] = useState<Conversation>()
   const [timelineTitle, setTimelineTitle] = useState<{ id: string; pending: boolean }>()
@@ -581,7 +584,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (!session) return
     temporary.current = undefined
     draft.current = undefined
-    setTemporaryMode(false)
+    setTemporaryPersonalization(undefined)
     setTemporaryChat(undefined)
     setSavingTemporary(false)
     const id = session.id
@@ -693,9 +696,17 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     const enable = !temporary.current
     choose('chat')
     if (enable) {
-      temporary.current = {}
-      setTemporaryMode(true)
+      const personalization = {enabled: true, locked: false}
+      temporary.current = {personalization}
+      setTemporaryPersonalization(personalization)
     }
+  }
+
+  function selectTemporaryPersonalization(enabled: boolean) {
+    const session = temporary.current
+    if (!session || session.personalization.locked || session.personalization.enabled === enabled) return
+    session.personalization = {enabled, locked: false}
+    setTemporaryPersonalization(session.personalization)
   }
 
   function updateTimelineTitle(id: string, {title, titlePending}: TimelineTitle) {
@@ -721,7 +732,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         setActive(id)
         updateWorkspace(id)
         setTemporaryChat(undefined)
-        setTemporaryMode(false)
+        setTemporaryPersonalization(undefined)
       }
     } catch (reason) {
       if (temporary.current === session) report(reason)
@@ -781,12 +792,18 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     const origin = navigationVersion.current
     const session = temporary.current
     const home = !session && !dock ? locationDrafts.cloud : undefined
-    const creation = (): NonNullable<HomeComposerDraft['cloudCreation']> => ({requestId: crypto.randomUUID(), planMode: homePlanMode})
+    const creation = (): NonNullable<HomeComposerDraft['cloudCreation']> => ({requestId: crypto.randomUUID(), planMode: homePlanMode,
+      temporaryPersonalization: session?.personalization.enabled})
     const submission = home ? (home.cloudCreation ??= creation()) : (draft.current ??= creation())
+    if (session && !session.personalization.locked) {
+      session.personalization = {...session.personalization, locked: true}
+      setTemporaryPersonalization(session.personalization)
+    }
     setSendingDraft(homeDraft)
     try {
       if (!submission.conversation) {
         const result = await api.createConversation({ projectId: home ? draftProject : '', requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天', planMode: submission.planMode,
+          temporaryPersonalization: submission.temporaryPersonalization,
           meta: options.knowledgeContext ? knowledgeChatMeta(options.knowledgeContext) : undefined })
         if (!result.conversation) throw new DisplayError('无法创建聊天')
         submission.conversation = result.conversation
@@ -993,7 +1010,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const sidebarFaceVisible = foreground && !search && sidebarArea === 'chat' && (mobile ? drawer : sidebar || !!previewArea)
   const shareChatFace = page === 'chat' && !localChat && !!current?.clara
   const ordinaryHome = !temporaryMode && !dock
-  const homeComposer = <Composer key={homeDraft} compact={!ordinaryHome} docked={dock} focusRequest={homeDraft}
+  const homeComposer = <Composer key={homeDraft} compact={!ordinaryHome} docked={dock} planIconOnly={temporaryMode} focusRequest={homeDraft}
     onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
     draft={ordinaryHome ? locationDrafts.cloud : undefined}
     workspaceBar={ordinaryHome ? (onOpen, busy) => <ComposerWorkspace location={workLocation} busy={busy || sendingDraft !== undefined}
@@ -1111,6 +1128,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           </span>}
           {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
           {page !== 'spaces' && <div className="topbar-spacer" />}
+          {page === 'chat' && !localChat && temporaryPersonalization && <TemporaryPersonalization {...temporaryPersonalization}
+            onSelect={selectTemporaryPersonalization} />}
           {page==='chat' && !localChat && !active && !draftProject && !current && <IconButton className="icon temporary-toggle" label="临时聊天"
             tooltip={temporaryMode ? '退出临时聊天' : '临时聊天'} aria-pressed={temporaryMode} onClick={toggleTemporary}><TemporaryChatIcon /></IconButton>}
           {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
@@ -1163,13 +1182,16 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         active ? <div className="empty-main"><p>{workspaceReady ? '会话已不存在' : '正在读取会话'}</p>
           <button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
           ordinaryHome ? <ChatHome {...homeGreeting}>{homeComposer}</ChatHome> :
-          <section className={temporaryMode ? 'home temporary-home' : 'home'}>
-            {temporaryMode && <div className="temporary-intro">
-              <h1>临时聊天</h1>
-              <p>离开或刷新时，未保存的临时聊天将结束。</p>
-            </div>}
-            <div className="home-compose">{homeComposer}</div>
-          </section>}</KnowledgeChatWindow>}
+          <>
+            <section className={temporaryMode ? 'home temporary-home' : 'home'}>
+              {temporaryMode && <div className="temporary-intro">
+                <h1>临时聊天</h1>
+                <p>离开或刷新时，未保存的临时聊天将结束。</p>
+              </div>}
+              <div className="home-compose">{homeComposer}</div>
+            </section>
+            {temporaryMode && <p className="temporary-retention">未保存的临时聊天闲置满 24 小时后，服务器会定期清理聊天记录。</p>}
+          </>}</KnowledgeChatWindow>}
       <WorkspaceUploads />
     </main>
     <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
@@ -1242,16 +1264,16 @@ function DesktopSharedComposer(props: DesktopComposerProps) {
 
 type ComposerUploadRequest = {controller: AbortController; files: Map<string, 'queued' | 'active' | 'removed'>}
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, planIconOnly = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void; contextUsageRevision?: string
   queueReceipt?: (id: string) => ReceiptText | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
-  clearReply?: () => void; stop?: () => Promise<void>; stopLabel?: string; stopping?: boolean; forceQueue?: boolean
+  clearReply?: () => void; stop?: () => Promise<void>; stopLabel?: string; stopping?: boolean; allowFollowups?: boolean; forceQueue?: boolean
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   plan?: ComposerPlanMode; commands?: readonly ComposerCommand[]; openChatSearch: () => void
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; knowledgeEnabled?: boolean
   knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean
-  suspended?: boolean; questionOpen?: boolean; docked?: boolean
+  suspended?: boolean; questionOpen?: boolean; docked?: boolean; planIconOnly?: boolean
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; pageActive?: boolean; visible?: boolean; timelineRevision?: bigint
   localImages?: DesktopComposerProps['localImages']
   workspaceBar?: (onOpen: () => void, busy: boolean) => React.ReactNode
@@ -1488,7 +1510,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const blockedProjectInput = !!projectFolder && attachments.some(file =>
     !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/mnt/conversation/'))
   const queuePaused = !!queue?.paused && !!queue.messages.length
-  const followup = !!stop || queuePaused
+  const followup = allowFollowups || queuePaused
   const draft = useMemo(() => ({
     draft: value, skills, replyTo: restoredReply ?? reply?.id, withdrawnMessageId: reply ? undefined : restoredQuestion?.id,
     ...(knowledge.length ? {knowledgeReferences:knowledge.map(({spaceId,pageId}) => ({spaceId,pageId}))} : {}),
@@ -1599,6 +1621,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   const planEnabled = plan?.enabled ?? (composerPreference.defaultPlanMode !== false)
   const planCommand = plan && planModeCommand({...plan, enabled: planEnabled,
     disabled: plan.disabled || (!plan.canPause && busy) || sending || acting})
+  const compactPlanButton = docked || planIconOnly
+  const planButton = planCommand && <TooltipButton className="composer-plan-mode" data-icon-only={compactPlanButton || undefined}
+    label="计划模式" tooltip={planCommand.name} aria-pressed={planEnabled} disabled={planCommand.disabled}
+    onClick={() => {dismissActions();input.current?.focus();planCommand.run()}}>
+    <Lightbulb aria-hidden="true" fill={planEnabled ? 'currentColor' : 'none'} />{!compactPlanButton && '计划'}
+  </TooltipButton>
   const menuCommands: ComposerCommand[] = []
   if (planCommand && (actionSearch?.priority === 'commands' || actionSearch?.queryCharacters.some(Boolean))) menuCommands.push(planCommand)
   menuCommands.push(...commands,
@@ -1741,9 +1769,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
           }
           input.current?.focus()
         }}><ComposerPlusIcon /></IconButton></div>}
-        {planCommand && <TooltipButton className="composer-plan-mode" label="计划模式" tooltip={planCommand.name}
-          aria-pressed={planEnabled} disabled={planCommand.disabled}
-          onClick={() => {dismissActions();input.current?.focus();planCommand.run()}}><Lightbulb aria-hidden="true" />计划</TooltipButton>}
+        {!compactPlanButton && planButton}
       </div>
       <input type="file" hidden multiple ref={uploader} accept={localImages?.accept} onChange={event => {
         const files = Array.from(event.currentTarget.files ?? [])
@@ -1756,6 +1782,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
           <ComposerContextUsage conversation={conversationId} choice={choice} revision={contextUsageRevision}
             homeLimit={conversationId ? undefined : catalog?.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))?.contextWindow}
             onPin={() => {modelPicker.current?.close();dismissActions()}} />}
+        {compactPlanButton && planButton}
         <ModelPicker ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} iconOnly={docked}
           onTriggerOpen={() => dismissActions()} />
       </div>
@@ -1797,10 +1824,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
 type FeedbackState = Pick<ChatMessage, 'feedback' | 'feedbackRevision'>
 type ClaraReactionState = Pick<ClaraMessageReactionState, 'messageId' | 'userEmoji' | 'claraEmoji' | 'version'>
 
-type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId' | 'plan' | 'pendingPlan'> & {
+type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId' | 'editableInput' | 'plan' | 'pendingPlan'> & {
   events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
   connectionEpoch: number; branchAfterMessageSequence?: bigint; oldestPagedSequence?: bigint
   feedbackUpdates: ReadonlyMap<string, FeedbackState>
+  recoveryPending: boolean
+  heartbeatRunning: boolean
 }
 type ExecutionSnapshot = Pick<GetTimelineResponse, 'turns' | 'contextOperations'>
 type TimelineRefresh = {resolve: (snapshot?: ExecutionSnapshot) => void}
@@ -1842,7 +1871,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
   onTitle: (id: string, value: TimelineTitle) => void, onFace?: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
-    turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '', feedbackUpdates: new Map(),
+    turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '', feedbackUpdates: new Map(), recoveryPending: false, heartbeatRunning: false,
   })
   const [online, setOnline] = useState(true)
   const [missing, setMissing] = useState(false)
@@ -1863,7 +1892,12 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
     committedOldestPagedSequence.current = timeline.oldestPagedSequence
   }, [timeline.oldestPagedSequence])
 
+  function markRecoveryPending() {
+    if (!resident) setTimeline(previous => previous.recoveryPending ? previous : {...previous, recoveryPending: true})
+  }
+
   function refreshTimeline() {
+    markRecoveryPending()
     return new Promise<ExecutionSnapshot | undefined>(resolve => {
       pendingRefresh.current?.resolve()
       const request = {resolve}
@@ -1900,6 +1934,10 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
       const messages = previous.messages.map(message => message.id === id ? mergeMessageFeedback(message, update) : message)
       return {...previous, messages, feedbackUpdates}
     })
+  }
+
+  function historicalTurn(turn: Turn) {
+    return !resident && turn.continueSequence ? {...turn, continueSequence: 0n} : turn
   }
 
   useEffect(() => {
@@ -1965,7 +2003,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
           mergeMessageFeedback(message, previousByID.get(message.id)), feedbackUpdates.get(message.id)))
         const freshTurns = new Set(value.turns.map(turn => turn.id))
         const olderTurnIDs = new Set(older.map(message => message.turnId))
-        const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id))
+        const olderTurns = previous.turns.filter(turn => olderTurnIDs.has(turn.id) && !freshTurns.has(turn.id)).map(historicalTurn)
         const oldEvents = previous.events.filter(event => olderTurnIDs.has(event.turnId) && !freshTurns.has(event.turnId) && !isDraftEvent(event))
         const oldOperations = first !== undefined && !gap
           ? previous.contextOperations.filter(operation => !isActiveContextOperation(operation) && operation.afterMessageSequence < first)
@@ -1984,17 +2022,20 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
             if (!known.has(message.id) || previous.liveMessages.has(message.id)) liveMessages.add(message.id)
           }
         }
+        const queueAhead = !!(previous.queue && value.queue && previous.queue.version > value.queue.version)
         return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates,
           events: mergeEvents(oldEvents, value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
           oldestPagedSequence: gap ? undefined : previous.oldestPagedSequence,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
-          queue:previous.queue && value.queue && previous.queue.version > value.queue.version ? previous.queue : value.queue, planMode: value.planMode,
+          queue: queueAhead ? previous.queue : value.queue, planMode: value.planMode,
           plan: 'plan' in value ? value.plan : undefined, pendingPlan: 'pendingPlan' in value ? value.pendingPlan : undefined,
           playbackEpoch: previous.playbackEpoch + (live && !invalidated ? 0 : 1), connectionEpoch: previous.connectionEpoch + (newSubscription ? 1 : 0),
           liveTurns, liveMessages, timelineRevision: revision,
           branchAfterMessageSequence: 'branchAfterMessageSequence' in value ? value.branchAfterMessageSequence : undefined,
           retryTurnId: 'retryTurnId' in value ? value.retryTurnId : '', retryMessageId: 'retryMessageId' in value ? value.retryMessageId : '',
+          editableInput: 'editableInput' in value ? value.editableInput : undefined, recoveryPending: !resident && queueAhead,
+          heartbeatRunning: 'heartbeatRunning' in value && value.heartbeatRunning,
           turnFiles: 'turnFiles' in value ? mergeTurnFiles(gap ? [] : previous.turnFiles, value.turnFiles) : []}
       })
       snapshotCursor = value.cursor
@@ -2046,12 +2087,10 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
               continue
             }
             flush()
-            if (['state', 'message', 'mode', 'queue', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) await snapshot(true)
-            else {
-              if (event.kind === 'lock') {
-                if (!resident) await snapshot(true)
-                continue
-              }
+            if (['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
+              if (event.kind !== 'conversation.title') markRecoveryPending()
+              if (!resident || event.kind !== 'lock') await snapshot(true)
+            } else {
               setTimeline(previous => {
                 const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
                   event.kind === 'progress' || event.kind === 'resume' || event.kind === 'model.start'
@@ -2117,7 +2156,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
             .map(message => mergeMessageFeedback(message, previous.feedbackUpdates.get(message.id)))
           return {...previous, messages: [...older, ...previous.messages],
             oldestPagedSequence: older[0]?.sequence ?? previous.oldestPagedSequence,
-            turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id))],
+            turns: [...previous.turns, ...value.turns.filter(turn => !currentTurns.has(turn.id)).map(historicalTurn)],
             events: mergeEvents(value.process.filter(event => !isDraftEvent(event)), previous.events),
             contextOperations: mergeContextOperations(value.contextOperations, previous.contextOperations), hasOlder: older.length > 0 && value.hasOlder,
             turnFiles: 'turnFiles' in value ? mergeTurnFiles(value.turnFiles, previous.turnFiles) : []}
@@ -2133,7 +2172,14 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
       setPaging(false)
     }
   }
-  const setQueue = (queue: MessageQueue) => setTimeline(previous => ({...previous,queue: !previous.queue || queue.version >= previous.queue.version ? queue : previous.queue}))
+  function setQueue(queue: MessageQueue) {
+    setTimeline(previous => {
+      if (previous.queue && previous.queue.version > queue.version) return previous
+      const recoveryPending = previous.recoveryPending || (!resident && queue.version > (previous.queue?.version ?? 0n))
+      return {...previous, queue, recoveryPending}
+    })
+    if (!resident && queue.version > (timeline.queue?.version ?? 0n)) void refreshTimeline()
+  }
   return {...timeline, online, missing, paging, oldestSequence, historyLoadFailed, loadOlder, refreshTimeline, setFeedback, setQueue, reactions, mergeReactions}
 }
 
@@ -2168,7 +2214,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const faceVisible = conversation.clara && (visible || shareFace && sidebarFaceVisible && conversation.avatarPath === defaultPersonalAgentAvatarPath)
   const face = useFaceFeedback(faceVisible)
   const {messages: timelineMessages, turns, events, pendingQuestions, contextOperations, online, missing, hasOlder, paging, loadOlder, queue, setQueue,
-    planMode: timelineMode, plan: approvedPlan, pendingPlan,
+    planMode: timelineMode, plan: approvedPlan, pendingPlan, editableInput, recoveryPending, heartbeatRunning,
     oldestSequence, historyLoadFailed, refreshTimeline, setFeedback, liveTurns, liveMessages, playbackEpoch, connectionEpoch, retryTurnId, retryMessageId, timelineRevision, turnFiles, reactions, mergeReactions,
     branchAfterMessageSequence = conversation.branchAfterMessageSequence} =
     useTimeline(conversation.id, !conversation.clara, conversation.clara, subscribeTimeline, onTitle, conversation.clara ? face.receive : undefined)
@@ -2233,6 +2279,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const branchRequest = useRef(false)
   const [retryRevision, setRetryRevision] = useState<bigint>()
   const [continuingTurn, setContinuingTurn] = useState<string>()
+  const [editingInput, setEditingInput] = useState<string>()
   const retryInFlight = useRef(false)
   const [locking, setLocking] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
@@ -2249,7 +2296,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const manualOperation = manualContextAction ? activeContextOperation : undefined
   const startingContext = optimisticContextOperation && contextRequest
   const running = turns.find(isActiveTurn)
-  const stopTurnId = activeContextOperation?.turnId || running?.id
+  const stopTurnId = conversation.clara ? undefined : activeContextOperation?.turnId || running?.id
   const forceQueue = !!contextAction
 
   function matchesStopRequest(request?: StopRequest) {
@@ -2300,6 +2347,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     finishedTurn?.id, finishedTurn?.finishedAt, lastContextOperation?.id, lastContextOperation?.state, lastModelCall?.sequence].join(':') : undefined
   const supportsBranch = !conversation.clara && !conversation.temporary
   const canEditChat = !conversation.locked && !conversation.archived && online
+  const canRecover = canEditChat && !conversation.paused && !running && !forceQueue && !recoveryPending
+  useLayoutEffect(() => {
+    if (editingInput && editingInput !== editableInput?.messageId) setEditingInput(undefined)
+  }, [editingInput, editableInput?.messageId])
   const rewriteDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || !!queue?.messages.length || changingPlan || retrying
   const branchDisabled = conversation.locked || !online || !!running || forceQueue || branching
   const canPausePlan = planMode && approvedPlan?.state === 'running'
@@ -2309,9 +2360,10 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
 
   const {scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest} = useChatScroll(
     conversation.clara, forceQueue, [messages, events, turns, contextOperations, optimisticContextOperation, pendingPlan?.id, approvedPlan?.state, receipts, claraTyping],
-    visible && hasOlder && !paging && !historyLoadFailed && oldestSequence !== undefined ? {before: oldestSequence, load: readOlder} : undefined)
+    visible && hasOlder && !paging && !historyLoadFailed && oldestSequence !== undefined ? {before: oldestSequence, load: readOlder} : undefined,
+    connectionEpoch > 0)
   usePwaUpdateGuard({
-    dirty: !!reply,
+    dirty: !!reply || !!editingInput,
     busy: stopping || changingPlan || branching || retrying || locking ||
       !!contextRequest || pendingReactions.size > 0,
     autoBlocked: visible && (!!running || !!speakingMessageId || awayFromLatest || menu || rename || !!reactionMenu || questionOpen),
@@ -2374,10 +2426,13 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       // Wait for the rewrite to own the conversation before submitting the queued message.
       if (contextRequestRef.current) await contextRequestRef.current.started
       const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
-      if (result.status !== 'removed') acknowledge?.(result.messageId)
+      if (result.status !== 'removed') {
+        acknowledge?.(result.messageId)
+        if (!conversation.clara && (retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()
+      }
       onActivity?.()
       setReply(undefined)
-      jumpToLatest()
+      if (!conversation.clara) jumpToLatest()
     } catch (reason) {report(reason); throw reason}
   }
 
@@ -2486,14 +2541,17 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     void changePlan(() => api.controlPlan({id: conversation.id, planId, action}))
   }
 
-  async function regenerate(target: RegenerateReplyRequest['target']) {
-    if (retryInFlight.current || retryDisabled) return
+  async function regenerate(target: RegenerateReplyRequest['target'], edit?: {messageId: string; text: string}) {
+    if (retryInFlight.current || retryDisabled || !canRecover) return
     retryInFlight.current = true
     setRetryRevision(timelineRevision)
     try {
-      await api.regenerateReply({id: conversation.id, target, modelSelection: choice})
+      await api.regenerateReply({id: conversation.id, target, modelSelection: choice, edit})
+      if (edit) setEditingInput(undefined)
+      void refreshTimeline()
     } catch (reason) {
       setRetryRevision(undefined)
+      if (errorReason(reason) === 'retry_stale') void refreshTimeline()
       report(reason)
     } finally {
       retryInFlight.current = false
@@ -2502,6 +2560,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
 
   async function continueTurn(turn: Turn) {
     if (retryInFlight.current || retryDisabled || running || forceQueue || !turn.continueSequence) return
+    if (!conversation.clara && !canRecover) return
     retryInFlight.current = true
     setContinuingTurn(turn.id)
     try {
@@ -2599,13 +2658,19 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     compress_context:'整理记忆', fold_context:'整理记忆', exec_command:'执行任务',
     read:'查阅资料', list:'查看文件', grep:'查找资料', glob:'查找文件',
   }
-  const residentStatus = !online ? '重新连接中' : stopping ? '正在停止' : conversation.paused ? '已暂停' : residentRetry ?? (forceQueue ? '整理记忆' : running?.state==='queued' ? '等待开始' : running
-    ? progressEvent?.kind==='tool' ? toolStatus[progressEvent.text] ?? '忙着做事' : progressEvent?.kind==='task' ? '协作中' : progressEvent?.kind==='plan' ? '梳理计划' : '正在思考'
-    : '')
   const faceState = conversation.clara
-    ? conversationFaceState({online, paused: conversation.paused, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length})
+    ? conversationFaceState({online, paused: conversation.paused, heartbeatRunning, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length})
     : 'idle'
   const faceStatus = faceStatusLabels[faceState]
+  const residentStatus = !online ? faceStatusLabels.connecting : stopping ? '正在停止'
+    : conversation.paused ? faceStatusLabels.paused
+    : heartbeatRunning ? '正在执行心跳'
+    : faceState === 'waiting' ? faceStatus
+    : residentRetry ?? (forceQueue ? faceStatusLabels.organizing : running?.state === 'running'
+      ? progressEvent?.kind === 'tool' ? toolStatus[progressEvent.text] ?? '忙着做事'
+        : progressEvent?.kind === 'task' ? '协作中' : progressEvent?.kind === 'plan' ? '梳理计划' : faceStatusLabels.thinking
+      : running?.state === 'queued' || faceState === 'error' ? faceStatus : '')
+  const residentActive = online && !conversation.paused && !stopping && (heartbeatRunning || forceQueue || !!running)
   const latestResidentResult = conversation.clara ? turns.find(turn => !isActiveTurn(turn)) : undefined
 
   function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => React.ReactNode) {
@@ -2613,27 +2678,30 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
     const error = !conversation.clara || turn.id === latestResidentResult?.id || turn.requiresConfirmation
-      ? storedErrorMessage(turn.errorDetail, turn.error, '运行未完成，请重试。', turn.state === 'failed' ? turn.id : undefined)
+      ? storedErrorMessage(turn.errorDetail, turn.error, conversation.clara ? '运行未完成，请重试。' : '运行未完成。', turn.state === 'failed' ? turn.id : undefined)
       : ''
-    const continueAction = turn.continueSequence > 0n ? <button type="button" className="chip turn-retry"
+    const continueAction = turn.continueSequence > 0n && (conversation.clara || canRecover) ? <button type="button" className="chip turn-retry"
       disabled={retryDisabled || !canEditChat || conversation.paused || !!running || forceQueue} onClick={() => void continueTurn(turn)}>
       <Play aria-hidden="true" />{continuingTurn === turn.id ? '正在继续…' : '继续'}</button> : undefined
     const notices = <>
       {error && <p className="error turn-error">{error}</p>}
       {turn.requiresConfirmation && <button className="chip" disabled={conversation.locked} onClick={event => requestConfirmation({
         title: '核对上一次操作',
-        description: '请确认已核对上一次操作的结果。确认后可以发送新消息继续。',
-        label: '允许继续',
-        run: async () => { await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id}) },
-      }, event.currentTarget)}>已核对，允许继续</button>}
+        description: conversation.clara ? '请确认已核对上一次操作的结果。确认后可以发送新消息继续。' : '请确认已核对上一次操作的结果。',
+        label: conversation.clara ? '允许继续' : '确认',
+        run: async () => {
+          await api.confirmInterruptedTurn({id: conversation.id, turnId: turn.id})
+          if (!conversation.clara) void refreshTimeline()
+        },
+      }, event.currentTarget)}>{conversation.clara ? '已核对，允许继续' : '已核对'}</button>}
       {delivery && <div><p className="error">渠道发送结果未知，请核对后再重新发送。</p><button className="chip" disabled={conversation.locked}
         onClick={event => retryDelivery(turn.id, event.currentTarget)}>重新发送渠道回复</button></div>}
     </>
     if (!conversation.clara) {
       const files = filesByGroup.get(turn.id)
-      const canRegenerate = turn.id === retryTurnId && (turn.state === 'stopped' ||
+      const canRegenerate = canRecover && turn.id === retryTurnId && (turn.state === 'stopped' || turn.state === 'failed' ||
         (!final && turn.state === 'completed' && !!files?.length))
-      const action = continueAction ?? (canRegenerate && <button type="button" className="chip turn-retry" disabled={retryDisabled}
+      const action = continueAction ?? (canRegenerate && <button type="button" className="chip turn-retry" disabled={retryDisabled || !!editingInput}
         onClick={() => void regenerate({case: 'turnId', value: turn.id})}>
         <RegenerateIcon />{retryRevision === timelineRevision ? '正在重新生成…' : '重新生成回复'}</button>)
       return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
@@ -2756,6 +2824,16 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     } : undefined
     const canRate = !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
       !message.attachment && draft === undefined && (!conversation.clara || !!message.turnId)
+    const edit = editableInput?.messageId === message.id && retryTurnId ? {
+      initialText: editableInput.draft,
+      hasAttachments: editableInput.hasAttachments,
+      active: editingInput === message.id,
+      start: canRecover && !retryDisabled ? () => setEditingInput(message.id) : undefined,
+      cancel: () => setEditingInput(undefined),
+      submit: (text: string) => void regenerate({case: 'turnId', value: retryTurnId}, {messageId: message.id, text}),
+      busy: retrying,
+      blocked: !canRecover || retryDisabled,
+    } : undefined
     return <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
       submitFeedback={canRate ? async feedback => {
@@ -2769,14 +2847,14 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       if (!conversation.clara) setFocusRequest(value => value + 1)
     }} report={report} speech={speech} ordinary={!conversation.clara ? {
       branch: supportsBranch && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
-      regenerate: retry, retrying: retryDisabled,
+      regenerate: retry, retrying: retryDisabled, edit,
     } : undefined} />
   }
   const timelineRows = messages.flatMap((message, i) => {
     const turn = byTurn.get(message.turnId)
     const final = turn && finalMessages.get(turn.id) === message.id
     const endOfUnfinished = turn && !conversation.clara && !finalMessages.has(turn.id) && lastMessages.get(turn.id) === message.id && (!isActiveTurn(turn) || i === messages.length - 1)
-    const retry = message.role === 'assistant' && !message.attachment && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
+    const retry = canRecover && message.role === 'assistant' && !message.attachment && (message.id === retryMessageId || (final && turn.id === retryTurnId && turn.state === 'completed'))
       ? () => void regenerate(message.id === retryMessageId ? {case: 'messageId', value: message.id} : {case: 'turnId', value: message.turnId})
       : undefined
     const output = isTurnOutput(message)
@@ -2874,8 +2952,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   )
   const claraIdentity = conversation.clara && <div className="clara-identity">
     <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} shared={shareFace ? 'primary' : undefined}
-      face={{state: faceState, expression: face.reaction, interactive: true, visible, reducedMotion, inputActive, statusLabel: faceStatus}} />
-    <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={`定制 ${conversation.title}`}><h1 title={conversation.title}>{conversation.title}</h1><span className="clara-status" role="status" aria-live={stopping ? 'off' : 'polite'} data-retrying={!!residentRetry} data-active={(!!running || forceQueue) && online && !conversation.paused && !stopping}>{!stopping && (faceState === 'waiting' || faceState === 'error') ? faceStatus : residentStatus}</span></button>
+      face={{state: faceState, expression: face.reaction, interactive: true, visible, reducedMotion, inputActive, statusLabel: residentStatus || faceStatus}} />
+    <button type="button" className="clara-caption" onClick={()=>setCustomize(true)} aria-label={`定制 ${conversation.title}`}>
+      <h1 title={conversation.title}>{conversation.title}</h1>
+      <span className="clara-status" role="status" aria-live={stopping ? 'off' : 'polite'} data-retrying={!!residentRetry} data-active={residentActive}>{residentStatus}</span>
+    </button>
   </div>
 
   return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
@@ -2884,7 +2965,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     <div className="chat-center">
       {!claraTopbar && claraIdentity}
       <div className="timeline-region" data-turn-navigation={turnNavigation ? '' : undefined}>
-        <div className="timeline" ref={scroll} onScroll={onScroll}>
+        <div className="timeline" ref={scroll} onScroll={onScroll} tabIndex={conversation.clara ? -1 : undefined}
+          role={conversation.clara ? 'region' : undefined} aria-label={conversation.clara ? '聊天消息' : undefined}
+          data-following={conversation.clara && !awayFromLatest || undefined}>
           <div className="chat-content">
             {hasOlder && <div className="timeline-history-status">
               <span role="status">{paging ? '正在加载更早的消息…' : ''}</span>
@@ -2900,7 +2983,11 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           </div>
         </div>
         {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
-        {!conversation.clara && awayFromLatest && <IconButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDownIcon /></IconButton>}
+        {awayFromLatest && <IconButton className="icon jump-latest" label={conversation.clara ? '回到底部' : '返回最新消息'}
+          side={conversation.clara ? 'above' : undefined} onClick={event => {
+            if (conversation.clara && event.detail === 0) scroll.current?.focus({preventScroll: true})
+            jumpToLatest()
+          }}><ArrowDownIcon /></IconButton>}
       </div>
       <div className="chat-input">
         {conversation.paused && <span className="chat-badge">{conversation.title} 已暂停 · 新消息将排队</span>}
@@ -2923,10 +3010,12 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           </div>}
         {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dock ? knowledgeContext?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
           plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
+          planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
           queueReceipt={conversation.clara ? id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined} : undefined}
           planPrompt={planPrompt}
-          forceQueue={forceQueue} stop={forceQueue || running ? stopChat : undefined} stopping={stopping}
+          forceQueue={forceQueue} allowFollowups={forceQueue || !!running}
+          stop={manualContextAction || stopTurnId ? stopChat : undefined} stopping={stopping}
           stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
       </div>
       {panel && <aside ref={panelRef} id="clara-details" className="clara-panel" aria-label={`${conversation.title} 资料`}>
@@ -2936,7 +3025,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
               <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
             </button>
-            <div><strong>{conversation.title}</strong><div className="subtle">{conversation.paused?'已暂停':running?'正在工作':messages.length?'上次活跃：'+formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }):'暂无聊天记录'}</div></div>
+            <div><strong>{conversation.title}</strong><div className="subtle">{residentStatus || (messages.length?'上次活跃：'+formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }):'暂无聊天记录')}</div></div>
           </div>
           <div className="profile-channels">
             {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
@@ -2970,9 +3059,54 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   </div>
 }
 
+type MessageEdit = {
+  initialText: string
+  hasAttachments: boolean
+  active: boolean
+  busy: boolean
+  blocked: boolean
+  start?: () => void
+  cancel: () => void
+  submit: (text: string) => void
+}
+
+function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?: React.ReactNode; cancel: () => void}) {
+  const [text, setText] = useState(edit.initialText)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const draft = text.trim()
+  const tooLong = new TextEncoder().encode(draft).length > 65536
+  const canSubmit = !edit.blocked && !tooLong && (!!draft || edit.hasAttachments)
+  useLayoutEffect(() => {
+    const field = input.current
+    field?.focus({preventScroll: true})
+    field?.setSelectionRange(field.value.length, field.value.length)
+  }, [])
+  return <form className="message-editor" onSubmit={event => {
+    event.preventDefault()
+    if (canSubmit) edit.submit(draft)
+  }} onKeyDown={event => {
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing && !edit.busy) {
+      event.preventDefault()
+      event.stopPropagation()
+      cancel()
+    }
+  }}>
+    {quote}
+    <textarea ref={input} aria-label="编辑消息" aria-invalid={tooLong || undefined} readOnly={edit.busy}
+      rows={3} value={text} onChange={event => setText(event.target.value)} />
+    {tooLong && <span className="error" role="status">消息超过长度限制。</span>}
+    <div className="message-editor-actions">
+      <button className="chip" type="button" disabled={edit.busy} onClick={cancel}>取消</button>
+      <button className="primary" type="submit" disabled={!canSubmit}>
+        {edit.busy ? '正在发送…' : '发送'}
+      </button>
+    </div>
+  </form>
+}
+
 function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
-  ordinary?: {branch?: () => void; regenerate?: () => void; retrying?: boolean}
+  ordinary?: {branch?: () => void; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
   submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
   reaction?: ClaraReactionProps
@@ -2982,6 +3116,14 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   const personalAgentName = usePersonalAgentName()
   const [feedbackBusy, setFeedbackBusy] = useState(false)
   const [fading, setFading] = useState(live ?? false)
+  const edit = ordinary?.edit
+  const editTrigger = useRef<HTMLButtonElement>(null)
+  const restoreEditFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (edit?.active || !restoreEditFocus.current) return
+    restoreEditFocus.current = false
+    editTrigger.current?.focus({preventScroll: true})
+  }, [edit?.active])
   useEffect(() => {
     if (!fading) return
     const timer = window.setTimeout(() => setFading(false), 200)
@@ -2999,15 +3141,17 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   const manager = message.role === 'clara'
   const mine = message.role === 'user' || message.role === 'channel' || manager
   const attachment = message.attachment
+  const attachmentWithText = !!(ordinary && mine && attachment && message.text)
   const text = draft ?? message.text
   const quoteMarkup = message.questionQuote ? <blockquote className="question-quote">{message.questionQuote}</blockquote> :
     quote && <blockquote>{messageDisplayText(quote).slice(0,140)}</blockquote>
   const reactionBadges = reaction && <ClaraReactionBadges userEmoji={reaction.userEmoji} claraEmoji={reaction.claraEmoji}
     onRemove={() => reaction.onSelect('')} disabled={reaction.disabled} />
-  const body = attachment ? <div className="message-file-bubble" data-message-bubble>
+  const fileBubble = attachment && <div className="message-file-bubble" data-message-bubble>
     <FileAttachment file={attachment} report={report} />
     {reactionBadges}
-  </div> : <div className="bubble" data-message-bubble>
+  </div>
+  const textBubble = <div className="bubble" data-message-bubble>
     {quoteMarkup}
     {manager && <div className="message-label">来自 {personalAgentName}</div>}
     {mine ? <span>{message.text}</span> :
@@ -3019,7 +3163,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   </div>
   const actions = draft === undefined && <MessageActions message={message} report={report} reply={onReply} branch={ordinary?.branch}
     speech={speech} reaction={reaction} feedback={feedback} regenerate={ordinary?.regenerate}
-    retrying={ordinary?.retrying} placement={clara ? 'side' : 'below'} />
+    edit={edit?.start} editTrigger={editTrigger} retrying={ordinary?.retrying} placement={clara ? 'side' : 'below'} />
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
     data-timeline-turn={timelineTurn} data-turn-target={turnTarget ? '' : undefined}
     data-streaming-reply={draft !== undefined ? '' : undefined} data-live-message={fading ? '' : undefined}>
@@ -3029,8 +3173,12 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
       </a>)}
     </div>}
     <div className="message-content">
-      {attachment && message.id === message.sendKey && quoteMarkup && <div className="bubble">{quoteMarkup}</div>}
-      {clara ? <div className="clara-message-row">{body}{actions}</div> : <>{body}{actions}</>}
+      {attachment && !attachmentWithText && !edit?.active && message.id === message.sendKey && quoteMarkup && <div className="bubble">{quoteMarkup}</div>}
+      {clara ? <div className="clara-message-row">{fileBubble || textBubble}{actions}</div> :
+        edit?.active ? <><MessageEditor edit={edit} quote={quoteMarkup} cancel={() => {
+          restoreEditFocus.current = true
+          edit.cancel()
+        }} />{fileBubble}</> : <>{(!attachment || attachmentWithText) && textBubble}{fileBubble}{actions}</>}
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>

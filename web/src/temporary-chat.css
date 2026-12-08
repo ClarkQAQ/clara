@@ -19,6 +19,75 @@
   font-size: 14px;
 }
 
+.temporary-retention {
+  flex: none;
+  margin: 0;
+  padding: 0 14px max(14px, env(safe-area-inset-bottom));
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 760px) {
+  .temporary-home {
+    gap: 16px;
+    padding-block-end: 12px;
+  }
+}
+
+.temporary-personalization {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 8px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+button.temporary-personalization {
+  min-height: var(--action-height);
+  border-radius: 8px;
+}
+
+button.temporary-personalization:is(:hover, [aria-expanded='true']) {
+  background: var(--hover);
+  color: var(--foreground);
+}
+
+.temporary-personalization svg {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar-popup-panel.temporary-personalization-menu {
+  width: min(292px, calc(100vw - 16px));
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 -4px;
+  transition: opacity 100ms ease-in, visibility 0s 100ms, translate 0s 100ms;
+}
+
+.sidebar-popup-panel.temporary-personalization-menu[data-open='true'] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0;
+  transition: opacity 140ms ease-out, translate 140ms ease-out;
+}
+
+@starting-style {
+  .sidebar-popup-panel.temporary-personalization-menu[data-open='true'] {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+:root[data-reduced-motion='true'] .sidebar-popup-panel.temporary-personalization-menu {
+  transition: none;
+}
+
 .temporary-toggle[aria-pressed='true'] {
   background: var(--hover);
   color: var(--foreground);

@@ -174,7 +174,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		if in.ProjectID != nil && *in.ProjectID != "" {
 			project, request = *in.ProjectID, (dispatchSource{Run: j.turn, Call: call}).ID()
 		}
-		return s.createConversation(ctx, j.account, in.Title, "", false, project, request, false, selection, nil)
+		return s.createConversation(ctx, j.account, in.Title, "", false, project, request, false, selection, ConversationCreationOptions{})
 	case "list_projects", "create_project", "update_project", "delete_project", "get_project_instructions", "set_project_instructions", "move", "reorder_sidebar":
 		return s.manageProjectSidebar(ctx, j, call, in)
 	case "send", "approve_plan":

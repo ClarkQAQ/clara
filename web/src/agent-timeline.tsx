@@ -259,6 +259,7 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
   if (override && override.active !== active) setOverride(undefined)
   const open = override?.active === active ? override.open : active
   const {items, results, liveText, waiting, modelStep} = processItems(events, active, finalText)
+  const lastResume = events.findLast(event => event.kind === 'resume')?.sequence ?? 0n
   const hasDetails = items.length > 0 || (active && !!liveText)
   const waitingForQuestion = turn.state === 'running' && items.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence))
   const target = active ? liveText : finalText ?? ''
@@ -279,7 +280,8 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
     <FoldContent open={open}><div className="turn-process">
       {items.map(item => {
         if (item.kind === 'tools') {
-          return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} conversation={conversation} active={active} report={report} />
+          return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} conversation={conversation}
+            active={active && item.events[0].sequence > lastResume} report={report} />
         }
         if (item.kind === 'reasoning') {
           return <Reasoning key={'reasoning:' + item.step} item={item} epoch={epoch} animateInitial={animateInitial} onReveal={onReveal} />
@@ -523,9 +525,10 @@ export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   </MessageActionMenu>
 }
 
-export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, retrying, placement }: {
+export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, edit, editTrigger, retrying, placement }: {
   message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speech?: MessageSpeechAction
   reaction?: ClaraReactionProps; feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean; placement: 'below' | 'side'
+  edit?: () => void; editTrigger?: RefObject<HTMLButtonElement | null>
 }) {
   const {timezone} = usePreferences()
   const sent = new Date(Number(message.createdAt))
@@ -556,11 +559,12 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     data-reaction-open={reaction?.open || undefined}
     data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
     {moreFirst && more}
-    {attachment ? <DownloadFileButton file={attachment} report={report} /> :
-      text && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
+    {attachment && <DownloadFileButton file={attachment} report={report} />}
+    {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
     {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
     {!moreFirst && more}
+    {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label="编辑消息" onClick={edit}><EditIcon /></TooltipButton>}
     {side && reaction?.open && <ClaraReactionPicker messageId={message.id} anchor={moreTrigger} {...reaction} />}
   </div>
 }

@@ -33,6 +33,8 @@ type ConversationCreateRequest struct {
 	PlanMode *bool `json:"plan_mode,omitempty"`
 	// Temporary holds the value of the "temporary" field.
 	Temporary bool `json:"temporary,omitempty"`
+	// TemporaryPersonalization holds the value of the "temporary_personalization" field.
+	TemporaryPersonalization *bool `json:"temporary_personalization,omitempty"`
 	// Meta holds the value of the "meta" field.
 	Meta jsontext.Value `json:"meta,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -68,7 +70,7 @@ func (*ConversationCreateRequest) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case conversationcreaterequest.FieldMeta:
 			values[i] = new([]byte)
-		case conversationcreaterequest.FieldPlanMode, conversationcreaterequest.FieldTemporary:
+		case conversationcreaterequest.FieldPlanMode, conversationcreaterequest.FieldTemporary, conversationcreaterequest.FieldTemporaryPersonalization:
 			values[i] = new(sql.NullBool)
 		case conversationcreaterequest.FieldID:
 			values[i] = new(sql.NullInt64)
@@ -137,6 +139,13 @@ func (_m *ConversationCreateRequest) assignValues(columns []string, values []any
 				return fmt.Errorf("unexpected type %T for field temporary", values[i])
 			} else if value.Valid {
 				_m.Temporary = value.Bool
+			}
+		case conversationcreaterequest.FieldTemporaryPersonalization:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field temporary_personalization", values[i])
+			} else if value.Valid {
+				_m.TemporaryPersonalization = new(bool)
+				*_m.TemporaryPersonalization = value.Bool
 			}
 		case conversationcreaterequest.FieldMeta:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -209,6 +218,11 @@ func (_m *ConversationCreateRequest) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("temporary=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Temporary))
+	builder.WriteString(", ")
+	if v := _m.TemporaryPersonalization; v != nil {
+		builder.WriteString("temporary_personalization=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("meta=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Meta))

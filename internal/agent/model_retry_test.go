@@ -105,14 +105,14 @@ func TestAgentTickSettlementRefreshesForegroundContinuation(t *testing.T) {
 		t.Fatalf("foreground continuation offered during heartbeat for %q", turn)
 	}
 	refresh := s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.TurnIDEQ(""), event.KindEQ("state"))
-	countTest(t, 0, refresh.Clone())
+	countTest(t, 1, refresh.Clone())
 	if err := s.finishAgentTick(ctx, claim, tickResidentResult{}, nil, tickAt+1); err != nil {
 		t.Fatal(err)
 	}
 	if turn, sequence := continueTestTarget(t, s, chat); turn != input.TurnID || sequence != failedAt || failedAt <= 0 {
 		t.Fatalf("continuation after heartbeat = %q/%d", turn, sequence)
 	}
-	countTest(t, 1, refresh)
+	countTest(t, 2, refresh)
 }
 
 func TestApprovedPlanSurvivesModelContinuation(t *testing.T) {

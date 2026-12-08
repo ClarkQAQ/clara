@@ -1140,6 +1140,9 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversation.FieldTemporary, field.TypeBool, value)
 	}
+	if _u.mutation.TemporaryPersonalizationCleared() {
+		_spec.ClearField(conversation.FieldTemporaryPersonalization, field.TypeBool)
+	}
 	if value, ok := _u.mutation.BranchSourceID(); ok {
 		_spec.SetField(conversation.FieldBranchSourceID, field.TypeString, value)
 	}
@@ -2910,6 +2913,9 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	}
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversation.FieldTemporary, field.TypeBool, value)
+	}
+	if _u.mutation.TemporaryPersonalizationCleared() {
+		_spec.ClearField(conversation.FieldTemporaryPersonalization, field.TypeBool)
 	}
 	if value, ok := _u.mutation.BranchSourceID(); ok {
 		_spec.SetField(conversation.FieldBranchSourceID, field.TypeString, value)

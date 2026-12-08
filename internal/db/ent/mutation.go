@@ -29027,6 +29027,7 @@ type ConversationMutation struct {
 	read_sequence                    *int64
 	addread_sequence                 *int64
 	temporary                        *bool
+	temporary_personalization        *bool
 	branch_source_id                 *string
 	branch_source_title              *string
 	branch_after_message_sequence    *int64
@@ -30182,6 +30183,55 @@ func (m *ConversationMutation) ResetTemporary() {
 	m.temporary = nil
 }
 
+// SetTemporaryPersonalization sets the "temporary_personalization" field.
+func (m *ConversationMutation) SetTemporaryPersonalization(b bool) {
+	m.temporary_personalization = &b
+}
+
+// TemporaryPersonalization returns the value of the "temporary_personalization" field in the mutation.
+func (m *ConversationMutation) TemporaryPersonalization() (r bool, exists bool) {
+	v := m.temporary_personalization
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTemporaryPersonalization returns the old "temporary_personalization" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldTemporaryPersonalization(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTemporaryPersonalization is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTemporaryPersonalization requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTemporaryPersonalization: %w", err)
+	}
+	return oldValue.TemporaryPersonalization, nil
+}
+
+// ClearTemporaryPersonalization clears the value of the "temporary_personalization" field.
+func (m *ConversationMutation) ClearTemporaryPersonalization() {
+	m.temporary_personalization = nil
+	m.clearedFields[conversation.FieldTemporaryPersonalization] = struct{}{}
+}
+
+// TemporaryPersonalizationCleared returns if the "temporary_personalization" field was cleared in this mutation.
+func (m *ConversationMutation) TemporaryPersonalizationCleared() bool {
+	_, ok := m.clearedFields[conversation.FieldTemporaryPersonalization]
+	return ok
+}
+
+// ResetTemporaryPersonalization resets all changes to the "temporary_personalization" field.
+func (m *ConversationMutation) ResetTemporaryPersonalization() {
+	m.temporary_personalization = nil
+	delete(m.clearedFields, conversation.FieldTemporaryPersonalization)
+}
+
 // SetBranchSourceID sets the "branch_source_id" field.
 func (m *ConversationMutation) SetBranchSourceID(s string) {
 	m.branch_source_id = &s
@@ -31204,7 +31254,7 @@ func (m *ConversationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationMutation) Fields() []string {
-	fields := make([]string, 0, 30)
+	fields := make([]string, 0, 31)
 	if m.account != nil {
 		fields = append(fields, conversation.FieldAccountID)
 	}
@@ -31276,6 +31326,9 @@ func (m *ConversationMutation) Fields() []string {
 	}
 	if m.temporary != nil {
 		fields = append(fields, conversation.FieldTemporary)
+	}
+	if m.temporary_personalization != nil {
+		fields = append(fields, conversation.FieldTemporaryPersonalization)
 	}
 	if m.branch_source_id != nil {
 		fields = append(fields, conversation.FieldBranchSourceID)
@@ -31351,6 +31404,8 @@ func (m *ConversationMutation) Field(name string) (ent.Value, bool) {
 		return m.ReadSequence()
 	case conversation.FieldTemporary:
 		return m.Temporary()
+	case conversation.FieldTemporaryPersonalization:
+		return m.TemporaryPersonalization()
 	case conversation.FieldBranchSourceID:
 		return m.BranchSourceID()
 	case conversation.FieldBranchSourceTitle:
@@ -31420,6 +31475,8 @@ func (m *ConversationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldReadSequence(ctx)
 	case conversation.FieldTemporary:
 		return m.OldTemporary(ctx)
+	case conversation.FieldTemporaryPersonalization:
+		return m.OldTemporaryPersonalization(ctx)
 	case conversation.FieldBranchSourceID:
 		return m.OldBranchSourceID(ctx)
 	case conversation.FieldBranchSourceTitle:
@@ -31609,6 +31666,13 @@ func (m *ConversationMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTemporary(v)
 		return nil
+	case conversation.FieldTemporaryPersonalization:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTemporaryPersonalization(v)
+		return nil
 	case conversation.FieldBranchSourceID:
 		v, ok := value.(string)
 		if !ok {
@@ -31771,6 +31835,9 @@ func (m *ConversationMutation) ClearedFields() []string {
 	if m.FieldCleared(conversation.FieldSeed) {
 		fields = append(fields, conversation.FieldSeed)
 	}
+	if m.FieldCleared(conversation.FieldTemporaryPersonalization) {
+		fields = append(fields, conversation.FieldTemporaryPersonalization)
+	}
 	if m.FieldCleared(conversation.FieldMeta) {
 		fields = append(fields, conversation.FieldMeta)
 	}
@@ -31790,6 +31857,9 @@ func (m *ConversationMutation) ClearField(name string) error {
 	switch name {
 	case conversation.FieldSeed:
 		m.ClearSeed()
+		return nil
+	case conversation.FieldTemporaryPersonalization:
+		m.ClearTemporaryPersonalization()
 		return nil
 	case conversation.FieldMeta:
 		m.ClearMeta()
@@ -31873,6 +31943,9 @@ func (m *ConversationMutation) ResetField(name string) error {
 		return nil
 	case conversation.FieldTemporary:
 		m.ResetTemporary()
+		return nil
+	case conversation.FieldTemporaryPersonalization:
+		m.ResetTemporaryPersonalization()
 		return nil
 	case conversation.FieldBranchSourceID:
 		m.ResetBranchSourceID()
@@ -32307,23 +32380,24 @@ func (m *ConversationMutation) ResetEdge(name string) error {
 // ConversationCreateRequestMutation represents an operation that mutates the ConversationCreateRequest nodes in the graph.
 type ConversationCreateRequestMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *int64
-	request_id      *string
-	conversation_id *string
-	project_id      *string
-	title           *string
-	plan_mode       *bool
-	temporary       *bool
-	meta            *jsontext.Value
-	appendmeta      jsontext.Value
-	clearedFields   map[string]struct{}
-	account         *string
-	clearedaccount  bool
-	done            bool
-	oldValue        func(context.Context) (*ConversationCreateRequest, error)
-	predicates      []predicate.ConversationCreateRequest
+	op                        Op
+	typ                       string
+	id                        *int64
+	request_id                *string
+	conversation_id           *string
+	project_id                *string
+	title                     *string
+	plan_mode                 *bool
+	temporary                 *bool
+	temporary_personalization *bool
+	meta                      *jsontext.Value
+	appendmeta                jsontext.Value
+	clearedFields             map[string]struct{}
+	account                   *string
+	clearedaccount            bool
+	done                      bool
+	oldValue                  func(context.Context) (*ConversationCreateRequest, error)
+	predicates                []predicate.ConversationCreateRequest
 }
 
 var _ ent.Mutation = (*ConversationCreateRequestMutation)(nil)
@@ -32695,6 +32769,55 @@ func (m *ConversationCreateRequestMutation) ResetTemporary() {
 	m.temporary = nil
 }
 
+// SetTemporaryPersonalization sets the "temporary_personalization" field.
+func (m *ConversationCreateRequestMutation) SetTemporaryPersonalization(b bool) {
+	m.temporary_personalization = &b
+}
+
+// TemporaryPersonalization returns the value of the "temporary_personalization" field in the mutation.
+func (m *ConversationCreateRequestMutation) TemporaryPersonalization() (r bool, exists bool) {
+	v := m.temporary_personalization
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTemporaryPersonalization returns the old "temporary_personalization" field's value of the ConversationCreateRequest entity.
+// If the ConversationCreateRequest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationCreateRequestMutation) OldTemporaryPersonalization(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTemporaryPersonalization is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTemporaryPersonalization requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTemporaryPersonalization: %w", err)
+	}
+	return oldValue.TemporaryPersonalization, nil
+}
+
+// ClearTemporaryPersonalization clears the value of the "temporary_personalization" field.
+func (m *ConversationCreateRequestMutation) ClearTemporaryPersonalization() {
+	m.temporary_personalization = nil
+	m.clearedFields[conversationcreaterequest.FieldTemporaryPersonalization] = struct{}{}
+}
+
+// TemporaryPersonalizationCleared returns if the "temporary_personalization" field was cleared in this mutation.
+func (m *ConversationCreateRequestMutation) TemporaryPersonalizationCleared() bool {
+	_, ok := m.clearedFields[conversationcreaterequest.FieldTemporaryPersonalization]
+	return ok
+}
+
+// ResetTemporaryPersonalization resets all changes to the "temporary_personalization" field.
+func (m *ConversationCreateRequestMutation) ResetTemporaryPersonalization() {
+	m.temporary_personalization = nil
+	delete(m.clearedFields, conversationcreaterequest.FieldTemporaryPersonalization)
+}
+
 // SetMeta sets the "meta" field.
 func (m *ConversationCreateRequestMutation) SetMeta(j jsontext.Value) {
 	m.meta = &j
@@ -32821,7 +32944,7 @@ func (m *ConversationCreateRequestMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationCreateRequestMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.account != nil {
 		fields = append(fields, conversationcreaterequest.FieldAccountID)
 	}
@@ -32842,6 +32965,9 @@ func (m *ConversationCreateRequestMutation) Fields() []string {
 	}
 	if m.temporary != nil {
 		fields = append(fields, conversationcreaterequest.FieldTemporary)
+	}
+	if m.temporary_personalization != nil {
+		fields = append(fields, conversationcreaterequest.FieldTemporaryPersonalization)
 	}
 	if m.meta != nil {
 		fields = append(fields, conversationcreaterequest.FieldMeta)
@@ -32868,6 +32994,8 @@ func (m *ConversationCreateRequestMutation) Field(name string) (ent.Value, bool)
 		return m.PlanMode()
 	case conversationcreaterequest.FieldTemporary:
 		return m.Temporary()
+	case conversationcreaterequest.FieldTemporaryPersonalization:
+		return m.TemporaryPersonalization()
 	case conversationcreaterequest.FieldMeta:
 		return m.Meta()
 	}
@@ -32893,6 +33021,8 @@ func (m *ConversationCreateRequestMutation) OldField(ctx context.Context, name s
 		return m.OldPlanMode(ctx)
 	case conversationcreaterequest.FieldTemporary:
 		return m.OldTemporary(ctx)
+	case conversationcreaterequest.FieldTemporaryPersonalization:
+		return m.OldTemporaryPersonalization(ctx)
 	case conversationcreaterequest.FieldMeta:
 		return m.OldMeta(ctx)
 	}
@@ -32953,6 +33083,13 @@ func (m *ConversationCreateRequestMutation) SetField(name string, value ent.Valu
 		}
 		m.SetTemporary(v)
 		return nil
+	case conversationcreaterequest.FieldTemporaryPersonalization:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTemporaryPersonalization(v)
+		return nil
 	case conversationcreaterequest.FieldMeta:
 		v, ok := value.(jsontext.Value)
 		if !ok {
@@ -32993,6 +33130,9 @@ func (m *ConversationCreateRequestMutation) ClearedFields() []string {
 	if m.FieldCleared(conversationcreaterequest.FieldPlanMode) {
 		fields = append(fields, conversationcreaterequest.FieldPlanMode)
 	}
+	if m.FieldCleared(conversationcreaterequest.FieldTemporaryPersonalization) {
+		fields = append(fields, conversationcreaterequest.FieldTemporaryPersonalization)
+	}
 	if m.FieldCleared(conversationcreaterequest.FieldMeta) {
 		fields = append(fields, conversationcreaterequest.FieldMeta)
 	}
@@ -33012,6 +33152,9 @@ func (m *ConversationCreateRequestMutation) ClearField(name string) error {
 	switch name {
 	case conversationcreaterequest.FieldPlanMode:
 		m.ClearPlanMode()
+		return nil
+	case conversationcreaterequest.FieldTemporaryPersonalization:
+		m.ClearTemporaryPersonalization()
 		return nil
 	case conversationcreaterequest.FieldMeta:
 		m.ClearMeta()
@@ -33044,6 +33187,9 @@ func (m *ConversationCreateRequestMutation) ResetField(name string) error {
 		return nil
 	case conversationcreaterequest.FieldTemporary:
 		m.ResetTemporary()
+		return nil
+	case conversationcreaterequest.FieldTemporaryPersonalization:
+		m.ResetTemporaryPersonalization()
 		return nil
 	case conversationcreaterequest.FieldMeta:
 		m.ResetMeta()

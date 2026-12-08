@@ -1,6 +1,7 @@
 import type { ChatMessage } from './rpc/cloud/v1/conversations_pb'
 
 export function messageDisplayText(message?: ChatMessage) {
+  if (message?.role === 'user' && message.attachment && message.text) return message.text
   return message?.attachment?.name ?? message?.proposal?.markdown ?? message?.text ?? ''
 }
 

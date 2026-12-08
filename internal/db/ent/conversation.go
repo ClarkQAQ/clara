@@ -71,6 +71,8 @@ type Conversation struct {
 	ReadSequence int64 `json:"read_sequence,omitempty"`
 	// Temporary holds the value of the "temporary" field.
 	Temporary bool `json:"temporary,omitempty"`
+	// TemporaryPersonalization holds the value of the "temporary_personalization" field.
+	TemporaryPersonalization *bool `json:"temporary_personalization,omitempty"`
 	// BranchSourceID holds the value of the "branch_source_id" field.
 	BranchSourceID string `json:"branch_source_id,omitempty"`
 	// BranchSourceTitle holds the value of the "branch_source_title" field.
@@ -278,7 +280,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case conversation.FieldSeed, conversation.FieldMeta:
 			values[i] = new([]byte)
-		case conversation.FieldArchived, conversation.FieldHideDetails, conversation.FieldPlanMode, conversation.FieldPinned, conversation.FieldPaused, conversation.FieldQueuePaused, conversation.FieldLocked, conversation.FieldTemporary:
+		case conversation.FieldArchived, conversation.FieldHideDetails, conversation.FieldPlanMode, conversation.FieldPinned, conversation.FieldPaused, conversation.FieldQueuePaused, conversation.FieldLocked, conversation.FieldTemporary, conversation.FieldTemporaryPersonalization:
 			values[i] = new(sql.NullBool)
 		case conversation.FieldStreamFloor, conversation.FieldUpdatedAt, conversation.FieldContextFloor, conversation.FieldManualOrder, conversation.FieldQueueVersion, conversation.FieldReadSequence, conversation.FieldBranchAfterMessageSequence:
 			values[i] = new(sql.NullInt64)
@@ -448,6 +450,13 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field temporary", values[i])
 			} else if value.Valid {
 				_m.Temporary = value.Bool
+			}
+		case conversation.FieldTemporaryPersonalization:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field temporary_personalization", values[i])
+			} else if value.Valid {
+				_m.TemporaryPersonalization = new(bool)
+				*_m.TemporaryPersonalization = value.Bool
 			}
 		case conversation.FieldBranchSourceID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -669,6 +678,11 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("temporary=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Temporary))
+	builder.WriteString(", ")
+	if v := _m.TemporaryPersonalization; v != nil {
+		builder.WriteString("temporary_personalization=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("branch_source_id=")
 	builder.WriteString(_m.BranchSourceID)

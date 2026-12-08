@@ -54,12 +54,17 @@ func workspaceRoot(project *projectWorkspace) string {
 	return ""
 }
 
-func (j job) memoryAllowed() bool {
-	return !j.temporary
+func (j job) personalizationAllowed() bool {
+	return !j.temporary || j.temporaryPersonalization == nil || *j.temporaryPersonalization
+}
+
+func (j job) importantMemoryAllowed() bool {
+	return !j.temporary || (j.temporaryPersonalization != nil && *j.temporaryPersonalization)
 }
 
 func (j job) workspaceOptions() agentfs.WorkspaceOptions {
-	options := agentfs.WorkspaceOptions{HideMemory: !j.memoryAllowed(), ResidentInstructions: j.kind == "clara"}
+	options := agentfs.WorkspaceOptions{HideMemory: j.temporary, HideAccountInstructions: !j.personalizationAllowed(),
+		ResidentInstructions: j.kind == "clara"}
 	if j.project != nil {
 		options.ProjectID = j.project.ID
 	}

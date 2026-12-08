@@ -14,7 +14,7 @@ export type HomeComposerDraft = {
   images: Map<string, DesktopImage>
   plan?: boolean
   retry?: {requestId: string; draftKey: string; modeKey: string; knowledgeContext?: KnowledgeChatReference}
-  cloudCreation?: {requestId: string; conversation?: Conversation; planMode?: boolean}
+  cloudCreation?: {requestId: string; conversation?: Conversation; planMode?: boolean; temporaryPersonalization?: boolean}
   localCreation?: {workspace: DesktopWorkspaceID; id: string; plan: boolean; session?: DesktopSession}
 }
 

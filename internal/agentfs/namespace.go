@@ -21,11 +21,12 @@ type Namespace struct {
 }
 
 type WorkspaceOptions struct {
-	ProjectID            string
-	HideMemory           bool
-	ResidentInstructions bool
-	Wiki                 WikiStorage
-	ConversationFiles    *ConversationFileAccess
+	ProjectID               string
+	HideMemory              bool
+	HideAccountInstructions bool
+	ResidentInstructions    bool
+	Wiki                    WikiStorage
+	ConversationFiles       *ConversationFileAccess
 }
 
 type ConversationFileAccess struct {
@@ -143,7 +144,14 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 }
 
 func (n Namespace) allows(mount accountMount) bool {
-	return !n.HideMemory || (mount.scope != blob.Memory && mount.scope != blob.Index)
+	switch mount.scope {
+	case blob.Instructions:
+		return !n.HideAccountInstructions
+	case blob.Memory, blob.Index:
+		return !n.HideMemory
+	default:
+		return true
+	}
 }
 
 func (n Namespace) hasAccountMounts() bool {

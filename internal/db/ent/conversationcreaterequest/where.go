@@ -89,6 +89,11 @@ func Temporary(v bool) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldTemporary, v))
 }
 
+// TemporaryPersonalization applies equality check predicate on the "temporary_personalization" field. It's identical to TemporaryPersonalizationEQ.
+func TemporaryPersonalization(v bool) predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldTemporaryPersonalization, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldAccountID, v))
@@ -442,6 +447,26 @@ func TemporaryEQ(v bool) predicate.ConversationCreateRequest {
 // TemporaryNEQ applies the NEQ predicate on the "temporary" field.
 func TemporaryNEQ(v bool) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldNEQ(FieldTemporary, v))
+}
+
+// TemporaryPersonalizationEQ applies the EQ predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationEQ(v bool) predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldTemporaryPersonalization, v))
+}
+
+// TemporaryPersonalizationNEQ applies the NEQ predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationNEQ(v bool) predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldNEQ(FieldTemporaryPersonalization, v))
+}
+
+// TemporaryPersonalizationIsNil applies the IsNil predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationIsNil() predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldIsNull(FieldTemporaryPersonalization))
+}
+
+// TemporaryPersonalizationNotNil applies the NotNil predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationNotNil() predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldNotNull(FieldTemporaryPersonalization))
 }
 
 // MetaIsNil applies the IsNil predicate on the "meta" field.
