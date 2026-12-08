@@ -11,7 +11,6 @@ import (
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/agentcontextrunusage"
 	"clara/internal/db/ent/conversation"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/sidebargroup"
@@ -138,15 +137,6 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 	if err := tx.Run.Update().Where(run.ConversationIDEQ(id), run.KindEQ(run.KindOrdinary),
 		run.CheckpointNotNil()).ClearCheckpoint().Exec(ctx); err != nil {
 		return err
-	}
-	changed, err := tx.Goal.Update().Where(goal.ConversationIDEQ(id), goal.SummaryNEQ("")).SetSummary("").Save(ctx)
-	if err != nil {
-		return err
-	}
-	if changed != 0 {
-		if err := appendGoalChange(ctx, s.DB, tx, id); err != nil {
-			return err
-		}
 	}
 	_, err = s.DB.AppendTimeline(ctx, tx, entstore.TimelineEvent{
 		ConversationID: id, Kind: "plan", Body: "{}", CreatedAt: now(),

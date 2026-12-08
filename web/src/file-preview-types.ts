@@ -5,8 +5,8 @@ export type DocumentPreviewKind = 'text' | 'markdown' | 'csv' | 'tsv' | 'docx' |
 export type FilePreviewKind = MediaPreviewKind | DocumentPreviewKind
 
 const documentTypes = new Map<string, DocumentPreviewKind>([
-  ['text/plain', 'text'],
   ['text/markdown', 'markdown'],
+  ['text/x-markdown', 'markdown'],
   ['text/csv', 'csv'],
   ['text/tab-separated-values', 'tsv'],
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'],
@@ -20,11 +20,19 @@ export function filePreviewKind(contentType: string): FilePreviewKind | undefine
   if (mime.startsWith('image/') && mime !== 'image/svg+xml') return 'image'
   if (mime.startsWith('audio/')) return 'audio'
   if (mime.startsWith('video/')) return 'video'
-  return documentTypes.get(mime)
+  return documentTypes.get(mime) ?? (mime.startsWith('text/') ? 'text' : undefined)
 }
 
 export function isMediaPreview(kind: FilePreviewKind | undefined): kind is MediaPreviewKind {
   return kind === 'image' || kind === 'audio' || kind === 'video'
+}
+
+export function mediaPreviewHint(name: string, mime = ''): MediaPreviewKind | undefined {
+  const kind = filePreviewKind(mime)
+  if (isMediaPreview(kind)) return kind
+  if (/\.(avif|bmp|gif|heic|heif|ico|jpe?g|png|webp)$/i.test(name)) return 'image'
+  if (/\.(aac|aiff?|flac|m4a|mp3|oga|ogg|opus|wav|weba)$/i.test(name)) return 'audio'
+  if (/\.(avi|m4v|mkv|mov|mp4|mpeg|mpg|ogv|webm)$/i.test(name)) return 'video'
 }
 
 const typeLabels: Record<FilePreviewKind, string> = {

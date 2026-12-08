@@ -19,6 +19,8 @@ message GetAccountSecurityResponse {
   repeated Passkey passkeys = 7;
   repeated OIDCProvider oidc_providers = 8;
   repeated OIDCIdentity oidc_identities = 9;
+  bool nostr_enabled = 10;
+  string nostr_pubkey = 11;
 }
 
 message Passkey {

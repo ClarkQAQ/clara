@@ -8,74 +8,65 @@ import (
 
 	"clara/internal/session"
 	"clara/pkg/core"
-	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool/mcp"
 )
 
 const planPicker = "plan-implementation"
 
-const planHandoff = "A previous agent produced the plan below to accomplish the user's task. " +
-	"Implement the plan in a fresh context. Treat the plan as the source of user intent, " +
-	"re-read files as needed, and carry the work through implementation and verification."
-
-func completedPlan(result *core.AgentResult) string {
-	if result == nil || len(result.Steps) == 0 {
-		return ""
-	}
-	step := result.Steps[len(result.Steps)-1]
-	if step.FinishReason != model.FinishReasonStop {
-		return ""
-	}
-	plan := session.CompletePlan(planResponseText(step.Content))
-	if len(planHandoff)+2+len(plan) > inputLimit {
-		return ""
-	}
-	return plan
-}
-
-func planResponseText(content model.ResponseContent) string {
-	var text strings.Builder
-	for _, part := range content {
-		if item, ok := model.AsContentType[model.TextContent](part); ok {
-			text.WriteString(item.Text)
-		}
-	}
-	return text.String()
-}
-
 func (a *app) confirmPlan(plan string) {
 	a.picker = &picker{kind: planPicker, title: "Implement this plan?", preview: plan, items: []choice{
-		{id: "implement", label: "Yes, implement this plan", description: "Switch to Agent and start coding."},
+		{id: "implement", label: "Yes, implement this plan", description: "Start execution in this conversation."},
 		{id: "fresh", label: "Yes, clear context and implement", description: "Fresh conversation with this plan."},
 		{id: "stay", label: "No, stay in Plan mode", description: "Continue planning with the model."},
 	}}
 }
 
+func (a *app) confirmPendingPlan() {
+	meta := a.conv.Store.Meta()
+	if meta.PendingPlan == nil || meta.PlanMode == nil || !*meta.PlanMode {
+		return
+	}
+	if _, document, err := a.conv.Store.PlanDocument(a.ctx, meta.PendingPlan.ID, true); err == nil {
+		a.confirmPlan(document)
+	}
+}
+
 func (a *app) selectPlanAction(action, plan string) {
 	a.picker = nil
+	pending := a.conv.Store.Meta().PendingPlan
+	if pending == nil {
+		return
+	}
 	switch action {
 	case "implement":
-		a.implementPlan("Implement the plan.")
+		a.implementPlan(pending.Source, pending.ID)
 	case "fresh":
 		a.conversationOperation("Opening a fresh conversation", func(ctx context.Context, report func(mcp.StartupProgress)) operationResult {
 			result := a.open(ctx, "", false, -1, "", "Cleared conversation", report)
 			result.plan = plan
+			if result.err == nil {
+				result.err = result.conv.SetPlanMode(true)
+				if result.err != nil {
+					_ = result.conv.Close()
+				}
+			}
+			result.planSource, result.planID = pending.Source, pending.ID
 			return result
 		})
 	}
 }
 
-func (a *app) implementPlan(text string) {
+func (a *app) implementPlan(source, id string) {
 	draft := a.editor
+	attachments := a.attachments
 	a.attachments = nil
-	a.mode = prompt.Execute
-	a.start(text, false)
+	a.startTurn("", "Implement the approved plan.", nil, false, true, func(ctx context.Context, _ []model.FilePart) (*core.Run, error) {
+		return a.conv.ApprovePlan(ctx, source, id)
+	})
 	a.editor = draft
+	a.attachments = attachments
 	a.syncDraftImages()
-	if a.run == nil && draft.text == "" {
-		a.setDraft(text, nil)
-	}
 }
 
 func (a *app) planPickerRows() []string {
@@ -118,7 +109,7 @@ func (a *app) planPickerRows() []string {
 }
 
 func (a *app) streamDisplayRows() []string {
-	if a.mode != prompt.Plan {
+	if !a.runPlanning {
 		return a.view.messageRows("assistant", a.stream)
 	}
 	var rows []string

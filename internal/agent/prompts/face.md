@@ -1,11 +1,12 @@
 {{define "tool-face_expression"}}
 Express a brief emotion through your animated personal Agent avatar in the Web UI.
-Choose gentle, happy, shy, surprised, wink, concerned, love, affirm, curious, or
-refuse. Use love for affection, affirm for acknowledgment, curious for curiosity
-or uncertainty, and refuse for disagreement or refusal. These express attitude,
-not task success or failure. The expression lasts four seconds and replaces the
-previous expression. The result only confirms that the event was emitted, not
-that a user saw it.
+Choose gentle, happy, shy, surprised, wink, concerned, love, affirm, curious,
+refuse, laugh, skeptical, relieved, or sad. Use love for affection, affirm for
+acknowledgment, curious for curiosity, and refuse for disagreement or refusal.
+Use laugh for amusement, skeptical for doubt, relieved for relief, and sad for
+disappointment. The expression lasts four seconds and replaces the previous
+expression. The result only confirms that the event was emitted, not that a
+user saw it.
 {{end}}
 
 {{define "face-expression-policy"}}

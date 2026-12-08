@@ -24,6 +24,8 @@ type RuntimeSetting struct {
 	Registration bool `json:"registration,omitempty"`
 	// SessionTTLNs holds the value of the "session_ttl_ns" field.
 	SessionTTLNs int64 `json:"session_ttl_ns,omitempty"`
+	// NostrAdmission holds the value of the "nostr_admission" field.
+	NostrAdmission int32 `json:"nostr_admission,omitempty"`
 	// MaxConcurrentTurns holds the value of the "max_concurrent_turns" field.
 	MaxConcurrentTurns int `json:"max_concurrent_turns,omitempty"`
 	// QuotaConcurrentTurns holds the value of the "quota_concurrent_turns" field.
@@ -66,7 +68,7 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case runtimesetting.FieldSpeechCfgScale:
 			values[i] = new(sql.NullFloat64)
-		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldSessionTTLNs, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldQuotaTokensPerMonth, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldQuotaStorageBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
+		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldQuotaTokensPerMonth, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldQuotaStorageBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
 			values[i] = new(sql.NullInt64)
 		case runtimesetting.FieldSpeechDefaultVoice, runtimesetting.FieldSpeechInstruction:
 			values[i] = new(sql.NullString)
@@ -108,6 +110,12 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field session_ttl_ns", values[i])
 			} else if value.Valid {
 				_m.SessionTTLNs = value.Int64
+			}
+		case runtimesetting.FieldNostrAdmission:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field nostr_admission", values[i])
+			} else if value.Valid {
+				_m.NostrAdmission = int32(value.Int64)
 			}
 		case runtimesetting.FieldMaxConcurrentTurns:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -241,6 +249,9 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("session_ttl_ns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SessionTTLNs))
+	builder.WriteString(", ")
+	builder.WriteString("nostr_admission=")
+	builder.WriteString(fmt.Sprintf("%v", _m.NostrAdmission))
 	builder.WriteString(", ")
 	builder.WriteString("max_concurrent_turns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MaxConcurrentTurns))

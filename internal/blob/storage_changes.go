@@ -21,7 +21,7 @@ func (s *Store) recordShareActivity(ctx context.Context, tx *ent.Tx, nodeID int6
 	return nil
 }
 
-func (s *Store) WatchShareActivity(ctx context.Context, actor string, after int64, deliver func(int64) error) error {
+func (s *Store) WatchShareActivity(ctx context.Context, actor string, after int64, validate func() error, deliver func(int64) error) error {
 	if after < 0 {
 		return fs.ErrInvalid
 	}
@@ -29,6 +29,8 @@ func (s *Store) WatchShareActivity(ctx context.Context, actor string, after int6
 	defer stop()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
+	heartbeat := time.NewTicker(15 * time.Second)
+	defer heartbeat.Stop()
 	first := true
 	for {
 		latest := int64(0)
@@ -57,6 +59,10 @@ func (s *Store) WatchShareActivity(ctx context.Context, actor string, after int6
 			return ctx.Err()
 		case <-wake:
 		case <-tick.C:
+		case <-heartbeat.C:
+			if err := validate(); err != nil {
+				return err
+			}
 		}
 	}
 }
@@ -72,7 +78,7 @@ type StorageChanges struct {
 	Changes  []StorageChange
 }
 
-func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64, deliver func(StorageChanges) error) error {
+func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64, validate func() error, deliver func(StorageChanges) error) error {
 	id, err := storageID(rawID)
 	if err != nil || after < 0 {
 		return fs.ErrInvalid
@@ -85,6 +91,8 @@ func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64,
 	defer stop()
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
+	heartbeat := time.NewTicker(15 * time.Second)
+	defer heartbeat.Stop()
 	initial := after == 0
 	for {
 		changes, err := s.readNodeChanges(ctx, actor, id, after, initial)
@@ -106,6 +114,10 @@ func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64,
 			return ctx.Err()
 		case <-wake:
 		case <-tick.C:
+		case <-heartbeat.C:
+			if err := validate(); err != nil {
+				return err
+			}
 		}
 	}
 }

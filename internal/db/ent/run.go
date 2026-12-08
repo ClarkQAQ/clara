@@ -38,6 +38,8 @@ type Run struct {
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 	// PlanMode holds the value of the "plan_mode" field.
 	PlanMode *bool `json:"plan_mode,omitempty"`
+	// PlanID holds the value of the "plan_id" field.
+	PlanID string `json:"plan_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind run.Kind `json:"kind,omitempty"`
 	// BackgroundTick holds the value of the "background_tick" field.
@@ -138,7 +140,7 @@ func (*Run) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case run.FieldStartedAt, run.FieldFinishedAt, run.FieldSequence:
 			values[i] = new(sql.NullInt64)
-		case run.FieldID, run.FieldConversationID, run.FieldState, run.FieldError, run.FieldModelAlias, run.FieldReasoningEffort, run.FieldKind:
+		case run.FieldID, run.FieldConversationID, run.FieldState, run.FieldError, run.FieldModelAlias, run.FieldReasoningEffort, run.FieldPlanID, run.FieldKind:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -221,6 +223,12 @@ func (_m *Run) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PlanMode = new(bool)
 				*_m.PlanMode = value.Bool
+			}
+		case run.FieldPlanID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field plan_id", values[i])
+			} else if value.Valid {
+				_m.PlanID = value.String
 			}
 		case run.FieldKind:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -337,6 +345,9 @@ func (_m *Run) String() string {
 		builder.WriteString("plan_mode=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("plan_id=")
+	builder.WriteString(_m.PlanID)
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Kind))

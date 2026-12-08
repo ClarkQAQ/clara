@@ -30,7 +30,9 @@ type ACPBinding struct {
 	ToolMeta      func(model.ToolCallContent) map[string]any
 	SetOption     func(context.Context, sdk.SetSessionConfigOptionRequest) error
 	Configure     func(context.Context) AgentStreamCall
-	Close         func(context.Context) error
+	// ConfigurePrompt optionally chooses the call and its run context using request metadata.
+	ConfigurePrompt func(context.Context, sdk.PromptRequest) (context.Context, AgentStreamCall, error)
+	Close           func(context.Context) error
 	// MatchCwd optionally checks whether a requested cwd identifies this binding's workspace.
 	MatchCwd func(string) bool
 }
@@ -364,15 +366,24 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 	if !ok {
 		return sdk.PromptResponse{}, unknownSession()
 	}
-	message, err := fromContent(req.Prompt, s.config.Images)
-	if err != nil {
-		return sdk.PromptResponse{}, sdk.NewInvalidParams(err.Error())
-	}
 	var call AgentStreamCall
-	if binding.Configure != nil {
+	var err error
+	if binding.ConfigurePrompt != nil {
+		ctx, call, err = binding.ConfigurePrompt(ctx, req)
+		if err != nil {
+			return sdk.PromptResponse{}, err
+		}
+	} else if binding.Configure != nil {
 		call = binding.Configure(ctx)
 	}
-	messages := []model.Message{message}
+	var messages []model.Message
+	if len(req.Prompt) > 0 || binding.ConfigurePrompt == nil || len(call.Messages) == 0 {
+		message, err := fromContent(req.Prompt, s.config.Images)
+		if err != nil {
+			return sdk.PromptResponse{}, sdk.NewInvalidParams(err.Error())
+		}
+		messages = []model.Message{message}
+	}
 	if binding.PreparePrompt != nil {
 		messages, err = binding.PreparePrompt(ctx, req, messages)
 	} else if binding.PrepareInput != nil {

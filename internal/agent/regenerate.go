@@ -9,9 +9,9 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/run"
@@ -73,6 +73,9 @@ func RetryTarget(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation
 func latestRetryTarget(ctx context.Context, client *ent.Client, conversation *ent.Conversation) (retryTarget, error) {
 	current, err := latestOrdinaryRun(ctx, client, conversation.ID)
 	if err == nil {
+		if replayableCheckpoint(current) != nil || current.PlanID != "" {
+			return retryTarget{}, nil
+		}
 		switch current.State {
 		case run.StateCompleted, run.StateFailed, run.StateStopped:
 			return retryRunTarget(ctx, client, current)
@@ -236,12 +239,6 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		if err := discardRetryOutput(ctx, tx, conversation, target); err != nil {
 			return err
 		}
-		if turnID != "" {
-			if err := tx.Goal.Update().Where(goal.ConversationIDEQ(conversation), goal.LastTurnEQ(turnID)).
-				SetLastTurn(replacement).Exec(ctx); err != nil {
-				return err
-			}
-		}
 		for _, input := range target.input {
 			if err := tx.Message.Update().Where(message.ConversationIDEQ(conversation), messageBatchRows(input.Key)).
 				SetTurnID(replacement).Exec(ctx); err != nil {
@@ -358,6 +355,12 @@ func earlierRunMessage(sequence int64) predicate.Message {
 }
 
 func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, target retryTarget) error {
+	if target.run != nil {
+		if err := tx.ConversationPlan.Update().Where(conversationplan.IDEQ(answerMessageKey(target.run.ID)),
+			conversationplan.ConversationIDEQ(conversation), conversationplan.StateEQ(planPending)).SetState(planDiscarded).Exec(ctx); err != nil {
+			return err
+		}
+	}
 	if target.run == nil {
 		boundary, err := inheritedInputBoundary(ctx, tx.Client(), target.reply)
 		if err != nil {

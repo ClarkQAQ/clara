@@ -14,6 +14,8 @@ const (
 	FieldID = "id"
 	// FieldEmail holds the string denoting the email field in the database.
 	FieldEmail = "email"
+	// FieldNostrPubkey holds the string denoting the nostr_pubkey field in the database.
+	FieldNostrPubkey = "nostr_pubkey"
 	// FieldPasswordHash holds the string denoting the password_hash field in the database.
 	FieldPasswordHash = "password_hash"
 	// FieldAdmin holds the string denoting the admin field in the database.
@@ -327,6 +329,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldEmail,
+	FieldNostrPubkey,
 	FieldPasswordHash,
 	FieldAdmin,
 	FieldDisabled,
@@ -375,6 +378,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByEmail orders the results by the email field.
 func ByEmail(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEmail, opts...).ToFunc()
+}
+
+// ByNostrPubkey orders the results by the nostr_pubkey field.
+func ByNostrPubkey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNostrPubkey, opts...).ToFunc()
 }
 
 // ByPasswordHash orders the results by the password_hash field.

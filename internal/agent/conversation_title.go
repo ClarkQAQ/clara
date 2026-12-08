@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	"clara/pkg/core"
 	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -51,7 +52,7 @@ func generateConversationTitle(ctx context.Context, language model.LanguageModel
 	if effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(effort))
 	}
-	response, err := language.Generate(ctx, model.Call{
+	call := model.Call{
 		Prompt: []model.Message{model.NewDeveloperMessage(conversationTitlePrompt), model.NewUserMessage(string(input))},
 		Tools: []model.Tool{model.FunctionTool{
 			Name:        conversationTitleTool,
@@ -65,6 +66,16 @@ func generateConversationTitle(ctx context.Context, language model.LanguageModel
 		}},
 		ToolChoice:      &choice,
 		ProviderOptions: options,
+	}
+	var response *model.Response
+	retry := core.RetryWithExponentialBackoffRespectingRetryHeaders[*model.Response](core.DefaultRetryOptions())
+	_, err = retry(ctx, func() (*model.Response, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var err error
+		response, err = language.Generate(ctx, call)
+		return response, err
 	})
 	if response == nil {
 		return "", model.Usage{}, errors.Join(ErrInvalid, err)

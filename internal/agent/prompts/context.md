@@ -10,6 +10,6 @@ Use message_search to retrieve earlier visible messages after context was folded
 {{define "skill-catalog"}}
 Available skills. Use read on the SKILL.md path to load a skill relevant to the current task.
 {{- range . }}
-- {{printf "%q" .Name}} (source: local://{{.Path}})
+- {{printf "%q" .Name}} {{if .PackName}}from {{printf "%q" .PackName}} {{end}}(source: local://{{.Path}})
 {{- end }}
 {{end}}

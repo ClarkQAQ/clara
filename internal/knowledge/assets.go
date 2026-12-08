@@ -15,7 +15,6 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/wikiattachment"
 	"clara/internal/db/entstore"
-
 	"clara/internal/id"
 )
 
@@ -30,7 +29,8 @@ func (s *Service) ListAttachments(ctx context.Context, actor, spaceID, pageID st
 		if _, err := authorizedPage(ctx, tx.Client(), actor, spaceID, pageID, false); err != nil {
 			return err
 		}
-		rows, err := tx.WikiAttachment.Query().Where(wikiattachment.PageIDEQ(pageID)).Order(ent.Asc(wikiattachment.FieldID)).All(ctx)
+		rows, err := tx.WikiAttachment.Query().Where(wikiattachment.PageIDEQ(pageID)).
+			Order(ent.Asc(wikiattachment.FieldCreatedAt, wikiattachment.FieldID)).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -49,15 +49,23 @@ func (s *Service) CopyAttachment(ctx context.Context, actor, spaceID, pageID, so
 		return Attachment{}, fs.ErrInvalid
 	}
 	name := path.Base(clean)
-	return s.createAttachment(ctx, actor, spaceID, pageID, name, mediaType(mime.TypeByExtension(path.Ext(name))),
+	return s.createAttachment(ctx, actor, spaceID, pageID, name, mediaType(mime.TypeByExtension(path.Ext(name))), "",
 		func(writer *blob.KnowledgeWriter, target string) (int64, error) {
 			return writer.ClonePersonal(target, actor, clean)
 		})
 }
 
-func (s *Service) UploadAttachment(ctx context.Context, actor, spaceID, pageID, name string, body io.Reader) (Attachment, error) {
+func (s *Service) UploadAttachment(ctx context.Context, actor, spaceID, pageID, name, uploadKey string, body io.Reader) (Attachment, error) {
 	if _, err := authorizedPage(ctx, s.DB.Client, actor, spaceID, pageID, true); err != nil {
 		return Attachment{}, err
+	}
+	var attachmentID string
+	if uploadKey != "" {
+		key, err := cleanField(uploadKey, 128, true)
+		if err != nil {
+			return Attachment{}, err
+		}
+		attachmentID = id.Derive("wiki_attachment", "upload", strings.Join([]string{actor, spaceID, pageID, key}, "\x00"))
 	}
 	staged, err := blob.StageContent(ctx, body, s.Blobs.MaxFileBytes())
 	if err != nil {
@@ -77,13 +85,13 @@ func (s *Service) UploadAttachment(ctx context.Context, actor, spaceID, pageID, 
 		return Attachment{}, err
 	}
 	kind := mediaType(http.DetectContentType(sample[:n]))
-	return s.createAttachment(ctx, actor, spaceID, pageID, name, kind,
+	return s.createAttachment(ctx, actor, spaceID, pageID, name, kind, attachmentID,
 		func(writer *blob.KnowledgeWriter, target string) (int64, error) {
 			return staged.Size, writer.WriteStaged(target, staged)
 		})
 }
 
-func (s *Service) createAttachment(ctx context.Context, actor, spaceID, pageID, name, media string,
+func (s *Service) createAttachment(ctx context.Context, actor, spaceID, pageID, name, media, uploadID string,
 	write func(*blob.KnowledgeWriter, string) (int64, error)) (Attachment, error) {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	name, err := cleanField(name, 255, true)
@@ -95,7 +103,19 @@ func (s *Service) createAttachment(ctx context.Context, actor, spaceID, pageID, 
 		if _, err := authorizedPage(ctx, tx.Client(), actor, spaceID, pageID, true); err != nil {
 			return err
 		}
-		attachmentID := id.New("wiki_attachment")
+		attachmentID := uploadID
+		if attachmentID == "" {
+			attachmentID = id.New("wiki_attachment")
+		} else {
+			row, err := tx.WikiAttachment.Query().Where(wikiattachment.IDEQ(attachmentID), wikiattachment.PageIDEQ(pageID)).Only(ctx)
+			if err == nil {
+				result = toAttachment(row)
+				return nil
+			}
+			if !ent.IsNotFound(err) {
+				return err
+			}
+		}
 		size, err := write(writer, attachmentPath(spaceID, pageID, attachmentID))
 		if err != nil {
 			return err

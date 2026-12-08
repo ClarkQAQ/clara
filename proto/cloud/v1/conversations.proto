@@ -201,6 +201,8 @@ message Turn {
   // End time in Unix milliseconds. Zero until the turn ends.
   int64 finished_at = 7;
   ErrorDetail error_detail = 8;
+  // Failure event sequence required to continue this turn. Zero when continuation is unavailable.
+  int64 continue_sequence = 9;
 }
 
 // Summary of a tool call in the timeline.
@@ -401,6 +403,8 @@ message CreateConversationRequest {
   google.protobuf.Struct meta = 6;
   // Display title until the automatic title is generated. Ignored when title is set.
   string fallback_title = 7;
+  // Initial plan mode for an ordinary conversation. Omit to use the account preference.
+  optional bool plan_mode = 8;
 }
 
 // Result of creating a conversation or getting the existing personal Agent conversation.
@@ -505,6 +509,10 @@ message GetTimelineResponse {
   repeated TurnFiles turn_files = 15;
   // Sequence number of the last inherited message in the branch. Zero for non-branches or branches without inherited messages.
   int64 branch_after_message_sequence = 16;
+  // Current or most recently approved plan for the ordinary conversation.
+  ConversationPlan plan = 17;
+  // Current proposal awaiting approval.
+  ConversationPlan pending_plan = 18;
 }
 
 // Turn file messages used to resolve links in message text. Each file message is displayed separately.
@@ -615,6 +623,23 @@ message RegenerateReplyRequest {
 // The new turn created by regenerating a reply.
 message RegenerateReplyResponse {
   // New turn ID.
+  string turn_id = 1;
+}
+
+// Continues the specified failure of an ordinary conversation or personal Agent turn.
+message ContinueTurnRequest {
+  // Conversation ID.
+  string id = 1;
+  // Failed turn ID.
+  string turn_id = 2;
+  // Continuation sequence from the turn in the latest timeline snapshot.
+  int64 failure_sequence = 3;
+  // Optional model settings. Omit to use the settings saved with the turn.
+  ModelSelection model_selection = 4;
+}
+
+message ContinueTurnResponse {
+  // ID of the resumed turn.
   string turn_id = 1;
 }
 
@@ -803,6 +828,34 @@ message ApprovePlanRequest {
 message ApprovePlanResponse {
   // New execution turn ID.
   string turn_id = 1;
+}
+
+// A proposed or approved plan in an ordinary conversation.
+message ConversationPlan {
+  // ID of the message containing the plan.
+  string id = 1;
+  // One of pending, running, paused, blocked, completed, or discarded.
+  string state = 2;
+  // Execution turn associated with the plan, if any.
+  string turn_id = 3;
+  // Recorded verification summary or blocker.
+  string summary = 4;
+}
+
+// Resumes or discards a particular plan.
+message ControlPlanRequest {
+  // Ordinary conversation ID.
+  string id = 1;
+  // ID of the message containing the plan.
+  string plan_id = 2;
+  // One of resume or discard.
+  string action = 3;
+}
+
+// Plan and execution turn after applying the action.
+message ControlPlanResponse {
+  ConversationPlan plan = 1;
+  string turn_id = 2;
 }
 
 // Sets or clears feedback on an assistant reply.

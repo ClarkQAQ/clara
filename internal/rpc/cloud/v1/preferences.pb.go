@@ -382,8 +382,10 @@ type ComposerSettings struct {
 	FollowupMode string `protobuf:"bytes,1,opt,name=followup_mode,json=followupMode,proto3" json:"followup_mode,omitempty"`
 	// Whether to show context usage in the composer. Defaults to true when omitted.
 	ShowContextUsage *bool `protobuf:"varint,2,opt,name=show_context_usage,json=showContextUsage,proto3,oneof" json:"show_context_usage,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Default plan mode for newly created ordinary conversations. Defaults to true when omitted.
+	DefaultPlanMode *bool `protobuf:"varint,3,opt,name=default_plan_mode,json=defaultPlanMode,proto3,oneof" json:"default_plan_mode,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ComposerSettings) Reset() {
@@ -426,6 +428,13 @@ func (x *ComposerSettings) GetFollowupMode() string {
 func (x *ComposerSettings) GetShowContextUsage() bool {
 	if x != nil && x.ShowContextUsage != nil {
 		return *x.ShowContextUsage
+	}
+	return false
+}
+
+func (x *ComposerSettings) GetDefaultPlanMode() bool {
+	if x != nil && x.DefaultPlanMode != nil {
+		return *x.DefaultPlanMode
 	}
 	return false
 }
@@ -1785,11 +1794,13 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\x11show_empty_groups\x18\x04 \x01(\bR\x0fshowEmptyGroups\x12-\n" +
 	"\x12manual_initialized\x18\x05 \x01(\bR\x11manualInitialized\x12,\n" +
 	"\x12hide_project_chats\x18\x06 \x01(\bR\x10hideProjectChats\x12\x1b\n" +
-	"\tchat_type\x18\a \x01(\tR\bchatType\"\x81\x01\n" +
+	"\tchat_type\x18\a \x01(\tR\bchatType\"\xc8\x01\n" +
 	"\x10ComposerSettings\x12#\n" +
 	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\x121\n" +
-	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01B\x15\n" +
-	"\x13_show_context_usage\"q\n" +
+	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01\x12/\n" +
+	"\x11default_plan_mode\x18\x03 \x01(\bH\x01R\x0fdefaultPlanMode\x88\x01\x01B\x15\n" +
+	"\x13_show_context_usageB\x14\n" +
+	"\x12_default_plan_mode\"q\n" +
 	"\x1dUpdateComposerSettingsRequest\x126\n" +
 	"\bcomposer\x18\x01 \x01(\v2\x1a.cloud.v1.ComposerSettingsR\bcomposer\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"Y\n" +

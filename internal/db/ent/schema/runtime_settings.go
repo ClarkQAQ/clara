@@ -23,6 +23,7 @@ func (RuntimeSetting) Fields() []ent.Field {
 		field.Int64("revision").Default(0),
 		field.Bool("registration"),
 		field.Int64("session_ttl_ns"),
+		field.Int32("nostr_admission").Default(0),
 		field.Int("max_concurrent_turns"),
 		field.Int("quota_concurrent_turns"),
 		field.Int64("quota_tokens_per_month"),

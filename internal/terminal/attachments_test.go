@@ -153,35 +153,31 @@ func TestLateImageSubmissionKeepsTheNextComposerDraft(t *testing.T) {
 	}
 }
 
-func TestFailedGoalReplacementKeepsComposerDraftAndInputHistory(t *testing.T) {
+func TestApprovingPlanKeepsComposerDraftAndAttachments(t *testing.T) {
 	a := testApp(t)
-	a.submit("/goal CANCEL_SLOW_TURN Original goal")
+	a.setPlanMode(true)
+	a.submit("Prepare the approach.\n\n<proposed_plan>\n# Verify the result\n</proposed_plan>")
+	finishGoalViewTurn(t, a)
 	var data bytes.Buffer
 	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
 		t.Fatal(err)
 	}
-	attachment, err := session.SaveAttachment(a.host.Config.Home, session.Attachment{Filename: "goal.png", MediaType: "image/png"}, data.Bytes())
+	attachment, err := session.SaveAttachment(a.host.Config.Home, session.Attachment{Filename: "draft.png", MediaType: "image/png"}, data.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	const command = "/goal Replacement goal [Image #1]"
-	a.setDraft(command, []session.Attachment{attachment})
-	a.handle(key{code: "enter"})
-	if a.pendingGoal == nil {
-		t.Fatal("replacement was not queued")
+	const draft = "Unsubmitted draft [Image #1]"
+	a.setDraft(draft, []session.Attachment{attachment})
+	if a.picker == nil {
+		t.Fatal("proposal picker was not shown")
 	}
-	if err := os.Remove(filepath.Join(a.host.Config.Home, "attachments", attachment.Hash)); err != nil {
-		t.Fatal(err)
+	a.selectPlanAction("implement", a.picker.preview)
+	if a.run == nil {
+		t.Fatal("plan execution did not start")
 	}
-	const draft = "Unsubmitted draft"
-	a.editor.replace(draft)
+	a.interrupt()
 	finishGoalViewTurn(t, a)
-	if a.editor.text != draft {
-		t.Fatalf("failed replacement changed the composer draft: %q", a.editor.text)
-	}
-	a.editor.replace("")
-	a.recall("up")
-	if a.editor.text != command || len(a.attachments) != 1 || a.attachments[0] != attachment {
-		t.Fatalf("failed replacement was not retained in input history: %q, %+v", a.editor.text, a.attachments)
+	if a.editor.text != draft || len(a.attachments) != 1 || a.attachments[0] != attachment {
+		t.Fatalf("approval changed the composer draft: %q, %+v", a.editor.text, a.attachments)
 	}
 }

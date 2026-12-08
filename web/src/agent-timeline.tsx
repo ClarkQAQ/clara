@@ -3,7 +3,7 @@ import { ArrowRight, Brain, FaceSlightlySmilingPlus, ListEnd, Wrench } from 'luc
 import { DisplayError } from './errors'
 import { api } from './api'
 import { accountInstant } from './account-time'
-import { isActiveContextOperation, isActiveTurn } from './agent-execution'
+import { isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
@@ -15,8 +15,8 @@ import { MessageSpeechButton, type MessageSpeechAction } from './message-speech-
 import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
 import {
-  BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CloseIcon, CopyIcon, DotsIcon, EditIcon,
-  GlobeIcon, RefreshIcon, RegenerateIcon, ReplyIcon, SearchIcon, TerminalIcon, ThumbDownFilledIcon,
+  BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon, EditIcon,
+  GlobeIcon, RegenerateIcon, ReplyIcon, SearchIcon, TerminalIcon, ThumbDownFilledIcon,
   ThumbDownIcon, ThumbUpFilledIcon, ThumbUpIcon,
 } from './openai-icons'
 import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/cloud/v1/conversations_pb'
@@ -187,7 +187,7 @@ function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; e
     : turn.state === 'running' ? waitingForQuestion ? '等待回答' : '正在处理'
     : turn.state === 'stopping' ? '正在停止'
     : turn.state === 'stopped' ? '已停止'
-    : turn.state === 'failed' ? '执行失败'
+    : turn.state === 'failed' ? turn.continueSequence ? '执行中断' : '执行失败'
     : turn.state === 'interrupted' ? '执行中断' : ''
   const label = duration ? (status && turn.state !== 'running' ? duration + ' · ' + status : duration) : status
   if (!label && !toggle) return null
@@ -198,7 +198,7 @@ function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; e
   </div>
 }
 
-export function ContextOperationStatus({operation}: {operation: Pick<ContextOperation, 'action' | 'state' | 'startedAt' | 'finishedAt'>}) {
+export function ContextOperationStatus({operation, retry}: {operation: Pick<ContextOperation, 'action' | 'state' | 'startedAt' | 'finishedAt'>; retry?: string}) {
   const active = isActiveContextOperation(operation)
   const folding = operation.action === 'fold'
   const action = folding ? '折叠' : '压缩'
@@ -211,7 +211,8 @@ export function ContextOperationStatus({operation}: {operation: Pick<ContextOper
     : action + '上下文失败'
   return <section className="agent-turn context-operation" data-action={operation.action} data-state={operation.state} aria-label={action + '上下文'}>
     {active && elapsed && <div className="turn-time">已处理 {elapsed}</div>}
-    <div className="turn-process"><div className="turn-activity" role="status"><ListEnd aria-hidden="true" />{status}</div></div>
+    <div className="turn-process"><div className="turn-activity" role="status"><ListEnd aria-hidden="true" />
+      {operation.state === 'running' && retry ? `${action}上下文 · ${retry}` : status}</div></div>
   </section>
 }
 
@@ -237,15 +238,26 @@ function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
   </div>
 }
 
-export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, retry, retrying }: {
+export function ModelPartialReply({turn, events, files, report}: {turn: Turn; events: Event[]; files?: TurnFile[]; report: Report}) {
+  const text = turn.state === 'failed' ? modelPartialReply(events) : undefined
+  return text && <div className="turn-progress turn-partial" role="group" aria-label="未完成的回复"><Markdown text={text} files={files} report={report} /></div>
+}
+
+export function TaskRetryStatus({events}: {events: Event[]}) {
+  return [...modelRetryLabels(events, 'task')].map(([task, label]) =>
+    <p key={task} className="turn-retry-status" role="status">{task} · {label}</p>)
+}
+
+export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action }: {
   turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
-  pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; retry?: () => void; retrying?: boolean
+  pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; action?: ReactNode
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
   const [override, setOverride] = useState<{active: boolean; open: boolean}>()
-  const open = planning || (override?.active === active ? override.open : active)
+  if (override && override.active !== active) setOverride(undefined)
+  const open = override?.active === active ? override.open : active
   const {items, results, liveText, waiting, modelStep} = processItems(events, active, finalText)
   const hasDetails = items.length > 0 || (active && !!liveText)
   const waitingForQuestion = turn.state === 'running' && items.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence))
@@ -254,16 +266,16 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
   const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
   const showingFinalDraft = !active && playbackEnabled && shown !== target
   const hasReasoning = items.some(item => item.kind === 'reasoning' && item.step === modelStep)
-  const thinking = turn.state === 'running' && !contextOperationRunning && !waitingForQuestion && !hasReasoning && !shown && (waiting || !!liveText)
+  const retry = turn.state === 'running' ? modelRetryLabels(events, 'main').get('') : undefined
+  const thinking = turn.state === 'running' && !retry && !contextOperationRunning && !waitingForQuestion && !hasReasoning && !shown && (waiting || !!liveText)
   const wasPlaying = useRef(false)
   useLayoutEffect(() => {
     if (active || showingFinalDraft || wasPlaying.current) onReveal()
     wasPlaying.current = showingFinalDraft
   }, [shown, active, showingFinalDraft, onReveal])
-  const retryAction = retry && <button type="button" className="chip turn-retry" disabled={retrying} onClick={retry}><RefreshIcon />{retrying ? '正在重试…' : '重试'}</button>
   return <><section className="agent-turn" aria-label={planning ? '计划过程' : '执行过程'}>
-    {(!planning || active) && (!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} waitingForQuestion={waitingForQuestion}
-      toggle={!planning && hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
+    {(!contextOperationRunning || hasDetails) && <TurnTime turn={turn} expanded={open} waitingForQuestion={waitingForQuestion}
+      toggle={hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
     <FoldContent open={open}><div className="turn-process">
       {items.map(item => {
         if (item.kind === 'tools') {
@@ -282,10 +294,12 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
       {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} /></div>}
     </div></FoldContent>
     {thinking && <p className="thinking-status" role="status">正在思考</p>}
+    {retry && <p className="turn-retry-status" role="status">{retry}</p>}
+    {turn.state === 'running' && <TaskRetryStatus events={events} />}
+    <ModelPartialReply turn={turn} events={events} files={files} report={report} />
     {notices}
-    {planning && !active && <TurnTime turn={turn} />}
-    {!outputs && retryAction}
-  </section>{outputs}{outputs && retryAction}{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
+    {!outputs && action}
+  </section>{outputs}{outputs && action}{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
 }
 
 function Reasoning({ item, epoch, animateInitial, onReveal }: {
@@ -551,13 +565,30 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   </div>
 }
 
-export function PlanPrompt({ busy, approve, revise, dismiss }: {busy: boolean; approve: () => void; revise: () => void; dismiss: () => void}) {
-  return <section className="plan-prompt" aria-label="实施此计划？">
-    <header><strong>实施此计划？</strong><Action label="关闭计划提示" disabled={busy} onClick={dismiss}><CloseIcon /></Action></header>
-    <button type="button" className="plan-approve" onClick={approve} disabled={busy}><span aria-hidden="true">●</span>{busy ? '正在确认…' : '是，实施此计划'}<ArrowRight /></button>
-    <div className="plan-prompt-actions">
-      <button type="button" onClick={revise} disabled={busy}><EditIcon />告诉我怎么改</button>
-      <button type="button" className="chip" onClick={dismiss} disabled={busy}>跳过</button>
-    </div>
+const planStatusLabels = {
+  pending: '实施此计划？', running: '正在实施计划', paused: '计划已暂停', blocked: '计划受阻', completed: '计划已完成',
+}
+
+export function PlanPrompt({approved, pendingId, enabled, busy, disabled, approve, resume, revise, discard}: {
+  approved?: {id: string; state: string; summary?: string}; pendingId?: string; enabled: boolean; busy?: boolean; disabled?: boolean
+  approve: (id: string) => void; resume: (id: string) => void; revise: () => void; discard: (id: string) => void
+}) {
+  const pending = !!pendingId
+  const state = pending ? 'pending' : approved?.state
+  if (state !== 'pending' && state !== 'running' && state !== 'paused' && state !== 'blocked' && state !== 'completed') return null
+  const title = planStatusLabels[state]
+  const id = pendingId || approved?.id
+  const resumable = state === 'paused' || state === 'blocked'
+  const summary = (resumable || state === 'completed') && approved?.summary
+  return <section className="plan-prompt" aria-label={title} aria-busy={busy || undefined}>
+    <header><strong>{title}</strong></header>
+    {summary && <div className="plan-prompt-summary"><Markdown text={summary} /></div>}
+    {id && (pending || resumable) && <button type="button" className="plan-approve" onClick={() => (pending ? approve : resume)(id)} disabled={busy || disabled || !enabled}>
+      <span aria-hidden="true">●</span>{pending ? '是，实施此计划' : '继续实施'}<ArrowRight />
+    </button>}
+    {id && (pending || resumable) && <div className="plan-prompt-actions">
+      {pending && <button type="button" className="plan-revise" onClick={revise} disabled={busy || disabled || !enabled}><EditIcon />修改方案</button>}
+      <button type="button" className="chip plan-discard" onClick={() => discard(id)} disabled={busy || disabled}>{pending ? '跳过' : '放弃计划'}</button>
+    </div>}
   </section>
 }

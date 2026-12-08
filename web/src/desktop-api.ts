@@ -39,6 +39,7 @@ export type DesktopSession = {
   cwd?: string
   workspace_id?: DesktopWorkspaceID
   selection?: {model: string; effort: string; planEffort?: string}
+  planMode?: boolean
 }
 export type DesktopTool = {id: string; name: string; title: string; detail: string; output: string; error: string; status: string}
 export type DesktopTurn = {
@@ -52,14 +53,20 @@ export type DesktopQuestion = {id: string; header: string; text: string; options
 export type DesktopActive = {
   id: string; prompt: string; text: string; thought?: string; tools?: DesktopTool[]; questions?: DesktopQuestion[]; error?: string
 }
-export type DesktopHistory = {session: DesktopSession; turns: DesktopTurn[]; before: number; active?: DesktopActive}
+export type DesktopPlan = {id: string; status: string; summary?: string}
+export type DesktopHistory = {
+  session: DesktopSession; turns: DesktopTurn[]; before: number; active?: DesktopActive; plan?: DesktopPlan; pendingPlan?: DesktopPlan
+}
 
 type Calls = {
   workspaces: [{}, {workspaces: DesktopWorkspace[]}]
   sessions: [{workspace_id?: DesktopWorkspaceID; cursor?: string}, {sessions: DesktopSession[]; cursor?: string}]
-  create: [{workspace_id: DesktopWorkspaceID}, {session: DesktopSession}]
+  create: [{workspace_id: DesktopWorkspaceID; plan?: boolean}, {session: DesktopSession}]
   history: [{session_id: string; before?: number}, DesktopHistory]
-  send: [{session_id: string; text: string; model?: string; effort?: string; plan?: boolean; images?: DesktopImage[]}, {}]
+  send: [{session_id: string; text: string; model?: string; effort?: string; plan?: boolean; images?: DesktopImage[];
+    approve_plan?: string; resume_plan?: string}, {}]
+  plan_mode: [{session_id: string; plan: boolean}, {}]
+  discard_plan: [{session_id: string; plan_id: string}, {}]
   stop: [{session_id: string}, {}]
   answer: [{session_id: string; answers: Record<string, string>; dismiss?: boolean}, {}]
 }

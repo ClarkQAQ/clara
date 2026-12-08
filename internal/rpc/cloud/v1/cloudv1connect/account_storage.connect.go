@@ -63,9 +63,6 @@ const (
 	// AccountStorageServiceWatchStorageEntryProcedure is the fully-qualified name of the
 	// AccountStorageService's WatchStorageEntry RPC.
 	AccountStorageServiceWatchStorageEntryProcedure = "/cloud.v1.AccountStorageService/WatchStorageEntry"
-	// AccountStorageServiceEnableSharedSkillProcedure is the fully-qualified name of the
-	// AccountStorageService's EnableSharedSkill RPC.
-	AccountStorageServiceEnableSharedSkillProcedure = "/cloud.v1.AccountStorageService/EnableSharedSkill"
 )
 
 // AccountStorageServiceClient is a client for the cloud.v1.AccountStorageService service.
@@ -94,8 +91,6 @@ type AccountStorageServiceClient interface {
 	//
 	// Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
 	WatchStorageEntry(context.Context, *connect.Request[v1.WatchStorageEntryRequest]) (*connect.ServerStreamForClient[v1.StorageEntryChanges], error)
-	// EnableSharedSkill authorizes use of a specific shared skill version.
-	EnableSharedSkill(context.Context, *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error)
 }
 
 // NewAccountStorageServiceClient constructs a client for the cloud.v1.AccountStorageService
@@ -169,12 +164,6 @@ func NewAccountStorageServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(accountStorageServiceMethods.ByName("WatchStorageEntry")),
 			connect.WithClientOptions(opts...),
 		),
-		enableSharedSkill: connect.NewClient[v1.EnableSharedSkillRequest, v1.StorageEmpty](
-			httpClient,
-			baseURL+AccountStorageServiceEnableSharedSkillProcedure,
-			connect.WithSchema(accountStorageServiceMethods.ByName("EnableSharedSkill")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -190,7 +179,6 @@ type accountStorageServiceClient struct {
 	listSharedStorageChildren *connect.Client[v1.SharedStoragePath, v1.ListSharedStorageChildrenResponse]
 	watchStorageShares        *connect.Client[v1.WatchStorageSharesRequest, v1.StorageShareActivity]
 	watchStorageEntry         *connect.Client[v1.WatchStorageEntryRequest, v1.StorageEntryChanges]
-	enableSharedSkill         *connect.Client[v1.EnableSharedSkillRequest, v1.StorageEmpty]
 }
 
 // ListStorageMembers calls cloud.v1.AccountStorageService.ListStorageMembers.
@@ -243,11 +231,6 @@ func (c *accountStorageServiceClient) WatchStorageEntry(ctx context.Context, req
 	return c.watchStorageEntry.CallServerStream(ctx, req)
 }
 
-// EnableSharedSkill calls cloud.v1.AccountStorageService.EnableSharedSkill.
-func (c *accountStorageServiceClient) EnableSharedSkill(ctx context.Context, req *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error) {
-	return c.enableSharedSkill.CallUnary(ctx, req)
-}
-
 // AccountStorageServiceHandler is an implementation of the cloud.v1.AccountStorageService service.
 type AccountStorageServiceHandler interface {
 	// ListStorageMembers lists the entry's members and pending invitations.
@@ -274,8 +257,6 @@ type AccountStorageServiceHandler interface {
 	//
 	// Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
 	WatchStorageEntry(context.Context, *connect.Request[v1.WatchStorageEntryRequest], *connect.ServerStream[v1.StorageEntryChanges]) error
-	// EnableSharedSkill authorizes use of a specific shared skill version.
-	EnableSharedSkill(context.Context, *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error)
 }
 
 // NewAccountStorageServiceHandler builds an HTTP handler from the service implementation. It
@@ -345,12 +326,6 @@ func NewAccountStorageServiceHandler(svc AccountStorageServiceHandler, opts ...c
 		connect.WithSchema(accountStorageServiceMethods.ByName("WatchStorageEntry")),
 		connect.WithHandlerOptions(opts...),
 	)
-	accountStorageServiceEnableSharedSkillHandler := connect.NewUnaryHandler(
-		AccountStorageServiceEnableSharedSkillProcedure,
-		svc.EnableSharedSkill,
-		connect.WithSchema(accountStorageServiceMethods.ByName("EnableSharedSkill")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/cloud.v1.AccountStorageService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccountStorageServiceListStorageMembersProcedure:
@@ -373,8 +348,6 @@ func NewAccountStorageServiceHandler(svc AccountStorageServiceHandler, opts ...c
 			accountStorageServiceWatchStorageSharesHandler.ServeHTTP(w, r)
 		case AccountStorageServiceWatchStorageEntryProcedure:
 			accountStorageServiceWatchStorageEntryHandler.ServeHTTP(w, r)
-		case AccountStorageServiceEnableSharedSkillProcedure:
-			accountStorageServiceEnableSharedSkillHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -422,8 +395,4 @@ func (UnimplementedAccountStorageServiceHandler) WatchStorageShares(context.Cont
 
 func (UnimplementedAccountStorageServiceHandler) WatchStorageEntry(context.Context, *connect.Request[v1.WatchStorageEntryRequest], *connect.ServerStream[v1.StorageEntryChanges]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.WatchStorageEntry is not implemented"))
-}
-
-func (UnimplementedAccountStorageServiceHandler) EnableSharedSkill(context.Context, *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.EnableSharedSkill is not implemented"))
 }

@@ -1,8 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { api, tokenKey } from './api'
+import { accountIdentity, accountInitials, nostrIdentity } from './account-identity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction } from './dialog'
+import { cloudPageURL, nativeDesktop } from './desktop-api'
 import { DesktopIcon, GlobeIcon, PlusIcon } from './openai-icons'
 import { PanelStatus, usePanel } from './panels'
 import { ChangePasswordDialog, SecurityTaskDialog } from './account-security-dialogs'
@@ -79,21 +81,21 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
     }
     setNotice(message)
     setNoticeError(false)
-    if (task?.kind === 'passkey-remove' || task?.kind === 'oidc-remove') trigger.current = null
+    if (task?.kind === 'passkey-remove' || task?.kind === 'oidc-remove' || task?.kind === 'nostr-unlink') trigger.current = null
     setTask(undefined)
     void security.refresh(true)
   }
 
   return <div className="account-settings">
     <div className="account-overview">
-      <span className="avatar account-overview-avatar" aria-hidden="true">{account.email.slice(0, 2).toUpperCase()}</span>
+      <span className="avatar account-overview-avatar" aria-hidden="true">{accountInitials(account)}</span>
       <div className="account-overview-identity">
         {name && <strong>{name}</strong>}
-        <span className={name ? 'subtle' : 'account-overview-email'}>{account.email}</span>
+        <span className={name ? 'subtle' : 'account-overview-email'}>{accountIdentity(account)}</span>
       </div>
       <div className="account-overview-actions">
         {methods?.emailChangeEnabled && <button type="button" className="chip" disabled={!methods.allowChanges}
-          onClick={event => openTask({kind: 'email'}, event.currentTarget)}>更换邮箱</button>}
+          onClick={event => openTask({kind: 'email'}, event.currentTarget)}>{account.email ? '更换邮箱' : '添加邮箱'}</button>}
         {methods && !methods.emailChangeEnabled && <small className="subtle">邮件服务未配置</small>}
       </div>
     </div>
@@ -116,6 +118,7 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
         </SettingsGroup>
         <PasskeySettings methods={methods} choose={openTask} />
         <OIDCSettings methods={methods} choose={openTask} />
+        <NostrSettings methods={methods} choose={openTask} />
       </>}
     </div>
     <div className="account-tab-panel" id={`${tabsId}-sessions-panel`} role="tabpanel" tabIndex={0}
@@ -157,8 +160,21 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
       void sessions.refresh(true)
     }} />}
     {task && methods?.allowChanges && <SecurityTaskDialog account={account} security={methods} task={task}
-      close={() => setTask(undefined)} complete={complete} refreshVerification={() => void security.refresh(true)} />}
+      close={() => setTask(undefined)} complete={complete} refreshVerification={() => void security.refresh(true)} sessionEnded={revokeCurrent} />}
   </div>
+}
+
+function NostrSettings({methods, choose}: {methods: GetAccountSecurityResponse; choose: OpenSecurityTask}) {
+  const {nostrEnabled, nostrPubkey, allowChanges} = methods
+  if (!nostrEnabled && !nostrPubkey) return null
+  return <SettingsGroup title="Nostr">
+    <SettingRow label="公钥" description={nostrPubkey ? <span className="account-nostr-pubkey">{nostrIdentity(nostrPubkey)}</span> : undefined}>
+      {allowChanges && nativeDesktop && <a className="chip" href={cloudPageURL('/')} target="_blank" rel="noopener noreferrer">在浏览器管理</a>}
+      {allowChanges && !nativeDesktop && (nostrPubkey
+        ? <button type="button" className="chip danger" onClick={event => choose({kind: 'nostr-unlink'}, event.currentTarget)}>解除关联</button>
+        : <button type="button" className="chip" onClick={event => choose({kind: 'nostr-link'}, event.currentTarget)}>关联</button>)}
+    </SettingRow>
+  </SettingsGroup>
 }
 
 function PasskeySettings({methods, choose}: {methods: GetAccountSecurityResponse; choose: OpenSecurityTask}) {

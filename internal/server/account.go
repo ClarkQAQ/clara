@@ -13,6 +13,8 @@ import (
 	"clara/internal/db/ent/account"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
+	"fiatjaf.com/nostr"
+	"fiatjaf.com/nostr/nip19"
 )
 
 func (s *Server) GetAuthMethods(ctx context.Context, _ *connect.Request[v1.GetAuthMethodsRequest]) (*connect.Response[v1.GetAuthMethodsResponse], error) {
@@ -20,6 +22,7 @@ func (s *Server) GetAuthMethods(ctx context.Context, _ *connect.Request[v1.GetAu
 	msg := &v1.GetAuthMethodsResponse{
 		Registration: s.Auth.RegistrationEnabled(), Oidc: s.OIDC.Names(),
 		PasskeysEnabled: rp != nil, PasskeyOrigin: rp.Origin(),
+		NostrEnabled: s.Auth.NostrEnabled() && requestWebOrigin(ctx) != "",
 	}
 	return securityResponse(msg, nil)
 }
@@ -146,7 +149,14 @@ func (s *Server) ListAccounts(ctx context.Context, req *connect.Request[v1.ListA
 		accounts.Where(account.CreatedAtLT(input.Until))
 	}
 	if term := strings.TrimSpace(input.Search); term != "" {
-		accounts.Where(account.Or(account.EmailContainsFold(term), account.IDContainsFold(term), account.DisplayNameContainsFold(term)))
+		nostrTerm := term
+		if len(term) == 63 && strings.EqualFold(term[:5], "npub1") {
+			if prefix, value, err := nip19.Decode(term); err == nil && prefix == "npub" {
+				nostrTerm = value.(nostr.PubKey).Hex()
+			}
+		}
+		accounts.Where(account.Or(account.EmailContainsFold(term), account.IDContainsFold(term),
+			account.DisplayNameContainsFold(term), account.NostrPubkeyContainsFold(nostrTerm)))
 	}
 	limit := int(input.Limit)
 	if limit <= 0 {

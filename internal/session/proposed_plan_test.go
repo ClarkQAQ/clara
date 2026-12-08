@@ -19,8 +19,11 @@ func TestPlanCellsPreserveReplyAndRecognizeFencedTags(t *testing.T) {
 	if got := PlanCells(text, false); !reflect.DeepEqual(got, want) {
 		t.Fatalf("cells: %+v", got)
 	}
-	if got := CompletePlan(text); got != "" {
-		t.Fatalf("multiple plans approved: %q", got)
+	if got := CompletePlan(text); got != body {
+		t.Fatalf("proposal outside the fence: %q", got)
+	}
+	if got := CompletePlan(example); got != "" {
+		t.Fatalf("fenced example accepted as a proposal: %q", got)
 	}
 }
 

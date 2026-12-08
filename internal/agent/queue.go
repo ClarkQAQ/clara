@@ -14,6 +14,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/delegation"
 	msg "clara/internal/db/ent/message"
 	"clara/internal/db/ent/predicate"
@@ -405,7 +406,6 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			if err := approveLatestPlan(ctx, tx, c, in.ReplyTo); err != nil {
 				return err
 			}
-			c.PlanMode = false
 		}
 		if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
 			return err
@@ -432,7 +432,8 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 			quote = withdrawn.QuestionQuote
 		}
-		if mode == "steer" && c.QueuePaused {
+		approval := source != nil && source.Approve
+		if mode == "steer" && c.QueuePaused && !approval {
 			pending, err := tx.Submission.Query().Where(queuedSubmissions(conversation)...).Count(ctx)
 			if err != nil {
 				return err
@@ -499,7 +500,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
 			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
 			SetKnowledgeEdit(in.KnowledgeEdit).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
-			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(c.PlanMode).SetCreatedAt(created).Save(ctx)
+			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(c.PlanMode && !approval).SetCreatedAt(created).Save(ctx)
 		if err != nil {
 			return err
 		}
@@ -522,7 +523,14 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		if !rewriting && !stopping && (mode == "steer" || turn == "") && !c.QueuePaused && !c.Paused {
+		var pendingPlan *ent.ConversationPlan
+		if mode == "queue" && turn == "" {
+			pendingPlan, err = pendingConversationPlan(ctx, tx.Client(), c)
+			if err != nil {
+				return err
+			}
+		}
+		if !rewriting && !stopping && (mode == "steer" || (turn == "" && pendingPlan == nil)) && (!c.QueuePaused || approval) && !c.Paused {
 			next := result.MessageID
 			if mode == "queue" {
 				nextSubmission, err := nextQueuedSubmission(ctx, tx, conversation)
@@ -531,7 +539,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				}
 				next = nextSubmission
 			}
-			if err := s.attachSubmission(ctx, tx, c, next, turn); err != nil && !(source != nil && errors.Is(err, ErrBusy)) {
+			if err := s.attachSubmission(ctx, tx, c, next, turn); err != nil && !(source != nil && !approval && errors.Is(err, ErrBusy)) {
 				return err
 			}
 		}
@@ -628,8 +636,17 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 			}
 		}
 		turn = id.New("turn")
-		if _, err := createQueuedRun(ctx, tx, chat, turn, item.ModelAlias, item.ReasoningEffort, item.PlanMode && chat.Kind == conv.KindOrdinary); err != nil {
+		var planID string
+		if isApprovalMessage(chat.ID, item.Key, item.ReplyTo) {
+			planID = item.ReplyTo
+		}
+		if _, err := createQueuedRun(ctx, tx, chat, turn, item.ModelAlias, item.ReasoningEffort, item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
 			return err
+		}
+		if planID != "" {
+			if err := planChanged(ctx, s.DB, tx, chat.ID, turn); err != nil {
+				return err
+			}
 		}
 	}
 	incoming, err := tx.Message.Query().Where(msg.KeyEQ(message)).Only(ctx)
@@ -698,6 +715,9 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 	}
 	for _, input := range inputs {
 		message := input.Edges.Message
+		if current.PlanID != "" && current.PlanID == message.ReplyTo && isApprovalMessage(j.conversation, message.Key, message.ReplyTo) {
+			continue
+		}
 		files, err := messageBatchJSON(ctx, tx.Client(), message)
 		if err != nil {
 			return err
@@ -723,6 +743,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 func (s *Service) promoteQueues(ctx context.Context) error {
 	eligible := []predicate.Conversation{conv.ArchivedEQ(false), conv.LockedEQ(false), conv.PausedEQ(false), conv.QueuePausedEQ(false),
 		conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusQueued)),
+		conv.Not(conv.HasPlansWith(conversationplan.StateEQ(planPending))),
 		conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))),
 		conv.Not(conv.HasContextOperationsWith(activeContextOperationState()))}
 	rows, err := s.DB.Conversation.Query().Where(eligible...).All(entstore.WithoutDebugLogging(ctx))
@@ -740,6 +761,9 @@ func (s *Service) promoteQueues(ctx context.Context) error {
 			chat, err := tx.Conversation.Query().Where(eligible...).Where(conv.IDEQ(c.ID)).Only(ctx)
 			if err != nil {
 				return ent.MaskNotFound(err)
+			}
+			if pending, err := legacyPendingPlan(ctx, tx.Client(), chat); err != nil || pending != nil {
+				return err
 			}
 			if chat.GroupID != "" {
 				if _, err := readProject(ctx, tx.Client(), chat.AccountID, chat.GroupID); err != nil {

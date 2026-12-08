@@ -50,7 +50,7 @@ func (s *Service) workspaceNamespace(j job) agentfs.Namespace {
 }
 
 func sensitiveWorkspacePath(name string) bool {
-	for _, root := range [...]string{agentfs.WikiRoot, agentfs.SharedRoot, agentfs.SharedSkillsRoot} {
+	for _, root := range [...]string{agentfs.WikiRoot, agentfs.SharedRoot} {
 		if name == root || strings.HasPrefix(name, root+"/") {
 			return true
 		}

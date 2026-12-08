@@ -50,20 +50,32 @@ func skillExportRoots(ids []string) ([]string, string, error) {
 }
 
 func (s *Server) buildSkillExport(ctx context.Context, account string, roots []string, expected string) (*os.File, int64, error) {
+	return s.buildLibraryArchive(ctx, func(visit func(string, blob.Entry, io.Reader) error) error {
+		return s.Blobs.Scope(blob.Skills).VisitTreeContentVersion(ctx, account, roots, expected, visit)
+	})
+}
+
+func (s *Server) buildLibraryArchive(ctx context.Context, walk func(func(string, blob.Entry, io.Reader) error) error) (*os.File, int64, error) {
 	file, err := os.CreateTemp(s.Auth.Config.DataRoot, ".clara-export-*.zip")
 	if err != nil {
 		return nil, 0, err
 	}
 	output := &archiveLimit{file: file, remaining: blob.MaxTreeBytes}
 	archive := zip.NewWriter(output)
-	store := s.Blobs.Scope(blob.Skills)
-	err = store.VisitTreeContentVersion(ctx, account, roots, expected, func(root string, entry blob.Entry, body io.Reader) error {
+	err = walk(func(root string, entry blob.Entry, body io.Reader) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		name := strings.TrimPrefix(root, "/")
 		if entry.Path != "/" {
-			name += entry.Path
+			if name == "" {
+				name = strings.TrimPrefix(entry.Path, "/")
+			} else {
+				name += entry.Path
+			}
+		}
+		if name == "" {
+			return nil
 		}
 		header := zip.FileHeader{Name: name, Method: zip.Deflate}
 		if entry.Mode.IsDir() {

@@ -6,6 +6,7 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/logingrant"
+	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/session"
 	"context"
@@ -30,6 +31,7 @@ type SessionQuery struct {
 	withAccount           *AccountQuery
 	withLoginGrants       *LoginGrantQuery
 	withDesktopLoginCodes *DesktopLoginCodeQuery
+	withNostrChallenges   *NostrChallengeQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -126,6 +128,28 @@ func (_q *SessionQuery) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
 			sqlgraph.From(session.Table, session.FieldID, selector),
 			sqlgraph.To(desktoplogincode.Table, desktoplogincode.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopLoginCodesTable, session.DesktopLoginCodesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryNostrChallenges chains the current query on the "nostr_challenges" edge.
+func (_q *SessionQuery) QueryNostrChallenges() *NostrChallengeQuery {
+	query := (&NostrChallengeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, selector),
+			sqlgraph.To(nostrchallenge.Table, nostrchallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, session.NostrChallengesTable, session.NostrChallengesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -328,6 +352,7 @@ func (_q *SessionQuery) Clone() *SessionQuery {
 		withAccount:           _q.withAccount.Clone(),
 		withLoginGrants:       _q.withLoginGrants.Clone(),
 		withDesktopLoginCodes: _q.withDesktopLoginCodes.Clone(),
+		withNostrChallenges:   _q.withNostrChallenges.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -365,6 +390,17 @@ func (_q *SessionQuery) WithDesktopLoginCodes(opts ...func(*DesktopLoginCodeQuer
 		opt(query)
 	}
 	_q.withDesktopLoginCodes = query
+	return _q
+}
+
+// WithNostrChallenges tells the query-builder to eager-load the nodes that are connected to
+// the "nostr_challenges" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SessionQuery) WithNostrChallenges(opts ...func(*NostrChallengeQuery)) *SessionQuery {
+	query := (&NostrChallengeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withNostrChallenges = query
 	return _q
 }
 
@@ -446,10 +482,11 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 	var (
 		nodes       = []*Session{}
 		_spec       = _q.querySpec()
-		loadedTypes = [3]bool{
+		loadedTypes = [4]bool{
 			_q.withAccount != nil,
 			_q.withLoginGrants != nil,
 			_q.withDesktopLoginCodes != nil,
+			_q.withNostrChallenges != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -492,6 +529,13 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 			func(n *Session, e *DesktopLoginCode) {
 				n.Edges.DesktopLoginCodes = append(n.Edges.DesktopLoginCodes, e)
 			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withNostrChallenges; query != nil {
+		if err := _q.loadNostrChallenges(ctx, query, nodes,
+			func(n *Session) { n.Edges.NostrChallenges = []*NostrChallenge{} },
+			func(n *Session, e *NostrChallenge) { n.Edges.NostrChallenges = append(n.Edges.NostrChallenges, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -582,6 +626,36 @@ func (_q *SessionQuery) loadDesktopLoginCodes(ctx context.Context, query *Deskto
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "source_session" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SessionQuery) loadNostrChallenges(ctx context.Context, query *NostrChallengeQuery, nodes []*Session, init func(*Session), assign func(*Session, *NostrChallenge)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Session)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(nostrchallenge.FieldSessionID)
+	}
+	query.Where(predicate.NostrChallenge(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(session.NostrChallengesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SessionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "session_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

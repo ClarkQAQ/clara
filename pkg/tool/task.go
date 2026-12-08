@@ -47,6 +47,7 @@ type TaskBackend interface {
 
 type TaskSetup struct {
 	MaxRetries *int
+	OnRetry    func(context.Context, *core.ProviderError, time.Duration)
 	Model      model.LanguageModel
 	Tools      []Tool
 	// DynamicToolNames permits preparation-time tools, bounded by the parent scope.
@@ -213,6 +214,11 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	}}
 	// Local tasks publish only their final result, so a retry can discard partial output.
 	call.OnStreamReset = func() error { return nil }
+	if setup.OnRetry != nil {
+		call.OnRetry = func(err *core.ProviderError, delay time.Duration) {
+			setup.OnRetry(lifetime, err, delay)
+		}
+	}
 	if spec.Reasoning != "" {
 		effort := model.ReasoningEffort(spec.Reasoning)
 		call.ProviderOptions.ReasoningEffort = &effort

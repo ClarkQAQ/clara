@@ -34,7 +34,7 @@ func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims
 			if !claims.Verified || err != nil {
 				return "", ErrCredentials
 			}
-			value, err := insertEntAccount(ctx, tx, email, "", timezone)
+			value, err := s.createAccountInTx(ctx, tx, timezone, accountCredentials{email: email})
 			if errors.Is(err, ErrEmailInUse) {
 				return "", ErrCredentials
 			}
@@ -110,6 +110,9 @@ func (o *OIDC) finishAccountFlow(ctx context.Context, item providerConfig, flow 
 			return ErrCredentials
 		}
 	}
+	if err := o.auth.checkSessionAdmission(ctx, flow.sessionID); err != nil {
+		return err
+	}
 	return o.auth.write(ctx, func(tx *ent.Tx) error {
 		value, row, err := directSecuritySession(ctx, tx.Client(), flow.sessionID, false)
 		if err != nil {
@@ -175,6 +178,9 @@ func accountFlowStatus(purpose oidcPurpose, err error) string {
 }
 
 func (s Service) RemoveOIDCIdentity(ctx context.Context, authorization, id, rpID string, issuers []string) error {
+	if err := s.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return err
+	}
 	return s.write(ctx, func(tx *ent.Tx) error {
 		value, _, err := s.securitySession(ctx, tx, authorization, true)
 		if err != nil {

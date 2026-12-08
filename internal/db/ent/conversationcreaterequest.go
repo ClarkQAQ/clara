@@ -29,6 +29,8 @@ type ConversationCreateRequest struct {
 	ProjectID string `json:"project_id,omitempty"`
 	// Title holds the value of the "title" field.
 	Title string `json:"title,omitempty"`
+	// PlanMode holds the value of the "plan_mode" field.
+	PlanMode *bool `json:"plan_mode,omitempty"`
 	// Temporary holds the value of the "temporary" field.
 	Temporary bool `json:"temporary,omitempty"`
 	// Meta holds the value of the "meta" field.
@@ -66,7 +68,7 @@ func (*ConversationCreateRequest) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case conversationcreaterequest.FieldMeta:
 			values[i] = new([]byte)
-		case conversationcreaterequest.FieldTemporary:
+		case conversationcreaterequest.FieldPlanMode, conversationcreaterequest.FieldTemporary:
 			values[i] = new(sql.NullBool)
 		case conversationcreaterequest.FieldID:
 			values[i] = new(sql.NullInt64)
@@ -122,6 +124,13 @@ func (_m *ConversationCreateRequest) assignValues(columns []string, values []any
 				return fmt.Errorf("unexpected type %T for field title", values[i])
 			} else if value.Valid {
 				_m.Title = value.String
+			}
+		case conversationcreaterequest.FieldPlanMode:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field plan_mode", values[i])
+			} else if value.Valid {
+				_m.PlanMode = new(bool)
+				*_m.PlanMode = value.Bool
 			}
 		case conversationcreaterequest.FieldTemporary:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -192,6 +201,11 @@ func (_m *ConversationCreateRequest) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("title=")
 	builder.WriteString(_m.Title)
+	builder.WriteString(", ")
+	if v := _m.PlanMode; v != nil {
+		builder.WriteString("plan_mode=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("temporary=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Temporary))

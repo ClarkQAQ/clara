@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,9 +20,9 @@ import (
 	"clara/internal/db/ent/contextoperation"
 	conv "clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
-	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/questionwait"
@@ -52,6 +51,7 @@ var (
 	ErrBusy         = errors.New("conversation has an active turn")
 	ErrNotOrdinary  = errors.New("operation requires an ordinary conversation")
 	ErrStalePlan    = apperror.New("plan_stale", "This plan is stale. Approve the latest plan in this chat.")
+	ErrGoalDisabled = apperror.New("goal_disabled", "Independent goals are retired. Approve a conversation plan to continue its execution.")
 )
 
 type Service struct {
@@ -159,14 +159,18 @@ func (s *Service) Create(ctx context.Context, account, title string, clara bool)
 }
 
 func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, "", clara, project, request, false, ModelSelection{}, meta...)
+	return s.createConversation(ctx, account, title, "", clara, project, request, false, ModelSelection{}, nil, meta...)
 }
 
-func (s *Service) CreateConversationWithFallback(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, meta json.RawMessage) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, fallback, clara, project, request, temporary, ModelSelection{}, meta)
+func (s *Service) CreateConversationWithFallback(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, meta json.RawMessage, planMode ...*bool) (*ent.Conversation, error) {
+	var initial *bool
+	if len(planMode) > 0 {
+		initial = planMode[0]
+	}
+	return s.createConversation(ctx, account, title, fallback, clara, project, request, temporary, ModelSelection{}, initial, meta)
 }
 
-func (s *Service) createConversation(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, selection ModelSelection, metadata ...json.RawMessage) (*ent.Conversation, error) {
+func (s *Service) createConversation(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, selection ModelSelection, planMode *bool, metadata ...json.RawMessage) (*ent.Conversation, error) {
 	var rawMeta json.RawMessage
 	if len(metadata) > 0 {
 		rawMeta = metadata[0]
@@ -178,7 +182,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 	if clara && !equalConversationMeta(meta, nil) {
 		return nil, ErrInvalid
 	}
-	if (clara && (project != "" || request != "" || temporary)) || (temporary && project != "") || len(request) > 128 {
+	if (clara && (project != "" || request != "" || temporary || planMode != nil)) || (temporary && project != "") || len(request) > 128 {
 		return nil, ErrInvalid
 	}
 	if selection.Alias == "" && selection.Effort != "" {
@@ -212,7 +216,8 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 			if err == nil {
 				const legacyDefaultConversationTitle = "\u65b0\u804a\u5929"
 				titleMatches := record.Title == "" || record.Title == title || (automaticTitle && record.Title == legacyDefaultConversationTitle)
-				if record.Temporary != temporary || record.ProjectID != project || !titleMatches || !equalConversationMeta(record.Meta, meta) {
+				modeMatches := record.PlanMode == nil && planMode == nil || record.PlanMode != nil && planMode != nil && *record.PlanMode == *planMode
+				if record.Temporary != temporary || record.ProjectID != project || !titleMatches || !modeMatches || !equalConversationMeta(record.Meta, meta) {
 					return ErrInvalid
 				}
 				value, err = ownedConversation(ctx, tx.Client(), account, record.ConversationID)
@@ -250,6 +255,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 		var err error
 		value, err = createConversationRecord(ctx, tx, id.New("chat"), account, title, kind, project, func(create *ent.ConversationCreate) {
 			create.SetTemporary(temporary).SetAvatarPath(avatar).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetMeta(meta)
+			create.SetNillablePlanMode(planMode)
 		})
 		if err != nil {
 			return err
@@ -261,7 +267,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 		}
 		if request != "" {
 			if err := tx.ConversationCreateRequest.Create().SetAccountID(account).SetRequestID(request).SetConversationID(value.ID).
-				SetProjectID(project).SetTitle(title).SetTemporary(temporary).SetMeta(meta).Exec(ctx); err != nil {
+				SetProjectID(project).SetTitle(title).SetTemporary(temporary).SetMeta(meta).SetNillablePlanMode(planMode).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -285,6 +291,13 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	}
 	create := tx.Conversation.Create().SetID(key).SetAccountID(account).SetTitle(title).SetKind(kind).
 		SetGroupID(project).SetUpdatedAt(now()).SetCwd("local:///mnt/space").SetManualOrder(order - 1)
+	if kind == conv.KindOrdinary {
+		enabled, err := defaultPlanMode(ctx, tx.Client(), account)
+		if err != nil {
+			return nil, err
+		}
+		create.SetPlanMode(enabled)
+	}
 	configure(create)
 	value, err := create.Save(ctx)
 	if err != nil {
@@ -304,6 +317,25 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	}
 	entstore.MarkChangeAfterCommit(ctx, tx)
 	return value, nil
+}
+
+func defaultPlanMode(ctx context.Context, client *ent.Client, account string) (bool, error) {
+	settings, err := client.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Select(accountpreference.FieldComposer).Only(ctx)
+	if ent.IsNotFound(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var composer struct {
+		DefaultPlanMode *bool `json:"defaultPlanMode"`
+	}
+	if len(settings.Composer) != 0 {
+		if err := json.Unmarshal(settings.Composer, &composer); err != nil {
+			return false, err
+		}
+	}
+	return composer.DefaultPlanMode == nil || *composer.DefaultPlanMode, nil
 }
 
 func (s *Service) Update(ctx context.Context, account, conversation string, title *string, archived, hide *bool, manager bool, metaPatch ...json.RawMessage) (*ent.Conversation, error) {
@@ -509,20 +541,18 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 }
 
 func (s *Service) Send(ctx context.Context, account, conversation, text, reply, request, role string) (string, error) {
-	if role == "automation" || role == "goal" {
+	if role == "goal" {
+		return "", ErrGoalDisabled
+	}
+	if role == "automation" {
 		c, err := s.Get(ctx, account, conversation)
 		if err != nil {
 			return "", err
 		}
 		if c.Kind == "clara" {
-			if role == "goal" {
-				return "", ErrNotOrdinary
-			}
 			return s.Clara.Enqueue(ctx, account, conversation, role, text, request)
 		}
-		if role == "automation" {
-			return "", ErrInvalid
-		}
+		return "", ErrInvalid
 	}
 	return s.send(ctx, account, conversation, text, reply, request, role, "", "", nil, nil, nil, false, nil, nil)
 }
@@ -571,7 +601,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			return ErrTemporaryConversation
 		}
 		if value.Kind == "clara" {
-			if role == "goal" || approve {
+			if approve {
 				return ErrNotOrdinary
 			}
 			cleared, err := clearedClaraInput(ctx, tx, conversation, messageID, legacyID)
@@ -615,7 +645,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			return err
 		}
 		queueInput := role == "channel" && (stopping || value.QueuePaused)
-		if (stopping && !queueInput) || (role == "goal" && value.QueuePaused) {
+		if stopping && !queueInput {
 			return ErrBusy
 		}
 		rewriting, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Exist(ctx)
@@ -630,7 +660,6 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if err := approveLatestPlan(ctx, tx, value, reply); err != nil {
 				return err
 			}
-			value.PlanMode = false
 		}
 		blocked, err := hasUnconfirmedRun(ctx, tx.Client(), conversation)
 		if err != nil {
@@ -699,8 +728,17 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				}
 			}
 			turn = id.New("turn")
-			if _, err := createQueuedRun(ctx, tx, value, turn, alias, value.ReasoningEffort, value.PlanMode); err != nil {
+			var planID string
+			if approve {
+				planID = reply
+			}
+			if _, err := createQueuedRun(ctx, tx, value, turn, alias, value.ReasoningEffort, value.PlanMode && !approve, planID); err != nil {
 				return err
+			}
+			if approve {
+				if err := planChanged(ctx, s.DB, tx, conversation, turn); err != nil {
+					return err
+				}
 			}
 		} else if err != nil {
 			return err
@@ -755,27 +793,6 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		}
 		if err != nil {
 			return err
-		}
-		if role == "goal" {
-			key, previousTurns, ok := strings.Cut(request, ":")
-			if !ok {
-				return ErrInvalid
-			}
-			used, err := strconv.ParseInt(previousTurns, 10, 64)
-			if err != nil {
-				return ErrBusy
-			}
-			count, err := tx.Goal.Update().Where(goal.IDEQ(key), goal.ConversationIDEQ(conversation), goal.StateEQ("active"), goal.TurnsUsedEQ(used)).
-				SetLastTurn(turn).AddTurnsUsed(1).Save(ctx)
-			if err != nil {
-				return err
-			}
-			if count == 0 {
-				return ErrBusy
-			}
-			if err := appendGoalChange(ctx, s.DB, tx, conversation); err != nil {
-				return err
-			}
 		}
 		if binding != "" {
 			channel, err := tx.ChannelBinding.Query().Where(channelbinding.IDEQ(binding), channelbinding.AccountIDEQ(account),
@@ -841,7 +858,7 @@ func (s *Service) Stop(ctx context.Context, account, conversation string, manage
 		if len(expected) > 0 && expected[0] != "" && expected[0] != activeRun.ID {
 			return nil
 		}
-		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind)}
+		j := job{turn: activeRun.ID, conversation: conversation, account: account, kind: string(c.Kind), planID: activeRun.PlanID}
 		if activeRun.State != run.StateStopping {
 			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
@@ -864,7 +881,10 @@ func (s *Service) stopQueuedTurn(ctx context.Context, tx *ent.Tx, j job) error {
 	if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateStopped).SetFinishedAt(now()).Exec(ctx); err != nil {
 		return err
 	}
-	if err := finishDelegations(ctx, s.DB, tx, j.turn, "stopped", "", ""); err != nil {
+	if err := finishPlanRun(ctx, s.DB, tx, &ent.Run{ID: j.turn, ConversationID: j.conversation, PlanID: j.planID}, &checkpoint{}, string(run.StateStopped)); err != nil {
+		return err
+	}
+	if err := finishDelegations(ctx, s.DB, tx, j.turn, "stopped", "", "", 0); err != nil {
 		return err
 	}
 	if err := releaseInputs(ctx, s.DB, tx, j); err != nil {
@@ -1072,13 +1092,30 @@ func nextRunSequence(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) (i
 }
 
 // The caller holds the conversation lock.
-func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, alias, effort string, plan bool) (*ent.Run, error) {
+func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, alias, effort string, plan bool, tracked ...string) (*ent.Run, error) {
 	sequence, err := nextRunSequence(ctx, tx, chat)
 	if err != nil {
 		return nil, err
 	}
+	var planID string
+	if len(tracked) > 0 {
+		planID = tracked[0]
+	}
+	if planID != "" {
+		if err := bindPlanRun(ctx, tx, chat.ID, planID, key); err != nil {
+			return nil, err
+		}
+	} else if plan && chat.Kind == conv.KindOrdinary {
+		if _, err := discardPendingPlans(ctx, tx, chat.ID); err != nil {
+			return nil, err
+		}
+		if err := tx.ConversationPlan.Update().Where(conversationplan.ConversationIDEQ(chat.ID), conversationplan.StateEQ(planRunning)).
+			SetState(planPaused).Exec(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return tx.Run.Create().SetID(key).SetConversationID(chat.ID).SetKind(run.Kind(chat.Kind)).SetSequence(sequence).
-		SetState(run.StateQueued).SetStartedAt(now()).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(plan).Save(ctx)
+		SetState(run.StateQueued).SetStartedAt(now()).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(plan).SetPlanID(planID).Save(ctx)
 }
 
 func replyMessage(ctx context.Context, client *ent.Client, conversation, key string) (*ent.Message, error) {
@@ -1144,7 +1181,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 		j := job{
 			turn: row.ID, conversation: row.ConversationID, account: chat.AccountID,
 			title: chat.Title, kind: string(row.Kind), cwd: chat.Cwd, plan: plan,
-			modelAlias: row.ModelAlias, effort: row.ReasoningEffort,
+			modelAlias: row.ModelAlias, effort: row.ReasoningEffort, planID: row.PlanID,
 		}
 		if available == 0 {
 			break

@@ -1,3 +1,5 @@
+import { formatAccountTime } from './account-time'
+
 const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', other: '其他'}
 
 export function requestSourceLabel(source: string) {
@@ -10,6 +12,10 @@ export const requestStateLabels: Record<string, string> = {
   failed: '失败',
   canceled: '已取消',
   interrupted: '已中断',
+}
+
+export function subscriptionEndLabel(endsAt: bigint, timezone: string) {
+  return endsAt === 0n ? '永不过期' : formatAccountTime(endsAt, timezone)
 }
 
 const currencyTemplates = new Map([

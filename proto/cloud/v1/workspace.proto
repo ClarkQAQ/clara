@@ -106,6 +106,8 @@ message Skill {
   string description = 2;
   // Path of the SKILL.md manifest in the workspace virtual file system.
   string path = 3;
+  // Display name of the skill pack, when this skill belongs to one.
+  string pack_name = 4;
 }
 
 // ListSkillsRequest enumerates skills on the current account.

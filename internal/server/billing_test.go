@@ -136,3 +136,81 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 		}
 	})
 }
+
+func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		ctx := t.Context()
+		settings, err := runtimesettings.Open(ctx, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app := &Server{Auth: auth.Service{DB: store, Settings: settings, Config: config.Env{BillingCurrency: "CNY"}}}
+		admin, err := app.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: "admin@default-billing.test", Password: "fixture-password"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var revision int64
+		save := func(value *v1.RuntimeBillingSettings) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error) {
+			return app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
+				Revision: revision,
+				Group:    &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{Billing: value}},
+			}, admin.Msg.Token))
+		}
+		if _, err := save(&v1.RuntimeBillingSettings{DefaultTierId: "missing"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("dangling default: %v", err)
+		} else {
+			requireErrorDetail(t, err, "billing_default_tier_not_found")
+		}
+		tier := &v1.SubscriptionTier{Id: "standard", Name: "Standard", DefaultDuration: "0s", Windows: []*v1.SubscriptionQuotaWindow{
+			{Id: "weekly", Name: "Weekly", Period: "168h", Amount: "12.345"},
+		}}
+		billing := &v1.RuntimeBillingSettings{DefaultTierId: tier.Id, Tiers: []*v1.SubscriptionTier{tier}}
+		if _, err := save(billing); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid finite duration: %v", err)
+		}
+		tier.DefaultDuration = "unlimited"
+		saved, err := save(billing)
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision = saved.Msg.Settings.Revision
+		app.Auth.Settings, err = runtimesettings.Open(ctx, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		read, err := app.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, admin.Msg.Token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		configured := read.Msg.Settings.Billing
+		if configured.DefaultTierId != tier.Id || configured.Tiers[0].DefaultDuration != "unlimited" || configured.Tiers[0].Unlimited {
+			t.Fatalf("unexpected settings: %v", configured)
+		}
+		register := func(name string) (string, *v1.BillingSubscription) {
+			t.Helper()
+			registered, err := app.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: name + "@default-billing.test", Password: "fixture-password"}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, registered.Msg.Token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return registered.Msg.Token, result.Msg.Overview.Subscription
+		}
+		memberToken, sub := register("member")
+		if !sub.GetActive() || sub.EndsAt != 0 || sub.Unlimited || len(sub.Windows) != 1 || sub.Windows[0].ResetsAt <= sub.StartsAt {
+			t.Fatalf("unexpected permanent subscription: %v", sub)
+		}
+		if _, err := save(&v1.RuntimeBillingSettings{Tiers: []*v1.SubscriptionTier{tier}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, sub := register("after-clear"); sub != nil {
+			t.Fatalf("unexpected subscription after clearing the default: %v", sub)
+		}
+		after, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, memberToken))
+		if err != nil || !after.Msg.Overview.Subscription.GetActive() {
+			t.Fatalf("clearing the default changed the existing subscription: %v, %v", after, err)
+		}
+	})
+}

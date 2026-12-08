@@ -30,6 +30,9 @@ type AgentTickRun func(*sql.Selector)
 // AgentTickSubscription is the predicate function for agentticksubscription builders.
 type AgentTickSubscription func(*sql.Selector)
 
+// AssetChange is the predicate function for assetchange builders.
+type AssetChange func(*sql.Selector)
+
 // AuditEntry is the predicate function for auditentry builders.
 type AuditEntry func(*sql.Selector)
 
@@ -102,6 +105,9 @@ type Conversation func(*sql.Selector)
 // ConversationCreateRequest is the predicate function for conversationcreaterequest builders.
 type ConversationCreateRequest func(*sql.Selector)
 
+// ConversationPlan is the predicate function for conversationplan builders.
+type ConversationPlan func(*sql.Selector)
+
 // ConversationTitleJob is the predicate function for conversationtitlejob builders.
 type ConversationTitleJob func(*sql.Selector)
 
@@ -158,6 +164,12 @@ type ModelChannel func(*sql.Selector)
 
 // ModelPrice is the predicate function for modelprice builders.
 type ModelPrice func(*sql.Selector)
+
+// NostrAuthEvent is the predicate function for nostrauthevent builders.
+type NostrAuthEvent func(*sql.Selector)
+
+// NostrChallenge is the predicate function for nostrchallenge builders.
+type NostrChallenge func(*sql.Selector)
 
 // OIDCIdentity is the predicate function for oidcidentity builders.
 type OIDCIdentity func(*sql.Selector)

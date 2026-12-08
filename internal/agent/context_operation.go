@@ -11,6 +11,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/id"
 	"clara/internal/relay"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -139,7 +140,7 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 		if selected.Temporary {
 			work = relay.WithoutRequestBodyLogging(work)
 		}
-		history, err = s.compactHistory(work, selected, source.history)
+		history, err = s.compactHistory(work, selected, operation, source.history)
 	}
 	rewriteErr := err
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -179,13 +180,16 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	return rewriteErr
 }
 
-func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation, source []model.Message) ([]model.Message, error) {
+func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation, operation string, source []model.Message) ([]model.Message, error) {
 	language, err := s.languageModel(ctx, selected.AccountID, selected.ModelAlias, selected.ReasoningEffort)
 	if err != nil || language == nil {
 		return nil, ErrInvalid
 	}
 	compactor := modelCompactor(language)
 	compactor.Force = true
+	compactor.OnRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
+		s.emitCompactionRetry(ctx, selected.ID, operation, attempt, cause, delay)
+	}
 	compactor.Transcript = func(history []model.Message) ([]model.Message, error) {
 		return prompt.DescribeMedia(withoutLegacyFinishCalls(history)), nil
 	}

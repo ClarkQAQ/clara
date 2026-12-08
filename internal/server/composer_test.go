@@ -101,9 +101,32 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; !settings.GetShowContextUsage() || settings.FollowupMode != "steer" {
 		t.Fatalf("re-enabling context usage changed other composer preferences: %v", settings)
 	}
+	initial, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{}, token))
+	if err != nil || !initial.Msg.GetConversation().GetPlanMode() {
+		t.Fatalf("initial account default did not enable planning: %v", err)
+	}
+	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "steer", DefaultPlanMode: proto.Bool(false)}, Version: 4,
+	}, token))
+	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil {
+		t.Fatalf("explicitly disabled plan default was not saved: %v", err)
+	}
+	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "steer"}, Version: 5,
+	}, token))
+	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil || result.Msg.GetPreferences().GetComposer().GetDefaultPlanMode() {
+		t.Fatalf("an older client changed the plan default: %v", err)
+	}
+	override, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{PlanMode: proto.Bool(true)}, token))
+	if err != nil || !override.Msg.GetConversation().GetPlanMode() {
+		t.Fatalf("explicit conversation mode was not applied: %v", err)
+	}
 	c, err := agents.Create(ctx, owner.ID, "", false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if c.PlanMode {
+		t.Fatal("new conversation did not use the saved default")
 	}
 	first, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "first", RequestId: "one", Mode: "steer"}, token))
 	if err != nil {

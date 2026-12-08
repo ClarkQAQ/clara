@@ -143,6 +143,61 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 	})
 }
 
+func TestRuntimeSettingsNostrAdmission(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		settings, err := runtimesettings.Open(ctx, database)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app := &Server{Auth: auth.Service{DB: database, Settings: settings}}
+		admin, err := app.Auth.Register(ctx, "first@nostr-settings.test", "fixture-password")
+		if err != nil {
+			t.Fatal(err)
+		}
+		token, err := app.Auth.Issue(ctx, admin.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setAdmission := func(policy *v1.NostrAdmission, wantCode connect.Code) *v1.RuntimeSettings {
+			t.Helper()
+			_, revision := settings.AccountRevision()
+			request := &v1.UpdateRuntimeSettingsRequest{
+				Revision: revision,
+				Group: &v1.UpdateRuntimeSettingsRequest_Account{Account: &v1.RuntimeAccountSettings{
+					Registration: true, SessionTtl: "2h", NostrAdmission: policy,
+				}},
+			}
+			response, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
+			if wantCode != 0 {
+				if connect.CodeOf(err) != wantCode {
+					t.Fatalf("update admission: %v", err)
+				}
+				return nil
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return response.Msg.Settings
+		}
+		phones := v1.NostrAdmission_NOSTR_ADMISSION_PHONE_VERIFIED
+		setAdmission(phones.Enum(), connect.CodeInvalidArgument)
+		app.Auth.Config = config.Env{NostrAuthZENPDPURL: "https://gateway.test", NostrAuthZENToken: "fixture"}
+		if value := setAdmission(phones.Enum(), 0); !value.NostrAuthzenConfigured || value.Account.GetNostrAdmission() != phones {
+			t.Fatalf("configured admission: %v", value)
+		}
+		setAdmission(v1.NostrAdmission(100).Enum(), connect.CodeInvalidArgument)
+		app.Auth.Config = config.Env{}
+		if value := setAdmission(nil, 0); value.NostrAuthzenConfigured || value.Account.GetNostrAdmission() != phones {
+			t.Fatalf("update without admission: %v", value)
+		}
+		off := v1.NostrAdmission_NOSTR_ADMISSION_OFF
+		if value := setAdmission(off.Enum(), 0); value.Account.GetNostrAdmission() != off || value.Account.NostrAdmission == nil {
+			t.Fatalf("explicitly disabled admission: %v", value)
+		}
+	})
+}
+
 func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()

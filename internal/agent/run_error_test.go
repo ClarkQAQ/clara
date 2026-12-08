@@ -14,7 +14,8 @@ import (
 type runErrorModel struct{ Demo }
 
 func (runErrorModel) Stream(context.Context, model.Call) (model.StreamResponse, error) {
-	return nil, &model.ProviderError{StatusCode: 429, Message: "fixture private provider detail", RequestBody: []byte("fixture private request")}
+	return nil, &model.ProviderError{StatusCode: 429, Message: "fixture private provider detail",
+		RequestBody: []byte("fixture private request"), ResponseHeaders: map[string]string{"retry-after-ms": "1"}}
 }
 
 func TestRunPersistsSafeFailureDetails(t *testing.T) {

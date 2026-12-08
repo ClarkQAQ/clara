@@ -48,6 +48,20 @@ func (_c *RuntimeSettingCreate) SetSessionTTLNs(v int64) *RuntimeSettingCreate {
 	return _c
 }
 
+// SetNostrAdmission sets the "nostr_admission" field.
+func (_c *RuntimeSettingCreate) SetNostrAdmission(v int32) *RuntimeSettingCreate {
+	_c.mutation.SetNostrAdmission(v)
+	return _c
+}
+
+// SetNillableNostrAdmission sets the "nostr_admission" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableNostrAdmission(v *int32) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetNostrAdmission(*v)
+	}
+	return _c
+}
+
 // SetMaxConcurrentTurns sets the "max_concurrent_turns" field.
 func (_c *RuntimeSettingCreate) SetMaxConcurrentTurns(v int) *RuntimeSettingCreate {
 	_c.mutation.SetMaxConcurrentTurns(v)
@@ -177,6 +191,10 @@ func (_c *RuntimeSettingCreate) defaults() {
 		v := runtimesetting.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
+	if _, ok := _c.mutation.NostrAdmission(); !ok {
+		v := runtimesetting.DefaultNostrAdmission
+		_c.mutation.SetNostrAdmission(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -189,6 +207,9 @@ func (_c *RuntimeSettingCreate) check() error {
 	}
 	if _, ok := _c.mutation.SessionTTLNs(); !ok {
 		return &ValidationError{Name: "session_ttl_ns", err: errors.New(`ent: missing required field "RuntimeSetting.session_ttl_ns"`)}
+	}
+	if _, ok := _c.mutation.NostrAdmission(); !ok {
+		return &ValidationError{Name: "nostr_admission", err: errors.New(`ent: missing required field "RuntimeSetting.nostr_admission"`)}
 	}
 	if _, ok := _c.mutation.MaxConcurrentTurns(); !ok {
 		return &ValidationError{Name: "max_concurrent_turns", err: errors.New(`ent: missing required field "RuntimeSetting.max_concurrent_turns"`)}
@@ -273,6 +294,10 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 	if value, ok := _c.mutation.SessionTTLNs(); ok {
 		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
 		_node.SessionTTLNs = value
+	}
+	if value, ok := _c.mutation.NostrAdmission(); ok {
+		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
+		_node.NostrAdmission = value
 	}
 	if value, ok := _c.mutation.MaxConcurrentTurns(); ok {
 		_spec.SetField(runtimesetting.FieldMaxConcurrentTurns, field.TypeInt, value)
@@ -427,6 +452,24 @@ func (u *RuntimeSettingUpsert) UpdateSessionTTLNs() *RuntimeSettingUpsert {
 // AddSessionTTLNs adds v to the "session_ttl_ns" field.
 func (u *RuntimeSettingUpsert) AddSessionTTLNs(v int64) *RuntimeSettingUpsert {
 	u.Add(runtimesetting.FieldSessionTTLNs, v)
+	return u
+}
+
+// SetNostrAdmission sets the "nostr_admission" field.
+func (u *RuntimeSettingUpsert) SetNostrAdmission(v int32) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldNostrAdmission, v)
+	return u
+}
+
+// UpdateNostrAdmission sets the "nostr_admission" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateNostrAdmission() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldNostrAdmission)
+	return u
+}
+
+// AddNostrAdmission adds v to the "nostr_admission" field.
+func (u *RuntimeSettingUpsert) AddNostrAdmission(v int32) *RuntimeSettingUpsert {
+	u.Add(runtimesetting.FieldNostrAdmission, v)
 	return u
 }
 
@@ -765,6 +808,27 @@ func (u *RuntimeSettingUpsertOne) AddSessionTTLNs(v int64) *RuntimeSettingUpsert
 func (u *RuntimeSettingUpsertOne) UpdateSessionTTLNs() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateSessionTTLNs()
+	})
+}
+
+// SetNostrAdmission sets the "nostr_admission" field.
+func (u *RuntimeSettingUpsertOne) SetNostrAdmission(v int32) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetNostrAdmission(v)
+	})
+}
+
+// AddNostrAdmission adds v to the "nostr_admission" field.
+func (u *RuntimeSettingUpsertOne) AddNostrAdmission(v int32) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.AddNostrAdmission(v)
+	})
+}
+
+// UpdateNostrAdmission sets the "nostr_admission" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateNostrAdmission() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateNostrAdmission()
 	})
 }
 
@@ -1308,6 +1372,27 @@ func (u *RuntimeSettingUpsertBulk) AddSessionTTLNs(v int64) *RuntimeSettingUpser
 func (u *RuntimeSettingUpsertBulk) UpdateSessionTTLNs() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateSessionTTLNs()
+	})
+}
+
+// SetNostrAdmission sets the "nostr_admission" field.
+func (u *RuntimeSettingUpsertBulk) SetNostrAdmission(v int32) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetNostrAdmission(v)
+	})
+}
+
+// AddNostrAdmission adds v to the "nostr_admission" field.
+func (u *RuntimeSettingUpsertBulk) AddNostrAdmission(v int32) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.AddNostrAdmission(v)
+	})
+}
+
+// UpdateNostrAdmission sets the "nostr_admission" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateNostrAdmission() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateNostrAdmission()
 	})
 }
 

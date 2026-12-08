@@ -104,6 +104,18 @@ func (f AgentTickSubscriptionFunc) Mutate(ctx context.Context, m ent.Mutation) (
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AgentTickSubscriptionMutation", m)
 }
 
+// The AssetChangeFunc type is an adapter to allow the use of ordinary
+// function as AssetChange mutator.
+type AssetChangeFunc func(context.Context, *ent.AssetChangeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AssetChangeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AssetChangeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AssetChangeMutation", m)
+}
+
 // The AuditEntryFunc type is an adapter to allow the use of ordinary
 // function as AuditEntry mutator.
 type AuditEntryFunc func(context.Context, *ent.AuditEntryMutation) (ent.Value, error)
@@ -392,6 +404,18 @@ func (f ConversationCreateRequestFunc) Mutate(ctx context.Context, m ent.Mutatio
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ConversationCreateRequestMutation", m)
 }
 
+// The ConversationPlanFunc type is an adapter to allow the use of ordinary
+// function as ConversationPlan mutator.
+type ConversationPlanFunc func(context.Context, *ent.ConversationPlanMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ConversationPlanFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ConversationPlanMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ConversationPlanMutation", m)
+}
+
 // The ConversationTitleJobFunc type is an adapter to allow the use of ordinary
 // function as ConversationTitleJob mutator.
 type ConversationTitleJobFunc func(context.Context, *ent.ConversationTitleJobMutation) (ent.Value, error)
@@ -618,6 +642,30 @@ func (f ModelPriceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ModelPriceMutation", m)
+}
+
+// The NostrAuthEventFunc type is an adapter to allow the use of ordinary
+// function as NostrAuthEvent mutator.
+type NostrAuthEventFunc func(context.Context, *ent.NostrAuthEventMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NostrAuthEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.NostrAuthEventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NostrAuthEventMutation", m)
+}
+
+// The NostrChallengeFunc type is an adapter to allow the use of ordinary
+// function as NostrChallenge mutator.
+type NostrChallengeFunc func(context.Context, *ent.NostrChallengeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NostrChallengeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.NostrChallengeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.NostrChallengeMutation", m)
 }
 
 // The OIDCIdentityFunc type is an adapter to allow the use of ordinary

@@ -185,6 +185,8 @@ service CloudService {
   rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
   // ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
   rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
+  // ControlPlan resumes or discards a plan in an ordinary conversation.
+  rpc ControlPlan(ControlPlanRequest) returns (ControlPlanResponse);
   // SetMessageFeedback sets or clears current-account feedback on an assistant reply.
   rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);
   // ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
@@ -199,8 +201,10 @@ service CloudService {
   rpc GetToolCallDetails(GetToolCallDetailsRequest) returns (GetToolCallDetailsResponse);
   // GetGoal reads an ordinary conversation's current goal and budget usage.
   rpc GetGoal(GetGoalRequest) returns (GetGoalResponse);
-  // SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.
-  rpc SetGoal(SetGoalRequest) returns (SetGoalResponse);
+  // SetGoal is retained for older clients. Independent goal writes are retired.
+  rpc SetGoal(SetGoalRequest) returns (SetGoalResponse) {
+    option deprecated = true;
+  }
   // DeleteConversation deletes the specified ordinary conversation.
   rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
   // GetTimeline paginates conversation messages, turns, execution events, and queue state.
@@ -209,6 +213,8 @@ service CloudService {
   rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
   // RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
   rpc RegenerateReply(RegenerateReplyRequest) returns (RegenerateReplyResponse);
+  // ContinueTurn resumes an eligible failed turn from its saved checkpoint.
+  rpc ContinueTurn(ContinueTurnRequest) returns (ContinueTurnResponse);
   // AnswerQuestion answers or skips pending questions for a turn.
   rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
   // ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.

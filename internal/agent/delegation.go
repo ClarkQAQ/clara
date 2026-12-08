@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"clara/internal/agentfs"
@@ -154,7 +155,7 @@ func delegationEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, eve
 	return err
 }
 
-func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, turn, status, answer, detail string) error {
+func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, turn, status, answer, detail string, continuationSequence int64) error {
 	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(turn), delegation.StatusEQ("pending")).
 		Order(delegation.ByID()).All(ctx)
 	if err != nil || len(rows) == 0 {
@@ -193,7 +194,7 @@ func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, t
 		} else {
 			event.Status, event.Answer, event.Error = "canceled", "", storedStatus("delegation_input_unread", "The run ended before the delegation was read.")
 		}
-		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event); err != nil {
+		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event, continuationSequence); err != nil {
 			return err
 		}
 		if !read {
@@ -209,7 +210,7 @@ func finishDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, t
 	return nil
 }
 
-func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, owner string, event DelegationEvent) error {
+func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, owner string, event DelegationEvent, continuationSequence int64) error {
 	raw, err := json.Marshal(event)
 	if err != nil {
 		return err
@@ -219,7 +220,44 @@ func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, ow
 	if err != nil || n == 0 {
 		return err
 	}
-	return delegationEvent(ctx, store, tx, event.DispatchID+":terminal", owner, event)
+	key := event.DispatchID + ":terminal"
+	if continuationSequence > 0 {
+		key += ":" + strconv.FormatInt(continuationSequence, 10)
+	}
+	return delegationEvent(ctx, store, tx, key, owner, event)
+}
+
+// continueDelegations identifies read inputs whose failed result can receive a follow-up callback.
+func continueDelegations(ctx context.Context, tx *ent.Tx, current *ent.Run) ([]string, bool, error) {
+	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(current.ID), delegation.StatusNEQ("pending")).All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	var reopen []string
+	for _, row := range rows {
+		var result DelegationEvent
+		if err := json.Unmarshal([]byte(row.Result), &result); err != nil || result.DispatchID != row.ID ||
+			result.TurnID != current.ID || result.MessageID != row.MessageID || result.Status != row.Status ||
+			result.ConversationID != current.ConversationID || row.TargetID != current.ConversationID {
+			return nil, false, nil
+		}
+		if row.Status == "canceled" && !result.Read {
+			_, detail := apperror.Decode(result.Error)
+			if detail.Reason == "delegation_input_unread" {
+				continue
+			}
+		}
+		if row.Status != "failed" || !result.Read || result.Error != current.Error {
+			return nil, false, nil
+		}
+		read, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(current.ID), turninput.DeliveredEQ(true),
+			turninput.HasMessageWith(message.KeyEQ(row.MessageID))).Exist(ctx)
+		if err != nil || !read {
+			return nil, false, err
+		}
+		reopen = append(reopen, row.ID)
+	}
+	return reopen, true, nil
 }
 
 func cancelDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, messageID, detail string) error {
@@ -241,7 +279,7 @@ func cancelDelegations(ctx context.Context, store *entstore.Store, tx *ent.Tx, c
 			DispatchID: row.ID, ConversationID: conversation, Title: row.TargetTitle, MessageID: row.MessageID,
 			TurnID: row.TurnID, Status: "canceled", Error: detail,
 		}
-		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event); err != nil {
+		if err := finishDelegation(ctx, store, tx, row.SourceAgentID, event, 0); err != nil {
 			return err
 		}
 		if err := tx.Submission.Update().Where(submission.KeyEQ(row.MessageID)).SetStatus(submission.StatusRemoved).Exec(ctx); err != nil {

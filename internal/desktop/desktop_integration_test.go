@@ -30,10 +30,13 @@ import (
 )
 
 const (
-	fixtureModel    = "desktop-fixture"
-	fixtureReply    = "Created the local marker."
-	fixtureFilename = "marker.txt"
-	fixtureContents = "written by Clara Desktop"
+	fixtureModel        = "desktop-fixture"
+	fixtureReply        = "Created the local marker."
+	fixtureFilename     = "marker.txt"
+	fixtureContents     = "written by Clara Desktop"
+	fixturePlanPrompt   = "plan the desktop marker"
+	fixturePlanProgress = "The plan still needs verification."
+	fixturePlanSummary  = "Verified the desktop marker workflow."
 )
 
 type memoryCredentials struct {
@@ -87,8 +90,20 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer models.Close()
-	upstream := httptest.NewServer(http.HandlerFunc(desktopTestModel))
+	continuing, resume := make(chan struct{}), make(chan struct{})
+	var signalContinuation, releaseContinuation sync.Once
+	releasePlan := func() { releaseContinuation.Do(func() { close(resume) }) }
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		desktopTestModel(w, r, func() {
+			signalContinuation.Do(func() { close(continuing) })
+			select {
+			case <-resume:
+			case <-r.Context().Done():
+			}
+		})
+	}))
 	defer upstream.Close()
+	defer releasePlan()
 	channel, err := models.PutChannel(ctx, audit.Actor{}, relay.Channel{
 		Name: "Desktop fixture", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"responses"}, Models: []string{fixtureModel},
 	})
@@ -195,13 +210,13 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 		device = list.Devices[0]
 		return true
 	})
-	local := func(method string, params map[string]string, result any) {
+	local := func(method string, params any, result any) {
 		t.Helper()
 		desktopTestRequest(t, ctx, native, http.MethodPost, localOrigin+"/desktop/call", "", map[string]any{
 			"request_id": "local-" + method, "method": method, "params": params,
 		}, result)
 	}
-	remote := func(method string, params map[string]string, result any) {
+	remote := func(method string, params any, result any) {
 		t.Helper()
 		desktopTestRequest(t, ctx, cloud.Client(), http.MethodPost, cloud.URL+"/api/desktop/call", browserToken, map[string]any{
 			"device_id": device.ID, "request_id": "remote-" + method, "method": method, "params": params,
@@ -228,7 +243,7 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 	}
 
 	var created struct{ Session sessionSnapshot }
-	local("create", map[string]string{"workspace_id": selected.ID}, &created)
+	local("create", map[string]any{"workspace_id": selected.ID, "plan": false}, &created)
 	if created.Session.ID == "" || created.Session.Cwd != folder || created.Session.Selection.Model != fixtureModel {
 		t.Fatalf("local session = %+v", created.Session)
 	}
@@ -261,7 +276,7 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 	}
 
 	const ungrouped = "ungrouped"
-	local("create", map[string]string{"workspace_id": ungrouped}, &created)
+	local("create", map[string]any{"workspace_id": ungrouped, "plan": false}, &created)
 	ungroupedID, ungroupedPath := created.Session.ID, created.Session.Cwd
 	profile, _ := app.cloudSession()
 	wantPath := filepath.Join(profile.home, "ungrouped-workspace")
@@ -351,6 +366,65 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 	}, nil)
 	waitForUngroupedTurns(2)
 
+	remote("create", map[string]any{"workspace_id": selected.ID, "plan": true}, &created)
+	planSession := created.Session.ID
+	if created.Session.PlanMode == nil || !*created.Session.PlanMode {
+		t.Fatalf("new remote session did not keep its initial mode: %+v", created.Session)
+	}
+	local("send", map[string]string{"session_id": planSession, "text": fixturePlanPrompt}, nil)
+	planQuery := map[string]string{"session_id": planSession}
+	var pendingID string
+	desktopTestWait(t, ctx, "desktop plan proposal", func() bool {
+		var current historySnapshot
+		local("history", planQuery, &current)
+		if current.Active != nil || current.PendingPlan == nil {
+			return false
+		}
+		if len(current.Turns) != 1 || !current.Turns[0].Planning {
+			t.Fatalf("planning history = %+v", current)
+		}
+		pendingID = current.PendingPlan.ProposalTurnID
+		return pendingID != ""
+	})
+	approve := map[string]string{"session_id": planSession, "approve_plan": pendingID}
+	remote("send", approve, nil)
+	select {
+	case <-continuing:
+	case <-ctx.Done():
+		t.Fatal("approved plan did not continue after the first model response")
+	}
+	remote("plan_mode", map[string]any{"session_id": planSession, "plan": false}, nil)
+	releasePlan()
+	desktopTestWait(t, ctx, "desktop plan pause", func() bool {
+		var current historySnapshot
+		local("history", planQuery, &current)
+		return current.Active == nil && current.Plan != nil && current.Plan.Status == "paused" &&
+			current.Session.PlanMode != nil && !*current.Session.PlanMode
+	})
+	local("plan_mode", map[string]any{"session_id": planSession, "plan": true}, nil)
+	desktopTestRequest(t, ctx, cloud.Client(), http.MethodPost, cloud.URL+"/api/desktop/call", browserToken, map[string]any{
+		"device_id": device.ID, "request_id": "resume-approved-plan", "method": "send",
+		"params": map[string]string{"session_id": planSession, "resume_plan": pendingID},
+	}, nil)
+	desktopTestWait(t, ctx, "approved desktop plan completion", func() bool {
+		var current historySnapshot
+		remote("history", planQuery, &current)
+		if current.Active != nil || current.Plan == nil || current.Plan.Status != "completed" {
+			return false
+		}
+		if len(current.Turns) != 3 || current.Turns[2].Planning || current.PendingPlan != nil ||
+			current.Session.PlanMode == nil || !*current.Session.PlanMode || current.Plan.Summary != fixturePlanSummary {
+			t.Fatalf("approved desktop history = %+v", current)
+		}
+		return true
+	})
+	remote("send", approve, nil)
+	remote("plan_mode", map[string]any{"session_id": planSession, "plan": false}, nil)
+	remote("history", planQuery, &history)
+	if history.Session.PlanMode == nil || *history.Session.PlanMode || len(history.Turns) != 3 {
+		t.Fatalf("plan mode and approval after retry = %+v", history)
+	}
+
 	for name, count := range map[string]func(context.Context) (int, error){
 		"conversations": database.Conversation.Query().Count,
 		"messages":      database.Message.Query().Count,
@@ -362,12 +436,16 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 	}
 }
 
-func desktopTestModel(w http.ResponseWriter, r *http.Request) {
+func desktopTestModel(w http.ResponseWriter, r *http.Request, onContinuation func()) {
 	var request struct {
 		Input []struct {
-			Type   string `json:"type"`
-			CallID string `json:"call_id"`
+			Type    string          `json:"type"`
+			CallID  string          `json:"call_id"`
+			Content json.RawMessage `json:"content"`
 		} `json:"input"`
+		Tools []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid fixture model request", http.StatusBadRequest)
@@ -377,16 +455,40 @@ func desktopTestModel(w http.ResponseWriter, r *http.Request) {
 	item := map[string]any{"id": "fc_fixture_write", "type": "function_call", "call_id": callID, "name": "write", "status": "completed"}
 	arguments, _ := json.Marshal(map[string]string{"path": fixtureFilename, "content": fixtureContents})
 	item["arguments"] = string(arguments)
-	started := map[string]any{"id": item["id"], "type": item["type"], "call_id": callID, "name": item["name"], "status": "in_progress", "arguments": ""}
-	var delta map[string]any
+	var plan, continued, marked, wrote, canWrite bool
+	for _, tool := range request.Tools {
+		canWrite = canWrite || tool.Name == "write"
+	}
 	for _, input := range request.Input {
-		if input.Type == "function_call_output" && input.CallID == callID {
-			item = map[string]any{"id": "msg_fixture", "type": "message", "role": "assistant", "status": "completed",
-				"content": []any{map[string]any{"type": "output_text", "text": fixtureReply, "annotations": []any{}}}}
-			started = map[string]any{"id": item["id"], "type": item["type"], "role": "assistant", "status": "in_progress", "content": []any{}}
-			delta = map[string]any{"type": "response.output_text.delta", "item_id": item["id"], "output_index": 0, "content_index": 0, "delta": fixtureReply}
-			break
+		plan = plan || bytes.Contains(input.Content, []byte(fixturePlanPrompt))
+		continued = continued || bytes.Contains(input.Content, []byte(fixturePlanProgress))
+		marked = marked || input.Type == "function_call_output" && input.CallID == "call_fixture_plan"
+		wrote = wrote || input.Type == "function_call_output" && input.CallID == callID
+	}
+	var reply string
+	if plan {
+		switch {
+		case !canWrite:
+			reply = "<proposed_plan>\n# Verify the desktop marker\nInspect the working directory and confirm the marker can be written.\n</proposed_plan>"
+		case marked:
+			reply = fixturePlanSummary
+		case !continued:
+			reply = fixturePlanProgress
+		default:
+			onContinuation()
+			item = map[string]any{"id": "fc_fixture_plan", "type": "function_call", "call_id": "call_fixture_plan", "name": "update_plan", "status": "completed",
+				"arguments": `{"plan":[{"step":"Verify the desktop marker workflow","status":"completed"}],"status":"completed","summary":"` + fixturePlanSummary + `"}`}
 		}
+	} else if wrote {
+		reply = fixtureReply
+	}
+	started := map[string]any{"id": item["id"], "type": item["type"], "call_id": item["call_id"], "status": "in_progress", "arguments": ""}
+	var delta map[string]any
+	if reply != "" {
+		item = map[string]any{"id": "msg_fixture", "type": "message", "role": "assistant", "status": "completed",
+			"content": []any{map[string]any{"type": "output_text", "text": reply, "annotations": []any{}}}}
+		started = map[string]any{"id": item["id"], "type": item["type"], "role": "assistant", "status": "in_progress", "content": []any{}}
+		delta = map[string]any{"type": "response.output_text.delta", "item_id": item["id"], "output_index": 0, "content_index": 0, "delta": reply}
 	}
 	resource := map[string]any{"id": "resp_fixture", "object": "response", "created_at": 1, "completed_at": 2, "status": "completed",
 		"model": fixtureModel, "output": []any{item}, "usage": map[string]int{"input_tokens": 2, "output_tokens": 2, "total_tokens": 4}}

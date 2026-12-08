@@ -66,6 +66,7 @@ func (Conversation) Edges() []ent.Edge {
 		edge.To("events", Event.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("goals", Goal.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("messages", Message.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("plans", ConversationPlan.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("question_waits", QuestionWait.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("queue_operations", QueueOperation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("resident_agents", ResidentAgent.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),

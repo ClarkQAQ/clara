@@ -126,6 +126,7 @@ func (r *ResidentRuntime) sendTool(j job, cwd func() string) tool.Tool {
 type outputAttachment struct {
 	scope blob.Scope
 	path  string
+	share string
 }
 
 func outputSource(name string) (outputAttachment, error) {
@@ -134,18 +135,43 @@ func outputSource(name string) (outputAttachment, error) {
 		return outputAttachment{}, ErrInvalid
 	}
 	if blob.IsConversationFilePath(target.Path) {
-		return outputAttachment{blob.ConversationFiles, target.Path}, nil
+		return outputAttachment{scope: blob.ConversationFiles, path: target.Path}, nil
+	}
+	if share, relative, ok := agentfs.SharedPath(target.Path); ok && relative != "/" {
+		return outputAttachment{scope: blob.StickerPacks, path: relative, share: share}, nil
 	}
 	workspace := agentfs.Namespace{WorkspaceOptions: agentfs.WorkspaceOptions{ResidentInstructions: true}}
 	scope, location, ok := workspace.AccountPath(target.Path)
 	if !ok || location == "/" {
 		return outputAttachment{}, ErrInvalid
 	}
-	return outputAttachment{scope, location}, nil
+	return outputAttachment{scope: scope, path: location}, nil
 }
 
 func (source outputAttachment) key() string {
+	if source.share != "" {
+		return "shared_sticker:" + source.share + ":" + source.path
+	}
 	return string(source.scope) + ":" + source.path
+}
+
+func (s *Service) lockAttachmentAccounts(ctx context.Context, tx *ent.Tx, account string, shares []string) error {
+	accounts := []string{account}
+	if len(shares) != 0 {
+		owners, err := s.Blobs.SharedStickerOwners(ctx, tx, shares)
+		if err != nil {
+			return err
+		}
+		accounts = append(accounts, owners...)
+		// Opposite-direction sends lock the same account rows in the same order.
+		slices.Sort(accounts)
+	}
+	for _, id := range slices.Compact(accounts) {
+		if _, err := s.DB.LockAccount(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func matchingOutputAttachments(key string, saved, files []MessageAttachment, sources []outputAttachment) bool {
@@ -173,7 +199,7 @@ func matchingOutputAttachments(key string, saved, files []MessageAttachment, sou
 }
 
 func matchesFormerSnapshot(key string, index int, source outputAttachment, oldPath string) bool {
-	if source.scope == blob.Space || source.scope == blob.ConversationFiles || oldPath == "" {
+	if source.scope == blob.Space || source.scope == blob.ConversationFiles || source.share != "" || oldPath == "" {
 		return false
 	}
 	scope := source.scope
@@ -203,6 +229,7 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 	s := r.service
 	files := make([]MessageAttachment, 0, len(in.Attachments))
 	sources := make([]outputAttachment, 0, len(in.Attachments))
+	var shares []string
 	for _, attachment := range in.Attachments {
 		source, err := outputSource(attachment.Path)
 		if err != nil {
@@ -211,9 +238,12 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 		filename := path.Base(source.path)
 		files = append(files, MessageAttachment{Name: filename, SourcePath: source.key(), SendType: attachment.Type})
 		sources = append(sources, source)
+		if source.share != "" {
+			shares = append(shares, source.share)
+		}
 	}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+		if err := s.lockAttachmentAccounts(ctx, tx, account, shares); err != nil {
 			return err
 		}
 		if err := r.lockResidentEffect(ctx, tx, account, owner, run); err != nil {
@@ -289,6 +319,12 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 		}
 		for i, attachment := range files {
 			source := sources[i]
+			if source.share != "" {
+				if err := s.Blobs.AttachSharedSticker(ctx, tx, account, owner, chat.Title, source.share, source.path, attachment.Path, ""); err != nil {
+					return err
+				}
+				continue
+			}
 			if source.scope == blob.ConversationFiles {
 				j := job{account: account, conversation: owner}
 				location, err := s.forwardConversationFile(ctx, tx, j, chat.Title, source.path, attachment.Path, "")

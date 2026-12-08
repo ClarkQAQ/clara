@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -14,7 +13,6 @@ import (
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/db/ent"
 	"clara/internal/db/ent/conversation"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
@@ -40,6 +38,7 @@ type requestPrompt struct {
 	live              []prompt.Fragment
 	tools             []tool.Tool
 	startCompaction   func(context.Context) error
+	compactionRetry   func(context.Context, int, *core.ProviderError, time.Duration)
 	pendingInputs     int
 	memory            []memoryChange
 	timezone          *time.Location
@@ -106,7 +105,11 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if mode == prompt.Plan || role.readOnlyChild() {
 		access = "read_only"
 	}
-	roots := []string{"local:///mnt/space", "local:///mnt/AGENTS.md", "local:///mnt/skills", "local:///mnt/stickers", "local://" + agentfs.SharedRoot, "local://" + agentfs.SharedSkillsRoot}
+	roots := []string{
+		"local://" + agentfs.SpaceRoot, "local://" + agentfs.InstructionsPath,
+		"local://" + agentfs.SkillsRoot, "local://" + agentfs.StickersRoot,
+		"local://" + agentfs.SkillPacksRoot, "local://" + agentfs.StickerPacksRoot, "local://" + agentfs.SharedRoot,
+	}
 	if s.Knowledge != nil {
 		roots = append(roots, "local://"+agentfs.WikiRoot)
 	}
@@ -327,62 +330,28 @@ func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) (
 	return fragments, nil
 }
 
-type skillCatalogItem struct{ Name, Path string }
-
 func (s *Service) promptSkills(ctx context.Context, account string) (prompt.Fragment, prompt.Fragment, error) {
-	root := agentfs.SkillsRoot
-	store := s.Blobs.Scope(blob.Skills)
-	entries, err := store.List(ctx, account, "/")
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return prompt.Fragment{}, prompt.Fragment{}, err
-	}
-	var catalog []skillCatalogItem
-	for _, item := range entries {
-		if !item.Mode.IsDir() {
-			continue
+	var catalog, catalogShared []agentfs.SkillManifest
+	err := agentfs.DiscoverSkills(ctx, s.Blobs, account, func(skill agentfs.SkillManifest) error {
+		if skill.Shared {
+			catalogShared = append(catalogShared, skill)
+		} else {
+			catalog = append(catalog, skill)
 		}
-		name := path.Base(item.Path)
-		source := path.Join(item.Path, "SKILL.md")
-		info, err := store.Stat(ctx, account, source)
-		if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
-			continue
-		}
-		if err != nil {
-			return prompt.Fragment{}, prompt.Fragment{}, err
-		}
-		catalog = append(catalog, skillCatalogItem{Name: name, Path: root + source})
-	}
-	private, err := skillCatalogFragment("skills", root, catalog)
+		return nil
+	})
 	if err != nil {
 		return prompt.Fragment{}, prompt.Fragment{}, err
 	}
-	roots, err := s.Blobs.SharedSkillRoots(ctx, account)
+	private, err := skillCatalogFragment("skills", agentfs.MountRoot, catalog)
 	if err != nil {
 		return prompt.Fragment{}, prompt.Fragment{}, err
 	}
-	var catalogShared []skillCatalogItem
-	for _, shared := range roots {
-		info, err := s.Blobs.SharedSkillStat(ctx, account, path.Base(shared.Virtual), "/SKILL.md")
-		if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
-			continue
-		}
-		if err != nil {
-			return prompt.Fragment{}, prompt.Fragment{}, err
-		}
-		name, _ := info.Meta["title"].(string)
-		if name == "" {
-			name = shared.Name
-			if name == "" {
-				name = path.Base(shared.Virtual)
-			}
-		}
-		catalogShared = append(catalogShared, skillCatalogItem{Name: name, Path: path.Join(shared.Virtual, "SKILL.md")})
-	}
-	shared, err := skillCatalogFragment("shared_skills", agentfs.SharedSkillsRoot, catalogShared)
+	shared, err := skillCatalogFragment("shared_skills", agentfs.SharedRoot, catalogShared)
 	return private, shared, err
 }
 
-func skillCatalogFragment(kind, root string, catalog []skillCatalogItem) (prompt.Fragment, error) {
+func skillCatalogFragment(kind, root string, catalog []agentfs.SkillManifest) (prompt.Fragment, error) {
 	if len(catalog) == 0 {
 		return prompt.Fragment{}, nil
 	}
@@ -401,14 +370,13 @@ func (s *Service) appendRunContext(ctx context.Context, j job, role agentRole, t
 	if len(plan.Steps) > 0 {
 		fragments = append(fragments, requestContext("plan", "agent runtime", "", promptJSON(plan)))
 	}
-	if role == codingRole {
-		goal, err := s.Goal(ctx, j.account, j.conversation)
-		if err != nil && !ent.IsNotFound(err) {
+	if role == codingRole && j.planID != "" {
+		approved, err := s.DB.ConversationPlan.Get(ctx, j.planID)
+		if err != nil {
 			return nil, err
 		}
-		if goal.State == "active" || goal.State == "paused" {
-			fragments = append(fragments, requestContext("goal", "agent runtime", "", promptJSON(goal)))
-		}
+		fragments = append(fragments, requestContext("approved_plan", "agent runtime", "", approved.Markdown))
+		fragments = append(fragments, developerPolicy("approved_plan_workflow", prompts.MustRender("approved-plan-workflow", nil)))
 	}
 	if role == residentRole {
 		findings, err := s.agentTickFindings(ctx, j.account)
@@ -461,6 +429,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	request = project(request)
 	compact := modelCompactor(language)
 	compact.Force = forceCompact
+	compact.OnRetry = p.compactionRetry
 	if p.pendingInputs > 0 {
 		compact.PendingFrom = new(max(0, len(history)-p.pendingInputs))
 	}

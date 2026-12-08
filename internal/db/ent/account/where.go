@@ -69,6 +69,11 @@ func Email(v string) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldEmail, v))
 }
 
+// NostrPubkey applies equality check predicate on the "nostr_pubkey" field. It's identical to NostrPubkeyEQ.
+func NostrPubkey(v string) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldNostrPubkey, v))
+}
+
 // PasswordHash applies equality check predicate on the "password_hash" field. It's identical to PasswordHashEQ.
 func PasswordHash(v string) predicate.Account {
 	return predicate.Account(sql.FieldEQ(FieldPasswordHash, v))
@@ -164,6 +169,16 @@ func EmailHasSuffix(v string) predicate.Account {
 	return predicate.Account(sql.FieldHasSuffix(FieldEmail, v))
 }
 
+// EmailIsNil applies the IsNil predicate on the "email" field.
+func EmailIsNil() predicate.Account {
+	return predicate.Account(sql.FieldIsNull(FieldEmail))
+}
+
+// EmailNotNil applies the NotNil predicate on the "email" field.
+func EmailNotNil() predicate.Account {
+	return predicate.Account(sql.FieldNotNull(FieldEmail))
+}
+
 // EmailEqualFold applies the EqualFold predicate on the "email" field.
 func EmailEqualFold(v string) predicate.Account {
 	return predicate.Account(sql.FieldEqualFold(FieldEmail, v))
@@ -172,6 +187,81 @@ func EmailEqualFold(v string) predicate.Account {
 // EmailContainsFold applies the ContainsFold predicate on the "email" field.
 func EmailContainsFold(v string) predicate.Account {
 	return predicate.Account(sql.FieldContainsFold(FieldEmail, v))
+}
+
+// NostrPubkeyEQ applies the EQ predicate on the "nostr_pubkey" field.
+func NostrPubkeyEQ(v string) predicate.Account {
+	return predicate.Account(sql.FieldEQ(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyNEQ applies the NEQ predicate on the "nostr_pubkey" field.
+func NostrPubkeyNEQ(v string) predicate.Account {
+	return predicate.Account(sql.FieldNEQ(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyIn applies the In predicate on the "nostr_pubkey" field.
+func NostrPubkeyIn(vs ...string) predicate.Account {
+	return predicate.Account(sql.FieldIn(FieldNostrPubkey, vs...))
+}
+
+// NostrPubkeyNotIn applies the NotIn predicate on the "nostr_pubkey" field.
+func NostrPubkeyNotIn(vs ...string) predicate.Account {
+	return predicate.Account(sql.FieldNotIn(FieldNostrPubkey, vs...))
+}
+
+// NostrPubkeyGT applies the GT predicate on the "nostr_pubkey" field.
+func NostrPubkeyGT(v string) predicate.Account {
+	return predicate.Account(sql.FieldGT(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyGTE applies the GTE predicate on the "nostr_pubkey" field.
+func NostrPubkeyGTE(v string) predicate.Account {
+	return predicate.Account(sql.FieldGTE(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyLT applies the LT predicate on the "nostr_pubkey" field.
+func NostrPubkeyLT(v string) predicate.Account {
+	return predicate.Account(sql.FieldLT(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyLTE applies the LTE predicate on the "nostr_pubkey" field.
+func NostrPubkeyLTE(v string) predicate.Account {
+	return predicate.Account(sql.FieldLTE(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyContains applies the Contains predicate on the "nostr_pubkey" field.
+func NostrPubkeyContains(v string) predicate.Account {
+	return predicate.Account(sql.FieldContains(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyHasPrefix applies the HasPrefix predicate on the "nostr_pubkey" field.
+func NostrPubkeyHasPrefix(v string) predicate.Account {
+	return predicate.Account(sql.FieldHasPrefix(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyHasSuffix applies the HasSuffix predicate on the "nostr_pubkey" field.
+func NostrPubkeyHasSuffix(v string) predicate.Account {
+	return predicate.Account(sql.FieldHasSuffix(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyIsNil applies the IsNil predicate on the "nostr_pubkey" field.
+func NostrPubkeyIsNil() predicate.Account {
+	return predicate.Account(sql.FieldIsNull(FieldNostrPubkey))
+}
+
+// NostrPubkeyNotNil applies the NotNil predicate on the "nostr_pubkey" field.
+func NostrPubkeyNotNil() predicate.Account {
+	return predicate.Account(sql.FieldNotNull(FieldNostrPubkey))
+}
+
+// NostrPubkeyEqualFold applies the EqualFold predicate on the "nostr_pubkey" field.
+func NostrPubkeyEqualFold(v string) predicate.Account {
+	return predicate.Account(sql.FieldEqualFold(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyContainsFold applies the ContainsFold predicate on the "nostr_pubkey" field.
+func NostrPubkeyContainsFold(v string) predicate.Account {
+	return predicate.Account(sql.FieldContainsFold(FieldNostrPubkey, v))
 }
 
 // PasswordHashEQ applies the EQ predicate on the "password_hash" field.

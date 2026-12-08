@@ -9,8 +9,32 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/billingwindow"
+	"clara/internal/db/ent/predicate"
 	"clara/internal/db/entstore"
 )
+
+const noExpiration int64 = 0
+
+func isSubscriptionActive(sub *ent.BillingSubscription, at int64) bool {
+	return sub != nil && sub.StartsAt <= at && (sub.EndsAt == noExpiration || at < sub.EndsAt)
+}
+
+func subscriptionActiveAt(at int64) predicate.BillingSubscription {
+	return billingsubscription.And(billingsubscription.StartsAtLTE(at),
+		billingsubscription.Or(billingsubscription.EndsAtEQ(noExpiration), billingsubscription.EndsAtGT(at)))
+}
+
+// AssignDefault starts the configured tier in the account creation transaction.
+func AssignDefault(ctx context.Context, tx *ent.Tx, settings Settings, accountID string, at int64) error {
+	if settings.DefaultTierID == "" {
+		return nil
+	}
+	tier, ok := settings.DefaultTier()
+	if !ok {
+		return errDefaultTierNotFound
+	}
+	return startSubscription(ctx, tx, accountID, tier, at, 0)
+}
 
 func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, settings Settings, input AccountUpdate, at int64) error {
 	if input.Operation == "" {
@@ -20,7 +44,7 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 	if err != nil {
 		return err
 	}
-	active := latest != nil && latest.StartsAt <= at && at < latest.EndsAt
+	active := isSubscriptionActive(latest, at)
 	duration := input.Duration.Milliseconds()
 	switch input.Operation {
 	case "open", "change":
@@ -44,6 +68,9 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 		if !active {
 			return ErrSubscription
 		}
+		if latest.EndsAt == noExpiration {
+			return apperror.Wrap(ErrSubscription, "subscription_no_expiration", "This subscription does not expire", nil)
+		}
 		if duration == 0 {
 			duration = latest.DefaultDurationMs
 		}
@@ -60,11 +87,18 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 
 func startSubscription(ctx context.Context, tx *ent.Tx, accountID string, tier Tier, at, duration int64) error {
 	defaultDuration := tier.DefaultDuration.Milliseconds()
+	if tier.NoExpiration {
+		defaultDuration = duration
+	}
 	if duration == 0 {
 		duration = defaultDuration
 	}
+	endsAt := noExpiration
+	if duration > 0 {
+		endsAt = at + duration
+	}
 	latest, err := tx.BillingSubscription.Create().SetAccountID(accountID).SetTierID(tier.ID).SetTierName(tier.Name).
-		SetDefaultDurationMs(defaultDuration).SetUnlimited(tier.Unlimited).SetStartsAt(at).SetEndsAt(at + duration).Save(ctx)
+		SetDefaultDurationMs(defaultDuration).SetUnlimited(tier.Unlimited).SetStartsAt(at).SetEndsAt(endsAt).Save(ctx)
 	if err != nil {
 		return err
 	}
@@ -171,7 +205,7 @@ func ApplySettings(ctx context.Context, db *entstore.Store, tx *ent.Tx, before, 
 	}
 	at := now.UnixMilli()
 	subscriptions, err := tx.BillingSubscription.Query().Where(billingsubscription.TierIDIn(tierIDs...),
-		billingsubscription.StartsAtLTE(at), billingsubscription.EndsAtGT(at), billingsubscription.UnlimitedEQ(false)).
+		subscriptionActiveAt(at), billingsubscription.UnlimitedEQ(false)).
 		Order(ent.Asc(billingsubscription.FieldAccountID)).All(ctx)
 	if err != nil {
 		return err

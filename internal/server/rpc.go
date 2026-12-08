@@ -13,6 +13,7 @@ import (
 
 	"clara/internal/agent"
 	"clara/internal/auth"
+	"clara/internal/authzen"
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel"
@@ -71,6 +72,8 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeUnauthenticated
 	case errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
+	case errors.Is(err, authzen.ErrDenied), errors.Is(err, auth.ErrNostrDisabled):
+		code = connect.CodePermissionDenied
 	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict),
 		errors.Is(err, device.ErrAliasExists):
 		code = connect.CodeAlreadyExists
@@ -95,9 +98,9 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota), errors.Is(err, auth.ErrEmailChangeCooldown),
 		errors.Is(err, auth.ErrPasskeyLimit), errors.Is(err, auth.ErrPasskeyBusy), errors.Is(err, auth.ErrOIDCLimit):
 		code = connect.CodeResourceExhausted
-	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable):
+	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable), errors.Is(err, authzen.ErrUnavailable):
 		code = connect.CodeUnavailable
-	case errors.Is(err, relay.ErrReferenced), errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry):
+	case errors.Is(err, relay.ErrReferenced), errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry), errors.Is(err, agent.ErrStaleContinue):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, fs.ErrPermission):
 		code = connect.CodePermissionDenied
@@ -116,7 +119,7 @@ func asAccount(value *ent.Account) *v1.Account {
 	if value == nil {
 		return nil
 	}
-	return &v1.Account{Id: value.ID, Email: value.Email, DisplayName: value.DisplayName, Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
+	return &v1.Account{Id: value.ID, Email: value.Email, NostrPubkey: value.NostrPubkey, DisplayName: value.DisplayName, Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
 }
 
 func asConversation(value *ent.Conversation) *v1.Conversation {
@@ -306,7 +309,7 @@ func (s *Server) CreateConversation(ctx context.Context, req *connect.Request[v1
 		return nil, s.rpcError(ctx, err)
 	}
 	value, err := s.Agents.CreateConversationWithFallback(ctx, account.ID, req.Msg.Title, req.Msg.FallbackTitle,
-		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta)
+		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta, req.Msg.PlanMode)
 	return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }
 

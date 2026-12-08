@@ -41,6 +41,8 @@ export type SecurityTask =
   | { kind: 'passkey-remove'; id: string }
   | { kind: 'oidc-remove'; id: string }
   | { kind: 'oidc-link'; provider: string }
+  | { kind: 'nostr-link' }
+  | { kind: 'nostr-unlink' }
 
 const pendingVerificationKey = 'clara.account-security.verify'
 
@@ -49,6 +51,8 @@ function isSecurityTask(value: unknown): value is SecurityTask {
   switch (value.kind) {
     case 'email':
     case 'passkey-add':
+    case 'nostr-link':
+    case 'nostr-unlink':
       return true
     case 'passkey-rename':
     case 'passkey-remove':

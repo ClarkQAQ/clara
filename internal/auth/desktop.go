@@ -26,8 +26,8 @@ func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectUR
 		return "", ErrDesktopLoginRequest
 	}
 	source := sessionDigest(authorization)
-	if source == "" {
-		return "", ErrCredentials
+	if err := s.checkSessionAdmission(ctx, source); err != nil {
+		return "", err
 	}
 	code, err := randomToken()
 	if err != nil {
@@ -55,13 +55,28 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 	}
 	hash := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
+	grantID := digest(code)
+	prior, err := s.DB.DesktopLoginCode.Query().Where(desktoplogincode.IDEQ(grantID),
+		desktoplogincode.RedirectURIEQ(redirectURI), desktoplogincode.ExpiresAtGT(time.Now().UnixMilli())).Only(ctx)
+	if ent.IsNotFound(err) {
+		return "", ErrCredentials
+	}
+	if err != nil {
+		return "", err
+	}
+	if subtle.ConstantTimeCompare([]byte(prior.CodeChallenge), []byte(challenge)) != 1 {
+		return "", ErrCredentials
+	}
+	if err := s.checkSessionAdmission(ctx, prior.SourceSession); err != nil {
+		return "", err
+	}
 	token, err := randomToken()
 	if err != nil {
 		return "", err
 	}
 	err = s.write(ctx, func(tx *ent.Tx) error {
 		now := time.Now().UnixMilli()
-		grant, err := tx.DesktopLoginCode.Query().Where(desktoplogincode.IDEQ(digest(code)),
+		grant, err := tx.DesktopLoginCode.Query().Where(desktoplogincode.IDEQ(grantID), desktoplogincode.SourceSessionEQ(prior.SourceSession),
 			desktoplogincode.RedirectURIEQ(redirectURI), desktoplogincode.ExpiresAtGT(now)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return ErrCredentials
@@ -80,7 +95,7 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 			return err
 		}
 		return tx.Session.Create().SetID(digest(token)).SetAccountID(browser.AccountID).
-			SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).SetDesktop(true).Exec(ctx)
+			SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).SetDesktop(true).SetNostrPubkey(browser.NostrPubkey).Exec(ctx)
 	})
 	if err != nil {
 		return "", err
@@ -93,12 +108,17 @@ func (s Service) AuthenticateDesktop(ctx context.Context, authorization string) 
 	if id == "" {
 		return nil, ErrCredentials
 	}
-	value, err := s.DB.Account.Query().Where(account.DisabledEQ(false), account.HasSessionsWith(
-		session.IDEQ(id), session.DesktopEQ(true), session.ExpiresAtGT(time.Now().UnixMilli()))).Only(ctx)
-	if ent.IsNotFound(err) {
+	value, login, err := findSecuritySession(ctx, s.DB.Client, id)
+	if err != nil {
+		return nil, err
+	}
+	if !login.Desktop {
 		return nil, ErrCredentials
 	}
-	return value, err
+	if err := s.checkAdmissionSource(ctx, login.NostrPubkey, login.AccountID, login.OriginID); err != nil {
+		return nil, err
+	}
+	return value, nil
 }
 
 func desktopBrowserSession(ctx context.Context, tx *ent.Tx, id string, now int64) (*ent.Session, error) {

@@ -1,13 +1,21 @@
 package agent
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"io/fs"
+	"strings"
 	"testing"
 
+	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/db/ent/channelbinding"
 	"clara/internal/db/ent/channeldelivery"
+	"clara/internal/db/ent/message"
+	"clara/pkg/model"
 )
 
 func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
@@ -61,6 +69,163 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 		t.Fatalf("snapshot after source deletion: %q %v", body, err)
 	}
 	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.MessageIDEQ(result.ID)))
+}
+
+func TestSharedStickerPackAttachments(t *testing.T) {
+	service := testService(t)
+	ctx := t.Context()
+	stickers := service.Blobs.Scope(blob.StickerPacks)
+	if err := stickers.Mkdir(ctx, "one", "/photos", 0755, false); err != nil {
+		t.Fatal(err)
+	}
+	image, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1ZQAAAAASUVORK5CYII=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stickers.Write(ctx, "one", "/photos/hello.png", image, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	pack, err := stickers.Stat(ctx, "one", "/photos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Blobs.InviteMember(ctx, "one", pack.ID, "two@test.local", blob.ShareViewer); err != nil {
+		t.Fatal(err)
+	}
+	resident, err := service.Clara.Ensure(ctx, "two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Submit(ctx, "two", resident.ID, SubmitInput{Text: "Send a sticker", Mode: "steer"}); err != nil {
+		t.Fatal(err)
+	}
+	residentJob := nextJob(t, service, resident.ID)
+	if _, err := service.begin(ctx, residentJob); err != nil {
+		t.Fatal(err)
+	}
+	source := agentfs.SharedRoot + "/" + pack.ID + "/hello.png"
+	in := SendOutput{Channel: "web", Attachments: []SendAttachment{{Path: source, Type: wire.AttachmentFile}}}
+	send := func(call string) (SentMessage, error) {
+		return service.Clara.SendOutput(ctx, "two", resident.ID, residentJob.turn, call, in)
+	}
+	if _, err := send("pending"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("invited sticker sent before acceptance: %v", err)
+	}
+	if err := service.Blobs.RespondToInvite(ctx, "two", pack.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Blobs.Write(ctx, "one", "/ordinary/hello.png", image, 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	ordinary, err := service.Blobs.Stat(ctx, "one", "/ordinary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Blobs.InviteMember(ctx, "one", ordinary.ID, "two@test.local", blob.ShareViewer); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Blobs.RespondToInvite(ctx, "two", ordinary.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	other := SendOutput{Channel: "web", Attachments: []SendAttachment{{
+		Path: agentfs.SharedRoot + "/" + ordinary.ID + "/hello.png", Type: wire.AttachmentFile,
+	}}}
+	if _, err := service.Clara.SendOutput(ctx, "two", resident.ID, residentJob.turn, "ordinary-share", other); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("ordinary shared file sent as sticker source: %v", err)
+	}
+	sent, err := send("sticker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	row, err := replyMessage(ctx, service.DB.Client, resident.ID, sent.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	residentFile, err := MessageFile(row)
+	if err != nil || residentFile == nil {
+		t.Fatalf("resident attachment = %+v, %v", residentFile, err)
+	}
+	chat, err := service.Create(ctx, "two", "Shared sticker", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Submit(ctx, "two", chat.ID, SubmitInput{Text: "Attach the sticker", Mode: "steer"}); err != nil {
+		t.Fatal(err)
+	}
+	chatJob := nextJob(t, service, chat.ID)
+	if _, err := service.begin(ctx, chatJob); err != nil {
+		t.Fatal(err)
+	}
+	args, err := json.Marshal(map[string]string{"path": source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileSend := service.sendFileTool(chatJob, func() string { return agentfs.DefaultCwd })
+	result, err := fileSend.Run(ctx, model.ToolCall{Input: string(args)})
+	if err != nil || result.IsError {
+		t.Fatalf("file_send = %+v, %v", result, err)
+	}
+	row, err = service.DB.Message.Query().Where(message.ConversationIDEQ(chat.ID), message.RoleEQ("assistant")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chatFile, err := MessageFile(row)
+	if err != nil || chatFile == nil || chatFile.MIME != "image/png" {
+		t.Fatalf("ordinary attachment = %+v, %v", chatFile, err)
+	}
+	if err := service.Blobs.RemoveMember(ctx, "one", pack.ID, "two"); err != nil {
+		t.Fatal(err)
+	}
+	if err := stickers.Remove(ctx, "one", "/photos", true); err != nil {
+		t.Fatal(err)
+	}
+	if retry, err := send("sticker"); err != nil || retry != sent {
+		t.Fatalf("retry of published sticker = %+v, %v", retry, err)
+	}
+	if _, err := send("revoked"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("sticker remained sendable after revoke: %v", err)
+	}
+	if _, err := fileSend.Run(ctx, model.ToolCall{Input: string(args)}); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("sticker remained attachable after revoke: %v", err)
+	}
+	for _, attachment := range []*MessageAttachment{residentFile, chatFile} {
+		body, err := service.Blobs.Scope(blob.ConversationFiles).Read(ctx, "two", attachment.Path)
+		if err != nil || !bytes.Equal(body, image) {
+			t.Fatalf("published sticker %q changed after revoke: %v", attachment.Path, err)
+		}
+	}
+}
+
+func TestSkillPackPromptPath(t *testing.T) {
+	service := testService(t)
+	ctx := t.Context()
+	skills := service.Blobs.Scope(blob.SkillPacks)
+	if err := skills.Mkdir(ctx, "one", "/writing", 0755, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := skills.Write(ctx, "one", "/writing/brief/SKILL.md", []byte("lazy-loaded inline marker"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	pack, err := skills.Stat(ctx, "one", "/writing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Blobs.InviteMember(ctx, "one", pack.ID, "two@test.local", blob.ShareViewer); err != nil {
+		t.Fatal(err)
+	}
+	owned, shared, err := service.promptSkills(ctx, "one")
+	if err != nil || !strings.Contains(owned.Text, `"brief" from "writing" (source: local:///mnt/skill-packs/writing/brief/SKILL.md)`) ||
+		strings.Contains(owned.Text, "lazy-loaded inline marker") || shared.Text != "" {
+		t.Fatalf("owner catalog = %q, %q, %v", owned.Text, shared.Text, err)
+	}
+	if err := service.Blobs.RespondToInvite(ctx, "two", pack.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	owned, shared, err = service.promptSkills(ctx, "two")
+	expected := "local:///mnt/shared/" + pack.ID + "/brief/SKILL.md"
+	if err != nil || owned.Text != "" || !strings.Contains(shared.Text, expected) || strings.Contains(shared.Text, "lazy-loaded inline marker") {
+		t.Fatalf("recipient catalog = %q, %q, %v", owned.Text, shared.Text, err)
+	}
 }
 
 func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {

@@ -71,6 +71,19 @@ func (t *Turn) collect(events []core.Event) {
 			partial.Reset()
 			t.discardStreamedCells()
 		case "step.completed":
+			if t.Planning {
+				t.PlanDocument = ""
+				var response model.Response
+				if json.Unmarshal(event.Data, &response) == nil && response.FinishReason == model.FinishReasonStop {
+					var text strings.Builder
+					for _, part := range response.Content {
+						if value, ok := model.AsContentType[model.TextContent](part); ok {
+							text.WriteString(value.Text)
+						}
+					}
+					t.PlanDocument = CompletePlan(text.String())
+				}
+			}
 			partial.Reset()
 			t.StreamedText = ""
 			t.StreamedCells = nil

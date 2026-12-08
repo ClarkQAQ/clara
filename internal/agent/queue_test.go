@@ -47,7 +47,7 @@ func nextJob(t *testing.T, s *Service, c string) job {
 		plan = *current.PlanMode
 	}
 	return job{turn: current.ID, conversation: chat.ID, account: chat.AccountID, title: chat.Title, kind: string(chat.Kind),
-		cwd: chat.Cwd, modelAlias: current.ModelAlias, effort: current.ReasoningEffort, plan: plan, temporary: chat.Temporary}
+		cwd: chat.Cwd, modelAlias: current.ModelAlias, effort: current.ReasoningEffort, plan: plan, planID: current.PlanID, temporary: chat.Temporary}
 }
 func transcript(t *testing.T, s *Service, c string) []string {
 	t.Helper()

@@ -93,6 +93,8 @@ const (
 	EdgeGoals = "goals"
 	// EdgeMessages holds the string denoting the messages edge name in mutations.
 	EdgeMessages = "messages"
+	// EdgePlans holds the string denoting the plans edge name in mutations.
+	EdgePlans = "plans"
 	// EdgeQuestionWaits holds the string denoting the question_waits edge name in mutations.
 	EdgeQuestionWaits = "question_waits"
 	// EdgeQueueOperations holds the string denoting the queue_operations edge name in mutations.
@@ -176,6 +178,13 @@ const (
 	MessagesInverseTable = "messages"
 	// MessagesColumn is the table column denoting the messages relation/edge.
 	MessagesColumn = "conversation_id"
+	// PlansTable is the table that holds the plans relation/edge.
+	PlansTable = "conversation_plans"
+	// PlansInverseTable is the table name for the ConversationPlan entity.
+	// It exists in this package in order to avoid circular dependency with the "conversationplan" package.
+	PlansInverseTable = "conversation_plans"
+	// PlansColumn is the table column denoting the plans relation/edge.
+	PlansColumn = "conversation_id"
 	// QuestionWaitsTable is the table that holds the question_waits relation/edge.
 	QuestionWaitsTable = "question_waits"
 	// QuestionWaitsInverseTable is the table name for the QuestionWait entity.
@@ -582,6 +591,20 @@ func ByMessages(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByPlansCount orders the results by plans count.
+func ByPlansCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPlansStep(), opts...)
+	}
+}
+
+// ByPlans orders the results by plans terms.
+func ByPlans(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPlansStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByQuestionWaitsCount orders the results by question_waits count.
 func ByQuestionWaitsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -705,6 +728,13 @@ func newMessagesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(MessagesInverseTable, MessageFieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, MessagesTable, MessagesColumn),
+	)
+}
+func newPlansStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PlansInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PlansTable, PlansColumn),
 	)
 }
 func newQuestionWaitsStep() *sqlgraph.Step {

@@ -92,16 +92,18 @@ func (x *SubscriptionQuotaWindow) GetAmount() string {
 	return ""
 }
 
-// SubscriptionTier describes a subscription tier an administrator can activate.
+// SubscriptionTier describes a subscription tier available for account activation.
 type SubscriptionTier struct {
-	state           protoimpl.MessageState     `protogen:"open.v1"`
-	Id              string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name            string                     `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	DefaultDuration string                     `protobuf:"bytes,3,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
-	Unlimited       bool                       `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
-	Windows         []*SubscriptionQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Go duration with a unit, or "unlimited" for a subscription without expiration.
+	DefaultDuration string `protobuf:"bytes,3,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
+	// Whether usage is unlimited.
+	Unlimited     bool                       `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
+	Windows       []*SubscriptionQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubscriptionTier) Reset() {
@@ -233,13 +235,15 @@ func (x *BillingQuotaWindow) GetResetsAt() int64 {
 }
 
 type BillingSubscription struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	StartsAt      int64                  `protobuf:"varint,2,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
-	EndsAt        int64                  `protobuf:"varint,3,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
-	Unlimited     bool                   `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
-	Windows       []*BillingQuotaWindow  `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
-	Active        bool                   `protobuf:"varint,6,opt,name=active,proto3" json:"active,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	StartsAt int64                  `protobuf:"varint,2,opt,name=starts_at,json=startsAt,proto3" json:"starts_at,omitempty"`
+	// Unix milliseconds, or zero when the subscription has no expiration.
+	EndsAt int64 `protobuf:"varint,3,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// Whether usage is unlimited.
+	Unlimited     bool                  `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
+	Windows       []*BillingQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
+	Active        bool                  `protobuf:"varint,6,opt,name=active,proto3" json:"active,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -475,7 +479,7 @@ type AdminBillingOverview struct {
 	SubscriptionId int64                    `protobuf:"varint,2,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
 	TierId         string                   `protobuf:"bytes,3,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
 	Windows        []*AdminQuotaWindowState `protobuf:"bytes,4,rep,name=windows,proto3" json:"windows,omitempty"`
-	// Default duration when activating this subscription.
+	// Default duration recorded for this subscription, or "unlimited".
 	DefaultDuration string `protobuf:"bytes,5,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -722,7 +726,7 @@ type UpdateAccountBillingRequest struct {
 	// open, renew, change, or end. Omit to adjust only the balance.
 	Operation string `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
 	TierId    string `protobuf:"bytes,4,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
-	// Go duration with a unit. Omit to use the tier's default duration.
+	// Go duration with a unit. Omit to use the default activation or renewal duration.
 	Duration string `protobuf:"bytes,5,opt,name=duration,proto3" json:"duration,omitempty"`
 	// Signed exact decimal amount to add to the balance.
 	BalanceDelta  string `protobuf:"bytes,6,opt,name=balance_delta,json=balanceDelta,proto3" json:"balance_delta,omitempty"`

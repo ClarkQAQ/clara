@@ -53,6 +53,20 @@ func (_c *ConversationCreateRequestCreate) SetTitle(v string) *ConversationCreat
 	return _c
 }
 
+// SetPlanMode sets the "plan_mode" field.
+func (_c *ConversationCreateRequestCreate) SetPlanMode(v bool) *ConversationCreateRequestCreate {
+	_c.mutation.SetPlanMode(v)
+	return _c
+}
+
+// SetNillablePlanMode sets the "plan_mode" field if the given value is not nil.
+func (_c *ConversationCreateRequestCreate) SetNillablePlanMode(v *bool) *ConversationCreateRequestCreate {
+	if v != nil {
+		_c.SetPlanMode(*v)
+	}
+	return _c
+}
+
 // SetTemporary sets the "temporary" field.
 func (_c *ConversationCreateRequestCreate) SetTemporary(v bool) *ConversationCreateRequestCreate {
 	_c.mutation.SetTemporary(v)
@@ -201,6 +215,10 @@ func (_c *ConversationCreateRequestCreate) createSpec() (*ConversationCreateRequ
 		_spec.SetField(conversationcreaterequest.FieldTitle, field.TypeString, value)
 		_node.Title = value
 	}
+	if value, ok := _c.mutation.PlanMode(); ok {
+		_spec.SetField(conversationcreaterequest.FieldPlanMode, field.TypeBool, value)
+		_node.PlanMode = &value
+	}
 	if value, ok := _c.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
 		_node.Temporary = value
@@ -335,6 +353,24 @@ func (u *ConversationCreateRequestUpsert) SetTitle(v string) *ConversationCreate
 // UpdateTitle sets the "title" field to the value that was provided on create.
 func (u *ConversationCreateRequestUpsert) UpdateTitle() *ConversationCreateRequestUpsert {
 	u.SetExcluded(conversationcreaterequest.FieldTitle)
+	return u
+}
+
+// SetPlanMode sets the "plan_mode" field.
+func (u *ConversationCreateRequestUpsert) SetPlanMode(v bool) *ConversationCreateRequestUpsert {
+	u.Set(conversationcreaterequest.FieldPlanMode, v)
+	return u
+}
+
+// UpdatePlanMode sets the "plan_mode" field to the value that was provided on create.
+func (u *ConversationCreateRequestUpsert) UpdatePlanMode() *ConversationCreateRequestUpsert {
+	u.SetExcluded(conversationcreaterequest.FieldPlanMode)
+	return u
+}
+
+// ClearPlanMode clears the value of the "plan_mode" field.
+func (u *ConversationCreateRequestUpsert) ClearPlanMode() *ConversationCreateRequestUpsert {
+	u.SetNull(conversationcreaterequest.FieldPlanMode)
 	return u
 }
 
@@ -483,6 +519,27 @@ func (u *ConversationCreateRequestUpsertOne) SetTitle(v string) *ConversationCre
 func (u *ConversationCreateRequestUpsertOne) UpdateTitle() *ConversationCreateRequestUpsertOne {
 	return u.Update(func(s *ConversationCreateRequestUpsert) {
 		s.UpdateTitle()
+	})
+}
+
+// SetPlanMode sets the "plan_mode" field.
+func (u *ConversationCreateRequestUpsertOne) SetPlanMode(v bool) *ConversationCreateRequestUpsertOne {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.SetPlanMode(v)
+	})
+}
+
+// UpdatePlanMode sets the "plan_mode" field to the value that was provided on create.
+func (u *ConversationCreateRequestUpsertOne) UpdatePlanMode() *ConversationCreateRequestUpsertOne {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.UpdatePlanMode()
+	})
+}
+
+// ClearPlanMode clears the value of the "plan_mode" field.
+func (u *ConversationCreateRequestUpsertOne) ClearPlanMode() *ConversationCreateRequestUpsertOne {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.ClearPlanMode()
 	})
 }
 
@@ -802,6 +859,27 @@ func (u *ConversationCreateRequestUpsertBulk) SetTitle(v string) *ConversationCr
 func (u *ConversationCreateRequestUpsertBulk) UpdateTitle() *ConversationCreateRequestUpsertBulk {
 	return u.Update(func(s *ConversationCreateRequestUpsert) {
 		s.UpdateTitle()
+	})
+}
+
+// SetPlanMode sets the "plan_mode" field.
+func (u *ConversationCreateRequestUpsertBulk) SetPlanMode(v bool) *ConversationCreateRequestUpsertBulk {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.SetPlanMode(v)
+	})
+}
+
+// UpdatePlanMode sets the "plan_mode" field to the value that was provided on create.
+func (u *ConversationCreateRequestUpsertBulk) UpdatePlanMode() *ConversationCreateRequestUpsertBulk {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.UpdatePlanMode()
+	})
+}
+
+// ClearPlanMode clears the value of the "plan_mode" field.
+func (u *ConversationCreateRequestUpsertBulk) ClearPlanMode() *ConversationCreateRequestUpsertBulk {
+	return u.Update(func(s *ConversationCreateRequestUpsert) {
+		s.ClearPlanMode()
 	})
 }
 

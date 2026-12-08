@@ -60,17 +60,13 @@ func Record(ctx context.Context, tx *ent.Tx, actor Actor, action, target string,
 		ids = append(ids, targetAccount)
 	}
 	accounts, err := tx.Account.Query().Where(account.IDIn(ids...)).
-		Select(account.FieldID, account.FieldDisplayName, account.FieldEmail).All(ctx)
+		Select(account.FieldID, account.FieldDisplayName, account.FieldEmail, account.FieldNostrPubkey).All(ctx)
 	if err != nil {
 		return err
 	}
 	labels := make(map[string]string, len(accounts))
 	for _, value := range accounts {
-		label := value.DisplayName
-		if label == "" {
-			label = value.Email
-		}
-		labels[value.ID] = label
+		labels[value.ID] = entstore.AccountLabel(value.ID, value.DisplayName, value.Email, value.NostrPubkey)
 	}
 	create := tx.AuditEntry.Create().SetActorID(actor.Origin).SetIdentityID(actor.Identity).
 		SetAction(action).SetTargetID(target).SetCreatedAt(time.Now().UnixMilli()).

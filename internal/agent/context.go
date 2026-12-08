@@ -55,7 +55,7 @@ type contextRewrite struct {
 
 type contextEditor struct {
 	persist     func(*contextRewrite) error
-	compress    func(context.Context, []model.Message) ([]model.Message, error)
+	compress    func(context.Context, string, []model.Message) ([]model.Message, error)
 	start       func(context.Context, string) (string, error)
 	fail        func(string) error
 	mu          sync.Mutex
@@ -103,7 +103,7 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 			if action == "fold" {
 				rewrite.History, err = foldedHistory(e.observed)
 			} else if e.compress != nil {
-				rewrite.History, err = e.compress(ctx, e.observed)
+				rewrite.History, err = e.compress(ctx, rewrite.Operation, e.observed)
 			} else {
 				compact := modelCompactor(language)
 				compact.Force = true

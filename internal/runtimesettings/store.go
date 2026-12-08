@@ -71,6 +71,11 @@ func (s *Store) Account() Account {
 	return s.values.Load().Account
 }
 
+func (s *Store) AccountRevision() (Account, int64) {
+	values := s.values.Load()
+	return values.Account, values.Revision
+}
+
 func (s *Store) Agent() Agent {
 	return s.values.Load().Agent
 }
@@ -173,8 +178,9 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 	values := Values{
 		Revision: row.Revision,
 		Account: Account{
-			Registration: row.Registration,
-			SessionTTL:   time.Duration(row.SessionTTLNs),
+			Registration:   row.Registration,
+			SessionTTL:     time.Duration(row.SessionTTLNs),
+			NostrAdmission: NostrAdmission(row.NostrAdmission),
 		},
 		Agent: Agent{
 			MaxConcurrentTurns:   row.MaxConcurrentTurns,
@@ -221,6 +227,7 @@ func setValues(mutation *ent.RuntimeSettingMutation, values Values) error {
 	mutation.SetRevision(values.Revision)
 	mutation.SetRegistration(values.Account.Registration)
 	mutation.SetSessionTTLNs(int64(values.Account.SessionTTL))
+	mutation.SetNostrAdmission(int32(values.Account.NostrAdmission))
 	mutation.SetMaxConcurrentTurns(values.Agent.MaxConcurrentTurns)
 	mutation.SetQuotaConcurrentTurns(values.Agent.QuotaConcurrentTurns)
 	mutation.SetQuotaTokensPerMonth(values.Agent.QuotaTokensPerMonth)

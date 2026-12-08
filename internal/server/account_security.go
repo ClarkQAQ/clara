@@ -36,6 +36,7 @@ func (s *Server) GetAccountSecurity(ctx context.Context, req *connect.Request[v1
 	msg := &v1.GetAccountSecurityResponse{
 		HasPassword: state.HasPassword, AllowChanges: state.AllowChanges, RecentlyVerified: state.RecentlyVerified,
 		PasskeysEnabled: rp != nil, PasskeyOrigin: rp.Origin(), EmailChangeEnabled: s.EmailChanges != nil,
+		NostrEnabled: s.Auth.NostrEnabled() && requestWebOrigin(ctx) != "", NostrPubkey: state.NostrPubkey,
 	}
 	if rp != nil {
 		keys, err := s.Auth.DB.Passkey.Query().Where(passkey.AccountIDEQ(state.AccountID), passkey.RpIDEQ(rp.RPID())).

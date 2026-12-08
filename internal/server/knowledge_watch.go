@@ -212,6 +212,9 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 		case <-changed:
 		case <-ticker.C:
 		case <-heartbeat.C:
+			if _, err := s.account(ctx, req.Header()); err != nil {
+				return err
+			}
 			if err := stream.Send(&v1.WatchKnowledgePageResponse{}); err != nil {
 				return err
 			}

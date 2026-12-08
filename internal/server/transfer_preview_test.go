@@ -28,7 +28,18 @@ func TestTransferPreviewType(t *testing.T) {
 		{"sheet.tsv", "\u680f\u76ee\t1\n", "text/tab-separated-values"},
 		{"note.md", "# \u6807\u9898\n", "text/markdown"},
 		{"empty.txt", "", "text/plain"},
+		{"empty.CSS", "", "text/plain"},
+		{"empty.html", "", "text/plain"},
+		{"empty.JSON", "", "text/plain"},
+		{"empty.md", "", "text/markdown"},
+		{"empty.csv", "", "text/csv"},
+		{"empty.tsv", "", "text/tab-separated-values"},
 		{"empty.png", "", previewUnknown},
+		{"empty.bin", "", previewUnknown},
+		{"page.html", "<!doctype html><p>Source</p>", "text/plain"},
+		{"image.css", "\x89PNG\r\n\x1a\n", "image/png"},
+		{"image.json", "\x89PNG\r\n\x1a\n", "image/png"},
+		{"utf16be.css", "\xfe\xff\x00A", previewUnknown},
 		{"phony.png", "<!doctype html><p>\u5185\u5bb9</p>", "text/plain"},
 		{"shape.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, "text/plain"},
 		{"archive.zip", "PK\x03\x04", previewUnknown},
@@ -43,6 +54,64 @@ func TestTransferPreviewType(t *testing.T) {
 	prefix := []byte(strings.Repeat("a", 511) + "\u6625")[:512]
 	if got := previewFileType("note.txt", prefix, false); got != "text/plain" {
 		t.Fatalf("text with a split character = %q", got)
+	}
+}
+
+func TestTransferPreviewEmptyText(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	const name = "/empty.html"
+	if err := fixture.app.Blobs.Write(t.Context(), "one", name, nil, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	grant := prepareTestDownload(t, fixture, "one", `{"target":{"kind":"file","path":"/empty.html"},"purpose":"preview"}`)
+	if grant.ContentType != "text/plain" || grant.Size != 0 {
+		t.Fatalf("empty text preview grant = %+v", grant)
+	}
+	response := fixture.request(t, "", http.MethodGet, grant.URL, nil, http.StatusOK)
+	header := response.Header()
+	if response.Body.Len() != 0 || header.Get("Content-Type") != "text/plain; charset=utf-8" ||
+		header.Get("Content-Security-Policy") != "default-src 'none'; sandbox" || header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("empty text preview response body size = %d, headers = %v", response.Body.Len(), header)
+	}
+}
+
+func TestTransferPreviewStagedText(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
+	const stageRoot = "/mnt/conversation/4115adc6-4d3f-489a-a3fd-38de653774a0/"
+	for _, item := range []struct{ name, body string }{
+		{"page.html", "<!doctype html><h1>Draft</h1>\r\n"},
+		{"data.json", "\ufeff{\r\n  \"id\": 9007199254740993\r\n}\r\n"},
+		{"draft.json", `{"unfinished":`},
+		{"empty.json", ""},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			name := stageRoot + item.name
+			intent := fmt.Sprintf(`{"target":{"kind":"conversation_upload","path":%q},"size":%d}`, name, len(item.body))
+			prepared := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
+			var plan transferUploadPlan
+			if err := json.Unmarshal(prepared.Body.Bytes(), &plan); err != nil {
+				t.Fatal(err)
+			}
+			if plan.Mode != "relay" || plan.Method != http.MethodPut {
+				t.Fatalf("unexpected conversation upload plan: %+v", plan)
+			}
+			fixture.request(t, "one", plan.Method, plan.URL, []byte(item.body), http.StatusNoContent)
+
+			preview := fmt.Sprintf(`{"target":{"kind":"conversation_file","path":%q},"purpose":"preview"}`, name)
+			fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(preview), http.StatusNotFound)
+			grant := prepareTestDownload(t, fixture, "one", preview)
+			if grant.ContentType != "text/plain" || grant.Size != int64(len(item.body)) {
+				t.Fatalf("staged text preview grant = %+v", grant)
+			}
+			response := fixture.request(t, "", http.MethodGet, grant.URL, nil, http.StatusOK)
+			header := response.Header()
+			if response.Body.String() != item.body || header.Get("Content-Type") != "text/plain; charset=utf-8" ||
+				header.Get("Content-Security-Policy") != "default-src 'none'; sandbox" || header.Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatalf("staged text preview returned %q (%v), want %q as plain text", response.Body.String(), header, item.body)
+			}
+		})
 	}
 }
 

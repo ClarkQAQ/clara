@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -51,6 +52,11 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			}
 		}
 		msg.PlanMode = selected.Kind == conversation.KindOrdinary && selected.PlanMode
+		approved, pending, err := agent.ReadConversationPlans(ctx, tx.Client(), selected)
+		if err != nil {
+			return err
+		}
+		msg.Plan, msg.PendingPlan = asConversationPlan(approved), asConversationPlan(pending)
 		queue, err := agent.ReadQueue(ctx, tx, id)
 		if err != nil {
 			return err
@@ -81,6 +87,9 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		}
 		var messageTurns []string
 		for _, row := range rows {
+			if pending != nil && row.Key == pending.ID {
+				row.PlanProposal = true
+			}
 			value := asMessage(row)
 			if turn, ok := attachmentTurns[row.Key]; ok {
 				value.TurnId = turn
@@ -110,6 +119,17 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		}
 
 		includeActive := req.Before == 0
+		var continueTurn string
+		var continueSequence int64
+		if includeActive {
+			continueTurn, continueSequence, err = agent.ContinueTarget(ctx, tx, selected)
+			if err != nil {
+				return err
+			}
+			if continueTurn != "" {
+				messageTurns = append(messageTurns, continueTurn)
+			}
+		}
 		if selected.Kind == conversation.KindOrdinary {
 			msg.BranchAfterMessageSequence = selected.BranchAfterMessageSequence
 			msg.TimelineRevision, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id), event.KindEQ(agent.TimelineRegeneratedEvent))
@@ -117,9 +137,11 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				return err
 			}
 			if includeActive {
-				msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, selected)
-				if err != nil {
-					return err
+				if continueTurn == "" {
+					msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, selected)
+					if err != nil {
+						return err
+					}
 				}
 				msg.PendingQuestions, err = pendingTimelineQuestions(ctx, tx, id)
 				if err != nil {
@@ -148,6 +170,21 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		msg.Turns, msg.Process, err = timelineProcess(ctx, tx, id, turns)
 		if err != nil {
 			return err
+		}
+		for _, turn := range msg.Turns {
+			if turn.Id == continueTurn {
+				turn.ContinueSequence = continueSequence
+			}
+		}
+		if includeActive {
+			operations, err := contextRetryEvents(ctx, tx, id, msg.ContextOperations)
+			if err != nil {
+				return err
+			}
+			if len(operations) > 0 {
+				msg.Process = append(msg.Process, operations...)
+				slices.SortFunc(msg.Process, func(a, b *v1.Event) int { return cmp.Compare(a.Sequence, b.Sequence) })
+			}
 		}
 		if selected.Kind == conversation.KindOrdinary {
 			for _, turn := range turns {
@@ -252,6 +289,28 @@ func timelineContextOperations(ctx context.Context, tx *ent.Tx, id string, page 
 	return result, nil
 }
 
+func contextRetryEvents(ctx context.Context, tx *ent.Tx, conversation string, operations []*v1.ContextOperation) ([]*v1.Event, error) {
+	var active []string
+	for _, operation := range operations {
+		if operation.State == string(contextoperation.StateRunning) {
+			active = append(active, operation.Id)
+		}
+	}
+	if len(active) == 0 {
+		return nil, nil
+	}
+	rows, err := tx.Event.Query().Where(event.ConversationIDEQ(conversation), event.TurnIDIn(active...),
+		event.KindIn(agent.ModelRetryEvent, agent.ModelRetryEndEvent)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]*v1.Event, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, asEvent(row))
+	}
+	return result, nil
+}
+
 func timelineRuns(ctx context.Context, tx *ent.Tx, id string, turnIDs []string, includeActive bool) ([]*ent.Run, error) {
 	matching := run.IDIn(turnIDs...)
 	if includeActive {
@@ -306,7 +365,7 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 	}
 	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
 		"question.canceled", "step", "step.text", "progress", "task", "plan", "channel.interrupted", "channel.retry",
-		"model.start", "model.end", "reasoning.summary", "reasoning.text")
+		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
 	rows, err := events.Where(event.Or(kinds, event.And(event.KindEQ("reasoning.preview"), event.TurnIDIn(running...)),
 		event.And(event.KindEQ("text.delta"), event.TurnIDIn(active...), afterProcessBoundary))).
 		Order(ent.Asc(event.FieldID)).All(ctx)

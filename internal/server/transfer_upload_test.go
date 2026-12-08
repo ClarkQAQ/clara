@@ -227,10 +227,10 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			t.Fatalf("Desktop upload = %d %s", response.Code, response.Body.String())
 		}
 	})
-	prepare := func(t *testing.T, target string, size int, revision string) transferUploadPlan {
+	prepareAs := func(t *testing.T, actor, target string, size int, revision string) transferUploadPlan {
 		t.Helper()
 		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d,"overwrite":%t,"revision":%q}`, target, size, revision != "", revision))
-		response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
+		response := fixture.request(t, actor, http.MethodPost, route, request, http.StatusOK)
 		var plan transferUploadPlan
 		if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
 			t.Fatal(err)
@@ -249,6 +249,10 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		stagedSizes[address.Path] = int64(size)
 		mu.Unlock()
 		return plan
+	}
+	prepare := func(t *testing.T, target string, size int, revision string) transferUploadPlan {
+		t.Helper()
+		return prepareAs(t, "one", target, size, revision)
 	}
 	stage := func(t *testing.T, plan transferUploadPlan, body string, want int) {
 		t.Helper()
@@ -298,6 +302,40 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	if copyCount != 1 || objectCount != 1 || canonical != "fixture" {
 		t.Fatalf("staging promoted %d times, %d objects after cleanup", copyCount, objectCount)
 	}
+	t.Run("shared pack completion", func(t *testing.T) {
+		pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Team stickers")
+		invitePackMember(t, fixture, pack, blob.ShareEditor)
+		if err := fixture.app.Blobs.RespondToInvite(ctx, "two", pack.EntryID, true); err != nil {
+			t.Fatal(err)
+		}
+		image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := func(path string) string {
+			return fmt.Sprintf(`{"kind":"pack_sticker","entryId":%q,"path":%q}`, pack.EntryID, path)
+		}
+		allowed := prepareAs(t, "two", target("/added.gif"), len(image), "")
+		stage(t, allowed, string(image), http.StatusOK)
+		complete := route + "/" + allowed.UploadID + "/complete"
+		first := fixture.request(t, "two", http.MethodPost, complete, nil, http.StatusNoContent)
+		retry := fixture.request(t, "two", http.MethodPost, complete, nil, http.StatusNoContent)
+		if first.Header().Get("ETag") == "" || retry.Header().Get("ETag") != first.Header().Get("ETag") {
+			t.Fatalf("shared upload retry changed the revision: %v, %v", first.Header(), retry.Header())
+		}
+		if body, _, err := fixture.app.Blobs.PackReadVersion(ctx, "one", pack.EntryID, "/added.gif"); err != nil || string(body) != string(image) {
+			t.Fatalf("shared upload stored %q, %v", body, err)
+		}
+		denied := prepareAs(t, "two", target("/denied.gif"), len(image), "")
+		stage(t, denied, string(image), http.StatusOK)
+		if _, err := fixture.app.Blobs.UpdateMember(ctx, "one", pack.EntryID, "two", blob.ShareViewer); err != nil {
+			t.Fatal(err)
+		}
+		fixture.request(t, "two", http.MethodPost, route+"/"+denied.UploadID+"/complete", nil, http.StatusForbidden)
+		if _, err := fixture.app.Blobs.PackStat(ctx, "one", pack.EntryID, "/denied.gif"); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("upload survived downgrade: %v", err)
+		}
+	})
 	t.Run("conditional workspace replacement", func(t *testing.T) {
 		const target = `{"kind":"file","path":"/report.txt"}`
 		const updated = "edited report"

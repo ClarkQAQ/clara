@@ -6,11 +6,19 @@ option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
 import "cloud/v1/billing.proto";
 
-// RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions.
+enum NostrAdmission {
+  NOSTR_ADMISSION_OFF = 0;
+  NOSTR_ADMISSION_CUSTODIED = 1;
+  NOSTR_ADMISSION_PHONE_VERIFIED = 2;
+}
+
+// RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
 message RuntimeAccountSettings {
   bool registration = 1;
   // Go duration string, such as 720h.
   string session_ttl = 2;
+  // Omit in an update to preserve the current requirement.
+  optional NostrAdmission nostr_admission = 3;
 }
 
 // RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
@@ -54,6 +62,8 @@ message RuntimeBillingSettings {
   repeated SubscriptionTier tiers = 1;
   // Specified by deployment configuration.
   string currency = 2;
+  // Tier assigned to newly created accounts. Empty means no automatic subscription.
+  string default_tier_id = 3;
 }
 
 // RuntimeSettings is a complete snapshot of the current deployment settings.
@@ -66,6 +76,8 @@ message RuntimeSettings {
   // Whether the deployment has a speech service connection configured.
   bool speech_configured = 6;
   RuntimeBillingSettings billing = 7;
+  // Whether the deployment has a Nostr AuthZEN gateway configured.
+  bool nostr_authzen_configured = 8;
 }
 
 message GetRuntimeSettingsRequest {}

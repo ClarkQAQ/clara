@@ -43,8 +43,13 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 	var agentChanged bool
 	value, err := s.Auth.Settings.Update(ctx, actor, req.Msg.Revision, func(next *runtimesettings.Values) error {
 		previousAgent := next.Agent
+		previousAdmission := next.Account.NostrAdmission
 		if err := applyRuntimeSettings(next, patch); err != nil {
 			return err
+		}
+		admission := next.Account.NostrAdmission
+		if admission != previousAdmission && admission != runtimesettings.NostrAdmissionOff && !s.Auth.Config.NostrAuthZENConfigured() {
+			return apperror.Wrap(runtimesettings.ErrInvalid, "settings_nostr_authzen_unconfigured", "Configure the Nostr AuthZEN gateway first", nil)
 		}
 		agentChanged = next.Agent != previousAgent
 		return nil
@@ -74,7 +79,11 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 		if err != nil {
 			return err
 		}
-		next.Account = runtimesettings.Account{Registration: value.Registration, SessionTTL: duration}
+		next.Account.Registration = value.Registration
+		next.Account.SessionTTL = duration
+		if value.NostrAdmission != nil {
+			next.Account.NostrAdmission = runtimesettings.NostrAdmission(*value.NostrAdmission)
+		}
 	}
 	if value := patch.Agent; value != nil {
 		if int64(int(value.MaxConcurrentTurns)) != value.MaxConcurrentTurns ||
@@ -115,11 +124,16 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 	if value := patch.Billing; value != nil {
 		tiers := make([]billing.Tier, 0, len(value.Tiers))
 		for _, input := range value.Tiers {
-			duration, err := parseRuntimeDuration(input.GetDefaultDuration(), "subscription_duration")
-			if err != nil {
-				return err
+			tier := billing.Tier{ID: input.GetId(), Name: input.GetName(), Unlimited: input.GetUnlimited()}
+			if strings.TrimSpace(input.GetDefaultDuration()) == unlimitedSubscriptionDuration {
+				tier.NoExpiration = true
+			} else {
+				duration, err := parseRuntimeDuration(input.GetDefaultDuration(), "subscription_duration")
+				if err != nil {
+					return err
+				}
+				tier.DefaultDuration = duration
 			}
-			tier := billing.Tier{ID: input.GetId(), Name: input.GetName(), DefaultDuration: duration, Unlimited: input.GetUnlimited()}
 			for _, window := range input.GetWindows() {
 				period, err := parseRuntimeDuration(window.GetPeriod(), "quota_reset_period")
 				if err != nil {
@@ -129,7 +143,7 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			}
 			tiers = append(tiers, tier)
 		}
-		next.Billing = billing.Settings{Tiers: tiers}
+		next.Billing = billing.Settings{Tiers: tiers, DefaultTierID: value.DefaultTierId}
 	}
 	return nil
 }
@@ -145,7 +159,10 @@ func parseRuntimeDuration(value, field string) (time.Duration, error) {
 func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSettings {
 	result := &v1.RuntimeSettings{
 		Revision: value.Revision,
-		Account:  &v1.RuntimeAccountSettings{Registration: value.Account.Registration, SessionTtl: value.Account.SessionTTL.String()},
+		Account: &v1.RuntimeAccountSettings{
+			Registration: value.Account.Registration, SessionTtl: value.Account.SessionTTL.String(),
+			NostrAdmission: v1.NostrAdmission(value.Account.NostrAdmission).Enum(),
+		},
 		Agent: &v1.RuntimeAgentSettings{
 			MaxConcurrentTurns: int64(value.Agent.MaxConcurrentTurns), QuotaConcurrentTurns: int64(value.Agent.QuotaConcurrentTurns),
 			QuotaTokensPerMonth: value.Agent.QuotaTokensPerMonth,
@@ -158,14 +175,15 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 			DefaultVoice: value.Speech.DefaultVoice, Instruction: value.Speech.Instruction, CfgScale: value.Speech.CFGScale,
 			Seed: int64(value.Speech.Seed), RequestTimeout: value.Speech.RequestTimeout.String(), MaxAudioBytes: value.Speech.MaxAudioBytes,
 		},
-		SpeechConfigured: strings.TrimSpace(s.Auth.Config.SpeechHTTPURL) != "",
-		Billing:          &v1.RuntimeBillingSettings{Currency: s.billingService().Currency},
+		SpeechConfigured:       strings.TrimSpace(s.Auth.Config.SpeechHTTPURL) != "",
+		Billing:                &v1.RuntimeBillingSettings{Currency: s.billingService().Currency, DefaultTierId: value.Billing.DefaultTierID},
+		NostrAuthzenConfigured: s.Auth.Config.NostrAuthZENConfigured(),
 	}
 	for _, voice := range value.Speech.Voices {
 		result.Speech.Voices = append(result.Speech.Voices, &v1.RuntimeSpeechVoice{Alias: voice.Alias, Id: voice.ID})
 	}
 	for _, tier := range value.Billing.Tiers {
-		wire := &v1.SubscriptionTier{Id: tier.ID, Name: tier.Name, DefaultDuration: tier.DefaultDuration.String(), Unlimited: tier.Unlimited}
+		wire := &v1.SubscriptionTier{Id: tier.ID, Name: tier.Name, DefaultDuration: subscriptionDuration(tier.DefaultDuration), Unlimited: tier.Unlimited}
 		for _, window := range tier.Windows {
 			wire.Windows = append(wire.Windows, &v1.SubscriptionQuotaWindow{
 				Id: window.ID, Name: window.Name, Period: window.Period.String(), Amount: window.Amount,

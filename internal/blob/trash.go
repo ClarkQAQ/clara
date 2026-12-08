@@ -50,6 +50,7 @@ func (s *ScopedStore) Remove(ctx context.Context, account, name string, recursiv
 	if err != nil {
 		return err
 	}
+	ctx = capturePackLifecycle(ctx, s.kind, name, "remove")
 	return s.writeAccount(ctx, account, s.kind != Space, func(tx *ent.Tx) error {
 		entry, err := s.stat(ctx, tx.Client(), account, name)
 		if err != nil {
@@ -88,7 +89,7 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 	if err := s.deleteTree(ctx, tx, account, entry.Path); err != nil {
 		return err
 	}
-	if (s.kind == Skills || s.kind == Knowledge) && path.Dir(entry.Path) == "/" {
+	if (s.kind == Skills || s.kind == Knowledge || s.kind.isPack()) && path.Dir(entry.Path) == "/" {
 		if err := s.removeRootGrants(ctx, tx, account, entries); err != nil {
 			return err
 		}

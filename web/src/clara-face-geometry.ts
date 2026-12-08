@@ -1,0 +1,16 @@
+export const faceGeometry = {
+  size: 128,
+  center: 64,
+  radiusX: 55,
+  radiusY: 54,
+  fill: '#f4afcc',
+  featureFill: '#78294f',
+  eyeFollow: .42,
+  eyeInset: 2,
+  left: {x: 64, y: 51, width: 5.75, height: 11.5},
+  right: {x: 95, y: 46, width: 5.75, height: 11.5},
+  eyeAngle: -11,
+  closedEyeRadius: 1.65,
+  heartHalfWidth: .603553,
+  heartHalfHeight: .551777,
+} as const

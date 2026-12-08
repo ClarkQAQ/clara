@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
 import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './src/admin-model-pricing-values'
 import { billingDurationSetting, billingSettingsInput } from './src/admin-settings-values'
-import { billingAmountLabel, billingBalanceLabel } from './src/billing-display'
+import { billingAmountLabel, billingBalanceLabel, subscriptionEndLabel } from './src/billing-display'
 import { ModelPriceSchema } from './src/rpc/cloud/v1/models_pb'
 
 test('legacy model pricing shows interval names and saves custom names', () => {
@@ -73,6 +73,7 @@ test('subscription tiers preserve stable IDs, reset periods, and amount precisio
 
   expect(billingSettingsInput(form, 'USD')).toEqual({
     currency: 'USD',
+    defaultTierId: '',
     tiers: [{
       id: 'pro', name: '\u4E13\u4E1A\u7248', defaultDuration: '2592000000000000ns', unlimited: false,
       windows: [
@@ -81,6 +82,33 @@ test('subscription tiers preserve stable IDs, reset periods, and amount precisio
       ],
     }],
   })
+})
+
+test('default subscription tier can use an unlimited term with a recurring quota', () => {
+  const form = new FormData()
+  form.set('defaultTierId', 'standard')
+  form.append('billingTier', 'standard')
+  form.set('tier:standard:name', '标准版')
+  form.set('tier:standard:noExpiration', 'on')
+  form.append('tier:standard:window', 'weekly')
+  form.set('tier:standard:window:weekly:name', '每周')
+  form.set('tier:standard:window:weekly:period', '7')
+  form.set('tier:standard:window:weekly:periodUnit', 'd')
+  form.set('tier:standard:window:weekly:amount', '10')
+
+  expect(billingSettingsInput(form, 'USD')).toEqual({
+    currency: 'USD',
+    defaultTierId: 'standard',
+    tiers: [{
+      id: 'standard', name: '标准版', defaultDuration: 'unlimited', unlimited: false,
+      windows: [{id: 'weekly', name: '每周', period: '604800000000000ns', amount: '10'}],
+    }],
+  })
+})
+
+test('billing expiry shows a permanent term and keeps finite times in the account timezone', () => {
+  expect(subscriptionEndLabel(0n, 'Asia/Shanghai')).toBe('永不过期')
+  expect(subscriptionEndLabel(86400000n, 'Asia/Shanghai')).toContain('08:00:00')
 })
 
 test('subscription durations require whole milliseconds', () => {

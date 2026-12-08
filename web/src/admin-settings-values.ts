@@ -5,6 +5,7 @@ const second = 1_000_000_000n
 const millisecond = 1_000_000n
 
 export const billingAmountPattern = '(0|[1-9][0-9]{0,63})([.][0-9]{1,14})?'
+export const unlimitedSubscriptionDuration = 'unlimited'
 
 export type SettingUnit = {value: string; label: string; factor: bigint}
 
@@ -80,10 +81,10 @@ export function billingSettingsInput(form: FormData, currency: string) {
     if (!unlimited && windows.length === 0) throw new DisplayError(`请为「${name}」添加额度`)
     return {
       id, name, unlimited, windows,
-      defaultDuration: billingDurationSetting(form, `${tier}:duration`, '订阅时长'),
+      defaultDuration: form.has(`${tier}:noExpiration`) ? unlimitedSubscriptionDuration : billingDurationSetting(form, `${tier}:duration`, '订阅时长'),
     }
   })
-  return {currency, tiers}
+  return {currency, tiers, defaultTierId: text('defaultTierId')}
 }
 
 export function byteSizeSetting(form: FormData, name: string, label: string, minimum = 0n, maximum = maxInt64) {

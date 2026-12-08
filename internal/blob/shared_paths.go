@@ -20,10 +20,15 @@ type shareWriteKey struct{}
 type shareWriteCheck struct {
 	actor, root string
 	id          int64
+	pack        bool
 }
 
 func (c shareWriteCheck) verify(ctx context.Context, client *ent.Client, owner string) error {
-	access, err := resolveShare(ctx, client, c.actor, c.id, true)
+	resolve := resolveShare
+	if c.pack {
+		resolve = resolvePack
+	}
+	access, err := resolve(ctx, client, c.actor, c.id, true)
 	if err != nil {
 		return err
 	}
@@ -56,7 +61,7 @@ func shareableFilePathCondition(column string) *sql.Predicate {
 	return sql.Not(sql.Or(protected...))
 }
 
-func (s *Store) withSharedRead(ctx context.Context, actor, rawID, name string, pinned bool, run func(*ent.Client, *ScopedStore, string, string, string) error) error {
+func (s *Store) withSharedRead(ctx context.Context, actor, rawID, name string, run sharedReader) error {
 	id, err := storageID(rawID)
 	if err != nil {
 		return err
@@ -70,22 +75,22 @@ func (s *Store) withSharedRead(ctx context.Context, actor, rawID, name string, p
 		if err != nil {
 			return err
 		}
-		root := string(access.node.Path)
-		scope := Scope(access.node.Kind)
-		if pinned {
-			if scope != Skills || access.grant.SkillVersion == "" {
-				return fs.ErrNotExist
-			}
-			snapshot := skillVersionPath(rawID, access.grant.SkillVersion)
-			physical, root, scope = viewPath(snapshot, root, physical), snapshot, sharedSkillSnapshot
-		}
-		return run(tx.Client(), s.Scope(scope), access.node.AccountID, physical, root)
+		return run(tx.Client(), s.Scope(Scope(access.node.Kind)), access.node.AccountID, physical, string(access.node.Path))
 	})
 }
 
-func (s *Store) sharedStat(ctx context.Context, actor, id, name string, pinned bool) (Entry, error) {
+type sharedReader func(*ent.Client, *ScopedStore, string, string, string) error
+type sharedReadAccess func(string, sharedReader) error
+
+func (s *Store) sharedReader(ctx context.Context, actor, id string) sharedReadAccess {
+	return func(name string, run sharedReader) error {
+		return s.withSharedRead(ctx, actor, id, name, run)
+	}
+}
+
+func (s *Store) statSharedEntry(ctx context.Context, name string, read sharedReadAccess) (Entry, error) {
 	var result Entry
-	err := s.withSharedRead(ctx, actor, id, name, pinned, func(client *ent.Client, store *ScopedStore, owner, physical, root string) error {
+	err := read(name, func(client *ent.Client, store *ScopedStore, owner, physical, root string) error {
 		entry, err := store.stat(ctx, client, owner, physical)
 		entry.Path = viewPath("/", root, entry.Path)
 		result = entry
@@ -94,9 +99,9 @@ func (s *Store) sharedStat(ctx context.Context, actor, id, name string, pinned b
 	return result, err
 }
 
-func (s *Store) sharedList(ctx context.Context, actor, id, name string, pinned bool) ([]Entry, error) {
+func (s *Store) listSharedEntries(ctx context.Context, name string, read sharedReadAccess) ([]Entry, error) {
 	var result []Entry
-	err := s.withSharedRead(ctx, actor, id, name, pinned, func(client *ent.Client, store *ScopedStore, owner, physical, root string) error {
+	err := read(name, func(client *ent.Client, store *ScopedStore, owner, physical, root string) error {
 		if err := store.isDirectory(ctx, client, owner, physical); err != nil {
 			return err
 		}
@@ -123,9 +128,9 @@ func (s *Store) sharedList(ctx context.Context, actor, id, name string, pinned b
 	return result, err
 }
 
-func (s *Store) sharedFile(ctx context.Context, actor, id, name string, pinned bool) (fileEntry, error) {
+func sharedFile(ctx context.Context, name string, read sharedReadAccess) (fileEntry, error) {
 	var result fileEntry
-	err := s.withSharedRead(ctx, actor, id, name, pinned, func(client *ent.Client, store *ScopedStore, owner, physical, _ string) error {
+	err := read(name, func(client *ent.Client, store *ScopedStore, owner, physical, _ string) error {
 		entry, err := store.findFile(ctx, client, owner, physical)
 		if err == nil && entry.digest == nil {
 			return fs.ErrInvalid
@@ -136,10 +141,10 @@ func (s *Store) sharedFile(ctx context.Context, actor, id, name string, pinned b
 	return result, err
 }
 
-func (s *Store) sharedReadVersion(ctx context.Context, actor, id, name string, pinned bool) ([]byte, string, error) {
+func (s *Store) readSharedEntry(ctx context.Context, name string, read sharedReadAccess) ([]byte, string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	entry, err := s.sharedFile(ctx, actor, id, name, pinned)
+	entry, err := sharedFile(ctx, name, read)
 	if err != nil {
 		return nil, "", err
 	}
@@ -148,19 +153,19 @@ func (s *Store) sharedReadVersion(ctx context.Context, actor, id, name string, p
 }
 
 func (s *Store) SharedStat(ctx context.Context, actor, id, name string) (Entry, error) {
-	return s.sharedStat(ctx, actor, id, name, false)
+	return s.statSharedEntry(ctx, name, s.sharedReader(ctx, actor, id))
 }
 
 func (s *Store) SharedList(ctx context.Context, actor, id, name string) ([]Entry, error) {
-	return s.sharedList(ctx, actor, id, name, false)
+	return s.listSharedEntries(ctx, name, s.sharedReader(ctx, actor, id))
 }
 
 func (s *Store) SharedReadVersion(ctx context.Context, actor, id, name string) ([]byte, string, error) {
-	return s.sharedReadVersion(ctx, actor, id, name, false)
+	return s.readSharedEntry(ctx, name, s.sharedReader(ctx, actor, id))
 }
 
 func (s *Store) SharedRevision(ctx context.Context, actor, id, name string) (string, error) {
-	entry, err := s.sharedFile(ctx, actor, id, name, false)
+	entry, err := sharedFile(ctx, name, s.sharedReader(ctx, actor, id))
 	if err != nil {
 		return "", err
 	}
@@ -168,11 +173,11 @@ func (s *Store) SharedRevision(ctx context.Context, actor, id, name string) (str
 }
 
 func (s *Store) SharedDownloadMetadata(ctx context.Context, actor, id, name string) (DownloadContent, error) {
-	return s.sharedDownloadMetadata(ctx, actor, id, name, false)
+	return downloadSharedEntry(ctx, name, s.sharedReader(ctx, actor, id))
 }
 
-func (s *Store) sharedDownloadMetadata(ctx context.Context, actor, id, name string, pinned bool) (DownloadContent, error) {
-	entry, err := s.sharedFile(ctx, actor, id, name, pinned)
+func downloadSharedEntry(ctx context.Context, name string, read sharedReadAccess) (DownloadContent, error) {
+	entry, err := sharedFile(ctx, name, read)
 	if err != nil {
 		return DownloadContent{}, err
 	}
@@ -197,7 +202,7 @@ func (s *Store) withSharedWrite(ctx context.Context, actor, rawID, name string, 
 		return err
 	}
 	root := string(access.node.Path)
-	if physical == root && !rootWrite {
+	if physical == root && (!rootWrite || Scope(access.node.Kind).isPack()) {
 		return fs.ErrPermission
 	}
 	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: id})
@@ -260,10 +265,6 @@ func (s *Store) SharedPatchMeta(ctx context.Context, actor, id, name string, pat
 }
 
 func (s *Store) SharedRoots(ctx context.Context, actor string) ([]SearchRoot, error) {
-	return s.sharedRoots(ctx, actor, false)
-}
-
-func (s *Store) sharedRoots(ctx context.Context, actor string, pinned bool) ([]SearchRoot, error) {
 	var roots []SearchRoot
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
 		rows, err := s.recipientShares(ctx, tx.Client(), actor, true)
@@ -279,14 +280,8 @@ func (s *Store) sharedRoots(ctx context.Context, actor string, pinned bool) ([]S
 				return err
 			}
 			id := nodeEntry(node).ID
-			root := SearchRoot{Account: node.AccountID, Scope: Scope(node.Kind), Path: string(node.Path), Virtual: path.Join(sharedMount, id), Name: path.Base(string(node.Path))}
-			if pinned {
-				if root.Scope != Skills || row.SkillVersion == "" {
-					continue
-				}
-				root.Scope, root.Path, root.Virtual = sharedSkillSnapshot, skillVersionPath(id, row.SkillVersion), path.Join(sharedSkillMount, id)
-			}
-			roots = append(roots, root)
+			roots = append(roots, SearchRoot{Account: node.AccountID, Scope: Scope(node.Kind), Path: string(node.Path),
+				Virtual: path.Join(sharedMount, id), Name: path.Base(string(node.Path))})
 		}
 		return nil
 	})

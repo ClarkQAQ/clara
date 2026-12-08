@@ -59,6 +59,28 @@ func (_c *AccountCreate) SetEmail(v string) *AccountCreate {
 	return _c
 }
 
+// SetNillableEmail sets the "email" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableEmail(v *string) *AccountCreate {
+	if v != nil {
+		_c.SetEmail(*v)
+	}
+	return _c
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (_c *AccountCreate) SetNostrPubkey(v string) *AccountCreate {
+	_c.mutation.SetNostrPubkey(v)
+	return _c
+}
+
+// SetNillableNostrPubkey sets the "nostr_pubkey" field if the given value is not nil.
+func (_c *AccountCreate) SetNillableNostrPubkey(v *string) *AccountCreate {
+	if v != nil {
+		_c.SetNostrPubkey(*v)
+	}
+	return _c
+}
+
 // SetPasswordHash sets the "password_hash" field.
 func (_c *AccountCreate) SetPasswordHash(v string) *AccountCreate {
 	_c.mutation.SetPasswordHash(v)
@@ -705,9 +727,6 @@ func (_c *AccountCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *AccountCreate) check() error {
-	if _, ok := _c.mutation.Email(); !ok {
-		return &ValidationError{Name: "email", err: errors.New(`ent: missing required field "Account.email"`)}
-	}
 	if _, ok := _c.mutation.PasswordHash(); !ok {
 		return &ValidationError{Name: "password_hash", err: errors.New(`ent: missing required field "Account.password_hash"`)}
 	}
@@ -776,6 +795,10 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Email(); ok {
 		_spec.SetField(account.FieldEmail, field.TypeString, value)
 		_node.Email = value
+	}
+	if value, ok := _c.mutation.NostrPubkey(); ok {
+		_spec.SetField(account.FieldNostrPubkey, field.TypeString, value)
+		_node.NostrPubkey = value
 	}
 	if value, ok := _c.mutation.PasswordHash(); ok {
 		_spec.SetField(account.FieldPasswordHash, field.TypeString, value)
@@ -1369,6 +1392,30 @@ func (u *AccountUpsert) UpdateEmail() *AccountUpsert {
 	return u
 }
 
+// ClearEmail clears the value of the "email" field.
+func (u *AccountUpsert) ClearEmail() *AccountUpsert {
+	u.SetNull(account.FieldEmail)
+	return u
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (u *AccountUpsert) SetNostrPubkey(v string) *AccountUpsert {
+	u.Set(account.FieldNostrPubkey, v)
+	return u
+}
+
+// UpdateNostrPubkey sets the "nostr_pubkey" field to the value that was provided on create.
+func (u *AccountUpsert) UpdateNostrPubkey() *AccountUpsert {
+	u.SetExcluded(account.FieldNostrPubkey)
+	return u
+}
+
+// ClearNostrPubkey clears the value of the "nostr_pubkey" field.
+func (u *AccountUpsert) ClearNostrPubkey() *AccountUpsert {
+	u.SetNull(account.FieldNostrPubkey)
+	return u
+}
+
 // SetPasswordHash sets the "password_hash" field.
 func (u *AccountUpsert) SetPasswordHash(v string) *AccountUpsert {
 	u.Set(account.FieldPasswordHash, v)
@@ -1530,6 +1577,34 @@ func (u *AccountUpsertOne) SetEmail(v string) *AccountUpsertOne {
 func (u *AccountUpsertOne) UpdateEmail() *AccountUpsertOne {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateEmail()
+	})
+}
+
+// ClearEmail clears the value of the "email" field.
+func (u *AccountUpsertOne) ClearEmail() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearEmail()
+	})
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (u *AccountUpsertOne) SetNostrPubkey(v string) *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetNostrPubkey(v)
+	})
+}
+
+// UpdateNostrPubkey sets the "nostr_pubkey" field to the value that was provided on create.
+func (u *AccountUpsertOne) UpdateNostrPubkey() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateNostrPubkey()
+	})
+}
+
+// ClearNostrPubkey clears the value of the "nostr_pubkey" field.
+func (u *AccountUpsertOne) ClearNostrPubkey() *AccountUpsertOne {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearNostrPubkey()
 	})
 }
 
@@ -1878,6 +1953,34 @@ func (u *AccountUpsertBulk) SetEmail(v string) *AccountUpsertBulk {
 func (u *AccountUpsertBulk) UpdateEmail() *AccountUpsertBulk {
 	return u.Update(func(s *AccountUpsert) {
 		s.UpdateEmail()
+	})
+}
+
+// ClearEmail clears the value of the "email" field.
+func (u *AccountUpsertBulk) ClearEmail() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearEmail()
+	})
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (u *AccountUpsertBulk) SetNostrPubkey(v string) *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.SetNostrPubkey(v)
+	})
+}
+
+// UpdateNostrPubkey sets the "nostr_pubkey" field to the value that was provided on create.
+func (u *AccountUpsertBulk) UpdateNostrPubkey() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.UpdateNostrPubkey()
+	})
+}
+
+// ClearNostrPubkey clears the value of the "nostr_pubkey" field.
+func (u *AccountUpsertBulk) ClearNostrPubkey() *AccountUpsertBulk {
+	return u.Update(func(s *AccountUpsert) {
+		s.ClearNostrPubkey()
 	})
 }
 

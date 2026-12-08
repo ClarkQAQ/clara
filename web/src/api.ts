@@ -2,6 +2,9 @@ import { createClient } from '@connectrpc/connect'
 import { createConnectTransport, type ConnectTransportOptions } from '@connectrpc/connect-web'
 import { DisplayError, checkHttpResponse } from './errors'
 import { CloudService } from './rpc/cloud/v1/cloud_pb'
+import { uploadRequest, type UploadProgress } from './upload-request'
+
+export type { UploadProgress } from './upload-request'
 
 export const tokenKey = 'clara-session'
 const sessionToken = () => sessionStorage.getItem(tokenKey) ?? localStorage.getItem(tokenKey)
@@ -27,11 +30,19 @@ export const api = createClient(CloudService, rpcTransport)
 export const {streamMessageSpeech: streamMessageSpeechRPC} = createClient(CloudService,
   createConnectTransport({...rpcOptions, useBinaryFormat: true}))
 
-export function authorizedRequest(url: URL, options: RequestInit) {
-  const headers = new Headers(options.headers)
+function authorizedHeaders(initial?: HeadersInit) {
+  const headers = new Headers(initial)
   const token = sessionToken()
   if (token) headers.set('Authorization', 'Bearer ' + token)
-  return fetch(url, { ...options, headers })
+  return headers
+}
+
+export function authorizedRequest(url: URL, options: RequestInit) {
+  return fetch(url, {...options, headers: authorizedHeaders(options.headers)})
+}
+
+export async function authorizedUploadRequest(url: URL, options: RequestInit, onProgress: UploadProgress): Promise<Response> {
+  return uploadRequest(sameOriginURL(url.href), {...options, headers: authorizedHeaders(options.headers)}, onProgress)
 }
 
 export function fileRequest(path: string, options: RequestInit = {}) {
@@ -55,7 +66,7 @@ export function libraryRequest(resource: string, query?: URLSearchParams | Recor
 }
 
 export type TransferTarget = {
-  kind: 'file' | 'conversation_upload' | 'conversation_file' | 'sticker' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip' | 'shared'
+  kind: 'file' | 'conversation_upload' | 'conversation_file' | 'sticker' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip' | 'shared' | 'pack_zip' | 'pack_sticker'
   path?: string
   project?: string
   name?: string
@@ -76,6 +87,7 @@ type UploadOptions = {
   overwrite?: boolean
   revision?: string
   signal?: AbortSignal
+  onProgress?: UploadProgress
   onDirectUpload?: (id: string, expiresAt: number) => void
 }
 
@@ -96,19 +108,23 @@ export function completeResourceUpload(id: string, revision?: string, signal?: A
 }
 
 export async function uploadResource(target: TransferTarget, body: Blob | string, options: UploadOptions = {}) {
-  const {overwrite, revision, signal, onDirectUpload} = options
+  const {overwrite, revision, signal, onProgress, onDirectUpload} = options
   const size = typeof body === 'string' ? new Blob([body]).size : body.size
+  onProgress?.(undefined)
   const response = await transferRequest('uploads', {target, size, overwrite, revision}, signal)
   if (!response.ok) return response
   const plan: UploadPlan = await response.json()
   if (plan.mode === 'relay') {
-    return authorizedRequest(sameOriginURL(plan.url), {method: plan.method, headers: plan.headers, body, signal})
+    const url = sameOriginURL(plan.url)
+    const request = {method: plan.method, headers: plan.headers, body, signal}
+    return onProgress ? authorizedUploadRequest(url, request, onProgress) : authorizedRequest(url, request)
   }
   if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new DisplayError('上传凭据无效')
   const result = await fetch(plan.url, {
     method: plan.method, headers: plan.headers, body, signal, credentials: 'omit', redirect: 'error',
   })
   if (!result.ok) throw new DisplayError('无法写入对象存储')
+  onProgress?.('processing')
   onDirectUpload?.(plan.uploadId, plan.expiresAt)
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }

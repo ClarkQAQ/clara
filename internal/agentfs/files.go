@@ -128,7 +128,7 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 		return corefs.InstructionsFrom(ctx, f, remotePath(target.Alias, "/"), name)
 	}
 	if pathIn(target.Path, blob.ConversationFileRoot) || pathIn(target.Path, AccountLibraryRoot) ||
-		pathIn(target.Path, WikiRoot) || pathIn(target.Path, SharedRoot) || pathIn(target.Path, SharedSkillsRoot) {
+		pathIn(target.Path, WikiRoot) || pathIn(target.Path, SharedRoot) {
 		return "", nil
 	}
 	if target.Path == "/" || target.Path == InstructionsPath || target.Path == MemoryPath || target.Path == ProjectInstructionsPath || pathIn(target.Path, IndexRoot) {

@@ -29,8 +29,7 @@ func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requ
 	if account.Disabled {
 		return ErrInsufficient
 	}
-	sub, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID),
-		billingsubscription.StartsAtLTE(startAt), billingsubscription.EndsAtGT(startAt)).
+	sub, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID), subscriptionActiveAt(startAt)).
 		Order(ent.Desc(billingsubscription.FieldID)).First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return err

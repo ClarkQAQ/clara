@@ -8,6 +8,7 @@ import (
 	"clara/internal/db/ent/agentcontextrunusage"
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/event"
@@ -550,6 +551,21 @@ func (_c *ConversationCreate) AddMessages(v ...*Message) *ConversationCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddMessageIDs(ids...)
+}
+
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
+func (_c *ConversationCreate) AddPlanIDs(ids ...string) *ConversationCreate {
+	_c.mutation.AddPlanIDs(ids...)
+	return _c
+}
+
+// AddPlans adds the "plans" edges to the ConversationPlan entity.
+func (_c *ConversationCreate) AddPlans(v ...*ConversationPlan) *ConversationCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPlanIDs(ids...)
 }
 
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by IDs.
@@ -1157,6 +1173,22 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PlansIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

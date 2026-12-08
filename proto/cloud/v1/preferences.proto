@@ -78,6 +78,8 @@ message ComposerSettings {
   string followup_mode = 1;
   // Whether to show context usage in the composer. Defaults to true when omitted.
   optional bool show_context_usage = 2;
+  // Default plan mode for newly created ordinary conversations. Defaults to true when omitted.
+  optional bool default_plan_mode = 3;
 }
 
 // Replaces composer preferences using the current version.

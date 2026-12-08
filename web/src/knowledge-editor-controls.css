@@ -1,3 +1,32 @@
+.wiki-editor-mount { min-width:0; overflow:auto; }
+.wiki-prose { font-size:var(--content-size); line-height:1.75; overflow-wrap:anywhere; }
+.wiki-prose.ProseMirror { min-height:60dvh; margin:0; padding:0; }
+.wiki-prose.ProseMirror:focus { outline:none; }
+.wiki-prose.ProseMirror:focus-visible { outline:none; }
+.wiki-prose > :first-child { margin-top:0; }
+.wiki-prose h1,.wiki-prose h2,.wiki-prose h3,.wiki-prose h4 { line-height:1.22; margin:1.12em 0 .44em; }
+.wiki-prose h1 { font-size:1.7em; }
+.wiki-prose h2 { font-size:1.41em; }
+.wiki-prose h3 { font-size:1.19em; }
+.wiki-prose p,.wiki-prose ul,.wiki-prose ol,.wiki-prose pre,.wiki-prose blockquote,.wiki-prose table { margin:.68em 0; }
+.wiki-prose li p { margin:.15em 0; }
+.wiki-prose li:not([data-task]) > div { display:inline; }
+.wiki-prose li[data-task] { display:flex; align-items:flex-start; gap:7px; margin-inline-start:-19px; list-style:none; }
+.wiki-prose li[data-task] > input { margin-top:.64em; accent-color:var(--accent); }
+.wiki-prose li[data-task="true"] > div { color:var(--muted); }
+.wiki-prose blockquote { margin-inline:.1em; padding:.25em .8em; border-inline-start:3px solid var(--accent); background:var(--wiki-tint); }
+.wiki-prose a { color:var(--wiki-ink); text-decoration:underline; text-underline-offset:.18em; }
+.wiki-prose pre { padding:11px; border:1px solid var(--line); border-radius:9px; background:var(--raised); white-space:pre-wrap; }
+.wiki-prose code { border-radius:4px; padding:2px 4px; background:var(--raised); }
+.wiki-prose pre code { padding:0; }
+.wiki-prose img { display:inline-block; max-width:min(100%,640px); max-height:70dvh; object-fit:contain; vertical-align:middle; }
+.wiki-prose table { border-collapse:collapse; table-layout:auto; }
+.wiki-prose th,.wiki-prose td { border:1px solid var(--line); vertical-align:top; padding:4px 8px; }
+.wiki-prose th { background:var(--wiki-tint); }
+.wiki-prose [data-align="center"] { text-align:center; }
+.wiki-prose [data-align="right"] { text-align:right; }
+.wiki-prose hr { border:0; border-top:1px solid var(--line); margin:1em 0; }
+
 .wiki-editor-toolbar {
   display:flex;
   align-items:center;

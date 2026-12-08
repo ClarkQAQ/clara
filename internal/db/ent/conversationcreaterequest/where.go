@@ -79,6 +79,11 @@ func Title(v string) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldTitle, v))
 }
 
+// PlanMode applies equality check predicate on the "plan_mode" field. It's identical to PlanModeEQ.
+func PlanMode(v bool) predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldPlanMode, v))
+}
+
 // Temporary applies equality check predicate on the "temporary" field. It's identical to TemporaryEQ.
 func Temporary(v bool) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldTemporary, v))
@@ -407,6 +412,26 @@ func TitleEqualFold(v string) predicate.ConversationCreateRequest {
 // TitleContainsFold applies the ContainsFold predicate on the "title" field.
 func TitleContainsFold(v string) predicate.ConversationCreateRequest {
 	return predicate.ConversationCreateRequest(sql.FieldContainsFold(FieldTitle, v))
+}
+
+// PlanModeEQ applies the EQ predicate on the "plan_mode" field.
+func PlanModeEQ(v bool) predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldEQ(FieldPlanMode, v))
+}
+
+// PlanModeNEQ applies the NEQ predicate on the "plan_mode" field.
+func PlanModeNEQ(v bool) predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldNEQ(FieldPlanMode, v))
+}
+
+// PlanModeIsNil applies the IsNil predicate on the "plan_mode" field.
+func PlanModeIsNil() predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldIsNull(FieldPlanMode))
+}
+
+// PlanModeNotNil applies the NotNil predicate on the "plan_mode" field.
+func PlanModeNotNil() predicate.ConversationCreateRequest {
+	return predicate.ConversationCreateRequest(sql.FieldNotNull(FieldPlanMode))
 }
 
 // TemporaryEQ applies the EQ predicate on the "temporary" field.

@@ -10,7 +10,6 @@ import (
 
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
 
 	"clara/internal/coding"
 	"clara/internal/session"
@@ -115,13 +114,8 @@ func (a *app) handle(input key) bool {
 		}
 		return false
 	case "backtab":
-		if a.run == nil {
-			if a.mode == prompt.Plan {
-				a.mode = prompt.Execute
-				a.resumeSavedGoal()
-			} else {
-				a.mode = prompt.Plan
-			}
+		if a.run == nil || a.runHasPlan {
+			a.setPlanMode(a.mode != prompt.Plan)
 		}
 		return false
 	case "enter":
@@ -192,7 +186,7 @@ func (a *app) submit(line string) bool {
 		return false
 	}
 	if command == "/pause" {
-		a.pauseGoal()
+		a.pausePlan()
 		return false
 	}
 	if command == "/follow" {
@@ -243,10 +237,9 @@ func (a *app) submit(line string) bool {
 			}
 		}
 	case "/plan":
-		a.mode = prompt.Plan
+		a.setPlanMode(true)
 	case "/agent":
-		a.mode = prompt.Execute
-		a.resumeSavedGoal()
+		a.setPlanMode(false)
 	case "/review":
 		a.start(line, true)
 	case "/model":
@@ -289,14 +282,10 @@ func (a *app) submit(line string) bool {
 		}
 	case "/fork":
 		a.switchSession("", true, -1, "", "Forked conversation")
-	case "/goal":
-		if arg == "cancel" {
-			a.cancelGoal()
-		} else {
-			a.startGoal(arg)
-		}
+	case "/discard-plan":
+		a.discardPlan()
 	case "/continue":
-		a.continueGoal()
+		a.continuePlan()
 	case "/mcp":
 		var lines []string
 		for _, status := range a.conv.MCPStatuses() {
@@ -346,14 +335,6 @@ func (a *app) report(title, empty string, lines []string) {
 }
 
 func (a *app) steer(text string, follow bool) {
-	if a.pendingGoal != nil {
-		if follow {
-			text = strings.TrimSpace("/follow " + text)
-		}
-		a.setDraft(text, a.attachments)
-		a.notice(errors.New("wait for the replacement goal to start before sending input"))
-		return
-	}
 	files, fileErr := coding.AttachmentFiles(a.host.Config.Home, a.attachments, a.host.Config.Images)
 	if fileErr != nil {
 		a.notice(fileErr)
@@ -378,7 +359,7 @@ func (a *app) steer(text string, follow bool) {
 		a.notice(err)
 		return
 	}
-	if a.mode != prompt.Plan {
+	if !a.runPlanning {
 		a.flushStream()
 	}
 	a.view.message("user", text)
@@ -390,12 +371,8 @@ func (a *app) steer(text string, follow bool) {
 }
 
 func (a *app) interrupt() {
-	a.pendingGoal = nil
 	if a.run == nil {
 		return
-	}
-	if a.mode != prompt.Plan && a.goalState().Status == tool.GoalActive {
-		a.persistGoalPause()
 	}
 	a.cancelTurn()
 }

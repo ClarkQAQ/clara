@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	jsonv1 "encoding/json"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/auth"
+	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
 	"clara/internal/relay"
@@ -223,18 +225,26 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		if err != nil {
 			return err
 		}
+		var runtimeRevision int64
+		var defaultTier *billing.Tier
+		if file.Runtime != nil {
+			runtimeRevision = plan.runtimeBefore.Revision
+		} else if tier, ok := plan.runtimeBefore.Billing.DefaultTier(); ok && plan.accounts.Created > 0 {
+			defaultTier = &tier
+		}
 		fingerprint, err := json.Marshal(struct {
-			File      [sha256.Size]byte
-			Actor     audit.Actor
-			Sections  []string
-			Overwrite bool
-			Accounts  string
-			Routing   string
-			Runtime   int64
-			Log       logRetention
-			Preview   backupPreview
+			File        [sha256.Size]byte
+			Actor       audit.Actor
+			Sections    []string
+			Overwrite   bool
+			Accounts    string
+			Routing     string
+			Runtime     int64
+			DefaultTier *billing.Tier `json:",omitempty"`
+			Log         logRetention
+			Preview     backupPreview
 		}{fileDigest, actor, sections, upload.overwrite, plan.accounts.Fingerprint, plan.routing.Fingerprint,
-			plan.runtimeBefore.Revision, plan.logsBefore, plan.preview}, json.Deterministic(true))
+			runtimeRevision, defaultTier, plan.logsBefore, plan.preview}, json.Deterministic(true), jsonv1.FormatDurationAsNano(true))
 		if err != nil {
 			return err
 		}
@@ -281,15 +291,21 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		if slices.ContainsFunc(plan.preview.Issues, func(issue backupIssue) bool { return issue.Blocking }) {
 			return errBackupBlocked
 		}
+		billingSettings := plan.runtimeBefore.Billing
 		if file.Runtime != nil {
 			var err error
 			next, err = s.Auth.Settings.RestoreInTx(ctx, tx, plan.runtimeBefore, plan.runtimeAfter)
 			if err != nil {
 				return err
 			}
+			billingSettings = next.Billing
 		}
 		if file.Accounts != nil {
+			startedAt := time.Now().UnixMilli()
 			if err := s.Auth.ApplyBackupAccounts(ctx, tx, box, plan.accounts, func(id string) error {
+				if err := billing.AssignDefault(ctx, tx, billingSettings, id, startedAt); err != nil {
+					return err
+				}
 				if addDefaults != nil {
 					return addDefaults(tx, id)
 				}
@@ -345,7 +361,7 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	var err error
 	// Request logging and runtime settings can both lock accounts for billing.
 	// Lock the settings before any account or billing writes in the import.
-	if file.Runtime != nil {
+	if file.Runtime != nil || (file.Accounts != nil && s.Auth.Settings != nil) {
 		plan.runtimeBefore, err = s.Auth.Settings.ReadInTx(ctx, tx, lock)
 		if err != nil {
 			return plan, err

@@ -136,6 +136,20 @@ func (_c *RunCreate) SetNillablePlanMode(v *bool) *RunCreate {
 	return _c
 }
 
+// SetPlanID sets the "plan_id" field.
+func (_c *RunCreate) SetPlanID(v string) *RunCreate {
+	_c.mutation.SetPlanID(v)
+	return _c
+}
+
+// SetNillablePlanID sets the "plan_id" field if the given value is not nil.
+func (_c *RunCreate) SetNillablePlanID(v *string) *RunCreate {
+	if v != nil {
+		_c.SetPlanID(*v)
+	}
+	return _c
+}
+
 // SetKind sets the "kind" field.
 func (_c *RunCreate) SetKind(v run.Kind) *RunCreate {
 	_c.mutation.SetKind(v)
@@ -307,6 +321,10 @@ func (_c *RunCreate) defaults() {
 		v := run.DefaultReasoningEffort
 		_c.mutation.SetReasoningEffort(v)
 	}
+	if _, ok := _c.mutation.PlanID(); !ok {
+		v := run.DefaultPlanID
+		_c.mutation.SetPlanID(v)
+	}
 	if _, ok := _c.mutation.BackgroundTick(); !ok {
 		v := run.DefaultBackgroundTick
 		_c.mutation.SetBackgroundTick(v)
@@ -343,6 +361,9 @@ func (_c *RunCreate) check() error {
 	}
 	if _, ok := _c.mutation.ReasoningEffort(); !ok {
 		return &ValidationError{Name: "reasoning_effort", err: errors.New(`ent: missing required field "Run.reasoning_effort"`)}
+	}
+	if _, ok := _c.mutation.PlanID(); !ok {
+		return &ValidationError{Name: "plan_id", err: errors.New(`ent: missing required field "Run.plan_id"`)}
 	}
 	if _, ok := _c.mutation.Kind(); !ok {
 		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "Run.kind"`)}
@@ -442,6 +463,10 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)
 		_node.PlanMode = &value
+	}
+	if value, ok := _c.mutation.PlanID(); ok {
+		_spec.SetField(run.FieldPlanID, field.TypeString, value)
+		_node.PlanID = value
 	}
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(run.FieldKind, field.TypeEnum, value)
@@ -748,6 +773,18 @@ func (u *RunUpsert) ClearPlanMode() *RunUpsert {
 	return u
 }
 
+// SetPlanID sets the "plan_id" field.
+func (u *RunUpsert) SetPlanID(v string) *RunUpsert {
+	u.Set(run.FieldPlanID, v)
+	return u
+}
+
+// UpdatePlanID sets the "plan_id" field to the value that was provided on create.
+func (u *RunUpsert) UpdatePlanID() *RunUpsert {
+	u.SetExcluded(run.FieldPlanID)
+	return u
+}
+
 // SetKind sets the "kind" field.
 func (u *RunUpsert) SetKind(v run.Kind) *RunUpsert {
 	u.Set(run.FieldKind, v)
@@ -988,6 +1025,20 @@ func (u *RunUpsertOne) UpdatePlanMode() *RunUpsertOne {
 func (u *RunUpsertOne) ClearPlanMode() *RunUpsertOne {
 	return u.Update(func(s *RunUpsert) {
 		s.ClearPlanMode()
+	})
+}
+
+// SetPlanID sets the "plan_id" field.
+func (u *RunUpsertOne) SetPlanID(v string) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.SetPlanID(v)
+	})
+}
+
+// UpdatePlanID sets the "plan_id" field to the value that was provided on create.
+func (u *RunUpsertOne) UpdatePlanID() *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdatePlanID()
 	})
 }
 
@@ -1402,6 +1453,20 @@ func (u *RunUpsertBulk) UpdatePlanMode() *RunUpsertBulk {
 func (u *RunUpsertBulk) ClearPlanMode() *RunUpsertBulk {
 	return u.Update(func(s *RunUpsert) {
 		s.ClearPlanMode()
+	})
+}
+
+// SetPlanID sets the "plan_id" field.
+func (u *RunUpsertBulk) SetPlanID(v string) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.SetPlanID(v)
+	})
+}
+
+// UpdatePlanID sets the "plan_id" field to the value that was provided on create.
+func (u *RunUpsertBulk) UpdatePlanID() *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdatePlanID()
 	})
 }
 

@@ -23,6 +23,8 @@ type Session struct {
 	ExpiresAt int64 `json:"expires_at,omitempty"`
 	// OriginID holds the value of the "origin_id" field.
 	OriginID string `json:"origin_id,omitempty"`
+	// NostrPubkey holds the value of the "nostr_pubkey" field.
+	NostrPubkey string `json:"nostr_pubkey,omitempty"`
 	// SecurityVerifiedAt holds the value of the "security_verified_at" field.
 	SecurityVerifiedAt int64 `json:"security_verified_at,omitempty"`
 	// Desktop holds the value of the "desktop" field.
@@ -41,9 +43,11 @@ type SessionEdges struct {
 	LoginGrants []*LoginGrant `json:"login_grants,omitempty"`
 	// DesktopLoginCodes holds the value of the desktop_login_codes edge.
 	DesktopLoginCodes []*DesktopLoginCode `json:"desktop_login_codes,omitempty"`
+	// NostrChallenges holds the value of the nostr_challenges edge.
+	NostrChallenges []*NostrChallenge `json:"nostr_challenges,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -75,6 +79,15 @@ func (e SessionEdges) DesktopLoginCodesOrErr() ([]*DesktopLoginCode, error) {
 	return nil, &NotLoadedError{edge: "desktop_login_codes"}
 }
 
+// NostrChallengesOrErr returns the NostrChallenges value or an error if the edge
+// was not loaded in eager-loading.
+func (e SessionEdges) NostrChallengesOrErr() ([]*NostrChallenge, error) {
+	if e.loadedTypes[3] {
+		return e.NostrChallenges, nil
+	}
+	return nil, &NotLoadedError{edge: "nostr_challenges"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Session) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -84,7 +97,7 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt:
 			values[i] = new(sql.NullInt64)
-		case session.FieldID, session.FieldAccountID, session.FieldOriginID:
+		case session.FieldID, session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -124,6 +137,12 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field origin_id", values[i])
 			} else if value.Valid {
 				_m.OriginID = value.String
+			}
+		case session.FieldNostrPubkey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field nostr_pubkey", values[i])
+			} else if value.Valid {
+				_m.NostrPubkey = value.String
 			}
 		case session.FieldSecurityVerifiedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -165,6 +184,11 @@ func (_m *Session) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
 	return NewSessionClient(_m.config).QueryDesktopLoginCodes(_m)
 }
 
+// QueryNostrChallenges queries the "nostr_challenges" edge of the Session entity.
+func (_m *Session) QueryNostrChallenges() *NostrChallengeQuery {
+	return NewSessionClient(_m.config).QueryNostrChallenges(_m)
+}
+
 // Update returns a builder for updating this Session.
 // Note that you need to call Session.Unwrap() before calling this method if this Session
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -196,6 +220,9 @@ func (_m *Session) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("origin_id=")
 	builder.WriteString(_m.OriginID)
+	builder.WriteString(", ")
+	builder.WriteString("nostr_pubkey=")
+	builder.WriteString(_m.NostrPubkey)
 	builder.WriteString(", ")
 	builder.WriteString("security_verified_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SecurityVerifiedAt))

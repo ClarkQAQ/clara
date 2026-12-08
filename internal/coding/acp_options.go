@@ -76,9 +76,10 @@ func optionsView(config setting.Config, selection wire.Selection, setup bool) wi
 }
 
 type acpConversation struct {
-	mu   sync.Mutex
-	chat *Conversation
-	mode string
+	planExtension bool
+	mu            sync.Mutex
+	chat          *Conversation
+	mode          string
 }
 
 func configSelect(id, name, category, current string, options []acp.SessionConfigSelectOption) acp.SessionConfigOption {
@@ -164,6 +165,9 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 	meta := e.chat.Store.Meta()
 	switch item.ConfigId {
 	case "mode":
+		if e.planExtension && value != "review" {
+			return e.setPlanMode(value == "plan")
+		}
 		e.mu.Lock()
 		e.mode = value
 		e.mu.Unlock()
@@ -190,6 +194,23 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 
 func (e *acpConversation) currentMode() string {
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.mode
+	mode := e.mode
+	e.mu.Unlock()
+	if mode == "review" || !e.planExtension {
+		return mode
+	}
+	if enabled := e.chat.Store.Meta().PlanMode; enabled != nil && *enabled {
+		return "plan"
+	}
+	return "agent"
+}
+
+func (e *acpConversation) setPlanMode(enabled bool) error {
+	if err := e.chat.SetPlanMode(enabled); err != nil {
+		return err
+	}
+	e.mu.Lock()
+	e.mode = ""
+	e.mu.Unlock()
+	return nil
 }

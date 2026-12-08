@@ -69,6 +69,23 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if body == "FAIL_RUN_TEST" {
 		return nil, errors.New("fixture run failure")
 	}
+	for _, info := range call.Tools {
+		function, ok := info.(model.FunctionTool)
+		if !ok || function.Name != "update_plan" {
+			continue
+		}
+		properties, _ := function.InputSchema["properties"].(map[string]any)
+		if _, tracked := properties["status"]; !tracked {
+			continue
+		}
+		if toolResults["demo-plan-complete"] {
+			return demoText("Implemented the demo plan."), nil
+		}
+		return &model.Response{Content: model.ResponseContent{
+			model.ToolCallContent{ToolCallID: "demo-plan-complete", ToolName: "update_plan",
+				Input: `{"plan":[{"step":"Implement and check the demo plan","status":"completed"}],"status":"completed","summary":"Verified the demo plan."}`},
+		}, FinishReason: model.FinishReasonToolCalls}, nil
+	}
 	if strings.HasPrefix(body, approvedPlanInstruction) || strings.HasPrefix(body, legacyApprovalText+"\n\n"+approvedPlanInstruction) {
 		return demoText("Implemented the demo plan."), nil
 	}

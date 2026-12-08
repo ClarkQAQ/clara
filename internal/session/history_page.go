@@ -77,5 +77,8 @@ func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn
 		turns = append(turns, turn)
 		total += len(body)
 	}
+	if before == count && len(turns) > 0 && !meta.PlanWorkflowInitialized {
+		meta.adoptLegacyPlan(turns[0])
+	}
 	return meta, turns, before - len(turns), nil
 }

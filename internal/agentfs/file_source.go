@@ -66,8 +66,6 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 		content, err = n.ConversationFile(ctx, entry.virtual)
 	case entry.wiki:
 		content, err = n.Wiki.StorageDownloadMetadata(ctx, n.Account, entry.physical)
-	case entry.skill:
-		content, err = n.Store.SharedSkillDownloadMetadata(ctx, n.Account, entry.share, entry.physical)
 	case entry.share != "":
 		content, err = n.Store.SharedDownloadMetadata(ctx, n.Account, entry.share, entry.physical)
 	default:

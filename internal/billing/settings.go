@@ -14,13 +14,15 @@ import (
 )
 
 type Settings struct {
-	Tiers []Tier `json:"tiers"`
+	Tiers         []Tier `json:"tiers"`
+	DefaultTierID string `json:"default_tier_id,omitempty"`
 }
 
 type Tier struct {
 	ID              string        `json:"id"`
 	Name            string        `json:"name"`
 	DefaultDuration time.Duration `json:"default_duration_ns"`
+	NoExpiration    bool          `json:"no_expiration,omitzero"`
 	Unlimited       bool          `json:"unlimited"`
 	Windows         []QuotaWindow `json:"windows"`
 }
@@ -38,6 +40,8 @@ var (
 	ErrSubscription = apperror.New("subscription_changed", "Subscription changed. Refresh and try again.")
 	ErrInsufficient = apperror.New("insufficient_credit", "Insufficient quota and balance")
 	ErrCurrency     = apperror.New("billing_currency_mismatch", "Billing currency is missing or does not match the ledger")
+
+	errDefaultTierNotFound = apperror.Wrap(ErrInvalid, "billing_default_tier_not_found", "The default subscription tier does not exist", nil)
 )
 
 var (
@@ -56,13 +60,13 @@ func (s Settings) Clone() Settings {
 func (s *Settings) Normalize() error {
 	if len(s.Tiers) == 0 {
 		s.Tiers = nil
-		return nil
 	}
 	ids := make(map[string]bool, len(s.Tiers))
 	for i := range s.Tiers {
 		tier := &s.Tiers[i]
 		tier.Name = strings.TrimSpace(tier.Name)
-		if !stableID.MatchString(tier.ID) || ids[tier.ID] || !validName(tier.Name) || !validDuration(tier.DefaultDuration) {
+		validTierDuration := tier.NoExpiration && tier.DefaultDuration == 0 || !tier.NoExpiration && validDuration(tier.DefaultDuration)
+		if !stableID.MatchString(tier.ID) || ids[tier.ID] || !validName(tier.Name) || !validTierDuration {
 			return apperror.Wrap(ErrInvalid, "billing_tier_invalid", fmt.Sprintf("Tier %d has an invalid ID, name, or duration", i+1), nil)
 		}
 		ids[tier.ID] = true
@@ -84,6 +88,9 @@ func (s *Settings) Normalize() error {
 			windowIDs[window.ID] = true
 		}
 	}
+	if s.DefaultTierID != "" && !ids[s.DefaultTierID] {
+		return errDefaultTierNotFound
+	}
 	return nil
 }
 
@@ -98,6 +105,10 @@ func DecodeSettings(raw json.RawMessage) (Settings, error) {
 		return Settings{}, err
 	}
 	return s, nil
+}
+
+func (s Settings) DefaultTier() (Tier, bool) {
+	return s.tier(s.DefaultTierID)
 }
 
 func (s Settings) tier(id string) (Tier, bool) {

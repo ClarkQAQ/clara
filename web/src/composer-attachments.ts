@@ -1,6 +1,28 @@
+import { filePreviewKind, mediaPreviewHint, type FilePreviewKind } from './file-preview-types'
 import type { ComposerAttachment } from './home-composer-draft'
 
 export const maxDesktopComposerAttachments = 10
+
+export type ComposerAttachmentKind = FilePreviewKind | 'code' | 'web'
+
+export function composerAttachmentKind(name: string, mime = ''): ComposerAttachmentKind | undefined {
+  const kind = filePreviewKind(mime)
+  if (kind && kind !== 'text') return kind
+
+  const media = mediaPreviewHint(name)
+  if (media) return media
+  if (/\.html?$/i.test(name)) return 'web'
+  if (/\.(css|go|[cm]?jsx?|json|py|rs|sh|sql|tsx?|toml|xml|ya?ml)$/i.test(name)) return 'code'
+  if (/\.(md|markdown)$/i.test(name)) return 'markdown'
+  if (/\.csv$/i.test(name)) return 'csv'
+  if (/\.tsv$/i.test(name)) return 'tsv'
+  if (/\.docx?$/i.test(name)) return 'docx'
+  if (/\.xlsx?$/i.test(name)) return 'xlsx'
+  if (/\.pptx?$/i.test(name)) return 'pptx'
+  if (/\.pdf$/i.test(name)) return 'pdf'
+  if (/\.(log|txt)$/i.test(name)) return 'text'
+  return kind
+}
 
 const imageExtensions = new Map([
   ['image/png', '.png'],

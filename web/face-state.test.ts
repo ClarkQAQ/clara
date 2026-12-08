@@ -43,11 +43,14 @@ test('avatar reactions expire and reject malformed or unknown events', () => {
   expect(readFaceReaction(reaction, 4000)).toBeUndefined()
 })
 
-test('accepts the ten emotions and rejects workflow states as emotions', () => {
+test('accepts all fourteen emotions and rejects workflow states as emotions', () => {
   const event = (expression: string) => create(EventSchema, {
     sequence: 20n, kind: 'face.expression', text: JSON.stringify({expression, expires_at: 5000}),
   })
-  for (const expression of ['gentle', 'happy', 'shy', 'surprised', 'wink', 'concerned', 'love', 'affirm', 'curious', 'refuse']) {
+  for (const expression of [
+    'gentle', 'happy', 'shy', 'surprised', 'wink', 'concerned', 'love', 'affirm', 'curious', 'refuse',
+    'laugh', 'skeptical', 'relieved', 'sad',
+  ]) {
     expect(readFaceReaction(event(expression), 1000)?.expression).toBe(expression)
   }
   for (const expression of ['input', 'working', 'success', 'failed']) {

@@ -1,14 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
-import { Bold, Code as CodeIcon, Copy, Heading2, Image, Italic, Link2, List, ListChecks, ListOrdered, Minus, Paperclip, Plus, Quote, Redo2, Table2, Type, Undo2, type LucideIcon } from 'lucide-react'
-import { baseKeymap, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
-import { history, redo, undo } from 'prosemirror-history'
-import { inputRules, textblockTypeInputRule, wrappingInputRule } from 'prosemirror-inputrules'
-import { keymap } from 'prosemirror-keymap'
+import { Copy, Image, Link2, Paperclip, Plus, Table2, Type, type LucideIcon } from 'lucide-react'
 import type { Node } from 'prosemirror-model'
-import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirror-schema-list'
 import { Plugin, PluginKey, type Command } from 'prosemirror-state'
-import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, tableEditing } from 'prosemirror-tables'
 import { Decoration, DecorationSet, EditorView, type NodeView } from 'prosemirror-view'
 import { DisplayError } from './errors'
 import { Dialog } from './dialog'
@@ -21,13 +15,13 @@ import { SidebarMenu } from './sidebar-menu'
 import { SpaceWikiSession } from './space-wiki-session'
 import { WikiCollaboration, type WikiEditorMode, type WikiEditorSession, type WikiSyncStatus } from './wiki-collaboration'
 import { checkWikiDocument, maxWikiMarkdownBytes, safeWikiURL, serializeWikiMarkdown, wikiSchema } from './wiki-document'
-import { formatWikiSource, insertWikiSourceBlock, type SourceEdit, type SourceFormatCommand, type SourceRange } from './wiki-source-format'
-import { findWikiSourceTable, type SourceTableCommand } from './wiki-source-table'
+import { applySourceEdit, blockCommands, insertLink, markdownLink, markdownEditorModes, markdownEditorPlugins, readSourceRange, tableCommands, taskNodeView, textCommands, type EditorCommand } from './wiki-editor-commands'
+import { findWikiSourceTable } from './wiki-source-table'
 import 'prosemirror-view/style/prosemirror.css'
 import 'prosemirror-tables/style/tables.css'
 import './knowledge-editor-controls.css'
 
-const {nodes, marks} = wikiSchema
+const {nodes} = wikiSchema
 const colors = ['#e05b9a', '#6a75d8', '#378a74', '#c77b35', '#657bcb']
 const presence = new PluginKey<DecorationSet>('wiki-presence')
 
@@ -47,14 +41,10 @@ type EditorProps = {
   {space: KnowledgeSpace; onSpaceChanged: (space: KnowledgeSpace) => void; page?: never; accountId?: never; onAttachment?: never}
 )
 
-type SourceTable = ReturnType<typeof findWikiSourceTable>
-type SourceEditCommand = (range: SourceRange, table: SourceTable) => SourceEdit | undefined
-type EditorCommand = {label: string; icon: LucideIcon; command: Command; source: SourceEditCommand | 'undo' | 'redo'}
 type ToolGroup = 'text' | 'table' | 'insert'
 type ToolMenu = {group: ToolGroup; anchor: HTMLButtonElement}
 const menuLabels: Record<ToolGroup,string> = {text:'文字样式',table:'表格',insert:'插入'}
 const modeStorageKey = 'clara:wiki-editor-mode'
-const editorModes = [['render','渲染'],['source','原文']] as const
 
 function preferredMode(): WikiEditorMode {
   try {
@@ -63,16 +53,6 @@ function preferredMode(): WikiEditorMode {
     // The editor also works when browser storage is disabled.
   }
   return 'render'
-}
-
-function markdownLink(href: string, title: string, image: boolean) {
-  const label = title.replace(/[-\\[\]*_~<>`]/g, '\\$&').replace(/[\r\n]+/g, ' ')
-  const destination = href.replaceAll('<','%3C').replaceAll('>','%3E')
-  return (image ? '!' : '') + '[' + label + '](<' + destination + '>)'
-}
-
-function readSourceRange(field: HTMLTextAreaElement): SourceRange {
-  return {value:field.value, from:field.selectionStart, to:field.selectionEnd}
 }
 
 function presencePlugin() {
@@ -107,105 +87,6 @@ function presencePlugin() {
 
 function getVersionFromMeta(transaction: {getMeta: (key: string) => unknown}) {
   return transaction.getMeta('wiki-presence-revision') as number
-}
-
-function table() {
-  const rows = Array.from({length:2}, (_, row) => nodes.table_row.create(null,
-    Array.from({length:3}, () => (row ? nodes.table_cell : nodes.table_header).createAndFill()!)))
-  return nodes.table.create(null, rows)
-}
-
-function insertBlock(content: () => Node): Command {
-  return (state, dispatch) => {
-    dispatch?.(state.tr.replaceSelectionWith(content()).scrollIntoView())
-    return true
-  }
-}
-
-const task: Command = (state, dispatch) => {
-  const {$from} = state.selection
-  for (let depth = $from.depth; depth > 0; depth--) {
-    const item = $from.node(depth)
-    if (item.type === nodes.list_item) {
-      dispatch?.(state.tr.setNodeMarkup($from.before(depth), undefined, {...item.attrs,checked:item.attrs.checked === null ? false : !item.attrs.checked}))
-      return true
-    }
-  }
-  return wrapInList(nodes.bullet_list)(state, dispatch && (transaction => {
-    const {$from} = transaction.selection
-    for (let depth = $from.depth; depth > 0; depth--) {
-      const item = $from.node(depth)
-      if (item.type === nodes.list_item) {
-        transaction.setNodeMarkup($from.before(depth),undefined,{...item.attrs,checked:false})
-        break
-      }
-    }
-    dispatch(transaction)
-  }))
-}
-
-function sourceFormat(command: SourceFormatCommand): SourceEditCommand {
-  return range => formatWikiSource(range,command)
-}
-
-function sourceTableEdit(command: SourceTableCommand): SourceEditCommand {
-  return (_range, current) => current?.edit(command)
-}
-
-const textCommands: EditorCommand[] = [
-  {label:'粗体',icon:Bold,command:toggleMark(marks.strong),source:sourceFormat('bold')},
-  {label:'斜体',icon:Italic,command:toggleMark(marks.em),source:sourceFormat('italic')},
-  {label:'小标题',icon:Heading2,command:setBlockType(nodes.heading,{level:2}),source:sourceFormat('heading')},
-  {label:'普通段落',icon:Type,command:setBlockType(nodes.paragraph),source:sourceFormat('paragraph')},
-  {label:'无序列表',icon:List,command:wrapInList(nodes.bullet_list),source:sourceFormat('bullet')},
-  {label:'有序列表',icon:ListOrdered,command:wrapInList(nodes.ordered_list),source:sourceFormat('ordered')},
-  {label:'任务清单',icon:ListChecks,command:task,source:sourceFormat('task')},
-  {label:'引用',icon:Quote,command:wrapIn(nodes.blockquote),source:sourceFormat('quote')},
-  {label:'代码块',icon:CodeIcon,command:setBlockType(nodes.code_block),source:sourceFormat('code')},
-]
-const tableCommands: EditorCommand[] = [
-  {label:'插入表格',icon:Table2,command:insertBlock(table),
-    source:range => insertWikiSourceBlock(range,serializeWikiMarkdown(wikiSchema.node('doc',null,table())))},
-  {label:'添加表格行',icon:Plus,command:addRowAfter,source:sourceTableEdit('add-row')},
-  {label:'添加表格列',icon:Plus,command:addColumnAfter,source:sourceTableEdit('add-column')},
-  {label:'删除表格行',icon:Minus,command:deleteRow,source:sourceTableEdit('delete-row')},
-  {label:'删除表格列',icon:Minus,command:deleteColumn,source:sourceTableEdit('delete-column')},
-  {label:'删除表格',icon:Minus,command:deleteTable,source:sourceTableEdit('delete-table')},
-]
-const blockCommands: EditorCommand[] = [
-  {label:'分隔线',icon:Minus,command:insertBlock(() => nodes.horizontal_rule.create()),source:sourceFormat('divider')},
-  {label:'撤销',icon:Undo2,command:undo,source:'undo'},
-  {label:'重做',icon:Redo2,command:redo,source:'redo'},
-]
-
-function taskNodeView(initial: Node, view: EditorView, getPos: () => number | undefined): NodeView {
-  const dom = document.createElement('li')
-  const contentDOM = document.createElement('div')
-  const checkbox = document.createElement('input')
-  checkbox.type = 'checkbox'
-  checkbox.setAttribute('aria-label','完成任务')
-  checkbox.contentEditable = 'false'
-  checkbox.addEventListener('change', () => {
-    const position = getPos()
-    const item = position === undefined ? null : view.state.doc.nodeAt(position)
-    if (item && view.editable) view.dispatch(view.state.tr.setNodeMarkup(position!, undefined, {...item.attrs,checked:checkbox.checked}))
-  })
-  dom.append(contentDOM)
-  function update(node: Node) {
-    const checked = node.attrs.checked as boolean | null
-    if (checked === null) {
-      checkbox.remove()
-      delete dom.dataset.task
-    } else {
-      dom.dataset.task = String(checked)
-      dom.prepend(checkbox)
-      checkbox.checked = checked
-      checkbox.disabled = !view.editable
-    }
-    return true
-  }
-  update(initial)
-  return {dom,contentDOM,update,stopEvent:event => event.target === checkbox,ignoreMutation:mutation => mutation.target === checkbox}
 }
 
 function imageNodeView(initial: Node): NodeView {
@@ -245,14 +126,6 @@ function imageNodeView(initial: Node): NodeView {
   return {dom,update,destroy:clear}
 }
 
-function insertLink(view: EditorView, href: string, title: string) {
-  const {state} = view
-  const mark = marks.link.create({href})
-  if (state.selection.empty) view.dispatch(state.tr.replaceSelectionWith(wikiSchema.text(title || href,[mark]), false).scrollIntoView())
-  else view.dispatch(state.tr.addMark(state.selection.from,state.selection.to,mark).scrollIntoView())
-  view.focus()
-}
-
 export default function KnowledgeEditor(props: EditorProps & {
   ref?: Ref<KnowledgeEditorHandle>
 }) {
@@ -280,20 +153,7 @@ export default function KnowledgeEditor(props: EditorProps & {
 
   useEffect(() => {
     if (!editor.current) return
-    const plugins = [
-      presencePlugin(), history(),
-      inputRules({rules:[
-        textblockTypeInputRule(/^(#{1,6})\s$/,nodes.heading,match => ({level:match[1].length})),
-        textblockTypeInputRule(/^```([a-z0-9_+-]*)\s$/,nodes.code_block,match => ({params:match[1]})),
-        wrappingInputRule(/^>\s$/,nodes.blockquote), wrappingInputRule(/^\s*[-*+]\s$/,nodes.bullet_list),
-        wrappingInputRule(/^(\d+)\.\s$/,nodes.ordered_list,match => ({order:Number(match[1])})),
-      ]}),
-      keymap({
-        'Mod-b':toggleMark(marks.strong), 'Mod-i':toggleMark(marks.em), 'Mod-z':undo, 'Mod-Shift-z':redo, 'Mod-y':redo,
-        'Enter':splitListItem(nodes.list_item), 'Tab':sinkListItem(nodes.list_item), 'Shift-Tab':liftListItem(nodes.list_item),
-      }),
-      keymap(baseKeymap), tableEditing(),
-    ]
+    const plugins = [presencePlugin(), ...markdownEditorPlugins()]
     function publish(status: WikiSyncStatus) {
       const current = view.current
       if (current) {
@@ -387,7 +247,7 @@ export default function KnowledgeEditor(props: EditorProps & {
     const field = sourceInput.current
     if (!field) return
     const {value,from,to} = readSourceRange(field)
-    applySourceEdit(field,{from,to,text:markdownLink(href,title || value.slice(from,to) || href,image)})
+    applySourceEdit(field,{from,to,text:markdownLink(href,title || value.slice(from,to) || href,image)},editSource)
   }
 
   function addLink(href: string, title: string) {
@@ -397,19 +257,6 @@ export default function KnowledgeEditor(props: EditorProps & {
 
   function editSource(value: string) {
     session.current?.editSource(value)
-  }
-
-  function applySourceEdit(field: HTMLTextAreaElement, {from,to,text,selectFrom = from + text.length,selectTo = selectFrom}: SourceEdit) {
-    field.focus({preventScroll:true})
-    if (field.value.slice(from,to) !== text) {
-      field.setSelectionRange(from,to)
-      // Use the browser's edit command so toolbar edits enter the same undo history as typing.
-      if (document.activeElement !== field || !document.execCommand(text ? 'insertText' : 'delete',false,text)) {
-        field.setRangeText(text,from,to)
-        editSource(field.value)
-      }
-    }
-    field.setSelectionRange(selectFrom,selectTo)
   }
 
   function apply(command: Command) {
@@ -456,7 +303,7 @@ export default function KnowledgeEditor(props: EditorProps & {
         }
         const selection = readSourceRange(current)
         const edit = source(selection,inTableMenu ? findWikiSourceTable(selection) : undefined)
-        if (edit) applySourceEdit(current,edit)
+        if (edit) applySourceEdit(current,edit,editSource)
       },
     }))
   }
@@ -509,7 +356,7 @@ export default function KnowledgeEditor(props: EditorProps & {
   return <>
     {toolbar && createPortal(<div className="wiki-editor-toolbar">
       <div className="wiki-editor-modes" role="group" aria-label="正文模式" aria-busy={switching}>
-        {editorModes.map(([value,label]) => <button key={value} type="button" aria-pressed={mode === value}
+        {markdownEditorModes.map(([value,label]) => <button key={value} type="button" aria-pressed={mode === value}
           aria-disabled={switching} onClick={() => void chooseMode(value)}>{label}</button>)}
       </div>
       <div className="wiki-editor-tools" role="group" aria-label={editable ? '页面排版' : '正文工具'}>

@@ -295,7 +295,7 @@ func (s *Server) callDesktop(w http.ResponseWriter, r *http.Request) {
 
 func desktopMethod(method string) bool {
 	switch method {
-	case "workspaces", "sessions", "create", "history", "send", "stop", "answer":
+	case "workspaces", "sessions", "create", "history", "send", "stop", "answer", "plan_mode", "discard_plan":
 		return true
 	default:
 		return false
@@ -303,6 +303,9 @@ func desktopMethod(method string) bool {
 }
 
 func desktopHTTPAuthError(w http.ResponseWriter, err error) {
+	if writeNostrAdmissionError(w, err) {
+		return
+	}
 	if errors.Is(err, auth.ErrCredentials) {
 		apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
 		return

@@ -179,9 +179,6 @@ func (s *Service) openQuestion(ctx context.Context, j job, call string, in quest
 		if err := recordUsage(ctx, tx, j.account, usage); err != nil {
 			return err
 		}
-		if err := chargeGoal(ctx, s.DB, tx, j.conversation, usage); err != nil {
-			return err
-		}
 		s.DB.NotifyAccountActivityAfterCommit(tx, j.account)
 		rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(j.turn), delegation.StatusEQ("pending")).Order(delegation.ByID()).All(ctx)
 		if err != nil {

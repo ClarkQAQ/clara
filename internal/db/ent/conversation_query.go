@@ -8,6 +8,7 @@ import (
 	"clara/internal/db/ent/agentcontextrunusage"
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/event"
@@ -47,6 +48,7 @@ type ConversationQuery struct {
 	withEvents                *EventQuery
 	withGoals                 *GoalQuery
 	withMessages              *MessageQuery
+	withPlans                 *ConversationPlanQuery
 	withQuestionWaits         *QuestionWaitQuery
 	withQueueOperations       *QueueOperationQuery
 	withResidentAgents        *ResidentAgentQuery
@@ -280,6 +282,28 @@ func (_q *ConversationQuery) QueryMessages() *MessageQuery {
 			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
 			sqlgraph.To(message.Table, message.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, conversation.MessagesTable, conversation.MessagesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPlans chains the current query on the "plans" edge.
+func (_q *ConversationQuery) QueryPlans() *ConversationPlanQuery {
+	query := (&ConversationPlanClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, selector),
+			sqlgraph.To(conversationplan.Table, conversationplan.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.PlansTable, conversation.PlansColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -598,6 +622,7 @@ func (_q *ConversationQuery) Clone() *ConversationQuery {
 		withEvents:                _q.withEvents.Clone(),
 		withGoals:                 _q.withGoals.Clone(),
 		withMessages:              _q.withMessages.Clone(),
+		withPlans:                 _q.withPlans.Clone(),
 		withQuestionWaits:         _q.withQuestionWaits.Clone(),
 		withQueueOperations:       _q.withQueueOperations.Clone(),
 		withResidentAgents:        _q.withResidentAgents.Clone(),
@@ -706,6 +731,17 @@ func (_q *ConversationQuery) WithMessages(opts ...func(*MessageQuery)) *Conversa
 		opt(query)
 	}
 	_q.withMessages = query
+	return _q
+}
+
+// WithPlans tells the query-builder to eager-load the nodes that are connected to
+// the "plans" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ConversationQuery) WithPlans(opts ...func(*ConversationPlanQuery)) *ConversationQuery {
+	query := (&ConversationPlanClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPlans = query
 	return _q
 }
 
@@ -842,7 +878,7 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	var (
 		nodes       = []*Conversation{}
 		_spec       = _q.querySpec()
-		loadedTypes = [14]bool{
+		loadedTypes = [15]bool{
 			_q.withAccount != nil,
 			_q.withRunUsage != nil,
 			_q.withAgentContexts != nil,
@@ -852,6 +888,7 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 			_q.withEvents != nil,
 			_q.withGoals != nil,
 			_q.withMessages != nil,
+			_q.withPlans != nil,
 			_q.withQuestionWaits != nil,
 			_q.withQueueOperations != nil,
 			_q.withResidentAgents != nil,
@@ -938,6 +975,13 @@ func (_q *ConversationQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 		if err := _q.loadMessages(ctx, query, nodes,
 			func(n *Conversation) { n.Edges.Messages = []*Message{} },
 			func(n *Conversation, e *Message) { n.Edges.Messages = append(n.Edges.Messages, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPlans; query != nil {
+		if err := _q.loadPlans(ctx, query, nodes,
+			func(n *Conversation) { n.Edges.Plans = []*ConversationPlan{} },
+			func(n *Conversation, e *ConversationPlan) { n.Edges.Plans = append(n.Edges.Plans, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1223,6 +1267,36 @@ func (_q *ConversationQuery) loadMessages(ctx context.Context, query *MessageQue
 	}
 	query.Where(predicate.Message(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(conversation.MessagesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ConversationID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "conversation_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ConversationQuery) loadPlans(ctx context.Context, query *ConversationPlanQuery, nodes []*Conversation, init func(*Conversation), assign func(*Conversation, *ConversationPlan)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Conversation)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(conversationplan.FieldConversationID)
+	}
+	query.Where(predicate.ConversationPlan(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(conversation.PlansColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

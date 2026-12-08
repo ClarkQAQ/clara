@@ -20,7 +20,81 @@ type Failure struct {
 type failureCaptureKey struct{}
 type failureRequestKey struct{}
 
-type failureRequest struct{ atomic.Pointer[Failure] }
+type failureRequest struct {
+	atomic.Pointer[recordedFailure]
+	// The request handler owns these fields. The model receives a snapshot.
+	upstream upstreamFailure
+	headers  map[string]string
+}
+
+type upstreamFailure struct {
+	status     int
+	code, kind string
+}
+
+type recordedFailure struct {
+	diagnostic Failure
+	provider   model.ProviderError
+}
+
+func (r *failureRequest) reset() {
+	r.upstream = upstreamFailure{}
+	r.headers = nil
+	r.Store(nil)
+}
+
+func (r *failureRequest) setHeaders(headers http.Header) {
+	r.headers = nil
+	for _, name := range []string{"retry-after", "retry-after-ms", "x-should-retry"} {
+		if value := headers.Get(name); value != "" {
+			if r.headers == nil {
+				r.headers = make(map[string]string)
+			}
+			r.headers[name] = value
+		}
+	}
+}
+
+func (r *failureRequest) record(status int, code string) {
+	upstream := r.upstream
+	if upstream.status >= 400 {
+		status = upstream.status
+	}
+	if upstream.code != "" {
+		code = upstream.code
+	}
+	diagnostic := describeFailure(status, code)
+	if diagnostic.Code == "upstream_error" || diagnostic.Code == "upstream_request_rejected" {
+		switch upstream.kind {
+		case "authentication_error", "permission_error", "rate_limit_error":
+			diagnostic = describeFailure(status, upstream.kind)
+		}
+	}
+	provider := model.ProviderError{
+		Message:            diagnostic.Message,
+		StatusCode:         upstream.status,
+		ResponseHeaders:    r.headers,
+		ContextTooLargeErr: diagnostic.Code == "context_length_exceeded",
+	}
+	switch {
+	case code == "invalid_request" || code == "invalid_request_error" || upstream.kind == "invalid_request_error" ||
+		diagnostic.Code == "context_length_exceeded" || diagnostic.Code == "content_policy_violation" || diagnostic.Code == "previous_response_not_found":
+		provider.StatusCode = http.StatusBadRequest
+		provider.ResponseHeaders = nil
+	case provider.StatusCode < 400 && diagnostic.Code == "upstream_rate_limit":
+		provider.StatusCode = http.StatusTooManyRequests
+	case provider.StatusCode < 400 && diagnostic.Code == "upstream_access_denied":
+		provider.StatusCode = http.StatusUnauthorized
+	case provider.StatusCode < 400:
+		switch diagnostic.Code {
+		case "upstream_stream_interrupted", "upstream_timeout", "upstream_connection_error", "invalid_upstream_response", "catalog_error":
+			provider.TransientError = true
+		default:
+			provider.TransientError = model.TransientStreamErrorTypes[code] || model.TransientStreamErrorTypes[upstream.kind]
+		}
+	}
+	r.CompareAndSwap(nil, &recordedFailure{diagnostic, provider})
+}
 
 type failureCapture struct {
 	latest atomic.Pointer[failureRequest]
@@ -46,14 +120,16 @@ type modelFailure struct {
 	cause   error
 }
 
-func (e *modelFailure) Error() string { return e.cause.Error() }
+func (e *modelFailure) Error() string { return e.failure.Message }
 func (e *modelFailure) Unwrap() error { return e.cause }
 
 func (c *failureCapture) wrap(err error) error {
 	if err != nil {
 		if request := c.latest.Load(); request != nil {
 			if failure := request.Load(); failure != nil {
-				return &modelFailure{failure: *failure, cause: err}
+				provider := failure.provider
+				provider.Cause = &modelFailure{failure: failure.diagnostic, cause: err}
+				return &provider
 			}
 		}
 	}
@@ -93,7 +169,7 @@ func describeFailure(status int, code string) Failure {
 	switch {
 	case status == http.StatusTooManyRequests || code == "rate_limit_error" || code == "rate_limit_exceeded":
 		return failure("upstream_rate_limit", "The model provider is rate limiting requests. Try again later.")
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+	case status == http.StatusUnauthorized || status == http.StatusForbidden || code == "authentication_error" || code == "permission_error":
 		return failure("upstream_access_denied", "The model provider denied access. Check the channel credentials and permissions.")
 	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout || code == "upstream_timeout":
 		return failure("upstream_timeout", "The model provider took too long to respond.")

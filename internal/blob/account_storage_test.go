@@ -81,66 +81,6 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 	}
 }
 
-func TestPinnedSkillSurvivesPublisherUpdateUntilRevoked(t *testing.T) {
-	store, _ := testLibrary(t, 0)
-	ctx := t.Context()
-	skills := store.Scope(Skills)
-	const root = "/sample"
-	install := func(script, expected string) string {
-		t.Helper()
-		version, err := skills.ReplaceTree(ctx, "one", root, []TreeFile{
-			{Path: "/SKILL.md", Mode: 0600, Body: []byte("---\nname: sample\ndescription: Sample\n---\nUse helper.txt.\n")},
-			{Path: "/helper.txt", Mode: 0600, Body: []byte(script)},
-		}, expected)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return version
-	}
-	first := install("old helper", "")
-	entry, err := skills.Stat(ctx, "one", root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.InviteMember(ctx, "one", entry.ID, "two@example.test", ShareViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RespondToInvite(ctx, "two", entry.ID, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.EnableSharedSkill(ctx, "two", entry.ID, first); err != nil {
-		t.Fatal(err)
-	}
-	second := install("new helper", first)
-	body, _, err := store.SharedSkillReadVersion(ctx, "two", entry.ID, "/helper.txt")
-	if err != nil || string(body) != "old helper" {
-		t.Fatalf("pinned script after update = %q, %v", body, err)
-	}
-	pinned, err := store.SharedSkillDownloadMetadata(ctx, "two", entry.ID, "/helper.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body, err := store.ReadDownload(ctx, pinned); err != nil || string(body) != "old helper" {
-		t.Fatalf("pinned download after update = %q, %v", body, err)
-	}
-	if err := store.EnableSharedSkill(ctx, "two", entry.ID, second); err != nil {
-		t.Fatal(err)
-	}
-	body, _, err = store.SharedSkillReadVersion(ctx, "two", entry.ID, "/helper.txt")
-	if err != nil || string(body) != "new helper" {
-		t.Fatalf("upgraded script = %q, %v", body, err)
-	}
-	if err := store.RemoveMember(ctx, "one", entry.ID, "two"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := store.SharedSkillReadVersion(ctx, "two", entry.ID, "/helper.txt"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("revoked skill = %v", err)
-	}
-	if _, err := store.SharedSkillDownloadMetadata(ctx, "two", entry.ID, "/helper.txt"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("revoked skill download = %v", err)
-	}
-}
-
 func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
 	store, _ := testLibrary(t, 0)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

@@ -79,6 +79,11 @@ func OriginID(v string) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldOriginID, v))
 }
 
+// NostrPubkey applies equality check predicate on the "nostr_pubkey" field. It's identical to NostrPubkeyEQ.
+func NostrPubkey(v string) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldNostrPubkey, v))
+}
+
 // SecurityVerifiedAt applies equality check predicate on the "security_verified_at" field. It's identical to SecurityVerifiedAtEQ.
 func SecurityVerifiedAt(v int64) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldSecurityVerifiedAt, v))
@@ -259,6 +264,71 @@ func OriginIDContainsFold(v string) predicate.Session {
 	return predicate.Session(sql.FieldContainsFold(FieldOriginID, v))
 }
 
+// NostrPubkeyEQ applies the EQ predicate on the "nostr_pubkey" field.
+func NostrPubkeyEQ(v string) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyNEQ applies the NEQ predicate on the "nostr_pubkey" field.
+func NostrPubkeyNEQ(v string) predicate.Session {
+	return predicate.Session(sql.FieldNEQ(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyIn applies the In predicate on the "nostr_pubkey" field.
+func NostrPubkeyIn(vs ...string) predicate.Session {
+	return predicate.Session(sql.FieldIn(FieldNostrPubkey, vs...))
+}
+
+// NostrPubkeyNotIn applies the NotIn predicate on the "nostr_pubkey" field.
+func NostrPubkeyNotIn(vs ...string) predicate.Session {
+	return predicate.Session(sql.FieldNotIn(FieldNostrPubkey, vs...))
+}
+
+// NostrPubkeyGT applies the GT predicate on the "nostr_pubkey" field.
+func NostrPubkeyGT(v string) predicate.Session {
+	return predicate.Session(sql.FieldGT(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyGTE applies the GTE predicate on the "nostr_pubkey" field.
+func NostrPubkeyGTE(v string) predicate.Session {
+	return predicate.Session(sql.FieldGTE(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyLT applies the LT predicate on the "nostr_pubkey" field.
+func NostrPubkeyLT(v string) predicate.Session {
+	return predicate.Session(sql.FieldLT(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyLTE applies the LTE predicate on the "nostr_pubkey" field.
+func NostrPubkeyLTE(v string) predicate.Session {
+	return predicate.Session(sql.FieldLTE(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyContains applies the Contains predicate on the "nostr_pubkey" field.
+func NostrPubkeyContains(v string) predicate.Session {
+	return predicate.Session(sql.FieldContains(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyHasPrefix applies the HasPrefix predicate on the "nostr_pubkey" field.
+func NostrPubkeyHasPrefix(v string) predicate.Session {
+	return predicate.Session(sql.FieldHasPrefix(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyHasSuffix applies the HasSuffix predicate on the "nostr_pubkey" field.
+func NostrPubkeyHasSuffix(v string) predicate.Session {
+	return predicate.Session(sql.FieldHasSuffix(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyEqualFold applies the EqualFold predicate on the "nostr_pubkey" field.
+func NostrPubkeyEqualFold(v string) predicate.Session {
+	return predicate.Session(sql.FieldEqualFold(FieldNostrPubkey, v))
+}
+
+// NostrPubkeyContainsFold applies the ContainsFold predicate on the "nostr_pubkey" field.
+func NostrPubkeyContainsFold(v string) predicate.Session {
+	return predicate.Session(sql.FieldContainsFold(FieldNostrPubkey, v))
+}
+
 // SecurityVerifiedAtEQ applies the EQ predicate on the "security_verified_at" field.
 func SecurityVerifiedAtEQ(v int64) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldSecurityVerifiedAt, v))
@@ -370,6 +440,29 @@ func HasDesktopLoginCodes() predicate.Session {
 func HasDesktopLoginCodesWith(preds ...predicate.DesktopLoginCode) predicate.Session {
 	return predicate.Session(func(s *sql.Selector) {
 		step := newDesktopLoginCodesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasNostrChallenges applies the HasEdge predicate on the "nostr_challenges" edge.
+func HasNostrChallenges() predicate.Session {
+	return predicate.Session(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, NostrChallengesTable, NostrChallengesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasNostrChallengesWith applies the HasEdge predicate on the "nostr_challenges" edge with a given conditions (other predicates).
+func HasNostrChallengesWith(preds ...predicate.NostrChallenge) predicate.Session {
+	return predicate.Session(func(s *sql.Selector) {
+		step := newNostrChallengesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

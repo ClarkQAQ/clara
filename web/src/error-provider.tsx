@@ -8,12 +8,14 @@ type ErrorReporter = (reason: unknown) => void
 type RegisterDialog = (dialog: HTMLDialogElement) => () => void
 const ErrorContext = createContext<ErrorReporter | null>(null)
 const DialogContext = createContext<RegisterDialog | null>(null)
+const ActiveDialogContext = createContext<HTMLDialogElement | null>(null)
 
 export function ErrorProvider({ children }: {children: ReactNode}) {
   const [errors, setErrors] = useState<string[]>([])
   const region = useRef<HTMLDivElement>(null)
   const [dialogs, setDialogs] = useState<HTMLDialogElement[]>([])
-  const portalTarget = dialogs.at(-1) ?? document.body
+  const activeDialog = dialogs.at(-1) ?? null
+  const portalTarget = activeDialog ?? document.body
   const registerDialog = useCallback<RegisterDialog>(dialog => {
     setDialogs(current => [...current, dialog])
     return () => setDialogs(current => current.filter(item => item !== dialog))
@@ -32,7 +34,9 @@ export function ErrorProvider({ children }: {children: ReactNode}) {
   }, [errors, portalTarget])
 
   return <ErrorContext.Provider value={report}>
-    <DialogContext.Provider value={registerDialog}>{children}</DialogContext.Provider>
+    <DialogContext.Provider value={registerDialog}>
+      <ActiveDialogContext.Provider value={activeDialog}>{children}</ActiveDialogContext.Provider>
+    </DialogContext.Provider>
     {createPortal(<div ref={region} className="global-errors" popover="manual" aria-label="错误提示">
       {errors.map(message => <div className="global-error" role="alert" key={message}>
         <span>{message}</span>
@@ -53,4 +57,8 @@ export function useErrorDialogTarget() {
   const register = useContext(DialogContext)
   if (!register) throw new Error('ErrorProvider is missing')
   return register
+}
+
+export function useActiveDialog() {
+  return useContext(ActiveDialogContext)
 }

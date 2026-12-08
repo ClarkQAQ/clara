@@ -36,6 +36,7 @@ model = "deepseek-flash"
 model_provider = "gulugulu"
 model_reasoning_effort = "high"
 plan_mode_reasoning_effort = "high"
+default_plan_mode = true
 
 [model_providers.gulugulu]
 name = "Gulugulu"
@@ -57,6 +58,8 @@ Providers authenticate with `api_key` in their configuration table. `CLARA_CODE_
 Model catalogs drive request behavior and the `/model` selectors for provider, model, and reasoning effort. Each model can specify an API `id`, display name, description, priority, visibility, context and output budgets, modalities, reasoning levels, summary, verbosity, and parallel tool calls. Omitted modalities default to text and image. Omitted reasoning metadata retains permissive defaults. Setting an explicitly unsupported reasoning level fails.
 
 Agent and Plan keep independent session settings. If the Plan reasoning level is omitted, it inherits Agent's. Switching models retains context, resets incompatible saved levels, and reports the reset. Selection through `/model` saves to the session. `/status` shows the provider, model capabilities, both levels, and loaded configuration sources.
+
+`default_plan_mode` sets the initial mode for new conversations and defaults to `true`. Clara remembers the selected mode for each saved conversation.
 
 The Responses provider recognizes configured model IDs, including custom deployment aliases, so it sends explicit Agent and Plan reasoning effort for those IDs as well as models in the built-in reasoning catalog. Set `default_reasoning_summary = "none"` to disable summaries by omitting `reasoning.summary` from requests. The wire values are `auto`, `concise`, and `detailed`. `none` affects only the summary.
 

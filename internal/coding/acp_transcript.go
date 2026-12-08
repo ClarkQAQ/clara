@@ -68,6 +68,7 @@ func sessionView(meta session.Meta) wire.Session {
 		ID: meta.ID, Root: meta.Project, Cwd: meta.Cwd, Title: meta.FirstPrompt,
 		Updated:   meta.Updated.Format(time.RFC3339Nano),
 		Selection: wire.Selection{Provider: meta.Provider, Model: meta.Model, Effort: meta.Effort, PlanEffort: meta.PlanEffort},
+		PlanMode:  meta.PlanMode,
 	}
 }
 
@@ -77,12 +78,28 @@ func (h Host) acpHistory(ctx context.Context, req wire.Request) (wire.History, e
 	if err != nil {
 		return result, err
 	}
-	result.Session, result.Before = sessionView(meta), before
 	slices.Reverse(turns)
+	result = historyView(meta, nil, before)
 	for _, turn := range turns {
 		result.Turns = append(result.Turns, turnView(turn, h.Config.Redact))
 	}
 	return result, nil
+}
+
+func historyView(meta session.Meta, turns []wire.Turn, before int) wire.History {
+	if turns == nil {
+		turns = []wire.Turn{}
+	}
+	return wire.History{Session: sessionView(meta), Turns: turns, Before: before,
+		Plan: planView(meta.Plan), PendingPlan: planView(meta.PendingPlan)}
+}
+
+func planView(plan *session.Plan) *wire.PlanWorkflow {
+	if plan == nil {
+		return nil
+	}
+	return &wire.PlanWorkflow{ID: plan.ID, ProposalTurnID: plan.ID, Status: plan.Status,
+		Objective: plan.Objective, Summary: plan.Summary}
 }
 
 func (h Host) acpReadImage(req wire.Request) (wire.AttachmentChunk, error) {

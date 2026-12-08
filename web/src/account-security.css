@@ -36,6 +36,10 @@
   word-break: break-all;
 }
 
+.account-nostr-pubkey {
+  overflow-wrap: anywhere;
+}
+
 .account-overview-actions:not(:empty) {
   display: flex;
   flex: 0 0 auto;

@@ -21,7 +21,10 @@ const (
 	faceExpressionDuration  = 4 * time.Second
 )
 
-var faceExpressions = []string{"gentle", "happy", "shy", "surprised", "wink", "concerned", "love", "affirm", "curious", "refuse"}
+var faceExpressions = []string{
+	"gentle", "happy", "shy", "surprised", "wink", "concerned", "love", "affirm", "curious", "refuse",
+	"laugh", "skeptical", "relieved", "sad",
+}
 
 var faceExpressionSchema = func() json.RawMessage {
 	raw, _ := json.Marshal(map[string]any{

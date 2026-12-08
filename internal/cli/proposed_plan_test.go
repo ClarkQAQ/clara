@@ -48,8 +48,12 @@ func TestPlanImplementationPTY(t *testing.T) {
 					flush.Flush()
 				}
 				switch {
-				case strings.Contains(string(body), "Implement the plan"):
+				case strings.Contains(string(body), "fixture_plan_completion") && strings.Contains(string(body), `"role":"tool"`):
 					send("Implementation started.")
+				case strings.Contains(string(body), "Implement the approved plan"):
+					fmt.Fprint(w, "data: "+`{"id":"plan","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"fixture_plan_completion","type":"function","function":{"name":"update_plan","arguments":"{\"status\":\"completed\",\"summary\":\"Verification passed\",\"plan\":[{\"step\":\"Run verification\",\"status\":\"completed\"}]}"} }]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+					flush.Flush()
+					return
 				case strings.Contains(string(body), "Refine the approach"):
 					send("<proposed_plan>\n# Revised plan\n\n- Run verification.\n</proposed_plan>")
 				default:
@@ -88,7 +92,6 @@ func TestPlanImplementationPTY(t *testing.T) {
 
 			p := startConfiguredPTY(t, home, "--cwd", cwd)
 			p.await(t, 0, "Ready")
-			p.send(t, "\x1b[Z")
 			p.await(t, 0, "Plan mode (Shift+Tab to cycle)")
 			p.send(t, "Original planning context\r")
 			planRequest := nextRequest()
@@ -143,7 +146,7 @@ func TestPlanImplementationPTY(t *testing.T) {
 				p.send(t, "\r")
 			}
 			request := nextRequest()
-			if !strings.Contains(request, `"name":"write"`) || !strings.Contains(request, "Implement the plan") {
+			if !strings.Contains(request, `"name":"write"`) || !strings.Contains(request, "Implement the approved plan") {
 				t.Fatal("approval did not start an Agent turn")
 			}
 			if strings.Contains(request, "Original planning context") == fresh || !strings.Contains(request, "# Revised plan") {
@@ -151,6 +154,7 @@ func TestPlanImplementationPTY(t *testing.T) {
 			}
 			p.await(t, mark, "Implementation started.")
 			p.await(t, strings.LastIndex(p.output(), "Implementation started."), "Ready")
+			p.await(t, mark, "Plan mode · Completed")
 			items, err = session.List(home, space.Root)
 			count := 1
 			if fresh {

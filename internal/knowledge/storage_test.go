@@ -22,7 +22,7 @@ func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	asset, err := service.UploadAttachment(ctx, "owner", space.ID, page.ID, "\u622a\u56fe.png", strings.NewReader("image fixture"))
+	asset, err := service.UploadAttachment(ctx, "owner", space.ID, page.ID, "\u622a\u56fe.png", "", strings.NewReader("image fixture"))
 	if err != nil {
 		t.Fatal(err)
 	}

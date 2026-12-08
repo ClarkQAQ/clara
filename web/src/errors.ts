@@ -67,6 +67,15 @@ const reasonMessages: Record<string, string> = {
   file_save_failed: '无法保存文件，请检查文件名、同名文件和账号配额',
   file_delete_failed: '无法删除文件',
   oidc_sign_in_failed: '第三方登录失败，请重试',
+  nostr_admission_denied: '此 Nostr 公钥未满足站点准入要求',
+  nostr_admission_unavailable: '暂时无法连接 Nostr 准入网关，请稍后重试',
+  nostr_disabled: '此站点未启用 Nostr 登录',
+  nostr_proof_invalid: 'Nostr 签名无效或已过期，请重新签名',
+  nostr_event_replayed: '此 Nostr 签名已使用，请重新签名',
+  nostr_challenge_invalid: 'Nostr 验证请求无效或已过期，请重试',
+  nostr_pubkey_in_use: '此 Nostr 公钥已关联其他账号',
+  nostr_already_linked: '此账号已关联 Nostr 公钥',
+  nostr_request_invalid: 'Nostr 登录或验证请求无效，请重试',
   speech_message_not_found: '未找到要朗读的消息',
   speech_message_invalid: '无法朗读此消息',
   speech_not_configured: '尚未配置语音服务',
@@ -99,6 +108,7 @@ const reasonMessages: Record<string, string> = {
   account_backup_exists: '已跳过同一标识的现有账号',
   account_backup_email_conflict: '已跳过，邮箱已被其他账号使用',
   account_backup_oidc_conflict: '已跳过，第三方身份已关联其他账号',
+  account_backup_nostr_conflict: '已跳过，Nostr 公钥已关联其他账号',
   account_backup_passkey_conflict: '已跳过，通行密钥已关联其他账号',
   account_backup_api_key_conflict: '已跳过，API 密钥已关联其他账号',
   account_backup_admin_protected: '此操作会移除当前管理员的权限或可用登录方式',
@@ -174,6 +184,7 @@ const reasonMessages: Record<string, string> = {
   queue_personal_agent_draft_invalid: '个人 Agent 的排队消息只能取消或用于指导当前运行',
   delegation_arguments_changed: '委派参数已更改，请发起新的委派',
   retry_stale: '只能重新生成最新的回复',
+  continue_stale: '本轮已无法继续，请查看最新的运行状态',
   temporary_chat_unsaved: '请先将临时聊天保存到历史记录',
   context_changed: '对话上下文已更新，请刷新后查看',
   context_fold_empty: '没有可折叠的完整对话',
@@ -209,7 +220,9 @@ const reasonMessages: Record<string, string> = {
   subscription_changed: '订阅已更新，请刷新后重试',
   subscription_tier_unchanged: '请选择其他订阅档位',
   subscription_tier_not_found: '订阅档位不存在',
+  subscription_no_expiration: '永久订阅无需续期',
   billing_currency_mismatch: '计费币种为空或与账本不一致',
+  billing_default_tier_not_found: '新账号默认档位不存在',
   billing_tier_invalid: '订阅档位的标识、名称或时长无效',
   billing_tier_quota_conflict: '订阅档位的额度周期与不限额设置冲突',
   billing_tier_window_invalid: '订阅档位的额度周期无效',
@@ -218,6 +231,8 @@ const reasonMessages: Record<string, string> = {
   settings_changed: '设置已更新，请刷新后重试',
   settings_invalid: '设置无效，请检查后重试',
   settings_session_ttl_invalid: '会话有效期至少为 1 毫秒',
+  settings_nostr_admission_invalid: 'Nostr 准入条件无效',
+  settings_nostr_authzen_unconfigured: '请先配置 AuthZEN 网关',
   settings_site_concurrency_invalid: '站点并发轮次上限至少为 1',
   settings_account_concurrency_invalid: '账号并发轮次上限不能为负数',
   settings_token_quota_invalid: '账号每月 Token 额度不能为负数',
@@ -356,7 +371,7 @@ function connectDetail(error: unknown) {
 }
 
 export function errorReason(error: unknown) {
-  return connectDetail(error)?.reason ?? ''
+  return error instanceof HttpResponseError ? error.reason : connectDetail(error)?.reason ?? ''
 }
 
 export function isCanceled(error: unknown) {

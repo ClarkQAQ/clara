@@ -52,6 +52,9 @@ func readDesktopAuth(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 
 func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, field, value string, err error) {
+	if writeNostrAdmissionError(w, err) {
+		return
+	}
 	switch {
 	case err == nil:
 		w.Header().Set("Content-Type", "application/json")

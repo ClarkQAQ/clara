@@ -171,13 +171,9 @@ func (n Namespace) searchRoots(ctx context.Context, entry mountEntry) ([]blob.Se
 	if entry.wiki {
 		return nil, entry.physical, nil
 	}
-	if entry.share != "" || entry.virtual == SharedRoot || entry.virtual == SharedSkillsRoot {
-		mount := SharedRoot
-		if entry.skill || entry.virtual == SharedSkillsRoot {
-			mount = SharedSkillsRoot
-		}
-		roots, err := n.sharedRoots(ctx, mount)
-		if err != nil || entry.virtual == mount {
+	if entry.share != "" || entry.virtual == SharedRoot {
+		roots, err := n.Store.SharedRoots(ctx, n.Account)
+		if err != nil || entry.virtual == SharedRoot {
 			return roots, "", err
 		}
 		for _, root := range roots {
@@ -209,13 +205,11 @@ func (n Namespace) searchRoots(ctx context.Context, entry mountEntry) ([]blob.Se
 				roots = append(roots, start(n.accountMountScope(mount), path.Join("/", mount.file), mount.path))
 			}
 		}
-		for _, mount := range []string{SharedRoot, SharedSkillsRoot} {
-			shares, err := n.sharedRoots(ctx, mount)
-			if err != nil {
-				return nil, "", err
-			}
-			roots = append(roots, shares...)
+		shares, err := n.Store.SharedRoots(ctx, n.Account)
+		if err != nil {
+			return nil, "", err
 		}
+		roots = append(roots, shares...)
 	}
 	if n.ProjectID != "" {
 		roots = append(roots, start(blob.ProjectInstructions, blob.ProjectInstructionsFile(n.ProjectID), ProjectInstructionsPath))

@@ -21,12 +21,12 @@ export function useKnowledgeCursor<T>(key: string, load: (cursor: string, signal
   const active = useRef<AbortController>(null)
   const [state, setState] = useState(() => pending<T>(key))
 
-  const request = useCallback(async (cursor = '') => {
+  const request = useCallback(async (cursor = '', {keepItems = false}: {keepItems?: boolean} = {}) => {
     if (latest.current.key !== key) return
     active.current?.abort()
     const controller = new AbortController()
     active.current = controller
-    setState(current => cursor && current.key === key ? {...current, error: '', busy: true} : pending<T>(key))
+    setState(current => (cursor || keepItems) && current.key === key ? {...current, error: '', busy: true} : pending<T>(key))
     try {
       const result = await latest.current.load(cursor, controller.signal)
       if (controller.signal.aborted) return

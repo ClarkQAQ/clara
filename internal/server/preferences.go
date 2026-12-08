@@ -156,7 +156,7 @@ func (s *Server) updatePreference(ctx context.Context, account string, apply fun
 func (s *Server) savePreference(ctx context.Context, account, field string, version int64, value proto.Message) (*v1.Preferences, error) {
 	return s.updatePreference(ctx, account, func(tx *ent.Tx, update *ent.AccountPreferenceUpdate) error {
 		saved := value
-		if composer, ok := value.(*v1.ComposerSettings); ok && composer.ShowContextUsage == nil {
+		if composer, ok := value.(*v1.ComposerSettings); ok && (composer.ShowContextUsage == nil || composer.DefaultPlanMode == nil) {
 			current, err := readPreferences(ctx, tx.Client(), account)
 			if err != nil {
 				return err
@@ -166,7 +166,12 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 			}
 			if current.Composer != nil {
 				merged := proto.CloneOf(composer)
-				merged.ShowContextUsage = current.Composer.ShowContextUsage
+				if merged.ShowContextUsage == nil {
+					merged.ShowContextUsage = current.Composer.ShowContextUsage
+				}
+				if merged.DefaultPlanMode == nil {
+					merged.DefaultPlanMode = current.Composer.DefaultPlanMode
+				}
 				saved = merged
 			}
 		}
@@ -182,6 +187,7 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 			s.Auth.DB.NotifyAccountActivityAfterCommit(tx, account)
 		case "composer":
 			update.Where(accountpreference.ComposerVersionEQ(version)).SetComposer(raw).AddComposerVersion(1)
+			s.Auth.DB.NotifyAccountActivityAfterCommit(tx, account)
 		default:
 			return errPreferencesInvalid
 		}

@@ -9,12 +9,17 @@ import { PlusIcon, TrashIcon } from './openai-icons'
 import { field, PanelStatus, usePanel } from './panels'
 import { usePwaUpdateGuard } from './pwa'
 import { SettingRow, SettingsGroup } from './settings-components'
-import type { RuntimeSettings, RuntimeSpeechSettings } from './rpc/cloud/v1/runtime_settings_pb'
+import { NostrAdmission, type RuntimeSettings, type RuntimeSpeechSettings } from './rpc/cloud/v1/runtime_settings_pb'
 import { ByteSizeInput, DurationInput } from './admin-settings-inputs'
 import { billingSettingsInput, byteSizeSetting, durationNanoseconds, durationSetting, settingInteger } from './admin-settings-values'
 import './admin-runtime-settings.css'
 
 const millisecond = 1000000n
+const nostrAdmissions = [
+  [NostrAdmission.OFF, '关闭校验'],
+  [NostrAdmission.CUSTODIED, '公钥已托管'],
+  [NostrAdmission.PHONE_VERIFIED, '公钥已托管且手机号已验证'],
+] as const
 
 function completeSettings(settings?: RuntimeSettings) {
   if (!settings?.account || !settings.agent || !settings.storage || !settings.speech) {
@@ -23,7 +28,8 @@ function completeSettings(settings?: RuntimeSettings) {
   return {
     revision: settings.revision, account: settings.account, agent: settings.agent,
     storage: settings.storage, speech: settings.speech, speechConfigured: settings.speechConfigured,
-    billing: settings.billing ?? {currency: '', tiers: []},
+    nostrAuthzenConfigured: settings.nostrAuthzenConfigured,
+    billing: settings.billing ?? {currency: '', tiers: [], defaultTierId: ''},
   }
 }
 
@@ -45,6 +51,7 @@ type RuntimePatch = ReturnType<typeof runtimePatch>
 
 function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettings>>}) {
   const registrationId = useId()
+  const nostrAdmissionId = useId()
   const [settings, setSettings] = useState(initial)
   const [reset, setReset] = useState(0)
   const [busy, setBusy] = useState<'save' | 'reload'>()
@@ -110,6 +117,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   }
 
   const {account, agent, storage, speech, billing} = settings
+  const nostrAdmission = account.nostrAdmission ?? NostrAdmission.OFF
   return <form className="admin-runtime-settings" aria-label="运行设置" onSubmit={submit} onChange={edited}>
     <fieldset className="runtime-groups" key={reset} disabled={Boolean(busy)}>
       <SettingsGroup title="账号" variant="card">
@@ -119,6 +127,14 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
         <SettingRow label="新会话有效期" className="runtime-setting-field">
           <DurationInput name="sessionTtl" label="新会话有效期" value={account.sessionTtl} />
         </SettingRow>
+        {(settings.nostrAuthzenConfigured || nostrAdmission !== NostrAdmission.OFF) && <SettingRow
+          label="Nostr 准入" controlId={nostrAdmissionId} className="runtime-setting-field"
+          description={settings.nostrAuthzenConfigured ? undefined : 'AuthZEN 网关未配置'}>
+          <select id={nostrAdmissionId} name="nostrAdmission" defaultValue={nostrAdmission}>
+            {nostrAdmissions.map(([value, label]) => <option key={value} value={value}
+              disabled={!settings.nostrAuthzenConfigured && value !== NostrAdmission.OFF && value !== nostrAdmission}>{label}</option>)}
+          </select>
+        </SettingRow>}
       </SettingsGroup>
 
       <SettingsGroup title="Agent 并发与配额" variant="card">
@@ -185,6 +201,7 @@ function runtimePatch(form: FormData, currency: string) {
     account: {
       registration: form.has('registration'),
       sessionTtl: durationSetting(form, 'sessionTtl', '新会话有效期', millisecond),
+      nostrAdmission: form.has('nostrAdmission') ? Number(field(form, 'nostrAdmission')) as NostrAdmission : undefined,
     },
     agent: {
       maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), '部署并发轮数', 1n),

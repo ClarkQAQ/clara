@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"clara/pkg/core"
 	"clara/pkg/model"
@@ -23,7 +24,6 @@ func (c Compactor) summarize(ctx context.Context, m model.LanguageModel, system 
 	if !slices.ContainsFunc(history, summaryHistoryItem) {
 		return "", errors.New("there is no conversation to summarize")
 	}
-	retry := core.RetryWithExponentialBackoffRespectingRetryHeaders[*model.Response](core.DefaultRetryOptions())
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err
@@ -38,7 +38,22 @@ func (c Compactor) summarize(ctx context.Context, m model.LanguageModel, system 
 		}
 		request = append(request, model.NewUserMessage(instructions))
 		var overflow error
+		attempt := 0
+		waiting := false
+		options := core.DefaultRetryOptions()
+		if c.OnRetry != nil {
+			options.OnRetry = func(err *core.ProviderError, delay time.Duration) {
+				attempt++
+				waiting = true
+				c.OnRetry(ctx, attempt, err, delay)
+			}
+		}
+		retry := core.RetryWithExponentialBackoffRespectingRetryHeaders[*model.Response](options)
 		response, err := retry(ctx, func() (*model.Response, error) {
+			if waiting {
+				waiting = false
+				c.OnRetry(ctx, 0, nil, 0)
+			}
 			response, err := m.Generate(ctx, model.Call{Prompt: request})
 			var provider *model.ProviderError
 			if errors.As(err, &provider) && provider.IsContextTooLarge() {

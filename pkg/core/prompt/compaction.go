@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"clara/pkg/core"
 	modelapi "clara/pkg/model"
@@ -35,6 +36,8 @@ type Compactor struct {
 	Transcript   func([]modelapi.Message) ([]modelapi.Message, error)
 	Instructions string
 	Force        bool
+	// OnRetry reports a scheduled retry and reports attempt zero when its request starts.
+	OnRetry func(context.Context, int, *core.ProviderError, time.Duration)
 	// UsageTokens and UsageEstimate calibrate estimates for callers without ActiveContextTokens.
 	UsageTokens   int64
 	UsageEstimate int64

@@ -61,6 +61,8 @@ func (s *Server) resolveTransferTarget(ctx context.Context, account string, targ
 		scope, name = blob.ProjectInstructions, blob.ProjectInstructionsFile(target.Project)
 	case "skills_zip":
 		return resolvedTransfer{store: s.Blobs.Scope(blob.Skills), limit: blob.MaxTreeBytes}, nil
+	case "pack_zip", "pack_sticker":
+		return s.resolvePackUpload(ctx, account, target)
 	default:
 		return resolvedTransfer{}, fs.ErrInvalid
 	}

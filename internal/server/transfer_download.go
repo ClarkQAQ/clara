@@ -54,7 +54,7 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 	if purpose != "download" && purpose != "read" && purpose != "preview" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
-	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" {
+	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" && target.Kind != "pack_sticker" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
 	expiresAt := time.Now().Add(downloadLifetime).Unix()
@@ -81,6 +81,15 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 		for _, root := range roots {
 			target.IDs = append(target.IDs, strings.TrimPrefix(root, "/"))
 		}
+	} else if target.Kind == "pack_zip" {
+		if purpose != "download" {
+			return transferDownloadResponse{}, fs.ErrInvalid
+		}
+		revision, err := s.packZipRevision(ctx, account, target)
+		if err != nil {
+			return transferDownloadResponse{}, err
+		}
+		result.Revision = revision
 	} else {
 		content, err := s.resolveDownloadContent(ctx, account, target)
 		if err != nil {
@@ -120,6 +129,16 @@ func (s *Server) resolveDownloadContent(ctx context.Context, account string, tar
 	if target.Kind == "shared" {
 		return s.Blobs.SharedDownloadMetadata(ctx, account, target.EntryID, target.Path)
 	}
+	if target.Kind == "pack_sticker" {
+		pack, err := s.Blobs.GetPack(ctx, account, target.EntryID)
+		if err != nil {
+			return blob.DownloadContent{}, err
+		}
+		if pack.Kind != blob.StickerPacks {
+			return blob.DownloadContent{}, fs.ErrInvalid
+		}
+		return s.Blobs.PackDownloadMetadata(ctx, account, target.EntryID, target.Path)
+	}
 	resolved, err := s.resolveTransferTarget(ctx, account, target)
 	if err != nil {
 		return blob.DownloadContent{}, err
@@ -131,6 +150,10 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 	expiresAt := time.Unix(ticket.Expiry, 0)
 	if ticket.Target.Kind == "skills_zip" {
 		s.serveSkillExport(w, r, ticket.Account, ticket.Target, ticket.Hash, expiresAt)
+		return
+	}
+	if ticket.Target.Kind == "pack_zip" {
+		s.servePackZip(w, r, ticket.Account, ticket.Target, ticket.Hash)
 		return
 	}
 	content, err := s.resolveDownloadContent(r.Context(), ticket.Account, ticket.Target)
@@ -151,7 +174,7 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 		}
 		disposition = attachmentDisposition(ticket.Target.Name, name)
 	}
-	if ticket.Target.Kind != "shared" && canRedirectDownload(r) {
+	if ticket.Target.Kind != "shared" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
 		public := ticket.Purpose == "download" && (ticket.Target.Kind == "file" || ticket.Target.Kind == "sticker")
 		location, err := s.Blobs.DownloadRedirect(r.Context(), content, contentType, disposition, expiresAt, public)
 		if err != nil {
@@ -182,7 +205,7 @@ func transferContentType(target transferTarget) string {
 	switch target.Kind {
 	case "instructions", "resident_instructions", "instructions_backup", "project_instructions", "memory", "index":
 		return "text/plain; charset=utf-8"
-	case "skills_zip":
+	case "skills_zip", "pack_zip":
 		return "application/zip"
 	default:
 		return "application/octet-stream"

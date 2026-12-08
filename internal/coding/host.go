@@ -36,7 +36,6 @@ type Conversation struct {
 	Workspace Workspace
 	Store     *session.Store
 	Session   *core.Session
-	Goal      *toolapi.Goal
 	Questions *Questions
 	sessionMu sync.RWMutex
 	startMu   sync.Mutex
@@ -113,7 +112,6 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	c := &Conversation{Host: h, Workspace: workspace, Store: store, Questions: ask,
 		plan: &toolapi.MemoryPlan{}, cancel: cancel}
-	c.Goal = toolapi.NewGoal(store.GoalState(), c.saveGoal)
 	cleanup := func(err error) (*Conversation, error) {
 		return nil, errors.Join(err, c.Close())
 	}
@@ -127,7 +125,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	c.commands.NoDefaultTimeout = true
 	files := workspace.files()
 	c.items = append(hostPathTools(files.All()), c.command(c.commands.ExecCommand(), "main"), c.command(c.commands.WriteStdin(), "main"),
-		toolapi.GetPlan(c.plan), toolapi.UpdatePlan(c.plan), c.Goal.Get(), c.Goal.Update())
+		toolapi.GetPlan(c.plan), toolapi.UpdatePlan(c.plan))
 	c.items = append(c.items, c.messageSearch())
 	webSearch, err := h.Config.WebSearchProvider()
 	if err != nil {
@@ -213,6 +211,11 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	if err != nil {
 		return cleanup(err)
 	}
+	if meta.ID == "" {
+		if err := c.SetPlanMode(setting.Enabled(h.Config.DefaultPlanMode)); err != nil {
+			return cleanup(err)
+		}
+	}
 	if err := store.InterruptCommands(); err != nil {
 		return cleanup(err)
 	}
@@ -281,12 +284,26 @@ func (c *Conversation) ChangeModel(ctx context.Context, name, effort string) err
 }
 
 func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall {
+	return c.call(mode, review, nil)
+}
+
+func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) core.AgentStreamCall {
 	role := ""
 	if review {
 		mode, role = prompt.Plan, "reviewer"
 	}
 	var compaction session.Compaction
-	call := core.AgentStreamCall{PrepareStep: c.prepare(mode, role, c.model, c.items, c.plan, true, preparation{compaction: &compaction})}
+	items := c.items
+	checklist := c.plan
+	if tracked != nil {
+		items = slices.DeleteFunc(slices.Clone(items), func(item modelapi.AgentTool) bool {
+			name := item.Info().Name
+			return name == "get_plan" || name == "update_plan"
+		})
+		items = append(items, c.trackedPlanTools(tracked.Plan.ID)...)
+		checklist = nil
+	}
+	call := core.AgentStreamCall{PrepareStep: c.prepare(mode, role, c.model, items, checklist, true, preparation{compaction: &compaction, tracked: tracked})}
 	retries := 3
 	if n := c.CurrentConfig().Connection().RequestMaxRetries; n != nil {
 		retries = *n
@@ -298,14 +315,6 @@ func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall 
 	}
 	attempt := 0
 	responseStarted := false
-	var continuationErr error
-	prepare := call.PrepareStep
-	call.PrepareStep = func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
-		if continuationErr != nil {
-			return ctx, core.PrepareStepResult{}, continuationErr
-		}
-		return prepare(ctx, step)
-	}
 	call.OnStepStart = func(step int) error {
 		attempt = 0
 		responseStarted = false
@@ -350,40 +359,24 @@ func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall 
 			failure.Kind = "stream"
 		}
 		failure.Message = c.Host.Config.Redact(failure.Message)
-		if mode == prompt.Execute && !errors.Is(err, context.Canceled) && !errors.Is(err, errSaveGoal) {
-			if saveErr := c.Goal.Block(failure.Message); saveErr != nil {
-				failure.Message += " · " + c.Host.Config.Redact(saveErr.Error())
-			}
-		}
 		_ = c.Session.Emit(context.Background(), "model.error", failure)
 	}
 	call.OnAgentFinish = func(*core.AgentResult) error {
-		if continuationErr == nil {
-			c.activities.finish(nil)
-		}
-		return continuationErr
+		c.activities.finish(nil)
+		return nil
 	}
 	call.OnHistory = func([]modelapi.Message) error {
 		return c.Session.Emit(context.Background(), session.ContextCompactedKind, compaction)
 	}
 	if mode == prompt.Plan {
 		call.AuthorizeTool = planToolAuthorizer(planShellEnabled(role, true))
-	} else {
+	} else if tracked != nil {
 		call.FollowUp = func() []modelapi.Message {
-			_, ok, err := c.Goal.Advance()
-			continuationErr = err
-			if !ok {
+			state, _, ok := c.Store.TrackedPlan(tracked.Plan.ID)
+			if !ok || state.Status != session.PlanActive {
 				return nil
 			}
-			return []modelapi.Message{goalContinuation("Continue the active goal.", nil)}
-		}
-		var reportedUsage modelapi.Usage
-		call.OnStreamFinish = func(usage modelapi.Usage, _ modelapi.FinishReason, _ modelapi.ProviderMetadata) error {
-			reportedUsage = usage
-			return nil
-		}
-		call.OnModelMessages = func([]modelapi.Message) error {
-			return c.Goal.RecordUsage(reportedUsage)
+			return []modelapi.Message{continuePlan("Continue the approved plan until its acceptance criteria are met or a concrete blocker prevents progress.")}
 		}
 	}
 	call.OnToolResult = func(result modelapi.ToolResultContent) error {
@@ -394,15 +387,17 @@ func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall 
 		}
 		switch result.ToolName {
 		case "update_plan":
-			plan, err := c.plan.GetPlan(context.Background())
-			if err != nil {
-				return err
+			var plan toolapi.PlanState
+			if tracked != nil {
+				_, plan, _ = c.Store.TrackedPlan(tracked.Plan.ID)
+			} else {
+				var err error
+				plan, err = c.plan.GetPlan(context.Background())
+				if err != nil {
+					return err
+				}
 			}
 			return c.Session.Emit(context.Background(), "plan.updated", plan)
-		case "update_goal":
-			if failure, ok := modelapi.AsToolResultOutputType[modelapi.ToolResultOutputContentError](result.Result); ok && errors.Is(failure.Error, errSaveGoal) {
-				return failure.Error
-			}
 		}
 		return nil
 	}
@@ -420,6 +415,9 @@ func (c *Conversation) StartWithFiles(ctx context.Context, mode prompt.Mode, tex
 		return nil, err
 	}
 	call := c.Call(mode, review)
+	if mode == prompt.Plan && !review {
+		ctx = session.WithPlanning(ctx)
+	}
 	call.Prompt = text
 	call.Files = files
 	return c.Session.Start(ctx, call)
@@ -451,6 +449,7 @@ type preparation struct {
 	compact    bool
 	compaction *session.Compaction
 	assignment *prompt.Fragment
+	tracked    *planRun
 }
 
 func planShellEnabled(role string, foreground bool) bool {
@@ -524,10 +523,13 @@ func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.Lan
 				state.Plan = jsonText(list)
 			}
 		}
-		if foreground && mode == prompt.Execute {
-			if goal := c.Goal.State(); goal.Status != "" {
-				state.Goal = jsonText(goal)
+		if tracked := options.tracked; tracked != nil {
+			if plan, checklist, ok := c.Store.TrackedPlan(tracked.Plan.ID); ok {
+				state.Plan = tracked.document + "\n\n" + jsonText(planContext(plan, checklist)) +
+					"\nUse update_plan to record progress. Use status completed with verification evidence after all acceptance criteria are met, or blocked with the concrete blocker when progress requires outside input."
 			}
+		}
+		if foreground && mode == prompt.Execute {
 			if tasks, err := c.backend.List(ctx); err == nil && len(tasks) > 0 {
 				for i := range tasks {
 					tasks[i].Result = ""
@@ -535,7 +537,7 @@ func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.Lan
 				state.Tasks = jsonText(tasks)
 			}
 		}
-		for _, item := range []struct{ kind, text string }{{"plan", state.Plan}, {"goal", state.Goal}, {"tasks", state.Tasks}} {
+		for _, item := range []struct{ kind, text string }{{"plan", state.Plan}, {"tasks", state.Tasks}} {
 			fragments = append(fragments, prompt.Fragment{Kind: item.kind, Source: "host", Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: item.text})
 		}
 		if terminals := c.terminalSummaries(); len(terminals) > 0 {

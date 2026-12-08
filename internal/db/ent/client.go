@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
+	"clara/internal/db/ent/assetchange"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/ent/auditsetting"
 	"clara/internal/db/ent/automation"
@@ -43,6 +44,7 @@ import (
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/desktopdevice"
@@ -62,6 +64,8 @@ import (
 	"clara/internal/db/ent/messagefeedbacksnapshotitem"
 	"clara/internal/db/ent/modelchannel"
 	"clara/internal/db/ent/modelprice"
+	"clara/internal/db/ent/nostrauthevent"
+	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/questionwait"
@@ -125,6 +129,8 @@ type Client struct {
 	AgentTickRun *AgentTickRunClient
 	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
 	AgentTickSubscription *AgentTickSubscriptionClient
+	// AssetChange is the client for interacting with the AssetChange builders.
+	AssetChange *AssetChangeClient
 	// AuditEntry is the client for interacting with the AuditEntry builders.
 	AuditEntry *AuditEntryClient
 	// AuditSetting is the client for interacting with the AuditSetting builders.
@@ -173,6 +179,8 @@ type Client struct {
 	Conversation *ConversationClient
 	// ConversationCreateRequest is the client for interacting with the ConversationCreateRequest builders.
 	ConversationCreateRequest *ConversationCreateRequestClient
+	// ConversationPlan is the client for interacting with the ConversationPlan builders.
+	ConversationPlan *ConversationPlanClient
 	// ConversationTitleJob is the client for interacting with the ConversationTitleJob builders.
 	ConversationTitleJob *ConversationTitleJobClient
 	// Delegation is the client for interacting with the Delegation builders.
@@ -211,6 +219,10 @@ type Client struct {
 	ModelChannel *ModelChannelClient
 	// ModelPrice is the client for interacting with the ModelPrice builders.
 	ModelPrice *ModelPriceClient
+	// NostrAuthEvent is the client for interacting with the NostrAuthEvent builders.
+	NostrAuthEvent *NostrAuthEventClient
+	// NostrChallenge is the client for interacting with the NostrChallenge builders.
+	NostrChallenge *NostrChallengeClient
 	// OIDCIdentity is the client for interacting with the OIDCIdentity builders.
 	OIDCIdentity *OIDCIdentityClient
 	// Passkey is the client for interacting with the Passkey builders.
@@ -300,6 +312,7 @@ func (c *Client) init() {
 	c.AgentTickObservation = NewAgentTickObservationClient(c.config)
 	c.AgentTickRun = NewAgentTickRunClient(c.config)
 	c.AgentTickSubscription = NewAgentTickSubscriptionClient(c.config)
+	c.AssetChange = NewAssetChangeClient(c.config)
 	c.AuditEntry = NewAuditEntryClient(c.config)
 	c.AuditSetting = NewAuditSettingClient(c.config)
 	c.Automation = NewAutomationClient(c.config)
@@ -324,6 +337,7 @@ func (c *Client) init() {
 	c.ContextOperation = NewContextOperationClient(c.config)
 	c.Conversation = NewConversationClient(c.config)
 	c.ConversationCreateRequest = NewConversationCreateRequestClient(c.config)
+	c.ConversationPlan = NewConversationPlanClient(c.config)
 	c.ConversationTitleJob = NewConversationTitleJobClient(c.config)
 	c.Delegation = NewDelegationClient(c.config)
 	c.DesktopDevice = NewDesktopDeviceClient(c.config)
@@ -343,6 +357,8 @@ func (c *Client) init() {
 	c.MessageFeedbackSnapshotItem = NewMessageFeedbackSnapshotItemClient(c.config)
 	c.ModelChannel = NewModelChannelClient(c.config)
 	c.ModelPrice = NewModelPriceClient(c.config)
+	c.NostrAuthEvent = NewNostrAuthEventClient(c.config)
+	c.NostrChallenge = NewNostrChallengeClient(c.config)
 	c.OIDCIdentity = NewOIDCIdentityClient(c.config)
 	c.Passkey = NewPasskeyClient(c.config)
 	c.QuestionWait = NewQuestionWaitClient(c.config)
@@ -478,6 +494,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AgentTickObservation:        NewAgentTickObservationClient(cfg),
 		AgentTickRun:                NewAgentTickRunClient(cfg),
 		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
+		AssetChange:                 NewAssetChangeClient(cfg),
 		AuditEntry:                  NewAuditEntryClient(cfg),
 		AuditSetting:                NewAuditSettingClient(cfg),
 		Automation:                  NewAutomationClient(cfg),
@@ -502,6 +519,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ContextOperation:            NewContextOperationClient(cfg),
 		Conversation:                NewConversationClient(cfg),
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
+		ConversationPlan:            NewConversationPlanClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
 		DesktopDevice:               NewDesktopDeviceClient(cfg),
@@ -521,6 +539,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		MessageFeedbackSnapshotItem: NewMessageFeedbackSnapshotItemClient(cfg),
 		ModelChannel:                NewModelChannelClient(cfg),
 		ModelPrice:                  NewModelPriceClient(cfg),
+		NostrAuthEvent:              NewNostrAuthEventClient(cfg),
+		NostrChallenge:              NewNostrChallengeClient(cfg),
 		OIDCIdentity:                NewOIDCIdentityClient(cfg),
 		Passkey:                     NewPasskeyClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
@@ -583,6 +603,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AgentTickObservation:        NewAgentTickObservationClient(cfg),
 		AgentTickRun:                NewAgentTickRunClient(cfg),
 		AgentTickSubscription:       NewAgentTickSubscriptionClient(cfg),
+		AssetChange:                 NewAssetChangeClient(cfg),
 		AuditEntry:                  NewAuditEntryClient(cfg),
 		AuditSetting:                NewAuditSettingClient(cfg),
 		Automation:                  NewAutomationClient(cfg),
@@ -607,6 +628,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ContextOperation:            NewContextOperationClient(cfg),
 		Conversation:                NewConversationClient(cfg),
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
+		ConversationPlan:            NewConversationPlanClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
 		DesktopDevice:               NewDesktopDeviceClient(cfg),
@@ -626,6 +648,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		MessageFeedbackSnapshotItem: NewMessageFeedbackSnapshotItemClient(cfg),
 		ModelChannel:                NewModelChannelClient(cfg),
 		ModelPrice:                  NewModelPriceClient(cfg),
+		NostrAuthEvent:              NewNostrAuthEventClient(cfg),
+		NostrChallenge:              NewNostrChallengeClient(cfg),
 		OIDCIdentity:                NewOIDCIdentityClient(cfg),
 		Passkey:                     NewPasskeyClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
@@ -692,25 +716,25 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
-		c.AgentTickSubscription, c.AuditEntry, c.AuditSetting, c.Automation,
-		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCharge,
-		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
-		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
+		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
+		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
+		c.BillingCharge, c.BillingReservation, c.BillingSubscription, c.BillingWindow,
+		c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
 		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
-		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
-		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
-		c.LoginGrant, c.ManagedModel, c.Message, c.MessageFeedback,
-		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.OIDCIdentity,
-		c.Passkey, c.QuestionWait, c.QueueOperation, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
-		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
-		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
-		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
-		c.WikiSearchTerm, c.WikiSpace,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationPlan,
+		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
+		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
+		c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel, c.Message,
+		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
+		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
+		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
+		c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun,
+		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
+		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
 	}
@@ -722,25 +746,25 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
-		c.AgentTickSubscription, c.AuditEntry, c.AuditSetting, c.Automation,
-		c.AutomationMessage, c.AutomationRun, c.BillingAdjustment, c.BillingCharge,
-		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
-		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
+		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
+		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
+		c.BillingCharge, c.BillingReservation, c.BillingSubscription, c.BillingWindow,
+		c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
 		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
-		c.Conversation, c.ConversationCreateRequest, c.ConversationTitleJob,
-		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
-		c.LoginGrant, c.ManagedModel, c.Message, c.MessageFeedback,
-		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.OIDCIdentity,
-		c.Passkey, c.QuestionWait, c.QueueOperation, c.RequestBody, c.RequestChange,
-		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
-		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.SidebarGroup, c.SidebarVersion, c.SpecialFile, c.StorageChange,
-		c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem,
-		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
-		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
-		c.WikiSearchTerm, c.WikiSpace,
+		c.Conversation, c.ConversationCreateRequest, c.ConversationPlan,
+		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
+		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
+		c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel, c.Message,
+		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
+		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
+		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
+		c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun,
+		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
+		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -765,6 +789,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AgentTickRun.mutate(ctx, m)
 	case *AgentTickSubscriptionMutation:
 		return c.AgentTickSubscription.mutate(ctx, m)
+	case *AssetChangeMutation:
+		return c.AssetChange.mutate(ctx, m)
 	case *AuditEntryMutation:
 		return c.AuditEntry.mutate(ctx, m)
 	case *AuditSettingMutation:
@@ -813,6 +839,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Conversation.mutate(ctx, m)
 	case *ConversationCreateRequestMutation:
 		return c.ConversationCreateRequest.mutate(ctx, m)
+	case *ConversationPlanMutation:
+		return c.ConversationPlan.mutate(ctx, m)
 	case *ConversationTitleJobMutation:
 		return c.ConversationTitleJob.mutate(ctx, m)
 	case *DelegationMutation:
@@ -851,6 +879,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ModelChannel.mutate(ctx, m)
 	case *ModelPriceMutation:
 		return c.ModelPrice.mutate(ctx, m)
+	case *NostrAuthEventMutation:
+		return c.NostrAuthEvent.mutate(ctx, m)
+	case *NostrChallengeMutation:
+		return c.NostrChallenge.mutate(ctx, m)
 	case *OIDCIdentityMutation:
 		return c.OIDCIdentity.mutate(ctx, m)
 	case *PasskeyMutation:
@@ -2611,6 +2643,155 @@ func (c *AgentTickSubscriptionClient) mutate(ctx context.Context, m *AgentTickSu
 		return (&AgentTickSubscriptionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AgentTickSubscription mutation op: %q", m.Op())
+	}
+}
+
+// AssetChangeClient is a client for the AssetChange schema.
+type AssetChangeClient struct {
+	config
+}
+
+// NewAssetChangeClient returns a client for the AssetChange from the given config.
+func NewAssetChangeClient(c config) *AssetChangeClient {
+	return &AssetChangeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `assetchange.Hooks(f(g(h())))`.
+func (c *AssetChangeClient) Use(hooks ...Hook) {
+	c.hooks.AssetChange = append(c.hooks.AssetChange, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `assetchange.Intercept(f(g(h())))`.
+func (c *AssetChangeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AssetChange = append(c.inters.AssetChange, interceptors...)
+}
+
+// Create returns a builder for creating a AssetChange entity.
+func (c *AssetChangeClient) Create() *AssetChangeCreate {
+	mutation := newAssetChangeMutation(c.config, OpCreate)
+	return &AssetChangeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AssetChange entities.
+func (c *AssetChangeClient) CreateBulk(builders ...*AssetChangeCreate) *AssetChangeCreateBulk {
+	return &AssetChangeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AssetChangeClient) MapCreateBulk(slice any, setFunc func(*AssetChangeCreate, int)) *AssetChangeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AssetChangeCreateBulk{err: fmt.Errorf("calling to AssetChangeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AssetChangeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AssetChangeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AssetChange.
+func (c *AssetChangeClient) Update() *AssetChangeUpdate {
+	mutation := newAssetChangeMutation(c.config, OpUpdate)
+	return &AssetChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AssetChangeClient) UpdateOne(_m *AssetChange) *AssetChangeUpdateOne {
+	mutation := newAssetChangeMutation(c.config, OpUpdateOne, withAssetChange(_m))
+	return &AssetChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AssetChangeClient) UpdateOneID(id int64) *AssetChangeUpdateOne {
+	mutation := newAssetChangeMutation(c.config, OpUpdateOne, withAssetChangeID(id))
+	return &AssetChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AssetChange.
+func (c *AssetChangeClient) Delete() *AssetChangeDelete {
+	mutation := newAssetChangeMutation(c.config, OpDelete)
+	return &AssetChangeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AssetChangeClient) DeleteOne(_m *AssetChange) *AssetChangeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AssetChangeClient) DeleteOneID(id int64) *AssetChangeDeleteOne {
+	builder := c.Delete().Where(assetchange.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AssetChangeDeleteOne{builder}
+}
+
+// Query returns a query builder for AssetChange.
+func (c *AssetChangeClient) Query() *AssetChangeQuery {
+	return &AssetChangeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAssetChange},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AssetChange entity by its id.
+func (c *AssetChangeClient) Get(ctx context.Context, id int64) (*AssetChange, error) {
+	return c.Query().Where(assetchange.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AssetChangeClient) GetX(ctx context.Context, id int64) *AssetChange {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryOwner queries the owner edge of a AssetChange.
+func (c *AssetChangeClient) QueryOwner(_m *AssetChange) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(assetchange.Table, assetchange.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, assetchange.OwnerTable, assetchange.OwnerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AssetChangeClient) Hooks() []Hook {
+	return c.hooks.AssetChange
+}
+
+// Interceptors returns the client interceptors.
+func (c *AssetChangeClient) Interceptors() []Interceptor {
+	return c.inters.AssetChange
+}
+
+func (c *AssetChangeClient) mutate(ctx context.Context, m *AssetChangeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AssetChangeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AssetChangeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AssetChangeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AssetChangeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AssetChange mutation op: %q", m.Op())
 	}
 }
 
@@ -6240,6 +6421,22 @@ func (c *ConversationClient) QueryMessages(_m *Conversation) *MessageQuery {
 	return query
 }
 
+// QueryPlans queries the plans edge of a Conversation.
+func (c *ConversationClient) QueryPlans(_m *Conversation) *ConversationPlanQuery {
+	query := (&ConversationPlanClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(conversationplan.Table, conversationplan.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.PlansTable, conversation.PlansColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryQuestionWaits queries the question_waits edge of a Conversation.
 func (c *ConversationClient) QueryQuestionWaits(_m *Conversation) *QuestionWaitQuery {
 	query := (&QuestionWaitClient{config: c.config}).Query()
@@ -6491,6 +6688,155 @@ func (c *ConversationCreateRequestClient) mutate(ctx context.Context, m *Convers
 		return (&ConversationCreateRequestDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ConversationCreateRequest mutation op: %q", m.Op())
+	}
+}
+
+// ConversationPlanClient is a client for the ConversationPlan schema.
+type ConversationPlanClient struct {
+	config
+}
+
+// NewConversationPlanClient returns a client for the ConversationPlan from the given config.
+func NewConversationPlanClient(c config) *ConversationPlanClient {
+	return &ConversationPlanClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `conversationplan.Hooks(f(g(h())))`.
+func (c *ConversationPlanClient) Use(hooks ...Hook) {
+	c.hooks.ConversationPlan = append(c.hooks.ConversationPlan, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `conversationplan.Intercept(f(g(h())))`.
+func (c *ConversationPlanClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ConversationPlan = append(c.inters.ConversationPlan, interceptors...)
+}
+
+// Create returns a builder for creating a ConversationPlan entity.
+func (c *ConversationPlanClient) Create() *ConversationPlanCreate {
+	mutation := newConversationPlanMutation(c.config, OpCreate)
+	return &ConversationPlanCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ConversationPlan entities.
+func (c *ConversationPlanClient) CreateBulk(builders ...*ConversationPlanCreate) *ConversationPlanCreateBulk {
+	return &ConversationPlanCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ConversationPlanClient) MapCreateBulk(slice any, setFunc func(*ConversationPlanCreate, int)) *ConversationPlanCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ConversationPlanCreateBulk{err: fmt.Errorf("calling to ConversationPlanClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ConversationPlanCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ConversationPlanCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ConversationPlan.
+func (c *ConversationPlanClient) Update() *ConversationPlanUpdate {
+	mutation := newConversationPlanMutation(c.config, OpUpdate)
+	return &ConversationPlanUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ConversationPlanClient) UpdateOne(_m *ConversationPlan) *ConversationPlanUpdateOne {
+	mutation := newConversationPlanMutation(c.config, OpUpdateOne, withConversationPlan(_m))
+	return &ConversationPlanUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ConversationPlanClient) UpdateOneID(id string) *ConversationPlanUpdateOne {
+	mutation := newConversationPlanMutation(c.config, OpUpdateOne, withConversationPlanID(id))
+	return &ConversationPlanUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ConversationPlan.
+func (c *ConversationPlanClient) Delete() *ConversationPlanDelete {
+	mutation := newConversationPlanMutation(c.config, OpDelete)
+	return &ConversationPlanDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ConversationPlanClient) DeleteOne(_m *ConversationPlan) *ConversationPlanDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ConversationPlanClient) DeleteOneID(id string) *ConversationPlanDeleteOne {
+	builder := c.Delete().Where(conversationplan.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ConversationPlanDeleteOne{builder}
+}
+
+// Query returns a query builder for ConversationPlan.
+func (c *ConversationPlanClient) Query() *ConversationPlanQuery {
+	return &ConversationPlanQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeConversationPlan},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ConversationPlan entity by its id.
+func (c *ConversationPlanClient) Get(ctx context.Context, id string) (*ConversationPlan, error) {
+	return c.Query().Where(conversationplan.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ConversationPlanClient) GetX(ctx context.Context, id string) *ConversationPlan {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryConversation queries the conversation edge of a ConversationPlan.
+func (c *ConversationPlanClient) QueryConversation(_m *ConversationPlan) *ConversationQuery {
+	query := (&ConversationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversationplan.Table, conversationplan.FieldID, id),
+			sqlgraph.To(conversation.Table, conversation.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, conversationplan.ConversationTable, conversationplan.ConversationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ConversationPlanClient) Hooks() []Hook {
+	return c.hooks.ConversationPlan
+}
+
+// Interceptors returns the client interceptors.
+func (c *ConversationPlanClient) Interceptors() []Interceptor {
+	return c.inters.ConversationPlan
+}
+
+func (c *ConversationPlanClient) mutate(ctx context.Context, m *ConversationPlanMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ConversationPlanCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ConversationPlanUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ConversationPlanUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ConversationPlanDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ConversationPlan mutation op: %q", m.Op())
 	}
 }
 
@@ -9423,6 +9769,288 @@ func (c *ModelPriceClient) mutate(ctx context.Context, m *ModelPriceMutation) (V
 	}
 }
 
+// NostrAuthEventClient is a client for the NostrAuthEvent schema.
+type NostrAuthEventClient struct {
+	config
+}
+
+// NewNostrAuthEventClient returns a client for the NostrAuthEvent from the given config.
+func NewNostrAuthEventClient(c config) *NostrAuthEventClient {
+	return &NostrAuthEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `nostrauthevent.Hooks(f(g(h())))`.
+func (c *NostrAuthEventClient) Use(hooks ...Hook) {
+	c.hooks.NostrAuthEvent = append(c.hooks.NostrAuthEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `nostrauthevent.Intercept(f(g(h())))`.
+func (c *NostrAuthEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NostrAuthEvent = append(c.inters.NostrAuthEvent, interceptors...)
+}
+
+// Create returns a builder for creating a NostrAuthEvent entity.
+func (c *NostrAuthEventClient) Create() *NostrAuthEventCreate {
+	mutation := newNostrAuthEventMutation(c.config, OpCreate)
+	return &NostrAuthEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NostrAuthEvent entities.
+func (c *NostrAuthEventClient) CreateBulk(builders ...*NostrAuthEventCreate) *NostrAuthEventCreateBulk {
+	return &NostrAuthEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NostrAuthEventClient) MapCreateBulk(slice any, setFunc func(*NostrAuthEventCreate, int)) *NostrAuthEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NostrAuthEventCreateBulk{err: fmt.Errorf("calling to NostrAuthEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NostrAuthEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NostrAuthEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NostrAuthEvent.
+func (c *NostrAuthEventClient) Update() *NostrAuthEventUpdate {
+	mutation := newNostrAuthEventMutation(c.config, OpUpdate)
+	return &NostrAuthEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NostrAuthEventClient) UpdateOne(_m *NostrAuthEvent) *NostrAuthEventUpdateOne {
+	mutation := newNostrAuthEventMutation(c.config, OpUpdateOne, withNostrAuthEvent(_m))
+	return &NostrAuthEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NostrAuthEventClient) UpdateOneID(id string) *NostrAuthEventUpdateOne {
+	mutation := newNostrAuthEventMutation(c.config, OpUpdateOne, withNostrAuthEventID(id))
+	return &NostrAuthEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NostrAuthEvent.
+func (c *NostrAuthEventClient) Delete() *NostrAuthEventDelete {
+	mutation := newNostrAuthEventMutation(c.config, OpDelete)
+	return &NostrAuthEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NostrAuthEventClient) DeleteOne(_m *NostrAuthEvent) *NostrAuthEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NostrAuthEventClient) DeleteOneID(id string) *NostrAuthEventDeleteOne {
+	builder := c.Delete().Where(nostrauthevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NostrAuthEventDeleteOne{builder}
+}
+
+// Query returns a query builder for NostrAuthEvent.
+func (c *NostrAuthEventClient) Query() *NostrAuthEventQuery {
+	return &NostrAuthEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNostrAuthEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NostrAuthEvent entity by its id.
+func (c *NostrAuthEventClient) Get(ctx context.Context, id string) (*NostrAuthEvent, error) {
+	return c.Query().Where(nostrauthevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NostrAuthEventClient) GetX(ctx context.Context, id string) *NostrAuthEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NostrAuthEventClient) Hooks() []Hook {
+	return c.hooks.NostrAuthEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *NostrAuthEventClient) Interceptors() []Interceptor {
+	return c.inters.NostrAuthEvent
+}
+
+func (c *NostrAuthEventClient) mutate(ctx context.Context, m *NostrAuthEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NostrAuthEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NostrAuthEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NostrAuthEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NostrAuthEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown NostrAuthEvent mutation op: %q", m.Op())
+	}
+}
+
+// NostrChallengeClient is a client for the NostrChallenge schema.
+type NostrChallengeClient struct {
+	config
+}
+
+// NewNostrChallengeClient returns a client for the NostrChallenge from the given config.
+func NewNostrChallengeClient(c config) *NostrChallengeClient {
+	return &NostrChallengeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `nostrchallenge.Hooks(f(g(h())))`.
+func (c *NostrChallengeClient) Use(hooks ...Hook) {
+	c.hooks.NostrChallenge = append(c.hooks.NostrChallenge, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `nostrchallenge.Intercept(f(g(h())))`.
+func (c *NostrChallengeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NostrChallenge = append(c.inters.NostrChallenge, interceptors...)
+}
+
+// Create returns a builder for creating a NostrChallenge entity.
+func (c *NostrChallengeClient) Create() *NostrChallengeCreate {
+	mutation := newNostrChallengeMutation(c.config, OpCreate)
+	return &NostrChallengeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NostrChallenge entities.
+func (c *NostrChallengeClient) CreateBulk(builders ...*NostrChallengeCreate) *NostrChallengeCreateBulk {
+	return &NostrChallengeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NostrChallengeClient) MapCreateBulk(slice any, setFunc func(*NostrChallengeCreate, int)) *NostrChallengeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NostrChallengeCreateBulk{err: fmt.Errorf("calling to NostrChallengeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NostrChallengeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NostrChallengeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NostrChallenge.
+func (c *NostrChallengeClient) Update() *NostrChallengeUpdate {
+	mutation := newNostrChallengeMutation(c.config, OpUpdate)
+	return &NostrChallengeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NostrChallengeClient) UpdateOne(_m *NostrChallenge) *NostrChallengeUpdateOne {
+	mutation := newNostrChallengeMutation(c.config, OpUpdateOne, withNostrChallenge(_m))
+	return &NostrChallengeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NostrChallengeClient) UpdateOneID(id string) *NostrChallengeUpdateOne {
+	mutation := newNostrChallengeMutation(c.config, OpUpdateOne, withNostrChallengeID(id))
+	return &NostrChallengeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NostrChallenge.
+func (c *NostrChallengeClient) Delete() *NostrChallengeDelete {
+	mutation := newNostrChallengeMutation(c.config, OpDelete)
+	return &NostrChallengeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NostrChallengeClient) DeleteOne(_m *NostrChallenge) *NostrChallengeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NostrChallengeClient) DeleteOneID(id string) *NostrChallengeDeleteOne {
+	builder := c.Delete().Where(nostrchallenge.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NostrChallengeDeleteOne{builder}
+}
+
+// Query returns a query builder for NostrChallenge.
+func (c *NostrChallengeClient) Query() *NostrChallengeQuery {
+	return &NostrChallengeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNostrChallenge},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NostrChallenge entity by its id.
+func (c *NostrChallengeClient) Get(ctx context.Context, id string) (*NostrChallenge, error) {
+	return c.Query().Where(nostrchallenge.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NostrChallengeClient) GetX(ctx context.Context, id string) *NostrChallenge {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QuerySession queries the session edge of a NostrChallenge.
+func (c *NostrChallengeClient) QuerySession(_m *NostrChallenge) *SessionQuery {
+	query := (&SessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(nostrchallenge.Table, nostrchallenge.FieldID, id),
+			sqlgraph.To(session.Table, session.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, nostrchallenge.SessionTable, nostrchallenge.SessionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *NostrChallengeClient) Hooks() []Hook {
+	return c.hooks.NostrChallenge
+}
+
+// Interceptors returns the client interceptors.
+func (c *NostrChallengeClient) Interceptors() []Interceptor {
+	return c.inters.NostrChallenge
+}
+
+func (c *NostrChallengeClient) mutate(ctx context.Context, m *NostrChallengeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NostrChallengeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NostrChallengeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NostrChallengeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NostrChallengeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown NostrChallenge mutation op: %q", m.Op())
+	}
+}
+
 // OIDCIdentityClient is a client for the OIDCIdentity schema.
 type OIDCIdentityClient struct {
 	config
@@ -11786,6 +12414,22 @@ func (c *SessionClient) QueryDesktopLoginCodes(_m *Session) *DesktopLoginCodeQue
 			sqlgraph.From(session.Table, session.FieldID, id),
 			sqlgraph.To(desktoplogincode.Table, desktoplogincode.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopLoginCodesTable, session.DesktopLoginCodesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryNostrChallenges queries the nostr_challenges edge of a Session.
+func (c *SessionClient) QueryNostrChallenges(_m *Session) *NostrChallengeQuery {
+	query := (&NostrChallengeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, id),
+			sqlgraph.To(nostrchallenge.Table, nostrchallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, session.NostrChallengesTable, session.NostrChallengesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -14900,42 +15544,42 @@ func (c *WikiSpaceClient) mutate(ctx context.Context, m *WikiSpaceMutation) (Val
 type (
 	hooks struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
-		AgentTickObservation, AgentTickRun, AgentTickSubscription, AuditEntry,
-		AuditSetting, Automation, AutomationMessage, AutomationRun, BillingAdjustment,
-		BillingCharge, BillingReservation, BillingSubscription, BillingWindow, Blob,
-		BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
-		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		AgentTickObservation, AgentTickRun, AgentTickSubscription, AssetChange,
+		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
+		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
+		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
+		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationTitleJob, Delegation, DesktopDevice,
-		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File, Goal,
-		IndexDocument, Installation, LoginGrant, ManagedModel, Message,
+		ConversationCreateRequest, ConversationPlan, ConversationTitleJob, Delegation,
+		DesktopDevice, DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event,
+		File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
-		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
-		ResidentRetiredRun, Run, RuntimeSetting, SSHKey, Session, SidebarGroup,
-		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
-		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
-		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
-		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
+		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
+		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
+		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
+		Session, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
+		StorageGrant, StorageTerm, Submission, TrashFile, TrashItem, TurnInput,
+		UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage,
+		WikiRevision, WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
-		AgentTickObservation, AgentTickRun, AgentTickSubscription, AuditEntry,
-		AuditSetting, Automation, AutomationMessage, AutomationRun, BillingAdjustment,
-		BillingCharge, BillingReservation, BillingSubscription, BillingWindow, Blob,
-		BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
-		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		AgentTickObservation, AgentTickRun, AgentTickSubscription, AssetChange,
+		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
+		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
+		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
+		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationTitleJob, Delegation, DesktopDevice,
-		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File, Goal,
-		IndexDocument, Installation, LoginGrant, ManagedModel, Message,
+		ConversationCreateRequest, ConversationPlan, ConversationTitleJob, Delegation,
+		DesktopDevice, DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event,
+		File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
-		OIDCIdentity, Passkey, QuestionWait, QueueOperation, RequestBody,
-		RequestChange, RequestLog, RequestSetting, ResidentAgent, ResidentEvent,
-		ResidentRetiredRun, Run, RuntimeSetting, SSHKey, Session, SidebarGroup,
-		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
-		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
-		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
-		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
+		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
+		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
+		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
+		Session, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
+		StorageGrant, StorageTerm, Submission, TrashFile, TrashItem, TurnInput,
+		UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage,
+		WikiRevision, WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
 	}
 )

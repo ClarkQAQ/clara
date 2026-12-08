@@ -73,6 +73,32 @@ func (_u *AccountUpdate) SetNillableEmail(v *string) *AccountUpdate {
 	return _u
 }
 
+// ClearEmail clears the value of the "email" field.
+func (_u *AccountUpdate) ClearEmail() *AccountUpdate {
+	_u.mutation.ClearEmail()
+	return _u
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (_u *AccountUpdate) SetNostrPubkey(v string) *AccountUpdate {
+	_u.mutation.SetNostrPubkey(v)
+	return _u
+}
+
+// SetNillableNostrPubkey sets the "nostr_pubkey" field if the given value is not nil.
+func (_u *AccountUpdate) SetNillableNostrPubkey(v *string) *AccountUpdate {
+	if v != nil {
+		_u.SetNostrPubkey(*v)
+	}
+	return _u
+}
+
+// ClearNostrPubkey clears the value of the "nostr_pubkey" field.
+func (_u *AccountUpdate) ClearNostrPubkey() *AccountUpdate {
+	_u.mutation.ClearNostrPubkey()
+	return _u
+}
+
 // SetPasswordHash sets the "password_hash" field.
 func (_u *AccountUpdate) SetPasswordHash(v string) *AccountUpdate {
 	_u.mutation.SetPasswordHash(v)
@@ -1313,6 +1339,15 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(account.FieldEmail, field.TypeString, value)
+	}
+	if _u.mutation.EmailCleared() {
+		_spec.ClearField(account.FieldEmail, field.TypeString)
+	}
+	if value, ok := _u.mutation.NostrPubkey(); ok {
+		_spec.SetField(account.FieldNostrPubkey, field.TypeString, value)
+	}
+	if _u.mutation.NostrPubkeyCleared() {
+		_spec.ClearField(account.FieldNostrPubkey, field.TypeString)
 	}
 	if value, ok := _u.mutation.PasswordHash(); ok {
 		_spec.SetField(account.FieldPasswordHash, field.TypeString, value)
@@ -2708,6 +2743,32 @@ func (_u *AccountUpdateOne) SetNillableEmail(v *string) *AccountUpdateOne {
 	return _u
 }
 
+// ClearEmail clears the value of the "email" field.
+func (_u *AccountUpdateOne) ClearEmail() *AccountUpdateOne {
+	_u.mutation.ClearEmail()
+	return _u
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (_u *AccountUpdateOne) SetNostrPubkey(v string) *AccountUpdateOne {
+	_u.mutation.SetNostrPubkey(v)
+	return _u
+}
+
+// SetNillableNostrPubkey sets the "nostr_pubkey" field if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableNostrPubkey(v *string) *AccountUpdateOne {
+	if v != nil {
+		_u.SetNostrPubkey(*v)
+	}
+	return _u
+}
+
+// ClearNostrPubkey clears the value of the "nostr_pubkey" field.
+func (_u *AccountUpdateOne) ClearNostrPubkey() *AccountUpdateOne {
+	_u.mutation.ClearNostrPubkey()
+	return _u
+}
+
 // SetPasswordHash sets the "password_hash" field.
 func (_u *AccountUpdateOne) SetPasswordHash(v string) *AccountUpdateOne {
 	_u.mutation.SetPasswordHash(v)
@@ -3978,6 +4039,15 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(account.FieldEmail, field.TypeString, value)
+	}
+	if _u.mutation.EmailCleared() {
+		_spec.ClearField(account.FieldEmail, field.TypeString)
+	}
+	if value, ok := _u.mutation.NostrPubkey(); ok {
+		_spec.SetField(account.FieldNostrPubkey, field.TypeString, value)
+	}
+	if _u.mutation.NostrPubkeyCleared() {
+		_spec.ClearField(account.FieldNostrPubkey, field.TypeString)
 	}
 	if value, ok := _u.mutation.PasswordHash(); ok {
 		_spec.SetField(account.FieldPasswordHash, field.TypeString, value)

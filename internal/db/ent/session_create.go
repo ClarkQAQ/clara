@@ -6,6 +6,7 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/logingrant"
+	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/session"
 	"context"
 	"errors"
@@ -47,6 +48,20 @@ func (_c *SessionCreate) SetOriginID(v string) *SessionCreate {
 func (_c *SessionCreate) SetNillableOriginID(v *string) *SessionCreate {
 	if v != nil {
 		_c.SetOriginID(*v)
+	}
+	return _c
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (_c *SessionCreate) SetNostrPubkey(v string) *SessionCreate {
+	_c.mutation.SetNostrPubkey(v)
+	return _c
+}
+
+// SetNillableNostrPubkey sets the "nostr_pubkey" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableNostrPubkey(v *string) *SessionCreate {
+	if v != nil {
+		_c.SetNostrPubkey(*v)
 	}
 	return _c
 }
@@ -120,6 +135,21 @@ func (_c *SessionCreate) AddDesktopLoginCodes(v ...*DesktopLoginCode) *SessionCr
 	return _c.AddDesktopLoginCodeIDs(ids...)
 }
 
+// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
+func (_c *SessionCreate) AddNostrChallengeIDs(ids ...string) *SessionCreate {
+	_c.mutation.AddNostrChallengeIDs(ids...)
+	return _c
+}
+
+// AddNostrChallenges adds the "nostr_challenges" edges to the NostrChallenge entity.
+func (_c *SessionCreate) AddNostrChallenges(v ...*NostrChallenge) *SessionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddNostrChallengeIDs(ids...)
+}
+
 // Mutation returns the SessionMutation object of the builder.
 func (_c *SessionCreate) Mutation() *SessionMutation {
 	return _c.mutation
@@ -159,6 +189,10 @@ func (_c *SessionCreate) defaults() {
 		v := session.DefaultOriginID
 		_c.mutation.SetOriginID(v)
 	}
+	if _, ok := _c.mutation.NostrPubkey(); !ok {
+		v := session.DefaultNostrPubkey
+		_c.mutation.SetNostrPubkey(v)
+	}
 	if _, ok := _c.mutation.SecurityVerifiedAt(); !ok {
 		v := session.DefaultSecurityVerifiedAt
 		_c.mutation.SetSecurityVerifiedAt(v)
@@ -179,6 +213,9 @@ func (_c *SessionCreate) check() error {
 	}
 	if _, ok := _c.mutation.OriginID(); !ok {
 		return &ValidationError{Name: "origin_id", err: errors.New(`ent: missing required field "Session.origin_id"`)}
+	}
+	if _, ok := _c.mutation.NostrPubkey(); !ok {
+		return &ValidationError{Name: "nostr_pubkey", err: errors.New(`ent: missing required field "Session.nostr_pubkey"`)}
 	}
 	if _, ok := _c.mutation.SecurityVerifiedAt(); !ok {
 		return &ValidationError{Name: "security_verified_at", err: errors.New(`ent: missing required field "Session.security_verified_at"`)}
@@ -238,6 +275,10 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)
 		_node.OriginID = value
 	}
+	if value, ok := _c.mutation.NostrPubkey(); ok {
+		_spec.SetField(session.FieldNostrPubkey, field.TypeString, value)
+		_node.NostrPubkey = value
+	}
 	if value, ok := _c.mutation.SecurityVerifiedAt(); ok {
 		_spec.SetField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 		_node.SecurityVerifiedAt = value
@@ -288,6 +329,22 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.NostrChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -386,6 +443,18 @@ func (u *SessionUpsert) SetOriginID(v string) *SessionUpsert {
 // UpdateOriginID sets the "origin_id" field to the value that was provided on create.
 func (u *SessionUpsert) UpdateOriginID() *SessionUpsert {
 	u.SetExcluded(session.FieldOriginID)
+	return u
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (u *SessionUpsert) SetNostrPubkey(v string) *SessionUpsert {
+	u.Set(session.FieldNostrPubkey, v)
+	return u
+}
+
+// UpdateNostrPubkey sets the "nostr_pubkey" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateNostrPubkey() *SessionUpsert {
+	u.SetExcluded(session.FieldNostrPubkey)
 	return u
 }
 
@@ -513,6 +582,20 @@ func (u *SessionUpsertOne) SetOriginID(v string) *SessionUpsertOne {
 func (u *SessionUpsertOne) UpdateOriginID() *SessionUpsertOne {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateOriginID()
+	})
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (u *SessionUpsertOne) SetNostrPubkey(v string) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetNostrPubkey(v)
+	})
+}
+
+// UpdateNostrPubkey sets the "nostr_pubkey" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateNostrPubkey() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateNostrPubkey()
 	})
 }
 
@@ -812,6 +895,20 @@ func (u *SessionUpsertBulk) SetOriginID(v string) *SessionUpsertBulk {
 func (u *SessionUpsertBulk) UpdateOriginID() *SessionUpsertBulk {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateOriginID()
+	})
+}
+
+// SetNostrPubkey sets the "nostr_pubkey" field.
+func (u *SessionUpsertBulk) SetNostrPubkey(v string) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetNostrPubkey(v)
+	})
+}
+
+// UpdateNostrPubkey sets the "nostr_pubkey" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateNostrPubkey() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateNostrPubkey()
 	})
 }
 

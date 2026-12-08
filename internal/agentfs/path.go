@@ -24,11 +24,12 @@ const (
 	IndexRoot               = MountRoot + "/index"
 	SkillsRoot              = MountRoot + "/skills"
 	StickersRoot            = MountRoot + "/stickers"
+	SkillPacksRoot          = MountRoot + "/skill-packs"
+	StickerPacksRoot        = MountRoot + "/sticker-packs"
 	ProjectInstructionsRoot = MountRoot + "/project"
 	ProjectInstructionsPath = ProjectInstructionsRoot + "/AGENTS.md"
 	WikiRoot                = MountRoot + "/wiki"
 	SharedRoot              = MountRoot + "/shared"
-	SharedSkillsRoot        = MountRoot + "/shared-skills"
 	DefaultCwd              = "local://" + SpaceRoot
 )
 
@@ -43,6 +44,8 @@ var accountMounts = [...]accountMount{
 	{path: IndexRoot, scope: blob.Index},
 	{path: SkillsRoot, scope: blob.Skills},
 	{path: StickersRoot, scope: blob.Stickers},
+	{path: SkillPacksRoot, scope: blob.SkillPacks},
+	{path: StickerPacksRoot, scope: blob.StickerPacks},
 }
 
 func WorkspacePath(root, name string) string {
@@ -98,6 +101,17 @@ func StoragePath(root, virtual string) (string, bool) {
 
 func pathIn(name, root string) bool {
 	return name == root || strings.HasPrefix(name, root+"/")
+}
+
+// SharedPath splits a resolved workspace path into a share ID and the absolute
+// path inside that share. The share root has a path of /.
+func SharedPath(name string) (id string, relative string, ok bool) {
+	tail, ok := strings.CutPrefix(name, SharedRoot+"/")
+	if !ok || tail == "" {
+		return "", "", false
+	}
+	id, relative, _ = strings.Cut(tail, "/")
+	return id, "/" + relative, true
 }
 
 // Legacy paths resolve to the same entries without adding a second directory tree.

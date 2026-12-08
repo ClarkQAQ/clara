@@ -9,7 +9,6 @@ import (
 
 	"clara/internal/session"
 	"clara/pkg/core/prompt"
-	"clara/pkg/tool"
 	"clara/pkg/util/localtime"
 )
 
@@ -107,8 +106,11 @@ func (a *app) status() string {
 
 func (a *app) statusLine() string {
 	p := &a.view
-	goal := a.goalState()
-	label := goalStatusLabel(goal.Status)
+	var plan *session.Plan
+	if a.conv != nil {
+		plan = a.conv.Store.Meta().Plan
+	}
+	label := planStatusLabel(plan)
 	compact := label
 	right := compact
 	if a.mode == prompt.Plan {
@@ -121,9 +123,10 @@ func (a *app) statusLine() string {
 		if label != "" {
 			compact += " · " + label
 			right += " · " + label
+			if a.run == nil && a.op == nil && (plan.Status == session.PlanPaused || plan.Status == session.PlanBlocked) {
+				right += " (/continue)"
+			}
 		}
-	} else if a.run == nil && a.op == nil && (goal.Status == tool.GoalPaused || goal.Status == tool.GoalBlocked || goal.Status == tool.GoalActive) {
-		right += " (/continue)"
 	}
 	left := a.status()
 	if widthOf(right)+24 > p.width {
@@ -153,18 +156,21 @@ func (a *app) statusLine() string {
 	return p.style(dim, left) + strings.Repeat(" ", spaces) + p.style(purple, right)
 }
 
-func goalStatusLabel(status tool.GoalStatus) string {
-	switch status {
-	case tool.GoalActive:
-		return "Goal active"
-	case tool.GoalPaused:
-		return "Goal paused"
-	case tool.GoalBlocked:
-		return "Goal blocked"
-	case tool.GoalCompleted:
-		return "Goal completed"
-	case tool.GoalExhausted:
-		return "Goal budget exhausted"
+func planStatusLabel(plan *session.Plan) string {
+	if plan == nil {
+		return ""
+	}
+	switch plan.Status {
+	case session.PlanActive:
+		return "Executing"
+	case session.PlanPaused:
+		return "Paused"
+	case session.PlanBlocked:
+		return "Blocked"
+	case session.PlanCompleted:
+		return "Completed"
+	case session.PlanStopped:
+		return "Stopped"
 	default:
 		return ""
 	}
@@ -205,8 +211,11 @@ func (a *app) showStatus() {
 		cacheLabel("Session cache", meta.SessionCache), cacheLabel("Round / last round cache", meta.RoundCache),
 		fmt.Sprintf("MCP  %d configured servers", len(a.conv.MCPStatuses())),
 	}
-	if goal := a.goalState(); goal.Status != "" {
-		lines = append(lines, goalStatusLabel(goal.Status), "Goal objective  "+goal.Objective)
+	if plan := meta.Plan; plan != nil {
+		lines = append(lines, "Plan  "+planStatusLabel(plan), plan.Objective)
+		if plan.Summary != "" {
+			lines = append(lines, plan.Summary)
+		}
 	}
 	a.view.message("notice", strings.Join(lines, "\n"))
 }

@@ -28,9 +28,18 @@ type Values struct {
 }
 
 type Account struct {
-	Registration bool          `json:"registration"`
-	SessionTTL   time.Duration `json:"session_ttl_ns"`
+	Registration   bool           `json:"registration"`
+	SessionTTL     time.Duration  `json:"session_ttl_ns"`
+	NostrAdmission NostrAdmission `json:"nostr_admission,omitempty"`
 }
+
+type NostrAdmission int32
+
+const (
+	NostrAdmissionOff NostrAdmission = iota
+	NostrAdmissionCustodied
+	NostrAdmissionPhoneVerified
+)
 
 type Agent struct {
 	MaxConcurrentTurns   int   `json:"max_concurrent_turns"`
@@ -96,6 +105,7 @@ func (v *Values) normalize() error {
 		message string
 	}{
 		{v.Account.SessionTTL < time.Millisecond, "settings_session_ttl_invalid", "Session lifetime must be at least 1 millisecond"},
+		{v.Account.NostrAdmission < NostrAdmissionOff || v.Account.NostrAdmission > NostrAdmissionPhoneVerified, "settings_nostr_admission_invalid", "Invalid Nostr admission requirement"},
 		{v.Agent.MaxConcurrentTurns < 1, "settings_site_concurrency_invalid", "Site concurrent turn limit must be at least 1"},
 		{v.Agent.QuotaConcurrentTurns < 0, "settings_account_concurrency_invalid", "Account concurrent turn limit cannot be negative"},
 		{v.Agent.QuotaTokensPerMonth < 0, "settings_token_quota_invalid", "Monthly account token quota cannot be negative"},

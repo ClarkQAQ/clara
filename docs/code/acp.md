@@ -17,6 +17,10 @@ Clara extension methods use the `_dev.claracode/` prefix on the wire. These meth
 | `session/search` | Pass `search` with `query`, optional `scope` (`current` or `project`), and optional `cursor`. The default scope is `current`. The result returns matching transcript snippets and an optional `next` cursor for the same query. |
 | `session/context` | Returns assembled prompt messages, up to 20 recent history messages, tool schemas, and context estimates. |
 | `session/fold` | Retains the latest complete exchange in working context and keeps the saved history available. |
+| `session/plan_mode` | Pass `planMode` to save the input mode. Turning it off pauses an active approved plan. |
+| `session/discard_plan` | Pass the workflow ID as `runId` to discard the proposal or stop its execution. |
+
+Clients can also advertise `dev.claracode/planWorkflow` for the persisted plan workflow. The history response includes the input mode on the session, the pending proposal, and the last approved plan if they exist. Submit an ACP prompt with `dev.claracode/approvePlan` set to the proposal turn ID or `dev.claracode/resumePlan` set to the workflow ID in `_meta`. The prompt may omit content blocks for these actions. Standard ACP clients keep their session mode selection and can send ordinary prompts without the extension.
 
 ## Use an external ACP agent
 

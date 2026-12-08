@@ -198,7 +198,7 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	if usage, err := service.Blobs.Usage(ctx, "owner"); err != nil || usage != spaceBytes+pageBytes+int64(len(sourceBody)) {
 		t.Fatalf("owner logical usage = %d, %v", usage, err)
 	}
-	if _, err := service.UploadAttachment(ctx, "editor", space.ID, created.ID, "quota.bin", strings.NewReader(strings.Repeat("x", 4500))); !errors.Is(err, blob.ErrQuota) {
+	if _, err := service.UploadAttachment(ctx, "editor", space.ID, created.ID, "quota.bin", "", strings.NewReader(strings.Repeat("x", 4500))); !errors.Is(err, blob.ErrQuota) {
 		t.Fatalf("shared upload should use owner quota: %v", err)
 	}
 	assets, err := service.ListAttachments(ctx, "viewer", space.ID, created.ID)

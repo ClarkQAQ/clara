@@ -1,31 +1,40 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { DurationInput } from './admin-settings-inputs'
-import { billingAmountPattern } from './admin-settings-values'
+import { billingAmountPattern, unlimitedSubscriptionDuration } from './admin-settings-values'
 import { Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
 import { SettingRow } from './settings-components'
 import type { RuntimeBillingSettings } from './rpc/cloud/v1/runtime_settings_pb'
 
 type TierDraft = Omit<RuntimeBillingSettings['tiers'][number], '$typeName' | '$unknown' | 'windows'> & {
+  noExpiration: boolean
   windows: Omit<RuntimeBillingSettings['tiers'][number]['windows'][number], '$typeName' | '$unknown'>[]
 }
 
+const initialDuration = '720h'
+
 export function BillingSettingsFields({settings, edited}: {
-  settings: Pick<RuntimeBillingSettings, 'currency' | 'tiers'>
+  settings: Pick<RuntimeBillingSettings, 'currency' | 'tiers' | 'defaultTierId'>
   edited: () => void
 }) {
-  const [tiers, setTiers] = useState<TierDraft[]>(settings.tiers)
+  const defaultTierControl = useId()
+  const [defaultTierId, setDefaultTierId] = useState(settings.defaultTierId)
+  const [tiers, setTiers] = useState<TierDraft[]>(() => settings.tiers.map(tier => {
+    const noExpiration = tier.defaultDuration === unlimitedSubscriptionDuration
+    return {...tier, noExpiration, defaultDuration: noExpiration ? initialDuration : tier.defaultDuration}
+  }))
   function updateTier(id: string, next: Partial<TierDraft>) {
     setTiers(current => current.map(tier => tier.id === id ? {...tier, ...next} : tier))
     edited()
   }
   function addTier() {
-    const tier = {id: crypto.randomUUID(), name: '', defaultDuration: '720h', unlimited: false, windows: []}
+    const tier = {id: crypto.randomUUID(), name: '', defaultDuration: initialDuration, noExpiration: false, unlimited: false, windows: []}
     setTiers(current => [...current, tier])
     edited()
   }
   function removeTier(id: string) {
     setTiers(current => current.filter(tier => tier.id !== id))
+    setDefaultTierId(current => current === id ? '' : current)
     edited()
   }
   function addWindow(tier: TierDraft) {
@@ -35,6 +44,13 @@ export function BillingSettingsFields({settings, edited}: {
 
   return <div className="billing-tiers">
     <SettingRow label="计价币种">{settings.currency || '—'}</SettingRow>
+    <SettingRow label="新账号默认档位" controlId={defaultTierControl} className="runtime-setting-field">
+      <select id={defaultTierControl} name="defaultTierId" value={defaultTierId}
+        onChange={event => setDefaultTierId(event.currentTarget.value)}>
+        <option value="">不分配</option>
+        {tiers.map((tier, index) => <option key={tier.id} value={tier.id}>{tier.name.trim() || `档位 ${index + 1}`}</option>)}
+      </select>
+    </SettingRow>
     {tiers.map((tier, index) => {
       const tierField = `tier:${tier.id}`
       return <fieldset key={tier.id} className="billing-tier" aria-label={tier.name || `订阅档位 ${index + 1}`}>
@@ -43,8 +59,14 @@ export function BillingSettingsFields({settings, edited}: {
           <label>档位名称<input name={`${tierField}:name`} value={tier.name} required
             onChange={event => updateTier(tier.id, {name: event.target.value})} /></label>
           <div className="billing-input-group">
-            <span>订阅时长</span>
-            <DurationInput name={`${tierField}:duration`} label="订阅时长" value={tier.defaultDuration} />
+            <div className="billing-duration-heading">
+              <span>订阅时长</span>
+              <Switch label="永不过期" name={`${tierField}:noExpiration`} checked={tier.noExpiration}
+                onChange={event => updateTier(tier.id, {noExpiration: event.currentTarget.checked})} />
+            </div>
+            <fieldset className="billing-tier-duration" hidden={tier.noExpiration} disabled={tier.noExpiration}>
+              <DurationInput name={`${tierField}:duration`} label="订阅时长" value={tier.defaultDuration} />
+            </fieldset>
           </div>
           <button type="button" className="icon danger" aria-label={`移除档位 ${tier.name || index + 1}`}
             onClick={() => removeTier(tier.id)}><TrashIcon /></button>

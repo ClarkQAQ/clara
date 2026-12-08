@@ -28,6 +28,8 @@ type Tx struct {
 	AgentTickRun *AgentTickRunClient
 	// AgentTickSubscription is the client for interacting with the AgentTickSubscription builders.
 	AgentTickSubscription *AgentTickSubscriptionClient
+	// AssetChange is the client for interacting with the AssetChange builders.
+	AssetChange *AssetChangeClient
 	// AuditEntry is the client for interacting with the AuditEntry builders.
 	AuditEntry *AuditEntryClient
 	// AuditSetting is the client for interacting with the AuditSetting builders.
@@ -76,6 +78,8 @@ type Tx struct {
 	Conversation *ConversationClient
 	// ConversationCreateRequest is the client for interacting with the ConversationCreateRequest builders.
 	ConversationCreateRequest *ConversationCreateRequestClient
+	// ConversationPlan is the client for interacting with the ConversationPlan builders.
+	ConversationPlan *ConversationPlanClient
 	// ConversationTitleJob is the client for interacting with the ConversationTitleJob builders.
 	ConversationTitleJob *ConversationTitleJobClient
 	// Delegation is the client for interacting with the Delegation builders.
@@ -114,6 +118,10 @@ type Tx struct {
 	ModelChannel *ModelChannelClient
 	// ModelPrice is the client for interacting with the ModelPrice builders.
 	ModelPrice *ModelPriceClient
+	// NostrAuthEvent is the client for interacting with the NostrAuthEvent builders.
+	NostrAuthEvent *NostrAuthEventClient
+	// NostrChallenge is the client for interacting with the NostrChallenge builders.
+	NostrChallenge *NostrChallengeClient
 	// OIDCIdentity is the client for interacting with the OIDCIdentity builders.
 	OIDCIdentity *OIDCIdentityClient
 	// Passkey is the client for interacting with the Passkey builders.
@@ -323,6 +331,7 @@ func (tx *Tx) init() {
 	tx.AgentTickObservation = NewAgentTickObservationClient(tx.config)
 	tx.AgentTickRun = NewAgentTickRunClient(tx.config)
 	tx.AgentTickSubscription = NewAgentTickSubscriptionClient(tx.config)
+	tx.AssetChange = NewAssetChangeClient(tx.config)
 	tx.AuditEntry = NewAuditEntryClient(tx.config)
 	tx.AuditSetting = NewAuditSettingClient(tx.config)
 	tx.Automation = NewAutomationClient(tx.config)
@@ -347,6 +356,7 @@ func (tx *Tx) init() {
 	tx.ContextOperation = NewContextOperationClient(tx.config)
 	tx.Conversation = NewConversationClient(tx.config)
 	tx.ConversationCreateRequest = NewConversationCreateRequestClient(tx.config)
+	tx.ConversationPlan = NewConversationPlanClient(tx.config)
 	tx.ConversationTitleJob = NewConversationTitleJobClient(tx.config)
 	tx.Delegation = NewDelegationClient(tx.config)
 	tx.DesktopDevice = NewDesktopDeviceClient(tx.config)
@@ -366,6 +376,8 @@ func (tx *Tx) init() {
 	tx.MessageFeedbackSnapshotItem = NewMessageFeedbackSnapshotItemClient(tx.config)
 	tx.ModelChannel = NewModelChannelClient(tx.config)
 	tx.ModelPrice = NewModelPriceClient(tx.config)
+	tx.NostrAuthEvent = NewNostrAuthEventClient(tx.config)
+	tx.NostrChallenge = NewNostrChallengeClient(tx.config)
 	tx.OIDCIdentity = NewOIDCIdentityClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.QuestionWait = NewQuestionWaitClient(tx.config)

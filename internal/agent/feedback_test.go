@@ -206,25 +206,31 @@ func checkAutomaticExecutionFeedback(t *testing.T, s *Service) {
 	countTest(t, 0, s.DB.Message.Query().Where(message.TurnIDEQ(first.TurnID), message.RoleEQ("assistant")))
 	countTest(t, 0, s.DB.MessageFeedbackSnapshotItem.Query())
 
-	second, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil)
-	if err != nil {
+	turn, sequence := continueTestTarget(t, s, chat)
+	if turn != first.TurnID || sequence != entry.ID {
+		t.Fatalf("first continuation target = %q/%d", turn, sequence)
+	}
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, 1, s.DB.MessageFeedback.Query().Where(messagefeedback.TurnIDEQ(second)))
-	countTest(t, 2, s.DB.MessageFeedback.Query())
-	third, err := s.Regenerate(ctx, "one", chat.ID, second, "", nil)
-	if err != nil {
+	turn, sequence = continueTestTarget(t, s, chat)
+	if turn != first.TurnID || sequence <= entry.ID {
+		t.Fatalf("second continuation target = %q/%d", turn, sequence)
+	}
+	countTest(t, 1, s.DB.MessageFeedback.Query().Where(messagefeedback.IDEQ(entry.ID), messagefeedback.TurnIDEQ(turn)))
+	countTest(t, 1, s.DB.MessageFeedback.Query())
+	if err := s.ContinueTurn(ctx, "one", chat.ID, turn, sequence, nil); err != nil {
 		t.Fatal(err)
 	}
 	s.Model = Demo{}
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ(third), run.StateEQ(run.StateCompleted)))
-	countTest(t, 2, s.DB.MessageFeedback.Query())
+	countTest(t, 1, s.DB.Run.Query().Where(run.IDEQ(turn), run.StateEQ(run.StateCompleted)))
+	countTest(t, 1, s.DB.MessageFeedback.Query())
 
 	if err := s.Delete(ctx, "one", chat.ID, false); err != nil {
 		t.Fatal(err)

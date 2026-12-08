@@ -11,6 +11,7 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
+	"clara/internal/db/ent/assetchange"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/ent/auditsetting"
 	"clara/internal/db/ent/automation"
@@ -35,6 +36,7 @@ import (
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/desktopdevice"
@@ -54,6 +56,8 @@ import (
 	"clara/internal/db/ent/messagefeedbacksnapshotitem"
 	"clara/internal/db/ent/modelchannel"
 	"clara/internal/db/ent/modelprice"
+	"clara/internal/db/ent/nostrauthevent"
+	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/questionwait"
@@ -166,6 +170,7 @@ func checkColumn(t, c string) error {
 			agenttickobservation.Table:        agenttickobservation.ValidColumn,
 			agenttickrun.Table:                agenttickrun.ValidColumn,
 			agentticksubscription.Table:       agentticksubscription.ValidColumn,
+			assetchange.Table:                 assetchange.ValidColumn,
 			auditentry.Table:                  auditentry.ValidColumn,
 			auditsetting.Table:                auditsetting.ValidColumn,
 			automation.Table:                  automation.ValidColumn,
@@ -190,6 +195,7 @@ func checkColumn(t, c string) error {
 			contextoperation.Table:            contextoperation.ValidColumn,
 			conversation.Table:                conversation.ValidColumn,
 			conversationcreaterequest.Table:   conversationcreaterequest.ValidColumn,
+			conversationplan.Table:            conversationplan.ValidColumn,
 			conversationtitlejob.Table:        conversationtitlejob.ValidColumn,
 			delegation.Table:                  delegation.ValidColumn,
 			desktopdevice.Table:               desktopdevice.ValidColumn,
@@ -209,6 +215,8 @@ func checkColumn(t, c string) error {
 			messagefeedbacksnapshotitem.Table: messagefeedbacksnapshotitem.ValidColumn,
 			modelchannel.Table:                modelchannel.ValidColumn,
 			modelprice.Table:                  modelprice.ValidColumn,
+			nostrauthevent.Table:              nostrauthevent.ValidColumn,
+			nostrchallenge.Table:              nostrchallenge.ValidColumn,
 			oidcidentity.Table:                oidcidentity.ValidColumn,
 			passkey.Table:                     passkey.ValidColumn,
 			questionwait.Table:                questionwait.ValidColumn,

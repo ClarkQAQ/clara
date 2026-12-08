@@ -168,7 +168,8 @@
 .turn-time button:hover, .tool-group summary:hover, button.tool-row:hover { color: var(--foreground); }
 .turn-process:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 11px 0; }
 .turn-progress { line-height: 1.6; }
-.thinking-status { width: fit-content; margin: 10px 0 4px; color: var(--muted); font-size: 14px; }
+.turn-partial { min-width: 0; margin-block: 12px; overflow-wrap: anywhere; }
+.thinking-status, .turn-retry-status { width: fit-content; margin: 10px 0 4px; color: var(--muted); font-size: 14px; }
 .reasoning-summary .thinking-status { margin: 0; font-size: inherit; }
 [data-reduced-motion="false"] .thinking-status {
   background: linear-gradient(105deg, var(--muted) 35%, var(--foreground) 50%, var(--muted) 65%) 120% center / 300% 100%;
@@ -230,12 +231,23 @@
 .plan-prompt { display: grid; width: 100%; gap: 5px; padding: 10px; border: 1px solid var(--edge); border-radius: 18px; background: var(--panel); }
 .plan-prompt header, .plan-prompt-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 4px; }
 .plan-prompt header strong { font-size: 14px; }
+.plan-prompt-summary {
+  min-width: 0;
+  max-height: min(24dvh, 10rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+.plan-prompt-summary > :first-child { margin-top: 0; }
+.plan-prompt-summary > :last-child { margin-bottom: 0; }
 .plan-approve { display: flex; align-items: center; gap: 8px; padding: 7px 9px; text-align: start; border-radius: 11px; background: var(--raised); }
 .plan-approve:hover { background: var(--control); }
 .plan-approve span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--foreground); color: var(--base); font-size: 9px; }
 .plan-approve svg { margin-inline-start: auto; width: 16px; }
-.plan-prompt-actions button:first-child { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--muted); }
-.plan-prompt-actions button:first-child:hover { color: var(--foreground); }
+.plan-prompt-actions .plan-revise { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--muted); }
+.plan-prompt-actions .plan-revise:hover { color: var(--foreground); }
+.plan-prompt-actions .plan-discard { margin-inline-start: auto; }
 .plan-prompt-actions svg { width: 14px; height: 14px; }
 @media (hover: none), (pointer: coarse) {
   .message-footer { opacity: 1; }

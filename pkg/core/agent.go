@@ -325,6 +325,9 @@ type AgentStreamCall struct {
 	// until a callback receives output. OnChunk still receives error parts,
 	// which alone do not require a reset. A reset failure stops the run.
 	OnStreamReset func() error
+	// OnModelError reports a terminal request or stream failure and whether
+	// the model step can be replayed from its input without repeating a committed response.
+	OnModelError func(err error, replayable bool)
 
 	// Session and protocol adapters report the chunks they actually publish.
 	chunkDelivery func(StreamPart) chunkDelivery
@@ -911,9 +914,15 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			return attempt, nil
 		})
 		if err != nil {
+			if opts.OnModelError != nil && stepCtx.Err() == nil {
+				opts.OnModelError(err, true)
+			}
 			return nil, err
 		}
 		if attempt.terminalErr != nil {
+			if opts.OnModelError != nil && stepCtx.Err() == nil {
+				opts.OnModelError(attempt.terminalErr, false)
+			}
 			return nil, attempt.terminalErr
 		}
 		result, err := a.completeStep(stepCtx, attempt, opts, stepTools, stepExecProviderTools, stepInputMessages, stepSystemPrompt)

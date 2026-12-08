@@ -1,5 +1,5 @@
 import { createClient } from '@connectrpc/connect'
-import { apiURL, authorizedRequest, rpcTransport } from './api'
+import { apiURL, authorizedRequest, authorizedUploadRequest, rpcTransport, type UploadProgress } from './api'
 import { DisplayError, checkHttpResponse } from './errors'
 import { KnowledgeSpacesService, type KnowledgeAttachment } from './rpc/cloud/v1/knowledge_spaces_pb'
 
@@ -21,12 +21,15 @@ export function isKnowledgeAttachmentHref(href: string) {
   return /^\/api\/knowledge\/spaces\/\w[\w.-]*\/pages\/\w[\w.-]*\/attachments\/\w[\w.-]*$/.test(href)
 }
 
-export async function uploadKnowledgeAttachment(page: PageKey, file: File) {
+export async function uploadKnowledgeAttachment(page: PageKey, file: File, {signal, onProgress, idempotencyKey}: {
+  signal?: AbortSignal; onProgress?: UploadProgress; idempotencyKey?: string
+} = {}) {
   const url = apiURL(knowledgeAttachmentPath(page))
   url.searchParams.set('name', file.name)
-  const response = await authorizedRequest(url, {
-    method: 'POST', body: file, headers: {'Content-Type': file.type || 'application/octet-stream'},
-  })
+  const headers = new Headers({'Content-Type': file.type || 'application/octet-stream'})
+  if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey)
+  const request = {method: 'POST', body: file, headers, signal}
+  const response = await (onProgress ? authorizedUploadRequest(url, request, onProgress) : authorizedRequest(url, request))
   checkHttpResponse(response, '无法上传附件')
   return await response.json() as KnowledgeAttachment
 }

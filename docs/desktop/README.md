@@ -23,6 +23,8 @@ Enter your Cloud deployment's URL and select **Sign in with browser**. Complete 
 - **Cloud** runs the Agent in Clara Cloud. Choose an existing Cloud project above the new-chat composer or start without a project.
 - **Connected devices** in the Cloud web interface lists computers signed in to the same Cloud account. Select a shared project folder to start a conversation on a device while Clara Desktop is running there.
 
+New conversations use the account's Plan mode preference. The **Plan** control beside the add button changes the current conversation's mode. Approve a proposal to run it through verification. Stop the run to pause the plan and use **Continue plan** to resume it.
+
 Use **Settings → App** to manage the menu bar item and whether Desktop keeps running after closing its window. The Dock or menu bar can reopen the window. Quitting the app disconnects it from Cloud and stops its local Agent.
 
 ## Local development

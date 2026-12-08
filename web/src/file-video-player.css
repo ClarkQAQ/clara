@@ -1,4 +1,5 @@
 .file-video-player {
+  --file-video-aspect-ratio: 1.777777778;
   --file-video-progress: color-mix(in srgb, var(--accent, #a75785) 70%, white);
   --file-video-overlay-inset: 8px;
   --file-video-control-size: 32px;
@@ -14,12 +15,30 @@
   color: #fff;
 }
 
-.file-video-player:fullscreen {
+.file-video-lightbox:not([open]) { display: contents; }
+.file-video-lightbox[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  max-width: none;
+  height: var(--visible-height, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border: 0;
+  overflow: clip;
+  background: transparent;
+}
+
+.file-video-player:fullscreen,
+.file-video-lightbox[open] > .file-video-player {
   width: 100%;
   max-width: none;
   height: 100%;
   aspect-ratio: auto;
   border-radius: 0;
+  background: transparent;
 }
 
 .file-video-media {

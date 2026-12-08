@@ -19,10 +19,11 @@ import (
 )
 
 type worker struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	done   chan struct{}
-	conn   *acp.ClientSideConnection
+	ctx          context.Context
+	cancel       context.CancelFunc
+	done         chan struct{}
+	conn         *acp.ClientSideConnection
+	planWorkflow bool
 
 	opMu    sync.Mutex
 	created map[string]sessionSnapshot
@@ -86,7 +87,7 @@ func startWorker(ctx, parent context.Context, binary, home, managed, standaloneW
 	response, err := worker.conn.Initialize(initializeCtx, acp.InitializeRequest{
 		ProtocolVersion: acp.ProtocolVersionNumber,
 		ClientCapabilities: acp.ClientCapabilities{
-			Meta:        map[string]any{appwire.Capability: appwire.Version},
+			Meta:        map[string]any{appwire.Capability: appwire.Version, appwire.PlanCapability: true},
 			Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}},
 		},
 		ClientInfo: &acp.Implementation{Name: "clara-desktop", Version: "1"},
@@ -100,6 +101,7 @@ func startWorker(ctx, parent context.Context, binary, home, managed, standaloneW
 		worker.close()
 		return nil, errors.New("packaged Clara Code does not support the Desktop ACP protocol")
 	}
+	worker.planWorkflow, _ = response.AgentCapabilities.Meta[appwire.PlanCapability].(bool)
 	return worker, nil
 }
 
@@ -243,20 +245,45 @@ func (w *worker) answer(session string, answers map[string]string, dismiss bool)
 	}
 }
 
-func (w *worker) configure(ctx context.Context, session string, input callParams) error {
-	sid := acp.SessionId(session)
+func (w *worker) setPlanMode(ctx context.Context, session string, enabled *bool) error {
+	var result struct{}
+	if err := w.extension(ctx, "session/plan_mode", appwire.Request{SessionID: session, PlanMode: enabled}, &result); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	if item, ok := w.open[session]; ok {
+		item.PlanMode = enabled
+		w.open[session] = item
+	}
+	w.mu.Unlock()
+	return nil
+}
+
+func (w *worker) configure(ctx context.Context, session appwire.Session, input callParams) error {
+	sid := acp.SessionId(session.ID)
 	set := func(key, value string) error {
 		_, err := w.conn.SetSessionConfigOption(ctx, acp.SetSessionConfigOptionRequest{
 			ValueId: &acp.SetSessionConfigOptionValueId{SessionId: sid, ConfigId: acp.SessionConfigId(key), Value: acp.SessionConfigValueId(value)},
 		})
 		return err
 	}
+	planning := session.PlanMode != nil && *session.PlanMode
+	if input.Plan != nil {
+		planning = *input.Plan
+	}
 	mode := "agent"
-	if input.Plan {
+	planAction := input.ApprovePlan != "" || input.ResumePlan != ""
+	if planning && !planAction {
 		mode = "plan"
 	}
-	if err := set("mode", mode); err != nil {
-		return err
+	if !w.planWorkflow {
+		if err := set("mode", mode); err != nil {
+			return err
+		}
+	} else if input.Plan != nil && !planAction {
+		if err := w.setPlanMode(ctx, session.ID, input.Plan); err != nil {
+			return err
+		}
 	}
 	if input.Model != "" {
 		encoded, _ := json.Marshal([2]string{"cloud", input.Model})
@@ -282,7 +309,14 @@ func (w *worker) prompt(ctx context.Context, session string, input callParams, i
 			Type: "image", Data: image.Data, MimeType: image.MediaType,
 		}})
 	}
-	response, err := w.conn.Prompt(ctx, acp.PromptRequest{SessionId: acp.SessionId(session), Prompt: blocks})
+	request := acp.PromptRequest{SessionId: acp.SessionId(session), Prompt: blocks}
+	switch {
+	case input.ApprovePlan != "":
+		request.Meta = map[string]any{appwire.ApprovePlan: input.ApprovePlan}
+	case input.ResumePlan != "":
+		request.Meta = map[string]any{appwire.ResumePlan: input.ResumePlan}
+	}
+	response, err := w.conn.Prompt(ctx, request)
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	run := w.runs[session]

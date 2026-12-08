@@ -2,10 +2,13 @@
 package appwire
 
 const (
-	Version    = 1
-	Namespace  = "dev.claracode/"
-	Prefix     = "_" + Namespace
-	Capability = Namespace + "extensions"
+	Version        = 1
+	Namespace      = "dev.claracode/"
+	Prefix         = "_" + Namespace
+	Capability     = Namespace + "extensions"
+	PlanCapability = Namespace + "planWorkflow"
+	ApprovePlan    = Namespace + "approvePlan"
+	ResumePlan     = Namespace + "resumePlan"
 )
 
 type Workspace struct {
@@ -58,6 +61,7 @@ type Session struct {
 	Title     string    `json:"title"`
 	Updated   string    `json:"updated"`
 	Selection Selection `json:"selection"`
+	PlanMode  *bool     `json:"planMode,omitempty"`
 }
 
 type SessionPage struct {
@@ -110,9 +114,19 @@ type Turn struct {
 }
 
 type History struct {
-	Session Session `json:"session"`
-	Turns   []Turn  `json:"turns"`
-	Before  int     `json:"before"`
+	Session     Session       `json:"session"`
+	Turns       []Turn        `json:"turns"`
+	Before      int           `json:"before"`
+	Plan        *PlanWorkflow `json:"plan,omitempty"`
+	PendingPlan *PlanWorkflow `json:"pendingPlan,omitempty"`
+}
+
+type PlanWorkflow struct {
+	ID             string `json:"id"`
+	ProposalTurnID string `json:"proposalTurnId,omitempty"`
+	Status         string `json:"status"`
+	Objective      string `json:"objective,omitempty"`
+	Summary        string `json:"summary,omitempty"`
 }
 
 type QuestionOption struct {
@@ -142,6 +156,7 @@ type Request struct {
 	Cwd         string       `json:"cwd,omitempty"`
 	SessionID   string       `json:"sessionId,omitempty"`
 	RunID       string       `json:"runId,omitempty"`
+	PlanMode    *bool        `json:"planMode,omitempty"`
 	Before      int          `json:"before,omitempty"`
 	Text        string       `json:"text,omitempty"`
 	Kind        string       `json:"kind,omitempty"`

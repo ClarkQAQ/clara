@@ -253,7 +253,7 @@ func (s *Service) RunAutomations(ctx context.Context) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
-		if err := errors.Join(s.tickAutomations(ctx), s.tickGoals(ctx)); err != nil && ctx.Err() == nil {
+		if err := s.tickAutomations(ctx); err != nil && ctx.Err() == nil {
 			s.Log.ErrorContext(ctx, "automation poll failed", "error_type", fmt.Sprintf("%T", err))
 		}
 		select {

@@ -3,7 +3,7 @@ import { DisplayError } from './errors'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { Heatmap } from './admin-log-calendar'
-import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels } from './billing-display'
+import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels, subscriptionEndLabel } from './billing-display'
 import { DataTable, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { usePreferences } from './preferences'
 import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
@@ -87,7 +87,7 @@ function UsageOverview() {
         {subscription && <>
           {!subscription.active && <SettingRow label="状态"><StatusLabel>已结束</StatusLabel></SettingRow>}
           <SettingRow label="生效时间">{formatAccountTime(subscription.startsAt, timezone)}</SettingRow>
-          <SettingRow label="到期时间">{formatAccountTime(subscription.endsAt, timezone)}</SettingRow>
+          <SettingRow label="到期时间">{subscriptionEndLabel(subscription.endsAt, timezone)}</SettingRow>
         </>}
       </SettingsGroup>
       {subscription?.active && (subscription.unlimited || subscription.windows.length > 0) && <SettingsGroup title="套餐额度">

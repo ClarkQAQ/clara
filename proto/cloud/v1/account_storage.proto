@@ -30,8 +30,6 @@ service AccountStorageService {
   //
   // Each StorageEntryChanges frame carries ordered changes or a reset signal that instructs the client to reload the current entry.
   rpc WatchStorageEntry(WatchStorageEntryRequest) returns (stream StorageEntryChanges);
-  // EnableSharedSkill authorizes use of a specific shared skill version.
-  rpc EnableSharedSkill(EnableSharedSkillRequest) returns (StorageEmpty);
 }
 
 message StorageEmpty {}
@@ -79,10 +77,10 @@ message StorageShare {
   // editor or viewer.
   string role = 4;
   bool directory = 5;
+  // file, folder, space, skill_pack, or sticker_pack.
   string kind = 6;
-  string skill_version = 7;
-  bool skill_enabled = 8;
-  bool skill_update_available = 9;
+  reserved 7 to 9;
+  reserved "skill_version", "skill_enabled", "skill_update_available";
 }
 
 message ListStorageInvitationsResponse {
@@ -114,11 +112,6 @@ message SharedStorageFile {
 
 message ListSharedStorageChildrenResponse {
   repeated SharedStorageFile entries = 1;
-}
-
-message EnableSharedSkillRequest {
-  string entry_id = 1;
-  string version = 2;
 }
 
 message WatchStorageSharesRequest {

@@ -192,6 +192,20 @@ func (_u *RunUpdate) ClearPlanMode() *RunUpdate {
 	return _u
 }
 
+// SetPlanID sets the "plan_id" field.
+func (_u *RunUpdate) SetPlanID(v string) *RunUpdate {
+	_u.mutation.SetPlanID(v)
+	return _u
+}
+
+// SetNillablePlanID sets the "plan_id" field if the given value is not nil.
+func (_u *RunUpdate) SetNillablePlanID(v *string) *RunUpdate {
+	if v != nil {
+		_u.SetPlanID(*v)
+	}
+	return _u
+}
+
 // SetKind sets the "kind" field.
 func (_u *RunUpdate) SetKind(v run.Kind) *RunUpdate {
 	_u.mutation.SetKind(v)
@@ -506,6 +520,9 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.PlanModeCleared() {
 		_spec.ClearField(run.FieldPlanMode, field.TypeBool)
+	}
+	if value, ok := _u.mutation.PlanID(); ok {
+		_spec.SetField(run.FieldPlanID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(run.FieldKind, field.TypeEnum, value)
@@ -931,6 +948,20 @@ func (_u *RunUpdateOne) ClearPlanMode() *RunUpdateOne {
 	return _u
 }
 
+// SetPlanID sets the "plan_id" field.
+func (_u *RunUpdateOne) SetPlanID(v string) *RunUpdateOne {
+	_u.mutation.SetPlanID(v)
+	return _u
+}
+
+// SetNillablePlanID sets the "plan_id" field if the given value is not nil.
+func (_u *RunUpdateOne) SetNillablePlanID(v *string) *RunUpdateOne {
+	if v != nil {
+		_u.SetPlanID(*v)
+	}
+	return _u
+}
+
 // SetKind sets the "kind" field.
 func (_u *RunUpdateOne) SetKind(v run.Kind) *RunUpdateOne {
 	_u.mutation.SetKind(v)
@@ -1275,6 +1306,9 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 	}
 	if _u.mutation.PlanModeCleared() {
 		_spec.ClearField(run.FieldPlanMode, field.TypeBool)
+	}
+	if value, ok := _u.mutation.PlanID(); ok {
+		_spec.SetField(run.FieldPlanID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(run.FieldKind, field.TypeEnum, value)

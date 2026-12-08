@@ -34,6 +34,8 @@ const (
 	FieldReasoningEffort = "reasoning_effort"
 	// FieldPlanMode holds the string denoting the plan_mode field in the database.
 	FieldPlanMode = "plan_mode"
+	// FieldPlanID holds the string denoting the plan_id field in the database.
+	FieldPlanID = "plan_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
 	// FieldBackgroundTick holds the string denoting the background_tick field in the database.
@@ -111,6 +113,7 @@ var Columns = []string{
 	FieldModelAlias,
 	FieldReasoningEffort,
 	FieldPlanMode,
+	FieldPlanID,
 	FieldKind,
 	FieldBackgroundTick,
 	FieldSequence,
@@ -137,6 +140,8 @@ var (
 	DefaultModelAlias string
 	// DefaultReasoningEffort holds the default value on creation for the "reasoning_effort" field.
 	DefaultReasoningEffort string
+	// DefaultPlanID holds the default value on creation for the "plan_id" field.
+	DefaultPlanID string
 	// DefaultBackgroundTick holds the default value on creation for the "background_tick" field.
 	DefaultBackgroundTick bool
 	// SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
@@ -247,6 +252,11 @@ func ByReasoningEffort(opts ...sql.OrderTermOption) OrderOption {
 // ByPlanMode orders the results by the plan_mode field.
 func ByPlanMode(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPlanMode, opts...).ToFunc()
+}
+
+// ByPlanID orders the results by the plan_id field.
+func ByPlanID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPlanID, opts...).ToFunc()
 }
 
 // ByKind orders the results by the kind field.

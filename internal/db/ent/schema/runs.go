@@ -30,6 +30,7 @@ func (Run) Fields() []ent.Field {
 		field.String("model_alias").Default(""),
 		field.String("reasoning_effort").Default(""),
 		field.Bool("plan_mode").Optional().Nillable(),
+		field.String("plan_id").Default(""),
 		field.Enum("kind").Values("ordinary", "clara"),
 		field.Bool("background_tick").Default(false),
 		field.Int64("sequence").Positive().Immutable(),

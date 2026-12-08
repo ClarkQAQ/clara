@@ -230,11 +230,11 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 	}
 }
 
-func TestConversationTimelineStreamsGoalAndResumes(t *testing.T) {
-	forEachServerDatabase(t, checkConversationTimelineStreamsGoalAndResumes)
+func TestConversationTimelineStreamsPlanAndResumes(t *testing.T) {
+	forEachServerDatabase(t, checkConversationTimelineStreamsPlanAndResumes)
 }
 
-func checkConversationTimelineStreamsGoalAndResumes(t *testing.T, store *entstore.Store) {
+func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, store *entstore.Store) {
 	fixture, client := testConversationStreams(t, store)
 	app := fixture.app
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -255,29 +255,44 @@ func checkConversationTimelineStreamsGoalAndResumes(t *testing.T, store *entstor
 	}
 	liveCtx, disconnect := context.WithCancel(ctx)
 	defer disconnect()
-	setGoal := func(action string) {
+	storePlan := func(key, state, turn string) {
 		t.Helper()
-		if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: chat.ID, Action: action, Objective: "\u8de8\u7aef\u76ee\u6807"}, token)); err != nil {
+		if err := store.ConversationPlan.Create().SetID(key).SetConversationID(chat.ID).SetMarkdown("# Plan").
+			SetState(state).SetTurnID(turn).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	setGoal("start")
+	control := func(key, action string) {
+		t.Helper()
+		if _, err := app.ControlPlan(ctx, preferenceRequest(&v1.ControlPlanRequest{Id: chat.ID, PlanId: key, Action: action}, token)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	storePlan("old-plan", "paused", "old-turn")
+	storePlan("new-plan", "pending", "")
+	initial, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+	if err != nil || initial.Msg.GetPendingPlan().GetId() != "new-plan" || initial.Msg.GetPlan().GetId() != "old-plan" {
+		t.Fatalf("timeline did not show both plans: %v", err)
+	}
+	control("new-plan", "discard")
 	live := watch(liveCtx, 0)
 	first := receiveStream(t, live).GetEvent()
-	if first.GetKind() != "goal.changed" || first.GetSequence() <= 0 {
-		t.Fatalf("invalid goal event: %v", first)
+	if first.GetKind() != "plan.changed" || first.GetSequence() <= 0 {
+		t.Fatalf("invalid plan event: %v", first)
 	}
-	setGoal("pause")
+	control("old-plan", "resume")
 	second := receiveStream(t, live).GetEvent()
-	if second.GetKind() != "goal.changed" || second.GetSequence() <= first.Sequence {
-		t.Fatalf("goal change was not pushed: %v", second)
+	if second.GetKind() != "plan.changed" || second.GetSequence() <= first.Sequence {
+		t.Fatalf("plan change was not pushed: %v", second)
 	}
 	disconnect()
-	setGoal("resume")
+	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: chat.ID}, token)); err != nil {
+		t.Fatal(err)
+	}
 	resumed := watch(ctx, second.Sequence)
 	event := receiveStream(t, resumed).GetEvent()
-	if event.GetKind() != "goal.changed" || event.GetSequence() <= second.Sequence {
-		t.Fatalf("goal event was not replayed: %v", event)
+	if event.GetKind() != "plan.changed" || event.GetSequence() <= second.Sequence {
+		t.Fatalf("plan event was not replayed: %v", event)
 	}
 	if err := app.Auth.DB.Conversation.UpdateOneID(chat.ID).SetStreamFloor(event.Sequence).Exec(ctx); err != nil {
 		t.Fatal(err)

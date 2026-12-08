@@ -34,7 +34,7 @@ export function restoreDesktopAuthorization() {
   if (readRequest(pending)) history.replaceState(null, '', appPages.desktopAuthorize + pending + location.hash)
 }
 
-export function DesktopAuthorization({email, mark}: {email: string; mark: React.ReactNode}) {
+export function DesktopAuthorization({identity, mark}: {identity: string; mark: React.ReactNode}) {
   const [request] = useState(() => readRequest(location.search))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -63,7 +63,7 @@ export function DesktopAuthorization({email, mark}: {email: string; mark: React.
     {mark}
     <h1>登录 Clara Desktop</h1>
     {request ? <>
-      <p className="subtle">{email}</p>
+      <p className="subtle account-nostr-pubkey">{identity}</p>
       {error && <div role="alert" className="error">{error}</div>}
       <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? '正在授权…' : '授权登录'}</button>
       <button type="button" className="plain" disabled={busy} onClick={cancel}>取消</button>
