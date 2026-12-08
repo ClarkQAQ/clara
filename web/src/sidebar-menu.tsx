@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 
 export type SidebarMenuItem = {
   id: string
   label: string
+  description?: string
   icon?: ReactNode
   disabled?: boolean
   danger?: boolean
@@ -24,9 +25,10 @@ function fit(position: number, lower: number, upper: number) {
   return Math.max(lower, Math.min(position, upper))
 }
 
-export function SidebarMenu({ anchor, close, label, items, groups, compact, preferAbove, className, align = 'start', clipWithin, portal }: {
+export function SidebarMenu({ anchor, close, id, label, items, groups, compact, preferAbove, className, align = 'start', clipWithin, portal, open = true }: {
   anchor: HTMLButtonElement
   close: () => void
+  id?: string
   label: string
   items: SidebarMenuItem[]
   groups?: {label: string; items: SidebarMenuItem[]}[]
@@ -36,7 +38,9 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
   align?: 'start' | 'end'
   clipWithin?: string
   portal?: HTMLElement
+  open?: boolean
 }) {
+  const itemPrefix = useId()
   const popup = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLDivElement>(null)
   const submenu = useRef<HTMLDivElement>(null)
@@ -78,7 +82,7 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
 
   useLayoutEffect(() => {
     const panel = main.current
-    if (!panel) return
+    if (!open || !panel) return
     const viewport = window.visualViewport
     const scroller = anchor.closest(clipWithin ?? '.conversation-navigation')
     function place() {
@@ -138,9 +142,10 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
       viewport?.removeEventListener('resize', place)
       viewport?.removeEventListener('scroll', place)
     }
-  }, [anchor, branch, stacked, preferAbove, align, clipWithin])
+  }, [anchor, branch, stacked, preferAbove, align, clipWithin, open])
 
   useLayoutEffect(() => {
+    if (!open) return
     const outside = (event: PointerEvent) => {
       const target = event.target as Node
       if (!popup.current?.contains(target) && !anchor.contains(target)) closeRef.current()
@@ -150,9 +155,14 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
       window.clearTimeout(leave.current)
       document.removeEventListener('pointerdown', outside)
     }
-  }, [anchor])
+  }, [anchor, open])
 
   useLayoutEffect(() => {
+    if (!open) {
+      setBranch('')
+      moveFocus.current = 'main'
+      return
+    }
     if (moveFocus.current === 'submenu') itemsOf(stacked ? main.current : submenu.current)[stacked ? 1 : 0]?.focus()
     if (moveFocus.current === 'main') itemsOf(main.current)[0]?.focus()
     if (moveFocus.current === 'parent') {
@@ -160,7 +170,7 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
       ;(trigger ?? itemsOf(main.current)[0])?.focus({ preventScroll: true })
     }
     moveFocus.current = undefined
-  }, [branch, stacked])
+  }, [branch, stacked, open])
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>, inSubmenu: boolean) {
     const buttons = itemsOf(event.currentTarget)
@@ -208,6 +218,8 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
   function actions(list: SidebarMenuItem[], nested: boolean) {
     return list.map(item => {
       const selected = !nested && item.id === branch
+      const labelID = item.description ? `${itemPrefix}-${nested ? 'sub-' : ''}${item.id}` : undefined
+      const descriptionID = labelID && `${labelID}-description`
       return <button
         key={item.id}
         ref={selected ? parent : undefined}
@@ -217,6 +229,8 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
         aria-haspopup={item.items ? 'menu' : undefined}
         aria-expanded={item.items ? selected : undefined}
         aria-checked={item.checked}
+        aria-labelledby={labelID}
+        aria-describedby={descriptionID}
         className={item.danger ? 'danger' : undefined}
         data-return-focus={item.id === returnId.current}
         data-separated={item.separated}
@@ -227,7 +241,9 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
         onClick={() => item.items ? enter(item, true) : item.action()}
       >
         {item.icon}
-        <span>{item.label}</span>
+        {item.description ? <span className="sidebar-menu-described">
+          <span id={labelID}>{item.label}</span><small id={descriptionID}>{item.description}</small>
+        </span> : <span>{item.label}</span>}
         {item.items && <ChevronRight className="sidebar-menu-trailing" aria-hidden="true" />}
         {item.checked && <Check className="sidebar-menu-trailing" aria-hidden="true" />}
       </button>
@@ -236,6 +252,7 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
   return createPortal(
     <div
       ref={popup}
+      inert={!open}
       onPointerEnter={() => window.clearTimeout(leave.current)}
       onPointerLeave={event => {
         if (!stacked && event.pointerType === 'mouse') leavePopup()
@@ -243,8 +260,10 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
     >
       <div
         ref={main}
+        id={id}
         className={className ? 'sidebar-popup-panel ' + className : 'sidebar-popup-panel'}
         data-compact={compact}
+        data-open={open}
         role="menu"
         aria-label={stackOpen ? current.label : label}
         onKeyDown={event => keyDown(event, stackOpen)}

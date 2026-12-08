@@ -334,6 +334,20 @@ func (_c *ConversationCreate) SetNillableTemporary(v *bool) *ConversationCreate 
 	return _c
 }
 
+// SetTemporaryPersonalization sets the "temporary_personalization" field.
+func (_c *ConversationCreate) SetTemporaryPersonalization(v bool) *ConversationCreate {
+	_c.mutation.SetTemporaryPersonalization(v)
+	return _c
+}
+
+// SetNillableTemporaryPersonalization sets the "temporary_personalization" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillableTemporaryPersonalization(v *bool) *ConversationCreate {
+	if v != nil {
+		_c.SetTemporaryPersonalization(*v)
+	}
+	return _c
+}
+
 // SetBranchSourceID sets the "branch_source_id" field.
 func (_c *ConversationCreate) SetBranchSourceID(v string) *ConversationCreate {
 	_c.mutation.SetBranchSourceID(v)
@@ -1010,6 +1024,10 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Temporary(); ok {
 		_spec.SetField(conversation.FieldTemporary, field.TypeBool, value)
 		_node.Temporary = value
+	}
+	if value, ok := _c.mutation.TemporaryPersonalization(); ok {
+		_spec.SetField(conversation.FieldTemporaryPersonalization, field.TypeBool, value)
+		_node.TemporaryPersonalization = &value
 	}
 	if value, ok := _c.mutation.BranchSourceID(); ok {
 		_spec.SetField(conversation.FieldBranchSourceID, field.TypeString, value)
@@ -1759,6 +1777,9 @@ func (u *ConversationUpsertOne) UpdateNewValues() *ConversationUpsertOne {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(conversation.FieldID)
 		}
+		if _, exists := u.create.mutation.TemporaryPersonalization(); exists {
+			s.SetIgnore(conversation.FieldTemporaryPersonalization)
+		}
 	}))
 	return u
 }
@@ -2455,6 +2476,9 @@ func (u *ConversationUpsertBulk) UpdateNewValues() *ConversationUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(conversation.FieldID)
+			}
+			if _, exists := b.mutation.TemporaryPersonalization(); exists {
+				s.SetIgnore(conversation.FieldTemporaryPersonalization)
 			}
 		}
 	}))

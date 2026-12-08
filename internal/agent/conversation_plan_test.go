@@ -53,11 +53,11 @@ func TestCloudPlanDefaultAndExplicitOverride(t *testing.T) {
 	if !created.PlanMode {
 		t.Fatal("an account without a preference should start in Plan Mode")
 	}
-	chat, err := s.CreateConversationWithFallback(ctx, "one", "", "", false, "", "override", true, nil, new(false))
+	chat, err := s.CreateConversationWithFallback(ctx, "one", "", "", false, "", "override", true, nil, ConversationCreationOptions{PlanMode: new(false)})
 	if err != nil || chat.PlanMode {
 		t.Fatalf("temporary mode override = %+v, %v", chat, err)
 	}
-	if _, err := s.CreateConversationWithFallback(ctx, "one", "", "", false, "", "override", true, nil, new(true)); !errors.Is(err, ErrInvalid) {
+	if _, err := s.CreateConversationWithFallback(ctx, "one", "", "", false, "", "override", true, nil, ConversationCreationOptions{PlanMode: new(true)}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("changed idempotency input = %v", err)
 	}
 	previous, err := s.Get(ctx, "one", before.ID)

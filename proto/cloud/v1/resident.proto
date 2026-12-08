@@ -114,6 +114,8 @@ message GetClaraTimelineResponse {
   repeated ClaraMessageReactionState reactions = 9;
   // Event sequence of the last message clear. Discard cached pages when it changes.
   int64 timeline_revision = 10;
+  // Whether the personal Agent is running a heartbeat. Set on the newest page only.
+  bool heartbeat_running = 11;
 }
 
 // Reactions from the current account and personal Agent on the same message.

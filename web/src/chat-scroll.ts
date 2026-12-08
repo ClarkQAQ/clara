@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { usePreferences } from './preferences'
 
 const followDuration = 220
+const scrollEpsilon = 1
 
 export function getTimelineViewport(node: HTMLElement) {
   const style = getComputedStyle(node)
@@ -18,8 +19,9 @@ function findMessage(node: HTMLElement, id: string) {
 }
 
 export function useChatScroll(clara: boolean, contextOperationRunning: boolean, revision: unknown[],
-  history?: { before: bigint; load: () => void }) {
+  history?: { before: bigint; load: () => void }, historyReady = false) {
   const {reducedMotion} = usePreferences()
+  const upwardTolerance = clara ? 0 : scrollEpsilon
   const scroll = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const scrollPosition = useRef(0)
@@ -42,8 +44,8 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     cancelFollow()
     pinned.current = false
     scroll.current?.removeAttribute('data-follow-motion')
-    if (!clara) setAwayFromLatest(true)
-  }, [cancelFollow, clara])
+    setAwayFromLatest(true)
+  }, [cancelFollow])
 
   const position = useCallback(() => {
     const node = scroll.current
@@ -70,7 +72,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       settledLimit = Math.max(0, Math.round(lead + bodyHeight + tail - height))
     }
 
-    if (initial && body.querySelector('[data-timeline-message]')) measured.current = true
+    if (initial && (clara ? historyReady : body.querySelector('[data-timeline-message]'))) measured.current = true
     pageAnchor.current = null
     const anchoredMessage = anchor && findMessage(node, anchor.id)
     if (anchoredMessage) {
@@ -79,26 +81,32 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       node.scrollTop += offset - anchor.offset
       scrollPosition.current = node.scrollTop
       anchoredScroll.current = true
-      pinned.current = node.scrollHeight - node.clientHeight - node.scrollTop < 1
-      if (!clara) setAwayFromLatest(!pinned.current)
+      pinned.current = node.scrollHeight - node.clientHeight - node.scrollTop < scrollEpsilon
+      setAwayFromLatest(!pinned.current)
       return
     }
-    if (!pinned.current) return
 
     const limit = Math.max(0, node.scrollHeight - node.clientHeight)
+    if (!pinned.current) {
+      if (clara && limit < scrollEpsilon) {
+        pinned.current = true
+        scrollPosition.current = node.scrollTop
+        setAwayFromLatest(false)
+      } else return
+    }
     const target = Math.min(settledLimit ?? limit, limit)
-    if (node.scrollTop < Math.min(scrollPosition.current, limit) - 1) {
+    if (node.scrollTop < Math.min(scrollPosition.current, limit) - upwardTolerance) {
       stopFollowing()
       return
     }
-    if (clara || reducedMotion || initial || Math.abs(target - node.scrollTop) < 1) {
+    if (reducedMotion || initial || Math.abs(target - node.scrollTop) < scrollEpsilon) {
       cancelFollow()
       node.scrollTop = target
       scrollPosition.current = node.scrollTop
       return
     }
     const state = animation.current
-    if (!state.frame || Math.abs(state.target - target) >= 1) {
+    if (!state.frame || Math.abs(state.target - target) >= scrollEpsilon) {
       state.from = node.scrollTop
       state.target = target
       state.start = performance.now()
@@ -107,17 +115,18 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       state.frame = 0
       if (!node || !pinned.current || !node.clientHeight) return
       const limit = Math.max(0, node.scrollHeight - node.clientHeight)
-      if (node.scrollTop < Math.min(scrollPosition.current, limit) - 1) {
+      if (node.scrollTop < Math.min(scrollPosition.current, limit) - upwardTolerance) {
         stopFollowing()
         return
       }
       const progress = Math.min(1, Math.max(0, (now - state.start) / followDuration))
-      node.scrollTop = state.from + (Math.min(state.target, limit) - state.from) * (1 - (1 - progress) ** 3)
+      const next = state.from + (Math.min(state.target, limit) - state.from) * (1 - (1 - progress) ** 3)
+      node.scrollTop = clara ? Math.max(node.scrollTop, next) : next
       scrollPosition.current = node.scrollTop
       if (progress < 1) state.frame = requestAnimationFrame(tick)
     }
     if (!state.frame) state.frame = requestAnimationFrame(tick)
-  }, [cancelFollow, clara, contextOperationRunning, reducedMotion, stopFollowing])
+  }, [cancelFollow, clara, contextOperationRunning, historyReady, reducedMotion, stopFollowing, upwardTolerance])
 
   const checkHistory = useCallback(() => {
     const node = scroll.current
@@ -144,7 +153,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     const body = node.querySelector('.timeline-body')
     if (body) observer.observe(body)
     const wheel = (event: WheelEvent) => {
-      if (event.deltaY < 0 && node.scrollTop > 0) stopFollowing()
+      if (!clara && event.deltaY < 0 && node.scrollTop > 0) stopFollowing()
     }
     node.addEventListener('wheel', wheel, {passive: true})
     return () => {
@@ -154,7 +163,7 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
       cancelFollow()
       node.removeEventListener('wheel', wheel)
     }
-  }, [cancelFollow, followReveal, stopFollowing])
+  }, [cancelFollow, clara, followReveal, stopFollowing])
 
   function preservePagePosition(applyPage: () => void) {
     const node = scroll.current
@@ -214,13 +223,9 @@ export function useChatScroll(clara: boolean, contextOperationRunning: boolean, 
     if (adjusted) return
     const reachedTop = atTop && scrollPosition.current > 1
     const target = Math.max(0, node.scrollHeight - node.clientHeight)
-    const gap = target - node.scrollTop
-    if (clara) pinned.current = gap < 80
-    else {
-      if (gap < 1) pinned.current = true
-      else if (node.scrollTop < Math.min(scrollPosition.current, target) - 1) stopFollowing()
-      setAwayFromLatest(!pinned.current)
-    }
+    if (target - node.scrollTop < scrollEpsilon) pinned.current = true
+    else if (node.scrollTop < Math.min(scrollPosition.current, target) - upwardTolerance) stopFollowing()
+    setAwayFromLatest(!pinned.current)
     scrollPosition.current = node.scrollTop
     if (reachedTop) {
       historyTopReached.current = true

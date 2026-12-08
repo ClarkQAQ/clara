@@ -438,29 +438,26 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 36px;
-  padding-inline: 9px;
-  border: 1px solid var(--edge);
-  border-radius: 18px;
+  min-height: var(--action-height);
+  padding-inline: 10px;
+  border-radius: 999px;
   color: var(--muted);
   white-space: nowrap;
 }
 .composer-plan-mode[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 62%, var(--edge));
   color: color-mix(in srgb, var(--accent) 60%, var(--foreground));
 }
-.composer-plan-mode::after {
-  content: '';
+.composer-plan-mode[data-icon-only='true'] {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  justify-content: center;
+  width: var(--action-height);
+  height: var(--action-height);
+  padding: 0;
 }
-.composer-plan-mode[aria-pressed='true']::after { background: currentColor; }
 .composer-plan-mode:enabled:hover {
   background: var(--control);
+}
+.composer-plan-mode[aria-pressed='false']:enabled:hover {
   color: var(--foreground);
 }
 .composer-plan-mode svg {

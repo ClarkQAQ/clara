@@ -227,7 +227,7 @@ func finishDelegation(ctx context.Context, store *entstore.Store, tx *ent.Tx, ow
 	return delegationEvent(ctx, store, tx, key, owner, event)
 }
 
-// continueDelegations identifies read inputs whose failed result can receive a follow-up callback.
+// continueDelegations identifies read inputs whose result can receive a follow-up callback.
 func continueDelegations(ctx context.Context, tx *ent.Tx, current *ent.Run) ([]string, bool, error) {
 	rows, err := tx.Delegation.Query().Where(delegation.TurnIDEQ(current.ID), delegation.StatusNEQ("pending")).All(ctx)
 	if err != nil {
@@ -247,7 +247,7 @@ func continueDelegations(ctx context.Context, tx *ent.Tx, current *ent.Run) ([]s
 				continue
 			}
 		}
-		if row.Status != "failed" || !result.Read || result.Error != current.Error {
+		if row.Status != string(current.State) || !result.Read || result.Error != current.Error {
 			return nil, false, nil
 		}
 		read, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(current.ID), turninput.DeliveredEQ(true),

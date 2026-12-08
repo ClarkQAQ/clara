@@ -28,6 +28,8 @@ const (
 	FieldPlanMode = "plan_mode"
 	// FieldTemporary holds the string denoting the temporary field in the database.
 	FieldTemporary = "temporary"
+	// FieldTemporaryPersonalization holds the string denoting the temporary_personalization field in the database.
+	FieldTemporaryPersonalization = "temporary_personalization"
 	// FieldMeta holds the string denoting the meta field in the database.
 	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -53,6 +55,7 @@ var Columns = []string{
 	FieldTitle,
 	FieldPlanMode,
 	FieldTemporary,
+	FieldTemporaryPersonalization,
 	FieldMeta,
 }
 
@@ -114,6 +117,11 @@ func ByPlanMode(opts ...sql.OrderTermOption) OrderOption {
 // ByTemporary orders the results by the temporary field.
 func ByTemporary(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTemporary, opts...).ToFunc()
+}
+
+// ByTemporaryPersonalization orders the results by the temporary_personalization field.
+func ByTemporaryPersonalization(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTemporaryPersonalization, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

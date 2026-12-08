@@ -4,7 +4,7 @@ import { EventSchema, TurnSchema } from './src/rpc/cloud/v1/conversations_pb'
 import { conversationFaceState, readFaceReaction } from './src/conversation-face'
 
 const running = create(TurnSchema, {id: 'current', state: 'running', startedAt: 10n})
-const base = {online: true, paused: false, organizing: false, turns: [running], events: [], running, queued: false}
+const base = {online: true, paused: false, heartbeatRunning: false, organizing: false, turns: [running], events: [], running, queued: false}
 
 describe('personal Agent avatar state', () => {
   test('past failures and tool activity do not override the current run', () => {
@@ -20,6 +20,15 @@ describe('personal Agent avatar state', () => {
     expect(conversationFaceState(context)).toBe('waiting')
     expect(conversationFaceState({...context, paused: true})).toBe('paused')
     expect(conversationFaceState({...context, paused: true, online: false})).toBe('connecting')
+  })
+
+  test('a heartbeat shows work while older runs need attention or messages are queued', () => {
+    const interrupted = create(TurnSchema, {id: 'old', state: 'interrupted', requiresConfirmation: true})
+    const context = {...base, heartbeatRunning: true, turns: [interrupted], running: undefined, queued: true}
+    expect(conversationFaceState(context)).toBe('working')
+    expect(conversationFaceState({...context, paused: true})).toBe('paused')
+    expect(conversationFaceState({...context, online: false})).toBe('connecting')
+    expect(conversationFaceState({...context, heartbeatRunning: false})).toBe('waiting')
   })
 
   test('returns to thinking after a tool finishes and shows idle when the run is complete', () => {

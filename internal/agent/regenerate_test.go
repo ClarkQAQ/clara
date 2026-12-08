@@ -97,7 +97,7 @@ func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {
 			if err != nil || usage == nil || usage.RunID != first.TurnID {
 				t.Fatalf("finished run was excluded by the context floor: %v %v", usage, err)
 			}
-			replacement, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil)
+			replacement, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -160,11 +160,17 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil); !errors.Is(err, ErrStaleRetry) {
+	if _, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
 		t.Fatalf("regenerated a historical turn: %v", err)
 	}
-	if _, err := s.Regenerate(ctx, "two", c.ID, second.TurnID, "", nil); !ent.IsNotFound(err) {
+	if _, err := s.Regenerate(ctx, "two", c.ID, second.TurnID, "", nil, nil); !ent.IsNotFound(err) {
 		t.Fatalf("regenerated another account's turn: %v", err)
+	}
+	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
+		t.Fatalf("regenerated with a later queued message: %v", err)
+	}
+	if _, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "remove", queueTest(t, s, c.ID).Version); err != nil {
+		t.Fatal(err)
 	}
 	s.SelectModel = func(_ context.Context, _ *ent.Tx, alias, effort string) (string, error) {
 		if alias != "selected-model" || effort != "high" {
@@ -172,7 +178,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 		}
 		return alias, nil
 	}
-	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", &ModelSelection{Alias: "invalid"}); !errors.Is(err, relay.ErrModel) {
+	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", &ModelSelection{Alias: "invalid"}, nil); !errors.Is(err, relay.ErrModel) {
 		t.Fatalf("expected model selection error: %v", err)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(answerMessageKey(second.TurnID))))
@@ -180,7 +186,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	replacement, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", &ModelSelection{Alias: "selected-model", Effort: "high"})
+	replacement, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", &ModelSelection{Alias: "selected-model", Effort: "high"}, nil)
 	if err != nil || replacement == second.TurnID {
 		t.Fatalf("regeneration returned %q: %v", replacement, err)
 	}
@@ -188,7 +194,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 		t.Fatalf("replacement settings: %+v", got)
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ(second.MessageID), message.TurnIDEQ(replacement), message.ReplyToEQ(answerMessageKey(first.TurnID))))
-	countTest(t, 1, s.DB.Submission.Query().Where(submission.KeyEQ(queued.MessageID), submission.StatusEQ(submission.StatusQueued), submission.ReplyToEQ("")))
+	countTest(t, 1, s.DB.Submission.Query().Where(submission.KeyEQ(queued.MessageID), submission.StatusEQ(submission.StatusRemoved)))
 	countTest(t, 0, s.DB.Message.Query().Where(message.KeyIn(answerMessageKey(second.TurnID), "old-file")))
 	countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(second.TurnID)))
 	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(TimelineRegeneratedEvent)))
@@ -206,12 +212,12 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if text := promptLayerText(call, model.MessageRoleAssistant); !strings.Contains(text, "prior prompt") || strings.Contains(text, "latest prompt") {
 		t.Fatalf("replacement retained incorrect answer history: %q", text)
 	}
-	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", nil); !errors.Is(err, ErrStaleRetry) {
+	if _, err := s.Regenerate(ctx, "one", c.ID, second.TurnID, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
 		t.Fatalf("stale request replaced a new reply: %v", err)
 	}
 }
 
-func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
+func TestRegenerateStoppedAndFailedRunRejectsLaterQueue(t *testing.T) {
 	for _, terminal := range []string{"queued-stop", "running-stop", "failed"} {
 		t.Run(terminal, func(t *testing.T) {
 			ctx := t.Context()
@@ -242,26 +248,37 @@ func TestRegenerateStoppedAndFailedRunPreservesQueue(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := s.DB.Read(ctx, func(tx *ent.Tx) error {
-				current, err := ownedConversation(ctx, tx.Client(), "one", c.ID)
-				if err != nil {
+			assertTarget := func(want string) {
+				t.Helper()
+				if err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+					current, err := ownedConversation(ctx, tx.Client(), "one", c.ID)
+					if err != nil {
+						return err
+					}
+					turn, reply, edit, err := RetryTarget(ctx, tx, current)
+					if err == nil && (turn != want || reply != "" || (edit != nil) != (want != "")) {
+						t.Errorf("target is %q %q, edit = %+v", turn, reply, edit)
+					}
 					return err
+				}); err != nil {
+					t.Fatal(err)
 				}
-				turn, reply, err := RetryTarget(ctx, tx, current)
-				if err == nil && (turn != first.TurnID || reply != "") {
-					t.Errorf("target is %q %q", turn, reply)
-				}
-				return err
-			}); err != nil {
+			}
+			assertTarget("")
+			if _, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
+				t.Fatalf("regenerated with a later queued message: %v", err)
+			}
+			if _, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "withdraw", queueTest(t, s, c.ID).Version); err != nil {
 				t.Fatal(err)
 			}
-			replacement, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil)
+			assertTarget(first.TurnID)
+			replacement, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			queue := queueTest(t, s, c.ID)
-			if !queue.Paused || len(queue.Messages) != 1 || queue.Messages[0].ID != queued.MessageID {
-				t.Fatalf("independent queue changed: %+v", queue)
+			if len(queue.Messages) != 0 {
+				t.Fatalf("withdrawn message was queued again: %+v", queue)
 			}
 			countTest(t, 1, s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(replacement), turninput.DeliveredEQ(false), turninput.HasMessageWith(message.KeyEQ(first.MessageID))))
 			if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
@@ -342,13 +359,97 @@ func TestRegenerateStoppedRunPreservesInputAttachments(t *testing.T) {
 
 	stopRunningTurn(first.TurnID)
 	checkBatch(first.TurnID)
-	replacement, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil)
+	replacement, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkBatch(replacement)
 	stopRunningTurn(replacement)
 	checkBatch(replacement)
+}
+
+func TestRegenerateWithEditKeepsAttachmentOnlyMessage(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	const path = "/notes.txt"
+	if err := s.Blobs.Write(ctx, "one", path, []byte("attached notes"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{path}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := s.DB.Message.Query().Where(message.KeyEQ(first.MessageID)).Only(ctx)
+	if err != nil || len(original.Attachment) == 0 {
+		t.Fatalf("attachment anchor: %v, %v", original, err)
+	}
+	if err := s.Stop(ctx, "one", chat.ID, false, first.TurnID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil, &TurnInputEdit{MessageID: "other-input", Text: "edited"}); !errors.Is(err, ErrStaleRetry) {
+		t.Fatalf("unrelated input accepted: %v", err)
+	}
+	replacement, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil, &TurnInputEdit{MessageID: first.MessageID, Text: "Explain the notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := s.DB.Message.Get(ctx, original.ID)
+	if err != nil || edited.Key != original.Key || edited.TurnID != replacement || edited.Body != "Explain the notes" || !slices.Equal(edited.Attachment, original.Attachment) {
+		t.Fatalf("edited input = %v, %v", edited, err)
+	}
+	language := &capturedPromptModel{}
+	s.Model = language
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	text := promptLayerText(language.calls[0], model.MessageRoleUser)
+	if strings.Count(text, "Explain the notes") != 1 || !strings.Contains(text, "notes.txt") {
+		t.Fatalf("model received %q", text)
+	}
+}
+
+func TestEditRegenerateRacesLaterQueue(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	first := submitTest(t, s, chat.ID, "Original input", "steer")
+	if err := s.Stop(ctx, "one", chat.ID, false, first.TurnID); err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	type retryResult struct {
+		turn string
+		err  error
+	}
+	edited := make(chan retryResult, 1)
+	queued := make(chan error, 1)
+	go func() {
+		<-start
+		turn, err := s.Regenerate(ctx, "one", chat.ID, first.TurnID, "", nil, &TurnInputEdit{MessageID: first.MessageID, Text: "Edited input"})
+		edited <- retryResult{turn, err}
+	}()
+	go func() {
+		<-start
+		_, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Later input", Mode: "queue"})
+		queued <- err
+	}()
+	close(start)
+	result := <-edited
+	if err := <-queued; err != nil {
+		t.Fatal(err)
+	}
+	wantTurn, wantBody := first.TurnID, "Original input"
+	if result.err == nil {
+		wantTurn, wantBody = result.turn, "Edited input"
+	} else if !errors.Is(result.err, ErrStaleRetry) {
+		t.Fatal(result.err)
+	}
+	root, err := s.DB.Message.Query().Where(message.KeyEQ(first.MessageID)).Only(ctx)
+	if err != nil || root.TurnID != wantTurn || root.Body != wantBody {
+		t.Fatalf("input for result %+v: %v, %v", result, root, err)
+	}
+	countTest(t, 1, s.DB.Submission.Query().Where(submission.ConversationIDEQ(chat.ID), submission.BodyEQ("Later input"), submission.StatusEQ(submission.StatusQueued)))
 }
 
 func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
@@ -372,7 +473,7 @@ func TestRegenerateInheritedReplyUsesLocalBranchHistory(t *testing.T) {
 	}
 	reply := branchMessageKey(branch.ID, answerMessageKey(inherited.TurnID))
 	input := branchMessageKey(branch.ID, inherited.MessageID)
-	replacement, err := s.Regenerate(ctx, "one", branch.ID, "", reply, nil)
+	replacement, err := s.Regenerate(ctx, "one", branch.ID, "", reply, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +533,7 @@ func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {
 	for range 2 {
 		go func() {
 			<-start
-			_, err := s.Regenerate(ctx, "one", c.ID, j.turn, "", nil)
+			_, err := s.Regenerate(ctx, "one", c.ID, j.turn, "", nil, nil)
 			finished <- err
 		}()
 	}
@@ -457,7 +558,7 @@ func TestRegenerateConcurrentFileOnlyReply(t *testing.T) {
 	countTest(t, 1, s.DB.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(TimelineRegeneratedEvent)))
 }
 
-func TestRegenerateReplaysSteeringAfterRetryStoppedBeforeStart(t *testing.T) {
+func TestRegenerateRejectsDeliveredSteeringAfterCompletion(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	c, err := s.Create(ctx, "one", "\u8ffd\u8865\u6d88\u606f", false)
@@ -477,35 +578,13 @@ func TestRegenerateReplaysSteeringAfterRetryStoppedBeforeStart(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	unread := submitTest(t, s, c.ID, "unread input", "steer")
 	state.Final = "old reply"
 	if err := s.finish(ctx, j, state, "completed", ""); err != nil {
 		t.Fatal(err)
 	}
 
-	replacement, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := s.Regenerate(ctx, "one", c.ID, first.TurnID, "", nil, nil); !errors.Is(err, ErrStaleRetry) {
+		t.Fatalf("regenerated an answer after steering was delivered: %v", err)
 	}
-	if err := s.Stop(ctx, "one", c.ID, false, replacement); err != nil {
-		t.Fatal(err)
-	}
-	replacement, err = s.Regenerate(ctx, "one", c.ID, replacement, "", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	countTest(t, 2, s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(replacement), turninput.HasMessageWith(message.KeyIn(first.MessageID, steering.MessageID))))
-	queue := queueTest(t, s, c.ID)
-	if len(queue.Messages) != 1 || queue.Messages[0].ID != unread.MessageID {
-		t.Fatalf("unread steering did not remain queued: %+v", queue)
-	}
-	language := &capturedPromptModel{}
-	s.Model = language
-	if err := s.run(ctx, nextJob(t, s, c.ID)); err != nil {
-		t.Fatal(err)
-	}
-	text := promptLayerText(language.calls[0], model.MessageRoleUser)
-	if !strings.Contains(text, "\noriginal input\n") || !strings.Contains(text, "\nsteering input\n") || strings.Contains(text, "unread input") {
-		t.Fatalf("replacement prompt delivered wrong inputs: %q", text)
-	}
+	countTest(t, 2, s.DB.TurnInput.Query().Where(turninput.TurnIDEQ(first.TurnID), turninput.HasMessageWith(message.KeyIn(first.MessageID, steering.MessageID))))
 }

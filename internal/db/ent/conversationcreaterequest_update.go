@@ -243,6 +243,9 @@ func (_u *ConversationCreateRequestUpdate) sqlSave(ctx context.Context) (_node i
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
 	}
+	if _u.mutation.TemporaryPersonalizationCleared() {
+		_spec.ClearField(conversationcreaterequest.FieldTemporaryPersonalization, field.TypeBool)
+	}
 	if value, ok := _u.mutation.Meta(); ok {
 		_spec.SetField(conversationcreaterequest.FieldMeta, field.TypeJSON, value)
 	}
@@ -546,6 +549,9 @@ func (_u *ConversationCreateRequestUpdateOne) sqlSave(ctx context.Context) (_nod
 	}
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
+	}
+	if _u.mutation.TemporaryPersonalizationCleared() {
+		_spec.ClearField(conversationcreaterequest.FieldTemporaryPersonalization, field.TypeBool)
 	}
 	if value, ok := _u.mutation.Meta(); ok {
 		_spec.SetField(conversationcreaterequest.FieldMeta, field.TypeJSON, value)

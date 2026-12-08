@@ -22,3 +22,10 @@ test('attachment-only turns use filenames in navigation summaries', () => {
   const groups = buildAgentTurnGroups([input, output], 0n, new Map())
   expect(groups.entries[0]).toEqual({id:'turn', targetMessageId:'input-file', inputMessageId:'input-file', prompt:'input.txt', reply:'output.txt'})
 })
+
+test('attachment inputs with edited text use that text for quotes and turn navigation', () => {
+  const input = create(ChatMessageSchema, {id:'input-file', sendKey:'input-file', role:'user', turnId:'turn', sequence:1n,
+    text:'Summarize this file', attachment:{path:'/mnt/conversation/input/file.txt', name:'input.txt'}})
+  expect(messageDisplayText(input)).toBe('Summarize this file')
+  expect(buildAgentTurnGroups([input], 0n, new Map()).entries[0]?.prompt).toBe('Summarize this file')
+})

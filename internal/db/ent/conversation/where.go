@@ -179,6 +179,11 @@ func Temporary(v bool) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldTemporary, v))
 }
 
+// TemporaryPersonalization applies equality check predicate on the "temporary_personalization" field. It's identical to TemporaryPersonalizationEQ.
+func TemporaryPersonalization(v bool) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldTemporaryPersonalization, v))
+}
+
 // BranchSourceID applies equality check predicate on the "branch_source_id" field. It's identical to BranchSourceIDEQ.
 func BranchSourceID(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldBranchSourceID, v))
@@ -1112,6 +1117,26 @@ func TemporaryEQ(v bool) predicate.Conversation {
 // TemporaryNEQ applies the NEQ predicate on the "temporary" field.
 func TemporaryNEQ(v bool) predicate.Conversation {
 	return predicate.Conversation(sql.FieldNEQ(FieldTemporary, v))
+}
+
+// TemporaryPersonalizationEQ applies the EQ predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationEQ(v bool) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldTemporaryPersonalization, v))
+}
+
+// TemporaryPersonalizationNEQ applies the NEQ predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationNEQ(v bool) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldTemporaryPersonalization, v))
+}
+
+// TemporaryPersonalizationIsNil applies the IsNil predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationIsNil() predicate.Conversation {
+	return predicate.Conversation(sql.FieldIsNull(FieldTemporaryPersonalization))
+}
+
+// TemporaryPersonalizationNotNil applies the NotNil predicate on the "temporary_personalization" field.
+func TemporaryPersonalizationNotNil() predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotNull(FieldTemporaryPersonalization))
 }
 
 // BranchSourceIDEQ applies the EQ predicate on the "branch_source_id" field.

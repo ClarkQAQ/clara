@@ -70,21 +70,23 @@ export function useFaceCompletion(turns: Turn[], epoch: number, visible: boolean
   }, [turns, epoch, visible, complete])
 }
 
-export function conversationFaceState({online, paused, organizing, running, turns, events, queued}: {
-  online: boolean; paused: boolean; organizing: boolean; running?: Turn; turns: Turn[]; events: Event[]; queued: boolean
+export function conversationFaceState({online, paused, heartbeatRunning, organizing, running, turns, events, queued}: {
+  online: boolean; paused: boolean; heartbeatRunning: boolean; organizing: boolean; running?: Turn; turns: Turn[]; events: Event[]; queued: boolean
 }): ClaraFaceState {
   if (!online) return 'connecting'
   if (paused) return 'paused'
-  const latest = turns.reduce<Turn | undefined>((found, turn) => !found || turn.startedAt > found.startedAt ? turn : found, undefined)
-  if (latest?.requiresConfirmation) return 'waiting'
+  if (heartbeatRunning) return 'working'
+  if (running?.requiresConfirmation) return 'waiting'
   if (organizing) return 'organizing'
-  if (running?.state === 'queued' || (!running && queued)) return 'queued'
-  if (running) {
+  if (running && running.state !== 'queued') {
     const progress = events.findLast(event => event.turnId === running.id &&
       ['tool', 'tool.call', 'tool.result', 'step', 'resume', 'task', 'plan', 'model.start'].includes(event.kind))
     if (progress?.kind === 'tool' || progress?.kind === 'tool.call' || progress?.kind === 'task') return 'working'
     return 'thinking'
   }
+  const latest = turns.reduce<Turn | undefined>((found, turn) => !found || turn.startedAt > found.startedAt ? turn : found, undefined)
+  if (latest?.requiresConfirmation) return 'waiting'
+  if (running?.state === 'queued' || queued) return 'queued'
   if (latest?.state === 'failed' || latest?.state === 'interrupted') return 'error'
   return 'idle'
 }

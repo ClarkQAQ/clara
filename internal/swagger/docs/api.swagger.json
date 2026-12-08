@@ -1051,7 +1051,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Continues the specified failure of an ordinary conversation or personal Agent turn.",
+            "description": "Continues an eligible failed, stopped, or acknowledged interrupted turn.",
             "in": "body",
             "required": true,
             "schema": {
@@ -7427,7 +7427,7 @@
         },
         "turnId": {
           "type": "string",
-          "description": "Failed turn ID."
+          "description": "Turn ID to resume."
         },
         "failureSequence": {
           "type": "string",
@@ -7443,7 +7443,7 @@
           ]
         }
       },
-      "description": "Continues the specified failure of an ordinary conversation or personal Agent turn."
+      "description": "Continues an eligible failed, stopped, or acknowledged interrupted turn."
     },
     "v1ContinueTurnResponse": {
       "type": "object",
@@ -7605,6 +7605,10 @@
         "meta": {
           "type": "object",
           "description": "Extensible conversation metadata. Unknown fields are preserved. The recognized context field describes the default knowledge space."
+        },
+        "temporaryPersonalization": {
+          "type": "boolean",
+          "description": "The personalization choice for this temporary conversation. Absent for legacy and saved chats."
         }
       },
       "description": "A conversation on the current account, with its display and execution settings."
@@ -8195,6 +8199,10 @@
         "planMode": {
           "type": "boolean",
           "description": "Initial plan mode for an ordinary conversation. Omit to use the account preference."
+        },
+        "temporaryPersonalization": {
+          "type": "boolean",
+          "description": "Whether this temporary chat uses account personalization. Omit for legacy behavior."
         }
       },
       "description": "Creates an ordinary conversation or gets the current account's sole personal Agent conversation."
@@ -8775,6 +8783,22 @@
         }
       },
       "description": "Result of editing an account as an administrator."
+    },
+    "v1EditableTurnInput": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string"
+        },
+        "draft": {
+          "type": "string",
+          "description": "Message text before composer skill instructions are added."
+        },
+        "hasAttachments": {
+          "type": "boolean",
+          "description": "The message can be retried with empty text when it has attachments."
+        }
+      }
     },
     "v1ErrorDetail": {
       "type": "object",
@@ -9456,6 +9480,10 @@
           "type": "string",
           "format": "int64",
           "description": "Event sequence of the last message clear. Discard cached pages when it changes."
+        },
+        "heartbeatRunning": {
+          "type": "boolean",
+          "description": "Whether the personal Agent is running a heartbeat. Set on the newest page only."
         }
       },
       "description": "A page of personal Agent messages and current timeline state."
@@ -9931,6 +9959,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/v1ConversationPlan"
+            }
+          ]
+        },
+        "editableInput": {
+          "description": "Original web message eligible for editing and retrying.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1EditableTurnInput"
             }
           ]
         }
@@ -12518,6 +12554,14 @@
               "$ref": "#/definitions/v1ModelSelection"
             }
           ]
+        },
+        "edit": {
+          "description": "Optionally replace the original message text before retrying the turn.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1TurnInputEdit"
+            }
+          ]
         }
       },
       "description": "Regenerates a reply from a turn or reply message that is still eligible for retry."
@@ -14518,7 +14562,7 @@
         "continueSequence": {
           "type": "string",
           "format": "int64",
-          "description": "Failure event sequence required to continue this turn. Zero when continuation is unavailable."
+          "description": "Terminal event sequence required to continue this turn. Zero when continuation is unavailable."
         }
       },
       "description": "Status and timing of a conversation turn."
@@ -14547,6 +14591,19 @@
         }
       },
       "description": "Turn file messages used to resolve links in message text. Each file message is displayed separately."
+    },
+    "v1TurnInputEdit": {
+      "type": "object",
+      "properties": {
+        "messageId": {
+          "type": "string",
+          "description": "ID from the latest GetTimeline response."
+        },
+        "text": {
+          "type": "string",
+          "description": "Edited draft. Existing attachments and composer skills are retained."
+        }
+      }
     },
     "v1TurnMode": {
       "type": "string",

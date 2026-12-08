@@ -1058,6 +1058,7 @@ var (
 		{Name: "locked", Type: field.TypeBool, Default: false},
 		{Name: "read_sequence", Type: field.TypeInt64, Default: 0},
 		{Name: "temporary", Type: field.TypeBool, Default: false},
+		{Name: "temporary_personalization", Type: field.TypeBool, Nullable: true},
 		{Name: "branch_source_id", Type: field.TypeString, Default: ""},
 		{Name: "branch_source_title", Type: field.TypeString, Default: ""},
 		{Name: "branch_after_message_sequence", Type: field.TypeInt64, Default: 0},
@@ -1074,7 +1075,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversations_accounts_conversations",
-				Columns:    []*schema.Column{ConversationsColumns[30]},
+				Columns:    []*schema.Column{ConversationsColumns[31]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1083,7 +1084,7 @@ var (
 			{
 				Name:    "account_clara",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[30]},
+				Columns: []*schema.Column{ConversationsColumns[31]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'clara'",
 				},
@@ -1099,12 +1100,12 @@ var (
 			{
 				Name:    "conversations_account_group",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[16]},
+				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[16]},
 			},
 			{
 				Name:    "conversations_account",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[9]},
+				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						ConversationsColumns[9].Name: true,
@@ -1114,7 +1115,7 @@ var (
 			{
 				Name:    "account_knowledge_conversation",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[27], ConversationsColumns[28]},
+				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[28], ConversationsColumns[29]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "knowledge_page_id <> ''",
 				},
@@ -1130,6 +1131,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "plan_mode", Type: field.TypeBool, Nullable: true},
 		{Name: "temporary", Type: field.TypeBool, Default: false},
+		{Name: "temporary_personalization", Type: field.TypeBool, Nullable: true},
 		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "account_id", Type: field.TypeString},
 	}
@@ -1141,7 +1143,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversation_create_requests_accounts_conversation_create_requests",
-				Columns:    []*schema.Column{ConversationCreateRequestsColumns[8]},
+				Columns:    []*schema.Column{ConversationCreateRequestsColumns[9]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1150,7 +1152,7 @@ var (
 			{
 				Name:    "conversationcreaterequest_account_id_request_id",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationCreateRequestsColumns[8], ConversationCreateRequestsColumns[1]},
+				Columns: []*schema.Column{ConversationCreateRequestsColumns[9], ConversationCreateRequestsColumns[1]},
 			},
 			{
 				Name:    "temporary_create_requests_by_conversation",

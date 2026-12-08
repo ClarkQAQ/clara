@@ -1337,6 +1337,7 @@ Authorization: Bearer {{token}}
 # meta (google.protobuf.Struct) — Initial metadata, included in idempotency comparisons on creation.
 # fallbackTitle (string) — Display title until the automatic title is generated. Ignored when title is set.
 # planMode (optional bool) — Initial plan mode for an ordinary conversation. Omit to use the account preference.
+# temporaryPersonalization (optional bool) — Whether this temporary chat uses account personalization. Omit for legacy behavior.
 # @name CreateConversation
 POST {{host}}/cloud.v1.CloudService/CreateConversation
 Content-Type: application/json
@@ -1704,6 +1705,7 @@ Authorization: Bearer {{token}}
 # turnId (string) [target] — ID of the turn that can currently be retried.
 # messageId (string) [target] — ID of the reply that can currently be retried, such as a reply inherited by a branch.
 # modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this retry. Omit to use the conversation settings.
+# edit (cloud.v1.TurnInputEdit) — Optionally replace the original message text before retrying the turn.
 # @name RegenerateReply
 POST {{host}}/cloud.v1.CloudService/RegenerateReply
 Content-Type: application/json
@@ -1717,13 +1719,17 @@ Authorization: Bearer {{token}}
   "modelSelection": {
     "alias": "<alias>",
     "effort": "<effort>"
+  },
+  "edit": {
+    "messageId": "<messageId>",
+    "text": "<text>"
   }
 }
 
 ### ContinueTurn
 # ContinueTurn resumes an eligible failed turn from its saved checkpoint.
 # id (string) — Conversation ID.
-# turnId (string) — Failed turn ID.
+# turnId (string) — Turn ID to resume.
 # failureSequence (int64) — Continuation sequence from the turn in the latest timeline snapshot.
 # modelSelection (cloud.v1.ModelSelection) — Optional model settings. Omit to use the settings saved with the turn.
 # @name ContinueTurn

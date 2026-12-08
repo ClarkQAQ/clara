@@ -13,6 +13,7 @@ import (
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
+	"clara/pkg/model"
 )
 
 var ErrStaleContinue = apperror.New("continue_stale", "This turn can no longer be continued")
@@ -24,30 +25,106 @@ type continuedTurn struct {
 	delegations []string
 }
 
-func replayableCheckpoint(current *ent.Run) *checkpoint {
-	if current.State != run.StateFailed || current.BackgroundTick || len(current.Checkpoint) == 0 {
+func replayableFailure(current *ent.Run, saved *checkpoint) bool {
+	if current.State != run.StateFailed || saved.Complete {
+		return false
+	}
+	if saved.ModelReplayable != nil {
+		return *saved.ModelReplayable
+	}
+	// Before replay eligibility was recorded, Cloud only offered locally executed tools.
+	_, failure := apperror.Decode(current.Error)
+	return failure.Reason == "upstream_stream_interrupted" && failure.UpstreamHTTPStatus == http.StatusBadGateway
+}
+
+func settledCheckpoint(current *ent.Run) *checkpoint {
+	if current.BackgroundTick || len(current.Checkpoint) == 0 {
 		return nil
 	}
 	var saved checkpoint
 	if err := json.Unmarshal(current.Checkpoint, &saved); err != nil || saved.ContextVersion == 0 ||
-		saved.Complete || len(saved.History) == 0 || len(saved.Staged) != 0 || len(saved.Results) != 0 || len(saved.Effects) != 0 {
+		len(saved.History) == 0 || len(saved.Staged) != 0 || len(saved.Results) != 0 || len(saved.Effects) != 0 {
 		return nil
-	}
-	if saved.ModelReplayable != nil {
-		if !*saved.ModelReplayable {
-			return nil
-		}
-	} else {
-		// Before replay eligibility was recorded, Cloud only offered locally executed tools.
-		_, failure := apperror.Decode(current.Error)
-		if failure.Reason != "upstream_stream_interrupted" || failure.UpstreamHTTPStatus != http.StatusBadGateway {
-			return nil
-		}
 	}
 	return &saved
 }
 
-// ContinueTarget returns the current failed turn and its failure event sequence.
+func recoveryHistory(history []model.Message, turn string) []model.Message {
+	for index, entry := range history {
+		if entry.Metadata != nil && entry.Metadata.TurnID == turn {
+			return history[index:]
+		}
+	}
+	return nil
+}
+
+func toolExchange(messages []model.Message) bool {
+	for _, entry := range messages {
+		for _, part := range entry.Content {
+			if _, ok := model.AsMessagePart[model.ToolCallPart](part); ok {
+				return true
+			}
+			if _, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasRecoveryBoundary(ctx context.Context, client *ent.Client, current *ent.Run) (bool, error) {
+	var saved checkpoint
+	if len(current.Checkpoint) != 0 {
+		if err := json.Unmarshal(current.Checkpoint, &saved); err != nil {
+			// An unreadable checkpoint cannot prove that regenerating is safe.
+			return true, nil
+		}
+	}
+	return hasRecordedRecoveryBoundary(ctx, client, current, &saved)
+}
+
+func hasRecordedRecoveryBoundary(ctx context.Context, client *ent.Client, current *ent.Run, saved *checkpoint) (bool, error) {
+	if current.PlanID != "" || (saved.ToolBoundary != nil && *saved.ToolBoundary) || toolExchange(saved.Staged) ||
+		len(saved.Effects) != 0 || len(saved.Results) != 0 || toolExchange(recoveryHistory(saved.History, current.ID)) {
+		return true, nil
+	}
+	recorded, err := client.Event.Query().Where(event.ConversationIDEQ(current.ConversationID), event.TurnIDEQ(current.ID),
+		event.KindIn("tool.call", "tool.result", "tool", "question", "question.async", "task")).Exist(ctx)
+	if err != nil || recorded {
+		return recorded, err
+	}
+	recorded, err = client.Message.Query().Where(message.ConversationIDEQ(current.ConversationID), message.TurnIDEQ(current.ID),
+		message.Or(message.RoleEQ("attachment"),
+			message.And(message.RoleEQ("assistant"), message.Or(message.AttachmentNotNil(), message.KeyNEQ(answerMessageKey(current.ID)))))).Exist(ctx)
+	if err != nil || recorded {
+		return recorded, err
+	}
+	// A read delegation may already have sent a terminal callback.
+	return client.Delegation.Query().Where(delegation.TurnIDEQ(current.ID), delegation.StatusNotIn("pending", "canceled")).Exist(ctx)
+}
+
+func acknowledgeToolOutcomes(saved *checkpoint, turn string) bool {
+	found := false
+	for _, entry := range recoveryHistory(saved.History, turn) {
+		for i, part := range entry.Content {
+			result, ok := model.AsMessagePart[model.ToolResultPart](part)
+			if !ok {
+				continue
+			}
+			output, ok := result.Output.(model.ToolResultOutputContentError)
+			if ok && output.Error != nil && output.Error.Error() == toolOutcomeUnknown {
+				result.Output = model.ToolResultOutputContentError{
+					Error: errors.New("The user reviewed the interruption. This tool may already have run and its result is unknown. Continue without repeating this tool call."),
+				}
+				entry.Content[i] = result
+				found = true
+			}
+		}
+	}
+	return found
+}
+
+// ContinueTarget returns the current resumable turn and its terminal event sequence.
 func ContinueTarget(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) (string, int64, error) {
 	if chat.Archived || chat.Locked || chat.Paused {
 		return "", 0, nil
@@ -75,8 +152,47 @@ func continueCandidate(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) 
 	if err != nil {
 		return nil, ent.MaskNotFound(err)
 	}
-	saved := replayableCheckpoint(current)
+	ordinary := current.Kind == run.KindOrdinary
+	switch current.State {
+	case run.StateFailed:
+	case run.StateStopped:
+		if !ordinary {
+			return nil, nil
+		}
+	case run.StateInterrupted:
+		if !ordinary || !current.Acknowledged {
+			return nil, nil
+		}
+	default:
+		return nil, nil
+	}
+	saved := settledCheckpoint(current)
 	if saved == nil {
+		return nil, nil
+	}
+	if ordinary {
+		if saved.RecoveryBlocked || saved.Rewrite != nil {
+			return nil, nil
+		}
+		if current.State == run.StateFailed && saved.ToolBoundary == nil && !replayableFailure(current, saved) {
+			return nil, nil
+		}
+		boundary, err := hasRecordedRecoveryBoundary(ctx, tx.Client(), current, saved)
+		if err != nil || !boundary {
+			return nil, err
+		}
+		if current.State == run.StateInterrupted && !acknowledgeToolOutcomes(saved, current.ID) {
+			return nil, nil
+		}
+		target, err := retryRunTarget(ctx, tx.Client(), current)
+		if err != nil {
+			return nil, err
+		}
+		later, err := laterRecoveryMessages(ctx, tx.Client(), current, target.input)
+		if err != nil || later {
+			return nil, err
+		}
+	} else if !replayableFailure(current, saved) {
 		return nil, nil
 	}
 	compatible, err := tx.AgentContext.Query().Where(agentcontext.ConversationIDEQ(chat.ID), agentcontext.VersionEQ(saved.ContextVersion)).Exist(ctx)
@@ -84,22 +200,38 @@ func continueCandidate(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) 
 		return nil, err
 	}
 	read, err := hasDeliveredInput(ctx, tx, job{turn: current.ID, kind: string(current.Kind)})
-	if err != nil || !read {
+	if err != nil || (!read && (!ordinary || current.PlanID == "")) {
 		return nil, err
+	}
+	if current.PlanID != "" {
+		if !chat.PlanMode {
+			return nil, nil
+		}
+		plan, err := tx.ConversationPlan.Get(ctx, current.PlanID)
+		if err != nil {
+			return nil, ent.MaskNotFound(err)
+		}
+		if plan.State != planPaused || plan.TurnID != current.ID {
+			return nil, nil
+		}
+		_, pending, err := ReadConversationPlans(ctx, tx.Client(), chat)
+		if err != nil || pending != nil {
+			return nil, err
+		}
 	}
 	delegations, compatible, err := continueDelegations(ctx, tx, current)
 	if err != nil || !compatible {
 		return nil, err
 	}
 	sequence, err := tx.Event.Query().Where(event.TurnIDEQ(current.ID), event.ConversationIDEQ(chat.ID),
-		event.KindEQ("state"), event.BodyEQ(string(run.StateFailed))).Order(ent.Desc(event.FieldID)).FirstID(ctx)
+		event.KindEQ("state"), event.BodyEQ(string(current.State))).Order(ent.Desc(event.FieldID)).FirstID(ctx)
 	if err != nil {
 		return nil, ent.MaskNotFound(err)
 	}
 	return &continuedTurn{run: current, checkpoint: saved, sequence: sequence, delegations: delegations}, nil
 }
 
-// ContinueTurn reopens a failed model step without moving consumed inputs or tool results.
+// ContinueTurn reopens the current checkpoint without moving consumed inputs or tool results.
 func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn string, failureSequence int64, selection *ModelSelection) error {
 	if turn == "" || failureSequence <= 0 {
 		return ErrInvalid
@@ -150,8 +282,8 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 		if err != nil {
 			return err
 		}
-		update := tx.Run.Update().Where(run.IDEQ(turn), run.StateEQ(run.StateFailed)).SetState(run.StateRunning).
-			SetError("").SetFinishedAt(0).SetCheckpoint(rawCheckpoint)
+		update := tx.Run.Update().Where(run.IDEQ(turn), run.StateEQ(candidate.run.State)).SetState(run.StateRunning).
+			SetError("").SetFinishedAt(0).SetAcknowledged(false).SetCheckpoint(rawCheckpoint)
 		if selection != nil {
 			alias := selection.Alias
 			if s.SelectModel != nil {
@@ -170,21 +302,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 			return ErrStaleContinue
 		}
 		if candidate.run.PlanID != "" {
-			if !chat.PlanMode {
-				return ErrStaleContinue
-			}
-			plan, err := tx.ConversationPlan.Get(ctx, candidate.run.PlanID)
-			if err != nil {
-				return err
-			}
-			_, pending, err := ReadConversationPlans(ctx, tx.Client(), chat)
-			if err != nil {
-				return err
-			}
-			if plan.State != planPaused || plan.TurnID != turn || pending != nil {
-				return ErrStaleContinue
-			}
-			if err := bindPlanRun(ctx, tx, chat.ID, plan.ID, turn); err != nil {
+			if err := bindPlanRun(ctx, tx, chat.ID, candidate.run.PlanID, turn); err != nil {
 				return err
 			}
 			if err := planChanged(ctx, s.DB, tx, chat.ID, turn); err != nil {
@@ -192,7 +310,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 			}
 		}
 		if len(candidate.delegations) > 0 {
-			count, err := tx.Delegation.Update().Where(delegation.IDIn(candidate.delegations...), delegation.TurnIDEQ(turn), delegation.StatusEQ("failed")).
+			count, err := tx.Delegation.Update().Where(delegation.IDIn(candidate.delegations...), delegation.TurnIDEQ(turn), delegation.StatusEQ(string(candidate.run.State))).
 				SetStatus("pending").SetResult("").SetFinishedAt(0).Save(ctx)
 			if err != nil {
 				return err

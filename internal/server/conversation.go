@@ -41,7 +41,11 @@ func (s *Server) RegenerateReply(ctx context.Context, req *connect.Request[v1.Re
 		return nil, err
 	}
 	msg := req.Msg
-	turn, err := s.Agents.Regenerate(ctx, account.ID, msg.Id, msg.GetTurnId(), msg.GetMessageId(), asModelSelection(msg.ModelSelection))
+	var edit *agent.TurnInputEdit
+	if msg.Edit != nil {
+		edit = &agent.TurnInputEdit{MessageID: msg.Edit.MessageId, Text: msg.Edit.Text}
+	}
+	turn, err := s.Agents.Regenerate(ctx, account.ID, msg.Id, msg.GetTurnId(), msg.GetMessageId(), asModelSelection(msg.ModelSelection), edit)
 	return response(&v1.RegenerateReplyResponse{TurnId: turn}, s.rpcError(ctx, err))
 }
 

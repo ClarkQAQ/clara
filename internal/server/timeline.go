@@ -31,12 +31,12 @@ func listedConversations(ctx context.Context, client *ent.Client, account string
 		Order(ent.Desc(conversation.FieldPinned, conversation.FieldUpdatedAt), ent.Asc(conversation.FieldID)).All(ctx)
 }
 
-func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTimelineRequest, reactions *timelineReactions) (*v1.GetTimelineResponse, error) {
+func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTimelineRequest, clara *claraTimeline) (*v1.GetTimelineResponse, error) {
 	msg := &v1.GetTimelineResponse{}
 	id := req.Id
 	err := s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
 		chat := tx.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.IDEQ(id))
-		if reactions != nil {
+		if clara != nil {
 			chat.Where(conversation.KindEQ(conversation.KindClara))
 		}
 		selected, err := chat.Only(ctx)
@@ -73,8 +73,8 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			return err
 		}
 		slices.Reverse(rows)
-		if reactions != nil {
-			if err := reactions.load(ctx, tx, id, rows); err != nil {
+		if clara != nil {
+			if err := clara.loadReactions(ctx, tx, id, rows); err != nil {
 				return err
 			}
 		}
@@ -119,6 +119,13 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		}
 
 		includeActive := req.Before == 0
+		if includeActive && clara != nil {
+			clara.heartbeatRunning, err = tx.Run.Query().Where(run.ConversationIDEQ(id), run.BackgroundTickEQ(true),
+				run.StateEQ(run.StateRunning)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+		}
 		var continueTurn string
 		var continueSequence int64
 		if includeActive {
@@ -138,9 +145,13 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			}
 			if includeActive {
 				if continueTurn == "" {
-					msg.RetryTurnId, msg.RetryMessageId, err = agent.RetryTarget(ctx, tx, selected)
+					var edit *agent.EditableTurnInput
+					msg.RetryTurnId, msg.RetryMessageId, edit, err = agent.RetryTarget(ctx, tx, selected)
 					if err != nil {
 						return err
+					}
+					if edit != nil {
+						msg.EditableInput = &v1.EditableTurnInput{MessageId: edit.MessageID, Draft: edit.Draft, HasAttachments: edit.HasAttachments}
 					}
 				}
 				msg.PendingQuestions, err = pendingTimelineQuestions(ctx, tx, id)

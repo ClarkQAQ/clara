@@ -210,6 +210,9 @@ func (s *Service) claimAgentTick(ctx context.Context, accountID, key string, at 
 		if err != nil {
 			return err
 		}
+		if err := insertEvent(ctx, s.DB, tx, conversation.ID, "", "state", ""); err != nil {
+			return err
+		}
 		claim = &tickClaim{input: input, runID: run.ID, agentID: agent.ID, subscriptions: subscriptions}
 		return nil
 	})
@@ -349,15 +352,7 @@ func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result 
 		if err := updateRun.SetState(state).SetReason(reason).SetOrganizationState(organizationState).Exec(ctx); err != nil {
 			return err
 		}
-		chat, err := tx.Conversation.Get(ctx, agent.ConversationID)
-		if err != nil {
-			return ent.MaskNotFound(err)
-		}
-		turn, _, err := ContinueTarget(ctx, tx, chat)
-		if err != nil || turn == "" {
-			return err
-		}
-		return insertEvent(ctx, s.DB, tx, chat.ID, "", "state", "")
+		return insertEvent(ctx, s.DB, tx, agent.ConversationID, "", "state", "")
 	})
 }
 
@@ -424,7 +419,9 @@ func (s *Service) recoverAgentTicks(ctx context.Context, at int64) error {
 		if err != nil {
 			return err
 		}
-		claim := &tickClaim{agentID: agent.ID, runID: row.ID, input: tickResidentInput{ID: row.Key, AccountID: agent.AccountID, Interval: s.agentTickInterval()}}
+		claim := &tickClaim{agentID: agent.ID, runID: row.ID, input: tickResidentInput{
+			ID: row.Key, AccountID: agent.AccountID, ConversationID: agent.ConversationID, Interval: s.agentTickInterval(),
+		}}
 		if err := s.interruptAgentTick(ctx, claim, at); err != nil {
 			return err
 		}
@@ -450,7 +447,10 @@ func (s *Service) interruptAgentTick(ctx context.Context, claim *tickClaim, at i
 		if err != nil {
 			return err
 		}
-		return tx.ResidentAgent.UpdateOneID(claim.agentID).
-			SetTickScheduleBase(at).SetTickNextAt(agentTickNextAt(at, claim.input.Interval, 0, pending)).Exec(ctx)
+		if err := tx.ResidentAgent.UpdateOneID(claim.agentID).
+			SetTickScheduleBase(at).SetTickNextAt(agentTickNextAt(at, claim.input.Interval, 0, pending)).Exec(ctx); err != nil {
+			return err
+		}
+		return insertEvent(ctx, s.DB, tx, claim.input.ConversationID, "", "state", "")
 	})
 }

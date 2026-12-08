@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"clara/internal/agent/prompts"
 	"clara/internal/db/ent"
@@ -19,6 +20,45 @@ var (
 	toolResultLost     = prompts.MustRender("tool-result-lost", nil)
 	toolOutcomeUnknown = prompts.MustRender("tool-outcome-unknown", nil)
 )
+
+func providerToolPart(part model.StreamPart) (string, bool) {
+	if call, ok := model.AsContentType[model.ToolCallContent](part.Content); ok && call.ProviderExecuted {
+		return call.ToolCallID, true
+	}
+	if result, ok := model.AsContentType[model.ToolResultContent](part.Content); ok && result.ProviderExecuted {
+		return result.ToolCallID, true
+	}
+	return part.ID, part.ProviderExecuted
+}
+
+func providerToolsSaved(messages []model.Message, observed map[string]struct{}) bool {
+	for _, entry := range messages {
+		for _, part := range entry.Content {
+			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok && call.ProviderExecuted {
+				delete(observed, call.ToolCallID)
+			}
+		}
+	}
+	return len(observed) == 0
+}
+
+func (s *Service) recordProviderToolBoundary(ctx context.Context, j job, state *checkpoint) error {
+	// Provider-side work can arrive just as Stop transitions the run. Save the
+	// evidence before the worker releases the run to stop finalization.
+	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	state.ToolBoundary, state.RecoveryBlocked = new(true), true
+	return s.DB.Write(write, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockConversation(write, tx, j.conversation); err != nil {
+			return err
+		}
+		current, err := tx.Run.Query().Where(run.IDEQ(j.turn), run.StateIn(run.StateRunning, run.StateStopping)).Only(write)
+		if err != nil {
+			return err
+		}
+		return writeCheckpointForState(write, s.DB, tx, j, state, current.State)
+	})
+}
 
 func (state *checkpoint) savedToolResult(id string) model.ToolResultPart {
 	message := state.Results[id]
@@ -196,6 +236,9 @@ func (s *Service) finishStoppedTurn(ctx context.Context, tx *ent.Tx, j job, curr
 		return err
 	}
 	// The size check happens before writing. Retry without the entire staged exchange.
+	if j.kind == "ordinary" && toolExchange(previous.Staged) {
+		state.ToolBoundary, state.RecoveryBlocked = new(true), true
+	}
 	state.History, state.Final, state.Complete = previous.History, previous.Final, previous.Complete
 	return finishTurnForState(ctx, s.DB, tx, j, state, status, detail, run.StateStopping)
 }

@@ -37,7 +37,7 @@ func (m memoryChange) fragment() prompt.Fragment {
 }
 
 func (s *Service) readMemoryChange(ctx context.Context, j job, state *checkpoint) (*memoryChange, error) {
-	if !j.memoryAllowed() {
+	if !j.importantMemoryAllowed() {
 		return nil, nil
 	}
 	previous := emptyMemoryDigest
@@ -83,7 +83,7 @@ func (m memoryChange) wasTruncated() bool {
 
 // Restore the same file revision in a freshly decoded window without moving its input anchors.
 func (s *Service) restorePromptMemory(ctx context.Context, j job, window *prompt.Window, pending []memoryChange) ([]memoryChange, error) {
-	if !j.memoryAllowed() {
+	if !j.importantMemoryAllowed() {
 		return pending, nil
 	}
 	prior := memoryFromWindow(*window)

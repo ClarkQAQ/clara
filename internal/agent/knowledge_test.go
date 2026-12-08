@@ -173,7 +173,7 @@ func exerciseKnowledgePageChatEdit(t *testing.T, s *Service) {
 	if err != nil || len(items) < 2 {
 		t.Fatalf("missing feedback snapshot items: %v", err)
 	}
-	if _, err := s.Regenerate(ctx, "one", chat.ID, j.turn, "", nil); err != nil {
+	if _, err := s.Regenerate(ctx, "one", chat.ID, j.turn, "", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, _ int) (model.StreamResponse, error) {

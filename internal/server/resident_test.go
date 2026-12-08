@@ -13,8 +13,96 @@ import (
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
+	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
+
+type gatedHeartbeatModel struct {
+	agent.Demo
+	release <-chan struct{}
+}
+
+func (m gatedHeartbeatModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-m.release:
+		return m.Demo.Stream(ctx, call)
+	}
+}
+
+func TestClaraTimelineHeartbeatActivity(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		fixture, client := testConversationStreams(t, database)
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+		agents := fixture.app.Agents
+		release := make(chan struct{})
+		agents.Model = gatedHeartbeatModel{release: release}
+		owner := fixture.token["one"]
+		clara, err := agents.Clara.Ensure(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := func(before int64) *v1.GetClaraTimelineResponse {
+			t.Helper()
+			response, err := client.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{
+				Id: clara.ID, Before: before,
+			}, owner))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(response.Msg.Messages) != 0 || len(response.Msg.Turns) != 0 || len(response.Msg.Process) != 0 {
+				t.Fatalf("heartbeat visible in chat history: %v", response.Msg)
+			}
+			return response.Msg
+		}
+		initial := page(0)
+		if initial.HeartbeatRunning {
+			t.Fatalf("heartbeat active before claim: %v", initial)
+		}
+		stream, err := client.WatchConversationWorkspace(ctx, preferenceRequest(&v1.WatchConversationWorkspaceRequest{
+			ConversationId: clara.ID, TimelineAfter: initial.Cursor,
+		}, owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stream.Close()
+		if snapshot := receiveStream(t, stream).GetSnapshot(); snapshot == nil {
+			t.Fatal("workspace sent no initial snapshot")
+		}
+		if _, err := agents.PutTickSubscription(ctx, "one", agent.TickSubscription{Target: "go releases"}); err != nil {
+			t.Fatal(err)
+		}
+		stopped := make(chan struct{})
+		go func() {
+			defer close(stopped)
+			agents.RunAgentTicks(ctx)
+		}()
+		defer func() {
+			cancel()
+			<-stopped
+		}()
+		checkActivity := func(after int64, running bool) int64 {
+			t.Helper()
+			change := receiveStream(t, stream).GetTimelineEvent()
+			if change.GetKind() != "state" || change.GetTurnId() != "" || change.GetSequence() <= after {
+				t.Fatalf("unexpected heartbeat event: %v", change)
+			}
+			current := page(0)
+			if current.HeartbeatRunning != running || current.Cursor != change.Sequence {
+				t.Fatalf("unexpected heartbeat snapshot: %v, want running=%v at cursor %d", current, running, change.Sequence)
+			}
+			return change.Sequence
+		}
+		started := checkActivity(initial.Cursor, true)
+		if old := page(1); old.HeartbeatRunning {
+			t.Fatalf("heartbeat visible on a historical page: %v", old)
+		}
+		close(release)
+		checkActivity(started, false)
+	})
+}
 
 func TestClaraTimelinePaginatesMessages(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {

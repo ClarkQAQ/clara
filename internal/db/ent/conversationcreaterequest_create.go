@@ -81,6 +81,20 @@ func (_c *ConversationCreateRequestCreate) SetNillableTemporary(v *bool) *Conver
 	return _c
 }
 
+// SetTemporaryPersonalization sets the "temporary_personalization" field.
+func (_c *ConversationCreateRequestCreate) SetTemporaryPersonalization(v bool) *ConversationCreateRequestCreate {
+	_c.mutation.SetTemporaryPersonalization(v)
+	return _c
+}
+
+// SetNillableTemporaryPersonalization sets the "temporary_personalization" field if the given value is not nil.
+func (_c *ConversationCreateRequestCreate) SetNillableTemporaryPersonalization(v *bool) *ConversationCreateRequestCreate {
+	if v != nil {
+		_c.SetTemporaryPersonalization(*v)
+	}
+	return _c
+}
+
 // SetMeta sets the "meta" field.
 func (_c *ConversationCreateRequestCreate) SetMeta(v jsontext.Value) *ConversationCreateRequestCreate {
 	_c.mutation.SetMeta(v)
@@ -222,6 +236,10 @@ func (_c *ConversationCreateRequestCreate) createSpec() (*ConversationCreateRequ
 	if value, ok := _c.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
 		_node.Temporary = value
+	}
+	if value, ok := _c.mutation.TemporaryPersonalization(); ok {
+		_spec.SetField(conversationcreaterequest.FieldTemporaryPersonalization, field.TypeBool, value)
+		_node.TemporaryPersonalization = &value
 	}
 	if value, ok := _c.mutation.Meta(); ok {
 		_spec.SetField(conversationcreaterequest.FieldMeta, field.TypeJSON, value)
@@ -420,6 +438,9 @@ func (u *ConversationCreateRequestUpsertOne) UpdateNewValues() *ConversationCrea
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(conversationcreaterequest.FieldID)
+		}
+		if _, exists := u.create.mutation.TemporaryPersonalization(); exists {
+			s.SetIgnore(conversationcreaterequest.FieldTemporaryPersonalization)
 		}
 	}))
 	return u
@@ -759,6 +780,9 @@ func (u *ConversationCreateRequestUpsertBulk) UpdateNewValues() *ConversationCre
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(conversationcreaterequest.FieldID)
+			}
+			if _, exists := b.mutation.TemporaryPersonalization(); exists {
+				s.SetIgnore(conversationcreaterequest.FieldTemporaryPersonalization)
 			}
 		}
 	}))

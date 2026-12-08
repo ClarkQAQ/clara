@@ -38,21 +38,28 @@ func TestTemporaryConversationRPC(t *testing.T) {
 	foreign := issue("other@temporary.test")
 	for _, invalid := range []*v1.CreateConversationRequest{
 		{Temporary: true, Clara: true}, {Temporary: true, ProjectId: "project"},
+		{TemporaryPersonalization: new(true)},
 	} {
 		_, err := app.CreateConversation(ctx, preferenceRequest(invalid, token))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid temporary create: %v", err)
 		}
 	}
-	create := &v1.CreateConversationRequest{Temporary: true, RequestId: "draft"}
+	create := &v1.CreateConversationRequest{Temporary: true, RequestId: "draft", TemporaryPersonalization: new(false)}
 	started, err := app.CreateConversation(ctx, preferenceRequest(create, token))
-	if err != nil || !started.Msg.Conversation.Temporary {
+	if err != nil || !started.Msg.Conversation.Temporary || started.Msg.Conversation.TemporaryPersonalization == nil || started.Msg.Conversation.GetTemporaryPersonalization() {
 		t.Fatalf("create: %v %v", started, err)
 	}
 	id := started.Msg.Conversation.Id
 	retry, err := app.CreateConversation(ctx, preferenceRequest(create, token))
 	if err != nil || retry.Msg.Conversation.Id != id {
 		t.Fatalf("retried create: %v %v", retry, err)
+	}
+	for _, personalization := range []*bool{nil, new(true)} {
+		changed := &v1.CreateConversationRequest{Temporary: true, RequestId: "draft", TemporaryPersonalization: personalization}
+		if _, err := app.CreateConversation(ctx, preferenceRequest(changed, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("reuse request ID with different personalization: %v", err)
+		}
 	}
 	_, err = app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{RequestId: "draft"}, token))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -112,7 +119,7 @@ func TestTemporaryConversationRPC(t *testing.T) {
 			t.Fatal(err)
 		}
 		saved := result.Msg.Conversation
-		if saved.Temporary || saved.Id != id || saved.Title != "temporary transcript" {
+		if saved.Temporary || saved.TemporaryPersonalization != nil || saved.Id != id || saved.Title != "temporary transcript" {
 			t.Fatalf("unexpected saved conversation: %v", saved)
 		}
 	}

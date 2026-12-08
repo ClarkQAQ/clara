@@ -204,7 +204,8 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 		}
 		inspection.InspectedAt = now()
 		j = job{conversation: conversation, account: account, title: selected.Title, kind: string(selected.Kind), cwd: selected.Cwd,
-			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, plan: selected.PlanMode, temporary: selected.Temporary}
+			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, plan: selected.PlanMode, temporary: selected.Temporary,
+			temporaryPersonalization: selected.TemporaryPersonalization}
 		j.project, err = readProject(ctx, client, account, selected.GroupID)
 		if err != nil {
 			return err
@@ -234,17 +235,20 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 	state := &checkpoint{PromptWindow: working.PromptWindow}
 	if len(runningCheckpoint) > 0 {
 		var pending struct {
-			PendingMemory    []memoryChange
-			Temporary        bool
-			Complete         bool
-			ReplyAcceptedFor *int64
+			PendingMemory            []memoryChange
+			Temporary                bool
+			TemporaryPersonalization *bool
+			Complete                 bool
+			ReplyAcceptedFor         *int64
 		}
 		if err := json.Unmarshal(runningCheckpoint, &pending); err != nil {
 			return j, nil, err
 		}
 		state.PendingMemory = pending.PendingMemory
 		state.Complete, state.ReplyAcceptedFor = pending.Complete, pending.ReplyAcceptedFor
-		j.temporary = j.temporary || pending.Temporary
+		if pending.Temporary {
+			j.temporary, j.temporaryPersonalization = true, pending.TemporaryPersonalization
+		}
 	}
 	if err := json.Unmarshal(working.History, &state.History); err != nil {
 		return j, nil, err

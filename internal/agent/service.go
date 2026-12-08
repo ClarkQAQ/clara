@@ -159,18 +159,30 @@ func (s *Service) Create(ctx context.Context, account, title string, clara bool)
 }
 
 func (s *Service) CreateInProject(ctx context.Context, account, title string, clara bool, project, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, "", clara, project, request, false, ModelSelection{}, nil, meta...)
+	return s.createConversation(ctx, account, title, "", clara, project, request, false, ModelSelection{}, ConversationCreationOptions{}, meta...)
 }
 
-func (s *Service) CreateConversationWithFallback(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, meta json.RawMessage, planMode ...*bool) (*ent.Conversation, error) {
-	var initial *bool
-	if len(planMode) > 0 {
-		initial = planMode[0]
+type ConversationCreationOptions struct {
+	PlanMode                 *bool
+	TemporaryPersonalization *bool
+}
+
+func (s *Service) CreateConversationWithFallback(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, meta json.RawMessage, options ...ConversationCreationOptions) (*ent.Conversation, error) {
+	var initial ConversationCreationOptions
+	if len(options) > 0 {
+		initial = options[0]
 	}
 	return s.createConversation(ctx, account, title, fallback, clara, project, request, temporary, ModelSelection{}, initial, meta)
 }
 
-func (s *Service) createConversation(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, selection ModelSelection, planMode *bool, metadata ...json.RawMessage) (*ent.Conversation, error) {
+func sameOptionalBool(a, b *bool) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (s *Service) createConversation(ctx context.Context, account, title, fallback string, clara bool, project, request string, temporary bool, selection ModelSelection, options ConversationCreationOptions, metadata ...json.RawMessage) (*ent.Conversation, error) {
 	var rawMeta json.RawMessage
 	if len(metadata) > 0 {
 		rawMeta = metadata[0]
@@ -182,7 +194,8 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 	if clara && !equalConversationMeta(meta, nil) {
 		return nil, ErrInvalid
 	}
-	if (clara && (project != "" || request != "" || temporary || planMode != nil)) || (temporary && project != "") || len(request) > 128 {
+	if (clara && (project != "" || request != "" || temporary || options.PlanMode != nil)) ||
+		(temporary && project != "") || (!temporary && options.TemporaryPersonalization != nil) || len(request) > 128 {
 		return nil, ErrInvalid
 	}
 	if selection.Alias == "" && selection.Effort != "" {
@@ -216,8 +229,9 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 			if err == nil {
 				const legacyDefaultConversationTitle = "\u65b0\u804a\u5929"
 				titleMatches := record.Title == "" || record.Title == title || (automaticTitle && record.Title == legacyDefaultConversationTitle)
-				modeMatches := record.PlanMode == nil && planMode == nil || record.PlanMode != nil && planMode != nil && *record.PlanMode == *planMode
-				if record.Temporary != temporary || record.ProjectID != project || !titleMatches || !modeMatches || !equalConversationMeta(record.Meta, meta) {
+				if record.Temporary != temporary || record.ProjectID != project || !titleMatches ||
+					!sameOptionalBool(record.PlanMode, options.PlanMode) ||
+					!sameOptionalBool(record.TemporaryPersonalization, options.TemporaryPersonalization) || !equalConversationMeta(record.Meta, meta) {
 					return ErrInvalid
 				}
 				value, err = ownedConversation(ctx, tx.Client(), account, record.ConversationID)
@@ -255,7 +269,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 		var err error
 		value, err = createConversationRecord(ctx, tx, id.New("chat"), account, title, kind, project, func(create *ent.ConversationCreate) {
 			create.SetTemporary(temporary).SetAvatarPath(avatar).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetMeta(meta)
-			create.SetNillablePlanMode(planMode)
+			create.SetNillablePlanMode(options.PlanMode).SetNillableTemporaryPersonalization(options.TemporaryPersonalization)
 		})
 		if err != nil {
 			return err
@@ -267,7 +281,8 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 		}
 		if request != "" {
 			if err := tx.ConversationCreateRequest.Create().SetAccountID(account).SetRequestID(request).SetConversationID(value.ID).
-				SetProjectID(project).SetTitle(title).SetTemporary(temporary).SetMeta(meta).SetNillablePlanMode(planMode).Exec(ctx); err != nil {
+				SetProjectID(project).SetTitle(title).SetTemporary(temporary).SetMeta(meta).SetNillablePlanMode(options.PlanMode).
+				SetNillableTemporaryPersonalization(options.TemporaryPersonalization).Exec(ctx); err != nil {
 				return err
 			}
 		}

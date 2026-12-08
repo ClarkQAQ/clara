@@ -32,6 +32,8 @@ import (
 var ErrQueueChanged = apperror.New("queue_changed", "The queue changed. Confirm it again.")
 var ErrQueuePaused = apperror.New("queue_paused", "The queue is paused. Keep or clear it before sending.")
 
+const maxSubmissionTextBytes = 65536
+
 type ComposerSkill struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
@@ -173,7 +175,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		in.Mode = "steer"
 	}
 	if (in.Mode != "steer" && in.Mode != "queue") || (in.QueueAction != "" && in.QueueAction != "keep" && in.QueueAction != "clear") ||
-		(strings.TrimSpace(in.Text) == "" && len(in.Paths) == 0) || len(in.Text) > 65536 || len(in.RequestID) > 100 || len(in.Skills) > 100 {
+		(strings.TrimSpace(in.Text) == "" && len(in.Paths) == 0) || len(in.Text) > maxSubmissionTextBytes || len(in.RequestID) > 100 || len(in.Skills) > 100 {
 		return result, ErrInvalid
 	}
 	if in.QueueAction != "" && in.Mode != "steer" {
@@ -193,7 +195,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if in.Draft != nil {
 		draft = *in.Draft
 	}
-	if len(draft) > 65536 {
+	if len(draft) > maxSubmissionTextBytes {
 		return result, ErrInvalid
 	}
 	for _, skill := range in.Skills {
