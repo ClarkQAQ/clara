@@ -23,7 +23,10 @@ type callParams struct {
 	Text        string `json:"text"`
 	Model       string `json:"model"`
 	Effort      string `json:"effort"`
-	Plan        bool   `json:"plan"`
+	Plan        *bool  `json:"plan"`
+	PlanID      string `json:"plan_id"`
+	ApprovePlan string `json:"approve_plan"`
+	ResumePlan  string `json:"resume_plan"`
 	Images      []struct {
 		Data      string `json:"data"`
 		MediaType string `json:"mediaType"`
@@ -38,15 +41,18 @@ type sessionSnapshot struct {
 }
 
 type historySnapshot struct {
-	Session sessionSnapshot `json:"session"`
-	Turns   []appwire.Turn  `json:"turns"`
-	Before  int             `json:"before"`
-	Active  *activeTurn     `json:"active,omitempty"`
+	Session     sessionSnapshot       `json:"session"`
+	Turns       []appwire.Turn        `json:"turns"`
+	Before      int                   `json:"before"`
+	Active      *activeTurn           `json:"active,omitempty"`
+	Plan        *appwire.PlanWorkflow `json:"plan,omitempty"`
+	PendingPlan *appwire.PlanWorkflow `json:"pendingPlan,omitempty"`
 }
 
 var (
-	errSession = fail(http.StatusNotFound, "session_not_found", "Conversation is unavailable")
-	errBusy    = fail(http.StatusConflict, "session_busy", "A turn is already running")
+	errSession         = fail(http.StatusNotFound, "session_not_found", "Conversation is unavailable")
+	errBusy            = fail(http.StatusConflict, "session_busy", "A turn is already running")
+	errPlanUnsupported = fail(http.StatusBadRequest, "plan_workflow_unavailable", "This device does not support plan execution")
 )
 
 func (p *profile) call(ctx context.Context, requestID, method string, raw json.RawMessage, remote bool) (any, error) {
@@ -72,20 +78,25 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 		folders = append(folders, p.ungrouped)
 	}
 	switch method {
-	case "sessions", "history", "stop", "answer", "create", "send":
+	case "sessions", "history", "stop", "answer", "create", "send", "plan_mode", "discard_plan":
 	default:
 		return nil, errInvalid
 	}
 	if (method == "create" || method == "send") && (requestID == "" || len(requestID) > 128) {
 		return nil, errInvalid
 	}
-	if method == "send" && ((strings.TrimSpace(input.Text) == "" && len(input.Images) == 0) || len(input.Text) > 256<<10) {
-		return nil, errInvalid
+	if method == "send" {
+		hasMessage := strings.TrimSpace(input.Text) != "" || len(input.Images) > 0
+		hasPlanAction := input.ApprovePlan != "" || input.ResumePlan != ""
+		if hasMessage == hasPlanAction || (input.ApprovePlan != "" && input.ResumePlan != "") ||
+			len(input.Text) > 256<<10 || len(input.ApprovePlan) > 128 || len(input.ResumePlan) > 128 {
+			return nil, errInvalid
+		}
 	}
 	if method == "history" && input.Before != nil && *input.Before < -1 {
 		return nil, errInvalid
 	}
-	if method == "create" || method == "send" || method == "answer" || method == "stop" {
+	if method == "create" || method == "send" || method == "answer" || method == "stop" || method == "plan_mode" || method == "discard_plan" {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(p.ctx, 25*time.Second)
 		defer cancel()
@@ -104,7 +115,7 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 			if err != nil {
 				return nil, err
 			}
-			return active.create(ctx, folder, requestID, remote)
+			return active.create(ctx, folder, requestID, remote, input.Plan)
 		}
 		folders = []workspace{folder}
 	}
@@ -131,7 +142,7 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 	}
 	switch method {
 	case "history":
-		result := historySnapshot{Session: snapshot, Turns: history.Turns, Before: history.Before}
+		result := historySnapshot{Session: snapshot, Turns: history.Turns, Before: history.Before, Plan: history.Plan, PendingPlan: history.PendingPlan}
 		active.mu.Lock()
 		if run := active.runs[input.SessionID]; run != nil &&
 			(!run.done || (run.Error != "" && !slices.ContainsFunc(history.Turns, func(turn appwire.Turn) bool { return turn.Status == "failed" && turn.Prompt == run.Prompt }))) {
@@ -147,6 +158,18 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 		return nil, active.stop(ctx, input.SessionID)
 	case "answer":
 		return nil, active.answer(input.SessionID, input.Answers, input.Dismiss)
+	case "plan_mode":
+		if input.Plan == nil {
+			return nil, errInvalid
+		}
+		return nil, active.changePlan(ctx, history.Session, "session/plan_mode",
+			appwire.Request{SessionID: input.SessionID, PlanMode: input.Plan})
+	case "discard_plan":
+		if input.PlanID == "" || len(input.PlanID) > 128 {
+			return nil, errInvalid
+		}
+		return nil, active.changePlan(ctx, history.Session, "session/discard_plan",
+			appwire.Request{SessionID: input.SessionID, RunID: input.PlanID})
 	}
 	return nil, errInvalid
 }
@@ -163,7 +186,7 @@ func exposeSession(session appwire.Session, folders []workspace, remote bool) (s
 	return sessionSnapshot{Session: session}, !remote
 }
 
-func (w *worker) create(ctx context.Context, folder workspace, requestID string, remote bool) (any, error) {
+func (w *worker) create(ctx context.Context, folder workspace, requestID string, remote bool, plan *bool) (any, error) {
 	w.opMu.Lock()
 	defer w.opMu.Unlock()
 	key := folder.ID + ":" + requestID
@@ -184,6 +207,19 @@ func (w *worker) create(ctx context.Context, folder workspace, requestID string,
 	_ = w.extension(ctx, "config/get", appwire.Request{Cwd: folder.Path}, &options)
 	session := appwire.Session{ID: string(response.SessionId), Cwd: folder.Path, Selection: options.Selection,
 		Updated: time.Now().Format(time.RFC3339Nano)}
+	if w.planWorkflow {
+		if plan != nil {
+			if err := w.setPlanMode(ctx, session.ID, plan); err != nil {
+				return nil, err
+			}
+			session.PlanMode = plan
+		} else {
+			history, err := w.history(ctx, callParams{SessionID: session.ID, Before: new(int)})
+			if err == nil {
+				session.PlanMode = history.Session.PlanMode
+			}
+		}
+	}
 	w.mu.Lock()
 	w.open[session.ID] = session
 	w.mu.Unlock()
@@ -256,6 +292,9 @@ func (w *worker) history(ctx context.Context, input callParams) (appwire.History
 	}
 	var result appwire.History
 	if err := w.extension(ctx, "session/history", appwire.Request{SessionID: input.SessionID, Before: before}, &result); err == nil {
+		if w.planWorkflow && result.Session.PlanMode == nil {
+			result.Session.PlanMode = new(false)
+		}
 		return result, nil
 	}
 	w.mu.Lock()
@@ -278,29 +317,20 @@ func (p *profile) send(ctx context.Context, active *worker, session appwire.Sess
 	if err != nil || seen {
 		return err
 	}
+	if !active.planWorkflow && (input.ApprovePlan != "" || input.ResumePlan != "") {
+		return errPlanUnsupported
+	}
 	active.mu.Lock()
 	run := active.runs[session.ID]
 	busy := run != nil && !run.done
-	_, opened := active.open[session.ID]
 	active.mu.Unlock()
 	if busy {
 		return errBusy
 	}
-	path, err := filepath.EvalSymlinks(session.Cwd)
-	if err != nil || path != session.Cwd {
-		return errWorkspace
+	if err := active.openSession(ctx, session); err != nil {
+		return err
 	}
-	if !opened {
-		_, err := active.conn.ResumeSession(ctx, acp.ResumeSessionRequest{SessionId: acp.SessionId(session.ID),
-			Cwd: session.Cwd, McpServers: []acp.McpServer{}})
-		if err != nil {
-			return err
-		}
-		active.mu.Lock()
-		active.open[session.ID] = session
-		active.mu.Unlock()
-	}
-	if err := active.configure(ctx, session.ID, input); err != nil {
+	if err := active.configure(ctx, session, input); err != nil {
 		return err
 	}
 	if _, err := p.sendReceipt(key, true); err != nil {
@@ -315,6 +345,44 @@ func (p *profile) send(ctx context.Context, active *worker, session appwire.Sess
 	active.mu.Unlock()
 	go active.prompt(promptCtx, session.ID, input, requestID)
 	return nil
+}
+
+// The caller holds opMu.
+func (w *worker) openSession(ctx context.Context, session appwire.Session) error {
+	path, err := filepath.EvalSymlinks(session.Cwd)
+	if err != nil || path != session.Cwd {
+		return errWorkspace
+	}
+	w.mu.Lock()
+	_, opened := w.open[session.ID]
+	w.mu.Unlock()
+	if opened {
+		return nil
+	}
+	if _, err := w.conn.ResumeSession(ctx, acp.ResumeSessionRequest{SessionId: acp.SessionId(session.ID),
+		Cwd: session.Cwd, McpServers: []acp.McpServer{}}); err != nil {
+		return err
+	}
+	w.mu.Lock()
+	w.open[session.ID] = session
+	w.mu.Unlock()
+	return nil
+}
+
+func (w *worker) changePlan(ctx context.Context, session appwire.Session, method string, input appwire.Request) error {
+	if !w.planWorkflow {
+		return errPlanUnsupported
+	}
+	w.opMu.Lock()
+	defer w.opMu.Unlock()
+	if err := w.openSession(ctx, session); err != nil {
+		return err
+	}
+	if method == "session/plan_mode" {
+		return w.setPlanMode(ctx, input.SessionID, input.PlanMode)
+	}
+	var result struct{}
+	return w.extension(ctx, method, input, &result)
 }
 
 func (p *profile) sendReceipt(key string, record bool) (bool, error) {

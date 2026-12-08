@@ -45,6 +45,16 @@ func (s *Server) RegenerateReply(ctx context.Context, req *connect.Request[v1.Re
 	return response(&v1.RegenerateReplyResponse{TurnId: turn}, s.rpcError(ctx, err))
 }
 
+func (s *Server) ContinueTurn(ctx context.Context, req *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	err = s.Agents.ContinueTurn(ctx, account.ID, msg.Id, msg.TurnId, msg.FailureSequence, asModelSelection(msg.ModelSelection))
+	return response(&v1.ContinueTurnResponse{TurnId: msg.TurnId}, s.rpcError(ctx, err))
+}
+
 func (s *Server) CompressConversation(ctx context.Context, req *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error) {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
@@ -71,6 +81,23 @@ func (s *Server) ApprovePlan(ctx context.Context, req *connect.Request[v1.Approv
 	msg := req.Msg
 	turn, err := s.Agents.ApprovePlanWithDisplayText(ctx, account.ID, msg.Id, msg.MessageId, msg.DisplayText, asModelSelection(msg.ModelSelection))
 	return response(&v1.ApprovePlanResponse{TurnId: turn}, s.rpcError(ctx, err))
+}
+
+func asConversationPlan(value *ent.ConversationPlan) *v1.ConversationPlan {
+	if value == nil {
+		return nil
+	}
+	return &v1.ConversationPlan{Id: value.ID, State: value.State, TurnId: value.TurnID, Summary: value.Summary}
+}
+
+func (s *Server) ControlPlan(ctx context.Context, req *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	msg := req.Msg
+	plan, turn, err := s.Agents.ControlPlan(ctx, account.ID, msg.Id, msg.PlanId, msg.Action)
+	return response(&v1.ControlPlanResponse{Plan: asConversationPlan(plan), TurnId: turn}, s.rpcError(ctx, err))
 }
 
 func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
@@ -127,13 +154,10 @@ func (s *Server) GetGoal(ctx context.Context, req *connect.Request[v1.GetGoalReq
 }
 
 func (s *Server) SetGoal(ctx context.Context, req *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
+	if _, err := s.account(ctx, req.Header()); err != nil {
 		return nil, err
 	}
-	msg := req.Msg
-	value, err := s.Agents.SetGoal(ctx, account.ID, msg.Id, msg.Action, msg.Objective, msg.TurnBudget, msg.TokenBudget)
-	return response(&v1.SetGoalResponse{Goal: asGoal(value)}, s.rpcError(ctx, err))
+	return nil, connectError(connect.CodeFailedPrecondition, agent.ErrGoalDisabled)
 }
 
 func (s *Server) ConfirmInterruptedTurn(ctx context.Context, req *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error) {

@@ -80,5 +80,9 @@ export function ComposerSettings({report}: {report: (reason: unknown) => void}) 
       <Switch label="显示上下文用量" visuallyHiddenLabel checked={composer.showContextUsage !== false}
         disabled={!ready || composerSaving} onChange={event => void setComposer({showContextUsage: event.currentTarget.checked}).catch(report)} />
     </SettingRow>
+    <SettingRow label="新聊天默认启用计划模式">
+      <Switch label="新聊天默认启用计划模式" visuallyHiddenLabel checked={composer.defaultPlanMode !== false}
+        disabled={!ready || composerSaving} onChange={event => void setComposer({defaultPlanMode: event.currentTarget.checked}).catch(report)} />
+    </SettingRow>
   </SettingsGroup>
 }

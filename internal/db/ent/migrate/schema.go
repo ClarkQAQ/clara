@@ -33,7 +33,8 @@ var (
 	// AccountsColumns holds the columns for the "accounts" table.
 	AccountsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
-		{Name: "email", Type: field.TypeString},
+		{Name: "email", Type: field.TypeString, Nullable: true},
+		{Name: "nostr_pubkey", Type: field.TypeString, Nullable: true},
 		{Name: "password_hash", Type: field.TypeString},
 		{Name: "admin", Type: field.TypeBool, Default: false},
 		{Name: "disabled", Type: field.TypeBool, Default: false},
@@ -53,6 +54,11 @@ var (
 				Name:    "account_email",
 				Unique:  true,
 				Columns: []*schema.Column{AccountsColumns[1]},
+			},
+			{
+				Name:    "account_nostr_pubkey",
+				Unique:  true,
+				Columns: []*schema.Column{AccountsColumns[2]},
 			},
 		},
 	}
@@ -252,6 +258,40 @@ var (
 				Name:    "agent_tick_subscription_order",
 				Unique:  false,
 				Columns: []*schema.Column{AgentTickSubscriptionsColumns[7], AgentTickSubscriptionsColumns[6], AgentTickSubscriptionsColumns[4], AgentTickSubscriptionsColumns[0]},
+			},
+		},
+	}
+	// AssetChangesColumns holds the columns for the "asset_changes" table.
+	AssetChangesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "resource_id", Type: field.TypeInt64},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "actor_id", Type: field.TypeString},
+		{Name: "actor_name", Type: field.TypeString},
+		{Name: "operation", Type: field.TypeString},
+		{Name: "paths", Type: field.TypeJSON},
+		{Name: "previous_paths", Type: field.TypeJSON},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "owner_id", Type: field.TypeString},
+	}
+	// AssetChangesTable holds the schema information for the "asset_changes" table.
+	AssetChangesTable = &schema.Table{
+		Name:       "asset_changes",
+		Columns:    AssetChangesColumns,
+		PrimaryKey: []*schema.Column{AssetChangesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "asset_changes_accounts_owner",
+				Columns:    []*schema.Column{AssetChangesColumns[9]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "assetchange_resource_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{AssetChangesColumns[1], AssetChangesColumns[0]},
 			},
 		},
 	}
@@ -1088,6 +1128,7 @@ var (
 		{Name: "conversation_id", Type: field.TypeString},
 		{Name: "project_id", Type: field.TypeString},
 		{Name: "title", Type: field.TypeString},
+		{Name: "plan_mode", Type: field.TypeBool, Nullable: true},
 		{Name: "temporary", Type: field.TypeBool, Default: false},
 		{Name: "meta", Type: field.TypeJSON, Nullable: true},
 		{Name: "account_id", Type: field.TypeString},
@@ -1100,7 +1141,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversation_create_requests_accounts_conversation_create_requests",
-				Columns:    []*schema.Column{ConversationCreateRequestsColumns[7]},
+				Columns:    []*schema.Column{ConversationCreateRequestsColumns[8]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1109,7 +1150,7 @@ var (
 			{
 				Name:    "conversationcreaterequest_account_id_request_id",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationCreateRequestsColumns[7], ConversationCreateRequestsColumns[1]},
+				Columns: []*schema.Column{ConversationCreateRequestsColumns[8], ConversationCreateRequestsColumns[1]},
 			},
 			{
 				Name:    "temporary_create_requests_by_conversation",
@@ -1117,6 +1158,54 @@ var (
 				Columns: []*schema.Column{ConversationCreateRequestsColumns[2]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "temporary=TRUE",
+				},
+			},
+		},
+	}
+	// ConversationPlansColumns holds the columns for the "conversation_plans" table.
+	ConversationPlansColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "markdown", Type: field.TypeString},
+		{Name: "state", Type: field.TypeString},
+		{Name: "turn_id", Type: field.TypeString, Default: ""},
+		{Name: "summary", Type: field.TypeString, Default: ""},
+		{Name: "checklist", Type: field.TypeJSON, Nullable: true},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "conversation_id", Type: field.TypeString},
+	}
+	// ConversationPlansTable holds the schema information for the "conversation_plans" table.
+	ConversationPlansTable = &schema.Table{
+		Name:       "conversation_plans",
+		Columns:    ConversationPlansColumns,
+		PrimaryKey: []*schema.Column{ConversationPlansColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "conversation_plans_conversations_plans",
+				Columns:    []*schema.Column{ConversationPlansColumns[7]},
+				RefColumns: []*schema.Column{ConversationsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "conversationplan_conversation_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ConversationPlansColumns[7], ConversationPlansColumns[6]},
+			},
+			{
+				Name:    "pending_conversation_plan",
+				Unique:  true,
+				Columns: []*schema.Column{ConversationPlansColumns[7]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state = 'pending'",
+				},
+			},
+			{
+				Name:    "active_conversation_plan",
+				Unique:  true,
+				Columns: []*schema.Column{ConversationPlansColumns[7]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state IN ('running', 'paused', 'blocked')",
 				},
 			},
 		},
@@ -1814,6 +1903,58 @@ var (
 		Columns:    ModelPricesColumns,
 		PrimaryKey: []*schema.Column{ModelPricesColumns[0]},
 	}
+	// NostrAuthEventsColumns holds the columns for the "nostr_auth_events" table.
+	NostrAuthEventsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "expires_at", Type: field.TypeInt64},
+	}
+	// NostrAuthEventsTable holds the schema information for the "nostr_auth_events" table.
+	NostrAuthEventsTable = &schema.Table{
+		Name:       "nostr_auth_events",
+		Columns:    NostrAuthEventsColumns,
+		PrimaryKey: []*schema.Column{NostrAuthEventsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "nostrauthevent_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{NostrAuthEventsColumns[1]},
+			},
+		},
+	}
+	// NostrChallengesColumns holds the columns for the "nostr_challenges" table.
+	NostrChallengesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "origin", Type: field.TypeString},
+		{Name: "action", Type: field.TypeString},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "session_id", Type: field.TypeString},
+	}
+	// NostrChallengesTable holds the schema information for the "nostr_challenges" table.
+	NostrChallengesTable = &schema.Table{
+		Name:       "nostr_challenges",
+		Columns:    NostrChallengesColumns,
+		PrimaryKey: []*schema.Column{NostrChallengesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "nostr_challenges_sessions_nostr_challenges",
+				Columns:    []*schema.Column{NostrChallengesColumns[4]},
+				RefColumns: []*schema.Column{SessionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "nostrchallenge_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{NostrChallengesColumns[3]},
+			},
+			{
+				Name:    "nostrchallenge_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{NostrChallengesColumns[4]},
+			},
+		},
+	}
 	// OidcIdentitiesColumns holds the columns for the "oidc_identities" table.
 	OidcIdentitiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2170,6 +2311,7 @@ var (
 		{Name: "model_alias", Type: field.TypeString, Default: ""},
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
 		{Name: "plan_mode", Type: field.TypeBool, Nullable: true},
+		{Name: "plan_id", Type: field.TypeString, Default: ""},
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"ordinary", "clara"}},
 		{Name: "background_tick", Type: field.TypeBool, Default: false},
 		{Name: "sequence", Type: field.TypeInt64},
@@ -2183,7 +2325,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "runs_conversations_runs",
-				Columns:    []*schema.Column{RunsColumns[13]},
+				Columns:    []*schema.Column{RunsColumns[14]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2192,12 +2334,12 @@ var (
 			{
 				Name:    "run_conversation_id_sequence",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[13], RunsColumns[12]},
+				Columns: []*schema.Column{RunsColumns[14], RunsColumns[13]},
 			},
 			{
 				Name:    "active_run",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[13]},
+				Columns: []*schema.Column{RunsColumns[14]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state IN ('queued', 'running', 'stopping')",
 				},
@@ -2205,7 +2347,7 @@ var (
 			{
 				Name:    "context_finished_runs",
 				Unique:  false,
-				Columns: []*schema.Column{RunsColumns[13], RunsColumns[5]},
+				Columns: []*schema.Column{RunsColumns[14], RunsColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						RunsColumns[5].Name: true,
@@ -2221,6 +2363,7 @@ var (
 		{Name: "revision", Type: field.TypeInt64, Default: 0},
 		{Name: "registration", Type: field.TypeBool},
 		{Name: "session_ttl_ns", Type: field.TypeInt64},
+		{Name: "nostr_admission", Type: field.TypeInt32, Default: 0},
 		{Name: "max_concurrent_turns", Type: field.TypeInt},
 		{Name: "quota_concurrent_turns", Type: field.TypeInt},
 		{Name: "quota_tokens_per_month", Type: field.TypeInt64},
@@ -2278,6 +2421,7 @@ var (
 		{Name: "digest", Type: field.TypeString},
 		{Name: "expires_at", Type: field.TypeInt64},
 		{Name: "origin_id", Type: field.TypeString, Default: ""},
+		{Name: "nostr_pubkey", Type: field.TypeString, Default: ""},
 		{Name: "security_verified_at", Type: field.TypeInt64, Default: 0},
 		{Name: "desktop", Type: field.TypeBool, Default: false},
 		{Name: "account_id", Type: field.TypeString},
@@ -2290,7 +2434,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sessions_accounts_sessions",
-				Columns:    []*schema.Column{SessionsColumns[5]},
+				Columns:    []*schema.Column{SessionsColumns[6]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2304,7 +2448,7 @@ var (
 			{
 				Name:    "sessions_account",
 				Unique:  false,
-				Columns: []*schema.Column{SessionsColumns[5]},
+				Columns: []*schema.Column{SessionsColumns[6]},
 			},
 		},
 	}
@@ -3065,6 +3209,7 @@ var (
 		AgentTickObservationsTable,
 		AgentTickRunsTable,
 		AgentTickSubscriptionsTable,
+		AssetChangesTable,
 		AuditEntriesTable,
 		AuditSettingsTable,
 		AutomationsTable,
@@ -3089,6 +3234,7 @@ var (
 		ContextOperationsTable,
 		ConversationsTable,
 		ConversationCreateRequestsTable,
+		ConversationPlansTable,
 		ConversationTitleJobsTable,
 		DelegationsTable,
 		DesktopDevicesTable,
@@ -3108,6 +3254,8 @@ var (
 		MessageFeedbackSnapshotItemsTable,
 		ModelChannelsTable,
 		ModelPricesTable,
+		NostrAuthEventsTable,
+		NostrChallengesTable,
 		OidcIdentitiesTable,
 		PasskeysTable,
 		QuestionWaitsTable,
@@ -3179,6 +3327,7 @@ func init() {
 	AgentTickSubscriptionsTable.Annotation = &entsql.Annotation{
 		Table: "agent_tick_subscriptions",
 	}
+	AssetChangesTable.ForeignKeys[0].RefTable = AccountsTable
 	AuditEntriesTable.Annotation = &entsql.Annotation{
 		Table: "audit_entries",
 	}
@@ -3272,6 +3421,10 @@ func init() {
 	ConversationCreateRequestsTable.Annotation = &entsql.Annotation{
 		Table: "conversation_create_requests",
 	}
+	ConversationPlansTable.ForeignKeys[0].RefTable = ConversationsTable
+	ConversationPlansTable.Annotation = &entsql.Annotation{
+		Table: "conversation_plans",
+	}
 	ConversationTitleJobsTable.ForeignKeys[0].RefTable = ConversationsTable
 	ConversationTitleJobsTable.ForeignKeys[1].RefTable = MessagesTable
 	ConversationTitleJobsTable.ForeignKeys[2].RefTable = RunsTable
@@ -3353,6 +3506,13 @@ func init() {
 	}
 	ModelPricesTable.Annotation = &entsql.Annotation{
 		Table: "model_prices",
+	}
+	NostrAuthEventsTable.Annotation = &entsql.Annotation{
+		Table: "nostr_auth_events",
+	}
+	NostrChallengesTable.ForeignKeys[0].RefTable = SessionsTable
+	NostrChallengesTable.Annotation = &entsql.Annotation{
+		Table: "nostr_challenges",
 	}
 	OidcIdentitiesTable.ForeignKeys[0].RefTable = AccountsTable
 	OidcIdentitiesTable.Annotation = &entsql.Annotation{

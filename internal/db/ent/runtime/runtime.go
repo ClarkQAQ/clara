@@ -9,6 +9,7 @@ import (
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
 	"clara/internal/db/ent/apikey"
+	"clara/internal/db/ent/assetchange"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/ent/auditsetting"
 	"clara/internal/db/ent/automation"
@@ -26,6 +27,7 @@ import (
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/desktopdevice"
@@ -42,6 +44,8 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/messagefeedback"
 	"clara/internal/db/ent/modelchannel"
+	"clara/internal/db/ent/nostrauthevent"
+	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/requestbody"
@@ -90,27 +94,27 @@ func init() {
 	accountFields := schema.Account{}.Fields()
 	_ = accountFields
 	// accountDescAdmin is the schema descriptor for admin field.
-	accountDescAdmin := accountFields[3].Descriptor()
+	accountDescAdmin := accountFields[4].Descriptor()
 	// account.DefaultAdmin holds the default value on creation for the admin field.
 	account.DefaultAdmin = accountDescAdmin.Default.(bool)
 	// accountDescDisabled is the schema descriptor for disabled field.
-	accountDescDisabled := accountFields[4].Descriptor()
+	accountDescDisabled := accountFields[5].Descriptor()
 	// account.DefaultDisabled holds the default value on creation for the disabled field.
 	account.DefaultDisabled = accountDescDisabled.Default.(bool)
 	// accountDescDetailsLive is the schema descriptor for details_live field.
-	accountDescDetailsLive := accountFields[5].Descriptor()
+	accountDescDetailsLive := accountFields[6].Descriptor()
 	// account.DefaultDetailsLive holds the default value on creation for the details_live field.
 	account.DefaultDetailsLive = accountDescDetailsLive.Default.(bool)
 	// accountDescSpeechVoice is the schema descriptor for speech_voice field.
-	accountDescSpeechVoice := accountFields[6].Descriptor()
+	accountDescSpeechVoice := accountFields[7].Descriptor()
 	// account.DefaultSpeechVoice holds the default value on creation for the speech_voice field.
 	account.DefaultSpeechVoice = accountDescSpeechVoice.Default.(string)
 	// accountDescDisplayName is the schema descriptor for display_name field.
-	accountDescDisplayName := accountFields[8].Descriptor()
+	accountDescDisplayName := accountFields[9].Descriptor()
 	// account.DefaultDisplayName holds the default value on creation for the display_name field.
 	account.DefaultDisplayName = accountDescDisplayName.Default.(string)
 	// accountDescBillingBalance is the schema descriptor for billing_balance field.
-	accountDescBillingBalance := accountFields[9].Descriptor()
+	accountDescBillingBalance := accountFields[10].Descriptor()
 	// account.DefaultBillingBalance holds the default value on creation for the billing_balance field.
 	account.DefaultBillingBalance = accountDescBillingBalance.Default.(string)
 	// accountDescID is the schema descriptor for id field.
@@ -217,6 +221,12 @@ func init() {
 	agentticksubscriptionDescID := agentticksubscriptionFields[0].Descriptor()
 	// agentticksubscription.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	agentticksubscription.IDValidator = agentticksubscriptionDescID.Validators[0].(func(string) error)
+	assetchangeFields := schema.AssetChange{}.Fields()
+	_ = assetchangeFields
+	// assetchangeDescResourceID is the schema descriptor for resource_id field.
+	assetchangeDescResourceID := assetchangeFields[2].Descriptor()
+	// assetchange.ResourceIDValidator is a validator for the "resource_id" field. It is called by the builders before save.
+	assetchange.ResourceIDValidator = assetchangeDescResourceID.Validators[0].(func(int64) error)
 	auditentryFields := schema.AuditEntry{}.Fields()
 	_ = auditentryFields
 	// auditentryDescActorName is the schema descriptor for actor_name field.
@@ -630,13 +640,31 @@ func init() {
 	conversationcreaterequestFields := schema.ConversationCreateRequest{}.Fields()
 	_ = conversationcreaterequestFields
 	// conversationcreaterequestDescTemporary is the schema descriptor for temporary field.
-	conversationcreaterequestDescTemporary := conversationcreaterequestFields[6].Descriptor()
+	conversationcreaterequestDescTemporary := conversationcreaterequestFields[7].Descriptor()
 	// conversationcreaterequest.DefaultTemporary holds the default value on creation for the temporary field.
 	conversationcreaterequest.DefaultTemporary = conversationcreaterequestDescTemporary.Default.(bool)
 	// conversationcreaterequestDescMeta is the schema descriptor for meta field.
-	conversationcreaterequestDescMeta := conversationcreaterequestFields[7].Descriptor()
+	conversationcreaterequestDescMeta := conversationcreaterequestFields[8].Descriptor()
 	// conversationcreaterequest.DefaultMeta holds the default value on creation for the meta field.
 	conversationcreaterequest.DefaultMeta = conversationcreaterequestDescMeta.Default.(jsontext.Value)
+	conversationplanFields := schema.ConversationPlan{}.Fields()
+	_ = conversationplanFields
+	// conversationplanDescMarkdown is the schema descriptor for markdown field.
+	conversationplanDescMarkdown := conversationplanFields[2].Descriptor()
+	// conversationplan.MarkdownValidator is a validator for the "markdown" field. It is called by the builders before save.
+	conversationplan.MarkdownValidator = conversationplanDescMarkdown.Validators[0].(func(string) error)
+	// conversationplanDescTurnID is the schema descriptor for turn_id field.
+	conversationplanDescTurnID := conversationplanFields[4].Descriptor()
+	// conversationplan.DefaultTurnID holds the default value on creation for the turn_id field.
+	conversationplan.DefaultTurnID = conversationplanDescTurnID.Default.(string)
+	// conversationplanDescSummary is the schema descriptor for summary field.
+	conversationplanDescSummary := conversationplanFields[5].Descriptor()
+	// conversationplan.DefaultSummary holds the default value on creation for the summary field.
+	conversationplan.DefaultSummary = conversationplanDescSummary.Default.(string)
+	// conversationplanDescID is the schema descriptor for id field.
+	conversationplanDescID := conversationplanFields[0].Descriptor()
+	// conversationplan.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	conversationplan.IDValidator = conversationplanDescID.Validators[0].(func(string) error)
 	conversationtitlejobFields := schema.ConversationTitleJob{}.Fields()
 	_ = conversationtitlejobFields
 	// conversationtitlejobDescFallbackSet is the schema descriptor for fallback_set field.
@@ -947,6 +975,18 @@ func init() {
 	modelchannelDescID := modelchannelFields[0].Descriptor()
 	// modelchannel.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	modelchannel.IDValidator = modelchannelDescID.Validators[0].(func(string) error)
+	nostrautheventFields := schema.NostrAuthEvent{}.Fields()
+	_ = nostrautheventFields
+	// nostrautheventDescID is the schema descriptor for id field.
+	nostrautheventDescID := nostrautheventFields[0].Descriptor()
+	// nostrauthevent.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	nostrauthevent.IDValidator = nostrautheventDescID.Validators[0].(func(string) error)
+	nostrchallengeFields := schema.NostrChallenge{}.Fields()
+	_ = nostrchallengeFields
+	// nostrchallengeDescID is the schema descriptor for id field.
+	nostrchallengeDescID := nostrchallengeFields[0].Descriptor()
+	// nostrchallenge.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	nostrchallenge.IDValidator = nostrchallengeDescID.Validators[0].(func(string) error)
 	passkeyFields := schema.Passkey{}.Fields()
 	_ = passkeyFields
 	// passkeyDescLastUsedAt is the schema descriptor for last_used_at field.
@@ -1087,12 +1127,16 @@ func init() {
 	runDescReasoningEffort := runFields[9].Descriptor()
 	// run.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	run.DefaultReasoningEffort = runDescReasoningEffort.Default.(string)
+	// runDescPlanID is the schema descriptor for plan_id field.
+	runDescPlanID := runFields[11].Descriptor()
+	// run.DefaultPlanID holds the default value on creation for the plan_id field.
+	run.DefaultPlanID = runDescPlanID.Default.(string)
 	// runDescBackgroundTick is the schema descriptor for background_tick field.
-	runDescBackgroundTick := runFields[12].Descriptor()
+	runDescBackgroundTick := runFields[13].Descriptor()
 	// run.DefaultBackgroundTick holds the default value on creation for the background_tick field.
 	run.DefaultBackgroundTick = runDescBackgroundTick.Default.(bool)
 	// runDescSequence is the schema descriptor for sequence field.
-	runDescSequence := runFields[13].Descriptor()
+	runDescSequence := runFields[14].Descriptor()
 	// run.SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
 	run.SequenceValidator = runDescSequence.Validators[0].(func(int64) error)
 	// runDescID is the schema descriptor for id field.
@@ -1105,6 +1149,10 @@ func init() {
 	runtimesettingDescRevision := runtimesettingFields[1].Descriptor()
 	// runtimesetting.DefaultRevision holds the default value on creation for the revision field.
 	runtimesetting.DefaultRevision = runtimesettingDescRevision.Default.(int64)
+	// runtimesettingDescNostrAdmission is the schema descriptor for nostr_admission field.
+	runtimesettingDescNostrAdmission := runtimesettingFields[4].Descriptor()
+	// runtimesetting.DefaultNostrAdmission holds the default value on creation for the nostr_admission field.
+	runtimesetting.DefaultNostrAdmission = runtimesettingDescNostrAdmission.Default.(int32)
 	sshkeyFields := schema.SSHKey{}.Fields()
 	_ = sshkeyFields
 	// sshkeyDescName is the schema descriptor for name field.
@@ -1129,12 +1177,16 @@ func init() {
 	sessionDescOriginID := sessionFields[3].Descriptor()
 	// session.DefaultOriginID holds the default value on creation for the origin_id field.
 	session.DefaultOriginID = sessionDescOriginID.Default.(string)
+	// sessionDescNostrPubkey is the schema descriptor for nostr_pubkey field.
+	sessionDescNostrPubkey := sessionFields[4].Descriptor()
+	// session.DefaultNostrPubkey holds the default value on creation for the nostr_pubkey field.
+	session.DefaultNostrPubkey = sessionDescNostrPubkey.Default.(string)
 	// sessionDescSecurityVerifiedAt is the schema descriptor for security_verified_at field.
-	sessionDescSecurityVerifiedAt := sessionFields[4].Descriptor()
+	sessionDescSecurityVerifiedAt := sessionFields[5].Descriptor()
 	// session.DefaultSecurityVerifiedAt holds the default value on creation for the security_verified_at field.
 	session.DefaultSecurityVerifiedAt = sessionDescSecurityVerifiedAt.Default.(int64)
 	// sessionDescDesktop is the schema descriptor for desktop field.
-	sessionDescDesktop := sessionFields[5].Descriptor()
+	sessionDescDesktop := sessionFields[6].Descriptor()
 	// session.DefaultDesktop holds the default value on creation for the desktop field.
 	session.DefaultDesktop = sessionDescDesktop.Default.(bool)
 	// sessionDescID is the schema descriptor for id field.

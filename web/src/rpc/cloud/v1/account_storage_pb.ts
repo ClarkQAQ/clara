@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/account_storage.proto.
  */
 export const file_cloud_v1_account_storage: GenFile = /*@__PURE__*/
-  fileDesc("Ch5jbG91ZC92MS9hY2NvdW50X3N0b3JhZ2UucHJvdG8SCGNsb3VkLnYxIg4KDFN0b3JhZ2VFbXB0eSIjCg9TdG9yYWdlRW50cnlLZXkSEAoIZW50cnlfaWQYASABKAkiOAoQU3RvcmFnZU1lbWJlcktleRIQCghlbnRyeV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJIl8KDVN0b3JhZ2VNZW1iZXISEgoKYWNjb3VudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEgwKBHJvbGUYBCABKAkSDwoHaW52aXRlZBgFIAEoCCJGChpMaXN0U3RvcmFnZU1lbWJlcnNSZXNwb25zZRIoCgdtZW1iZXJzGAEgAygLMhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlciJLChpJbnZpdGVTdG9yYWdlTWVtYmVyUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIlAKGlVwZGF0ZVN0b3JhZ2VNZW1iZXJSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkSDAoEcm9sZRgDIAEoCSK/AQoMU3RvcmFnZVNoYXJlEhAKCGVudHJ5X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKb3duZXJfbmFtZRgDIAEoCRIMCgRyb2xlGAQgASgJEhEKCWRpcmVjdG9yeRgFIAEoCBIMCgRraW5kGAYgASgJEhUKDXNraWxsX3ZlcnNpb24YByABKAkSFQoNc2tpbGxfZW5hYmxlZBgIIAEoCBIeChZza2lsbF91cGRhdGVfYXZhaWxhYmxlGAkgASgIIk0KHkxpc3RTdG9yYWdlSW52aXRhdGlvbnNSZXNwb25zZRIrCgtpbnZpdGF0aW9ucxgBIAMoCzIWLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZSJBCh1SZXNwb25kVG9TdG9yYWdlSW52aXRlUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRIOCgZhY2NlcHQYAiABKAgiRAoZTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRInCgdlbnRyaWVzGAEgAygLMhYuY2xvdWQudjEuU3RvcmFnZVNoYXJlIjMKEVNoYXJlZFN0b3JhZ2VQYXRoEhAKCGVudHJ5X2lkGAEgASgJEgwKBHBhdGgYAiABKAkiZQoRU2hhcmVkU3RvcmFnZUZpbGUSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCBIMCgRzaXplGAQgASgDEhMKC21vZGlmaWVkX2F0GAUgASgDIlEKIUxpc3RTaGFyZWRTdG9yYWdlQ2hpbGRyZW5SZXNwb25zZRIsCgdlbnRyaWVzGAEgAygLMhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZUZpbGUiPQoYRW5hYmxlU2hhcmVkU2tpbGxSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEg8KB3ZlcnNpb24YAiABKAkiKgoZV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBINCgVhZnRlchgBIAEoAyIoChRTdG9yYWdlU2hhcmVBY3Rpdml0eRIQCghzZXF1ZW5jZRgBIAEoAyI7ChhXYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QSEAoIZW50cnlfaWQYASABKAkSDQoFYWZ0ZXIYAiABKAMiZQoTU3RvcmFnZUVudHJ5Q2hhbmdlcxIQCghzZXF1ZW5jZRgBIAEoAxINCgVyZXNldBgCIAEoCBItCgdjaGFuZ2VzGAMgAygLMhwuY2xvdWQudjEuU3RvcmFnZUVudHJ5Q2hhbmdlIpkBChJTdG9yYWdlRW50cnlDaGFuZ2USEAoIc2VxdWVuY2UYASABKAMSEAoIZW50cnlfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIVCg1wcmV2aW91c19wYXRoGAQgASgJEhEKCW9wZXJhdGlvbhgFIAEoCRIQCghyZXZpc2lvbhgGIAEoCRIVCg1tZXRhX3JldmlzaW9uGAcgASgDMt0HChVBY2NvdW50U3RvcmFnZVNlcnZpY2USVQoSTGlzdFN0b3JhZ2VNZW1iZXJzEhkuY2xvdWQudjEuU3RvcmFnZUVudHJ5S2V5GiQuY2xvdWQudjEuTGlzdFN0b3JhZ2VNZW1iZXJzUmVzcG9uc2USVAoTSW52aXRlU3RvcmFnZU1lbWJlchIkLmNsb3VkLnYxLkludml0ZVN0b3JhZ2VNZW1iZXJSZXF1ZXN0GhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlchJUChNVcGRhdGVTdG9yYWdlTWVtYmVyEiQuY2xvdWQudjEuVXBkYXRlU3RvcmFnZU1lbWJlclJlcXVlc3QaFy5jbG91ZC52MS5TdG9yYWdlTWVtYmVyEkkKE1JlbW92ZVN0b3JhZ2VNZW1iZXISGi5jbG91ZC52MS5TdG9yYWdlTWVtYmVyS2V5GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5EloKFkxpc3RTdG9yYWdlSW52aXRhdGlvbnMSFi5jbG91ZC52MS5TdG9yYWdlRW1wdHkaKC5jbG91ZC52MS5MaXN0U3RvcmFnZUludml0YXRpb25zUmVzcG9uc2USWQoWUmVzcG9uZFRvU3RvcmFnZUludml0ZRInLmNsb3VkLnYxLlJlc3BvbmRUb1N0b3JhZ2VJbnZpdGVSZXF1ZXN0GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5ElAKEUxpc3RTaGFyZWRTdG9yYWdlEhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5GiMuY2xvdWQudjEuTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRJlChlMaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuEhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZVBhdGgaKy5jbG91ZC52MS5MaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuUmVzcG9uc2USWwoSV2F0Y2hTdG9yYWdlU2hhcmVzEiMuY2xvdWQudjEuV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBoeLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZUFjdGl2aXR5MAESWAoRV2F0Y2hTdG9yYWdlRW50cnkSIi5jbG91ZC52MS5XYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QaHS5jbG91ZC52MS5TdG9yYWdlRW50cnlDaGFuZ2VzMAESTwoRRW5hYmxlU2hhcmVkU2tpbGwSIi5jbG91ZC52MS5FbmFibGVTaGFyZWRTa2lsbFJlcXVlc3QaFi5jbG91ZC52MS5TdG9yYWdlRW1wdHlCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw");
+  fileDesc("Ch5jbG91ZC92MS9hY2NvdW50X3N0b3JhZ2UucHJvdG8SCGNsb3VkLnYxIg4KDFN0b3JhZ2VFbXB0eSIjCg9TdG9yYWdlRW50cnlLZXkSEAoIZW50cnlfaWQYASABKAkiOAoQU3RvcmFnZU1lbWJlcktleRIQCghlbnRyeV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJIl8KDVN0b3JhZ2VNZW1iZXISEgoKYWNjb3VudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEgwKBHJvbGUYBCABKAkSDwoHaW52aXRlZBgFIAEoCCJGChpMaXN0U3RvcmFnZU1lbWJlcnNSZXNwb25zZRIoCgdtZW1iZXJzGAEgAygLMhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlciJLChpJbnZpdGVTdG9yYWdlTWVtYmVyUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIlAKGlVwZGF0ZVN0b3JhZ2VNZW1iZXJSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkSDAoEcm9sZRgDIAEoCSKtAQoMU3RvcmFnZVNoYXJlEhAKCGVudHJ5X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKb3duZXJfbmFtZRgDIAEoCRIMCgRyb2xlGAQgASgJEhEKCWRpcmVjdG9yeRgFIAEoCBIMCgRraW5kGAYgASgJSgQIBxAKUg1za2lsbF92ZXJzaW9uUg1za2lsbF9lbmFibGVkUhZza2lsbF91cGRhdGVfYXZhaWxhYmxlIk0KHkxpc3RTdG9yYWdlSW52aXRhdGlvbnNSZXNwb25zZRIrCgtpbnZpdGF0aW9ucxgBIAMoCzIWLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZSJBCh1SZXNwb25kVG9TdG9yYWdlSW52aXRlUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRIOCgZhY2NlcHQYAiABKAgiRAoZTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRInCgdlbnRyaWVzGAEgAygLMhYuY2xvdWQudjEuU3RvcmFnZVNoYXJlIjMKEVNoYXJlZFN0b3JhZ2VQYXRoEhAKCGVudHJ5X2lkGAEgASgJEgwKBHBhdGgYAiABKAkiZQoRU2hhcmVkU3RvcmFnZUZpbGUSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCBIMCgRzaXplGAQgASgDEhMKC21vZGlmaWVkX2F0GAUgASgDIlEKIUxpc3RTaGFyZWRTdG9yYWdlQ2hpbGRyZW5SZXNwb25zZRIsCgdlbnRyaWVzGAEgAygLMhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZUZpbGUiKgoZV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBINCgVhZnRlchgBIAEoAyIoChRTdG9yYWdlU2hhcmVBY3Rpdml0eRIQCghzZXF1ZW5jZRgBIAEoAyI7ChhXYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QSEAoIZW50cnlfaWQYASABKAkSDQoFYWZ0ZXIYAiABKAMiZQoTU3RvcmFnZUVudHJ5Q2hhbmdlcxIQCghzZXF1ZW5jZRgBIAEoAxINCgVyZXNldBgCIAEoCBItCgdjaGFuZ2VzGAMgAygLMhwuY2xvdWQudjEuU3RvcmFnZUVudHJ5Q2hhbmdlIpkBChJTdG9yYWdlRW50cnlDaGFuZ2USEAoIc2VxdWVuY2UYASABKAMSEAoIZW50cnlfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIVCg1wcmV2aW91c19wYXRoGAQgASgJEhEKCW9wZXJhdGlvbhgFIAEoCRIQCghyZXZpc2lvbhgGIAEoCRIVCg1tZXRhX3JldmlzaW9uGAcgASgDMowHChVBY2NvdW50U3RvcmFnZVNlcnZpY2USVQoSTGlzdFN0b3JhZ2VNZW1iZXJzEhkuY2xvdWQudjEuU3RvcmFnZUVudHJ5S2V5GiQuY2xvdWQudjEuTGlzdFN0b3JhZ2VNZW1iZXJzUmVzcG9uc2USVAoTSW52aXRlU3RvcmFnZU1lbWJlchIkLmNsb3VkLnYxLkludml0ZVN0b3JhZ2VNZW1iZXJSZXF1ZXN0GhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlchJUChNVcGRhdGVTdG9yYWdlTWVtYmVyEiQuY2xvdWQudjEuVXBkYXRlU3RvcmFnZU1lbWJlclJlcXVlc3QaFy5jbG91ZC52MS5TdG9yYWdlTWVtYmVyEkkKE1JlbW92ZVN0b3JhZ2VNZW1iZXISGi5jbG91ZC52MS5TdG9yYWdlTWVtYmVyS2V5GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5EloKFkxpc3RTdG9yYWdlSW52aXRhdGlvbnMSFi5jbG91ZC52MS5TdG9yYWdlRW1wdHkaKC5jbG91ZC52MS5MaXN0U3RvcmFnZUludml0YXRpb25zUmVzcG9uc2USWQoWUmVzcG9uZFRvU3RvcmFnZUludml0ZRInLmNsb3VkLnYxLlJlc3BvbmRUb1N0b3JhZ2VJbnZpdGVSZXF1ZXN0GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5ElAKEUxpc3RTaGFyZWRTdG9yYWdlEhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5GiMuY2xvdWQudjEuTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRJlChlMaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuEhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZVBhdGgaKy5jbG91ZC52MS5MaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuUmVzcG9uc2USWwoSV2F0Y2hTdG9yYWdlU2hhcmVzEiMuY2xvdWQudjEuV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBoeLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZUFjdGl2aXR5MAESWAoRV2F0Y2hTdG9yYWdlRW50cnkSIi5jbG91ZC52MS5XYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QaHS5jbG91ZC52MS5TdG9yYWdlRW50cnlDaGFuZ2VzMAFCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw");
 
 /**
  * @generated from message cloud.v1.StorageEmpty
@@ -210,24 +210,11 @@ export type StorageShare = Message<"cloud.v1.StorageShare"> & {
   directory: boolean;
 
   /**
+   * file, folder, space, skill_pack, or sticker_pack.
+   *
    * @generated from field: string kind = 6;
    */
   kind: string;
-
-  /**
-   * @generated from field: string skill_version = 7;
-   */
-  skillVersion: string;
-
-  /**
-   * @generated from field: bool skill_enabled = 8;
-   */
-  skillEnabled: boolean;
-
-  /**
-   * @generated from field: bool skill_update_available = 9;
-   */
-  skillUpdateAvailable: boolean;
 };
 
 /**
@@ -372,28 +359,6 @@ export const ListSharedStorageChildrenResponseSchema: GenMessage<ListSharedStora
   messageDesc(file_cloud_v1_account_storage, 13);
 
 /**
- * @generated from message cloud.v1.EnableSharedSkillRequest
- */
-export type EnableSharedSkillRequest = Message<"cloud.v1.EnableSharedSkillRequest"> & {
-  /**
-   * @generated from field: string entry_id = 1;
-   */
-  entryId: string;
-
-  /**
-   * @generated from field: string version = 2;
-   */
-  version: string;
-};
-
-/**
- * Describes the message cloud.v1.EnableSharedSkillRequest.
- * Use `create(EnableSharedSkillRequestSchema)` to create a new message.
- */
-export const EnableSharedSkillRequestSchema: GenMessage<EnableSharedSkillRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 14);
-
-/**
  * @generated from message cloud.v1.WatchStorageSharesRequest
  */
 export type WatchStorageSharesRequest = Message<"cloud.v1.WatchStorageSharesRequest"> & {
@@ -410,7 +375,7 @@ export type WatchStorageSharesRequest = Message<"cloud.v1.WatchStorageSharesRequ
  * Use `create(WatchStorageSharesRequestSchema)` to create a new message.
  */
 export const WatchStorageSharesRequestSchema: GenMessage<WatchStorageSharesRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 15);
+  messageDesc(file_cloud_v1_account_storage, 14);
 
 /**
  * @generated from message cloud.v1.StorageShareActivity
@@ -427,7 +392,7 @@ export type StorageShareActivity = Message<"cloud.v1.StorageShareActivity"> & {
  * Use `create(StorageShareActivitySchema)` to create a new message.
  */
 export const StorageShareActivitySchema: GenMessage<StorageShareActivity> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 16);
+  messageDesc(file_cloud_v1_account_storage, 15);
 
 /**
  * @generated from message cloud.v1.WatchStorageEntryRequest
@@ -451,7 +416,7 @@ export type WatchStorageEntryRequest = Message<"cloud.v1.WatchStorageEntryReques
  * Use `create(WatchStorageEntryRequestSchema)` to create a new message.
  */
 export const WatchStorageEntryRequestSchema: GenMessage<WatchStorageEntryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 17);
+  messageDesc(file_cloud_v1_account_storage, 16);
 
 /**
  * @generated from message cloud.v1.StorageEntryChanges
@@ -478,7 +443,7 @@ export type StorageEntryChanges = Message<"cloud.v1.StorageEntryChanges"> & {
  * Use `create(StorageEntryChangesSchema)` to create a new message.
  */
 export const StorageEntryChangesSchema: GenMessage<StorageEntryChanges> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 18);
+  messageDesc(file_cloud_v1_account_storage, 17);
 
 /**
  * @generated from message cloud.v1.StorageEntryChange
@@ -525,7 +490,7 @@ export type StorageEntryChange = Message<"cloud.v1.StorageEntryChange"> & {
  * Use `create(StorageEntryChangeSchema)` to create a new message.
  */
 export const StorageEntryChangeSchema: GenMessage<StorageEntryChange> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 19);
+  messageDesc(file_cloud_v1_account_storage, 18);
 
 /**
  * AccountStorageService manages access and invitations for account storage entries.
@@ -636,16 +601,6 @@ export const AccountStorageService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchStorageEntryRequestSchema;
     output: typeof StorageEntryChangesSchema;
-  },
-  /**
-   * EnableSharedSkill authorizes use of a specific shared skill version.
-   *
-   * @generated from rpc cloud.v1.AccountStorageService.EnableSharedSkill
-   */
-  enableSharedSkill: {
-    methodKind: "unary";
-    input: typeof EnableSharedSkillRequestSchema;
-    output: typeof StorageEmptySchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_cloud_v1_account_storage, 0);

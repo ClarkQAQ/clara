@@ -35,8 +35,8 @@ func storageMember(value blob.ShareGrant) *v1.StorageMember {
 func storageShare(value blob.ShareEntry) *v1.StorageShare {
 	kind := "file"
 	switch {
-	case value.Scope == blob.Skills:
-		kind = "skill"
+	case value.Scope == blob.SkillPacks, value.Scope == blob.StickerPacks:
+		kind = string(value.Scope)
 	case value.Scope == blob.Knowledge:
 		kind = "space"
 	case value.Directory:
@@ -44,8 +44,7 @@ func storageShare(value blob.ShareEntry) *v1.StorageShare {
 	}
 	return &v1.StorageShare{
 		EntryId: value.ID, Name: value.Name, OwnerName: value.OwnerName, Role: value.Role,
-		Directory: value.Directory, Kind: kind, SkillVersion: value.Version,
-		SkillEnabled: value.EnabledVersion != "", SkillUpdateAvailable: value.EnabledVersion != "" && value.Version != value.EnabledVersion,
+		Directory: value.Directory, Kind: kind,
 	}
 }
 
@@ -135,19 +134,17 @@ func (s *Server) ListSharedStorageChildren(ctx context.Context, req *connect.Req
 	})
 }
 
-func (s *Server) EnableSharedSkill(ctx context.Context, req *connect.Request[v1.EnableSharedSkillRequest]) (*connect.Response[v1.StorageEmpty], error) {
-	return storageCall(s, ctx, req, func(actor string, msg *v1.EnableSharedSkillRequest) (*v1.StorageEmpty, error) {
-		return &v1.StorageEmpty{}, s.Blobs.EnableSharedSkill(ctx, actor, msg.EntryId, msg.Version)
-	})
-}
-
 func (s *Server) WatchStorageShares(ctx context.Context, req *connect.Request[v1.WatchStorageSharesRequest], stream *connect.ServerStream[v1.StorageShareActivity]) error {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
 		return err
 	}
-	err = s.Blobs.WatchShareActivity(ctx, account.ID, req.Msg.After, func(sequence int64) error {
-		if _, err := s.account(ctx, req.Header()); err != nil {
+	validate := func() error {
+		_, err := s.account(ctx, req.Header())
+		return err
+	}
+	err = s.Blobs.WatchShareActivity(ctx, account.ID, req.Msg.After, validate, func(sequence int64) error {
+		if err := validate(); err != nil {
 			return err
 		}
 		return stream.Send(&v1.StorageShareActivity{Sequence: sequence})
@@ -160,8 +157,12 @@ func (s *Server) WatchStorageEntry(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return err
 	}
-	err = s.Blobs.WatchNode(ctx, account.ID, req.Msg.EntryId, req.Msg.After, func(batch blob.StorageChanges) error {
-		if _, err := s.account(ctx, req.Header()); err != nil {
+	validate := func() error {
+		_, err := s.account(ctx, req.Header())
+		return err
+	}
+	err = s.Blobs.WatchNode(ctx, account.ID, req.Msg.EntryId, req.Msg.After, validate, func(batch blob.StorageChanges) error {
+		if err := validate(); err != nil {
 			return err
 		}
 		result := &v1.StorageEntryChanges{Sequence: batch.Sequence, Reset_: batch.Reset}

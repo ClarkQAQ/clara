@@ -6,7 +6,7 @@ import type { ProposedPlan } from './rpc/cloud/v1/conversations_pb'
 import { Dialog } from './workspace'
 
 export default function ProposalCard({ proposal, report, feedback, files }: {
-  proposal: ProposedPlan; report: (error: unknown) => void; feedback?: FeedbackActionProps; files?: TurnFile[]
+  proposal: Pick<ProposedPlan, 'before' | 'markdown' | 'after'>; report: (error: unknown) => void; feedback?: FeedbackActionProps; files?: TurnFile[]
 }) {
   const [full, setFull] = useState(false)
   function downloadPlan() {

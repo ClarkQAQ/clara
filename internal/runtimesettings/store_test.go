@@ -51,6 +51,7 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	updated, err := settings.Update(ctx, actor, before.Revision, func(values *Values) error {
 		callbackValue = values
 		values.Account.Registration = true
+		values.Account.NostrAdmission = NostrAdmissionPhoneVerified
 		values.Agent.QuotaConcurrentTurns = 0
 		values.Storage.QuotaStorageBytes = 0
 		values.Speech.MaxAudioBytes = 0
@@ -61,6 +62,9 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	}
 	if settings.Account() != updated.Account || settings.Agent() != updated.Agent || settings.Storage() != updated.Storage || !reflect.DeepEqual(settings.Speech(), updated.Speech) {
 		t.Fatalf("group accessors returned inconsistent settings: %+v", settings.Current())
+	}
+	if account, revision := settings.AccountRevision(); account.NostrAdmission != NostrAdmissionPhoneVerified || revision != updated.Revision {
+		t.Fatalf("incorrect admission snapshot: %+v (revision %d)", account, revision)
 	}
 	current := settings.Current()
 	current.Speech.Voices[0].Alias = "caller-current"

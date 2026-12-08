@@ -20,6 +20,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/auth"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
@@ -154,6 +155,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
 			value.Agent.MaxConcurrentTurns = 13
+			value.Billing = billing.Settings{DefaultTierID: "welcome", Tiers: []billing.Tier{
+				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true},
+			}}
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -245,6 +249,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if _, err := targetDB.Account.Get(ctx, member.ID); !ent.IsNotFound(err) || target.Auth.Settings.Agent().MaxConcurrentTurns != 3 {
 			t.Fatalf("failed import published accounts or settings: %v", err)
 		}
+		if exists, err := targetDB.BillingSubscription.Query().Exist(ctx); err != nil || exists {
+			t.Fatalf("failed import kept a subscription: %v, %v", exists, err)
+		}
 		if _, err := targetDB.ModelChannel.Get(ctx, channel.ID); !ent.IsNotFound(err) {
 			t.Fatalf("failed import published a channel: %v", err)
 		}
@@ -258,6 +265,10 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if value, err := target.Auth.Login(ctx, member.Email, "backup-test-password"); err != nil || value.ID != member.ID {
 			t.Fatalf("restored account cannot sign in: %v", err)
+		}
+		if value, err := target.billingService().Overview(ctx, member.ID); err != nil || value.Subscription == nil ||
+			value.Subscription.TierID != "welcome" || value.Subscription.EndsAt != 0 || !value.Subscription.Active {
+			t.Fatalf("restored account did not receive restored default tier: %+v, %v", value.Subscription, err)
 		}
 		if _, err := target.Blobs.Scope(blob.Instructions).Read(ctx, member.ID, blob.InstructionsPath); err != nil {
 			t.Fatalf("restored account is missing default instructions: %v", err)
@@ -279,6 +290,80 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 				len(entry.BeforeJSON)+len(entry.AfterJSON) != 0 {
 				t.Fatalf("backup audit includes unexpected data: %v", err)
 			}
+		}
+	})
+}
+
+func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		app, handler := setupBackupServer(t, db, 3)
+		admin, token := registerBackupAccount(t, app, "admin@backup-default.test")
+		existing, _ := registerBackupAccount(t, app, "existing@backup-default.test")
+		const importedID = "imported-account"
+		data, err := encodeBackupFile(backupFile{
+			Format: backupFormat, Version: backupVersion, ExportedAt: time.Now(), BillingCurrency: "CNY",
+			Accounts: []auth.BackupAccount{
+				{ID: importedID, Email: "imported@backup-default.test", CreatedAt: 1, PasswordHash: existing.PasswordHash},
+				{ID: existing.ID, Email: existing.Email, CreatedAt: existing.CreatedAt, PasswordHash: existing.PasswordHash, DisplayName: "Restored"},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		actor := audit.Actor{Identity: admin.ID}
+		update := func(change func(*runtimesettings.Values)) {
+			t.Helper()
+			if _, err := app.Auth.Settings.Update(ctx, actor, app.Auth.Settings.Current().Revision, func(value *runtimesettings.Values) error {
+				change(value)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		update(func(value *runtimesettings.Values) {
+			value.Billing = billing.Settings{DefaultTierID: "local", Tiers: []billing.Tier{
+				{ID: "local", Name: "Local", DefaultDuration: time.Hour, Unlimited: true},
+				{ID: "other", Name: "Other", DefaultDuration: time.Hour, Unlimited: true},
+			}}
+		})
+		sections := []string{backupAccounts}
+		preview := func() backupPreview {
+			t.Helper()
+			return readBackupTestPreview(t, backupUploadRequest(t, handler, "preview", token, data, sections, true, ""), http.StatusOK, "")
+		}
+		before := preview()
+		if before.Sections[0].Created != 1 || before.Sections[0].Updated != 1 {
+			t.Fatalf("unexpected accounts-only preview: %+v", before)
+		}
+		update(func(value *runtimesettings.Values) {
+			value.Agent.MaxConcurrentTurns++
+			value.Billing.Tiers[1].DefaultDuration = 2 * time.Hour
+		})
+		if unchanged := preview(); unchanged.Fingerprint != before.Fingerprint {
+			t.Fatal("unrelated settings changed the preview fingerprint")
+		}
+		update(func(value *runtimesettings.Values) {
+			value.Billing.Tiers[0].DefaultDuration = 2 * time.Hour
+		})
+		stale := readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, before.Fingerprint), http.StatusConflict, "backup_changed")
+		if stale.Fingerprint == before.Fingerprint {
+			t.Fatal("default tier settings did not change the preview fingerprint")
+		}
+		startedAt := time.Now().UnixMilli()
+		readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, stale.Fingerprint), http.StatusOK, "")
+
+		value, err := app.billingService().Overview(ctx, importedID)
+		subscription := value.Subscription
+		if err != nil || subscription == nil || subscription.TierID != "local" || !subscription.Active ||
+			subscription.StartsAt < startedAt || subscription.EndsAt-subscription.StartsAt != (2*time.Hour).Milliseconds() {
+			t.Fatalf("imported account default subscription = %+v, %v", subscription, err)
+		}
+		if updated, err := db.Account.Get(ctx, existing.ID); err != nil || updated.DisplayName != "Restored" {
+			t.Fatalf("existing account was not overwritten: %v, %v", updated, err)
+		}
+		if value, err := app.billingService().Overview(ctx, existing.ID); err != nil || value.Subscription != nil {
+			t.Fatalf("account overwrite assigned a subscription: %+v, %v", value.Subscription, err)
 		}
 	})
 }

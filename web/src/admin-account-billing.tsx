@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
-import { formatAccountTime } from './account-time'
 import { DurationInput } from './admin-settings-inputs'
-import { billingAmountPattern, billingDurationSetting } from './admin-settings-values'
-import { billingAmountLabel, billingBalanceLabel } from './billing-display'
+import { billingAmountPattern, billingDurationSetting, unlimitedSubscriptionDuration } from './admin-settings-values'
+import { billingAmountLabel, billingBalanceLabel, subscriptionEndLabel } from './billing-display'
 import { DataTable, EditDialog, field, PanelStatus, usePanel } from './panels'
 import { usePreferences } from './preferences'
 import type { AdminBillingOverview, SubscriptionTier } from './rpc/cloud/v1/billing_pb'
@@ -56,7 +55,7 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
   const available = subscription?.active ? tiers.filter(tier => tier.id !== overview.tierId) : tiers
   const options: Operation[] = ['']
   if (subscription?.active) {
-    options.push('renew')
+    if (subscription.endsAt !== 0n) options.push('renew')
     if (available.length > 0) options.push('change')
     options.push('end')
   } else if (tiers.length > 0) options.push('open')
@@ -65,6 +64,8 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
   const [tierId, setTierId] = useState('')
   const selected = operation === 'open' || operation === 'change' ? available.find(tier => tier.id === tierId) : undefined
   const duration = operation === 'renew' ? overview.defaultDuration : selected?.defaultDuration
+  const noExpiration = duration === unlimitedSubscriptionDuration
+  const durationLabel = operation === 'renew' ? '延长时长' : '订阅时长'
   const attempt = useRef<{input: string; id: string}>(null)
 
   return <EditDialog title="订阅与余额" className="admin-detail" close={close} submit={operationLabels[operation]} save={async form => {
@@ -74,7 +75,7 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
     const request = {
       accountId, operation, balanceDelta,
       tierId: operation === 'open' || operation === 'change' ? selected?.id ?? '' : '',
-      duration: duration ? billingDurationSetting(form, 'subscriptionDuration', '订阅时长') : '',
+      duration: duration && !noExpiration ? billingDurationSetting(form, 'subscriptionDuration', durationLabel) : '',
     }
     const input = JSON.stringify(request)
     if (attempt.current?.input !== input) attempt.current = {input, id: crypto.randomUUID()}
@@ -84,7 +85,7 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
       <dl className="log-fields">
         <dt>账号</dt><dd>{label}</dd>
         <dt>当前套餐</dt><dd>{subscription?.name || '暂无生效订阅'}</dd>
-        {subscription && <><dt>到期时间</dt><dd>{formatAccountTime(subscription.endsAt, timezone)}</dd></>}
+        {subscription && <><dt>到期时间</dt><dd>{subscriptionEndLabel(subscription.endsAt, timezone)}</dd></>}
         {subscription && !subscription.active && <><dt>状态</dt><dd><StatusLabel>已结束</StatusLabel></dd></>}
         <dt>当前余额</dt><dd>{billingBalanceLabel(billing?.balance, currency)}</dd>
       </dl>
@@ -110,9 +111,9 @@ function BillingEditor({accountId, label, overview, tiers, close}: {
         </select>
       </label>}
       {duration && <div className="billing-input-group">
-        <span>{operation === 'renew' ? '延长时长' : '订阅时长'}</span>
-        <DurationInput key={`${operation}-${tierId}`} name="subscriptionDuration" label={operation === 'renew' ? '延长时长' : '订阅时长'}
-          value={duration} />
+        <span>{durationLabel}</span>
+        {noExpiration ? <span>永不过期</span> :
+          <DurationInput key={`${operation}-${tierId}`} name="subscriptionDuration" label={durationLabel} value={duration} />}
       </div>}
       {operation === 'end' && <p>结束订阅后，当期剩余额度立即失效。</p>}
       {operation === 'change' && <p>新档位立即生效，当前套餐的剩余额度随之失效。</p>}

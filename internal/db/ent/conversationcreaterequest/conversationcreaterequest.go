@@ -24,6 +24,8 @@ const (
 	FieldProjectID = "project_id"
 	// FieldTitle holds the string denoting the title field in the database.
 	FieldTitle = "title"
+	// FieldPlanMode holds the string denoting the plan_mode field in the database.
+	FieldPlanMode = "plan_mode"
 	// FieldTemporary holds the string denoting the temporary field in the database.
 	FieldTemporary = "temporary"
 	// FieldMeta holds the string denoting the meta field in the database.
@@ -49,6 +51,7 @@ var Columns = []string{
 	FieldConversationID,
 	FieldProjectID,
 	FieldTitle,
+	FieldPlanMode,
 	FieldTemporary,
 	FieldMeta,
 }
@@ -101,6 +104,11 @@ func ByProjectID(opts ...sql.OrderTermOption) OrderOption {
 // ByTitle orders the results by the title field.
 func ByTitle(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTitle, opts...).ToFunc()
+}
+
+// ByPlanMode orders the results by the plan_mode field.
+func ByPlanMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPlanMode, opts...).ToFunc()
 }
 
 // ByTemporary orders the results by the temporary field.

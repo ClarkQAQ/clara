@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { DisplayError, errorMessage } from './errors'
+import { DisplayError, errorMessage, errorReason } from './errors'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
-import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection } from './knowledge-api'
+import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection, type PageKey } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
 import { knowledgeDirectoryChanged } from './knowledge-data'
 import type { KnowledgeEditorHandle, WikiSyncStatus } from './knowledge-editor'
@@ -23,6 +23,7 @@ import { TooltipButton } from './tooltip'
 import { usePanel } from './panels'
 import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
 import type { KnowledgeAttachment, KnowledgePage, KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
+import { useStartUpload, useUploadBusy } from './upload-tasks'
 import { FilePicker } from './workspace'
 
 const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
@@ -88,6 +89,12 @@ type Pane = 'children' | 'attachments'
 const panels = [
   ['attachments','附件'],['children','子页面'],
 ] as const
+const attachmentUploaded = 'clara:knowledge-attachment-uploaded'
+type UploadedAttachment = {
+  page: PageKey
+  file: KnowledgeAttachment
+  insertAt?: {canvas: RefObject<HTMLDivElement | null>; generation: number}
+}
 
 export function KnowledgePageView({space,pageId,navigate,accountId}: {
   space: KnowledgeSpace; pageId: string; navigate: Navigate; accountId: string
@@ -105,8 +112,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const [pane,setPane] = useState<Pane>()
   const [files,setFiles] = useState<KnowledgeAttachment[]>([])
   const [filePicker,setFilePicker] = useState(false)
-  const [imagesOnly,setImagesOnly] = useState(false)
-  const [uploadBusy,setUploadBusy] = useState(false)
+  const [copyBusy,setCopyBusy] = useState(false)
   const [copied,setCopied] = useState(false)
   const [members,setMembers] = useState(false)
   const [menu,setMenu] = useState<HTMLButtonElement>()
@@ -115,8 +121,11 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const canvas = useRef<HTMLDivElement>(null)
   const editor = useRef<KnowledgeEditorHandle>(null)
   const accessRequest = useRef<AbortController>(null)
-  const attachmentPending = useRef(false)
-  const addInline = useRef(false)
+  const copyPending = useRef(false)
+  const uploadChoice = useRef({inline:false, image:false})
+  const uploadKey = `wiki:${space.id}:${pageId}`
+  const startUpload = useStartUpload()
+  const uploadBusy = useUploadBusy(uploadKey)
   const report = useErrorReporter()
   const [sync,setSync] = useState<WikiSyncStatus>()
   const page = updated ?? data
@@ -125,7 +134,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const metadata = usePageMetadata({page, writable:writable && !revoked, revision, update:applyMetadata, accessError:handleError})
   const dirty = !!sync?.dirty || (writable && (metadata.dirty || metadata.busy))
   useKnowledgeChatTarget(page && !revoked ? {spaceId: space.id, pageId, dirty, editorRoot: canvas} : undefined)
-  usePwaUpdateGuard({dirty: dirty && !revoked, busy: uploadBusy || metadata.busy, autoBlocked: filePicker || !!menu})
+  usePwaUpdateGuard({dirty: dirty && !revoked, busy: copyBusy || uploadBusy || metadata.busy, autoBlocked: filePicker || !!menu})
   const connected = sync?.connection === 'live'
   const checkRole = useEffectEvent(() => { if (role !== 'owner') void reloadAccess(false) })
   const refreshMetadata = useEffectEvent(async (signal: AbortSignal) => {
@@ -179,6 +188,20 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     void loadAttachments(controller.signal)
     return () => controller.abort()
   }, [pane, revoked, space.id, pageId])
+
+  useLayoutEffect(() => {
+    if (revoked) return
+    const uploaded = (event: Event) => {
+      const {page, file, insertAt} = (event as CustomEvent<UploadedAttachment>).detail
+      if (page.spaceId !== space.id || page.pageId !== pageId) return
+      addAttachment(file)
+      if (insertAt && insertAt.canvas === canvas && insertAt.generation === editorGeneration) {
+        try {editor.current?.insertAttachment(file)} catch (reason) {report(reason)}
+      }
+    }
+    window.addEventListener(attachmentUploaded, uploaded)
+    return () => window.removeEventListener(attachmentUploaded, uploaded)
+  }, [space.id, pageId, revoked, editorGeneration, report])
 
   useEffect(() => {
     if (!dirty || revoked) return
@@ -235,10 +258,9 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   }
 
   function chooseFile(inline: boolean, image = false) {
-    addInline.current = inline
-    if (!uploader.current) return
+    if (copyPending.current || uploadBusy || !uploader.current) return
+    uploadChoice.current = {inline, image}
     uploader.current.accept = image ? 'image/png,image/jpeg,image/webp,image/gif,image/avif' : ''
-    setImagesOnly(image)
     uploader.current.click()
   }
 
@@ -246,22 +268,33 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     setFiles(previous => [...previous.filter(item => item.id !== file.id),file])
   }
 
-  async function attach(source: File | string[]) {
-    if (attachmentPending.current) return
-    attachmentPending.current = true
-    setUploadBusy(true)
-    try {
-      if (!Array.isArray(source)) {
-        const inline = addInline.current
-        const file = await uploadKnowledgeAttachment(key,source)
-        addAttachment(file)
-        if (inline) editor.current?.insertAttachment(file)
-        return
-      }
+  function uploadAttachment(file: File) {
+    if (copyPending.current || uploadBusy) return
+    const {inline, image} = uploadChoice.current
+    if (image && !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) {
+      report(new DisplayError('请选择可预览的图片文件'))
+      return
+    }
+    const insertAt = inline ? {canvas, generation: editorGeneration} : undefined
+    startUpload({file, key: uploadKey,
+      run: ({file, signal, onProgress, id}) => uploadKnowledgeAttachment(key, file, {signal, onProgress, idempotencyKey:id}),
+      onSuccess: uploaded => {
+        window.dispatchEvent(new CustomEvent<UploadedAttachment>(attachmentUploaded, {detail:{page:key, file:uploaded, insertAt}}))
+      },
+      onError: reason => {
+        if (uploader.current && ['operation_forbidden', 'resource_not_found', 'login_required'].includes(errorReason(reason))) void reloadAccess(true)
+      },
+    })
+  }
 
+  async function copyAttachments(paths: string[]) {
+    if (copyPending.current || uploadBusy) return
+    copyPending.current = true
+    setCopyBusy(true)
+    try {
       const failed: string[] = []
       let refreshAccess = false
-      for (const sourcePath of source) {
+      for (const sourcePath of paths) {
         try {
           addAttachment(await knowledgeApi.copyAttachment({...key,sourcePath}))
         } catch (reason) {
@@ -276,8 +309,8 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     } catch (reason) {
       handleError(reason)
     } finally {
-      attachmentPending.current = false
-      setUploadBusy(false)
+      copyPending.current = false
+      setCopyBusy(false)
     }
   }
 
@@ -386,7 +419,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
       </div>
       {pane && activePanel && <aside className="wiki-page-pane" aria-label={activePanel[1]}>
         <header><h2>{activePanel[1]}</h2><TooltipButton className="icon" label={'关闭' + activePanel[1]} onClick={() => setPane(undefined)}><CloseIcon /></TooltipButton></header>
-        {pane === 'attachments' && <PageAttachments page={key} writable={writable} files={files} busy={uploadBusy}
+        {pane === 'attachments' && <PageAttachments page={key} writable={writable} files={files} busy={copyBusy || uploadBusy}
           upload={() => chooseFile(false)} copy={() => setFilePicker(true)} />}
         {pane === 'children' && <>
           {writable && <button className="chip wiki-icon-button" onClick={() => setChild(true)}><PlusIcon />新建子页面</button>}
@@ -397,11 +430,9 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     <input ref={uploader} type="file" hidden aria-label="页面附件文件" onChange={event => {
       const file = event.target.files?.[0]
       event.target.value = ''
-      if (!file) return
-      if (imagesOnly && !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) return report(new DisplayError('请选择可预览的图片文件'))
-      void attach(file)
+      if (file) uploadAttachment(file)
     }} />
-    {filePicker && <FilePicker close={() => setFilePicker(false)} pick={paths => void attach(paths)} />}
+    {filePicker && <FilePicker close={() => setFilePicker(false)} pick={paths => void copyAttachments(paths)} />}
     {settings && <PageForm spaceId={space.id} existing={page} revision={revision} close={() => setSettings(false)} saved={result => {
       applyMetadata(result);setSettings(false)
     }} />}

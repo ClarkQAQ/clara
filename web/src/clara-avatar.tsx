@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 import { fileRequest } from './api'
 import { ClaraFace } from './clara-face'
+import { SharedClaraFace } from './clara-face-shared'
 import { defaultPersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 
@@ -15,9 +16,10 @@ export const personalAgentAvatarPresets = [
   ].map(([id, label]) => ({ path: personalAgentPresetPrefix + id, src: '/assets/personal-agent/' + id + '.png', label })),
 ]
 
-export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defaultPersonalAgentName, face, previewURL, decorative }: {
+export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defaultPersonalAgentName, face, shared, previewURL, decorative }: {
   path?: string; color?: string; size?: string; name?: string
   face?: Omit<ComponentProps<typeof ClaraFace>, 'size' | 'label'>
+  shared?: 'primary' | 'mirror'
   previewURL?: string
   decorative?: boolean
 }) {
@@ -43,13 +45,19 @@ export function ClaraAvatar({ path = '', color = 'blue', size = '', name = defau
   const candidate = previewURL ?? preset?.src ?? (preview?.path === path ? preview.url : undefined)
   const src = failed === candidate ? undefined : candidate
   if (!previewURL && path === defaultPersonalAgentAvatarPath) return <span className={'clara-mark clara-avatar ' + size} data-face="true" aria-hidden={decorative}>
-    <ClaraFace label={name + ' 的头像'} {...face} />
+    {shared ? <WorkspaceAvatarFace label={name + ' 的头像'} {...face} primary={shared === 'primary'} />
+      : <ClaraFace label={name + ' 的头像'} {...face} />}
   </span>
   return <span className={'clara-mark clara-avatar ' + size} data-color={color} data-image={!!src}
     data-transparent={!!src && !previewURL && path.startsWith(personalAgentPresetPrefix)}
     role="img" aria-label={name + ' 的头像'} aria-hidden={decorative}>
     {src && <img src={src} alt="" onError={() => setFailed(src)} />}
   </span>
+}
+
+function WorkspaceAvatarFace(props: ComponentProps<typeof SharedClaraFace>) {
+  const {reducedMotion} = usePreferences()
+  return <SharedClaraFace {...props} reducedMotion={reducedMotion} />
 }
 
 const greetings = ['累了就靠过来歇会儿', '今天想聊点什么？', '我在，慢慢说', '有什么想做的，我陪你', '想到什么就说什么', '嗨，你来啦～']

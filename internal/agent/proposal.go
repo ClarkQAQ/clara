@@ -7,9 +7,7 @@ import (
 	"strings"
 
 	"clara/internal/db/ent"
-	"clara/internal/db/ent/message"
-	"clara/internal/db/ent/run"
-	entsql "entgo.io/ent/dialect/sql"
+	"clara/internal/db/ent/conversationplan"
 )
 
 type Proposal struct {
@@ -106,28 +104,20 @@ func approveLatestPlan(ctx context.Context, tx *ent.Tx, conversation *ent.Conver
 	if err := ensureIdle(ctx, tx, conversation.ID); err != nil {
 		return err
 	}
-	latest, err := tx.Message.Query().Where(message.ConversationIDEQ(conversation.ID)).
-		Order(message.ByID(entsql.OrderDesc())).First(ctx)
+	pending, err := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(conversation.ID),
+		conversationplan.StateEQ(planPending)).Only(ctx)
 	if ent.IsNotFound(err) {
-		return ErrStalePlan
+		pending, err = legacyPendingPlan(ctx, tx.Client(), conversation)
+		if err == nil && pending != nil && pending.ID == key {
+			return tx.ConversationPlan.Create().SetID(key).SetConversationID(conversation.ID).SetMarkdown(pending.Markdown).
+				SetState(planPending).SetCreatedAt(pending.CreatedAt).Exec(ctx)
+		}
 	}
 	if err != nil {
 		return err
 	}
-	if latest.Key != key || latest.Role != "assistant" {
+	if pending == nil || pending.ID != key {
 		return ErrStalePlan
 	}
-	_, err = tx.Run.Query().Where(run.IDEQ(latest.TurnID), run.ConversationIDEQ(conversation.ID),
-		run.KindEQ(run.KindOrdinary), run.StateEQ(run.StateCompleted), run.PlanModeEQ(true)).OnlyID(ctx)
-	if ent.IsNotFound(err) {
-		return ErrStalePlan
-	}
-	if err != nil {
-		return err
-	}
-	if _, ok := ParseProposal(latest.Body); !ok {
-		return ErrStalePlan
-	}
-	err = tx.Conversation.UpdateOneID(conversation.ID).SetPlanMode(false).Exec(ctx)
-	return err
+	return nil
 }

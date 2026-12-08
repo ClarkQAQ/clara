@@ -36,11 +36,10 @@ type app struct {
 	runHistoryStart      int
 	stepHistoryStart     int
 	resyncNeeded         bool
-	resumeGoalOnAgent    bool
 	goalMarkerSequence   uint64
 	runGoalMarkers       []string
-	runHasGoal           bool
-	pendingGoal          *goalRequest
+	runHasPlan           bool
+	runPlanning          bool
 	ctx                  context.Context
 	options              Options
 	view                 painter
@@ -122,6 +121,8 @@ type operationResult struct {
 	err         error
 	attachments []session.Attachment
 	plan        string
+	planSource  string
+	planID      string
 }
 
 func Run(ctx context.Context, options Options) (err error) {
@@ -286,8 +287,8 @@ func Run(ctx context.Context, options Options) (err error) {
 				if err := a.install(result); err != nil {
 					return err
 				}
-				if result.plan != "" {
-					a.implementPlan(planHandoff + "\n\n" + result.plan)
+				if result.planID != "" {
+					a.implementPlan(result.planSource, result.planID)
 				}
 			} else if result.label != "" || result.compaction != nil {
 				if result.search != nil {
@@ -424,6 +425,10 @@ func (a *app) install(result operationResult) error {
 		a.setDraft(result.draft, result.attachments)
 	}
 	meta := a.conv.Store.Meta()
+	a.mode = prompt.Execute
+	if meta.PlanMode != nil && *meta.PlanMode {
+		a.mode = prompt.Plan
+	}
 	a.view.welcome(a.options.Version, modelLabel(meta), a.space.Cwd)
 	if err := a.loadInputHistory(); err != nil {
 		a.view.rememberCell(session.Cell{Kind: "error", Text: a.host.Config.Redact(err.Error())})
@@ -484,8 +489,9 @@ func (a *app) install(result operationResult) error {
 	a.syncBackground()
 	a.editor.insert(a.operationDraft.text)
 	a.operationDraft.replace("")
-	a.resumeGoalOnAgent = result.resumed
-	a.resumeSavedGoal()
+	if result.planID == "" {
+		a.confirmPendingPlan()
+	}
 	return nil
 }
 
@@ -527,13 +533,12 @@ func (a *app) switchSession(id string, fork bool, at int, draft, label string, a
 }
 
 func (a *app) start(text string, review bool) {
-	hasGoal := !review && a.mode != prompt.Plan && a.goalState().Status == toolapi.GoalActive
-	a.startTurn(text, text, a.attachments, hasGoal, func(ctx context.Context, files []model.FilePart) (*core.Run, error) {
+	a.startTurn(text, text, a.attachments, !review && a.mode == prompt.Plan, false, func(ctx context.Context, files []model.FilePart) (*core.Run, error) {
 		return a.conv.StartWithFiles(ctx, a.mode, text, review, files)
 	})
 }
 
-func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, hasGoal bool, start func(context.Context, []model.FilePart) (*core.Run, error)) {
+func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, planning, tracked bool, start func(context.Context, []model.FilePart) (*core.Run, error)) {
 	state, err := a.conv.Store.Load(a.ctx, a.conv.Session.ID())
 	if err != nil {
 		a.notice(err)
@@ -554,10 +559,6 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 		}
 		return
 	}
-	planning := a.mode == prompt.Plan
-	if planning {
-		ctx = session.WithPlanning(ctx)
-	}
 	compactions := a.conv.Store.CompactionCount()
 	run, err := start(ctx, files)
 	if compaction := compactionSince(a.conv.Store, compactions); compaction != nil {
@@ -572,11 +573,8 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 		}
 		return
 	}
-	if !planning {
-		a.resumeGoalOnAgent = false
-	}
 	a.run, a.stopRun = run, cancel
-	a.runHasGoal = hasGoal
+	a.runHasPlan, a.runPlanning = tracked, planning
 	a.submitted = input
 	a.submittedAttachments = slices.Clone(attachments)
 	if userInput {
@@ -630,10 +628,12 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 		}
 		switch event.Kind {
 		case "run.completed", "run.cancelled", "run.failed":
-			result, err := run.Wait(ctx)
+			_, err := run.Wait(ctx)
 			update := runEvent{event: event, err: err, done: true}
 			if planning && event.Kind == "run.completed" && err == nil {
-				update.plan = completedPlan(result)
+				if plan := store.Meta().PendingPlan; plan != nil && plan.ID == run.ID {
+					_, update.plan, _ = store.PlanDocument(ctx, plan.ID, true)
+				}
 			}
 			send(update)
 			return
@@ -672,7 +672,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity.retry = nil
 		a.stopRun()
 		a.events, a.stopRun, a.run, a.question = nil, nil, nil, nil
-		a.runHasGoal = false
+		a.runHasPlan, a.runPlanning = false, false
 		var completion string
 		for ; a.loadedTurns < a.conv.Store.TurnCount(); a.loadedTurns++ {
 			turn, err := a.conv.Store.ReadTurn(a.loadedTurns)
@@ -700,7 +700,7 @@ func (a *app) onRunEvent(update runEvent) {
 			a.view.message("notice", "Interrupted")
 		case update.err != nil:
 			a.runError(update.err)
-			if a.editor.text == "" && len(a.pendingInput) == 0 && a.pendingGoal == nil && (a.submitted != "" || len(a.submittedAttachments) > 0) {
+			if a.editor.text == "" && len(a.pendingInput) == 0 && (a.submitted != "" || len(a.submittedAttachments) > 0) {
 				a.restoreDraft(a.submitted, a.submittedAttachments)
 			}
 		}
@@ -710,9 +710,6 @@ func (a *app) onRunEvent(update runEvent) {
 		a.view.message(turnCompletedKind, completion)
 		a.syncGoalMarkers()
 		a.branch = a.space.Branch(a.ctx)
-		if a.startPendingGoal() {
-			return
-		}
 		if len(a.pendingInput) > 0 {
 			draft := a.editor
 			a.editor = editor{}
@@ -738,7 +735,7 @@ func (a *app) onRunEvent(update runEvent) {
 		return
 	}
 	event := update.event
-	planning := a.mode == prompt.Plan
+	planning := a.runPlanning
 	switch event.Kind {
 	case "model.responding":
 		a.activity.retry = nil
@@ -822,7 +819,7 @@ func (a *app) onRunEvent(update runEvent) {
 		var response model.Response
 		if json.Unmarshal(event.Data, &response) == nil {
 			if planning && (!a.sawText || a.stream != "") {
-				a.stream = planResponseText(response.Content)
+				a.stream = response.Content.Text()
 			} else if !a.sawText {
 				a.stream = clean(response.Content.Text())
 			}
@@ -879,7 +876,7 @@ func (a *app) flushStream() {
 		return
 	}
 	cells := []session.Cell{{Kind: "assistant", Text: a.stream}}
-	if a.mode == prompt.Plan {
+	if a.runPlanning {
 		cells = session.PlanCells(a.stream, false)
 	}
 	if a.continued {
@@ -962,7 +959,7 @@ func (a *app) pane() layout {
 		return layout{rows: a.picker.rows(p, help)}
 	}
 	if a.question != nil {
-		if p.contentHeight() > 3 && a.goalState().Status != "" {
+		if p.contentHeight() > 3 && a.conv != nil && a.conv.Store.Meta().Plan != nil {
 			view := a.question.layoutWithin(p, p.contentHeight()-1)
 			view.rows = append(view.rows, a.statusLine())
 			return view

@@ -1,0 +1,115 @@
+import type { UploadProgress } from './api'
+import { errorMessage } from './errors'
+
+export type UploadTask = {
+  id: string
+  name: string
+  status: 'uploading' | 'processing' | 'succeeded' | 'failed'
+  progress?: number
+  error?: string
+}
+
+type UploadAttempt = {id: string; file: File; signal: AbortSignal; onProgress: UploadProgress}
+
+type UploadRequest<T> = {
+  file: File
+  key?: string
+  run: (attempt: UploadAttempt) => Promise<T>
+  onSuccess?: (result: T) => void | Promise<void>
+  onError?: (reason: unknown) => void | Promise<void>
+}
+
+export function createUploadTaskStore(report: (reason: unknown) => void) {
+  const listeners = new Set<() => void>()
+  const active = new Map<string, {key?: string; controller: AbortController}>()
+  const retries = new Map<string, () => void>()
+  let tasks: readonly UploadTask[] = []
+
+  function publish(next: readonly UploadTask[]) {
+    tasks = next
+    for (const listener of listeners) listener()
+  }
+
+  function replace(task: UploadTask) {
+    publish(tasks.map(previous => previous.id === task.id ? task : previous))
+  }
+
+  function busy(key: string) {
+    return Array.from(active.values()).some(upload => upload.key === key)
+  }
+
+  function notify<T>(effect: ((value: T) => void | Promise<void>) | undefined, value: T) {
+    try { void Promise.resolve(effect?.(value)).catch(report) }
+    catch (reason) { report(reason) }
+  }
+
+  function start<T>({file, key, run, onSuccess, onError}: UploadRequest<T>) {
+    if (key && busy(key)) return
+    const id = crypto.randomUUID()
+    const initial: UploadTask = {id, name: file.name, status: 'uploading'}
+
+    function attempt(retry = false) {
+      if (active.has(id) || (key && busy(key))) return
+      const controller = new AbortController()
+      const {signal} = controller
+      const previous = active.size ? tasks : tasks.filter(task => task.status === 'failed')
+      active.set(id, {key, controller})
+      retries.delete(id)
+      if (retry) replace(initial)
+      else publish([...previous, initial])
+
+      let current = initial
+      function onProgress(progress: Parameters<UploadProgress>[0]) {
+        if (active.get(id)?.controller !== controller) return
+        const status = progress === 'processing' ? 'processing' : 'uploading'
+        const percent = typeof progress === 'number' ? progress : undefined
+        if (current.status === status && current.progress === percent) return
+        current = {...initial, status, progress:percent}
+        replace(current)
+      }
+
+      async function finish() {
+        let result: T
+        try {
+          result = await run({id, file, signal, onProgress})
+        } catch (reason) {
+          if (signal.aborted) return
+          active.delete(id)
+          retries.set(id, () => attempt(true))
+          replace({...initial, status:'failed', error:errorMessage(reason) || '上传失败，请重试'})
+          notify(onError, reason)
+          return
+        }
+        if (signal.aborted) return
+        active.delete(id)
+        replace({...initial, status:'succeeded'})
+        notify(onSuccess, result)
+      }
+      void finish()
+    }
+
+    attempt()
+  }
+
+  return {
+    getSnapshot: () => tasks,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    start,
+    busy,
+    retry: (id: string) => retries.get(id)?.(),
+    dismiss() {
+      if (active.size) return
+      retries.clear()
+      publish([])
+    },
+    reset() {
+      for (const {controller} of active.values()) controller.abort()
+      active.clear()
+      retries.clear()
+      publish([])
+    },
+  }
+}

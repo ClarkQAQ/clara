@@ -31,33 +31,6 @@
     "application/json"
   ],
   "paths": {
-    "/cloud.v1.AccountStorageService/EnableSharedSkill": {
-      "post": {
-        "summary": "EnableSharedSkill authorizes use of a specific shared skill version.",
-        "operationId": "AccountStorageService_EnableSharedSkill",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1StorageEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1EnableSharedSkillRequest"
-            }
-          }
-        ],
-        "tags": [
-          "AccountStorageService"
-        ]
-      }
-    },
     "/cloud.v1.AccountStorageService/InviteStorageMember": {
       "post": {
         "summary": "InviteStorageMember invites an existing account by email.",
@@ -1063,6 +1036,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ContinueTurn": {
+      "post": {
+        "summary": "ContinueTurn resumes an eligible failed turn from its saved checkpoint.",
+        "operationId": "CloudService_ContinueTurn",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ContinueTurnResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Continues the specified failure of an ordinary conversation or personal Agent turn.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ContinueTurnRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ControlClara": {
       "post": {
         "summary": "ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.",
@@ -1083,6 +1084,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ControlClaraRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/ControlPlan": {
+      "post": {
+        "summary": "ControlPlan resumes or discards a plan in an ordinary conversation.",
+        "operationId": "CloudService_ControlPlan",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ControlPlanResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Resumes or discards a particular plan.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ControlPlanRequest"
             }
           }
         ],
@@ -4359,7 +4388,7 @@
     },
     "/cloud.v1.CloudService/SetGoal": {
       "post": {
-        "summary": "SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.",
+        "summary": "SetGoal is retained for older clients. Independent goal writes are retired.",
         "operationId": "CloudService_SetGoal",
         "responses": {
           "200": {
@@ -4382,7 +4411,8 @@
         ],
         "tags": [
           "CloudService"
-        ]
+        ],
+        "deprecated": true
       }
     },
     "/cloud.v1.CloudService/SetLogRetention": {
@@ -5916,6 +5946,10 @@
         "displayName": {
           "type": "string",
           "description": "Display name. Empty when unset."
+        },
+        "nostrPubkey": {
+          "type": "string",
+          "description": "Linked Nostr public key as lowercase hexadecimal, empty when unset."
         }
       },
       "description": "Profile of the current account or of an account an administrator looked up."
@@ -5999,7 +6033,7 @@
         },
         "defaultDuration": {
           "type": "string",
-          "description": "Default duration when activating this subscription."
+          "description": "Default duration recorded for this subscription, or \"unlimited\"."
         }
       }
     },
@@ -6747,10 +6781,12 @@
         },
         "endsAt": {
           "type": "string",
-          "format": "int64"
+          "format": "int64",
+          "description": "Unix milliseconds, or zero when the subscription has no expiration."
         },
         "unlimited": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether usage is unlimited."
         },
         "windows": {
           "type": "array",
@@ -7267,6 +7303,10 @@
         "showContextUsage": {
           "type": "boolean",
           "description": "Whether to show context usage in the composer. Defaults to true when omitted."
+        },
+        "defaultPlanMode": {
+          "type": "boolean",
+          "description": "Default plan mode for newly created ordinary conversations. Defaults to true when omitted."
         }
       },
       "description": "Message composer preferences for the current account."
@@ -7378,6 +7418,42 @@
       },
       "description": "A folding or compression operation on a conversation's working context."
     },
+    "v1ContinueTurnRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Conversation ID."
+        },
+        "turnId": {
+          "type": "string",
+          "description": "Failed turn ID."
+        },
+        "failureSequence": {
+          "type": "string",
+          "format": "int64",
+          "description": "Continuation sequence from the turn in the latest timeline snapshot."
+        },
+        "modelSelection": {
+          "description": "Optional model settings. Omit to use the settings saved with the turn.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ModelSelection"
+            }
+          ]
+        }
+      },
+      "description": "Continues the specified failure of an ordinary conversation or personal Agent turn."
+    },
+    "v1ContinueTurnResponse": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string",
+          "description": "ID of the resumed turn."
+        }
+      }
+    },
     "v1ControlClaraRequest": {
       "type": "object",
       "properties": {
@@ -7409,6 +7485,36 @@
         }
       },
       "description": "Conversation after applying the control operation."
+    },
+    "v1ControlPlanRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Ordinary conversation ID."
+        },
+        "planId": {
+          "type": "string",
+          "description": "ID of the message containing the plan."
+        },
+        "action": {
+          "type": "string",
+          "description": "One of resume or discard."
+        }
+      },
+      "description": "Resumes or discards a particular plan."
+    },
+    "v1ControlPlanResponse": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "$ref": "#/definitions/v1ConversationPlan"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "description": "Plan and execution turn after applying the action."
     },
     "v1Conversation": {
       "type": "object",
@@ -7824,6 +7930,28 @@
       },
       "description": "ConversationFile describes a file sent or received in an account conversation."
     },
+    "v1ConversationPlan": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID of the message containing the plan."
+        },
+        "state": {
+          "type": "string",
+          "description": "One of pending, running, paused, blocked, completed, or discarded."
+        },
+        "turnId": {
+          "type": "string",
+          "description": "Execution turn associated with the plan, if any."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Recorded verification summary or blocker."
+        }
+      },
+      "description": "A proposed or approved plan in an ordinary conversation."
+    },
     "v1ConversationWorkspaceChanges": {
       "type": "object",
       "properties": {
@@ -8063,6 +8191,10 @@
         "fallbackTitle": {
           "type": "string",
           "description": "Display title until the automatic title is generated. Ignored when title is set."
+        },
+        "planMode": {
+          "type": "boolean",
+          "description": "Initial plan mode for an ordinary conversation. Omit to use the account preference."
         }
       },
       "description": "Creates an ordinary conversation or gets the current account's sole personal Agent conversation."
@@ -8644,17 +8776,6 @@
       },
       "description": "Result of editing an account as an administrator."
     },
-    "v1EnableSharedSkillRequest": {
-      "type": "object",
-      "properties": {
-        "entryId": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        }
-      }
-    },
     "v1ErrorDetail": {
       "type": "object",
       "properties": {
@@ -9068,6 +9189,12 @@
             "type": "object",
             "$ref": "#/definitions/v1OIDCIdentity"
           }
+        },
+        "nostrEnabled": {
+          "type": "boolean"
+        },
+        "nostrPubkey": {
+          "type": "string"
         }
       }
     },
@@ -9154,7 +9281,7 @@
       "properties": {
         "registration": {
           "type": "boolean",
-          "description": "Whether self-service password registration is enabled."
+          "description": "Whether self-service password and Nostr registration is enabled."
         },
         "oidc": {
           "type": "array",
@@ -9170,6 +9297,10 @@
         "passkeyOrigin": {
           "type": "string",
           "description": "Browser origin used for passkeys."
+        },
+        "nostrEnabled": {
+          "type": "boolean",
+          "description": "Whether Nostr sign-in is enabled on this origin."
         }
       },
       "description": "Deployment registration and third-party sign-in configuration."
@@ -9786,6 +9917,22 @@
           "type": "string",
           "format": "int64",
           "description": "Sequence number of the last inherited message in the branch. Zero for non-branches or branches without inherited messages."
+        },
+        "plan": {
+          "description": "Current or most recently approved plan for the ordinary conversation.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ConversationPlan"
+            }
+          ]
+        },
+        "pendingPlan": {
+          "description": "Current proposal awaiting approval.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ConversationPlan"
+            }
+          ]
         }
       },
       "description": "A conversation message page with associated turn data and current state."
@@ -10254,7 +10401,7 @@
       "properties": {
         "search": {
           "type": "string",
-          "description": "Case-insensitive substring match on email address, account ID, or display name."
+          "description": "Case-insensitive substring match on email address, account ID, display name, or Nostr public key."
         },
         "admin": {
           "type": "boolean",
@@ -11812,6 +11959,15 @@
         }
       }
     },
+    "v1NostrAdmission": {
+      "type": "string",
+      "enum": [
+        "NOSTR_ADMISSION_OFF",
+        "NOSTR_ADMISSION_CUSTODIED",
+        "NOSTR_ADMISSION_PHONE_VERIFIED"
+      ],
+      "default": "NOSTR_ADMISSION_OFF"
+    },
     "v1OIDCAuthorization": {
       "type": "object",
       "properties": {
@@ -12905,9 +13061,17 @@
         "sessionTtl": {
           "type": "string",
           "description": "Go duration string, such as 720h."
+        },
+        "nostrAdmission": {
+          "description": "Omit in an update to preserve the current requirement.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1NostrAdmission"
+            }
+          ]
         }
       },
-      "description": "RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions."
+      "description": "RuntimeAccountSettings configures account registration, session lifetime and Nostr admission."
     },
     "v1RuntimeAgentSettings": {
       "type": "object",
@@ -12942,6 +13106,10 @@
         "currency": {
           "type": "string",
           "description": "Specified by deployment configuration."
+        },
+        "defaultTierId": {
+          "type": "string",
+          "description": "Tier assigned to newly created accounts. Empty means no automatic subscription."
         }
       }
     },
@@ -12970,6 +13138,10 @@
         },
         "billing": {
           "$ref": "#/definitions/v1RuntimeBillingSettings"
+        },
+        "nostrAuthzenConfigured": {
+          "type": "boolean",
+          "description": "Whether the deployment has a Nostr AuthZEN gateway configured."
         }
       },
       "description": "RuntimeSettings is a complete snapshot of the current deployment settings."
@@ -13859,6 +14031,10 @@
         "path": {
           "type": "string",
           "description": "Path of the SKILL.md manifest in the workspace virtual file system."
+        },
+        "packName": {
+          "type": "string",
+          "description": "Display name of the skill pack, when this skill belongs to one."
         }
       },
       "description": "Skill describes a skill installed on the account."
@@ -14035,16 +14211,8 @@
           "type": "boolean"
         },
         "kind": {
-          "type": "string"
-        },
-        "skillVersion": {
-          "type": "string"
-        },
-        "skillEnabled": {
-          "type": "boolean"
-        },
-        "skillUpdateAvailable": {
-          "type": "boolean"
+          "type": "string",
+          "description": "file, folder, space, skill_pack, or sticker_pack."
         }
       }
     },
@@ -14121,10 +14289,12 @@
           "type": "string"
         },
         "defaultDuration": {
-          "type": "string"
+          "type": "string",
+          "description": "Go duration with a unit, or \"unlimited\" for a subscription without expiration."
         },
         "unlimited": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether usage is unlimited."
         },
         "windows": {
           "type": "array",
@@ -14134,7 +14304,7 @@
           }
         }
       },
-      "description": "SubscriptionTier describes a subscription tier an administrator can activate."
+      "description": "SubscriptionTier describes a subscription tier available for account activation."
     },
     "v1SwitchManagedModelUpstreamRequest": {
       "type": "object",
@@ -14344,6 +14514,11 @@
         },
         "errorDetail": {
           "$ref": "#/definitions/v1ErrorDetail"
+        },
+        "continueSequence": {
+          "type": "string",
+          "format": "int64",
+          "description": "Failure event sequence required to continue this turn. Zero when continuation is unavailable."
         }
       },
       "description": "Status and timing of a conversation turn."
@@ -14402,7 +14577,7 @@
         },
         "duration": {
           "type": "string",
-          "description": "Go duration with a unit. Omit to use the tier's default duration."
+          "description": "Go duration with a unit. Omit to use the default activation or renewal duration."
         },
         "balanceDelta": {
           "type": "string",

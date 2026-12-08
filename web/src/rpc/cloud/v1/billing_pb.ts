@@ -53,7 +53,7 @@ export const SubscriptionQuotaWindowSchema: GenMessage<SubscriptionQuotaWindow> 
   messageDesc(file_cloud_v1_billing, 0);
 
 /**
- * SubscriptionTier describes a subscription tier an administrator can activate.
+ * SubscriptionTier describes a subscription tier available for account activation.
  *
  * @generated from message cloud.v1.SubscriptionTier
  */
@@ -69,11 +69,15 @@ export type SubscriptionTier = Message<"cloud.v1.SubscriptionTier"> & {
   name: string;
 
   /**
+   * Go duration with a unit, or "unlimited" for a subscription without expiration.
+   *
    * @generated from field: string default_duration = 3;
    */
   defaultDuration: string;
 
   /**
+   * Whether usage is unlimited.
+   *
    * @generated from field: bool unlimited = 4;
    */
   unlimited: boolean;
@@ -139,11 +143,15 @@ export type BillingSubscription = Message<"cloud.v1.BillingSubscription"> & {
   startsAt: bigint;
 
   /**
+   * Unix milliseconds, or zero when the subscription has no expiration.
+   *
    * @generated from field: int64 ends_at = 3;
    */
   endsAt: bigint;
 
   /**
+   * Whether usage is unlimited.
+   *
    * @generated from field: bool unlimited = 4;
    */
   unlimited: boolean;
@@ -267,7 +275,7 @@ export type AdminBillingOverview = Message<"cloud.v1.AdminBillingOverview"> & {
   windows: AdminQuotaWindowState[];
 
   /**
-   * Default duration when activating this subscription.
+   * Default duration recorded for this subscription, or "unlimited".
    *
    * @generated from field: string default_duration = 5;
    */
@@ -374,7 +382,7 @@ export type UpdateAccountBillingRequest = Message<"cloud.v1.UpdateAccountBilling
   tierId: string;
 
   /**
-   * Go duration with a unit. Omit to use the tier's default duration.
+   * Go duration with a unit. Omit to use the default activation or renewal duration.
    *
    * @generated from field: string duration = 5;
    */

@@ -370,12 +370,11 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					promptTool(call, "message_send") || promptTool(call, skipReplyToolName) || promptTool(call, messageReactionTool) || promptTool(call, finishSilentlyToolName) {
 					t.Fatal("resident-only context or tools leaked to a regular Agent")
 				}
-				requirePromptText(t, context, "goal-context-marker")
+				if strings.Contains(context, "goal-context-marker") || promptTool(call, "get_goal") || promptTool(call, "update_goal") {
+					t.Fatal("legacy goal leaked into the ordinary Agent request")
+				}
 				if !test.plan {
-					requirePromptText(t, policy, "# Coding workflow", "# Long-running goal")
-					if !promptTool(call, "get_goal") || !promptTool(call, "update_goal") {
-						t.Fatal("ordinary Agent lost goal tools")
-					}
+					requirePromptText(t, policy, "# Coding workflow")
 				}
 			}
 			working, err := workingContext(ctx, service.DB.Client, c.ID)

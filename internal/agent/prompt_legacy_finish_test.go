@@ -146,7 +146,7 @@ func TestManualCompactionProjectsLegacyFinishCalls(t *testing.T) {
 	s.Model = legacyFinishCompactionModel{capture: func(call model.Call) {
 		transcript = promptHistoryJSON(t, call.Prompt)
 	}}
-	compacted, err := s.compactHistory(ctx, &ent.Conversation{AccountID: "one"}, history)
+	compacted, err := s.compactHistory(ctx, &ent.Conversation{AccountID: "one"}, "", history)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestCompactionDescribesMediaAndKeepsPendingInput(t *testing.T) {
 	}
 	s := testService(t)
 	s.Model = legacyFinishCompactionModel{capture: assertSummary}
-	if _, err := s.compactHistory(t.Context(), &ent.Conversation{AccountID: "one"}, history[:3]); err != nil {
+	if _, err := s.compactHistory(t.Context(), &ent.Conversation{AccountID: "one"}, "", history[:3]); err != nil {
 		t.Fatal(err)
 	}
 }

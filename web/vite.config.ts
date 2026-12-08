@@ -10,7 +10,9 @@ const serveAppPage: Connect.NextHandleFunction = (request, _response, next) => {
     const target = request.url ?? '/'
     const queryStart = target.indexOf('?')
     const pathname = queryStart === -1 ? target : target.slice(0, queryStart)
-    if (isAppPage(pathname)) request.url = '/index.html' + (queryStart === -1 ? '' : target.slice(queryStart))
+    const query = queryStart === -1 ? '' : target.slice(queryStart)
+    if (pathname === '/debug/clara-face' || pathname === '/debug/clara-face/') request.url = '/face-preview.html' + query
+    else if (isAppPage(pathname)) request.url = '/index.html' + query
   }
   next()
 }
@@ -18,7 +20,13 @@ const serveAppPage: Connect.NextHandleFunction = (request, _response, next) => {
 const backend = process.env.CLARA_DEV_BACKEND || 'http://127.0.0.1:8080'
 export default defineConfig({
   appType: 'mpa',
-  build: {assetsDir: 'assets/versioned', manifest: true},
+  build: {
+    assetsDir: 'assets/versioned',
+    manifest: true,
+    rolldownOptions: {
+      input: ['index.html', 'face-preview.html'].map(page => fileURLToPath(new URL(page, import.meta.url))),
+    },
+  },
   plugins: [
     react(),
     officePreviewAssets(),

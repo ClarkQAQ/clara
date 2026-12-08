@@ -1,0 +1,149 @@
+package coding
+
+import (
+	"context"
+	"strings"
+
+	"clara/internal/session"
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+	"clara/pkg/util/errs"
+)
+
+type planRun struct {
+	session.PlanExecution
+	document string
+}
+
+func (c *Conversation) SetPlanMode(enabled bool) error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	cancel, err := c.Store.SetPlanMode(enabled)
+	if err == nil && cancel {
+		c.cancelPlanRun()
+	}
+	return err
+}
+
+func (c *Conversation) PausePlan() error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	cancel, err := c.Store.PausePlan()
+	if err == nil && cancel {
+		c.cancelPlanRun()
+	}
+	return err
+}
+
+func (c *Conversation) DiscardPlan(id string) error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	cancel, err := c.Store.DiscardPlan(id)
+	if err == nil && cancel {
+		c.cancelPlanRun()
+	}
+	return err
+}
+
+func (c *Conversation) cancelPlanRun() {
+	if run := c.Session.Active(); run != nil {
+		run.Cancel()
+	}
+}
+
+func (c *Conversation) ApprovePlan(ctx context.Context, source, id string) (*core.Run, error) {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	store := c.Store
+	if source != "" && source != c.Session.ID() {
+		var err error
+		store, err = session.Open(c.Host.Config.Home, source, c.Workspace.Root)
+		if err != nil {
+			return nil, err
+		}
+		defer store.Close()
+		if mode := store.Meta().PlanMode; mode != nil && !*mode {
+			return nil, errs.ErrConflict
+		}
+	}
+	return c.startPlan(ctx, store, id, true)
+}
+
+func (c *Conversation) ResumePlan(ctx context.Context, id string) (*core.Run, error) {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	return c.startPlan(ctx, c.Store, id, false)
+}
+
+func (c *Conversation) startPlan(ctx context.Context, store *session.Store, id string, approval bool) (*core.Run, error) {
+	if c.Session.Active() != nil {
+		return nil, errs.ErrBusy
+	}
+	execution, err := planExecution(ctx, store, id, approval)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.compactRunHistory(ctx, prompt.Execute); err != nil {
+		return nil, err
+	}
+	call := c.planCall(execution)
+	return c.Session.Start(session.WithPlanExecution(ctx, execution.PlanExecution), call)
+}
+
+func planExecution(ctx context.Context, store *session.Store, id string, approval bool) (*planRun, error) {
+	meta := store.Meta()
+	if meta.PlanMode == nil || !*meta.PlanMode {
+		return nil, errs.ErrConflict
+	}
+	if !approval && (meta.PendingPlan != nil || meta.Plan == nil ||
+		(meta.Plan.Status != session.PlanPaused && meta.Plan.Status != session.PlanBlocked && meta.Plan.Status != session.PlanActive)) {
+		return nil, errs.ErrConflict
+	}
+	plan, document, err := store.PlanDocument(ctx, id, approval)
+	if err != nil {
+		return nil, err
+	}
+	return &planRun{PlanExecution: session.PlanExecution{Plan: plan, Approval: approval}, document: document}, nil
+}
+
+func (c *Conversation) planCall(execution *planRun) core.AgentStreamCall {
+	call := c.call(prompt.Execute, false, execution)
+	if execution.Approval {
+		call.Messages = []model.Message{model.NewUserMessage("Implement the approved plan and verify its acceptance criteria.\n\n" + execution.document)}
+	} else {
+		call.Messages = []model.Message{continuePlan("Continue the approved plan.")}
+	}
+	return call
+}
+
+func continuePlan(text string) model.Message {
+	message := model.NewUserMessage(text)
+	message.Metadata = &model.MessageMetadata{Kind: model.MessageKindInternalTurn}
+	return message
+}
+
+func (c *Conversation) trackedPlanTools(id string) []model.AgentTool {
+	read := tool.Func(tool.Definition{Name: "get_plan", Description: "Read the active approved plan and its execution checklist.",
+		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(context.Context, struct{}) (tool.Result, error) {
+		plan, checklist, ok := c.Store.TrackedPlan(id)
+		if !ok {
+			return tool.ErrorResult("The plan is no longer current."), nil
+		}
+		return tool.TextResult(jsonText(planContext(plan, checklist))), nil
+	})
+	update := tool.UpdateTrackedPlan(func(ctx context.Context, update tool.PlanUpdate) error {
+		return c.Store.UpdateTrackedPlan(ctx, id, update)
+	})
+	return []model.AgentTool{read, update}
+}
+
+func planContext(plan session.Plan, checklist tool.PlanState) any {
+	return struct {
+		Status    string         `json:"status"`
+		Objective string         `json:"objective,omitempty"`
+		Summary   string         `json:"summary,omitempty"`
+		Checklist tool.PlanState `json:"checklist"`
+	}{plan.Status, strings.TrimSpace(plan.Objective), plan.Summary, checklist}
+}

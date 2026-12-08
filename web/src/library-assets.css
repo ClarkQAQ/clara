@@ -123,8 +123,10 @@
 .library-managed-name { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere; }
 .library-row-actions { display:flex; flex:none; align-items:center; gap:2px; }
 .library-conflicts { margin:0; padding-inline-start:22px; }
-.sticker-preview { display:grid; place-items:center; min-height:120px; margin-bottom:16px; padding:12px; background:var(--raised); border-radius:12px; }
-.sticker-preview img { max-width:100%; max-height:min(56dvh, 500px); object-fit:contain; }
+.library-pack-tabs { margin-block-start:16px; }
+.library-pack-toolbar { justify-content:flex-start; }
+.library-pack-actions { justify-content:flex-start; }
+.library-pack-toolbar .library-pack-actions { margin-inline-start:auto; }
 
 .library-markdown-settings { display:grid; gap:10px; }
 .library-markdown-settings textarea,.library-markdown-form textarea { min-height:clamp(160px, 32dvh, 360px); width:100%; font-family:ui-monospace, monospace; line-height:1.55; }

@@ -13,6 +13,15 @@ import (
 	"connectrpc.com/connect"
 )
 
+const unlimitedSubscriptionDuration = "unlimited"
+
+func subscriptionDuration(duration time.Duration) string {
+	if duration == 0 {
+		return unlimitedSubscriptionDuration
+	}
+	return duration.String()
+}
+
 func (s *Server) billingService() billing.Service {
 	return billing.Service{DB: s.Auth.DB, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
 }
@@ -131,7 +140,7 @@ func asAdminBillingOverview(value billing.Overview) *v1.AdminBillingOverview {
 	result := &v1.AdminBillingOverview{Billing: asBillingOverview(value)}
 	if current := value.Subscription; current != nil {
 		result.SubscriptionId, result.TierId = current.ID, current.TierID
-		result.DefaultDuration = current.DefaultDuration.String()
+		result.DefaultDuration = subscriptionDuration(current.DefaultDuration)
 	}
 	for _, window := range value.Windows {
 		result.Windows = append(result.Windows, &v1.AdminQuotaWindowState{

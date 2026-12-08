@@ -8,6 +8,7 @@ import (
 	"clara/internal/db/ent/agentcontextrunusage"
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
+	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
 	"clara/internal/db/ent/event"
@@ -652,6 +653,21 @@ func (_u *ConversationUpdate) AddMessages(v ...*Message) *ConversationUpdate {
 	return _u.AddMessageIDs(ids...)
 }
 
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
+func (_u *ConversationUpdate) AddPlanIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.AddPlanIDs(ids...)
+	return _u
+}
+
+// AddPlans adds the "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdate) AddPlans(v ...*ConversationPlan) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPlanIDs(ids...)
+}
+
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by IDs.
 func (_u *ConversationUpdate) AddQuestionWaitIDs(ids ...int64) *ConversationUpdate {
 	_u.mutation.AddQuestionWaitIDs(ids...)
@@ -863,6 +879,27 @@ func (_u *ConversationUpdate) RemoveMessages(v ...*Message) *ConversationUpdate 
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveMessageIDs(ids...)
+}
+
+// ClearPlans clears all "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdate) ClearPlans() *ConversationUpdate {
+	_u.mutation.ClearPlans()
+	return _u
+}
+
+// RemovePlanIDs removes the "plans" edge to ConversationPlan entities by IDs.
+func (_u *ConversationUpdate) RemovePlanIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.RemovePlanIDs(ids...)
+	return _u
+}
+
+// RemovePlans removes "plans" edges to ConversationPlan entities.
+func (_u *ConversationUpdate) RemovePlans(v ...*ConversationPlan) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePlanIDs(ids...)
 }
 
 // ClearQuestionWaits clears all "question_waits" edges to the QuestionWait entity.
@@ -1466,6 +1503,51 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PlansCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPlansIDs(); len(nodes) > 0 && !_u.mutation.PlansCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PlansIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -2312,6 +2394,21 @@ func (_u *ConversationUpdateOne) AddMessages(v ...*Message) *ConversationUpdateO
 	return _u.AddMessageIDs(ids...)
 }
 
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
+func (_u *ConversationUpdateOne) AddPlanIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.AddPlanIDs(ids...)
+	return _u
+}
+
+// AddPlans adds the "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdateOne) AddPlans(v ...*ConversationPlan) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPlanIDs(ids...)
+}
+
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by IDs.
 func (_u *ConversationUpdateOne) AddQuestionWaitIDs(ids ...int64) *ConversationUpdateOne {
 	_u.mutation.AddQuestionWaitIDs(ids...)
@@ -2523,6 +2620,27 @@ func (_u *ConversationUpdateOne) RemoveMessages(v ...*Message) *ConversationUpda
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveMessageIDs(ids...)
+}
+
+// ClearPlans clears all "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdateOne) ClearPlans() *ConversationUpdateOne {
+	_u.mutation.ClearPlans()
+	return _u
+}
+
+// RemovePlanIDs removes the "plans" edge to ConversationPlan entities by IDs.
+func (_u *ConversationUpdateOne) RemovePlanIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.RemovePlanIDs(ids...)
+	return _u
+}
+
+// RemovePlans removes "plans" edges to ConversationPlan entities.
+func (_u *ConversationUpdateOne) RemovePlans(v ...*ConversationPlan) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePlanIDs(ids...)
 }
 
 // ClearQuestionWaits clears all "question_waits" edges to the QuestionWait entity.
@@ -3156,6 +3274,51 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PlansCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPlansIDs(); len(nodes) > 0 && !_u.mutation.PlansCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PlansIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

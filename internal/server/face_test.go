@@ -62,7 +62,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 			emit(`{broken`)
 			emit(`{"expression":"unknown","expires_at":9999999999999}`)
 			var fresh []string
-			for _, expression := range []string{"wink", "love", "affirm", "curious", "refuse"} {
+			for _, expression := range []string{"wink", "love", "affirm", "curious", "refuse", "laugh", "skeptical", "relieved", "sad"} {
 				body, err := json.Marshal(map[string]any{"expression": expression, "expires_at": time.Now().Add(4 * time.Second).UnixMilli()})
 				if err != nil {
 					t.Fatal(err)

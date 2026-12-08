@@ -31,6 +31,7 @@ func (s *ScopedStore) PatchMeta(ctx context.Context, account, name string, patch
 		return Entry{}, err
 	}
 	var entry Entry
+	ctx = capturePackHistory(ctx, s.kind, "meta")
 	err = s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		entry, err = s.patchMeta(ctx, tx, account, name, patch, expected)
 		return err
@@ -97,6 +98,9 @@ func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, ope
 		return err
 	}
 	if changed {
+		if err := s.recordPackChange(ctx, tx, account, operation, entry, oldPath); err != nil {
+			return err
+		}
 		entstore.MarkChangeAfterCommit(ctx, tx)
 	}
 	s.db.NotifyStorageAfterCommit(tx, account)

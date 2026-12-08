@@ -18,6 +18,8 @@ const (
 	FieldExpiresAt = "expires_at"
 	// FieldOriginID holds the string denoting the origin_id field in the database.
 	FieldOriginID = "origin_id"
+	// FieldNostrPubkey holds the string denoting the nostr_pubkey field in the database.
+	FieldNostrPubkey = "nostr_pubkey"
 	// FieldSecurityVerifiedAt holds the string denoting the security_verified_at field in the database.
 	FieldSecurityVerifiedAt = "security_verified_at"
 	// FieldDesktop holds the string denoting the desktop field in the database.
@@ -28,8 +30,12 @@ const (
 	EdgeLoginGrants = "login_grants"
 	// EdgeDesktopLoginCodes holds the string denoting the desktop_login_codes edge name in mutations.
 	EdgeDesktopLoginCodes = "desktop_login_codes"
+	// EdgeNostrChallenges holds the string denoting the nostr_challenges edge name in mutations.
+	EdgeNostrChallenges = "nostr_challenges"
 	// AccountFieldID holds the string denoting the ID field of the Account.
 	AccountFieldID = "id"
+	// NostrChallengeFieldID holds the string denoting the ID field of the NostrChallenge.
+	NostrChallengeFieldID = "id"
 	// Table holds the table name of the session in the database.
 	Table = "sessions"
 	// AccountTable is the table that holds the account relation/edge.
@@ -53,6 +59,13 @@ const (
 	DesktopLoginCodesInverseTable = "desktop_login_codes"
 	// DesktopLoginCodesColumn is the table column denoting the desktop_login_codes relation/edge.
 	DesktopLoginCodesColumn = "source_session"
+	// NostrChallengesTable is the table that holds the nostr_challenges relation/edge.
+	NostrChallengesTable = "nostr_challenges"
+	// NostrChallengesInverseTable is the table name for the NostrChallenge entity.
+	// It exists in this package in order to avoid circular dependency with the "nostrchallenge" package.
+	NostrChallengesInverseTable = "nostr_challenges"
+	// NostrChallengesColumn is the table column denoting the nostr_challenges relation/edge.
+	NostrChallengesColumn = "session_id"
 )
 
 // Columns holds all SQL columns for session fields.
@@ -61,6 +74,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldExpiresAt,
 	FieldOriginID,
+	FieldNostrPubkey,
 	FieldSecurityVerifiedAt,
 	FieldDesktop,
 }
@@ -78,6 +92,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultOriginID holds the default value on creation for the "origin_id" field.
 	DefaultOriginID string
+	// DefaultNostrPubkey holds the default value on creation for the "nostr_pubkey" field.
+	DefaultNostrPubkey string
 	// DefaultSecurityVerifiedAt holds the default value on creation for the "security_verified_at" field.
 	DefaultSecurityVerifiedAt int64
 	// DefaultDesktop holds the default value on creation for the "desktop" field.
@@ -107,6 +123,11 @@ func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 // ByOriginID orders the results by the origin_id field.
 func ByOriginID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOriginID, opts...).ToFunc()
+}
+
+// ByNostrPubkey orders the results by the nostr_pubkey field.
+func ByNostrPubkey(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNostrPubkey, opts...).ToFunc()
 }
 
 // BySecurityVerifiedAt orders the results by the security_verified_at field.
@@ -153,6 +174,20 @@ func ByDesktopLoginCodes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption
 		sqlgraph.OrderByNeighborTerms(s, newDesktopLoginCodesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByNostrChallengesCount orders the results by nostr_challenges count.
+func ByNostrChallengesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newNostrChallengesStep(), opts...)
+	}
+}
+
+// ByNostrChallenges orders the results by nostr_challenges terms.
+func ByNostrChallenges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newNostrChallengesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newAccountStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -172,5 +207,12 @@ func newDesktopLoginCodesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DesktopLoginCodesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DesktopLoginCodesTable, DesktopLoginCodesColumn),
+	)
+}
+func newNostrChallengesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(NostrChallengesInverseTable, NostrChallengeFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, NostrChallengesTable, NostrChallengesColumn),
 	)
 }

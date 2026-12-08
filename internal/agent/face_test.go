@@ -14,7 +14,10 @@ import (
 )
 
 func TestFaceExpressionValidationAndRunIsolation(t *testing.T) {
-	expressions := []string{"gentle", "happy", "shy", "surprised", "wink", "concerned", "love", "affirm", "curious", "refuse"}
+	expressions := []string{
+		"gentle", "happy", "shy", "surprised", "wink", "concerned", "love", "affirm", "curious", "refuse",
+		"laugh", "skeptical", "relieved", "sad",
+	}
 	for _, resident := range []bool{false, true} {
 		name := "ordinary"
 		if resident {

@@ -109,6 +109,8 @@ type ConversationEdges struct {
 	Goals *Goal `json:"goals,omitempty"`
 	// Messages holds the value of the messages edge.
 	Messages []*Message `json:"messages,omitempty"`
+	// Plans holds the value of the plans edge.
+	Plans []*ConversationPlan `json:"plans,omitempty"`
 	// QuestionWaits holds the value of the question_waits edge.
 	QuestionWaits []*QuestionWait `json:"question_waits,omitempty"`
 	// QueueOperations holds the value of the queue_operations edge.
@@ -121,7 +123,7 @@ type ConversationEdges struct {
 	Runs []*Run `json:"runs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [14]bool
+	loadedTypes [15]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -213,10 +215,19 @@ func (e ConversationEdges) MessagesOrErr() ([]*Message, error) {
 	return nil, &NotLoadedError{edge: "messages"}
 }
 
+// PlansOrErr returns the Plans value or an error if the edge
+// was not loaded in eager-loading.
+func (e ConversationEdges) PlansOrErr() ([]*ConversationPlan, error) {
+	if e.loadedTypes[9] {
+		return e.Plans, nil
+	}
+	return nil, &NotLoadedError{edge: "plans"}
+}
+
 // QuestionWaitsOrErr returns the QuestionWaits value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) QuestionWaitsOrErr() ([]*QuestionWait, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[10] {
 		return e.QuestionWaits, nil
 	}
 	return nil, &NotLoadedError{edge: "question_waits"}
@@ -225,7 +236,7 @@ func (e ConversationEdges) QuestionWaitsOrErr() ([]*QuestionWait, error) {
 // QueueOperationsOrErr returns the QueueOperations value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) QueueOperationsOrErr() ([]*QueueOperation, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[11] {
 		return e.QueueOperations, nil
 	}
 	return nil, &NotLoadedError{edge: "queue_operations"}
@@ -236,7 +247,7 @@ func (e ConversationEdges) QueueOperationsOrErr() ([]*QueueOperation, error) {
 func (e ConversationEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 	if e.ResidentAgents != nil {
 		return e.ResidentAgents, nil
-	} else if e.loadedTypes[11] {
+	} else if e.loadedTypes[12] {
 		return nil, &NotFoundError{label: residentagent.Label}
 	}
 	return nil, &NotLoadedError{edge: "resident_agents"}
@@ -245,7 +256,7 @@ func (e ConversationEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 // SubmissionsOrErr returns the Submissions value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) SubmissionsOrErr() ([]*Submission, error) {
-	if e.loadedTypes[12] {
+	if e.loadedTypes[13] {
 		return e.Submissions, nil
 	}
 	return nil, &NotLoadedError{edge: "submissions"}
@@ -254,7 +265,7 @@ func (e ConversationEdges) SubmissionsOrErr() ([]*Submission, error) {
 // RunsOrErr returns the Runs value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) RunsOrErr() ([]*Run, error) {
-	if e.loadedTypes[13] {
+	if e.loadedTypes[14] {
 		return e.Runs, nil
 	}
 	return nil, &NotLoadedError{edge: "runs"}
@@ -532,6 +543,11 @@ func (_m *Conversation) QueryGoals() *GoalQuery {
 // QueryMessages queries the "messages" edge of the Conversation entity.
 func (_m *Conversation) QueryMessages() *MessageQuery {
 	return NewConversationClient(_m.config).QueryMessages(_m)
+}
+
+// QueryPlans queries the "plans" edge of the Conversation entity.
+func (_m *Conversation) QueryPlans() *ConversationPlanQuery {
+	return NewConversationClient(_m.config).QueryPlans(_m)
 }
 
 // QueryQuestionWaits queries the "question_waits" edge of the Conversation entity.

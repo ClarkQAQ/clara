@@ -1,7 +1,7 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { DisplayError, checkHttpResponse } from './errors'
-import { api, download, downloadResource, uploadResource } from './api'
+import { api, completeResourceUpload, download, downloadResource, uploadResource } from './api'
 import { formatAccountTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -17,9 +17,11 @@ import { usePreferences } from './preferences'
 import { SidebarMenu } from './sidebar-menu'
 import { StorageShareDialog } from './storage-sharing'
 import { TooltipButton } from './tooltip'
+import { useStartUpload } from './upload-tasks'
 import { formatBytes } from './workspace'
 
 export type FileCreateActions = { folder: () => void; upload: () => void }
+const workspaceFileUploaded = 'clara:workspace-file-uploaded'
 
 type DeleteTarget = {
   id: string
@@ -133,7 +135,10 @@ function FileList({rows, selection}: {rows: ListRow[]; selection: FileDeletion})
         </label>
         <div className="library-file-row">
           <div className="library-file-name">
-            <button type="button" className="library-open" onClick={row.open}>
+            <button type="button" className="library-open" onClick={event => {
+              if (!row.directory) event.currentTarget.focus({preventScroll: true})
+              row.open()
+            }}>
               <span className="library-file-icon" aria-hidden="true">{row.directory ? <FolderIcon /> : <FileIcon />}</span>
               <span>{row.name}</span>
             </button>
@@ -217,10 +222,23 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
   const [sharing, setSharing] = useState<WorkspaceFile>()
   const [preview, setPreview] = useState<PreviewFile>()
   const [saving, setSaving] = useState(false)
+  const startUpload = useStartUpload()
   const uploader = useRef<HTMLInputElement>(null)
   const refresh = useRef(files.refresh)
-  refresh.current = files.refresh
+  const refreshFiles = files.refresh
+  refresh.current = refreshFiles
   useImperativeHandle(ref, () => ({folder: () => setFolder(true), upload: () => uploader.current?.click()}), [])
+
+  useEffect(() => {
+    const uploaded = (event: Event) => {
+      const destination = (event as CustomEvent<string>).detail
+      if (destination === directory || query && destination.startsWith(directory.replace(/\/$/, '') + '/')) {
+        void refreshFiles('', {keepItems: true})
+      }
+    }
+    window.addEventListener(workspaceFileUploaded, uploaded)
+    return () => window.removeEventListener(workspaceFileUploaded, uploaded)
+  }, [directory, query, refreshFiles])
 
   function changeDirectory(path: string) {
     selection.clear()
@@ -236,10 +254,30 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
     finally { setSaving(false) }
   }
 
-  async function upload(file: File) {
-    const result = await uploadResource({kind: 'file', path: directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')}, file)
-    checkHttpResponse(result, '无法上传文件')
-    await refresh.current()
+  function upload(file: File) {
+    const path = directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')
+    let directUpload: string | undefined
+    startUpload({file, key: `file:${path}`,
+      run: async ({file, signal, onProgress}) => {
+        if (directUpload) {
+          onProgress('processing')
+          const response = await completeResourceUpload(directUpload, undefined, signal)
+          if (response.status !== 404) {
+            checkHttpResponse(response, '无法上传文件')
+            return
+          }
+          directUpload = undefined
+          onProgress(undefined)
+        }
+        const response = await uploadResource({kind: 'file', path}, file, {
+          signal, onProgress, onDirectUpload: id => {directUpload = id},
+        })
+        checkHttpResponse(response, '无法上传文件')
+      },
+      onSuccess: () => {
+        window.dispatchEvent(new CustomEvent(workspaceFileUploaded, {detail:directory}))
+      },
+    })
   }
 
   function closeMenu(restore = false) {
@@ -283,7 +321,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
       <input hidden type="file" ref={uploader} onChange={event => {
         const file = event.target.files?.[0]
         event.target.value = ''
-        if (file) void upload(file).catch(report)
+        if (file) upload(file)
       }} />
       {rows.length > 0 ? <FileList rows={rows} selection={selection} /> : !files.busy && !files.error &&
         <div className="library-empty"><BookOpenIcon /><h2>{query ? '没有匹配的文件' : '暂无文件'}</h2>
@@ -345,7 +383,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
     {sharing && <StorageShareDialog target={{entryId: sharing.entryId, name: nameOf(sharing.path),
       kind: sharing.directory ? 'folder' : 'file'}} close={() => setSharing(undefined)} />}
     {preview && <FilePreviewDialog file={preview} close={() => setPreview(undefined)} report={report}
-      onSaved={() => void refresh.current().catch(report)} />}
+      onSaved={() => void refresh.current('', {keepItems: true}).catch(report)} />}
   </>
 }
 

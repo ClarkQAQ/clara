@@ -77,6 +77,9 @@ func (e *EmailChanges) Begin(ctx context.Context, authorization, newEmail string
 	if err != nil {
 		return EmailChangeInfo{}, ErrEmailChangeAddress
 	}
+	if err := e.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return EmailChangeInfo{}, err
+	}
 	id, err := randomToken()
 	if err != nil {
 		return EmailChangeInfo{}, err
@@ -150,6 +153,9 @@ func (e *EmailChanges) Confirm(ctx context.Context, authorization, id, code stri
 	if len(id) != 64 || len(code) != 6 || strings.IndexFunc(code, func(c rune) bool { return c < '0' || c > '9' }) >= 0 {
 		return nil, ErrEmailChangeCode
 	}
+	if err := e.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return nil, err
+	}
 	var owner *ent.Account
 	var wrongCode bool
 	err := e.auth.write(ctx, func(tx *ent.Tx) error {
@@ -191,9 +197,11 @@ func (e *EmailChanges) Confirm(ctx context.Context, authorization, id, code stri
 		if err != nil {
 			return err
 		}
-		if err := tx.EmailChangeNotice.Create().SetID(id).SetAccountID(value.ID).SetOldEmail(value.Email).
-			SetNextAttemptAt(now.UnixMilli()).SetExpiresAt(now.Add(emailNoticeTTL).UnixMilli()).Exec(ctx); err != nil {
-			return err
+		if value.Email != "" {
+			if err := tx.EmailChangeNotice.Create().SetID(id).SetAccountID(value.ID).SetOldEmail(value.Email).
+				SetNextAttemptAt(now.UnixMilli()).SetExpiresAt(now.Add(emailNoticeTTL).UnixMilli()).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		return audit.Record(ctx, tx, audit.Actor{Identity: value.ID}, "account.email.change", value.ID, nil, nil,
 			map[string]int{"revoked_sessions": revoked})

@@ -39,9 +39,6 @@ func TestTemporaryConversationMemoryIsolation(t *testing.T) {
 	if _, err := s.Branch(ctx, "one", temporary.ID, "", ""); !errors.Is(err, ErrTemporaryConversation) {
 		t.Fatalf("branch: %v", err)
 	}
-	if _, err := s.SetGoal(ctx, "one", temporary.ID, "start", "goal", 0, 0); !errors.Is(err, ErrTemporaryConversation) {
-		t.Fatalf("persistent goal: %v", err)
-	}
 }
 
 func TestTemporaryConversationDiscardAndPrune(t *testing.T) {

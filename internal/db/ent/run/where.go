@@ -109,6 +109,11 @@ func PlanMode(v bool) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldPlanMode, v))
 }
 
+// PlanID applies equality check predicate on the "plan_id" field. It's identical to PlanIDEQ.
+func PlanID(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldPlanID, v))
+}
+
 // BackgroundTick applies equality check predicate on the "background_tick" field. It's identical to BackgroundTickEQ.
 func BackgroundTick(v bool) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldBackgroundTick, v))
@@ -557,6 +562,71 @@ func PlanModeIsNil() predicate.Run {
 // PlanModeNotNil applies the NotNil predicate on the "plan_mode" field.
 func PlanModeNotNil() predicate.Run {
 	return predicate.Run(sql.FieldNotNull(FieldPlanMode))
+}
+
+// PlanIDEQ applies the EQ predicate on the "plan_id" field.
+func PlanIDEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldPlanID, v))
+}
+
+// PlanIDNEQ applies the NEQ predicate on the "plan_id" field.
+func PlanIDNEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldNEQ(FieldPlanID, v))
+}
+
+// PlanIDIn applies the In predicate on the "plan_id" field.
+func PlanIDIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldIn(FieldPlanID, vs...))
+}
+
+// PlanIDNotIn applies the NotIn predicate on the "plan_id" field.
+func PlanIDNotIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldNotIn(FieldPlanID, vs...))
+}
+
+// PlanIDGT applies the GT predicate on the "plan_id" field.
+func PlanIDGT(v string) predicate.Run {
+	return predicate.Run(sql.FieldGT(FieldPlanID, v))
+}
+
+// PlanIDGTE applies the GTE predicate on the "plan_id" field.
+func PlanIDGTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldGTE(FieldPlanID, v))
+}
+
+// PlanIDLT applies the LT predicate on the "plan_id" field.
+func PlanIDLT(v string) predicate.Run {
+	return predicate.Run(sql.FieldLT(FieldPlanID, v))
+}
+
+// PlanIDLTE applies the LTE predicate on the "plan_id" field.
+func PlanIDLTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldLTE(FieldPlanID, v))
+}
+
+// PlanIDContains applies the Contains predicate on the "plan_id" field.
+func PlanIDContains(v string) predicate.Run {
+	return predicate.Run(sql.FieldContains(FieldPlanID, v))
+}
+
+// PlanIDHasPrefix applies the HasPrefix predicate on the "plan_id" field.
+func PlanIDHasPrefix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasPrefix(FieldPlanID, v))
+}
+
+// PlanIDHasSuffix applies the HasSuffix predicate on the "plan_id" field.
+func PlanIDHasSuffix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasSuffix(FieldPlanID, v))
+}
+
+// PlanIDEqualFold applies the EqualFold predicate on the "plan_id" field.
+func PlanIDEqualFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldEqualFold(FieldPlanID, v))
+}
+
+// PlanIDContainsFold applies the ContainsFold predicate on the "plan_id" field.
+func PlanIDContainsFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldContainsFold(FieldPlanID, v))
 }
 
 // KindEQ applies the EQ predicate on the "kind" field.

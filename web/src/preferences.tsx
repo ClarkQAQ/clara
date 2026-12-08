@@ -193,7 +193,7 @@ function cachedAppearance(account: string) {
   return a
 }
 
-type ComposerChanges = Partial<Pick<ComposerSettings, 'followupMode' | 'showContextUsage'>>
+type ComposerChanges = Partial<Pick<ComposerSettings, 'followupMode' | 'showContextUsage' | 'defaultPlanMode'>>
 type TimezonePreference = Pick<AccountPreferences, 'timezone' | 'timezoneVersion'>
 
 type Preferences = {

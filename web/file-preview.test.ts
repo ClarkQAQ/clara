@@ -1,16 +1,35 @@
 import {expect, test} from 'bun:test'
-import {filePreviewKind, fileTypeLabel} from './src/file-preview-types'
+import {filePreviewKind, fileTypeLabel, mediaPreviewHint} from './src/file-preview-types'
 import {mediaTime, waveformPeaks} from './src/file-waveform'
 
 test('selects a preview based on the response MIME type', () => {
   expect(filePreviewKind('image/png')).toBe('image')
   expect(filePreviewKind('audio/ogg')).toBe('audio')
   expect(filePreviewKind('video/mp4')).toBe('video')
+  expect(filePreviewKind('text/markdown')).toBe('markdown')
+  expect(filePreviewKind('Text/X-Markdown; charset=utf-8')).toBe('markdown')
   expect(filePreviewKind('text/csv; charset=utf-8')).toBe('csv')
+  expect(filePreviewKind('Text/Tab-Separated-Values')).toBe('tsv')
   expect(filePreviewKind('application/vnd.openxmlformats-officedocument.presentationml.presentation')).toBe('pptx')
   expect(filePreviewKind('image/svg+xml')).toBeUndefined()
   expect(filePreviewKind('application/octet-stream')).toBeUndefined()
   expect(fileTypeLabel('archive.tar.gz', 'application/octet-stream')).toBe('GZ')
+})
+
+test('uses the plain text preview for other text MIME types', () => {
+  expect(filePreviewKind('text/plain')).toBe('text')
+  expect(filePreviewKind(' Text/HTML ; charset=UTF-8 ')).toBe('text')
+  expect(filePreviewKind('text/javascript')).toBe('text')
+  expect(fileTypeLabel('source.html', 'text/html')).toBe('HTML')
+})
+
+test('predicts the media preview layout before a grant arrives', () => {
+  expect(mediaPreviewHint('voice.M4A')).toBe('audio')
+  expect(mediaPreviewHint('clip.mp4', 'application/octet-stream')).toBe('video')
+  expect(mediaPreviewHint('clip.mp4', 'audio/mp4')).toBe('audio')
+  expect(mediaPreviewHint('photo.JPEG')).toBe('image')
+  expect(mediaPreviewHint('shape.svg', 'image/svg+xml')).toBeUndefined()
+  expect(mediaPreviewHint('notes.md', 'text/markdown')).toBeUndefined()
 })
 
 test('audio waveform uses absolute peaks across channels and preserves silence', () => {

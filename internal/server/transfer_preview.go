@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"mime"
 	"net/http"
 	"path"
 	"strings"
@@ -101,8 +102,14 @@ func previewFileType(name string, prefix []byte, complete bool) string {
 			return "text/csv"
 		case ".tsv":
 			return "text/tab-separated-values"
+		case ".txt", ".json":
+			return "text/plain"
 		default:
-			if len(prefix) > 0 || extension == ".txt" {
+			if len(prefix) > 0 {
+				return "text/plain"
+			}
+			mediaType, _, _ := mime.ParseMediaType(mime.TypeByExtension(extension))
+			if strings.HasPrefix(mediaType, "text/") {
 				return "text/plain"
 			}
 		}

@@ -29,6 +29,10 @@ func hasClaraExtension(c acp.ClientCapabilities) bool {
 	return false
 }
 
+func hasClaraPlanExtension(c acp.ClientCapabilities) bool {
+	return hasClaraExtension(c) && c.Meta[wire.PlanCapability] == true
+}
+
 func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sync.Map, method string, data json.RawMessage) (any, error) {
 	if !hasClaraExtension(server.ClientCapabilities()) || !strings.HasPrefix(method, wire.Prefix) {
 		return nil, acp.NewMethodNotFound(method)
@@ -39,7 +43,33 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 	}
 	switch strings.TrimPrefix(method, wire.Prefix) {
 	case "session/history":
-		return h.acpHistory(ctx, req)
+		if result, err := h.acpHistory(ctx, req); err == nil {
+			return result, nil
+		} else if value, ok := live.Load(req.SessionID); ok && req.Before <= 0 {
+			chat := value.(*acpConversation).chat
+			if chat.Store.TurnCount() == 0 {
+				return historyView(chat.Store.Meta(), nil, 0), nil
+			}
+			return nil, err
+		} else {
+			return nil, err
+		}
+	case "session/plan_mode", "session/discard_plan":
+		if !hasClaraPlanExtension(server.ClientCapabilities()) {
+			return nil, acp.NewMethodNotFound(method)
+		}
+		value, ok := live.Load(req.SessionID)
+		if !ok {
+			return nil, acpSessionNotFound()
+		}
+		entry := value.(*acpConversation)
+		if method == wire.Prefix+"session/discard_plan" {
+			return struct{}{}, entry.chat.DiscardPlan(req.RunID)
+		}
+		if req.PlanMode == nil {
+			return nil, acp.NewInvalidParams("planMode is required")
+		}
+		return struct{}{}, entry.setPlanMode(*req.PlanMode)
 	case "session/search", "session/context", "session/fold":
 		value, ok := live.Load(req.SessionID)
 		if !ok {
@@ -138,6 +168,9 @@ func attachmentRefs(items []wire.Attachment) []session.Attachment {
 }
 
 func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptRequest, messages []model.Message, extended bool) ([]model.Message, error) {
+	if _, tracked := session.PlanExecutionFrom(ctx); tracked {
+		return nil, nil
+	}
 	if extended {
 		for i, block := range req.Prompt {
 			switch {
@@ -164,6 +197,31 @@ func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptReque
 		}
 	}
 	return e.chat.PrepareImages(ctx, messages)
+}
+
+func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptRequest, extended bool) (context.Context, core.AgentStreamCall, error) {
+	approval, approve := req.Meta[wire.ApprovePlan]
+	continuation, resume := req.Meta[wire.ResumePlan]
+	if extended && (approve || resume) {
+		value := approval
+		if resume {
+			value = continuation
+		}
+		id, ok := value.(string)
+		if approve && resume || !ok || id == "" {
+			return ctx, core.AgentStreamCall{}, acp.NewInvalidParams("an approval or a continuation requires one plan ID")
+		}
+		execution, err := planExecution(ctx, e.chat.Store, id, approve)
+		if err != nil {
+			return ctx, core.AgentStreamCall{}, acp.NewInvalidParams("the selected plan is no longer available")
+		}
+		return session.WithPlanExecution(ctx, execution.PlanExecution), e.chat.planCall(execution), nil
+	}
+	mode := e.currentMode()
+	if mode == "plan" {
+		return session.WithPlanning(ctx), e.chat.Call(prompt.Plan, false), nil
+	}
+	return ctx, e.chat.Call(prompt.Execute, mode == "review"), nil
 }
 
 func serveACPQuestions(ctx context.Context, server *core.ACPServer, chat *Conversation, sid string) {

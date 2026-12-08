@@ -12,12 +12,14 @@ type DialogProps = {
   descriptionId?: string
   headerActions?: ReactNode
   hideTitle?: boolean
+  titleHint?: boolean
   initialFocus?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
 }
 
-export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, hideTitle, initialFocus, closeDisabled }: DialogProps) {
+export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, hideTitle, titleHint, initialFocus, closeDisabled }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
+  const backdropClick = useRef(false)
   const headerDescription = useId()
   const registerErrors = useErrorDialogTarget()
   useLayoutEffect(() => {
@@ -32,21 +34,27 @@ export function Dialog({ title, close, children, className = '', description, de
     }
   }, [initialFocus, registerErrors])
 
+  const heading = !hideTitle && <h2 title={titleHint ? title : undefined}>{title}</h2>
   const closeButton = <button type="button" className="icon" aria-label="关闭" disabled={closeDisabled} onClick={close}><X /></button>
   return <dialog ref={ref} aria-label={title} aria-describedby={description ? headerDescription : descriptionId} className={'work-dialog ' + className}
     onCancel={event => {
       event.preventDefault()
       if (!closeDisabled) close()
     }}
+    onPointerDown={event => { backdropClick.current = event.target === event.currentTarget }}
+    onPointerUp={event => { backdropClick.current &&= event.target === event.currentTarget }}
+    onPointerCancel={() => { backdropClick.current = false }}
     onClick={event => {
-      if (!closeDisabled && event.target === event.currentTarget) close()
+      const dismiss = event.target === event.currentTarget && backdropClick.current
+      backdropClick.current = false
+      if (!closeDisabled && dismiss) close()
     }}>
     <div className="dialog-content">
       <header>
         {description ? <div className="dialog-heading">
-          {!hideTitle && <h2>{title}</h2>}
+          {heading}
           <p id={headerDescription}>{description}</p>
-        </div> : !hideTitle && <h2>{title}</h2>}
+        </div> : heading}
         {headerActions ? <div className="dialog-header-actions">{headerActions}{closeButton}</div> : closeButton}
       </header>
       {children}

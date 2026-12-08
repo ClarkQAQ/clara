@@ -197,7 +197,7 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	if _, err := app.GetGoal(ctx, preferenceRequest(&v1.GetGoalRequest{Id: id}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("resident goal read accepted: %v", err)
 	}
-	if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: id, Action: "start", Objective: "unexpected"}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: id, Action: "start", Objective: "unexpected"}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("resident goal write accepted: %v", err)
 	}
 	if _, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "wrong account"}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
@@ -216,7 +216,8 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: ordinary.ID, Enabled: true}, token)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.SetGoal(ctx, preferenceRequest(&v1.SetGoalRequest{Id: ordinary.ID, Action: "start", Objective: "ordinary goal"}, token)); err != nil {
+	if err := database.Goal.Create().SetID("legacy-goal").SetConversationID(ordinary.ID).SetObjective("ordinary goal").
+		SetState("paused").SetTurnBudget(0).SetTokenBudget(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	ordinaryGoal, err := app.GetGoal(ctx, preferenceRequest(&v1.GetGoalRequest{Id: ordinary.ID}, token))

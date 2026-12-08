@@ -151,7 +151,7 @@ func TestManagerDispatchIdempotencyAndCallback(t *testing.T) {
 		t.Fatalf("callback: %+v", event)
 	}
 	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		return finishDelegations(ctx, s.DB, tx, first.TurnID, "completed", "duplicate", "")
+		return finishDelegations(ctx, s.DB, tx, first.TurnID, "completed", "duplicate", "", 0)
 	}); err != nil {
 		t.Fatal(err)
 	}

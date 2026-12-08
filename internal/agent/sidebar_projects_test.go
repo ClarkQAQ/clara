@@ -124,7 +124,7 @@ func TestAgentMoveProjectConversationValidatesOrderAndUpdatesSort(t *testing.T) 
 	if err != nil || sidebar.Version != version {
 		t.Fatalf("partial order changed sidebar version: %+v, %v", sidebar, err)
 	}
-	countTest(t, 0, s.DB.AccountPreference.Query().Where(accountpreference.AccountIDEQ("one")))
+	countTest(t, 0, s.DB.AccountPreference.Query().Where(accountpreference.AccountIDEQ("one"), accountpreference.SidebarNotNil()))
 
 	order := SidebarOrder{ConversationIDs: []string{other.ID, chat.ID}, FromAgent: true}
 	if _, err := s.MoveProjectConversation(ctx, "one", chat.ID, project.ID, nil, order); !errors.Is(err, ErrInvalid) {

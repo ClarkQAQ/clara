@@ -101,6 +101,26 @@ func (_u *ConversationCreateRequestUpdate) SetNillableTitle(v *string) *Conversa
 	return _u
 }
 
+// SetPlanMode sets the "plan_mode" field.
+func (_u *ConversationCreateRequestUpdate) SetPlanMode(v bool) *ConversationCreateRequestUpdate {
+	_u.mutation.SetPlanMode(v)
+	return _u
+}
+
+// SetNillablePlanMode sets the "plan_mode" field if the given value is not nil.
+func (_u *ConversationCreateRequestUpdate) SetNillablePlanMode(v *bool) *ConversationCreateRequestUpdate {
+	if v != nil {
+		_u.SetPlanMode(*v)
+	}
+	return _u
+}
+
+// ClearPlanMode clears the value of the "plan_mode" field.
+func (_u *ConversationCreateRequestUpdate) ClearPlanMode() *ConversationCreateRequestUpdate {
+	_u.mutation.ClearPlanMode()
+	return _u
+}
+
 // SetTemporary sets the "temporary" field.
 func (_u *ConversationCreateRequestUpdate) SetTemporary(v bool) *ConversationCreateRequestUpdate {
 	_u.mutation.SetTemporary(v)
@@ -213,6 +233,12 @@ func (_u *ConversationCreateRequestUpdate) sqlSave(ctx context.Context) (_node i
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PlanMode(); ok {
+		_spec.SetField(conversationcreaterequest.FieldPlanMode, field.TypeBool, value)
+	}
+	if _u.mutation.PlanModeCleared() {
+		_spec.ClearField(conversationcreaterequest.FieldPlanMode, field.TypeBool)
 	}
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)
@@ -346,6 +372,26 @@ func (_u *ConversationCreateRequestUpdateOne) SetNillableTitle(v *string) *Conve
 	if v != nil {
 		_u.SetTitle(*v)
 	}
+	return _u
+}
+
+// SetPlanMode sets the "plan_mode" field.
+func (_u *ConversationCreateRequestUpdateOne) SetPlanMode(v bool) *ConversationCreateRequestUpdateOne {
+	_u.mutation.SetPlanMode(v)
+	return _u
+}
+
+// SetNillablePlanMode sets the "plan_mode" field if the given value is not nil.
+func (_u *ConversationCreateRequestUpdateOne) SetNillablePlanMode(v *bool) *ConversationCreateRequestUpdateOne {
+	if v != nil {
+		_u.SetPlanMode(*v)
+	}
+	return _u
+}
+
+// ClearPlanMode clears the value of the "plan_mode" field.
+func (_u *ConversationCreateRequestUpdateOne) ClearPlanMode() *ConversationCreateRequestUpdateOne {
+	_u.mutation.ClearPlanMode()
 	return _u
 }
 
@@ -491,6 +537,12 @@ func (_u *ConversationCreateRequestUpdateOne) sqlSave(ctx context.Context) (_nod
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PlanMode(); ok {
+		_spec.SetField(conversationcreaterequest.FieldPlanMode, field.TypeBool, value)
+	}
+	if _u.mutation.PlanModeCleared() {
+		_spec.ClearField(conversationcreaterequest.FieldPlanMode, field.TypeBool)
 	}
 	if value, ok := _u.mutation.Temporary(); ok {
 		_spec.SetField(conversationcreaterequest.FieldTemporary, field.TypeBool, value)

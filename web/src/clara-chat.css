@@ -169,6 +169,7 @@
 .clara-caption h1 { padding: 0; border: 0; border-radius: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .clara-status { display: block; min-height: 16px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 16px; color: var(--muted); }
 .clara-status:empty { display: none; }
+.clara-status[data-retrying="true"] { white-space: normal; }
 .clara-status[data-active="true"] { animation: clara-status-breathe 2s ease-in-out infinite; }
 @keyframes clara-status-breathe { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .clara-status[data-active="true"] { animation: none; } }

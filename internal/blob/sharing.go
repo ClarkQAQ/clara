@@ -27,7 +27,6 @@ type ShareEntry struct {
 	ID, Name, OwnerID, OwnerName, Role string
 	Scope                              Scope
 	Directory                          bool
-	Version, EnabledVersion            string
 }
 
 type ShareGrant struct {
@@ -83,8 +82,8 @@ func shareableNode(node *ent.File, allowWiki bool) bool {
 	switch Scope(node.Kind) {
 	case Space:
 		return FilePathShareable(string(node.Path))
-	case Skills:
-		return fs.FileMode(node.Mode).IsDir() && path.Dir(string(node.Path)) == "/"
+	case SkillPacks, StickerPacks:
+		return isPackNode(node)
 	case Knowledge:
 		return allowWiki && fs.FileMode(node.Mode).IsDir() && path.Dir(string(node.Path)) == "/"
 	default:
@@ -158,8 +157,8 @@ func shareGrantView(row *ent.StorageGrant, person *ent.Account) ShareGrant {
 		Role: row.Role, CreatedAt: row.CreatedAt, JoinedAt: row.JoinedAt}
 }
 
-func grantRole(node *ent.File, role string) bool {
-	return role == ShareViewer || Scope(node.Kind) != Skills && role == ShareEditor
+func grantRole(role string) bool {
+	return role == ShareViewer || role == ShareEditor
 }
 
 func (s *Store) ListMembers(ctx context.Context, actor, rawID string) ([]ShareGrant, error) {
@@ -193,7 +192,7 @@ func (s *Store) InviteMember(ctx context.Context, actor, rawID, email, role stri
 	}
 	var result ShareGrant
 	err = s.withShareOwner(ctx, actor, rawID, func(tx *ent.Tx, node *ent.File) error {
-		if !grantRole(node, role) {
+		if !grantRole(role) {
 			return fs.ErrInvalid
 		}
 		person, err := tx.Account.Query().Where(account.EmailEQ(email), account.DisabledEQ(false)).Only(ctx)
@@ -223,7 +222,7 @@ func (s *Store) InviteMember(ctx context.Context, actor, rawID, email, role stri
 func (s *Store) UpdateMember(ctx context.Context, actor, rawID, recipient, role string) (ShareGrant, error) {
 	var result ShareGrant
 	err := s.withShareOwner(ctx, actor, rawID, func(tx *ent.Tx, node *ent.File) error {
-		if !grantRole(node, role) {
+		if !grantRole(role) {
 			return fs.ErrInvalid
 		}
 		row, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(node.ID), storagegrant.AccountIDEQ(recipient)).WithRecipient().Only(ctx)
@@ -324,18 +323,10 @@ func (s *Store) recipientShares(ctx context.Context, client *ent.Client, actor s
 		WithOwner().WithRecipient().Order(ent.Asc(storagegrant.FieldNodeID)).All(ctx)
 }
 
-func (s *Store) shareEntry(ctx context.Context, client *ent.Client, grant *ent.StorageGrant, node *ent.File) (ShareEntry, error) {
-	entry := ShareEntry{ID: strconv.FormatInt(node.ID, 10), Name: path.Base(string(node.Path)), Scope: Scope(node.Kind),
+func shareEntry(grant *ent.StorageGrant, node *ent.File) ShareEntry {
+	return ShareEntry{ID: strconv.FormatInt(node.ID, 10), Name: path.Base(string(node.Path)), Scope: Scope(node.Kind),
 		OwnerID: node.AccountID, OwnerName: grant.Edges.Owner.DisplayName, Directory: fs.FileMode(node.Mode).IsDir(),
-		Role: grant.Role, EnabledVersion: grant.SkillVersion}
-	if entry.Scope == Skills {
-		files, err := s.Scope(Skills).readTreeEntries(ctx, client, node.AccountID, string(node.Path), MaxTreeEntries)
-		if err != nil {
-			return ShareEntry{}, err
-		}
-		entry.Version = versionFor(files)
-	}
-	return entry, nil
+		Role: grant.Role}
 }
 
 func (s *Store) listShares(ctx context.Context, actor string, joined bool) ([]ShareInvitation, error) {
@@ -353,11 +344,7 @@ func (s *Store) listShares(ctx context.Context, actor string, joined bool) ([]Sh
 			if err != nil {
 				return err
 			}
-			entry, err := s.shareEntry(ctx, tx.Client(), grant, node)
-			if err != nil {
-				return err
-			}
-			out = append(out, ShareInvitation{Entry: entry, Grant: shareGrantView(grant, grant.Edges.Recipient)})
+			out = append(out, ShareInvitation{Entry: shareEntry(grant, node), Grant: shareGrantView(grant, grant.Edges.Recipient)})
 		}
 		return nil
 	})

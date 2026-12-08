@@ -251,8 +251,8 @@ func TestProjectBoundaryRebuildsWorkingContext(t *testing.T) {
 		t.Fatalf("old plan was retained: %+v, %v", plan, err)
 	}
 	goal, err := s.Goal(ctx, "one", chat.ID)
-	if err != nil || goal.Objective != "visible-goal" || goal.Summary != "" || goal.State != "paused" {
-		t.Fatalf("goal summary not cleared independently: %+v, %v", goal, err)
+	if err != nil || goal.Objective != "visible-goal" || goal.Summary != "old-goal-summary" || goal.State != "paused" {
+		t.Fatalf("legacy goal history changed: %+v, %v", goal, err)
 	}
 	branch, err := s.Branch(ctx, "one", chat.ID, "", "visible-answer")
 	if err != nil {

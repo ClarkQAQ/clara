@@ -20,7 +20,8 @@ func (Account) Annotations() []schema.Annotation {
 func (Account) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty(),
-		field.String("email"),
+		field.String("email").Optional(),
+		field.String("nostr_pubkey").Optional(),
 		field.String("password_hash").Sensitive(),
 		field.Bool("admin").Default(false),
 		field.Bool("disabled").Default(false),
@@ -71,5 +72,6 @@ func (Account) Edges() []ent.Edge {
 func (Account) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("email").Unique(),
+		index.Fields("nostr_pubkey").Unique(),
 	}
 }

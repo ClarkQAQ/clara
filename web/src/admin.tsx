@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
+import { accountIdentity, accountName, nostrIdentity } from './account-identity'
 import { formatAccountTime } from './account-time'
 import { ConfirmAction } from './dialog'
 import { cloudPageURL } from './desktop-api'
@@ -87,14 +88,16 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
       page.reset()
       setVersion(value=>value+1)
     }}>
-      <label>搜索账号<input type="search" name="search" placeholder="显示名称、邮箱或账号 ID" /></label>
+      <label>搜索账号<input type="search" name="search" placeholder="名称、邮箱、Nostr 公钥或账号 ID" /></label>
       <label>角色<select name="role"><option value="">全部</option><option value="admin">管理员</option><option value="member">普通账号</option></select></label>
       <label>状态<select name="status"><option value="">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select></label>
     </Filters>
     <PanelStatus {...panel} />
     {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','创建时间','操作']}
       rows={panel.data.accounts.map(account => {
-        const name = account.displayName || account.email
+        const name = accountName(account)
+        const identity = accountIdentity(account)
+        const detail = name === identity ? account.id : identity
         const actions: SidebarMenuItem[] = [
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
           {id: 'billing', label: '订阅与余额', action: () => setBilling(account)},
@@ -106,7 +109,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
           action: () => setRemove(account),
         })
         return {id: account.id, cells: [
-          <AdminEntityButton label={name} detail={account.displayName ? account.email : account.id} onClick={() => setEdit(account)} />,
+          <AdminEntityButton label={name} detail={detail === name ? undefined : detail} onClick={() => setEdit(account)} />,
           <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
           <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
           formatAccountTime(account.createdAt, timezone),
@@ -114,9 +117,10 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
         ]}
       })} />}
     <Pager variant="workspace" previous={page.previous} next={panel.data?.nextCursor?()=>page.next(panel.data!.nextCursor):undefined} />
-    {billing && <AccountBillingDialog accountId={billing.id} label={billing.displayName || billing.email} close={()=>setBilling(undefined)} />}
+    {billing && <AccountBillingDialog accountId={billing.id} label={accountName(billing)} close={()=>setBilling(undefined)} />}
     {edit && <EditDialog title={edit==='new'?'新建账号':'编辑账号'} close={()=>setEdit(undefined)} save={async data=>{
       const email=field(data,'email'), password=String(data.get('password')??'')
+      if (password && !email) throw new DisplayError('设置密码前请填写账号邮箱')
       const result=edit==='new'?await api.createAccount({email,password}):await api.editAccount({
         id:edit.id,email,password,displayName:field(data,'displayName'),admin:data.has('admin'),enabled:data.has('enabled'),
       })
@@ -124,7 +128,8 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
       await panel.refresh()
     }}>
       <SettingsGroup className="admin-form-group" headingLevel="h3" title={edit === 'new' ? undefined : '账号资料'}>
-        <label>账号邮箱<input name="email" type="email" required defaultValue={edit==='new'?'':edit.email} /></label>
+        <label>账号邮箱<input name="email" type="email" required={edit === 'new' || !!edit.email} defaultValue={edit==='new'?'':edit.email} /></label>
+        {edit !== 'new' && edit.nostrPubkey && <label>Nostr 公钥<input value={nostrIdentity(edit.nostrPubkey)} readOnly /></label>}
         {edit !== 'new' && <label>显示名称<input name="displayName" defaultValue={edit.displayName} /></label>}
         <label>{edit==='new'?'初始密码':'新密码（可选）'}<input name="password" type="password" required={edit==='new'} minLength={10} autoComplete="new-password" /></label>
       </SettingsGroup>
@@ -135,7 +140,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
     </EditDialog>}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除账号', label: '删除账号', danger: true,
-      description: <p>永久删除 {remove.email} 及其会话、文件索引和设备配置？</p>,
+      description: <p>永久删除 {accountName(remove)} 及其会话、文件索引和设备配置？</p>,
       run: async () => {
         await api.deleteAccount({id: remove.id})
         await panel.refresh()

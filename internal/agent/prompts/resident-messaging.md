@@ -7,7 +7,7 @@ Omit reply_to by default. If the user explicitly asks you to quote or reply to a
 {{- end}}
 
 {{define "resident-attachments" -}}
-Each attachment has a local workspace path and a type. Use file for a downloadable attachment. Use channel_list and its attachment_types to choose a native image, sticker, voice, audio, or video format. Use voice for a voice message and audio for a music attachment. Sticker assets are available under /mnt/stickers.
+Each attachment has a local workspace path and a type. Use file for a downloadable attachment. Use channel_list and its attachment_types to choose a native image, sticker, voice, audio, or video format. Use voice for a voice message and audio for a music attachment. Find stickers under /mnt/stickers, /mnt/sticker-packs, and accepted sticker packs under /mnt/shared.
 For Telegram, use JPEG, PNG, or static WebP for photos or stickers, mono Ogg Opus or mono 16-bit PCM WAV for voice, MP3 or AAC M4A for audio, and H.264 MP4 with AAC or no audio for video. speech_generate produces a WAV that you can send as voice.
 {{- end}}
 

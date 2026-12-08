@@ -160,6 +160,10 @@ func (s *ScopedStore) VisitTreeContentVersion(ctx context.Context, account strin
 	if err != nil {
 		return err
 	}
+	return s.visitTreeSnapshot(ctx, roots, expected, snapshot, visit)
+}
+
+func (s *ScopedStore) visitTreeSnapshot(ctx context.Context, roots []string, expected string, snapshot map[string][]treeEntry, visit func(string, Entry, io.Reader) error) error {
 	if expected != "" {
 		versions := make(map[string]string, len(snapshot))
 		for root, entries := range snapshot {

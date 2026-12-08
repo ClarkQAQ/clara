@@ -17,6 +17,8 @@ const (
 	FieldRegistration = "registration"
 	// FieldSessionTTLNs holds the string denoting the session_ttl_ns field in the database.
 	FieldSessionTTLNs = "session_ttl_ns"
+	// FieldNostrAdmission holds the string denoting the nostr_admission field in the database.
+	FieldNostrAdmission = "nostr_admission"
 	// FieldMaxConcurrentTurns holds the string denoting the max_concurrent_turns field in the database.
 	FieldMaxConcurrentTurns = "max_concurrent_turns"
 	// FieldQuotaConcurrentTurns holds the string denoting the quota_concurrent_turns field in the database.
@@ -55,6 +57,7 @@ var Columns = []string{
 	FieldRevision,
 	FieldRegistration,
 	FieldSessionTTLNs,
+	FieldNostrAdmission,
 	FieldMaxConcurrentTurns,
 	FieldQuotaConcurrentTurns,
 	FieldQuotaTokensPerMonth,
@@ -84,6 +87,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int64
+	// DefaultNostrAdmission holds the default value on creation for the "nostr_admission" field.
+	DefaultNostrAdmission int32
 )
 
 // OrderOption defines the ordering options for the RuntimeSetting queries.
@@ -107,6 +112,11 @@ func ByRegistration(opts ...sql.OrderTermOption) OrderOption {
 // BySessionTTLNs orders the results by the session_ttl_ns field.
 func BySessionTTLNs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSessionTTLNs, opts...).ToFunc()
+}
+
+// ByNostrAdmission orders the results by the nostr_admission field.
+func ByNostrAdmission(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNostrAdmission, opts...).ToFunc()
 }
 
 // ByMaxConcurrentTurns orders the results by the max_concurrent_turns field.

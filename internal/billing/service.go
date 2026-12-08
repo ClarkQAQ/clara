@@ -117,7 +117,7 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 	value.Subscription = &Subscription{
 		ID: sub.ID, TierID: sub.TierID, TierName: sub.TierName,
 		StartsAt: sub.StartsAt, EndsAt: sub.EndsAt, DefaultDuration: durationFromMillis(sub.DefaultDurationMs),
-		Unlimited: sub.Unlimited, Active: sub.StartsAt <= at && at < sub.EndsAt,
+		Unlimited: sub.Unlimited, Active: isSubscriptionActive(sub, at),
 	}
 	if !value.Subscription.Active || sub.Unlimited {
 		return value, nil
@@ -142,7 +142,7 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 			percent, _ = ratio.Mul(ratio, big.NewRat(100, 1)).Float64()
 		}
 		resets := start + period
-		if resets >= sub.EndsAt {
+		if sub.EndsAt != noExpiration && resets >= sub.EndsAt {
 			resets = 0
 		}
 		value.Windows = append(value.Windows, WindowOverview{

@@ -128,8 +128,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
 }
 
-.billing-tier-summary label,
-.billing-window label,
+.billing-tier-summary > label,
+.billing-window > label,
 .billing-input-group {
   display: grid;
   min-width: 0;
@@ -140,6 +140,15 @@
   justify-self: start;
 }
 
+.billing-duration-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.billing-tier-duration,
 .billing-windows {
   min-width: 0;
   margin: 0;

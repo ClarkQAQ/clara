@@ -17,6 +17,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 	"clara/pkg/tool/mcp"
 	acpsdk "github.com/coder/acp-go-sdk"
 
@@ -29,7 +30,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	var err error
 	server, err = core.NewACPServer(core.ACPServerConfig{
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
-		Meta: map[string]any{wire.Capability: wire.Version},
+		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
 			return h.acpExtension(ctx, server, &live, method, params)
 		},
@@ -102,8 +103,14 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 	if err != nil {
 		return core.ACPBinding{}, errors.New(h.Config.Redact(err.Error()))
 	}
+	planExtension := hasClaraPlanExtension(client)
+	if id == "" && !planExtension {
+		if err := conversation.SetPlanMode(false); err != nil {
+			return core.ACPBinding{}, errors.Join(err, conversation.Close())
+		}
+	}
 	id = conversation.Session.ID()
-	entry := &acpConversation{chat: conversation, mode: "agent"}
+	entry := &acpConversation{chat: conversation, mode: "agent", planExtension: planExtension}
 	live.Store(id, entry)
 	lifetime, stop := context.WithCancel(context.WithoutCancel(ctx))
 	if questions != nil {
@@ -158,15 +165,25 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			return map[string]any{wire.Namespace + "title": activity.Title, wire.Namespace + "detail": activity.Detail}
 		},
 		Start: func(ctx context.Context, call core.AgentStreamCall) (*core.Run, error) {
-			if entry.currentMode() == "plan" {
-				ctx = session.WithPlanning(ctx)
+			conversation.startMu.Lock()
+			defer conversation.startMu.Unlock()
+			if _, tracked := session.PlanExecutionFrom(ctx); tracked && conversation.Session.Active() == nil {
+				if err := conversation.compactRunHistory(ctx, prompt.Execute); err != nil {
+					return nil, err
+				}
 			}
 			return conversation.Session.Start(ctx, call)
 		},
 		Plan: func(ctx context.Context) []acpsdk.PlanEntry {
-			state, err := conversation.plan.GetPlan(ctx)
-			if err != nil {
-				return nil
+			var state tool.PlanState
+			if execution, tracked := session.PlanExecutionFrom(ctx); tracked {
+				_, state, _ = conversation.Store.TrackedPlan(execution.Plan.ID)
+			} else {
+				var err error
+				state, err = conversation.plan.GetPlan(ctx)
+				if err != nil {
+					return nil
+				}
 			}
 			entries := make([]acpsdk.PlanEntry, 0, len(state.Steps))
 			for _, step := range state.Steps {
@@ -175,12 +192,8 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			}
 			return entries
 		},
-		Configure: func(context.Context) core.AgentStreamCall {
-			mode := prompt.Execute
-			if entry.currentMode() == "plan" {
-				mode = prompt.Plan
-			}
-			return conversation.Call(mode, entry.currentMode() == "review")
+		ConfigurePrompt: func(ctx context.Context, req acpsdk.PromptRequest) (context.Context, core.AgentStreamCall, error) {
+			return entry.configurePrompt(ctx, req, planExtension)
 		},
 		MatchCwd: func(path string) bool {
 			if !filepath.IsAbs(path) {

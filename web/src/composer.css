@@ -292,10 +292,117 @@
 .composer[data-file-drag='true'] { border-color: var(--accent); }
 .composer textarea::placeholder { color: var(--muted); }
 .cloud-composer-attachments {
+  --composer-file-size: clamp(56px, calc(var(--visible-height, 100dvh) * .23), 112px);
   align-content: flex-start;
-  max-height: min(160px, calc(var(--visible-height, 100dvh) * .3));
-  overflow-y: auto;
+  max-height: min(calc(var(--composer-file-size) * 2 + 22px), calc(var(--visible-height, 100dvh) * .32));
+  overflow: auto;
   overscroll-behavior: contain;
+}
+.composer-file-cards {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.composer-file-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: min(100%, var(--composer-file-size));
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 35%, var(--base));
+}
+.composer-file-card:is(:hover, :focus-within) { border-color: var(--edge); }
+.composer-file-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--muted);
+}
+.composer-file-visual > svg { width: 20px; height: 20px; }
+.composer-file-visual > .composer-file-media-icon {
+  width: 32px;
+  height: 32px;
+  color: color-mix(in srgb, var(--accent) 60%, var(--foreground));
+}
+.composer-file-visual img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.composer-file-card[data-uploading] .composer-file-visual {
+  background: linear-gradient(105deg, transparent 15%, color-mix(in srgb, var(--foreground) 9%, transparent) 50%, transparent 85%)
+    center / 220% 100%;
+}
+[data-reduced-motion='false'] .composer-file-card[data-uploading] .composer-file-visual {
+  animation: composer-file-upload 1.9s linear infinite;
+}
+@keyframes composer-file-upload {
+  from { background-position: 100% 50%; }
+  to { background-position: 0 50%; }
+}
+.composer-file-uploading {
+  max-width: 100%;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--foreground);
+  font-size: .79rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+}
+.composer-file-card:is(:hover, :focus-within) .composer-file-uploading { opacity: 1; }
+.composer-file-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+  background: var(--base);
+  color: var(--text-secondary);
+  font-size: .82rem;
+  line-height: 1.35;
+}
+.composer-file-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-file-name svg { width: 14px; height: 14px; color: var(--muted); }
+.composer-file-name:is([data-kind='audio'], [data-kind='video']) svg {
+  color: color-mix(in srgb, var(--accent) 62%, var(--foreground));
+}
+.composer-file-name:is([data-kind='image'], [data-kind='markdown'], [data-kind='docx']) svg {
+  color: color-mix(in srgb, var(--cyan) 65%, var(--text-secondary));
+}
+.composer-file-preview {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+}
+.composer-file-preview:focus-visible { outline-offset: -2px; }
+.composer-file-remove {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--foreground);
+  opacity: 0;
+}
+.composer-file-remove svg { width: 14px; height: 14px; }
+.composer-file-remove:focus-visible { outline-offset: -2px; }
+.composer-file-card:is(:hover, :focus-within) .composer-file-remove:not(:disabled) { opacity: 1; }
+@media (any-pointer: coarse) {
+  .composer-file-remove { width: var(--action-height); height: var(--action-height); }
+  .composer-file-remove:not(:disabled) { opacity: 1; }
 }
 .composer-upload-status {
   align-self: center;
@@ -332,11 +439,26 @@
   align-items: center;
   gap: 5px;
   min-height: 36px;
-  padding-inline: 7px;
+  padding-inline: 9px;
+  border: 1px solid var(--edge);
   border-radius: 18px;
   color: var(--muted);
   white-space: nowrap;
 }
+.composer-plan-mode[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--edge));
+  color: color-mix(in srgb, var(--accent) 60%, var(--foreground));
+}
+.composer-plan-mode::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.composer-plan-mode[aria-pressed='true']::after { background: currentColor; }
 .composer-plan-mode:enabled:hover {
   background: var(--control);
   color: var(--foreground);
@@ -362,7 +484,8 @@
 @keyframes composer-stop-spin {
   to { transform: rotate(360deg); }
 }
-.composer-stop-status {
+.composer-stop-status,
+.composer-upload-announcement {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -521,6 +644,9 @@
   grid-area: attachments;
   min-width: 0;
   padding: 4px 6px 8px;
+}
+.composer[data-compact='true'] .cloud-composer-attachments {
+  --composer-file-size: clamp(56px, calc(var(--visible-height, 100dvh) * .23), 92px);
 }
 .composer[data-compact='true'] .attachment-chip {
   max-width: 100%;

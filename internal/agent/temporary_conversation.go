@@ -22,7 +22,7 @@ var ErrTemporaryConversation = apperror.New("temporary_chat_unsaved", "Save the 
 const temporaryConversationIdleLimit = 24 * time.Hour
 
 func (s *Service) CreateTemporaryConversation(ctx context.Context, account, title, request string, meta ...json.RawMessage) (*ent.Conversation, error) {
-	return s.createConversation(ctx, account, title, "", false, "", request, true, ModelSelection{}, meta...)
+	return s.createConversation(ctx, account, title, "", false, "", request, true, ModelSelection{}, nil, meta...)
 }
 
 func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id string) (*ent.Conversation, error) {

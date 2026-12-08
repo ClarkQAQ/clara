@@ -37,26 +37,34 @@ type managedSkill struct {
 }
 
 func skillSummary(ctx context.Context, store *blob.ScopedStore, account string, item blob.Entry) (managedSkill, error) {
+	return summarizeSkill(item, agentfs.SkillsRoot, func(name string) (blob.Entry, error) {
+		return store.Stat(ctx, account, name)
+	}, func(name string) ([]byte, error) {
+		return store.Read(ctx, account, name)
+	})
+}
+
+func summarizeSkill(item blob.Entry, root string, stat func(string) (blob.Entry, error), read func(string) ([]byte, error)) (managedSkill, error) {
 	id := path.Base(item.Path)
-	result := managedSkill{ID: id, EntryID: item.ID, Name: id, Path: agentfs.SkillsRoot + item.Path,
+	result := managedSkill{ID: id, EntryID: item.ID, Name: id, Path: root + item.Path,
 		Size: item.Size, ModifiedAt: item.Modified.UnixMilli()}
 	if !item.Mode.IsDir() {
 		return result, nil
 	}
 	manifest := item.Path + "/SKILL.md"
-	info, err := store.Stat(ctx, account, manifest)
+	info, err := stat(manifest)
 	if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
 		return result, nil
 	}
 	if err != nil {
 		return result, err
 	}
-	result.Path = agentfs.SkillsRoot + manifest
+	result.Path = root + manifest
 	result.Valid = true
 	result.Size = info.Size
 	result.ModifiedAt = max(result.ModifiedAt, info.Modified.UnixMilli())
 	if info.Size <= 512<<10 {
-		body, err := store.Read(ctx, account, manifest)
+		body, err := read(manifest)
 		if errors.Is(err, fs.ErrNotExist) {
 			result.Valid = false
 			return result, nil
@@ -72,13 +80,20 @@ func skillSummary(ctx context.Context, store *blob.ScopedStore, account string, 
 }
 
 func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*v1.Skill) error) error {
-	store := s.Blobs.Scope(blob.Skills)
-	entries, err := store.List(ctx, account, "/")
-	if err != nil {
-		return err
-	}
+	workspace := agentfs.Namespace{Store: s.Blobs, Account: account}
 	batch := make([]*v1.Skill, 0, 32)
-	add := func(skill *v1.Skill) error {
+	if err := agentfs.DiscoverSkills(ctx, s.Blobs, account, func(manifest agentfs.SkillManifest) error {
+		skill := &v1.Skill{Name: manifest.Name, Path: manifest.Path, PackName: manifest.PackName}
+		if manifest.Size <= 512<<10 {
+			body, err := workspace.Read(ctx, manifest.Path)
+			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, blob.ErrVersionConflict) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			readSkillHeader(body, skill)
+		}
 		batch = append(batch, skill)
 		if len(batch) < cap(batch) {
 			return nil
@@ -86,47 +101,8 @@ func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*
 		err := emit(batch)
 		batch = make([]*v1.Skill, 0, 32)
 		return err
-	}
-	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		skill, err := skillSummary(ctx, store, account, entry)
-		if err != nil {
-			return err
-		}
-		if !skill.Valid {
-			continue
-		}
-		if err := add(&v1.Skill{Name: skill.Name, Description: skill.Description, Path: skill.Path}); err != nil {
-			return err
-		}
-	}
-	shared, err := s.Blobs.SharedSkillRoots(ctx, account)
-	if err != nil {
+	}); err != nil {
 		return err
-	}
-	for _, skill := range shared {
-		body, _, err := s.Blobs.SharedSkillReadVersion(ctx, account, path.Base(skill.Virtual), "/SKILL.md")
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, blob.ErrVersionConflict) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		definition := &v1.Skill{Name: skill.Name, Path: path.Join(skill.Virtual, "SKILL.md")}
-		if definition.Name == "" {
-			definition.Name = path.Base(skill.Virtual)
-		}
-		readSkillHeader(body, definition)
-		if definition.Description == "" {
-			definition.Description = "Shared skill"
-		} else {
-			definition.Description += " (shared skill)"
-		}
-		if err := add(definition); err != nil {
-			return err
-		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -154,6 +130,7 @@ func (s *Server) manageSkills(w http.ResponseWriter, r *http.Request, account st
 				s.libraryError(w, r, err)
 				return
 			}
+			skill.EntryID = ""
 			result = append(result, skill)
 		}
 		libraryJSON(w, http.StatusOK, map[string]any{"skills": result})

@@ -303,6 +303,51 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	fixture.request(t, "two", http.MethodGet, attachmentPath, nil, http.StatusNotFound)
 }
 
+func TestKnowledgeAttachmentUploadRetry(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	service := knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
+	fixture.app.Knowledge = service
+	ctx := t.Context()
+	space, err := service.CreateSpace(ctx, "one", "Manuals", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := service.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Runbook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := fixture.app.Handler(fixture.app.Auth.Config)
+	route := "/api/knowledge/spaces/" + space.ID + "/pages/" + page.ID + "/attachments?name=file.txt"
+	upload := func(key string) knowledge.Attachment {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodPost, route, strings.NewReader("attachment fixture")).WithContext(ctx)
+		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
+		if key != "" {
+			request.Header.Set("Idempotency-Key", key)
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusCreated {
+			t.Fatalf("upload returned %d: %s", response.Code, response.Body.String())
+		}
+		var file knowledge.Attachment
+		if err := json.Unmarshal(response.Body.Bytes(), &file); err != nil || file.ID == "" {
+			t.Fatalf("upload response: %+v, %v", file, err)
+		}
+		return file
+	}
+	first := upload("attachment-request")
+	if retried := upload("attachment-request"); retried != first {
+		t.Fatalf("retry changed attachment %+v to %+v", first, retried)
+	}
+	if standalone := upload(""); standalone.ID == first.ID {
+		t.Fatal("a new upload reused an earlier attachment")
+	}
+	if files, err := service.ListAttachments(ctx, "one", space.ID, page.ID); err != nil || len(files) != 2 || !slices.Contains(files, first) {
+		t.Fatalf("attachments after two uploads and one retry: %+v, %v", files, err)
+	}
+}
+
 func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app

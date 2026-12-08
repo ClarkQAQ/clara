@@ -6,6 +6,7 @@ import type { OfficeFormat } from './file-format-office-guard'
 import { readDelimitedFile, readTextFile, sheetColumnLabel, tableCellKey, type DelimitedFile } from './file-format-text'
 import './file-format-content.css'
 
+const MarkdownEditor = lazy(() => import('./file-format-markdown-editor'))
 const PDF = lazy(() => import('./file-format-pdf'))
 const officeViews = {
   docx: lazy(() => import('./file-format-docx')),
@@ -29,33 +30,63 @@ export type OfficeContentProps = {
   onEditableData?: (data: ArrayBuffer | undefined) => void
 }
 
-function readFile(kind: Exclude<FileFormatKind, 'pdf' | OfficeFormat>, data: ArrayBuffer) {
+function readFile(kind: Exclude<FileFormatKind, 'pdf' | OfficeFormat>, data: ArrayBuffer, rawText: boolean) {
   switch (kind) {
     case 'text':
     case 'markdown': return {kind, file: readTextFile(data, kind === 'markdown')}
     case 'csv':
-    case 'tsv': return {kind, file: readDelimitedFile(data, kind === 'csv' ? ',' : '\t')}
+    case 'tsv': {
+      if (!rawText) return {kind, file: readDelimitedFile(data, kind === 'csv' ? ',' : '\t')}
+      const file = readTextFile(data, false)
+      const mime = kind === 'csv' ? 'text/csv' : 'text/tab-separated-values'
+      return {kind: 'text' as const, file: {
+        text: file.text,
+        save(draft: string) {
+          const blob = file.save(draft)
+          return blob.slice(0, blob.size, mime)
+        },
+      }}
+    }
   }
 }
 
-function TextContent({file, markdown, editable, onDraft}: {
-  file: ReturnType<typeof readTextFile>; markdown: boolean; editable: boolean; onDraft: OnDraft
-}) {
-  const [draft, setDraft] = useState(file.text)
-  if (editable) return <textarea className="file-format-text-editor" aria-label={markdown ? 'Markdown 源文' : '文本内容'}
-    value={draft} spellCheck={false} onChange={event => {
-      const text = event.currentTarget.value
-      setDraft(text)
-      onDraft(text === file.text ? undefined : async () => file.save(text))
-    }} />
-  if (!draft) return <p className="subtle" role="status">空文件</p>
-  if (!markdown) return <pre className="file-format-text">{draft}</pre>
+function MarkdownPreview({text}: {text: string}) {
+  if (!text) return <p className="subtle" role="status">空文件</p>
   return <article className="file-format-markdown markdown">
     <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={{
       img: ({alt}) => alt ? <span>{alt}</span> : null,
       a: ({href, children}) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
-    }}>{draft}</ReactMarkdown>
+    }}>{text}</ReactMarkdown>
   </article>
+}
+
+function TextContent({file, markdown, editable, onDraft, toolbar}: {
+  file: ReturnType<typeof readTextFile>; markdown: boolean; editable: boolean; onDraft: OnDraft; toolbar?: HTMLElement | null
+}) {
+  const [draft, setDraft] = useState(file.text)
+  function change(text: string) {
+    setDraft(text)
+    onDraft(text === file.text ? undefined : async () => file.save(text))
+  }
+  function changeRendered(write?: () => string) {
+    if (!write) {
+      change(draft)
+      return
+    }
+    onDraft(async () => file.save(write()))
+  }
+  if (editable) return markdown ?
+    <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
+      <MarkdownEditor source={draft} change={change} changeRendered={changeRendered} toolbar={toolbar}
+        preview={text => <MarkdownPreview text={text} />} />
+    </Suspense> :
+    <div className="file-text-editor-surface">
+      <textarea className="file-format-text-editor" aria-label="文本内容" value={draft} spellCheck={false}
+        autoCapitalize="off" onChange={event => change(event.currentTarget.value)} />
+    </div>
+  if (markdown) return <MarkdownPreview text={draft} />
+  if (!draft) return <p className="subtle" role="status">空文件</p>
+  return <pre className="file-format-text">{draft}</pre>
 }
 
 type GridCell = {text: string; editable: boolean; formula?: string}
@@ -123,16 +154,21 @@ function DelimitedContent({file, editable, onDraft}: {file: DelimitedFile; edita
   }} />
 }
 
-export function FileFormatContent(props: OfficeContentProps & {kind: FileFormatKind}) {
-  const {kind, data, name, editable, onDraft, onEditableData} = props
+export function FileFormatContent(props: OfficeContentProps & {
+  kind: FileFormatKind
+  rawText?: boolean
+  toolbar?: HTMLElement | null
+}) {
+  const {kind, data, name, editable, onDraft, onEditableData, rawText = false, toolbar} = props
+  const delimited = kind === 'csv' || kind === 'tsv'
   const value = useMemo(() => {
     if (kind === 'pdf' || isOfficeFormat(kind)) return undefined
     try {
-      return readFile(kind, data)
+      return readFile(kind, data, rawText)
     } catch {
       return undefined
     }
-  }, [kind, data])
+  }, [kind, data, rawText])
 
   useEffect(() => {
     if (kind === 'pdf' || isOfficeFormat(kind)) return
@@ -146,10 +182,13 @@ export function FileFormatContent(props: OfficeContentProps & {kind: FileFormatK
   if (kind === 'pdf') return <Suspense fallback={<p className="subtle" role="status">正在加载 PDF…</p>}>
     <PDF data={data} name={name} />
   </Suspense>
-  if (!value) return <p className="subtle" role="status">无法预览此文件</p>
+  if (!value) return <p className="subtle" role="status">
+    {delimited ? rawText ? '无法读取文本原文' : '无法按表格打开' : '无法预览此文件'}
+  </p>
   switch (value.kind) {
     case 'text':
-    case 'markdown': return <TextContent key={value.kind} file={value.file} markdown={value.kind === 'markdown'} editable={editable} onDraft={onDraft} />
+    case 'markdown': return <TextContent key={value.kind} file={value.file} markdown={value.kind === 'markdown'}
+      editable={editable} onDraft={onDraft} toolbar={toolbar} />
     case 'csv':
     case 'tsv': return <DelimitedContent key={value.kind} file={value.file} editable={editable} onDraft={onDraft} />
   }

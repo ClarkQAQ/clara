@@ -318,7 +318,7 @@ func (s *Server) knowledgeAttachmentRoute(download bool) echo.HandlerFunc {
 				s.serveKnowledgeAttachment(w, r, actor, spaceID, pageID, attachmentID)
 				return
 			}
-			file, err := s.Knowledge.UploadAttachment(r.Context(), actor, spaceID, pageID, r.URL.Query().Get("name"), r.Body)
+			file, err := s.Knowledge.UploadAttachment(r.Context(), actor, spaceID, pageID, r.URL.Query().Get("name"), r.Header.Get("Idempotency-Key"), r.Body)
 			if err != nil {
 				s.libraryError(w, r, err)
 				return

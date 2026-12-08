@@ -105,7 +105,8 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
       aliases:['选择 Wiki 空间或页面'],run:showKnowledgePicker})
     const commandActions: Action[] = (commands ?? []).map(command => ({...command, kind: 'command'}))
     const skillActions: Action[] = skills.map(skill => ({
-      kind: 'skill', id: skill.path, name: skill.name, description: skill.description, icon: Sparkles, aliases: ['/skills'], run: () => pick(skill),
+      kind:'skill', id:skill.path, name:skill.name, description:[skill.packName, skill.description].filter(Boolean).join(' · '),
+      icon:Sparkles, aliases:['/skills'], run:() => pick(skill),
     }))
     const groups = priority === 'commands' ? [commandActions, attachments, skillActions]
       : priority === 'skills' ? [skillActions, attachments, commandActions] : [attachments, commandActions, skillActions]

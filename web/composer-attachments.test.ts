@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { composerAttachmentName, composerLibraryBatch, desktopComposerAttachmentBatch, transferFiles } from './src/composer-attachments'
+import { composerAttachmentKind, composerAttachmentName, composerLibraryBatch, desktopComposerAttachmentBatch, transferFiles } from './src/composer-attachments'
 
 function transfer(files: File[], items: Pick<DataTransferItem, 'kind' | 'getAsFile'>[] = []) {
   return {files, items} as unknown as Pick<DataTransfer, 'files' | 'items'>
@@ -34,6 +34,18 @@ test('attachment filenames remain valid path segments', () => {
   expect(composerAttachmentName({name: '   ', type: ''})).toBe('\u9644\u4EF6')
   expect(composerAttachmentName({name: '.', type: ''})).toBe('\u9644\u4EF6')
   expect(composerAttachmentName({name: '..', type: 'image/webp'})).toBe('\u56FE\u7247.webp')
+})
+
+test('classifies uploaded content and library files without MIME metadata', () => {
+  expect(composerAttachmentKind('clipboard', 'image/webp')).toBe('image')
+  expect(composerAttachmentKind('photo.AVIF')).toBe('image')
+  expect(composerAttachmentKind('logo.svg', 'image/svg+xml')).toBeUndefined()
+  expect(composerAttachmentKind('sound.wav')).toBe('audio')
+  expect(composerAttachmentKind('movie.webm')).toBe('video')
+  expect(composerAttachmentKind('page.html', 'text/plain')).toBe('web')
+  expect(composerAttachmentKind('config.json', 'application/json')).toBe('code')
+  expect(composerAttachmentKind('readme.md')).toBe('markdown')
+  expect(composerAttachmentKind('archive.zip')).toBeUndefined()
 })
 
 test('respects the remaining Desktop attachment limit and selection order', () => {

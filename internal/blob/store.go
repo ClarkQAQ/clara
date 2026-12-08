@@ -33,6 +33,8 @@ const (
 	LegacyInstructions   Scope = "legacy_instructions"
 	Skills               Scope = "skills"
 	Stickers             Scope = "stickers"
+	SkillPacks           Scope = "skill_pack"
+	StickerPacks         Scope = "sticker_pack"
 	Index                Scope = "index"
 	Knowledge            Scope = "knowledge"
 	Memory               Scope = "memory"
@@ -145,7 +147,7 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		return "", fs.ErrInvalid
 	}
 	switch s.kind {
-	case Space, Skills, Stickers, Knowledge, sharedSkillSnapshot:
+	case Space, Skills, Stickers, SkillPacks, StickerPacks, Knowledge, sharedSkillSnapshot:
 		return name, nil
 	case ConversationFiles:
 		if IsConversationFilePath(name) {
@@ -330,7 +332,11 @@ func (s *storage) putBlob(ctx context.Context, tx *ent.Tx, body []byte, now int6
 func (s *storage) writeUploads(ctx context.Context, account string, run func(*ent.Tx, *[]string) error) error {
 	var uploads []string
 	err := s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
-		return s.publishUpload(ctx, tx, account, func() error { return run(tx, &uploads) })
+		uploader := account
+		if check, ok := ctx.Value(shareWriteKey{}).(shareWriteCheck); ok {
+			uploader = check.actor
+		}
+		return s.publishUpload(ctx, tx, uploader, func() error { return run(tx, &uploads) })
 	})
 	return s.cleanupFailedUploads(ctx, err, uploads)
 }
@@ -384,7 +390,13 @@ func (s *storage) writeAccount(ctx context.Context, account string, objects bool
 				return err
 			}
 		}
-		return run(tx)
+		if err := run(tx); err != nil {
+			return err
+		}
+		if history, ok := ctx.Value(packHistoryKey{}).(*packHistory); ok {
+			return history.save(ctx, tx, account)
+		}
+		return nil
 	})
 }
 
@@ -447,8 +459,21 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 	if name == "/" || s.kind == LegacyInstructions {
 		return "", fs.ErrPermission
 	}
+	if err := s.kind.validatePackPath(name, false); err != nil {
+		return "", err
+	}
 	if source.Size > s.MaxFileBytes() {
 		return "", fs.ErrInvalid
+	}
+	if s.kind == StickerPacks {
+		if err := validateStickerSource(source); err != nil {
+			return "", err
+		}
+	}
+	if s.kind == SkillPacks && packSkillManifest(name) {
+		if err := validateSkillSource(ctx, source); err != nil {
+			return "", err
+		}
 	}
 	if s.kind.virtualTextFile() {
 		if !overwrite {
@@ -482,8 +507,12 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		}
 	}
 	var written string
+	ctx = capturePackHistory(ctx, s.kind, "write")
 	err = s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
 		client := tx.Client()
+		if err := s.requirePackRoot(ctx, client, account, name); err != nil {
+			return err
+		}
 		if s.kind != ProjectInstructions && s.kind != ConversationFiles {
 			if parents {
 				if err := s.makeDirs(ctx, tx, account, path.Dir(name), 0755); err != nil {
@@ -588,7 +617,16 @@ func (s *ScopedStore) Mkdir(ctx context.Context, account, name string, mode fs.F
 	if s.kind.virtualTextFile() || s.kind == LegacyInstructions || name == "/" && s.kind != Space {
 		return fs.ErrPermission
 	}
+	if err := s.kind.validatePackPath(name, true); err != nil {
+		return err
+	}
+	ctx = capturePackHistory(ctx, s.kind, "mkdir")
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
+		if path.Dir(name) != "/" {
+			if err := s.requirePackRoot(ctx, tx.Client(), account, name); err != nil {
+				return err
+			}
+		}
 		if parents {
 			return s.makeDirs(ctx, tx, account, name, mode)
 		}
@@ -614,10 +652,14 @@ func (s *ScopedStore) Rename(ctx context.Context, account, oldName, newName stri
 	if strings.HasPrefix(newName, oldName+"/") {
 		return fs.ErrInvalid
 	}
+	if s.kind.isPack() && (path.Dir(oldName) == "/") != (path.Dir(newName) == "/") {
+		return fs.ErrPermission
+	}
 	if oldName == newName {
 		_, err := s.Stat(ctx, account, oldName)
 		return err
 	}
+	ctx = capturePackHistory(ctx, s.kind, "rename")
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		client := tx.Client()
 		if err := s.isDirectory(ctx, client, account, path.Dir(newName)); err != nil {
@@ -644,6 +686,10 @@ func (s *ScopedStore) RenameReplacing(ctx context.Context, account, from, to str
 	if strings.HasPrefix(to, from+"/") || strings.HasPrefix(from, to+"/") {
 		return fs.ErrInvalid
 	}
+	if s.kind.isPack() && (path.Dir(from) == "/" || path.Dir(to) == "/") {
+		return fs.ErrPermission
+	}
+	ctx = capturePackHistory(ctx, s.kind, "rename")
 	return s.writeAccount(ctx, account, s.kind != Space, func(tx *ent.Tx) error {
 		client := tx.Client()
 		source, err := s.stat(ctx, client, account, from)
@@ -702,6 +748,7 @@ func (s *ScopedStore) SetMetadata(ctx context.Context, account, name string, mod
 	if err != nil {
 		return err
 	}
+	ctx = capturePackHistory(ctx, s.kind, "meta")
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		entry, err := s.findFile(ctx, tx.Client(), account, name)
 		if err != nil {
@@ -731,6 +778,10 @@ func (s *ScopedStore) Copy(ctx context.Context, account, from, to string) error 
 	if from == to || strings.HasPrefix(to, from+"/") {
 		return fs.ErrInvalid
 	}
+	if s.kind.isPack() && (path.Dir(from) == "/") != (path.Dir(to) == "/") {
+		return fs.ErrPermission
+	}
+	ctx = capturePackHistory(ctx, s.kind, "copy")
 	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		client := tx.Client()
 		if err := s.isDirectory(ctx, client, account, path.Dir(to)); err != nil {
@@ -770,6 +821,9 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 		entry.Path = to + strings.TrimPrefix(entry.Path, from)
 		if len(entry.Path) > 4096 {
 			return nil, fs.ErrInvalid
+		}
+		if err := s.validateMovedPackEntry(ctx, *entry); err != nil {
+			return nil, err
 		}
 	}
 	return entries, nil

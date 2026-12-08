@@ -94,14 +94,23 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 		}) (tool.Result, error) {
 			root := workspaceRoot(j.project)
 			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
-			if err != nil || target.Scheme != "local" || target.Path == "/" || sensitiveWorkspacePath(target.Path) {
+			if err != nil || target.Scheme != "local" || target.Path == "/" {
+				return tool.Result{}, ErrInvalid
+			}
+			share, sharedFile, shared := agentfs.SharedPath(target.Path)
+			if !shared && sensitiveWorkspacePath(target.Path) {
 				return tool.Result{}, ErrInvalid
 			}
 			namespace := s.workspaceNamespace(j)
 			var body []byte
 			var revision string
-			if blob.IsConversationFilePath(target.Path) {
-				content, err := namespace.ConversationFile(ctx, target.Path)
+			if shared || blob.IsConversationFilePath(target.Path) {
+				var content blob.DownloadContent
+				if shared {
+					content, err = s.Blobs.SharedStickerDownloadMetadata(ctx, j.account, share, sharedFile)
+				} else {
+					content, err = namespace.ConversationFile(ctx, target.Path)
+				}
 				if err != nil {
 					return tool.Result{}, err
 				}
@@ -140,6 +149,15 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			}
 			if revision != "" {
 				err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+					if shared {
+						if err := s.lockAttachmentAccounts(ctx, tx, j.account, []string{share}); err != nil {
+							return err
+						}
+						if err := s.Blobs.AttachSharedSticker(ctx, tx, j.account, j.conversation, j.title, share, sharedFile, destination, revision); err != nil {
+							return err
+						}
+						return publish(tx)
+					}
 					if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
 						return err
 					}

@@ -22,7 +22,7 @@ Go tests use local Telegram MTProto, SSH/SFTP, S3-compatible HTTP, and model rel
 
 For added or changed frontend features, verify the affected flows in a browser with suitable browsers and viewports. Start the service with a temporary data directory. Use `go run ./cmd/clara-cloud server --demo` when testing model interactions. Follow the [interaction checks in DESIGN.md](../../DESIGN.md#narrow-screens-and-interaction-checks).
 
-Run the face-state unit tests separately with `(cd web && bun test ./face-state.test.ts)`. Start `(cd web && bun run dev)` and open `/face-preview.html` to interactively verify ten expressions, run states, typing responses, actual sizes, and reduced motion. The preview is for development only.
+Run the avatar unit tests separately with `(cd web && bun test ./face-state.test.ts ./face-motion.test.ts)`. Open `/debug/clara-face` on the running Cloud or Vite server to verify the expression gallery, run states, typing responses, actual sizes, and reduced motion. The preview runs in the browser and is available without signing in.
 
 ### Verify the Ent persistence layer
 

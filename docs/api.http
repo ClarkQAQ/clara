@@ -142,22 +142,6 @@ Authorization: Bearer {{token}}
 # The request type is cloud.v1.WatchStorageEntryRequest and the response type is cloud.v1.StorageEntryChanges.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
-### EnableSharedSkill
-# EnableSharedSkill authorizes use of a specific shared skill version.
-# entryId (string)
-# version (string)
-# @name EnableSharedSkill
-POST {{host}}/cloud.v1.AccountStorageService/EnableSharedSkill
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "entryId": "<entryId>",
-  "version": "<version>"
-}
-
 # CalendarService manages the signed-in account's personal calendar.
 
 ### ListCalendarEntries
@@ -1011,7 +995,7 @@ Authorization: Bearer {{token}}
 ### ListAccounts
 # ListAccounts paginates accounts, with search, role, active state, and creation time filters.
 # Requires administrator privileges.
-# search (string) — Case-insensitive substring match on email address, account ID, or display name.
+# search (string) — Case-insensitive substring match on email address, account ID, display name, or Nostr public key.
 # admin (optional bool) — Limits results to this account role. Omit to include all roles.
 # enabled (optional bool) — Limits results to this enabled state. Omit to include all states.
 # from (int64) — Inclusive lower bound on creation time in Unix milliseconds.
@@ -1207,7 +1191,7 @@ Authorization: Bearer {{token}}
 # idempotencyKey (string) — Reuse the same key and request parameters when retrying.
 # operation (string) — open, renew, change, or end. Omit to adjust only the balance.
 # tierId (string)
-# duration (string) — Go duration with a unit. Omit to use the tier's default duration.
+# duration (string) — Go duration with a unit. Omit to use the default activation or renewal duration.
 # balanceDelta (string) — Signed exact decimal amount to add to the balance.
 # @name UpdateAccountBilling
 POST {{host}}/cloud.v1.CloudService/UpdateAccountBilling
@@ -1352,6 +1336,7 @@ Authorization: Bearer {{token}}
 # temporary (bool) — Whether to create a temporary ordinary conversation. Temporary conversations cannot belong to projects.
 # meta (google.protobuf.Struct) — Initial metadata, included in idempotency comparisons on creation.
 # fallbackTitle (string) — Display title until the automatic title is generated. Ignored when title is set.
+# planMode (optional bool) — Initial plan mode for an ordinary conversation. Omit to use the account preference.
 # @name CreateConversation
 POST {{host}}/cloud.v1.CloudService/CreateConversation
 Content-Type: application/json
@@ -1505,6 +1490,24 @@ Authorization: Bearer {{token}}
   "displayText": "<displayText>"
 }
 
+### ControlPlan
+# ControlPlan resumes or discards a plan in an ordinary conversation.
+# id (string) — Ordinary conversation ID.
+# planId (string) — ID of the message containing the plan.
+# action (string) — One of resume or discard.
+# @name ControlPlan
+POST {{host}}/cloud.v1.CloudService/ControlPlan
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "planId": "<planId>",
+  "action": "<action>"
+}
+
 ### SetMessageFeedback
 # SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 # id (string) — ID of the conversation that contains the message.
@@ -1594,7 +1597,7 @@ Authorization: Bearer {{token}}
 }
 
 ### SetGoal
-# SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.
+# SetGoal is retained for older clients. Independent goal writes are retired.
 # id (string) — Ordinary conversation ID.
 # action (string) — Goal action, one of start, pause, resume, or stop.
 # objective (string) — Goal text for start, up to 8192 bytes.
@@ -1711,6 +1714,29 @@ Authorization: Bearer {{token}}
 {
   "id": "<id>",
   "turnId": "<turnId>",
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>"
+  }
+}
+
+### ContinueTurn
+# ContinueTurn resumes an eligible failed turn from its saved checkpoint.
+# id (string) — Conversation ID.
+# turnId (string) — Failed turn ID.
+# failureSequence (int64) — Continuation sequence from the turn in the latest timeline snapshot.
+# modelSelection (cloud.v1.ModelSelection) — Optional model settings. Omit to use the settings saved with the turn.
+# @name ContinueTurn
+POST {{host}}/cloud.v1.CloudService/ContinueTurn
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "failureSequence": "0",
   "modelSelection": {
     "alias": "<alias>",
     "effort": "<effort>"

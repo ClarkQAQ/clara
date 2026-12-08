@@ -11,11 +11,101 @@ import (
 	"clara/internal/auth"
 	"clara/internal/config"
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/agentcontext"
+	"clara/internal/db/ent/contextoperation"
+	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
+
+func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		owner := seedServerAccount(t, ctx, database, "resume@example.test", false)
+		token, err := accounts.Issue(ctx, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		chat, err := agents.Clara.Ensure(ctx, owner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		personal, err := database.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(chat.ID)).Only(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := database.AgentContext.Update().Where(agentcontext.ConversationIDEQ(chat.ID)).SetVersion(7).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		const turn = "continued-personal-turn"
+		checkpoint, err := json.Marshal(map[string]any{
+			"ContextVersion": 7, "ModelReplayable": true, "History": []model.Message{model.NewUserMessage("automation")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := testRun(database.Run, chat, turn, run.StateFailed, 10, 1).SetFinishedAt(20).SetCheckpoint(checkpoint).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.ResidentEvent.Create().SetKey("automation").SetAgentID(personal.ID).SetRunID(turn).
+			SetKind("automation").SetBody("automation").SetDelivered(true).SetCreatedAt(10).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		failed, err := database.Event.Create().SetConversationID(chat.ID).SetTurnID(turn).
+			SetKind("state").SetBody("failed").SetCreatedAt(20).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		latest, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: chat.ID}, token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(latest.Msg.Messages) != 0 || len(latest.Msg.Turns) != 1 || latest.Msg.Turns[0].ContinueSequence != failed.ID {
+			t.Fatalf("failed without an eligible continuation: %v", latest.Msg)
+		}
+		resumed, err := app.ContinueTurn(ctx, preferenceRequest(&v1.ContinueTurnRequest{Id: chat.ID, TurnId: turn, FailureSequence: failed.ID}, token))
+		if err != nil || resumed.Msg.TurnId != turn {
+			t.Fatalf("continue = %v, %v", resumed, err)
+		}
+		current, err := database.Run.Get(ctx, turn)
+		if err != nil || current.State != run.StateRunning || current.FinishedAt != 0 {
+			t.Fatalf("personal turn was not reopened: %v, %v", current, err)
+		}
+	})
+}
+
+func TestTimelineRestoresActiveContextRetry(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		owner := seedServerAccount(t, ctx, database, "context-retry@example.test", false)
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		chat, err := agents.Create(ctx, owner.ID, "Compaction", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const operation = "context-retry"
+		if err := database.ContextOperation.Create().SetKey(operation).SetConversationID(chat.ID).
+			SetAction(contextoperation.ActionCompress).SetState(contextoperation.StateRunning).SetStartedAt(10).SetAfterMessageSequence(0).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		retry, err := database.Event.Create().SetConversationID(chat.ID).SetTurnID(operation).
+			SetKind("model.retry").SetBody(`{"scope":"compaction","scope_id":"context-retry"}`).SetCreatedAt(20).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		latest, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
+		if err != nil || len(latest.Process) != 1 || latest.Process[0].Sequence != retry.ID {
+			t.Fatalf("compaction retry missing after reload: %v, %v", latest, err)
+		}
+	})
+}
 
 func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {

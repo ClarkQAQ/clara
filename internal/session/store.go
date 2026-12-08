@@ -49,6 +49,9 @@ type Meta struct {
 	Model, Effort                         string
 	Provider                              string     `json:",omitempty"`
 	PlanEffort                            string     `json:",omitempty"`
+	PlanMode                              *bool      `json:",omitempty"`
+	Plan, PendingPlan                     *Plan      `json:",omitempty"`
+	PlanWorkflowInitialized               bool       `json:",omitempty"`
 	ForkPoint                             *ForkPoint `json:",omitempty"`
 	Updated                               time.Time
 	LastUsage                             *modelapi.Usage `json:",omitempty"`
@@ -90,8 +93,10 @@ type Turn struct {
 	Cells         []Cell
 	Cursor        uint64
 	Staged        bool
-	Planning      bool `json:",omitempty"`
-	Internal      bool `json:",omitempty"`
+	Planning      bool   `json:",omitempty"`
+	PlanID        string `json:",omitempty"`
+	PlanDocument  string `json:",omitempty"`
+	Internal      bool   `json:",omitempty"`
 	Partial       string
 	Bytes         int
 	StreamedText  string   `json:",omitempty"`
@@ -107,6 +112,7 @@ type checkpoint struct {
 	Compactions []CompactionMarker      `json:",omitempty"`
 	Goal        tool.GoalState          `json:",omitzero"`
 	GoalMarkers []GoalMarker            `json:",omitempty"`
+	PlanSteps   tool.PlanState          `json:",omitzero"`
 }
 
 type sessionData struct {
@@ -199,6 +205,11 @@ func (s *Store) restore(ctx context.Context, sessionID, project string) error {
 		Order(sessionturn.ByPosition()).Select(sessionturn.FieldTurnID).Strings(ctx)
 	if err != nil {
 		return err
+	}
+	if !data.Meta.PlanWorkflowInitialized && len(data.Turns) > 0 {
+		if turn, err := s.readTurn(ctx, s.db.Turn, data.Turns[len(data.Turns)-1]); err == nil {
+			data.Meta.adoptLegacyPlan(turn)
+		}
 	}
 	collectUsage(&data.Meta, data.State.Events)
 	if data.Meta.ContextMessageCount > 0 || data.Meta.ContextTokens != nil {
@@ -367,6 +378,12 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		changes.started = &turnStart{id: state.ActiveRun, beforeMessages: body}
 		next.Active = &Turn{ID: state.ActiveRun, started: started}
 		next.Active.Planning, _ = ctx.Value(planningKey{}).(bool)
+		if err := next.beginPlan(ctx); err != nil {
+			return err
+		}
+		if exec, ok := ctx.Value(planExecutionKey{}).(PlanExecution); ok && exec.Approval && exec.Plan.Source != next.Meta.ID {
+			changes.transfer = &exec.Plan
+		}
 		if at := len(before); at < len(state.Messages) {
 			input := state.Messages[at]
 			next.Active.Internal = input.Metadata != nil && input.Metadata.Kind == GoalContinuationKind
@@ -412,6 +429,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		}
 		next.Active = &turn
 		if state.ActiveRun == "" {
+			next.finishPlan(turn)
 			if turn.Status == "completed" && !turn.started.IsZero() {
 				turn.DurationMS = new(time.Since(turn.started).Milliseconds())
 			}
@@ -540,6 +558,7 @@ type turnStart struct {
 type turnChanges struct {
 	started   *turnStart
 	completed *Turn
+	transfer  *Plan
 }
 
 func (s *Store) commit(next sessionData) error {
@@ -575,6 +594,11 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 	}
 	key := next.Meta.Updated.Format(updatedKey)
 	err = transact(ctx, s.db, func(tx *ent.Tx) error {
+		if changes.transfer != nil {
+			if err := consumeTransferredPlan(ctx, tx, *changes.transfer); err != nil {
+				return err
+			}
+		}
 		if err := saveSessionRow(ctx, tx.Session, next.Meta, key, meta, body, first); err != nil {
 			return err
 		}
@@ -779,6 +803,8 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	meta := s.data.Meta
 	meta.Parent, meta.ID = meta.ID, ""
 	meta.ForkPoint = nil
+	meta.Plan, meta.PendingPlan = nil, nil
+	meta.PlanWorkflowInitialized = true
 	if s.draft {
 		meta.Parent = ""
 	}

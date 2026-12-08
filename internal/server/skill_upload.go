@@ -2,7 +2,6 @@ package server
 
 import (
 	"archive/zip"
-	"bufio"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -31,9 +30,9 @@ func skillID(name string) bool {
 	return archiveComponent(name) && name != "__MACOSX" && name != ".DS_Store" && len(name) <= 255
 }
 
-func zipSkillEntries(source io.ReaderAt, size, maxFile int64) (map[string]*zip.File, error) {
+func libraryZipEntries(source io.ReaderAt, size, maxFile int64, allowEmpty bool) (map[string]*zip.File, error) {
 	archive, err := zip.NewReader(source, size)
-	if err != nil || len(archive.File) == 0 {
+	if err != nil || !allowEmpty && len(archive.File) == 0 {
 		return nil, fs.ErrInvalid
 	}
 	if len(archive.File) > blob.MaxTreeEntries {
@@ -82,13 +81,13 @@ func (u *skillUpload) close() {
 	}
 }
 
-func parseSkills(ctx context.Context, archive *blob.StagedContent, filename string, maxFile int64) (_ *skillUpload, resultErr error) {
+func parseSkills(ctx context.Context, archive *blob.StagedContent, filename string, maxFile int64, pack bool) (_ *skillUpload, resultErr error) {
 	file, err := archive.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	entries, err := zipSkillEntries(file, archive.Size, maxFile)
+	entries, err := libraryZipEntries(file, archive.Size, maxFile, pack)
 	if err != nil {
 		return nil, err
 	}
@@ -112,41 +111,28 @@ func parseSkills(ctx context.Context, archive *blob.StagedContent, filename stri
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		mode := entry.Mode()
 		id, relative := rootID, name
 		if id == "" {
 			id, relative, _ = strings.Cut(name, "/")
-			if !skillID(id) {
+			if !skillID(id) || relative == "" && !mode.IsDir() {
 				return nil, fs.ErrInvalid
 			}
 			manifest := entries[id+"/SKILL.md"]
-			if manifest == nil || !manifest.Mode().IsRegular() {
+			if !pack && (manifest == nil || !manifest.Mode().IsRegular()) {
 				return nil, fs.ErrInvalid
 			}
 		}
 		if len(id)+len(relative)+2 > 4096 {
 			return nil, fs.ErrInvalid
 		}
-		mode := entry.Mode()
 		item := blob.TreeFile{Path: "/" + relative, Mode: mode.Type() | mode.Perm()}
 		if mode.IsRegular() {
-			reader, err := entry.Open()
+			source, err := stageLibraryZipFile(ctx, entry)
 			if err != nil {
-				return nil, fs.ErrInvalid
+				return nil, err
 			}
-			source, err := blob.StageContent(ctx, reader, int64(entry.UncompressedSize64))
-			if source != nil {
-				upload.files = append(upload.files, source)
-			}
-			if err = errors.Join(err, reader.Close()); err != nil {
-				var fileError *os.PathError
-				if ctx.Err() != nil || errors.As(err, &fileError) {
-					return nil, err
-				}
-				return nil, fs.ErrInvalid
-			}
-			if uint64(source.Size) != entry.UncompressedSize64 {
-				return nil, fs.ErrInvalid
-			}
+			upload.files = append(upload.files, source)
 			if relative == "SKILL.md" {
 				if err := validateSkillManifest(ctx, source); err != nil {
 					return nil, err
@@ -156,7 +142,7 @@ func parseSkills(ctx context.Context, archive *blob.StagedContent, filename stri
 		}
 		groups[id] = append(groups[id], item)
 	}
-	if len(groups) == 0 {
+	if len(groups) == 0 && !pack {
 		return nil, fs.ErrInvalid
 	}
 	upload.updates = make([]blob.TreeUpdate, 0, len(groups))
@@ -167,33 +153,32 @@ func parseSkills(ctx context.Context, archive *blob.StagedContent, filename stri
 	return upload, nil
 }
 
+func stageLibraryZipFile(ctx context.Context, entry *zip.File) (*blob.StagedContent, error) {
+	reader, err := entry.Open()
+	if err != nil {
+		return nil, fs.ErrInvalid
+	}
+	source, err := blob.StageContent(ctx, reader, int64(entry.UncompressedSize64))
+	if err = errors.Join(err, reader.Close()); err == nil && uint64(source.Size) == entry.UncompressedSize64 {
+		return source, nil
+	}
+	if source != nil {
+		_ = source.Close()
+	}
+	var fileError *os.PathError
+	if ctx.Err() != nil || errors.As(err, &fileError) {
+		return nil, err
+	}
+	return nil, fs.ErrInvalid
+}
+
 func validateSkillManifest(ctx context.Context, source *blob.StagedContent) error {
 	file, err := source.Open()
 	if err != nil {
 		return err
 	}
 	defer file.Close()
-	reader := bufio.NewReader(file)
-	valid := false
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		value, size, err := reader.ReadRune()
-		if errors.Is(err, io.EOF) {
-			if !valid {
-				return fs.ErrInvalid
-			}
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if value == 0 || value == utf8.RuneError && size == 1 {
-			return fs.ErrInvalid
-		}
-		valid = valid || !unicode.IsSpace(value)
-	}
+	return blob.ValidateSkillManifest(ctx, file)
 }
 
 type skillConflicts struct {
@@ -245,7 +230,7 @@ func (s *Server) uploadSkills(w http.ResponseWriter, r *http.Request, account st
 }
 
 func (s *Server) importSkillArchive(ctx context.Context, account string, archive *blob.StagedContent, filename, requested string) error {
-	parsed, err := parseSkills(ctx, archive, filename, s.Blobs.MaxFileBytes())
+	parsed, err := parseSkills(ctx, archive, filename, s.Blobs.MaxFileBytes(), false)
 	if err != nil {
 		return err
 	}

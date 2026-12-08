@@ -22,8 +22,8 @@ Type `/` to open the two-column command menu. Use Up/Down to select, Tab to comp
 | Select a model and reasoning effort | `/model [name [effort]]` |
 | Review current Git changes without writing | `/review` |
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
-| Start, replace, or cancel a goal | `/goal TEXT` or `/goal cancel` |
-| Pause or resume a goal, or queue follow-up instructions | `/pause`, `/continue`, or `/follow` |
+| Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
+| Queue follow-up instructions | `/follow TEXT` |
 | View connections or manage skills | `/mcp` or `/skills` |
 | Show help or exit | `/help`, `/exit`, or `/quit` |
 
@@ -47,7 +47,7 @@ The activity line above the composer shows waiting, execution, compaction, or re
 
 ## Agent and Plan modes
 
-Switch modes with Shift+Tab, `/agent`, or `/plan`. Plan mode appears on the right of the status bar. A completed proposal appears in a **Proposed Plan** card. Use Up/Down and Enter, or press 1–3, to start implementing in the current conversation, start a fresh Agent conversation with the approved plan, or stay in Plan mode to refine it. Esc dismisses the choices and stays in Plan mode. A fresh conversation keeps the original plan available through `/resume`.
+New conversations start in Plan mode by default. Switch modes with Shift+Tab, `/agent`, or `/plan`. A completed proposal appears in a **Proposed Plan** card. Use Up/Down and Enter, or press 1–3, to approve it in the current conversation, approve it in a fresh conversation, or continue planning. Esc leaves the proposal available for review. Approval starts execution of that plan and keeps the input mode enabled.
 
 In Agent mode, file tools and Shell use the current user's OS permissions and can reach outside the project. Plan mode offers read-only and interaction tools plus Shell for diagnostics, tests, and builds that preserve tracked files and task-relevant state. Plan instructions restrict command use. The Shell process itself still runs with the current user's OS permissions.
 
@@ -85,9 +85,9 @@ Run `clara-code resume --cwd /path/to/project` to reopen a conversation from a t
 
 `/fork` and editing an earlier message create a separate conversation and insert a `Forked from …` divider between inherited history and new messages. When editing an earlier prompt, Clara restores model context from before that prompt. Existing file changes and command effects remain in the workspace.
 
-Clara stores sessions and turns in `sessions.sqlite3` in the data directory. A blank conversation stays in memory until you submit a message or start a goal. Clara upgrades existing SQLite databases in place when it opens them. Legacy JSON files under `sessions/` and `turns/` stay on disk. Session discovery and resume use the SQLite database. Each session has its own lock, so separate processes can open different sessions in the same project. Closing a session ends its running subagents and Shell processes.
+Clara stores sessions and turns in `sessions.sqlite3` in the data directory. A blank conversation stays in memory until you submit a message. Clara upgrades existing SQLite databases in place when it opens them. Legacy JSON files under `sessions/` and `turns/` stay on disk. Session discovery and resume use the SQLite database. Each session has its own lock, so separate processes can open different sessions in the same project. Closing a session ends its running subagents and Shell processes.
 
-Use `/goal TEXT` in Agent mode to start or replace a goal for the current conversation. If the previous goal is running, Clara interrupts its turn before starting the replacement. Use `/goal cancel` to remove the current goal and stop its turn if it is running. The status bar shows the goal state, and `/status` shows the full objective. Esc, Ctrl+C, `/cancel` and `/pause` pause a running goal. Use `/continue` to resume a paused or blocked goal. Clara records state changes in the conversation and saves the goal across context compaction and app exits. When you reopen a conversation, an active goal resumes in Agent mode. A fork starts with its own goal state.
+An approved plan continues until its acceptance conditions are verified or a blocker requires attention. Interrupting execution or turning off Plan mode pauses it. Enable Plan mode and use `/continue` to resume. If a newer proposal is waiting, approve it to replace the paused plan or use `/discard-plan` before resuming the earlier plan. Mode, proposal and execution status survive app restarts. A fork carries the transcript and starts its own workflow.
 
 Submitted prompts and slash commands are saved in `history.jsonl` in the data directory and loaded on startup for Up/Down recall across conversations. Menu commands record their canonical form, such as `/status` for `/sta`. Clara collapses consecutive identical inputs and omits `/clear`. Each JSONL record contains `session_id`, an RFC3339 `ts`, `text`, kind, and optional attachment references. The file uses private permissions, process locking, and atomic replacement. It retains up to 1000 entries and 4 MiB. Clara reports malformed records and still loads valid ones. Command dispatch and drafts survive history write failures.
 

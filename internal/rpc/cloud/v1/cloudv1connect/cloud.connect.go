@@ -235,6 +235,9 @@ const (
 	// CloudServiceApprovePlanProcedure is the fully-qualified name of the CloudService's ApprovePlan
 	// RPC.
 	CloudServiceApprovePlanProcedure = "/cloud.v1.CloudService/ApprovePlan"
+	// CloudServiceControlPlanProcedure is the fully-qualified name of the CloudService's ControlPlan
+	// RPC.
+	CloudServiceControlPlanProcedure = "/cloud.v1.CloudService/ControlPlan"
 	// CloudServiceSetMessageFeedbackProcedure is the fully-qualified name of the CloudService's
 	// SetMessageFeedback RPC.
 	CloudServiceSetMessageFeedbackProcedure = "/cloud.v1.CloudService/SetMessageFeedback"
@@ -263,6 +266,9 @@ const (
 	// CloudServiceRegenerateReplyProcedure is the fully-qualified name of the CloudService's
 	// RegenerateReply RPC.
 	CloudServiceRegenerateReplyProcedure = "/cloud.v1.CloudService/RegenerateReply"
+	// CloudServiceContinueTurnProcedure is the fully-qualified name of the CloudService's ContinueTurn
+	// RPC.
+	CloudServiceContinueTurnProcedure = "/cloud.v1.CloudService/ContinueTurn"
 	// CloudServiceAnswerQuestionProcedure is the fully-qualified name of the CloudService's
 	// AnswerQuestion RPC.
 	CloudServiceAnswerQuestionProcedure = "/cloud.v1.CloudService/AnswerQuestion"
@@ -654,6 +660,8 @@ type CloudServiceClient interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	// ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
+	// ControlPlan resumes or discards a plan in an ordinary conversation.
+	ControlPlan(context.Context, *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error)
 	// SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
 	// ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
@@ -668,7 +676,9 @@ type CloudServiceClient interface {
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
 	// GetGoal reads an ordinary conversation's current goal and budget usage.
 	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
-	// SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.
+	// SetGoal is retained for older clients. Independent goal writes are retired.
+	//
+	// Deprecated: do not use.
 	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
 	// DeleteConversation deletes the specified ordinary conversation.
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
@@ -678,6 +688,8 @@ type CloudServiceClient interface {
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
 	RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error)
+	// ContinueTurn resumes an eligible failed turn from its saved checkpoint.
+	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
 	// AnswerQuestion answers or skips pending questions for a turn.
 	AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error)
 	// ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.
@@ -1340,6 +1352,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("ApprovePlan")),
 			connect.WithClientOptions(opts...),
 		),
+		controlPlan: connect.NewClient[v1.ControlPlanRequest, v1.ControlPlanResponse](
+			httpClient,
+			baseURL+CloudServiceControlPlanProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ControlPlan")),
+			connect.WithClientOptions(opts...),
+		),
 		setMessageFeedback: connect.NewClient[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse](
 			httpClient,
 			baseURL+CloudServiceSetMessageFeedbackProcedure,
@@ -1398,6 +1416,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceRegenerateReplyProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("RegenerateReply")),
+			connect.WithClientOptions(opts...),
+		),
+		continueTurn: connect.NewClient[v1.ContinueTurnRequest, v1.ContinueTurnResponse](
+			httpClient,
+			baseURL+CloudServiceContinueTurnProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ContinueTurn")),
 			connect.WithClientOptions(opts...),
 		),
 		answerQuestion: connect.NewClient[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse](
@@ -1944,6 +1968,7 @@ type cloudServiceClient struct {
 	compressConversation         *connect.Client[v1.CompressConversationRequest, v1.CompressConversationResponse]
 	setPlanMode                  *connect.Client[v1.SetPlanModeRequest, v1.SetPlanModeResponse]
 	approvePlan                  *connect.Client[v1.ApprovePlanRequest, v1.ApprovePlanResponse]
+	controlPlan                  *connect.Client[v1.ControlPlanRequest, v1.ControlPlanResponse]
 	setMessageFeedback           *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
 	listAdminMessageFeedback     *connect.Client[v1.ListAdminMessageFeedbackRequest, v1.ListAdminMessageFeedbackResponse]
 	getAdminMessageFeedback      *connect.Client[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse]
@@ -1954,6 +1979,7 @@ type cloudServiceClient struct {
 	getTimeline                  *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
 	sendMessage                  *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
 	regenerateReply              *connect.Client[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse]
+	continueTurn                 *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
 	answerQuestion               *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
 	confirmInterruptedTurn       *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
 	retryChannelDelivery         *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
@@ -2389,6 +2415,11 @@ func (c *cloudServiceClient) ApprovePlan(ctx context.Context, req *connect.Reque
 	return c.approvePlan.CallUnary(ctx, req)
 }
 
+// ControlPlan calls cloud.v1.CloudService.ControlPlan.
+func (c *cloudServiceClient) ControlPlan(ctx context.Context, req *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error) {
+	return c.controlPlan.CallUnary(ctx, req)
+}
+
 // SetMessageFeedback calls cloud.v1.CloudService.SetMessageFeedback.
 func (c *cloudServiceClient) SetMessageFeedback(ctx context.Context, req *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
 	return c.setMessageFeedback.CallUnary(ctx, req)
@@ -2415,6 +2446,8 @@ func (c *cloudServiceClient) GetGoal(ctx context.Context, req *connect.Request[v
 }
 
 // SetGoal calls cloud.v1.CloudService.SetGoal.
+//
+// Deprecated: do not use.
 func (c *cloudServiceClient) SetGoal(ctx context.Context, req *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error) {
 	return c.setGoal.CallUnary(ctx, req)
 }
@@ -2437,6 +2470,11 @@ func (c *cloudServiceClient) SendMessage(ctx context.Context, req *connect.Reque
 // RegenerateReply calls cloud.v1.CloudService.RegenerateReply.
 func (c *cloudServiceClient) RegenerateReply(ctx context.Context, req *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error) {
 	return c.regenerateReply.CallUnary(ctx, req)
+}
+
+// ContinueTurn calls cloud.v1.CloudService.ContinueTurn.
+func (c *cloudServiceClient) ContinueTurn(ctx context.Context, req *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
+	return c.continueTurn.CallUnary(ctx, req)
 }
 
 // AnswerQuestion calls cloud.v1.CloudService.AnswerQuestion.
@@ -2999,6 +3037,8 @@ type CloudServiceHandler interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	// ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
+	// ControlPlan resumes or discards a plan in an ordinary conversation.
+	ControlPlan(context.Context, *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error)
 	// SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
 	// ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
@@ -3013,7 +3053,9 @@ type CloudServiceHandler interface {
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
 	// GetGoal reads an ordinary conversation's current goal and budget usage.
 	GetGoal(context.Context, *connect.Request[v1.GetGoalRequest]) (*connect.Response[v1.GetGoalResponse], error)
-	// SetGoal starts, pauses, resumes, or stops an ordinary conversation's goal.
+	// SetGoal is retained for older clients. Independent goal writes are retired.
+	//
+	// Deprecated: do not use.
 	SetGoal(context.Context, *connect.Request[v1.SetGoalRequest]) (*connect.Response[v1.SetGoalResponse], error)
 	// DeleteConversation deletes the specified ordinary conversation.
 	DeleteConversation(context.Context, *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error)
@@ -3023,6 +3065,8 @@ type CloudServiceHandler interface {
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
 	RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error)
+	// ContinueTurn resumes an eligible failed turn from its saved checkpoint.
+	ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error)
 	// AnswerQuestion answers or skips pending questions for a turn.
 	AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error)
 	// ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.
@@ -3681,6 +3725,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("ApprovePlan")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceControlPlanHandler := connect.NewUnaryHandler(
+		CloudServiceControlPlanProcedure,
+		svc.ControlPlan,
+		connect.WithSchema(cloudServiceMethods.ByName("ControlPlan")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceSetMessageFeedbackHandler := connect.NewUnaryHandler(
 		CloudServiceSetMessageFeedbackProcedure,
 		svc.SetMessageFeedback,
@@ -3739,6 +3789,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceRegenerateReplyProcedure,
 		svc.RegenerateReply,
 		connect.WithSchema(cloudServiceMethods.ByName("RegenerateReply")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceContinueTurnHandler := connect.NewUnaryHandler(
+		CloudServiceContinueTurnProcedure,
+		svc.ContinueTurn,
+		connect.WithSchema(cloudServiceMethods.ByName("ContinueTurn")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceAnswerQuestionHandler := connect.NewUnaryHandler(
@@ -4353,6 +4409,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceSetPlanModeHandler.ServeHTTP(w, r)
 		case CloudServiceApprovePlanProcedure:
 			cloudServiceApprovePlanHandler.ServeHTTP(w, r)
+		case CloudServiceControlPlanProcedure:
+			cloudServiceControlPlanHandler.ServeHTTP(w, r)
 		case CloudServiceSetMessageFeedbackProcedure:
 			cloudServiceSetMessageFeedbackHandler.ServeHTTP(w, r)
 		case CloudServiceListAdminMessageFeedbackProcedure:
@@ -4373,6 +4431,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceSendMessageHandler.ServeHTTP(w, r)
 		case CloudServiceRegenerateReplyProcedure:
 			cloudServiceRegenerateReplyHandler.ServeHTTP(w, r)
+		case CloudServiceContinueTurnProcedure:
+			cloudServiceContinueTurnHandler.ServeHTTP(w, r)
 		case CloudServiceAnswerQuestionProcedure:
 			cloudServiceAnswerQuestionHandler.ServeHTTP(w, r)
 		case CloudServiceConfirmInterruptedTurnProcedure:
@@ -4822,6 +4882,10 @@ func (UnimplementedCloudServiceHandler) ApprovePlan(context.Context, *connect.Re
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ApprovePlan is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) ControlPlan(context.Context, *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ControlPlan is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SetMessageFeedback is not implemented"))
 }
@@ -4860,6 +4924,10 @@ func (UnimplementedCloudServiceHandler) SendMessage(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) RegenerateReply(context.Context, *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RegenerateReply is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ContinueTurn(context.Context, *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ContinueTurn is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) AnswerQuestion(context.Context, *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error) {

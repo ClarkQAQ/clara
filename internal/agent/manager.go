@@ -174,7 +174,7 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		if in.ProjectID != nil && *in.ProjectID != "" {
 			project, request = *in.ProjectID, (dispatchSource{Run: j.turn, Call: call}).ID()
 		}
-		return s.createConversation(ctx, j.account, in.Title, "", false, project, request, false, selection)
+		return s.createConversation(ctx, j.account, in.Title, "", false, project, request, false, selection, nil)
 	case "list_projects", "create_project", "update_project", "delete_project", "get_project_instructions", "set_project_instructions", "move", "reorder_sidebar":
 		return s.manageProjectSidebar(ctx, j, call, in)
 	case "send", "approve_plan":
@@ -334,14 +334,12 @@ func (s *Service) inspectConversation(ctx context.Context, c *ent.Conversation, 
 				return err
 			}
 		}
-		if current.PlanMode && result.State == "completed" {
-			last, err := tx.Message.Query().Where(message.ConversationIDEQ(c.ID)).Order(ent.Desc(message.FieldID)).First(ctx)
-			if err != nil && !ent.IsNotFound(err) {
-				return err
-			}
-			if last != nil && last.PlanProposal {
-				result.PlanMessageID = last.Key
-			}
+		_, pendingPlan, err := ReadConversationPlans(ctx, tx.Client(), current)
+		if err != nil {
+			return err
+		}
+		if pendingPlan != nil {
+			result.PlanMessageID = pendingPlan.ID
 		}
 		result.Queue, err = ReadQueue(ctx, tx, c.ID)
 		return err

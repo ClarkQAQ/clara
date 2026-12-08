@@ -19,12 +19,22 @@
   user-select: none;
 }
 
-.clara-face > svg {
+.clara-face > :is(svg, canvas) {
   display: block;
   width: 100%;
   height: 100%;
   overflow: hidden;
   pointer-events: none;
+}
+
+.clara-face > canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.clara-face > canvas:not([data-ready]),
+.clara-face > canvas[data-ready] + svg {
+  visibility: hidden;
 }
 
 .clara-face:focus-visible {

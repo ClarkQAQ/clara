@@ -346,7 +346,18 @@ func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result 
 		if err := updateAgent.Exec(ctx); err != nil {
 			return err
 		}
-		return updateRun.SetState(state).SetReason(reason).SetOrganizationState(organizationState).Exec(ctx)
+		if err := updateRun.SetState(state).SetReason(reason).SetOrganizationState(organizationState).Exec(ctx); err != nil {
+			return err
+		}
+		chat, err := tx.Conversation.Get(ctx, agent.ConversationID)
+		if err != nil {
+			return ent.MaskNotFound(err)
+		}
+		turn, _, err := ContinueTarget(ctx, tx, chat)
+		if err != nil || turn == "" {
+			return err
+		}
+		return insertEvent(ctx, s.DB, tx, chat.ID, "", "state", "")
 	})
 }
 

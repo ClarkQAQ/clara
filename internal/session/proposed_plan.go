@@ -17,13 +17,13 @@ func WithPlanning(ctx context.Context) context.Context {
 // PlanCells separates standalone plan blocks from the surrounding reply. During
 // streaming it also previews an open block and holds back a possible split tag.
 func PlanCells(text string, streaming bool) []Cell {
-	cells, _ := splitPlan(text, streaming)
+	cells, _ := splitPlan(text, streaming, false)
 	return cells
 }
 
 // CompletePlan returns the source of a single complete, nonempty proposal.
 func CompletePlan(text string) string {
-	cells, blocks := splitPlan(text, false)
+	cells, blocks := splitPlan(text, false, true)
 	if blocks != 1 {
 		return ""
 	}
@@ -35,7 +35,7 @@ func CompletePlan(text string) string {
 	return ""
 }
 
-func splitPlan(text string, streaming bool) ([]Cell, int) {
+func splitPlan(text string, streaming, strict bool) ([]Cell, int) {
 	const open, close = "<proposed_plan>", "</proposed_plan>"
 	var cells []Cell
 	appendCell := func(kind, text string) {
@@ -45,10 +45,35 @@ func splitPlan(text string, streaming bool) ([]Cell, int) {
 	}
 	normal, start, body, end := 0, -1, 0, 0
 	blocks := 0
+	var fence byte
+	var fenceLength int
 	for line := range strings.SplitAfterSeq(text, "\n") {
 		at := end
 		end += len(line)
 		tag := strings.TrimSpace(line)
+		if strict {
+			rest := strings.TrimLeft(line, " ")
+			if len(line)-len(rest) > 3 || strings.HasPrefix(rest, "\t") {
+				continue
+			}
+		}
+		if strict && start < 0 {
+			if tag != "" && (tag[0] == '`' || tag[0] == '~') {
+				delimiter := tag[0]
+				width := len(tag) - len(strings.TrimLeft(tag, string(delimiter)))
+				switch {
+				case fence == 0 && width >= 3:
+					fence, fenceLength = delimiter, width
+					continue
+				case fence == delimiter && width >= fenceLength && strings.TrimSpace(tag[width:]) == "":
+					fence = 0
+					continue
+				}
+			}
+			if fence != 0 {
+				continue
+			}
+		}
 		expected := open
 		if start >= 0 {
 			expected = close
@@ -69,6 +94,8 @@ func splitPlan(text string, streaming bool) ([]Cell, int) {
 			if start >= 0 {
 				appendCell(ProposedPlanKind, text[body:at])
 				normal, start = end, -1
+			} else if strict {
+				return nil, 0
 			}
 		}
 	}

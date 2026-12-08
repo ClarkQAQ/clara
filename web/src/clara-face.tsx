@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { TooltipButton } from './tooltip'
-import { eyePath, faceFrame, FaceMotion, type FaceExpression, type FacePose } from './clara-face-motion'
+import { ClaraFaceCanvas, ClaraFaceStill } from './clara-face-art'
+import type { FaceExpression, FacePose } from './clara-face-motion'
 import './clara-face.css'
 
 export type ClaraFaceState = 'idle' | 'queued' | 'thinking' | 'working' | 'organizing' | 'waiting' | 'paused' | 'connecting' | 'error'
@@ -26,32 +27,17 @@ const statePoses: Record<ClaraFaceState, FacePose> = {
 }
 
 const protectedStates = new Set<ClaraFaceState>(['waiting', 'paused', 'connecting', 'error'])
-const neutral = faceFrame('gentle')
 
 export function ClaraFace({
   state = 'idle', expression, size, interactive = false, visible = true,
   reducedMotion = false, inputActive = false, label = 'Agent 头像', statusLabel, className = '',
 }: ClaraFaceProps) {
-  const id = useId().replace(/:/g, '')
   const root = useRef<HTMLElement | null>(null)
   const attach = useCallback((node: HTMLButtonElement | HTMLSpanElement | null) => { root.current = node }, [])
-  const [inView, setInView] = useState(true)
-  const [documentVisible, setDocumentVisible] = useState(() => !document.hidden)
-  const [reaction, setReaction] = useState<FaceReaction>()
-  const [sleeping, setSleeping] = useState(false)
-  const lastReaction = useRef<string>(undefined)
-  const lastActivity = useRef(Date.now())
-  const clickSequence = useRef(0)
-  const motion = useRef<FaceMotion | null>(null)
-  const available = visible && documentVisible && inView
-  const animated = interactive && available && !reducedMotion
-
-  useEffect(() => {
-    const update = () => setDocumentVisible(!document.hidden)
-    document.addEventListener('visibilitychange', update)
-    update()
-    return () => document.removeEventListener('visibilitychange', update)
-  }, [])
+  const [inView, setInView] = useState<boolean>()
+  const documentVisible = useFaceDocumentVisibility()
+  const available = visible && documentVisible && inView !== false
+  const animated = interactive && available && inView === true && !reducedMotion
 
   useEffect(() => {
     const element = root.current
@@ -63,15 +49,43 @@ export function ClaraFace({
     return () => observer.disconnect()
   }, [interactive])
 
+  const {fallback, activeReaction, pose, sleeping, greet} = useFacePose({state, expression, inputActive, available, interactive})
+  return <FaceSurface attach={attach} size={size} className={className} label={label} statusLabel={statusLabel}
+    state={state} pose={pose} sleeping={sleeping} motion={!available || !interactive ? 'paused' : reducedMotion ? 'reduced' : 'full'}
+    animation={animated ? undefined : 'idle'} greet={interactive ? greet : undefined}>
+    {animated && <ClaraFaceCanvas state={state} pose={pose} fallback={fallback} reactionKey={activeReaction?.key} expiresAt={activeReaction?.expiresAt} />}
+  </FaceSurface>
+}
+
+export function useFaceDocumentVisibility() {
+  const [visible, setVisible] = useState(() => !document.hidden)
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden)
+    document.addEventListener('visibilitychange', update)
+    update()
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  return visible
+}
+
+export function useFacePose({state, expression, inputActive, available, interactive, owner}: {
+  state: ClaraFaceState; expression?: FaceReaction; inputActive: boolean; available: boolean; interactive: boolean; owner?: string
+}) {
+  const [reaction, setReaction] = useState<{value: FaceReaction; owner?: string}>()
+  const [sleeping, setSleeping] = useState(false)
+  const lastReaction = useRef<{key: string; owner?: string}>(undefined)
+  const lastActivity = useRef(Date.now())
+  const clickSequence = useRef(0)
+
   useEffect(() => {
     if (!expression) {
-      setReaction(current => current?.key === lastReaction.current ? undefined : current)
+      setReaction(current => current?.value.key === lastReaction.current?.key ? undefined : current)
       return
     }
-    if (expression.key === lastReaction.current) return
-    lastReaction.current = expression.key
-    if (available && expression.expiresAt > Date.now()) setReaction(expression)
-  }, [expression, available])
+    if (expression.key === lastReaction.current?.key && owner === lastReaction.current.owner) return
+    lastReaction.current = {key: expression.key, owner}
+    if (available && expression.expiresAt > Date.now()) setReaction({value: expression, owner})
+  }, [expression, available, owner])
 
   useEffect(() => {
     if (!available) {
@@ -81,8 +95,8 @@ export function ClaraFace({
     }
     if (!reaction) return
     const timer = window.setTimeout(() => {
-      setReaction(current => current?.key === reaction.key ? undefined : current)
-    }, Math.max(0, reaction.expiresAt - Date.now()))
+      setReaction(current => current === reaction ? undefined : current)
+    }, Math.max(0, reaction.value.expiresAt - Date.now()))
     return () => window.clearTimeout(timer)
   }, [reaction, available])
 
@@ -114,67 +128,44 @@ export function ClaraFace({
       document.removeEventListener('input', awake)
       document.removeEventListener('compositionupdate', awake)
     }
-  }, [interactive, available, state])
+  }, [interactive, available, state, owner])
 
   function greet() {
     if (!available) return
     setSleeping(false)
-    setReaction({ expression: 'happy', expiresAt: Date.now() + 1800, key: 'touch-' + ++clickSequence.current })
+    setReaction({owner, value: {expression: 'happy', expiresAt: Date.now() + 1800, key: 'touch-' + ++clickSequence.current}})
   }
 
   const fallback = state === 'idle' && inputActive ? 'input'
     : sleeping && state === 'idle' ? 'sleepy' : statePoses[state]
-  const activeReaction = !protectedStates.has(state) && available ? reaction : undefined
+  const activeReaction = !protectedStates.has(state) && available && reaction?.owner === owner ? reaction?.value : undefined
   const pose = activeReaction?.expression ?? fallback
+  return {fallback, activeReaction, pose, sleeping, greet}
+}
 
-  useLayoutEffect(() => {
-    if (!root.current) return
-    const controller = new FaceMotion(root.current)
-    motion.current = controller
-    return () => {
-      controller.stop()
-      motion.current = null
-    }
-  }, [interactive])
-
-  useLayoutEffect(() => {
-    motion.current?.update({pose, fallback, key: activeReaction?.key, expiresAt: activeReaction?.expiresAt, animated})
-  }, [pose, fallback, activeReaction?.key, activeReaction?.expiresAt, animated, interactive])
+export function FaceSurface({attach, size, className = '', label = 'Agent 头像', statusLabel, state, pose, sleeping, motion, animation, greet, children}: {
+  attach?: (node: HTMLButtonElement | HTMLSpanElement | null) => void
+  size?: number; className?: string; label?: string; statusLabel?: string
+  state: ClaraFaceState; pose: FacePose; sleeping: boolean
+  motion: 'paused' | 'reduced' | 'full'; animation: 'running' | 'idle' | undefined
+  greet?: () => void; children?: ReactNode
+}) {
   const props = {
     ref: attach,
     className: 'clara-face ' + className,
-    style: size === undefined ? undefined : { width: size, height: size } as CSSProperties,
+    style: size === undefined ? undefined : {width: size, height: size},
     'data-state': state,
     'data-expression': pose,
     'data-sleeping': sleeping,
-    'data-motion': !available || !interactive ? 'paused' : reducedMotion ? 'reduced' : 'full',
+    'data-motion': motion,
+    'data-animation': animation,
   }
-  const art = <svg viewBox="0 0 128 128" aria-hidden="true" focusable="false" fill="none" strokeLinecap="round" strokeLinejoin="round">
-    <defs>
-      <clipPath id={id + '-crop'}>
-        <circle cx="64" cy="64" r="64" />
-      </clipPath>
-    </defs>
-    <g clipPath={`url(#${id}-crop)`}>
-      <path d="M0 0H128V128H0Z" fill="#fff3eb" />
-      <g className="clara-face-body">
-        <g className="clara-face-cheeks" fill="#f8c0d9" opacity={neutral.cheeks}>
-          <ellipse cx="21" cy="94" rx="10" ry="6.5" />
-          <ellipse cx="109" cy="94" rx="10" ry="6.5" />
-        </g>
-        <g className="clara-face-gaze">
-          <path className="clara-face-eye-left" d={eyePath(neutral.left)} fill="#bd61a8" />
-          <path className="clara-face-eye-right" d={eyePath(neutral.right)} fill="#bd61a8" />
-        </g>
-        <path className="clara-face-mouth" d={eyePath(neutral.mouth)} fill="#b9558a" opacity="0" />
-        <path d="M-40-40H168V92C145 85 131 61 122 29C127 54 129 76 122 89C111 73 104 43 96 16L79-8C83 23 84 46 79 62Q77 71 73 68C62 60 53 46 48 33C44 44 43 54 47 60C38 56 32 47 34 33C17 46-11 55-40 56Z"
-          fill="#f8bedd" />
-        <path d="M79-8C83 23 84 46 79 62Q77 71 73 68C74 64 76 58 77 51C80 32 78 6 73-8Z" fill="#eaa4ce" />
-      </g>
-    </g>
-  </svg>
+  const art = <>
+    {children}
+    <ClaraFaceStill pose={pose} />
+  </>
 
-  return interactive
+  return greet
     ? <TooltipButton {...props} label={label} tooltip={statusLabel ?? label} onClick={greet}>{art}</TooltipButton>
     : <span {...props} role="img" aria-label={label}>{art}</span>
 }

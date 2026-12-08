@@ -231,13 +231,35 @@ export function checkWikiDocument(doc: Node) {
   })
 }
 
+export function wikiMarkdownTokens(markdown: string) {
+  const context = {references: {}}
+  const tokens = tokenizer.parse(markdown, context)
+  return {tokens, references: Object.keys(context.references).length > 0}
+}
+
 export function parseWikiMarkdown(markdown: string): Node {
   const doc = parser.parse(markdown)
   checkWikiDocument(doc)
   return doc
 }
 
-export function serializeWikiMarkdown(doc: Node): string {
+export function serializeWikiMarkdown(doc: Node, listMarkers?: ReadonlyMap<Node, string>): string {
   checkWikiDocument(doc)
-  return serializer.serialize(doc, {tightLists: true})
+  const fileSerializer = listMarkers?.size ? new MarkdownSerializer({
+    ...serializer.nodes,
+    bullet_list(state, node) {
+      state.renderList(node, '  ', () => (listMarkers.get(node) ?? '*') + ' ')
+    },
+    ordered_list(state, node, parent, index) {
+      const marker = listMarkers.get(node)
+      if (!marker || marker === '.') {
+        serializer.nodes.ordered_list(state, node, parent, index)
+        return
+      }
+      const start = Number(node.attrs.order)
+      const width = String(start + node.childCount - 1).length
+      state.renderList(node, ' '.repeat(width + 2), index => String(start + index).padStart(width) + marker + ' ')
+    },
+  }, marks) : serializer
+  return fileSerializer.serialize(doc, {tightLists: true})
 }

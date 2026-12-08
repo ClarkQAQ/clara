@@ -21,14 +21,65 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions.
+type NostrAdmission int32
+
+const (
+	NostrAdmission_NOSTR_ADMISSION_OFF            NostrAdmission = 0
+	NostrAdmission_NOSTR_ADMISSION_CUSTODIED      NostrAdmission = 1
+	NostrAdmission_NOSTR_ADMISSION_PHONE_VERIFIED NostrAdmission = 2
+)
+
+// Enum value maps for NostrAdmission.
+var (
+	NostrAdmission_name = map[int32]string{
+		0: "NOSTR_ADMISSION_OFF",
+		1: "NOSTR_ADMISSION_CUSTODIED",
+		2: "NOSTR_ADMISSION_PHONE_VERIFIED",
+	}
+	NostrAdmission_value = map[string]int32{
+		"NOSTR_ADMISSION_OFF":            0,
+		"NOSTR_ADMISSION_CUSTODIED":      1,
+		"NOSTR_ADMISSION_PHONE_VERIFIED": 2,
+	}
+)
+
+func (x NostrAdmission) Enum() *NostrAdmission {
+	p := new(NostrAdmission)
+	*p = x
+	return p
+}
+
+func (x NostrAdmission) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NostrAdmission) Descriptor() protoreflect.EnumDescriptor {
+	return file_cloud_v1_runtime_settings_proto_enumTypes[0].Descriptor()
+}
+
+func (NostrAdmission) Type() protoreflect.EnumType {
+	return &file_cloud_v1_runtime_settings_proto_enumTypes[0]
+}
+
+func (x NostrAdmission) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use NostrAdmission.Descriptor instead.
+func (NostrAdmission) EnumDescriptor() ([]byte, []int) {
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{0}
+}
+
+// RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
 type RuntimeAccountSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Registration bool                   `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
 	// Go duration string, such as 720h.
-	SessionTtl    string `protobuf:"bytes,2,opt,name=session_ttl,json=sessionTtl,proto3" json:"session_ttl,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SessionTtl string `protobuf:"bytes,2,opt,name=session_ttl,json=sessionTtl,proto3" json:"session_ttl,omitempty"`
+	// Omit in an update to preserve the current requirement.
+	NostrAdmission *NostrAdmission `protobuf:"varint,3,opt,name=nostr_admission,json=nostrAdmission,proto3,enum=cloud.v1.NostrAdmission,oneof" json:"nostr_admission,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RuntimeAccountSettings) Reset() {
@@ -73,6 +124,13 @@ func (x *RuntimeAccountSettings) GetSessionTtl() string {
 		return x.SessionTtl
 	}
 	return ""
+}
+
+func (x *RuntimeAccountSettings) GetNostrAdmission() NostrAdmission {
+	if x != nil && x.NostrAdmission != nil {
+		return *x.NostrAdmission
+	}
+	return NostrAdmission_NOSTR_ADMISSION_OFF
 }
 
 // RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
@@ -353,7 +411,9 @@ type RuntimeBillingSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Tiers []*SubscriptionTier    `protobuf:"bytes,1,rep,name=tiers,proto3" json:"tiers,omitempty"`
 	// Specified by deployment configuration.
-	Currency      string `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
+	Currency string `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
+	// Tier assigned to newly created accounts. Empty means no automatic subscription.
+	DefaultTierId string `protobuf:"bytes,3,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -402,6 +462,13 @@ func (x *RuntimeBillingSettings) GetCurrency() string {
 	return ""
 }
 
+func (x *RuntimeBillingSettings) GetDefaultTierId() string {
+	if x != nil {
+		return x.DefaultTierId
+	}
+	return ""
+}
+
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 type RuntimeSettings struct {
 	state    protoimpl.MessageState  `protogen:"open.v1"`
@@ -413,8 +480,10 @@ type RuntimeSettings struct {
 	// Whether the deployment has a speech service connection configured.
 	SpeechConfigured bool                    `protobuf:"varint,6,opt,name=speech_configured,json=speechConfigured,proto3" json:"speech_configured,omitempty"`
 	Billing          *RuntimeBillingSettings `protobuf:"bytes,7,opt,name=billing,proto3" json:"billing,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Whether the deployment has a Nostr AuthZEN gateway configured.
+	NostrAuthzenConfigured bool `protobuf:"varint,8,opt,name=nostr_authzen_configured,json=nostrAuthzenConfigured,proto3" json:"nostr_authzen_configured,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *RuntimeSettings) Reset() {
@@ -494,6 +563,13 @@ func (x *RuntimeSettings) GetBilling() *RuntimeBillingSettings {
 		return x.Billing
 	}
 	return nil
+}
+
+func (x *RuntimeSettings) GetNostrAuthzenConfigured() bool {
+	if x != nil {
+		return x.NostrAuthzenConfigured
+	}
+	return false
 }
 
 type GetRuntimeSettingsRequest struct {
@@ -839,11 +915,13 @@ var File_cloud_v1_runtime_settings_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\x1a\x16cloud/v1/billing.proto\"]\n" +
+	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\x1a\x16cloud/v1/billing.proto\"\xb9\x01\n" +
 	"\x16RuntimeAccountSettings\x12\"\n" +
 	"\fregistration\x18\x01 \x01(\bR\fregistration\x12\x1f\n" +
 	"\vsession_ttl\x18\x02 \x01(\tR\n" +
-	"sessionTtl\"\xb3\x01\n" +
+	"sessionTtl\x12F\n" +
+	"\x0fnostr_admission\x18\x03 \x01(\x0e2\x18.cloud.v1.NostrAdmissionH\x00R\x0enostrAdmission\x88\x01\x01B\x12\n" +
+	"\x10_nostr_admission\"\xb3\x01\n" +
 	"\x14RuntimeAgentSettings\x120\n" +
 	"\x14max_concurrent_turns\x18\x01 \x01(\x03R\x12maxConcurrentTurns\x124\n" +
 	"\x16quota_concurrent_turns\x18\x02 \x01(\x03R\x14quotaConcurrentTurns\x123\n" +
@@ -862,10 +940,11 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\tcfg_scale\x18\x04 \x01(\x01R\bcfgScale\x12\x12\n" +
 	"\x04seed\x18\x05 \x01(\x03R\x04seed\x12'\n" +
 	"\x0frequest_timeout\x18\x06 \x01(\tR\x0erequestTimeout\x12&\n" +
-	"\x0fmax_audio_bytes\x18\a \x01(\x03R\rmaxAudioBytes\"f\n" +
+	"\x0fmax_audio_bytes\x18\a \x01(\x03R\rmaxAudioBytes\"\x8e\x01\n" +
 	"\x16RuntimeBillingSettings\x120\n" +
 	"\x05tiers\x18\x01 \x03(\v2\x1a.cloud.v1.SubscriptionTierR\x05tiers\x12\x1a\n" +
-	"\bcurrency\x18\x02 \x01(\tR\bcurrency\"\xfd\x02\n" +
+	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12&\n" +
+	"\x0fdefault_tier_id\x18\x03 \x01(\tR\rdefaultTierId\"\xb7\x03\n" +
 	"\x0fRuntimeSettings\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12:\n" +
 	"\aaccount\x18\x02 \x01(\v2 .cloud.v1.RuntimeAccountSettingsR\aaccount\x124\n" +
@@ -873,7 +952,8 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\astorage\x18\x04 \x01(\v2 .cloud.v1.RuntimeStorageSettingsR\astorage\x127\n" +
 	"\x06speech\x18\x05 \x01(\v2\x1f.cloud.v1.RuntimeSpeechSettingsR\x06speech\x12+\n" +
 	"\x11speech_configured\x18\x06 \x01(\bR\x10speechConfigured\x12:\n" +
-	"\abilling\x18\a \x01(\v2 .cloud.v1.RuntimeBillingSettingsR\abilling\"\x1b\n" +
+	"\abilling\x18\a \x01(\v2 .cloud.v1.RuntimeBillingSettingsR\abilling\x128\n" +
+	"\x18nostr_authzen_configured\x18\b \x01(\bR\x16nostrAuthzenConfigured\"\x1b\n" +
 	"\x19GetRuntimeSettingsRequest\"S\n" +
 	"\x1aGetRuntimeSettingsResponse\x125\n" +
 	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\xb9\x02\n" +
@@ -892,7 +972,11 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\x05patch\x18\x06 \x01(\v2\x1e.cloud.v1.RuntimeSettingsPatchH\x00R\x05patchB\a\n" +
 	"\x05group\"V\n" +
 	"\x1dUpdateRuntimeSettingsResponse\x125\n" +
-	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettingsB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings*l\n" +
+	"\x0eNostrAdmission\x12\x17\n" +
+	"\x13NOSTR_ADMISSION_OFF\x10\x00\x12\x1d\n" +
+	"\x19NOSTR_ADMISSION_CUSTODIED\x10\x01\x12\"\n" +
+	"\x1eNOSTR_ADMISSION_PHONE_VERIFIED\x10\x02B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_runtime_settings_proto_rawDescOnce sync.Once
@@ -906,47 +990,50 @@ func file_cloud_v1_runtime_settings_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_runtime_settings_proto_rawDescData
 }
 
+var file_cloud_v1_runtime_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_cloud_v1_runtime_settings_proto_goTypes = []any{
-	(*RuntimeAccountSettings)(nil),        // 0: cloud.v1.RuntimeAccountSettings
-	(*RuntimeAgentSettings)(nil),          // 1: cloud.v1.RuntimeAgentSettings
-	(*RuntimeStorageSettings)(nil),        // 2: cloud.v1.RuntimeStorageSettings
-	(*RuntimeSpeechVoice)(nil),            // 3: cloud.v1.RuntimeSpeechVoice
-	(*RuntimeSpeechSettings)(nil),         // 4: cloud.v1.RuntimeSpeechSettings
-	(*RuntimeBillingSettings)(nil),        // 5: cloud.v1.RuntimeBillingSettings
-	(*RuntimeSettings)(nil),               // 6: cloud.v1.RuntimeSettings
-	(*GetRuntimeSettingsRequest)(nil),     // 7: cloud.v1.GetRuntimeSettingsRequest
-	(*GetRuntimeSettingsResponse)(nil),    // 8: cloud.v1.GetRuntimeSettingsResponse
-	(*RuntimeSettingsPatch)(nil),          // 9: cloud.v1.RuntimeSettingsPatch
-	(*UpdateRuntimeSettingsRequest)(nil),  // 10: cloud.v1.UpdateRuntimeSettingsRequest
-	(*UpdateRuntimeSettingsResponse)(nil), // 11: cloud.v1.UpdateRuntimeSettingsResponse
-	(*SubscriptionTier)(nil),              // 12: cloud.v1.SubscriptionTier
+	(NostrAdmission)(0),                   // 0: cloud.v1.NostrAdmission
+	(*RuntimeAccountSettings)(nil),        // 1: cloud.v1.RuntimeAccountSettings
+	(*RuntimeAgentSettings)(nil),          // 2: cloud.v1.RuntimeAgentSettings
+	(*RuntimeStorageSettings)(nil),        // 3: cloud.v1.RuntimeStorageSettings
+	(*RuntimeSpeechVoice)(nil),            // 4: cloud.v1.RuntimeSpeechVoice
+	(*RuntimeSpeechSettings)(nil),         // 5: cloud.v1.RuntimeSpeechSettings
+	(*RuntimeBillingSettings)(nil),        // 6: cloud.v1.RuntimeBillingSettings
+	(*RuntimeSettings)(nil),               // 7: cloud.v1.RuntimeSettings
+	(*GetRuntimeSettingsRequest)(nil),     // 8: cloud.v1.GetRuntimeSettingsRequest
+	(*GetRuntimeSettingsResponse)(nil),    // 9: cloud.v1.GetRuntimeSettingsResponse
+	(*RuntimeSettingsPatch)(nil),          // 10: cloud.v1.RuntimeSettingsPatch
+	(*UpdateRuntimeSettingsRequest)(nil),  // 11: cloud.v1.UpdateRuntimeSettingsRequest
+	(*UpdateRuntimeSettingsResponse)(nil), // 12: cloud.v1.UpdateRuntimeSettingsResponse
+	(*SubscriptionTier)(nil),              // 13: cloud.v1.SubscriptionTier
 }
 var file_cloud_v1_runtime_settings_proto_depIdxs = []int32{
-	3,  // 0: cloud.v1.RuntimeSpeechSettings.voices:type_name -> cloud.v1.RuntimeSpeechVoice
-	12, // 1: cloud.v1.RuntimeBillingSettings.tiers:type_name -> cloud.v1.SubscriptionTier
-	0,  // 2: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
-	1,  // 3: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	2,  // 4: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	4,  // 5: cloud.v1.RuntimeSettings.speech:type_name -> cloud.v1.RuntimeSpeechSettings
-	5,  // 6: cloud.v1.RuntimeSettings.billing:type_name -> cloud.v1.RuntimeBillingSettings
-	6,  // 7: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	0,  // 8: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
-	1,  // 9: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	2,  // 10: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	4,  // 11: cloud.v1.RuntimeSettingsPatch.speech:type_name -> cloud.v1.RuntimeSpeechSettings
-	5,  // 12: cloud.v1.RuntimeSettingsPatch.billing:type_name -> cloud.v1.RuntimeBillingSettings
-	0,  // 13: cloud.v1.UpdateRuntimeSettingsRequest.account:type_name -> cloud.v1.RuntimeAccountSettings
-	1,  // 14: cloud.v1.UpdateRuntimeSettingsRequest.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	2,  // 15: cloud.v1.UpdateRuntimeSettingsRequest.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	4,  // 16: cloud.v1.UpdateRuntimeSettingsRequest.speech:type_name -> cloud.v1.RuntimeSpeechSettings
-	9,  // 17: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
-	6,  // 18: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	19, // [19:19] is the sub-list for method output_type
-	19, // [19:19] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	0,  // 0: cloud.v1.RuntimeAccountSettings.nostr_admission:type_name -> cloud.v1.NostrAdmission
+	4,  // 1: cloud.v1.RuntimeSpeechSettings.voices:type_name -> cloud.v1.RuntimeSpeechVoice
+	13, // 2: cloud.v1.RuntimeBillingSettings.tiers:type_name -> cloud.v1.SubscriptionTier
+	1,  // 3: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 4: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 5: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	5,  // 6: cloud.v1.RuntimeSettings.speech:type_name -> cloud.v1.RuntimeSpeechSettings
+	6,  // 7: cloud.v1.RuntimeSettings.billing:type_name -> cloud.v1.RuntimeBillingSettings
+	7,  // 8: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
+	1,  // 9: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 10: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 11: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	5,  // 12: cloud.v1.RuntimeSettingsPatch.speech:type_name -> cloud.v1.RuntimeSpeechSettings
+	6,  // 13: cloud.v1.RuntimeSettingsPatch.billing:type_name -> cloud.v1.RuntimeBillingSettings
+	1,  // 14: cloud.v1.UpdateRuntimeSettingsRequest.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 15: cloud.v1.UpdateRuntimeSettingsRequest.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 16: cloud.v1.UpdateRuntimeSettingsRequest.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	5,  // 17: cloud.v1.UpdateRuntimeSettingsRequest.speech:type_name -> cloud.v1.RuntimeSpeechSettings
+	10, // 18: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
+	7,  // 19: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_runtime_settings_proto_init() }
@@ -955,6 +1042,7 @@ func file_cloud_v1_runtime_settings_proto_init() {
 		return
 	}
 	file_cloud_v1_billing_proto_init()
+	file_cloud_v1_runtime_settings_proto_msgTypes[0].OneofWrappers = []any{}
 	file_cloud_v1_runtime_settings_proto_msgTypes[10].OneofWrappers = []any{
 		(*UpdateRuntimeSettingsRequest_Account)(nil),
 		(*UpdateRuntimeSettingsRequest_Agent)(nil),
@@ -967,13 +1055,14 @@ func file_cloud_v1_runtime_settings_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_runtime_settings_proto_rawDesc), len(file_cloud_v1_runtime_settings_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_cloud_v1_runtime_settings_proto_goTypes,
 		DependencyIndexes: file_cloud_v1_runtime_settings_proto_depIdxs,
+		EnumInfos:         file_cloud_v1_runtime_settings_proto_enumTypes,
 		MessageInfos:      file_cloud_v1_runtime_settings_proto_msgTypes,
 	}.Build()
 	File_cloud_v1_runtime_settings_proto = out.File

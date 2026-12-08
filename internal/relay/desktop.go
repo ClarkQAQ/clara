@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/apperror"
 	"clara/internal/auth"
+	"clara/internal/authzen"
 	"clara/internal/id"
 )
 
@@ -18,6 +20,15 @@ import (
 func (s *Service) DesktopResponses(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	account, err := s.Auth.AuthenticateDesktop(r.Context(), r.Header.Get("Authorization"))
+	if errors.Is(err, authzen.ErrDenied) || errors.Is(err, auth.ErrNostrDisabled) || errors.Is(err, authzen.ErrUnavailable) {
+		status := http.StatusForbidden
+		if errors.Is(err, authzen.ErrUnavailable) {
+			status = http.StatusServiceUnavailable
+		}
+		detail, _ := apperror.Details(err)
+		_ = writeError(w, status, detail.Reason, apperror.PublicMessage(err))
+		return
+	}
 	if errors.Is(err, auth.ErrCredentials) {
 		_ = writeError(w, http.StatusUnauthorized, "unauthorized", "A desktop session is required")
 		return

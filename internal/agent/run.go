@@ -37,6 +37,7 @@ import (
 type job struct {
 	turn, conversation, account, title, kind, cwd string
 	modelAlias, effort, retiredMode               string
+	planID                                        string
 	plan, temporary                               bool
 	project                                       *projectWorkspace
 	researchCleanup                               *researchTaskCleanup
@@ -46,24 +47,28 @@ type job struct {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
-	PromptWindow       json.RawMessage `json:"-"`
-	Temporary          bool            `json:",omitempty"`
-	PrivateImage       bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
-	PendingMemory      []memoryChange  `json:",omitempty"`
-	PendingInputs      int             `json:",omitempty"` // Unsent messages at the end of History.
-	Rewrite            *contextRewrite `json:",omitempty"`
-	ContextVersion     int64
-	StagedFinal        bool
-	History            []model.Message
-	Staged             []model.Message
-	Results            map[string]model.Message
-	Effects            map[string]bool
-	ReadCalls          map[string]bool
-	Final              string
-	Complete           bool
-	ReplyReminderFor   int64  `json:",omitempty"`
-	ReplyAcceptedFor   *int64 `json:",omitempty"`
-	StagedReplyInputID int64  `json:",omitempty"`
+	PromptWindow         json.RawMessage `json:"-"`
+	Temporary            bool            `json:",omitempty"`
+	PrivateImage         bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
+	PendingMemory        []memoryChange  `json:",omitempty"`
+	PendingInputs        int             `json:",omitempty"` // Unsent messages at the end of History.
+	Rewrite              *contextRewrite `json:",omitempty"`
+	ContextVersion       int64
+	StagedFinal          bool
+	History              []model.Message
+	Staged               []model.Message
+	Results              map[string]model.Message
+	Effects              map[string]bool
+	ReadCalls            map[string]bool
+	Final                string
+	Complete             bool
+	PlanOutcome          string `json:",omitempty"`
+	PlanSummary          string `json:",omitempty"`
+	ReplyReminderFor     int64  `json:",omitempty"`
+	ReplyAcceptedFor     *int64 `json:",omitempty"`
+	StagedReplyInputID   int64  `json:",omitempty"`
+	ModelReplayable      *bool  `json:",omitempty"`
+	ContinuationSequence int64  `json:",omitempty"`
 }
 
 func (state *checkpoint) appendPendingInputs(messages ...model.Message) {
@@ -105,6 +110,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		defer func() { j.researchCleanup.finish(ctx, runErr) }()
 	}
 	j.temporary = j.temporary || state.Temporary
+	state.ModelReplayable = new(false)
 	if j.temporary {
 		ctx = relay.WithoutRequestBodyLogging(ctx)
 	}
@@ -157,6 +163,12 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 					continue
 				}
 			}
+			if j.planID != "" && state.PlanOutcome == "" {
+				if err := s.continueTrackedPlan(ctx, j, state); err != nil {
+					return err
+				}
+				continue
+			}
 			finished, err := s.complete(ctx, j, state)
 			if err != nil || finished {
 				return err
@@ -168,6 +180,7 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 		}
 		language, modelErr := s.languageModel(ctx, j.account, j.modelAlias, j.effort)
 		if language == nil || modelErr != nil {
+			state.ModelReplayable = new(true)
 			s.Log.WarnContext(ctx, "agent model unavailable", "error_type", fmt.Sprintf("%T", modelErr))
 			failure := relay.Failure{Code: "model_not_configured", Message: "No model is configured."}
 			switch {
@@ -273,7 +286,8 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			if err := finishRunContextOperations(ctx, s.DB, tx, j.conversation, j.turn, pendingOperation, "interrupted"); err != nil {
 				return err
 			}
-			if err := clearReasoningPreview(ctx, tx.Client(), j.turn); err != nil {
+			if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn),
+				event.KindIn("text.delta", "reasoning.preview", ModelRetryEvent, ModelRetryEndEvent, ModelPartialEvent)).Exec(ctx); err != nil {
 				return err
 			}
 			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "resume", "Resumed from a checkpoint")
@@ -676,7 +690,7 @@ func (s *Service) runWorkspaceFiles(j job, cwd func() string) agentfs.Files {
 	}
 }
 
-func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
+func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool, func() string) {
 	var workspace atomic.Value
 	root := workspaceRoot(j.project)
 	workspace.Store(agentfs.WorkspaceCwd(j.cwd, root))
@@ -702,10 +716,16 @@ func (s *Service) assembleTools(j job) ([]tool.Tool, func() string) {
 	if j.tick != nil {
 		plan = &tool.MemoryPlan{}
 	}
-	tools = append(tools, tool.GetPlan(plan), tool.UpdatePlan(plan))
-	if j.kind == "ordinary" && !j.temporary {
-		tools = append(tools, s.goalTools(j)...)
+	updatePlan := tool.UpdatePlan(plan)
+	if j.planID != "" {
+		updatePlan = tool.UpdateTrackedPlan(func(ctx context.Context, update tool.PlanUpdate) error {
+			if len(checkpoints) == 0 {
+				return ErrInvalid
+			}
+			return s.updateTrackedPlan(ctx, j, checkpoints[0], update)
+		})
 	}
+	tools = append(tools, tool.GetPlan(plan), updatePlan)
 	if s.Calendar != nil {
 		tools = append(tools, s.calendarReadTools(j.account)...)
 		tools = append(tools, s.calendarWriteTools(j)...)
@@ -722,7 +742,7 @@ func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language
 }
 
 func (s *Service) streamConversation(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, role agentRole) error {
-	tools, cwd := s.assembleTools(j)
+	tools, cwd := s.assembleTools(j, state)
 	return s.streamModel(ctx, j, state, language, tools, cwd, role)
 }
 
@@ -763,9 +783,13 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			*state = next
 			return nil
 		},
-		compress: func(ctx context.Context, history []model.Message) ([]model.Message, error) {
+		compress: func(ctx context.Context, operation string, history []model.Message) ([]model.Message, error) {
 			window, _ := prompt.LoadWindow(state.PromptWindow)
-			result, err := currentPrompt.prepare(ctx, language, history, window, true)
+			p := currentPrompt
+			p.compactionRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
+				s.emitCompactionRetry(ctx, j.conversation, operation, attempt, cause, delay)
+			}
+			result, err := p.prepare(ctx, language, history, window, true)
 			return result.History, err
 		},
 	}
@@ -839,7 +863,17 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					privateTools = []string{imageViewToolName}
 				}
 			}
-			return tool.TaskSetup{Model: language, Tools: taskTools, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+			retryAttempt := 0
+			waitingToRetry := false
+			childModel := runModel{LanguageModel: language, start: func(ctx context.Context) (context.Context, error) {
+				if waitingToRetry {
+					s.emitModelRetry(ctx, j, modelRetryStatus{Scope: "task", ScopeID: spec.Name})
+					waitingToRetry = false
+				}
+				return ctx, ctx.Err()
+			}}
+			prepareChild := func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+				retryAttempt = 0
 				if len(privateTools) > 0 {
 					ctx = relay.WithPrivateResponseTool(ctx, privateTools...)
 				}
@@ -884,12 +918,24 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					err = ctx.Err()
 				}
 				return agentfs.WithTimezone(ctx, childPrompt.timezone), result, err
-			}}, nil
+			}
+			return tool.TaskSetup{Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
+				OnRetry: func(ctx context.Context, err *core.ProviderError, delay time.Duration) {
+					retryAttempt++
+					waitingToRetry = true
+					status := retryStatus(retryAttempt, delay, err)
+					status.Scope, status.ScopeID = "task", spec.Name
+					s.emitModelRetry(ctx, j, status)
+				},
+				PrepareStep: prepareChild}, nil
 		}, 3, 1)
 		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message {
 			return slices.Clone(redactImageCalls(state.History))
 		},
 			Publish: func(ctx context.Context, info tool.TaskInfo) error {
+				if info.Status == "completed" || info.Status == "failed" || info.Status == "cancelled" {
+					s.emitModelRetry(ctx, j, modelRetryStatus{Scope: "task", ScopeID: info.Name})
+				}
 				return s.emitRunning(ctx, j, "task", info.Name+" · "+info.Status)
 			}})
 		defer func() {
@@ -910,7 +956,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		}()
 	}
 	tools = s.appendRunTools(ctx, j, tools, language, editor, tasks, &stepUsage)
-	engine := core.NewAgent(language, core.WithTools(tools...))
 	var options model.ProviderOptions
 	if j.effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(j.effort))
@@ -925,11 +970,38 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 	var lastLocalToolCall string
 	stopPreview := func() {}
 	defer func() { stopPreview() }()
+	attempt := 0
+	startAttempt := func(attemptCtx context.Context) (context.Context, error) {
+		stopPreview()
+		reasoning = nil
+		if err := s.startModelAttempt(attemptCtx, j); err != nil {
+			return attemptCtx, err
+		}
+		if details && !state.PrivateImage {
+			attemptCtx, reasoning = relay.CaptureReasoning(attemptCtx)
+			stopPreview = s.watchReasoningPreview(attemptCtx, j, reasoning)
+		}
+		return attemptCtx, nil
+	}
+	engine := core.NewAgent(runModel{LanguageModel: language, start: startAttempt}, core.WithTools(tools...))
 	_, err := engine.Stream(ctx, core.AgentStreamCall{
 		ProviderOptions: options,
 		Messages:        state.History,
 		Steer:           drain,
+		MaxRetries:      new(modelRetryLimit),
+		// Each request opens a new timeline with its own reasoning capture.
+		OnStreamReset: func() error { return nil },
+		OnRetry: func(err *core.ProviderError, delay time.Duration) {
+			attempt++
+			s.emitModelRetry(ctx, j, retryStatus(attempt, delay, err))
+		},
+		OnModelError: func(err error, replayable bool) {
+			var persistence *checkpointError
+			state.ModelReplayable = new(replayable && !errors.As(err, &persistence))
+		},
 		OnStepStart: func(step int) error {
+			attempt = 0
+			state.ModelReplayable = new(false)
 			stepNumber, stepStarted = step, time.Now()
 			s.Log.DebugContext(ctx, "agent model step started", "step", step)
 			return nil
@@ -947,6 +1019,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					return ctx, core.PrepareStepResult{}, err
 				}
 				if used >= limit {
+					state.ModelReplayable = new(true)
 					return ctx, core.PrepareStepResult{}, ErrTokenQuota
 				}
 			}
@@ -1019,11 +1092,15 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			currentPrompt.memory = nil
 			p.pendingInputs = state.PendingInputs
 			p.startCompaction = startCompaction
+			p.compactionRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
+				s.emitCompactionRetry(ctx, j.conversation, automaticOperation, attempt, cause, delay)
+			}
 			if rewritten {
 				window = prompt.Window{}
 			}
 			result, err := p.prepare(ctx, language, history, window, false)
 			if err != nil {
+				state.ModelReplayable = new(relay.DiagnoseFailure(err).Code != "")
 				return ctx, core.PrepareStepResult{}, err
 			}
 			var viewed bool
@@ -1044,18 +1121,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				editor.observe(result.History)
 			}
 			nextWindow = result.ContextState
-			if details {
-				stopPreview()
-				if err := s.emitRunning(ctx, j, "model.start", ""); err != nil {
-					return ctx, core.PrepareStepResult{}, err
-				}
-				if !state.PrivateImage {
-					ctx, reasoning = relay.CaptureReasoning(ctx)
-					stopPreview = s.watchReasoningPreview(ctx, j, reasoning)
-				} else {
-					reasoning = nil
-				}
-			}
 			return agentfs.WithTimezone(ctx, p.timezone), result, nil
 		},
 		OnHistory: func(history []model.Message) error {
@@ -1228,6 +1293,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if j.inPlanMode() {
 				return tool.PlanOnly(toolCtx, info, call)
 			}
+			if j.planID != "" && info.Name == "update_plan" {
+				return nil
+			}
 			if info.Effect == tool.EffectRead || localTaskTool(info.Name) || info.Name == questionToolName || info.Name == "compress_context" || info.Name == "fold_context" ||
 				(info.Name == faceExpressionToolName && info.Effect == tool.EffectInteraction) {
 				return nil
@@ -1298,9 +1366,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if err := recordUsage(ctx, tx, j.account, step.Usage); err != nil {
 					return err
 				}
-				if j.kind == "ordinary" {
-					return chargeGoal(ctx, s.DB, tx, j.conversation, step.Usage)
-				}
 				return nil
 			}); err != nil {
 				return err
@@ -1319,6 +1384,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.emitRunning(ctx, j, "step", marker)
 		},
 	})
+	if steeringErr != nil {
+		state.ModelReplayable = new(false)
+	}
 	return errors.Join(err, steeringErr)
 }
 
@@ -1389,14 +1457,22 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 		return err
 	}
 	resident := current.Kind == run.KindClara
-	if state.Final != "" && !resident {
+	resumable := status == "failed" && state.ModelReplayable != nil && *state.ModelReplayable
+	if state.Final != "" && !resident && !resumable {
+		var proposal Proposal
 		var isProposal bool
 		if j.inPlanMode() && status == "completed" {
-			_, isProposal = ParseProposal(state.Final)
+			proposal, isProposal = ParseProposal(state.Final)
 		}
-		if err := tx.Message.Create().SetKey(answerMessageKey(j.turn)).SetConversationID(j.conversation).SetTurnID(j.turn).
+		key := answerMessageKey(j.turn)
+		if err := tx.Message.Create().SetKey(key).SetConversationID(j.conversation).SetTurnID(j.turn).
 			SetRole("assistant").SetBody(state.Final).SetCreatedAt(now()).SetPlanProposal(isProposal).Exec(ctx); err != nil {
 			return err
+		}
+		if isProposal {
+			if err := persistProposal(ctx, store, tx, j, key, proposal); err != nil {
+				return err
+			}
 		}
 		if status == "completed" && strings.TrimSpace(state.Final) != "" {
 			pending, err := tx.ConversationTitleJob.Query().Where(conversationtitlejob.ConversationIDEQ(j.conversation),
@@ -1431,9 +1507,17 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 	if err := finish.Exec(ctx); err != nil {
 		return err
 	}
+	if err := finishPlanRun(ctx, store, tx, current, state, status); err != nil {
+		return err
+	}
 	floor, err := tx.Event.Query().Where(event.TurnIDEQ(j.turn), event.KindEQ("text.delta")).Order(ent.Desc(event.FieldID)).FirstID(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return err
+	}
+	if status == "failed" && floor != 0 && !resident {
+		if err := saveFailedModelPreview(ctx, store, tx, j); err != nil {
+			return err
+		}
 	}
 	chat, err := tx.Conversation.Get(ctx, j.conversation)
 	if err != nil {
@@ -1446,10 +1530,10 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 	if err := update.Exec(ctx); err != nil {
 		return err
 	}
-	if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn), event.KindIn("text.delta", "reasoning.preview")).Exec(ctx); err != nil {
+	if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn), event.KindIn("text.delta", "reasoning.preview", ModelRetryEvent, ModelRetryEndEvent)).Exec(ctx); err != nil {
 		return err
 	}
-	if err := finishDelegations(ctx, store, tx, j.turn, status, state.Final, detail); err != nil {
+	if err := finishDelegations(ctx, store, tx, j.turn, status, state.Final, detail, state.ContinuationSequence); err != nil {
 		return err
 	}
 	if err := cancelSynchronousQuestions(ctx, store, tx, j); err != nil {

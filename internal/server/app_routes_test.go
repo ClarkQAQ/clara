@@ -44,6 +44,57 @@ func TestAppPageRouting(t *testing.T) {
 	}
 }
 
+func TestFacePreviewPageRouting(t *testing.T) {
+	const preview = "<!doctype html><title>Clara face preview</title>"
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("app shell"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "face-preview.html")
+	if err := os.WriteFile(file, []byte(preview), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := (&Server{}).Handler(config.Env{WebRoot: root})
+	for _, path := range []string{"/debug/clara-face", "/debug/clara-face/?mode=still"} {
+		t.Run(path, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+			etag := response.Header().Get("ETag")
+			if response.Code != http.StatusOK || response.Body.String() != preview || etag == "" ||
+				response.Header().Get("Content-Type") != "text/html; charset=utf-8" || response.Header().Get("Cache-Control") != "no-cache" {
+				t.Fatalf("GET: status %d, headers %v, body %q", response.Code, response.Header(), response.Body.String())
+			}
+
+			head := httptest.NewRecorder()
+			handler.ServeHTTP(head, httptest.NewRequest(http.MethodHead, path, nil))
+			if head.Code != http.StatusOK || head.Body.Len() != 0 || head.Header().Get("ETag") != etag {
+				t.Fatalf("HEAD: status %d, headers %v, body %q", head.Code, head.Header(), head.Body.String())
+			}
+
+			conditional := httptest.NewRequest(http.MethodGet, path, nil)
+			conditional.Header.Set("If-None-Match", etag)
+			cached := httptest.NewRecorder()
+			handler.ServeHTTP(cached, conditional)
+			if cached.Code != http.StatusNotModified || cached.Body.Len() != 0 {
+				t.Fatalf("conditional GET: status %d, body %q", cached.Code, cached.Body.String())
+			}
+		})
+	}
+	alias := httptest.NewRecorder()
+	handler.ServeHTTP(alias, httptest.NewRequest(http.MethodGet, "/face-preview.html", nil))
+	if alias.Code != http.StatusNotFound {
+		t.Fatalf("GET /face-preview.html: status %d, want 404", alias.Code)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	missing := httptest.NewRecorder()
+	handler.ServeHTTP(missing, httptest.NewRequest(http.MethodGet, "/debug/clara-face", nil))
+	if missing.Code != http.StatusNotFound {
+		t.Fatalf("GET with missing preview: status %d, want 404", missing.Code)
+	}
+}
+
 func TestPWAResources(t *testing.T) {
 	root := t.TempDir()
 	for name, body := range map[string]string{

@@ -135,6 +135,13 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	timeline, err := cloud.GetTimeline(ctx, wikiRPCRequest(token, &v1.GetTimelineRequest{Id: opened.Msg.ConversationId}))
+	if err != nil || !timeline.Msg.GetPlanMode() {
+		t.Fatalf("knowledge conversation did not default to plan mode: %v", err)
+	}
+	if _, err := cloud.SetPlanMode(ctx, wikiRPCRequest(token, &v1.SetPlanModeRequest{Id: opened.Msg.ConversationId, Enabled: false})); err != nil {
+		t.Fatal(err)
+	}
 	watch, err := pages.WatchPage(ctx, wikiRPCRequest(token, &v1.WatchKnowledgePageRequest{SpaceId: key.SpaceId, PageId: key.PageId,
 		ClientId: "one:wiki-rpc-test", AfterRevision: page.Msg.Revision}))
 	if err != nil {

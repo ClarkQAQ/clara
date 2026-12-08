@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 
 	"clara/pkg/core"
@@ -19,6 +20,14 @@ type PlanStep struct {
 type PlanState struct {
 	Explanation string     `json:"explanation,omitempty"`
 	Steps       []PlanStep `json:"plan"`
+}
+
+// PlanUpdate can update a checklist and record the outcome of an approved plan.
+type PlanUpdate struct {
+	Explanation string     `json:"explanation,omitempty"`
+	Steps       []PlanStep `json:"plan,omitempty"`
+	Status      string     `json:"status,omitempty" enum:"completed,blocked"`
+	Summary     string     `json:"summary,omitempty"`
 }
 
 type PlanStore interface {
@@ -50,17 +59,9 @@ func (p *MemoryPlan) SetPlan(_ context.Context, state PlanState) error {
 func UpdatePlan(store PlanStore) Tool {
 	return Func(Definition{Name: "update_plan", Description: "Update the execution checklist. Keep at most one step in progress.", Effects: []Effect{EffectState}},
 		func(ctx context.Context, state PlanState) (Result, error) {
-			if len(state.Steps) > 64 || len(state.Explanation) > 4096 {
-				return Result{}, errs.New(errs.CodeLimit, "plan is too large")
-			}
-			progress := 0
-			for _, step := range state.Steps {
-				if step.Step == "" || len(step.Step) > 1024 {
-					return Result{}, errs.New(errs.CodeInvalidArgument, "invalid plan step")
-				}
-				if step.Status == "in_progress" {
-					progress++
-				}
+			progress, err := validateChecklist(state)
+			if err != nil {
+				return Result{}, err
 			}
 			if progress > 1 {
 				return ErrorResult("Keep at most one step in progress."), nil
@@ -70,6 +71,67 @@ func UpdatePlan(store PlanStore) Tool {
 			}
 			return TextResult("Plan updated."), nil
 		})
+}
+
+func UpdateTrackedPlan(apply func(context.Context, PlanUpdate) error) Tool {
+	return Func(Definition{
+		Name: "update_plan", Effects: []Effect{EffectState},
+		Description: "Track the approved plan's steps. Set status to completed only after verifying every step and providing a summary of the verification. Use blocked with a summary when progress needs input or an external change. Omit plan to keep the current checklist.",
+	}, func(ctx context.Context, update PlanUpdate) (Result, error) {
+		if err := apply(ctx, update); err != nil {
+			return Result{}, err
+		}
+		return TextResult("Plan updated."), nil
+	})
+}
+
+// ValidatePlanUpdate applies a typed update before the host checkpoints the plan.
+func ValidatePlanUpdate(current PlanState, update PlanUpdate) (PlanState, error) {
+	if update.Steps != nil {
+		current.Steps = update.Steps
+	}
+	if update.Explanation != "" {
+		current.Explanation = update.Explanation
+	}
+	progress, err := validateChecklist(current)
+	if err != nil {
+		return PlanState{}, err
+	}
+	if progress > 1 {
+		return PlanState{}, errs.New(errs.CodeInvalidArgument, "keep at most one step in progress")
+	}
+	switch update.Status {
+	case "":
+		return current, nil
+	case "completed", "blocked":
+		if strings.TrimSpace(update.Summary) == "" || len(update.Summary) > 4096 {
+			return PlanState{}, errs.New(errs.CodeInvalidArgument, "provide an outcome summary of at most 4096 bytes")
+		}
+	default:
+		return PlanState{}, errs.New(errs.CodeInvalidArgument, "invalid plan outcome")
+	}
+	if update.Status == "completed" && (len(current.Steps) == 0 || slices.ContainsFunc(current.Steps, func(step PlanStep) bool {
+		return step.Status != "completed"
+	})) {
+		return PlanState{}, errs.New(errs.CodeInvalidArgument, "complete every plan step before reporting completion")
+	}
+	return current, nil
+}
+
+func validateChecklist(state PlanState) (int, error) {
+	if len(state.Steps) > 64 || len(state.Explanation) > 4096 {
+		return 0, errs.New(errs.CodeLimit, "plan is too large")
+	}
+	progress := 0
+	for _, step := range state.Steps {
+		if step.Step == "" || len(step.Step) > 1024 {
+			return 0, errs.New(errs.CodeInvalidArgument, "invalid plan step")
+		}
+		if step.Status == "in_progress" {
+			progress++
+		}
+	}
+	return progress, nil
 }
 
 func GetPlan(store PlanStore) Tool {

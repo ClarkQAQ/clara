@@ -217,6 +217,7 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 			inspection.Active = true
 			inspection.activeState = string(active.State)
 			j.turn, j.modelAlias, j.effort = active.ID, active.ModelAlias, active.ReasoningEffort
+			j.planID = active.PlanID
 			if active.PlanMode != nil {
 				j.plan = *active.PlanMode
 			}

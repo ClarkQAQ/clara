@@ -18,6 +18,7 @@ import (
 
 	"clara/internal/apipath"
 	"clara/internal/apperror"
+	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -70,6 +71,13 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.connectDesktop)))
 	api.POST("/desktop/devices", echo.WrapHandler(http.HandlerFunc(s.listDesktopDevices)))
 	api.POST("/desktop/call", echo.WrapHandler(http.HandlerFunc(s.callDesktop)))
+	nostr := api.Group("/nostr")
+	nostr.POST("/login", echo.WrapHandler(http.HandlerFunc(s.nostrLogin)))
+	nostr.POST("/link/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrLink)))
+	nostr.POST("/link", echo.WrapHandler(s.finishNostrAction(auth.NostrLink)))
+	nostr.POST("/reauth/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrReauth)))
+	nostr.POST("/reauth", echo.WrapHandler(s.finishNostrAction(auth.NostrReauth)))
+	nostr.POST("/unlink", echo.WrapHandler(http.HandlerFunc(s.unlinkNostr)))
 	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(handler), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
@@ -139,6 +147,16 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 			serveWebContent(w, r, contentType, content)
 		}))
 	}
+	serveFacePreview := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		content, err := fs.ReadFile(root, "face-preview.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		serveWebContent(w, r, "text/html; charset=utf-8", content)
+	})
+	registerGet(app, "/debug/clara-face", serveFacePreview)
+	registerGet(app, "/debug/clara-face/", serveFacePreview)
 	serveApp := func(w http.ResponseWriter, r *http.Request) {
 		content, err := fs.ReadFile(root, "index.html")
 		if err != nil {
@@ -146,7 +164,11 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 			apperror.WriteHTTP(w, http.StatusServiceUnavailable, "web_build_missing", "Run bun run build first")
 			return
 		}
-		w.Header().Set("Content-Security-Policy", officePreviewPolicy(w.Header().Get("Content-Security-Policy")))
+		policy := officePreviewPolicy(w.Header().Get("Content-Security-Policy"))
+		if s.Auth.NostrEnabled() {
+			policy = nostrSignerPolicy(policy)
+		}
+		w.Header().Set("Content-Security-Policy", policy)
 		serveWebContent(w, r, "text/html; charset=utf-8", content)
 	}
 	for _, route := range web.PageRoutes() {
@@ -174,6 +196,14 @@ func officePreviewPolicy(policy string) string {
 		" 'sha256-KcQceXp/gd6fdIRCKzyhvdeGgPyFgrzA+cbQ7U1WGm0='" +
 		" 'sha256-qYuIDdJXUqBt58H4sJCWtdjo9/oe38XvLoqDPmxO3R0='" +
 		" 'sha256-+QwLId+9cORXmQmxoRlzfC4sYZKfGj/mZM7xEFICVhs='"
+}
+
+func nostrSignerPolicy(policy string) string {
+	const connect = "connect-src 'self'"
+	if strings.Contains(policy, connect) {
+		return strings.Replace(policy, connect, connect+" wss:", 1)
+	}
+	return policy + "; " + connect + " wss:"
 }
 
 type webOriginKey struct{}
@@ -264,7 +294,9 @@ func redirectHTTPPath(c *echo.Context, escaped string) error {
 func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
-		apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
+		if !writeNostrAdmissionError(w, err) {
+			apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
+		}
 		return
 	}
 	name, err := blobPath(r)

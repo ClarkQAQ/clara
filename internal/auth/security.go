@@ -51,6 +51,7 @@ func securityVerified(row *ent.Session) bool {
 
 type SecurityState struct {
 	AccountID        string
+	NostrPubkey      string
 	HasPassword      bool
 	AllowChanges     bool
 	RecentlyVerified bool
@@ -61,18 +62,27 @@ func (s Service) SecurityState(ctx context.Context, authorization string) (Secur
 	if err != nil {
 		return SecurityState{}, err
 	}
+	if err := s.checkAdmissionSource(ctx, row.NostrPubkey, row.AccountID, row.OriginID); err != nil {
+		return SecurityState{}, err
+	}
 	return SecurityState{
-		AccountID: value.ID, HasPassword: value.PasswordHash != "",
+		AccountID: value.ID, NostrPubkey: value.NostrPubkey, HasPassword: value.PasswordHash != "",
 		AllowChanges: row.OriginID == "", RecentlyVerified: securityVerified(row),
 	}, nil
 }
 
 func (s Service) securitySession(ctx context.Context, tx *ent.Tx, authorization string, requireRecent bool) (*ent.Account, *ent.Session, error) {
-	db := s.DB.Client
 	if tx != nil {
-		db = tx.Client()
+		return directSecuritySession(ctx, tx.Client(), sessionDigest(authorization), requireRecent)
 	}
-	return directSecuritySession(ctx, db, sessionDigest(authorization), requireRecent)
+	owner, login, err := directSecuritySession(ctx, s.DB.Client, sessionDigest(authorization), requireRecent)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.checkAdmissionSource(ctx, login.NostrPubkey, login.AccountID, login.OriginID); err != nil {
+		return nil, nil, err
+	}
+	return owner, login, nil
 }
 
 func directSecuritySession(ctx context.Context, db *ent.Client, id string, requireRecent bool) (*ent.Account, *ent.Session, error) {
@@ -123,7 +133,7 @@ func markSecurityVerified(ctx context.Context, tx *ent.Tx, id string) error {
 }
 
 func (s Service) hasLoginMethod(ctx context.Context, tx *ent.Tx, value *ent.Account, rpID string, issuers []string) (bool, error) {
-	if value.PasswordHash != "" {
+	if (value.Email != "" && value.PasswordHash != "") || (value.NostrPubkey != "" && s.NostrEnabled()) {
 		return true, nil
 	}
 	if rpID != "" {

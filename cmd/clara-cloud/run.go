@@ -21,6 +21,7 @@ import (
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
+	"clara/internal/authzen"
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/calendar"
@@ -215,7 +216,12 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	agents.ChannelTyping = channels.TrackTyping
 	agents.AwaitChannelDelivery = channels.AwaitDelivery
-	authentication := auth.Service{DB: database, Blobs: objects, Config: cfg, Settings: settings}
+	admission, err := authzen.New(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer admission.Close()
+	authentication := auth.Service{DB: database, Blobs: objects, Config: cfg, Settings: settings, AuthZEN: admission}
 	oidc, err := auth.NewOIDC(authentication, cfg)
 	if err != nil {
 		return err

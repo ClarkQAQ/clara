@@ -3,11 +3,6 @@ package server
 import (
 	"encoding/json"
 	"errors"
-	"image"
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
-	"io"
 	"io/fs"
 	"mime"
 	"net/http"
@@ -17,7 +12,6 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/blob"
 	"github.com/labstack/echo/v5"
-	_ "golang.org/x/image/webp"
 )
 
 func (s *Server) libraryRoutes(api *echo.Group) {
@@ -31,13 +25,16 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 	registerGet(api, "/library/skills/zip", s.libraryAuth(s.downloadSkills))
 	registerGet(api, "/library/stickers", s.libraryAuth(s.listStickers))
 	api.Any("/library/stickers/file", echo.WrapHandler(s.libraryAuth(s.stickerFile)))
+	s.packRoutes(api)
 }
 
 func (s *Server) libraryAuth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
 		if err != nil {
-			apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
+			if !writeNostrAdmissionError(w, err) {
+				apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
+			}
 			return
 		}
 		w.Header().Set("Cache-Control", "private, no-store")
@@ -120,6 +117,10 @@ func (s *Server) listStickers(w http.ResponseWriter, r *http.Request, account st
 		s.libraryError(w, r, err)
 		return
 	}
+	libraryJSON(w, http.StatusOK, map[string]any{"files": stickerSummaries(entries)})
+}
+
+func stickerSummaries(entries []blob.Entry) []stickerEntry {
 	result := make([]stickerEntry, 0, len(entries))
 	for _, entry := range entries {
 		kind := ""
@@ -128,20 +129,7 @@ func (s *Server) listStickers(w http.ResponseWriter, r *http.Request, account st
 		}
 		result = append(result, stickerEntry{entry.Path, entry.Mode.IsDir(), entry.Size, entry.Modified.UnixMilli(), kind})
 	}
-	libraryJSON(w, http.StatusOK, map[string]any{"files": result})
-}
-
-func stickerTypeReader(reader io.Reader) string {
-	cfg, format, err := image.DecodeConfig(reader)
-	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 || int64(cfg.Width)*int64(cfg.Height) > 32<<20 {
-		return ""
-	}
-	switch format {
-	case "png", "jpeg", "gif", "webp":
-		return "image/" + format
-	default:
-		return ""
-	}
+	return result
 }
 
 func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account string) {
@@ -168,7 +156,7 @@ func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account str
 				s.libraryError(w, r, err)
 				return
 			}
-			kind = stickerTypeReader(reader)
+			kind = blob.StickerContentType(reader)
 			reader.Close()
 			disposition = ""
 			if kind == "" {
@@ -190,7 +178,7 @@ func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account str
 			s.libraryError(w, r, err)
 			return
 		}
-		kind := stickerTypeReader(reader)
+		kind := blob.StickerContentType(reader)
 		reader.Close()
 		if kind == "" {
 			apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "invalid_image", "Upload a valid PNG, JPEG, GIF, or WebP image")

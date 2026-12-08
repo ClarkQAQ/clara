@@ -402,14 +402,12 @@ type StorageShare struct {
 	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	OwnerName string                 `protobuf:"bytes,3,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	// editor or viewer.
-	Role                 string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
-	Directory            bool   `protobuf:"varint,5,opt,name=directory,proto3" json:"directory,omitempty"`
-	Kind                 string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
-	SkillVersion         string `protobuf:"bytes,7,opt,name=skill_version,json=skillVersion,proto3" json:"skill_version,omitempty"`
-	SkillEnabled         bool   `protobuf:"varint,8,opt,name=skill_enabled,json=skillEnabled,proto3" json:"skill_enabled,omitempty"`
-	SkillUpdateAvailable bool   `protobuf:"varint,9,opt,name=skill_update_available,json=skillUpdateAvailable,proto3" json:"skill_update_available,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	Role      string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Directory bool   `protobuf:"varint,5,opt,name=directory,proto3" json:"directory,omitempty"`
+	// file, folder, space, skill_pack, or sticker_pack.
+	Kind          string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *StorageShare) Reset() {
@@ -482,27 +480,6 @@ func (x *StorageShare) GetKind() string {
 		return x.Kind
 	}
 	return ""
-}
-
-func (x *StorageShare) GetSkillVersion() string {
-	if x != nil {
-		return x.SkillVersion
-	}
-	return ""
-}
-
-func (x *StorageShare) GetSkillEnabled() bool {
-	if x != nil {
-		return x.SkillEnabled
-	}
-	return false
-}
-
-func (x *StorageShare) GetSkillUpdateAvailable() bool {
-	if x != nil {
-		return x.SkillUpdateAvailable
-	}
-	return false
 }
 
 type ListStorageInvitationsResponse struct {
@@ -818,58 +795,6 @@ func (x *ListSharedStorageChildrenResponse) GetEntries() []*SharedStorageFile {
 	return nil
 }
 
-type EnableSharedSkillRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EnableSharedSkillRequest) Reset() {
-	*x = EnableSharedSkillRequest{}
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EnableSharedSkillRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EnableSharedSkillRequest) ProtoMessage() {}
-
-func (x *EnableSharedSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EnableSharedSkillRequest.ProtoReflect.Descriptor instead.
-func (*EnableSharedSkillRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *EnableSharedSkillRequest) GetEntryId() string {
-	if x != nil {
-		return x.EntryId
-	}
-	return ""
-}
-
-func (x *EnableSharedSkillRequest) GetVersion() string {
-	if x != nil {
-		return x.Version
-	}
-	return ""
-}
-
 type WatchStorageSharesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Leave empty to receive the current cursor first. When reconnecting, send the last received cursor.
@@ -880,7 +805,7 @@ type WatchStorageSharesRequest struct {
 
 func (x *WatchStorageSharesRequest) Reset() {
 	*x = WatchStorageSharesRequest{}
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[15]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -892,7 +817,7 @@ func (x *WatchStorageSharesRequest) String() string {
 func (*WatchStorageSharesRequest) ProtoMessage() {}
 
 func (x *WatchStorageSharesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[15]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -905,7 +830,7 @@ func (x *WatchStorageSharesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchStorageSharesRequest.ProtoReflect.Descriptor instead.
 func (*WatchStorageSharesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WatchStorageSharesRequest) GetAfter() int64 {
@@ -924,7 +849,7 @@ type StorageShareActivity struct {
 
 func (x *StorageShareActivity) Reset() {
 	*x = StorageShareActivity{}
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[16]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -936,7 +861,7 @@ func (x *StorageShareActivity) String() string {
 func (*StorageShareActivity) ProtoMessage() {}
 
 func (x *StorageShareActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[16]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -949,7 +874,7 @@ func (x *StorageShareActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorageShareActivity.ProtoReflect.Descriptor instead.
 func (*StorageShareActivity) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *StorageShareActivity) GetSequence() int64 {
@@ -970,7 +895,7 @@ type WatchStorageEntryRequest struct {
 
 func (x *WatchStorageEntryRequest) Reset() {
 	*x = WatchStorageEntryRequest{}
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[17]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +907,7 @@ func (x *WatchStorageEntryRequest) String() string {
 func (*WatchStorageEntryRequest) ProtoMessage() {}
 
 func (x *WatchStorageEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[17]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +920,7 @@ func (x *WatchStorageEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchStorageEntryRequest.ProtoReflect.Descriptor instead.
 func (*WatchStorageEntryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WatchStorageEntryRequest) GetEntryId() string {
@@ -1023,7 +948,7 @@ type StorageEntryChanges struct {
 
 func (x *StorageEntryChanges) Reset() {
 	*x = StorageEntryChanges{}
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[18]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +960,7 @@ func (x *StorageEntryChanges) String() string {
 func (*StorageEntryChanges) ProtoMessage() {}
 
 func (x *StorageEntryChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[18]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +973,7 @@ func (x *StorageEntryChanges) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorageEntryChanges.ProtoReflect.Descriptor instead.
 func (*StorageEntryChanges) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{18}
+	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *StorageEntryChanges) GetSequence() int64 {
@@ -1087,7 +1012,7 @@ type StorageEntryChange struct {
 
 func (x *StorageEntryChange) Reset() {
 	*x = StorageEntryChange{}
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[19]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1099,7 +1024,7 @@ func (x *StorageEntryChange) String() string {
 func (*StorageEntryChange) ProtoMessage() {}
 
 func (x *StorageEntryChange) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_account_storage_proto_msgTypes[19]
+	mi := &file_cloud_v1_account_storage_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1112,7 +1037,7 @@ func (x *StorageEntryChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorageEntryChange.ProtoReflect.Descriptor instead.
 func (*StorageEntryChange) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_account_storage_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StorageEntryChange) GetSequence() int64 {
@@ -1193,7 +1118,7 @@ const file_cloud_v1_account_storage_proto_rawDesc = "" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tR\taccountId\x12\x12\n" +
-	"\x04role\x18\x03 \x01(\tR\x04role\"\xa2\x02\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\"\xde\x01\n" +
 	"\fStorageShare\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -1201,10 +1126,8 @@ const file_cloud_v1_account_storage_proto_rawDesc = "" +
 	"owner_name\x18\x03 \x01(\tR\townerName\x12\x12\n" +
 	"\x04role\x18\x04 \x01(\tR\x04role\x12\x1c\n" +
 	"\tdirectory\x18\x05 \x01(\bR\tdirectory\x12\x12\n" +
-	"\x04kind\x18\x06 \x01(\tR\x04kind\x12#\n" +
-	"\rskill_version\x18\a \x01(\tR\fskillVersion\x12#\n" +
-	"\rskill_enabled\x18\b \x01(\bR\fskillEnabled\x124\n" +
-	"\x16skill_update_available\x18\t \x01(\bR\x14skillUpdateAvailable\"Z\n" +
+	"\x04kind\x18\x06 \x01(\tR\x04kindJ\x04\b\a\x10\n" +
+	"R\rskill_versionR\rskill_enabledR\x16skill_update_available\"Z\n" +
 	"\x1eListStorageInvitationsResponse\x128\n" +
 	"\vinvitations\x18\x01 \x03(\v2\x16.cloud.v1.StorageShareR\vinvitations\"R\n" +
 	"\x1dRespondToStorageInviteRequest\x12\x19\n" +
@@ -1223,10 +1146,7 @@ const file_cloud_v1_account_storage_proto_rawDesc = "" +
 	"\vmodified_at\x18\x05 \x01(\x03R\n" +
 	"modifiedAt\"Z\n" +
 	"!ListSharedStorageChildrenResponse\x125\n" +
-	"\aentries\x18\x01 \x03(\v2\x1b.cloud.v1.SharedStorageFileR\aentries\"O\n" +
-	"\x18EnableSharedSkillRequest\x12\x19\n" +
-	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\"1\n" +
+	"\aentries\x18\x01 \x03(\v2\x1b.cloud.v1.SharedStorageFileR\aentries\"1\n" +
 	"\x19WatchStorageSharesRequest\x12\x14\n" +
 	"\x05after\x18\x01 \x01(\x03R\x05after\"2\n" +
 	"\x14StorageShareActivity\x12\x1a\n" +
@@ -1245,7 +1165,7 @@ const file_cloud_v1_account_storage_proto_rawDesc = "" +
 	"\rprevious_path\x18\x04 \x01(\tR\fpreviousPath\x12\x1c\n" +
 	"\toperation\x18\x05 \x01(\tR\toperation\x12\x1a\n" +
 	"\brevision\x18\x06 \x01(\tR\brevision\x12#\n" +
-	"\rmeta_revision\x18\a \x01(\x03R\fmetaRevision2\xdd\a\n" +
+	"\rmeta_revision\x18\a \x01(\x03R\fmetaRevision2\x8c\a\n" +
 	"\x15AccountStorageService\x12U\n" +
 	"\x12ListStorageMembers\x12\x19.cloud.v1.StorageEntryKey\x1a$.cloud.v1.ListStorageMembersResponse\x12T\n" +
 	"\x13InviteStorageMember\x12$.cloud.v1.InviteStorageMemberRequest\x1a\x17.cloud.v1.StorageMember\x12T\n" +
@@ -1256,8 +1176,7 @@ const file_cloud_v1_account_storage_proto_rawDesc = "" +
 	"\x11ListSharedStorage\x12\x16.cloud.v1.StorageEmpty\x1a#.cloud.v1.ListSharedStorageResponse\x12e\n" +
 	"\x19ListSharedStorageChildren\x12\x1b.cloud.v1.SharedStoragePath\x1a+.cloud.v1.ListSharedStorageChildrenResponse\x12[\n" +
 	"\x12WatchStorageShares\x12#.cloud.v1.WatchStorageSharesRequest\x1a\x1e.cloud.v1.StorageShareActivity0\x01\x12X\n" +
-	"\x11WatchStorageEntry\x12\".cloud.v1.WatchStorageEntryRequest\x1a\x1d.cloud.v1.StorageEntryChanges0\x01\x12O\n" +
-	"\x11EnableSharedSkill\x12\".cloud.v1.EnableSharedSkillRequest\x1a\x16.cloud.v1.StorageEmptyB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"\x11WatchStorageEntry\x12\".cloud.v1.WatchStorageEntryRequest\x1a\x1d.cloud.v1.StorageEntryChanges0\x01B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_account_storage_proto_rawDescOnce sync.Once
@@ -1271,7 +1190,7 @@ func file_cloud_v1_account_storage_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_account_storage_proto_rawDescData
 }
 
-var file_cloud_v1_account_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_cloud_v1_account_storage_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_cloud_v1_account_storage_proto_goTypes = []any{
 	(*StorageEmpty)(nil),                      // 0: cloud.v1.StorageEmpty
 	(*StorageEntryKey)(nil),                   // 1: cloud.v1.StorageEntryKey
@@ -1287,19 +1206,18 @@ var file_cloud_v1_account_storage_proto_goTypes = []any{
 	(*SharedStoragePath)(nil),                 // 11: cloud.v1.SharedStoragePath
 	(*SharedStorageFile)(nil),                 // 12: cloud.v1.SharedStorageFile
 	(*ListSharedStorageChildrenResponse)(nil), // 13: cloud.v1.ListSharedStorageChildrenResponse
-	(*EnableSharedSkillRequest)(nil),          // 14: cloud.v1.EnableSharedSkillRequest
-	(*WatchStorageSharesRequest)(nil),         // 15: cloud.v1.WatchStorageSharesRequest
-	(*StorageShareActivity)(nil),              // 16: cloud.v1.StorageShareActivity
-	(*WatchStorageEntryRequest)(nil),          // 17: cloud.v1.WatchStorageEntryRequest
-	(*StorageEntryChanges)(nil),               // 18: cloud.v1.StorageEntryChanges
-	(*StorageEntryChange)(nil),                // 19: cloud.v1.StorageEntryChange
+	(*WatchStorageSharesRequest)(nil),         // 14: cloud.v1.WatchStorageSharesRequest
+	(*StorageShareActivity)(nil),              // 15: cloud.v1.StorageShareActivity
+	(*WatchStorageEntryRequest)(nil),          // 16: cloud.v1.WatchStorageEntryRequest
+	(*StorageEntryChanges)(nil),               // 17: cloud.v1.StorageEntryChanges
+	(*StorageEntryChange)(nil),                // 18: cloud.v1.StorageEntryChange
 }
 var file_cloud_v1_account_storage_proto_depIdxs = []int32{
 	3,  // 0: cloud.v1.ListStorageMembersResponse.members:type_name -> cloud.v1.StorageMember
 	7,  // 1: cloud.v1.ListStorageInvitationsResponse.invitations:type_name -> cloud.v1.StorageShare
 	7,  // 2: cloud.v1.ListSharedStorageResponse.entries:type_name -> cloud.v1.StorageShare
 	12, // 3: cloud.v1.ListSharedStorageChildrenResponse.entries:type_name -> cloud.v1.SharedStorageFile
-	19, // 4: cloud.v1.StorageEntryChanges.changes:type_name -> cloud.v1.StorageEntryChange
+	18, // 4: cloud.v1.StorageEntryChanges.changes:type_name -> cloud.v1.StorageEntryChange
 	1,  // 5: cloud.v1.AccountStorageService.ListStorageMembers:input_type -> cloud.v1.StorageEntryKey
 	5,  // 6: cloud.v1.AccountStorageService.InviteStorageMember:input_type -> cloud.v1.InviteStorageMemberRequest
 	6,  // 7: cloud.v1.AccountStorageService.UpdateStorageMember:input_type -> cloud.v1.UpdateStorageMemberRequest
@@ -1308,22 +1226,20 @@ var file_cloud_v1_account_storage_proto_depIdxs = []int32{
 	9,  // 10: cloud.v1.AccountStorageService.RespondToStorageInvite:input_type -> cloud.v1.RespondToStorageInviteRequest
 	0,  // 11: cloud.v1.AccountStorageService.ListSharedStorage:input_type -> cloud.v1.StorageEmpty
 	11, // 12: cloud.v1.AccountStorageService.ListSharedStorageChildren:input_type -> cloud.v1.SharedStoragePath
-	15, // 13: cloud.v1.AccountStorageService.WatchStorageShares:input_type -> cloud.v1.WatchStorageSharesRequest
-	17, // 14: cloud.v1.AccountStorageService.WatchStorageEntry:input_type -> cloud.v1.WatchStorageEntryRequest
-	14, // 15: cloud.v1.AccountStorageService.EnableSharedSkill:input_type -> cloud.v1.EnableSharedSkillRequest
-	4,  // 16: cloud.v1.AccountStorageService.ListStorageMembers:output_type -> cloud.v1.ListStorageMembersResponse
-	3,  // 17: cloud.v1.AccountStorageService.InviteStorageMember:output_type -> cloud.v1.StorageMember
-	3,  // 18: cloud.v1.AccountStorageService.UpdateStorageMember:output_type -> cloud.v1.StorageMember
-	0,  // 19: cloud.v1.AccountStorageService.RemoveStorageMember:output_type -> cloud.v1.StorageEmpty
-	8,  // 20: cloud.v1.AccountStorageService.ListStorageInvitations:output_type -> cloud.v1.ListStorageInvitationsResponse
-	0,  // 21: cloud.v1.AccountStorageService.RespondToStorageInvite:output_type -> cloud.v1.StorageEmpty
-	10, // 22: cloud.v1.AccountStorageService.ListSharedStorage:output_type -> cloud.v1.ListSharedStorageResponse
-	13, // 23: cloud.v1.AccountStorageService.ListSharedStorageChildren:output_type -> cloud.v1.ListSharedStorageChildrenResponse
-	16, // 24: cloud.v1.AccountStorageService.WatchStorageShares:output_type -> cloud.v1.StorageShareActivity
-	18, // 25: cloud.v1.AccountStorageService.WatchStorageEntry:output_type -> cloud.v1.StorageEntryChanges
-	0,  // 26: cloud.v1.AccountStorageService.EnableSharedSkill:output_type -> cloud.v1.StorageEmpty
-	16, // [16:27] is the sub-list for method output_type
-	5,  // [5:16] is the sub-list for method input_type
+	14, // 13: cloud.v1.AccountStorageService.WatchStorageShares:input_type -> cloud.v1.WatchStorageSharesRequest
+	16, // 14: cloud.v1.AccountStorageService.WatchStorageEntry:input_type -> cloud.v1.WatchStorageEntryRequest
+	4,  // 15: cloud.v1.AccountStorageService.ListStorageMembers:output_type -> cloud.v1.ListStorageMembersResponse
+	3,  // 16: cloud.v1.AccountStorageService.InviteStorageMember:output_type -> cloud.v1.StorageMember
+	3,  // 17: cloud.v1.AccountStorageService.UpdateStorageMember:output_type -> cloud.v1.StorageMember
+	0,  // 18: cloud.v1.AccountStorageService.RemoveStorageMember:output_type -> cloud.v1.StorageEmpty
+	8,  // 19: cloud.v1.AccountStorageService.ListStorageInvitations:output_type -> cloud.v1.ListStorageInvitationsResponse
+	0,  // 20: cloud.v1.AccountStorageService.RespondToStorageInvite:output_type -> cloud.v1.StorageEmpty
+	10, // 21: cloud.v1.AccountStorageService.ListSharedStorage:output_type -> cloud.v1.ListSharedStorageResponse
+	13, // 22: cloud.v1.AccountStorageService.ListSharedStorageChildren:output_type -> cloud.v1.ListSharedStorageChildrenResponse
+	15, // 23: cloud.v1.AccountStorageService.WatchStorageShares:output_type -> cloud.v1.StorageShareActivity
+	17, // 24: cloud.v1.AccountStorageService.WatchStorageEntry:output_type -> cloud.v1.StorageEntryChanges
+	15, // [15:25] is the sub-list for method output_type
+	5,  // [5:15] is the sub-list for method input_type
 	5,  // [5:5] is the sub-list for extension type_name
 	5,  // [5:5] is the sub-list for extension extendee
 	0,  // [0:5] is the sub-list for field type_name
@@ -1340,7 +1256,7 @@ func file_cloud_v1_account_storage_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_account_storage_proto_rawDesc), len(file_cloud_v1_account_storage_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

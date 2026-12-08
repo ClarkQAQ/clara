@@ -10,11 +10,14 @@ import (
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/apikey"
 	"clara/internal/db/ent/session"
+	"fiatjaf.com/nostr"
+	"fiatjaf.com/nostr/nip19"
 )
 
 type AccountProfile struct {
 	ID          string
 	Email       string
+	NostrPubkey string
 	DisplayName string
 	DetailsLive bool
 	SpeechVoice string
@@ -23,16 +26,27 @@ type AccountProfile struct {
 }
 
 func (p AccountProfile) Label() string {
-	if p.DisplayName != "" {
-		return p.DisplayName
+	return AccountLabel(p.ID, p.DisplayName, p.Email, p.NostrPubkey)
+}
+
+func AccountLabel(id, displayName, email, nostrPubkey string) string {
+	if displayName != "" {
+		return displayName
 	}
-	return p.Email
+	if email != "" {
+		return email
+	}
+	if key, err := nostr.PubKeyFromHexCheap(nostrPubkey); err == nil {
+		return nip19.EncodeNpub(key)
+	}
+	return id
 }
 
 type SessionIdentity struct {
-	AccountID string
-	OriginID  string
-	ExpiresAt int64
+	AccountID   string
+	OriginID    string
+	ExpiresAt   int64
+	NostrPubkey string
 }
 
 type accountCaches struct {
@@ -63,14 +77,14 @@ func (c accountCaches) close() {
 func (s *Store) AccountProfile(ctx context.Context, id string) (AccountProfile, error) {
 	return s.accounts.profiles.Get(ctx, id, func(ctx context.Context, id string) (AccountProfile, error) {
 		row, err := s.Account.Query().Where(account.IDEQ(id)).Select(
-			account.FieldID, account.FieldEmail, account.FieldDisplayName, account.FieldDetailsLive,
+			account.FieldID, account.FieldEmail, account.FieldNostrPubkey, account.FieldDisplayName, account.FieldDetailsLive,
 			account.FieldSpeechVoice, account.FieldDisabled, account.FieldCreatedAt,
 		).Only(ctx)
 		if err != nil {
 			return AccountProfile{}, err
 		}
 		return AccountProfile{
-			ID: row.ID, Email: row.Email, DisplayName: row.DisplayName, DetailsLive: row.DetailsLive,
+			ID: row.ID, Email: row.Email, NostrPubkey: row.NostrPubkey, DisplayName: row.DisplayName, DetailsLive: row.DetailsLive,
 			SpeechVoice: row.SpeechVoice, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
 		}, nil
 	})
@@ -80,12 +94,14 @@ func (s *Store) SessionIdentity(ctx context.Context, digest string) (SessionIden
 	return s.accounts.sessions.Get(ctx, digest, func(ctx context.Context, digest string) (SessionIdentity, error) {
 		row, err := s.Session.Query().Where(session.IDEQ(digest), session.ExpiresAtGT(time.Now().UnixMilli()),
 			session.HasAccountWith(account.DisabledEQ(false))).Select(
-			session.FieldAccountID, session.FieldOriginID, session.FieldExpiresAt,
+			session.FieldAccountID, session.FieldOriginID, session.FieldExpiresAt, session.FieldNostrPubkey,
 		).Only(ctx)
 		if err != nil {
 			return SessionIdentity{}, err
 		}
-		return SessionIdentity{AccountID: row.AccountID, OriginID: row.OriginID, ExpiresAt: row.ExpiresAt}, nil
+		return SessionIdentity{
+			AccountID: row.AccountID, OriginID: row.OriginID, ExpiresAt: row.ExpiresAt, NostrPubkey: row.NostrPubkey,
+		}, nil
 	})
 }
 
@@ -124,9 +140,9 @@ func (c accountCaches) accountMutation(next ent.Mutator) ent.Mutator {
 			return value, err
 		}
 		accountMutation := mutation.(*ent.AccountMutation)
-		fields := mutation.Fields()
 		deleteAccount := mutation.Op().Is(ent.OpDeleteOne | ent.OpDelete)
-		if deleteAccount || mutation.Op().Is(ent.OpCreate) || slices.ContainsFunc(fields, isAccountProfileField) {
+		if deleteAccount || mutation.Op().Is(ent.OpCreate) || slices.ContainsFunc(mutation.Fields(), isAccountProfileField) ||
+			slices.ContainsFunc(mutation.ClearedFields(), isAccountProfileField) {
 			invalidateMutationAfterCommit(c.profiles, accountMutation)
 		}
 		if deleteAccount {
@@ -141,7 +157,7 @@ func (c accountCaches) accountMutation(next ent.Mutator) ent.Mutator {
 
 func isAccountProfileField(field string) bool {
 	switch field {
-	case account.FieldEmail, account.FieldDisplayName, account.FieldDetailsLive, account.FieldSpeechVoice, account.FieldDisabled, account.FieldCreatedAt:
+	case account.FieldEmail, account.FieldNostrPubkey, account.FieldDisplayName, account.FieldDetailsLive, account.FieldSpeechVoice, account.FieldDisabled, account.FieldCreatedAt:
 		return true
 	}
 	return false

@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
+import { accountName, nostrIdentity } from './account-identity'
 import { formatAccountTime } from './account-time'
 import { PanelStatus, usePanel } from './panels'
 import { usePreferences } from './preferences'
@@ -34,10 +35,11 @@ export function AccountInfo({account,close}: {account:AccountReference;close:()=
     <PanelStatus {...panel} />
     <SettingsGroup>
       <dl className="log-fields">
-        <dt>显示名称</dt><dd>{current?.displayName||current?.email||accountLabel(account)}</dd>
+        <dt>显示名称</dt><dd>{current ? accountName(current) : accountLabel(account)}</dd>
         <dt>账号 ID</dt><dd>{account.id}</dd>
         {current && <>
-          <dt>邮箱</dt><dd>{current.email}</dd>
+          {current.email && <><dt>邮箱</dt><dd>{current.email}</dd></>}
+          {current.nostrPubkey && <><dt>Nostr 公钥</dt><dd>{nostrIdentity(current.nostrPubkey)}</dd></>}
           <dt>角色</dt><dd><StatusLabel>{current.admin ? '管理员' : '普通账号'}</StatusLabel></dd>
           <dt>状态</dt><dd><StatusLabel tone={current.disabled ? 'warning' : 'success'}>{current.disabled ? '已停用' : '已启用'}</StatusLabel></dd>
           <dt>创建时间</dt><dd>{formatAccountTime(current.createdAt, timezone)}</dd>

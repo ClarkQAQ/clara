@@ -20,6 +20,8 @@ message Account {
   int64 created_at = 6;
   // Display name. Empty when unset.
   string display_name = 7;
+  // Linked Nostr public key as lowercase hexadecimal, empty when unset.
+  string nostr_pubkey = 8;
 }
 
 // Creates an account with an email address and password.
@@ -88,7 +90,7 @@ message GetAuthMethodsRequest {}
 
 // Deployment registration and third-party sign-in configuration.
 message GetAuthMethodsResponse {
-  // Whether self-service password registration is enabled.
+  // Whether self-service password and Nostr registration is enabled.
   bool registration = 1;
   // Names of enabled OpenID Connect providers.
   repeated string oidc = 2;
@@ -96,6 +98,8 @@ message GetAuthMethodsResponse {
   bool passkeys_enabled = 3;
   // Browser origin used for passkeys.
   string passkey_origin = 4;
+  // Whether Nostr sign-in is enabled on this origin.
+  bool nostr_enabled = 5;
 }
 
 // Verifies identity with the current password and updates it.
@@ -161,7 +165,7 @@ message RotateAPIKeyResponse {
 
 // Filters and paginates deployment accounts. Requires administrator privileges.
 message ListAccountsRequest {
-  // Case-insensitive substring match on email address, account ID, or display name.
+  // Case-insensitive substring match on email address, account ID, display name, or Nostr public key.
   string search = 1;
   // Limits results to this account role. Omit to include all roles.
   optional bool admin = 2;

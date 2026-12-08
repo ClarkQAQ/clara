@@ -107,6 +107,18 @@ type Env struct {
 	WeChatCDNBase string `env:"WECHAT_CDN_BASE" envDefault:""`
 	// OIDCProviders contains semicolon-separated name|issuer|client_id|client_secret records.
 	OIDCProviders string `env:"OIDC_PROVIDERS" envDefault:""`
+	// Nostr enables sign-in and account creation with NIP-98 HTTP Auth.
+	Nostr bool `env:"ACCOUNT_NOSTR" envDefault:"false"`
+	// NostrAuthZENPDPURL is the AuthZEN origin used for endpoint discovery. Set this or NostrAuthZENEvaluationURL.
+	NostrAuthZENPDPURL string `env:"NOSTR_AUTHZEN_PDP_URL" envDefault:""`
+	// NostrAuthZENEvaluationURL is the full AuthZEN evaluation endpoint and bypasses discovery.
+	NostrAuthZENEvaluationURL string `env:"NOSTR_AUTHZEN_EVALUATION_URL" envDefault:""`
+	// NostrAuthZENToken is the service Bearer token issued by the AuthZEN gateway.
+	NostrAuthZENToken string `env:"NOSTR_AUTHZEN_OUTBOUND_TOKEN" envDefault:""`
+	// NostrAuthZENTimeout is the total time allowed for a gateway check, including discovery.
+	NostrAuthZENTimeout time.Duration `env:"NOSTR_AUTHZEN_TIMEOUT" envDefault:"2s"`
+	// NostrAuthZENCacheTTL is how long completed gateway decisions remain valid.
+	NostrAuthZENCacheTTL time.Duration `env:"NOSTR_AUTHZEN_CACHE_TTL" envDefault:"10m"`
 	// Passkeys enables WebAuthn on supported request origins.
 	Passkeys bool `env:"ACCOUNT_PASSKEYS" envDefault:"false"`
 	// SMTPAddr is the SMTP server host:port. Leave empty to disable self-service email changes.
@@ -137,6 +149,10 @@ type Env struct {
 	SpeechMaxAudioBytes  int64
 }
 
+func (e Env) NostrAuthZENConfigured() bool {
+	return e.NostrAuthZENToken != "" && ((e.NostrAuthZENPDPURL != "") != (e.NostrAuthZENEvaluationURL != ""))
+}
+
 func (e Env) ConsoleLogLevel() slog.Level {
 	if e.Debug {
 		return slog.LevelDebug
@@ -163,6 +179,12 @@ func Load() (Env, error) {
 	}
 	if cfg.AgentTickInterval < time.Millisecond {
 		return Env{}, errors.New("AGENT_TICK_INTERVAL must be at least 1ms")
+	}
+	if cfg.NostrAuthZENTimeout <= 0 {
+		return Env{}, errors.New("NOSTR_AUTHZEN_TIMEOUT must be positive")
+	}
+	if cfg.NostrAuthZENCacheTTL <= 0 {
+		return Env{}, errors.New("NOSTR_AUTHZEN_CACHE_TTL must be positive")
 	}
 	if err := cfg.validateTelegram(); err != nil {
 		return Env{}, err

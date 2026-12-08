@@ -22,6 +22,8 @@ type Account struct {
 	ID string `json:"id,omitempty"`
 	// Email holds the value of the "email" field.
 	Email string `json:"email,omitempty"`
+	// NostrPubkey holds the value of the "nostr_pubkey" field.
+	NostrPubkey string `json:"nostr_pubkey,omitempty"`
 	// PasswordHash holds the value of the "password_hash" field.
 	PasswordHash string `json:"-"`
 	// Admin holds the value of the "admin" field.
@@ -409,7 +411,7 @@ func (*Account) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case account.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case account.FieldID, account.FieldEmail, account.FieldPasswordHash, account.FieldSpeechVoice, account.FieldDisplayName, account.FieldBillingBalance:
+		case account.FieldID, account.FieldEmail, account.FieldNostrPubkey, account.FieldPasswordHash, account.FieldSpeechVoice, account.FieldDisplayName, account.FieldBillingBalance:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -437,6 +439,12 @@ func (_m *Account) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field email", values[i])
 			} else if value.Valid {
 				_m.Email = value.String
+			}
+		case account.FieldNostrPubkey:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field nostr_pubkey", values[i])
+			} else if value.Valid {
+				_m.NostrPubkey = value.String
 			}
 		case account.FieldPasswordHash:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -679,6 +687,9 @@ func (_m *Account) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("email=")
 	builder.WriteString(_m.Email)
+	builder.WriteString(", ")
+	builder.WriteString("nostr_pubkey=")
+	builder.WriteString(_m.NostrPubkey)
 	builder.WriteString(", ")
 	builder.WriteString("password_hash=<sensitive>")
 	builder.WriteString(", ")

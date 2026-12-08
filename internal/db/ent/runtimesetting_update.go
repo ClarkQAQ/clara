@@ -86,6 +86,27 @@ func (_u *RuntimeSettingUpdate) AddSessionTTLNs(v int64) *RuntimeSettingUpdate {
 	return _u
 }
 
+// SetNostrAdmission sets the "nostr_admission" field.
+func (_u *RuntimeSettingUpdate) SetNostrAdmission(v int32) *RuntimeSettingUpdate {
+	_u.mutation.ResetNostrAdmission()
+	_u.mutation.SetNostrAdmission(v)
+	return _u
+}
+
+// SetNillableNostrAdmission sets the "nostr_admission" field if the given value is not nil.
+func (_u *RuntimeSettingUpdate) SetNillableNostrAdmission(v *int32) *RuntimeSettingUpdate {
+	if v != nil {
+		_u.SetNostrAdmission(*v)
+	}
+	return _u
+}
+
+// AddNostrAdmission adds value to the "nostr_admission" field.
+func (_u *RuntimeSettingUpdate) AddNostrAdmission(v int32) *RuntimeSettingUpdate {
+	_u.mutation.AddNostrAdmission(v)
+	return _u
+}
+
 // SetMaxConcurrentTurns sets the "max_concurrent_turns" field.
 func (_u *RuntimeSettingUpdate) SetMaxConcurrentTurns(v int) *RuntimeSettingUpdate {
 	_u.mutation.ResetMaxConcurrentTurns()
@@ -416,6 +437,12 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.AddedSessionTTLNs(); ok {
 		_spec.AddField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.NostrAdmission(); ok {
+		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
+	}
+	if value, ok := _u.mutation.AddedNostrAdmission(); ok {
+		_spec.AddField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
+	}
 	if value, ok := _u.mutation.MaxConcurrentTurns(); ok {
 		_spec.SetField(runtimesetting.FieldMaxConcurrentTurns, field.TypeInt, value)
 	}
@@ -576,6 +603,27 @@ func (_u *RuntimeSettingUpdateOne) SetNillableSessionTTLNs(v *int64) *RuntimeSet
 // AddSessionTTLNs adds value to the "session_ttl_ns" field.
 func (_u *RuntimeSettingUpdateOne) AddSessionTTLNs(v int64) *RuntimeSettingUpdateOne {
 	_u.mutation.AddSessionTTLNs(v)
+	return _u
+}
+
+// SetNostrAdmission sets the "nostr_admission" field.
+func (_u *RuntimeSettingUpdateOne) SetNostrAdmission(v int32) *RuntimeSettingUpdateOne {
+	_u.mutation.ResetNostrAdmission()
+	_u.mutation.SetNostrAdmission(v)
+	return _u
+}
+
+// SetNillableNostrAdmission sets the "nostr_admission" field if the given value is not nil.
+func (_u *RuntimeSettingUpdateOne) SetNillableNostrAdmission(v *int32) *RuntimeSettingUpdateOne {
+	if v != nil {
+		_u.SetNostrAdmission(*v)
+	}
+	return _u
+}
+
+// AddNostrAdmission adds value to the "nostr_admission" field.
+func (_u *RuntimeSettingUpdateOne) AddNostrAdmission(v int32) *RuntimeSettingUpdateOne {
+	_u.mutation.AddNostrAdmission(v)
 	return _u
 }
 
@@ -938,6 +986,12 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	}
 	if value, ok := _u.mutation.AddedSessionTTLNs(); ok {
 		_spec.AddField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.NostrAdmission(); ok {
+		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
+	}
+	if value, ok := _u.mutation.AddedNostrAdmission(); ok {
+		_spec.AddField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
 	}
 	if value, ok := _u.mutation.MaxConcurrentTurns(); ok {
 		_spec.SetField(runtimesetting.FieldMaxConcurrentTurns, field.TypeInt, value)

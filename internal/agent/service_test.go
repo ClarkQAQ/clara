@@ -45,6 +45,10 @@ func testServiceWithDatabase(t *testing.T, database *entstore.Store, cfg config.
 		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)
 		}
+		if err := database.AccountPreference.Create().SetAccountID(account).SetComposer([]byte(`{"defaultPlanMode":false}`)).
+			OnConflict().Ignore().Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 	store, err := blob.New(ctx, database, cfg)
 	if err != nil {
@@ -76,9 +80,6 @@ func TestIdlePollsSuppressQueryLogs(t *testing.T) {
 		t.Fatalf("expected an empty title queue, got %v", err)
 	}
 	if err := s.tickAutomations(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.tickGoals(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(output.String(), "component=ent") {

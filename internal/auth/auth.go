@@ -13,11 +13,12 @@ import (
 	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/authzen"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
 	entaccount "clara/internal/db/ent/account"
-	"clara/internal/db/ent/session"
 	"clara/internal/db/entstore"
 	"clara/internal/id"
 	"clara/internal/runtimesettings"
@@ -28,6 +29,7 @@ type Service struct {
 	Blobs    *blob.Store
 	Config   config.Env
 	Settings *runtimesettings.Store
+	AuthZEN  *authzen.Client
 }
 
 func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {
@@ -89,7 +91,7 @@ func (s Service) create(ctx context.Context, email, password, timezone string, a
 		if actor == nil && !s.RegistrationEnabled() {
 			return "", ErrRegistration
 		}
-		created, err := insertEntAccount(ctx, tx, email, hash, timezone)
+		created, err := s.createAccountInTx(ctx, tx, timezone, accountCredentials{email: email, passwordHash: hash})
 		if err != nil {
 			return "", err
 		}
@@ -112,24 +114,53 @@ func browserTimezone(value string) string {
 	return value
 }
 
-func insertEntAccount(ctx context.Context, tx *ent.Tx, email, hash, timezone string) (*ent.Account, error) {
-	exists, err := tx.Account.Query().Where(entaccount.EmailEqualFold(email)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if exists {
-		return nil, ErrEmailInUse
+type accountCredentials struct {
+	email, passwordHash, nostrPubkey string
+}
+
+func (s Service) createAccountInTx(ctx context.Context, tx *ent.Tx, timezone string, credentials accountCredentials) (*ent.Account, error) {
+	if credentials.email != "" {
+		exists, err := tx.Account.Query().Where(entaccount.EmailEqualFold(credentials.email)).Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if exists {
+			return nil, ErrEmailInUse
+		}
 	}
 	anyAccount, err := tx.Account.Query().Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
-	created, err := tx.Account.Create().SetID(id.New("account")).SetEmail(email).SetPasswordHash(hash).
-		SetAdmin(!anyAccount).SetCreatedAt(time.Now().UnixMilli()).Save(ctx)
-	if err == nil && timezone != "" {
-		err = tx.AccountPreference.Create().SetAccountID(created.ID).SetCalendarTimezone(timezone).Exec(ctx)
+	var settings billing.Settings
+	if s.Settings != nil {
+		values, err := s.Settings.ReadInTx(ctx, tx, true)
+		if err != nil {
+			return nil, err
+		}
+		settings = values.Billing
 	}
-	return created, err
+	create := tx.Account.Create().SetID(id.New("account")).SetPasswordHash(credentials.passwordHash).
+		SetAdmin(!anyAccount).SetCreatedAt(time.Now().UnixMilli())
+	if credentials.email != "" {
+		create.SetEmail(credentials.email)
+	}
+	if credentials.nostrPubkey != "" {
+		create.SetNostrPubkey(credentials.nostrPubkey)
+	}
+	created, err := create.Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if timezone != "" {
+		if err := tx.AccountPreference.Create().SetAccountID(created.ID).SetCalendarTimezone(timezone).Exec(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if err := billing.AssignDefault(ctx, tx, settings, created.ID, created.CreatedAt); err != nil {
+		return nil, err
+	}
+	return created, nil
 }
 
 func (s Service) Login(ctx context.Context, email, password string) (*ent.Account, error) {
@@ -213,12 +244,14 @@ func (s Service) Authenticate(ctx context.Context, header string) (*ent.Account,
 	if id == "" {
 		return nil, ErrCredentials
 	}
-	value, err := s.DB.Account.Query().Where(entaccount.DisabledEQ(false),
-		entaccount.HasSessionsWith(session.IDEQ(id), session.ExpiresAtGT(time.Now().UnixMilli()))).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, ErrCredentials
+	value, login, err := findSecuritySession(ctx, s.DB.Client, id)
+	if err != nil {
+		return nil, err
 	}
-	return value, err
+	if err := s.checkAdmissionSource(ctx, login.NostrPubkey, login.AccountID, login.OriginID); err != nil {
+		return nil, err
+	}
+	return value, nil
 }
 
 func (s Service) AuthenticateSession(ctx context.Context, header string) (entstore.AccountProfile, error) {
@@ -243,6 +276,9 @@ func (s Service) sessionProfile(ctx context.Context, header string) (entstore.Se
 	}
 	profile, err := s.accountProfile(ctx, identity.AccountID)
 	if err != nil {
+		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
+	}
+	if err := s.checkAdmissionSource(ctx, identity.NostrPubkey, identity.AccountID, identity.OriginID); err != nil {
 		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
 	}
 	if identity.ExpiresAt <= time.Now().UnixMilli() {
@@ -297,7 +333,7 @@ func (s Service) Promote(ctx context.Context, email string) error {
 
 func entSnapshot(value *ent.Account) map[string]any {
 	return map[string]any{
-		"email": value.Email, "display_name": value.DisplayName, "admin": value.Admin,
+		"email": value.Email, "nostr_pubkey": value.NostrPubkey, "display_name": value.DisplayName, "admin": value.Admin,
 		"enabled": !value.Disabled, "created_at": value.CreatedAt,
 	}
 }

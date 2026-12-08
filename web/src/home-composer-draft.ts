@@ -4,7 +4,7 @@ import type { KnowledgeChatReference } from './knowledge-chat-context'
 import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 import type { Skill } from './rpc/cloud/v1/workspace_pb'
 
-export type ComposerAttachment = {path: string; name: string; staged?: boolean}
+export type ComposerAttachment = {path: string; name: string; staged?: boolean; mime?: string; image?: File}
 
 export type HomeComposerDraft = {
   text: string
@@ -14,8 +14,8 @@ export type HomeComposerDraft = {
   images: Map<string, DesktopImage>
   plan?: boolean
   retry?: {requestId: string; draftKey: string; modeKey: string; knowledgeContext?: KnowledgeChatReference}
-  cloudCreation?: {requestId: string; conversation?: Conversation; planModeUnknown?: boolean}
-  localCreation?: {workspace: DesktopWorkspaceID; id: string; session?: DesktopSession}
+  cloudCreation?: {requestId: string; conversation?: Conversation; planMode?: boolean}
+  localCreation?: {workspace: DesktopWorkspaceID; id: string; plan: boolean; session?: DesktopSession}
 }
 
 export function createHomeComposerDraft(): HomeComposerDraft {
@@ -28,6 +28,7 @@ export function clearHomeComposerDraft(draft: HomeComposerDraft) {
   draft.skills = []
   draft.knowledge = []
   draft.images.clear()
+  draft.plan = undefined
   draft.retry = undefined
   draft.cloudCreation = undefined
   draft.localCreation = undefined

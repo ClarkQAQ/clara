@@ -26,6 +26,7 @@ import (
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/session"
 	"clara/internal/secret"
+	"fiatjaf.com/nostr"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -35,6 +36,7 @@ import (
 type BackupAccount struct {
 	ID           string               `json:"id"`
 	Email        string               `json:"email"`
+	NostrPubkey  string               `json:"nostr_pubkey,omitempty"`
 	PasswordHash string               `json:"password_hash"`
 	Admin        bool                 `json:"admin"`
 	Disabled     bool                 `json:"disabled"`
@@ -121,7 +123,7 @@ func readBackupAccountRows(ctx context.Context, tx *ent.Tx) ([]*storedBackupAcco
 	byID := make(map[string]*storedBackupAccount, len(accounts))
 	for _, account := range accounts {
 		row := &storedBackupAccount{value: BackupAccount{
-			ID: account.ID, Email: account.Email, PasswordHash: account.PasswordHash,
+			ID: account.ID, Email: account.Email, NostrPubkey: account.NostrPubkey, PasswordHash: account.PasswordHash,
 			Admin: account.Admin, Disabled: account.Disabled, DisplayName: account.DisplayName,
 			DetailsLive: account.DetailsLive, SpeechVoice: account.SpeechVoice, CreatedAt: account.CreatedAt,
 		}}
@@ -179,17 +181,26 @@ func (row *storedBackupAccount) backupAccount(box *secret.Box, includePublicKeys
 
 type backupAccountOwners struct {
 	emails     map[string]string
+	nostrKeys  map[string]string
 	identities map[BackupOIDCIdentity]string
 	passkeys   map[string]string
 	apiKeys    map[string]string
 }
 
 func newBackupAccountOwners() backupAccountOwners {
-	return backupAccountOwners{map[string]string{}, map[BackupOIDCIdentity]string{}, map[string]string{}, map[string]string{}}
+	return backupAccountOwners{
+		emails: map[string]string{}, nostrKeys: map[string]string{}, identities: map[BackupOIDCIdentity]string{},
+		passkeys: map[string]string{}, apiKeys: map[string]string{},
+	}
 }
 
 func (o backupAccountOwners) add(value BackupAccount) {
-	o.emails[strings.ToLower(value.Email)] = value.ID
+	if value.Email != "" {
+		o.emails[strings.ToLower(value.Email)] = value.ID
+	}
+	if value.NostrPubkey != "" {
+		o.nostrKeys[value.NostrPubkey] = value.ID
+	}
 	for _, identity := range value.OIDC {
 		o.identities[identity] = value.ID
 	}
@@ -204,6 +215,9 @@ func (o backupAccountOwners) add(value BackupAccount) {
 func (o backupAccountOwners) conflict(value BackupAccount) string {
 	if owner := o.emails[strings.ToLower(value.Email)]; owner != "" && owner != value.ID {
 		return "account_backup_email_conflict"
+	}
+	if owner := o.nostrKeys[value.NostrPubkey]; owner != "" && owner != value.ID {
+		return "account_backup_nostr_conflict"
 	}
 	for _, identity := range value.OIDC {
 		if owner := o.identities[identity]; owner != "" && owner != value.ID {
@@ -287,7 +301,7 @@ func (s Service) PlanBackupAccounts(ctx context.Context, tx *ent.Tx, box *secret
 			}
 			change.previous = &previous
 		}
-		login := plan.checkLogin(value, issuers, rpID)
+		login := plan.checkLogin(value, issuers, rpID, s.NostrEnabled())
 		if value.ID == actor.Identity || value.ID == actor.Origin {
 			losesLogin := !login && change.previous != nil && backupCredentialsChanged(*change.previous, value)
 			if !value.Admin || value.Disabled || losesLogin {
@@ -327,8 +341,8 @@ func (p *AccountBackupPlan) skip(id, reason string) {
 	p.issue(id, reason, false)
 }
 
-func (p *AccountBackupPlan) checkLogin(value BackupAccount, issuers []string, rpID string) bool {
-	login := value.PasswordHash != ""
+func (p *AccountBackupPlan) checkLogin(value BackupAccount, issuers []string, rpID string, nostrEnabled bool) bool {
+	login := (value.PasswordHash != "" && value.Email != "") || (value.NostrPubkey != "" && nostrEnabled)
 	if slices.ContainsFunc(value.OIDC, func(identity BackupOIDCIdentity) bool { return !slices.Contains(issuers, identity.Issuer) }) {
 		p.issue(value.ID, "account_backup_oidc_unavailable", false)
 	}
@@ -344,13 +358,25 @@ func (p *AccountBackupPlan) checkLogin(value BackupAccount, issuers []string, rp
 }
 
 func normalizeBackupAccount(value *BackupAccount) bool {
-	email, err := normalizeEmail(value.Email)
-	if err != nil || value.ID == "" || len(value.ID) > 128 || strings.IndexFunc(value.ID, unicode.IsControl) >= 0 ||
+	if value.ID == "" || len(value.ID) > 128 || strings.IndexFunc(value.ID, unicode.IsControl) >= 0 ||
 		value.CreatedAt < 0 || utf8.RuneCountInString(value.DisplayName) > 80 || strings.IndexFunc(value.DisplayName, unicode.IsControl) >= 0 ||
-		!validBackupPassword(value.PasswordHash) {
+		!validBackupPassword(value.PasswordHash) || (value.Email == "" && value.PasswordHash != "") {
 		return false
 	}
-	value.Email = email
+	if value.Email != "" {
+		email, err := normalizeEmail(value.Email)
+		if err != nil {
+			return false
+		}
+		value.Email = email
+	}
+	if value.NostrPubkey != "" {
+		key, err := nostr.PubKeyFromHex(strings.ToLower(value.NostrPubkey))
+		if err != nil {
+			return false
+		}
+		value.NostrPubkey = key.Hex()
+	}
 	value.sortCredentials()
 	for i, identity := range value.OIDC {
 		if identity.Issuer == "" || identity.Subject == "" || i > 0 && value.OIDC[i-1] == identity {
@@ -403,7 +429,7 @@ func validBackupPassword(encoded string) bool {
 		base64.RawStdEncoding.EncodeToString(params.salt), base64.RawStdEncoding.EncodeToString(params.key))
 }
 
-func (s Service) ApplyBackupAccounts(ctx context.Context, tx *ent.Tx, box *secret.Box, plan AccountBackupPlan, addDefaults func(string) error) error {
+func (s Service) ApplyBackupAccounts(ctx context.Context, tx *ent.Tx, box *secret.Box, plan AccountBackupPlan, initializeAccount func(string) error) error {
 	for _, issue := range plan.Issues {
 		if issue.Blocking {
 			return fmt.Errorf("account restore blocked: %s", issue.Reason)
@@ -413,23 +439,39 @@ func (s Service) ApplyBackupAccounts(ctx context.Context, tx *ent.Tx, box *secre
 		value := change.value
 		var previous BackupAccount
 		if change.previous == nil {
-			err := tx.Account.Create().SetID(value.ID).SetEmail(value.Email).SetPasswordHash(value.PasswordHash).
+			create := tx.Account.Create().SetID(value.ID).SetPasswordHash(value.PasswordHash).
 				SetAdmin(value.Admin).SetDisabled(value.Disabled).SetDisplayName(value.DisplayName).
-				SetDetailsLive(value.DetailsLive).SetSpeechVoice(value.SpeechVoice).SetCreatedAt(value.CreatedAt).Exec(ctx)
-			if err != nil {
+				SetDetailsLive(value.DetailsLive).SetSpeechVoice(value.SpeechVoice).SetCreatedAt(value.CreatedAt)
+			if value.Email != "" {
+				create.SetEmail(value.Email)
+			}
+			if value.NostrPubkey != "" {
+				create.SetNostrPubkey(value.NostrPubkey)
+			}
+			if err := create.Exec(ctx); err != nil {
 				return err
 			}
-			if addDefaults != nil {
-				if err := addDefaults(value.ID); err != nil {
+			if initializeAccount != nil {
+				if err := initializeAccount(value.ID); err != nil {
 					return err
 				}
 			}
 		} else {
 			previous = *change.previous
-			err := tx.Account.UpdateOneID(value.ID).SetEmail(value.Email).SetPasswordHash(value.PasswordHash).
+			update := tx.Account.UpdateOneID(value.ID).SetPasswordHash(value.PasswordHash).
 				SetAdmin(value.Admin).SetDisabled(value.Disabled).SetDisplayName(value.DisplayName).
-				SetDetailsLive(value.DetailsLive).SetSpeechVoice(value.SpeechVoice).SetCreatedAt(value.CreatedAt).Exec(ctx)
-			if err != nil {
+				SetDetailsLive(value.DetailsLive).SetSpeechVoice(value.SpeechVoice).SetCreatedAt(value.CreatedAt)
+			if value.Email == "" {
+				update.ClearEmail()
+			} else {
+				update.SetEmail(value.Email)
+			}
+			if value.NostrPubkey == "" {
+				update.ClearNostrPubkey()
+			} else {
+				update.SetNostrPubkey(value.NostrPubkey)
+			}
+			if err := update.Exec(ctx); err != nil {
 				return err
 			}
 			if value.Disabled || previous.Admin && !value.Admin || backupCredentialsChanged(previous, value) {
@@ -446,7 +488,7 @@ func (s Service) ApplyBackupAccounts(ctx context.Context, tx *ent.Tx, box *secre
 }
 
 func backupCredentialsChanged(previous, value BackupAccount) bool {
-	if previous.Email != value.Email || previous.PasswordHash != value.PasswordHash ||
+	if previous.Email != value.Email || previous.NostrPubkey != value.NostrPubkey || previous.PasswordHash != value.PasswordHash ||
 		!slices.Equal(previous.OIDC, value.OIDC) || !slices.EqualFunc(previous.Passkeys, value.Passkeys, func(a, b BackupPasskey) bool {
 		return a.ID == b.ID && a.RPID == b.RPID && bytes.Equal(a.Credential.PublicKey, b.Credential.PublicKey)
 	}) {

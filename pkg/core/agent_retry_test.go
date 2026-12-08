@@ -234,6 +234,7 @@ func TestStreamReplayBoundaries(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var opens int
+			var failures int
 			language := streamAttemptModel{open: func() (StreamResponse, error) {
 				opens++
 				return streamParts(tc.parts...), nil
@@ -245,6 +246,12 @@ func TestStreamReplayBoundaries(t *testing.T) {
 				return nil
 			}
 			call.OnRetry = func(*ProviderError, time.Duration) { t.Fatal("unexpected retry") }
+			call.OnModelError = func(err error, replayable bool) {
+				failures++
+				if replayable || !errors.Is(err, tc.wanted) {
+					t.Fatalf("terminal model error = %v, replayable = %v", err, replayable)
+				}
+			}
 			if tc.name != "published without reset" {
 				call.OnStreamReset = func() error {
 					t.Fatal("unexpected reset")
@@ -254,6 +261,13 @@ func TestStreamReplayBoundaries(t *testing.T) {
 			_, err := NewAgent(language, WithMaxRetries(1)).Stream(t.Context(), call)
 			if !errors.Is(err, tc.wanted) || opens != 1 {
 				t.Fatalf("got error=%v opens=%d", err, opens)
+			}
+			wantFailures := 1
+			if tc.name == "checkpoint failed" {
+				wantFailures = 0
+			}
+			if failures != wantFailures {
+				t.Fatalf("model error hooks = %d, want %d", failures, wantFailures)
 			}
 		})
 	}

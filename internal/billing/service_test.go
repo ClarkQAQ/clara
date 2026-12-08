@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/billing"
 	"clara/internal/db/ent"
@@ -163,6 +164,121 @@ func TestRenewalAndAdjustmentReplay(t *testing.T) {
 	}
 	if err := (billing.Service{DB: svc.DB, Currency: "USD"}).EnsureCurrency(t.Context()); !errors.Is(err, billing.ErrCurrency) {
 		t.Fatalf("existing ledger was accepted in another currency: %v", err)
+	}
+}
+
+func TestPermanentSubscriptionBilling(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { permanentSubscriptionBilling(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { permanentSubscriptionBilling(t, postgresfixture.DSN(t)) })
+}
+
+func permanentSubscriptionBilling(t *testing.T, dsn string) {
+	ctx := t.Context()
+	svc, settings, now := newBillingFixture(t, dsn)
+	values, err := settings.Update(ctx, audit.Actor{}, 0, func(value *runtimesettings.Values) error {
+		tier := &value.Billing.Tiers[0]
+		tier.DefaultDuration = 0
+		tier.NoExpiration = true
+		value.Billing.DefaultTierID = tier.ID
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DB.Write(ctx, func(tx *ent.Tx) error {
+		return billing.AssignDefault(ctx, tx, values.Billing, accountID, now.UnixMilli())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	start := *now
+	current := overview(t, svc)
+	if sub := current.Subscription; sub == nil || !sub.Active || sub.Unlimited || sub.EndsAt != 0 || sub.DefaultDuration != 0 {
+		t.Fatalf("unexpected permanent subscription: %+v", sub)
+	}
+	if len(current.Windows) != 2 || current.Windows[0].ResetsAt != start.Add(5*time.Hour).UnixMilli() {
+		t.Fatalf("permanent subscription did not schedule quota resets: %+v", current.Windows)
+	}
+	request, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charge := finish(t, svc, request, "4"); charge.Source != "subscription" || charge.QuotaAmount != "4" {
+		t.Fatalf("wrong permanent subscription charge: %+v", charge)
+	}
+	_, err = settings.Update(ctx, audit.Actor{}, values.Revision, func(value *runtimesettings.Values) error {
+		value.Billing.Tiers[0].Windows[0].Amount = "15"
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if window := overview(t, svc).Windows[0]; window.Remaining != "11" {
+		t.Fatalf("quota settings did not apply to the permanent subscription: %+v", window)
+	}
+	*now = start.Add(5 * time.Hour)
+	request, err = reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charge := finish(t, svc, request, "12"); charge.QuotaAmount != "12" {
+		t.Fatalf("quota did not reset for the permanent subscription: %+v", charge)
+	}
+	_, err = svc.UpdateAccount(ctx, audit.Actor{}, accountID, billing.AccountUpdate{IdempotencyKey: "renew", Operation: "renew", Duration: time.Hour})
+	if detail, _ := apperror.Details(err); !errors.Is(err, billing.ErrSubscription) || detail.Reason != "subscription_no_expiration" {
+		t.Fatalf("permanent subscription renewal error = %v, %+v", err, detail)
+	}
+	pending, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*now = now.Add(time.Millisecond)
+	ended := update(t, svc, billing.AccountUpdate{IdempotencyKey: "end", Operation: "end"})
+	if ended.Subscription.Active || ended.Subscription.EndsAt != now.UnixMilli() || len(ended.Windows) != 0 {
+		t.Fatalf("permanent subscription did not end immediately: %+v", ended)
+	}
+	if charge := finish(t, svc, pending, "2"); charge.QuotaAmount != "2" {
+		t.Fatalf("ending the subscription invalidated a pending charge: %+v", charge)
+	}
+	if _, err := reserve(t, svc, *now); !errors.Is(err, billing.ErrInsufficient) {
+		t.Fatalf("ended subscription was used at its end timestamp: %v", err)
+	}
+}
+
+func TestFiniteOverrideOfPermanentTier(t *testing.T) {
+	svc, settings, now := newBillingFixture(t, "")
+	_, err := settings.Update(t.Context(), audit.Actor{}, 0, func(value *runtimesettings.Values) error {
+		tier := &value.Billing.Tiers[0]
+		tier.DefaultDuration = 0
+		tier.NoExpiration = true
+		tier.Unlimited = true
+		tier.Windows = nil
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial := update(t, svc, billing.AccountUpdate{IdempotencyKey: "open-finite", Operation: "open", TierID: "pro", Duration: time.Hour}).Subscription
+	if initial.EndsAt != now.Add(time.Hour).UnixMilli() || initial.DefaultDuration != time.Hour || !initial.Unlimited || !initial.Active {
+		t.Fatalf("finite override did not set a finite renewal default: %+v", initial)
+	}
+	renewed := update(t, svc, billing.AccountUpdate{IdempotencyKey: "renew", Operation: "renew"}).Subscription
+	if renewed.ID != initial.ID || renewed.EndsAt != now.Add(2*time.Hour).UnixMilli() {
+		t.Fatalf("renewal did not use the finite override duration: %+v", renewed)
+	}
+	*now = time.UnixMilli(renewed.EndsAt)
+	if _, err := reserve(t, svc, *now); !errors.Is(err, billing.ErrInsufficient) {
+		t.Fatalf("finite subscription was used at its expiry timestamp: %v", err)
+	}
+	permanent := update(t, svc, billing.AccountUpdate{IdempotencyKey: "open-permanent", Operation: "open", TierID: "pro"}).Subscription
+	if permanent.EndsAt != 0 || !permanent.Active || !permanent.Unlimited {
+		t.Fatalf("opening with the tier default did not start a permanent subscription: %+v", permanent)
+	}
+	request, err := reserve(t, svc, now.AddDate(1, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charge := finish(t, svc, request, "1"); charge.Source != "subscription" || charge.QuotaAmount != "1" {
+		t.Fatalf("wrong charge for permanent subscription with unlimited quota: %+v", charge)
 	}
 }
 

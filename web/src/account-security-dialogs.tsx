@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { Dialog } from './dialog'
+import { nativeDesktop } from './desktop-api'
 import { DisplayError, errorMessage, errorReason } from './errors'
 import { assertPasskey, openOIDC, passkeyError, registerPasskey, supportsPasskeys, type SecurityTask } from './account-security-auth'
+import { NostrDialog, nostrSecurity, unlinkNostr } from './nostr-auth'
 import { usePreferences } from './preferences'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
 import type { BeginEmailChangeResponse, GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
@@ -73,9 +76,16 @@ function VerifyIdentity({accountID, security, task, close, complete}: {
 }) {
   const request = useSecurityRequest()
   const password = useRef<HTMLInputElement>(null)
+  const [nostr, setNostr] = useState(false)
   const canUsePasskey = security.passkeysEnabled && security.passkeys.length > 0 && supportsPasskeys(security.passkeyOrigin)
+  const canUseNostr = !nativeDesktop && security.nostrEnabled && !!security.nostrPubkey
   const linkedIssuers = new Set(security.oidcIdentities.filter(item => item.available).map(item => item.issuer))
   const providers = security.oidcProviders.filter(item => linkedIssuers.has(item.issuer))
+  if (nostr) return <NostrDialog title="使用 Nostr 验证" primary="验证" close={() => setNostr(false)} action={async request => {
+    await nostrSecurity('reauth', request)
+    request.signal.throwIfAborted()
+    complete()
+  }} />
   return <Dialog title="验证身份" className="account-security-dialog"
     initialFocus={password} close={close} closeDisabled={request.busy}>
     <div className="account-verification-methods">
@@ -98,16 +108,17 @@ function VerifyIdentity({accountID, security, task, close, complete}: {
         const {authorizationUrl} = await api.beginOIDCReauth({provider: name})
         openOIDC(authorizationUrl, {accountID, task})
       })}>通过 {name} 验证</button>)}
-      {!security.hasPassword && !canUsePasskey && providers.length === 0 && <p className="subtle">当前浏览器没有可用于验证的登录方式。</p>}
+      {canUseNostr && <button className="chip" disabled={request.busy} onClick={() => setNostr(true)}>使用 Nostr 验证</button>}
+      {!security.hasPassword && !canUsePasskey && !canUseNostr && providers.length === 0 && <p className="subtle">当前浏览器没有可用于验证的登录方式。</p>}
       {request.busy && <p className="subtle" role="status">正在验证…</p>}
       {request.error && <p className="error" role="alert">{request.error}</p>}
     </div>
   </Dialog>
 }
 
-export function SecurityTaskDialog({account, security, task, close, complete, refreshVerification}: {
+export function SecurityTaskDialog({account, security, task, close, complete, refreshVerification, sessionEnded}: {
   account: Account; security: GetAccountSecurityResponse; task: SecurityTask; close: () => void
-  complete: (message: string, account?: Account) => void; refreshVerification: () => void
+  complete: (message: string, account?: Account) => void; refreshVerification: () => void; sessionEnded: () => Promise<void>
 }) {
   const {timezone} = usePreferences()
   const [verified, setVerified] = useState(security.recentlyVerified)
@@ -136,6 +147,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
   }} />
 
   if (task.kind === 'email') {
+    const changing = !!account.email
     const wait = verification ? Math.max(0, Math.ceil((Number(verification.retryAt) - now) / 1000)) : 0
     async function sendCode() {
       const result = await api.beginEmailChange({email: address})
@@ -143,13 +155,13 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
       setNow(Date.now())
       setVerification(result)
     }
-    return <SecurityForm title="更换邮箱" initialFocus={field} close={close} request={request}
-      description={verification ? undefined : '验证新邮箱后，旧邮箱会收到通知，其他登录会话将退出。'}
-      primary={verification ? '确认更换' : '发送验证码'} submit={async data => {
+    return <SecurityForm title={changing ? '更换邮箱' : '添加邮箱'} initialFocus={field} close={close} request={request}
+      description={verification || !changing ? undefined : '验证新邮箱后，旧邮箱会收到通知，其他登录会话将退出。'}
+      primary={verification ? (changing ? '确认更换' : '确认添加') : '发送验证码'} submit={async data => {
         if (!verification) return sendCode()
         const result = await api.confirmEmailChange({id: verification.id, code: String(data.get('code')).trim()})
         if (!result.account) throw new DisplayError('无法读取更新后的账号')
-        complete('邮箱已更新', result.account)
+        complete(changing ? '邮箱已更新' : '邮箱已添加', result.account)
       }}>
       {verification ? <>
         <p className="account-security-description">验证码已发送至 <strong>{address}</strong>，有效期至 {formatAccountTime(verification.expiresAt, timezone, shortDateTime)}。</p>
@@ -180,6 +192,43 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
         const {authorizationUrl} = await api.beginOIDCLink({provider: task.provider})
         openOIDC(authorizationUrl)
       }} />
+  }
+
+  if (task.kind === 'nostr-link') {
+    return <NostrDialog title="关联 Nostr" primary="关联" close={close} action={async request => {
+      try {
+        await nostrSecurity('link', request)
+      } catch (reason) {
+        if (errorReason(reason) !== 'security_verification_required') throw reason
+        setVerified(false)
+        return
+      }
+      const result = await api.getAccount({}, {signal: request.signal, timeoutMs: 15_000})
+      complete('Nostr 已关联', result.account)
+    }} />
+  }
+
+  if (task.kind === 'nostr-unlink') {
+    return <Dialog title="解除 Nostr 关联" className="account-security-dialog confirmation-dialog" initialFocus={cancel}
+      close={close} closeDisabled={request.busy}>
+      <div className="dialog-confirmation-content">
+        <p>此公钥将无法登录这个账号。</p>
+        {request.error && <p className="error" role="alert">{request.error}</p>}
+        <div className="dialog-actions">
+          <button ref={cancel} type="button" className="chip" onClick={close} disabled={request.busy}>取消</button>
+          <button type="button" className="chip danger" disabled={request.busy} onClick={() => void request.run(async () => {
+            await unlinkNostr()
+            try {
+              const result = await api.getAccount({}, {timeoutMs: 15_000})
+              complete('Nostr 已解除关联', result.account)
+            } catch (reason) {
+              if (ConnectError.from(reason).code !== Code.Unauthenticated) throw reason
+              await sessionEnded()
+            }
+          })}>{request.busy ? '处理中…' : '解除关联'}</button>
+        </div>
+      </div>
+    </Dialog>
   }
 
   const removingPasskey = task.kind === 'passkey-remove'

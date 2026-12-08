@@ -13,6 +13,8 @@ import (
 	"clara/internal/db/ent/emailchange"
 	"clara/internal/db/ent/emailchangenotice"
 	"clara/internal/db/ent/logingrant"
+	"clara/internal/db/ent/nostrauthevent"
+	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/session"
 	"clara/internal/db/entstore"
 	entsql "entgo.io/ent/dialect/sql"
@@ -171,6 +173,12 @@ func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
 			return err
 		}
 		if _, err := tx.DesktopLoginCode.Delete().Where(desktoplogincode.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.NostrChallenge.Delete().Where(nostrchallenge.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.NostrAuthEvent.Delete().Where(nostrauthevent.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.EmailChange.Delete().Where(emailchange.ExpiresAtLTE(expired), emailchange.RetryAtLTE(expired)).Exec(ctx); err != nil {

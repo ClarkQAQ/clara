@@ -2,8 +2,8 @@
 // @generated from file cloud/v1/runtime_settings.proto (package cloud.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { SubscriptionTier } from "./billing_pb";
 import { file_cloud_v1_billing } from "./billing_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,10 +12,10 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/runtime_settings.proto.
  */
 export const file_cloud_v1_runtime_settings: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSJDChZSdW50aW1lQWNjb3VudFNldHRpbmdzEhQKDHJlZ2lzdHJhdGlvbhgBIAEoCBITCgtzZXNzaW9uX3R0bBgCIAEoCSJ0ChRSdW50aW1lQWdlbnRTZXR0aW5ncxIcChRtYXhfY29uY3VycmVudF90dXJucxgBIAEoAxIeChZxdW90YV9jb25jdXJyZW50X3R1cm5zGAIgASgDEh4KFnF1b3RhX3Rva2Vuc19wZXJfbW9udGgYAyABKAMiZgoWUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIWCg5tYXhfZmlsZV9ieXRlcxgBIAEoAxIbChNxdW90YV9zdG9yYWdlX2J5dGVzGAIgASgDEhcKD3RyYXNoX3JldGVudGlvbhgDIAEoCSIvChJSdW50aW1lU3BlZWNoVm9pY2USDQoFYWxpYXMYASABKAkSCgoCaWQYAiABKAkixAEKFVJ1bnRpbWVTcGVlY2hTZXR0aW5ncxIsCgZ2b2ljZXMYASADKAsyHC5jbG91ZC52MS5SdW50aW1lU3BlZWNoVm9pY2USFQoNZGVmYXVsdF92b2ljZRgCIAEoCRITCgtpbnN0cnVjdGlvbhgDIAEoCRIRCgljZmdfc2NhbGUYBCABKAESDAoEc2VlZBgFIAEoAxIXCg9yZXF1ZXN0X3RpbWVvdXQYBiABKAkSFwoPbWF4X2F1ZGlvX2J5dGVzGAcgASgDIlUKFlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MSKQoFdGllcnMYASADKAsyGi5jbG91ZC52MS5TdWJzY3JpcHRpb25UaWVyEhAKCGN1cnJlbmN5GAIgASgJIrcCCg9SdW50aW1lU2V0dGluZ3MSEAoIcmV2aXNpb24YASABKAMSMQoHYWNjb3VudBgCIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIvCgZzcGVlY2gYBSABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSGQoRc3BlZWNoX2NvbmZpZ3VyZWQYBiABKAgSMQoHYmlsbGluZxgHIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MiGwoZR2V0UnVudGltZVNldHRpbmdzUmVxdWVzdCJJChpHZXRSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncyKPAgoUUnVudGltZVNldHRpbmdzUGF0Y2gSMQoHYWNjb3VudBgBIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAiABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAMgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIvCgZzcGVlY2gYBCABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSMQoHYmlsbGluZxgFIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MiuAIKHFVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1JlcXVlc3QSEAoIcmV2aXNpb24YASABKAMSMwoHYWNjb3VudBgCIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3NIABIvCgVhZ2VudBgDIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzSAASMwoHc3RvcmFnZRgEIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3NIABIxCgZzcGVlY2gYBSABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3NIABIvCgVwYXRjaBgGIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5nc1BhdGNoSABCBwoFZ3JvdXAiTAodVXBkYXRlUnVudGltZVNldHRpbmdzUmVzcG9uc2USKwoIc2V0dGluZ3MYASABKAsyGS5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3NCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_billing]);
+  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSKPAQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSEwoLc2Vzc2lvbl90dGwYAiABKAkSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBAUISChBfbm9zdHJfYWRtaXNzaW9uInQKFFJ1bnRpbWVBZ2VudFNldHRpbmdzEhwKFG1heF9jb25jdXJyZW50X3R1cm5zGAEgASgDEh4KFnF1b3RhX2NvbmN1cnJlbnRfdHVybnMYAiABKAMSHgoWcXVvdGFfdG9rZW5zX3Blcl9tb250aBgDIAEoAyJmChZSdW50aW1lU3RvcmFnZVNldHRpbmdzEhYKDm1heF9maWxlX2J5dGVzGAEgASgDEhsKE3F1b3RhX3N0b3JhZ2VfYnl0ZXMYAiABKAMSFwoPdHJhc2hfcmV0ZW50aW9uGAMgASgJIi8KElJ1bnRpbWVTcGVlY2hWb2ljZRINCgVhbGlhcxgBIAEoCRIKCgJpZBgCIAEoCSLEAQoVUnVudGltZVNwZWVjaFNldHRpbmdzEiwKBnZvaWNlcxgBIAMoCzIcLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hWb2ljZRIVCg1kZWZhdWx0X3ZvaWNlGAIgASgJEhMKC2luc3RydWN0aW9uGAMgASgJEhEKCWNmZ19zY2FsZRgEIAEoARIMCgRzZWVkGAUgASgDEhcKD3JlcXVlc3RfdGltZW91dBgGIAEoCRIXCg9tYXhfYXVkaW9fYnl0ZXMYByABKAMibgoWUnVudGltZUJpbGxpbmdTZXR0aW5ncxIpCgV0aWVycxgBIAMoCzIaLmNsb3VkLnYxLlN1YnNjcmlwdGlvblRpZXISEAoIY3VycmVuY3kYAiABKAkSFwoPZGVmYXVsdF90aWVyX2lkGAMgASgJItkCCg9SdW50aW1lU2V0dGluZ3MSEAoIcmV2aXNpb24YASABKAMSMQoHYWNjb3VudBgCIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIvCgZzcGVlY2gYBSABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSGQoRc3BlZWNoX2NvbmZpZ3VyZWQYBiABKAgSMQoHYmlsbGluZxgHIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MSIAoYbm9zdHJfYXV0aHplbl9jb25maWd1cmVkGAggASgIIhsKGUdldFJ1bnRpbWVTZXR0aW5nc1JlcXVlc3QiSQoaR2V0UnVudGltZVNldHRpbmdzUmVzcG9uc2USKwoIc2V0dGluZ3MYASABKAsyGS5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3MijwIKFFJ1bnRpbWVTZXR0aW5nc1BhdGNoEjEKB2FjY291bnQYASABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzEi0KBWFnZW50GAIgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3MSMQoHc3RvcmFnZRgDIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3MSLwoGc3BlZWNoGAQgASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzEjEKB2JpbGxpbmcYBSABKAsyIC5jbG91ZC52MS5SdW50aW1lQmlsbGluZ1NldHRpbmdzIrgCChxVcGRhdGVSdW50aW1lU2V0dGluZ3NSZXF1ZXN0EhAKCHJldmlzaW9uGAEgASgDEjMKB2FjY291bnQYAiABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzSAASLwoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5nc0gAEjMKB3N0b3JhZ2UYBCABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzSAASMQoGc3BlZWNoGAUgASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzSAASLwoFcGF0Y2gYBiABKAsyHi5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3NQYXRjaEgAQgcKBWdyb3VwIkwKHVVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzKmwKDk5vc3RyQWRtaXNzaW9uEhcKE05PU1RSX0FETUlTU0lPTl9PRkYQABIdChlOT1NUUl9BRE1JU1NJT05fQ1VTVE9ESUVEEAESIgoeTk9TVFJfQURNSVNTSU9OX1BIT05FX1ZFUklGSUVEEAJCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_billing]);
 
 /**
- * RuntimeAccountSettings configures password registration and the lifetime of newly issued sessions.
+ * RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
  *
  * @generated from message cloud.v1.RuntimeAccountSettings
  */
@@ -31,6 +31,13 @@ export type RuntimeAccountSettings = Message<"cloud.v1.RuntimeAccountSettings"> 
    * @generated from field: string session_ttl = 2;
    */
   sessionTtl: string;
+
+  /**
+   * Omit in an update to preserve the current requirement.
+   *
+   * @generated from field: optional cloud.v1.NostrAdmission nostr_admission = 3;
+   */
+  nostrAdmission?: NostrAdmission | undefined;
 };
 
 /**
@@ -198,6 +205,13 @@ export type RuntimeBillingSettings = Message<"cloud.v1.RuntimeBillingSettings"> 
    * @generated from field: string currency = 2;
    */
   currency: string;
+
+  /**
+   * Tier assigned to newly created accounts. Empty means no automatic subscription.
+   *
+   * @generated from field: string default_tier_id = 3;
+   */
+  defaultTierId: string;
 };
 
 /**
@@ -249,6 +263,13 @@ export type RuntimeSettings = Message<"cloud.v1.RuntimeSettings"> & {
    * @generated from field: cloud.v1.RuntimeBillingSettings billing = 7;
    */
   billing?: RuntimeBillingSettings | undefined;
+
+  /**
+   * Whether the deployment has a Nostr AuthZEN gateway configured.
+   *
+   * @generated from field: bool nostr_authzen_configured = 8;
+   */
+  nostrAuthzenConfigured: boolean;
 };
 
 /**
@@ -395,4 +416,30 @@ export type UpdateRuntimeSettingsResponse = Message<"cloud.v1.UpdateRuntimeSetti
  */
 export const UpdateRuntimeSettingsResponseSchema: GenMessage<UpdateRuntimeSettingsResponse> = /*@__PURE__*/
   messageDesc(file_cloud_v1_runtime_settings, 11);
+
+/**
+ * @generated from enum cloud.v1.NostrAdmission
+ */
+export enum NostrAdmission {
+  /**
+   * @generated from enum value: NOSTR_ADMISSION_OFF = 0;
+   */
+  OFF = 0,
+
+  /**
+   * @generated from enum value: NOSTR_ADMISSION_CUSTODIED = 1;
+   */
+  CUSTODIED = 1,
+
+  /**
+   * @generated from enum value: NOSTR_ADMISSION_PHONE_VERIFIED = 2;
+   */
+  PHONE_VERIFIED = 2,
+}
+
+/**
+ * Describes the enum cloud.v1.NostrAdmission.
+ */
+export const NostrAdmissionSchema: GenEnum<NostrAdmission> = /*@__PURE__*/
+  enumDesc(file_cloud_v1_runtime_settings, 0);
 

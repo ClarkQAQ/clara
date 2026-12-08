@@ -19,6 +19,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/passkey"
+	"clara/internal/db/entstore"
 	"clara/internal/secret"
 	"clara/internal/weborigin"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -183,6 +184,9 @@ func (p *PasskeyOrigin) FinishRegistration(ctx context.Context, authorization, a
 	if err != nil {
 		return PasskeyInfo{}, ErrPasskeyResponse
 	}
+	if err := p.passkeys.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return PasskeyInfo{}, err
+	}
 	var info PasskeyInfo
 	err = p.passkeys.auth.write(ctx, func(tx *ent.Tx) error {
 		account, _, err := p.passkeys.auth.securitySession(ctx, tx, authorization, true)
@@ -307,6 +311,9 @@ func (p *PasskeyOrigin) FinishReauth(ctx context.Context, authorization, attempt
 	if err != nil {
 		return err
 	}
+	if err := p.passkeys.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return err
+	}
 	return p.passkeys.auth.write(ctx, func(tx *ent.Tx) error {
 		account, session, err := p.passkeys.auth.securitySession(ctx, tx, authorization, false)
 		if err != nil {
@@ -341,6 +348,9 @@ func (p *PasskeyOrigin) Rename(ctx context.Context, authorization, id, name stri
 	if err != nil {
 		return err
 	}
+	if err := p.passkeys.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return err
+	}
 	return p.passkeys.auth.write(ctx, func(tx *ent.Tx) error {
 		account, _, err := p.passkeys.auth.securitySession(ctx, tx, authorization, true)
 		if err != nil {
@@ -356,6 +366,9 @@ func (p *PasskeyOrigin) Rename(ctx context.Context, authorization, id, name stri
 func (p *PasskeyOrigin) Remove(ctx context.Context, authorization, id string, oidcIssuers []string) error {
 	if p == nil {
 		return ErrPasskeysUnavailable
+	}
+	if err := p.passkeys.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return err
 	}
 	return p.passkeys.auth.write(ctx, func(tx *ent.Tx) error {
 		account, _, err := p.passkeys.auth.securitySession(ctx, tx, authorization, true)
@@ -377,6 +390,9 @@ func (p *PasskeyOrigin) Remove(ctx context.Context, authorization, id string, oi
 }
 
 func (p *PasskeyOrigin) ceremonyUser(ctx context.Context, authorization string, requireRecent bool) (passkeyUser, string, error) {
+	if err := p.passkeys.auth.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
+		return passkeyUser{}, "", err
+	}
 	var user passkeyUser
 	var sessionID string
 	err := p.passkeys.auth.DB.Read(ctx, func(tx *ent.Tx) error {
@@ -534,13 +550,12 @@ func (u passkeyUser) WebAuthnID() []byte {
 	return handle[:]
 }
 
-func (u passkeyUser) WebAuthnName() string { return u.account.Email }
+func (u passkeyUser) WebAuthnName() string {
+	return entstore.AccountLabel(u.account.ID, "", u.account.Email, u.account.NostrPubkey)
+}
 
 func (u passkeyUser) WebAuthnDisplayName() string {
-	if u.account.DisplayName != "" {
-		return u.account.DisplayName
-	}
-	return u.account.Email
+	return entstore.AccountLabel(u.account.ID, u.account.DisplayName, u.account.Email, u.account.NostrPubkey)
 }
 
 func (u passkeyUser) WebAuthnCredentials() []webauthn.Credential { return u.credentials }

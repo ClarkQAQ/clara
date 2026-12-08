@@ -34,6 +34,16 @@ type persistentPlan struct {
 
 func (p persistentPlan) GetPlan(ctx context.Context) (tool.PlanState, error) {
 	var plan tool.PlanState
+	if p.j.planID != "" {
+		row, err := p.s.DB.ConversationPlan.Get(ctx, p.j.planID)
+		if err != nil {
+			return plan, err
+		}
+		if len(row.Checklist) == 0 {
+			return plan, nil
+		}
+		return plan, json.Unmarshal(row.Checklist, &plan)
+	}
 	row, err := p.s.DB.Event.Query().Where(event.ConversationIDEQ(p.j.conversation), event.KindEQ("plan")).
 		Order(ent.Desc(event.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
@@ -54,7 +64,11 @@ func (p persistentPlan) SetPlan(ctx context.Context, plan tool.PlanState) error 
 }
 
 func (s *Service) SetPlanMode(ctx context.Context, account, conversation string, enabled bool) error {
-	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+	var stopping job
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
 		item, err := mutableConversation(ctx, s.DB, tx, account, conversation)
 		if err != nil {
 			return err
@@ -65,8 +79,24 @@ func (s *Service) SetPlanMode(ctx context.Context, account, conversation string,
 		if item.Archived {
 			return ErrArchived
 		}
-		if err := ensureIdle(ctx, tx, conversation); err != nil {
-			return err
+		if !enabled {
+			active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), run.PlanIDNEQ(""), activeRunState()).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if active != nil {
+				j := job{turn: active.ID, conversation: conversation, account: account, kind: string(item.Kind), planID: active.PlanID}
+				if active.State == run.StateQueued {
+					if err := s.stopQueuedTurn(ctx, tx, j); err != nil {
+						return err
+					}
+				} else {
+					if err := s.beginTurnStop(ctx, tx, j, active.State); err != nil {
+						return err
+					}
+					stopping = j
+				}
+			}
 		}
 		if err := tx.Conversation.UpdateOneID(conversation).SetPlanMode(enabled).Exec(ctx); err != nil {
 			return err
@@ -79,6 +109,10 @@ func (s *Service) SetPlanMode(ctx context.Context, account, conversation string,
 		}
 		return insertEvent(ctx, s.DB, tx, conversation, "", "mode", "")
 	})
+	if err == nil && stopping.turn != "" {
+		s.cancelStoppingTurn(stopping)
+	}
+	return err
 }
 
 type historySource struct {

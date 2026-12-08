@@ -68,6 +68,11 @@ func SessionTTLNs(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldSessionTTLNs, v))
 }
 
+// NostrAdmission applies equality check predicate on the "nostr_admission" field. It's identical to NostrAdmissionEQ.
+func NostrAdmission(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldNostrAdmission, v))
+}
+
 // MaxConcurrentTurns applies equality check predicate on the "max_concurrent_turns" field. It's identical to MaxConcurrentTurnsEQ.
 func MaxConcurrentTurns(v int) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldMaxConcurrentTurns, v))
@@ -216,6 +221,46 @@ func SessionTTLNsLT(v int64) predicate.RuntimeSetting {
 // SessionTTLNsLTE applies the LTE predicate on the "session_ttl_ns" field.
 func SessionTTLNsLTE(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldLTE(FieldSessionTTLNs, v))
+}
+
+// NostrAdmissionEQ applies the EQ predicate on the "nostr_admission" field.
+func NostrAdmissionEQ(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldNostrAdmission, v))
+}
+
+// NostrAdmissionNEQ applies the NEQ predicate on the "nostr_admission" field.
+func NostrAdmissionNEQ(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNEQ(FieldNostrAdmission, v))
+}
+
+// NostrAdmissionIn applies the In predicate on the "nostr_admission" field.
+func NostrAdmissionIn(vs ...int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldIn(FieldNostrAdmission, vs...))
+}
+
+// NostrAdmissionNotIn applies the NotIn predicate on the "nostr_admission" field.
+func NostrAdmissionNotIn(vs ...int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNotIn(FieldNostrAdmission, vs...))
+}
+
+// NostrAdmissionGT applies the GT predicate on the "nostr_admission" field.
+func NostrAdmissionGT(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldGT(FieldNostrAdmission, v))
+}
+
+// NostrAdmissionGTE applies the GTE predicate on the "nostr_admission" field.
+func NostrAdmissionGTE(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldGTE(FieldNostrAdmission, v))
+}
+
+// NostrAdmissionLT applies the LT predicate on the "nostr_admission" field.
+func NostrAdmissionLT(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldLT(FieldNostrAdmission, v))
+}
+
+// NostrAdmissionLTE applies the LTE predicate on the "nostr_admission" field.
+func NostrAdmissionLTE(v int32) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldLTE(FieldNostrAdmission, v))
 }
 
 // MaxConcurrentTurnsEQ applies the EQ predicate on the "max_concurrent_turns" field.

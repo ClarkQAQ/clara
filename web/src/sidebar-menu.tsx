@@ -24,7 +24,7 @@ function fit(position: number, lower: number, upper: number) {
   return Math.max(lower, Math.min(position, upper))
 }
 
-export function SidebarMenu({ anchor, close, label, items, groups, compact, preferAbove, className, align = 'start', clipWithin }: {
+export function SidebarMenu({ anchor, close, label, items, groups, compact, preferAbove, className, align = 'start', clipWithin, portal }: {
   anchor: HTMLButtonElement
   close: () => void
   label: string
@@ -35,6 +35,7 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
   className?: string
   align?: 'start' | 'end'
   clipWithin?: string
+  portal?: HTMLElement
 }) {
   const popup = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLDivElement>(null)
@@ -275,6 +276,6 @@ export function SidebarMenu({ anchor, close, label, items, groups, compact, pref
         <div className="sidebar-popup-scroll">{actions(current.items!, true)}</div>
       </div>}
     </div>,
-    document.body,
+    portal ?? document.body,
   )
 }

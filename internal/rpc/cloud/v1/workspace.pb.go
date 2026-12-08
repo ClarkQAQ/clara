@@ -643,7 +643,9 @@ type Skill struct {
 	// Description of the skill's purpose from its manifest.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// Path of the SKILL.md manifest in the workspace virtual file system.
-	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	// Display name of the skill pack, when this skill belongs to one.
+	PackName      string `protobuf:"bytes,4,opt,name=pack_name,json=packName,proto3" json:"pack_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -695,6 +697,13 @@ func (x *Skill) GetDescription() string {
 func (x *Skill) GetPath() string {
 	if x != nil {
 		return x.Path
+	}
+	return ""
+}
+
+func (x *Skill) GetPackName() string {
+	if x != nil {
+		return x.PackName
 	}
 	return ""
 }
@@ -2943,11 +2952,12 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"y\n" +
 	"\x1dListConversationFilesResponse\x120\n" +
 	"\x05files\x18\x01 \x03(\v2\x1a.cloud.v1.ConversationFileR\x05files\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"Q\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"n\n" +
 	"\x05Skill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
-	"\x04path\x18\x03 \x01(\tR\x04path\"\x13\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1b\n" +
+	"\tpack_name\x18\x04 \x01(\tR\bpackName\"\x13\n" +
 	"\x11ListSkillsRequest\"=\n" +
 	"\x12ListSkillsResponse\x12'\n" +
 	"\x06skills\x18\x01 \x03(\v2\x0f.cloud.v1.SkillR\x06skills\"\x14\n" +

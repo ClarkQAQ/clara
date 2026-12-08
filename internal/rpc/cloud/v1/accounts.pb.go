@@ -37,7 +37,9 @@ type Account struct {
 	// Creation time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Display name. Empty when unset.
-	DisplayName   string `protobuf:"bytes,7,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	DisplayName string `protobuf:"bytes,7,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// Linked Nostr public key as lowercase hexadecimal, empty when unset.
+	NostrPubkey   string `protobuf:"bytes,8,opt,name=nostr_pubkey,json=nostrPubkey,proto3" json:"nostr_pubkey,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -117,6 +119,13 @@ func (x *Account) GetCreatedAt() int64 {
 func (x *Account) GetDisplayName() string {
 	if x != nil {
 		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *Account) GetNostrPubkey() string {
+	if x != nil {
+		return x.NostrPubkey
 	}
 	return ""
 }
@@ -639,7 +648,7 @@ func (*GetAuthMethodsRequest) Descriptor() ([]byte, []int) {
 // Deployment registration and third-party sign-in configuration.
 type GetAuthMethodsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Whether self-service password registration is enabled.
+	// Whether self-service password and Nostr registration is enabled.
 	Registration bool `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
 	// Names of enabled OpenID Connect providers.
 	Oidc []string `protobuf:"bytes,2,rep,name=oidc,proto3" json:"oidc,omitempty"`
@@ -647,6 +656,8 @@ type GetAuthMethodsResponse struct {
 	PasskeysEnabled bool `protobuf:"varint,3,opt,name=passkeys_enabled,json=passkeysEnabled,proto3" json:"passkeys_enabled,omitempty"`
 	// Browser origin used for passkeys.
 	PasskeyOrigin string `protobuf:"bytes,4,opt,name=passkey_origin,json=passkeyOrigin,proto3" json:"passkey_origin,omitempty"`
+	// Whether Nostr sign-in is enabled on this origin.
+	NostrEnabled  bool `protobuf:"varint,5,opt,name=nostr_enabled,json=nostrEnabled,proto3" json:"nostr_enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -707,6 +718,13 @@ func (x *GetAuthMethodsResponse) GetPasskeyOrigin() string {
 		return x.PasskeyOrigin
 	}
 	return ""
+}
+
+func (x *GetAuthMethodsResponse) GetNostrEnabled() bool {
+	if x != nil {
+		return x.NostrEnabled
+	}
+	return false
 }
 
 // Verifies identity with the current password and updates it.
@@ -1218,7 +1236,7 @@ func (x *RotateAPIKeyResponse) GetLastFour() string {
 // Filters and paginates deployment accounts. Requires administrator privileges.
 type ListAccountsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Case-insensitive substring match on email address, account ID, or display name.
+	// Case-insensitive substring match on email address, account ID, display name, or Nostr public key.
 	Search string `protobuf:"bytes,1,opt,name=search,proto3" json:"search,omitempty"`
 	// Limits results to this account role. Omit to include all roles.
 	Admin *bool `protobuf:"varint,2,opt,name=admin,proto3,oneof" json:"admin,omitempty"`
@@ -2108,7 +2126,7 @@ var File_cloud_v1_accounts_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\n" +
-	"\x17cloud/v1/accounts.proto\x12\bcloud.v1\"\xc6\x01\n" +
+	"\x17cloud/v1/accounts.proto\x12\bcloud.v1\"\xe9\x01\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x14\n" +
@@ -2117,7 +2135,8 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\bdisabled\x18\x05 \x01(\bR\bdisabled\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\x03R\tcreatedAt\x12!\n" +
-	"\fdisplay_name\x18\a \x01(\tR\vdisplayName\"_\n" +
+	"\fdisplay_name\x18\a \x01(\tR\vdisplayName\x12!\n" +
+	"\fnostr_pubkey\x18\b \x01(\tR\vnostrPubkey\"_\n" +
 	"\x0fRegisterRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1a\n" +
@@ -2140,12 +2159,13 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\fdetails_live\x18\x01 \x01(\bR\vdetailsLive\"D\n" +
 	"\x15UpdateAccountResponse\x12+\n" +
 	"\aaccount\x18\x01 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"\x17\n" +
-	"\x15GetAuthMethodsRequest\"\xa2\x01\n" +
+	"\x15GetAuthMethodsRequest\"\xc7\x01\n" +
 	"\x16GetAuthMethodsResponse\x12\"\n" +
 	"\fregistration\x18\x01 \x01(\bR\fregistration\x12\x12\n" +
 	"\x04oidc\x18\x02 \x03(\tR\x04oidc\x12)\n" +
 	"\x10passkeys_enabled\x18\x03 \x01(\bR\x0fpasskeysEnabled\x12%\n" +
-	"\x0epasskey_origin\x18\x04 \x01(\tR\rpasskeyOrigin\"]\n" +
+	"\x0epasskey_origin\x18\x04 \x01(\tR\rpasskeyOrigin\x12#\n" +
+	"\rnostr_enabled\x18\x05 \x01(\bR\fnostrEnabled\"]\n" +
 	"\x15ChangePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
 	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +

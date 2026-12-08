@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"clara/internal/db/ent/account"
+	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 )
 
@@ -14,16 +15,12 @@ func (s *Server) accountLabels(ctx context.Context, ids []string) (map[string]st
 		return result, nil
 	}
 	rows, err := s.Auth.DB.Account.Query().Where(account.IDIn(ids...)).
-		Select(account.FieldID, account.FieldDisplayName, account.FieldEmail).All(ctx)
+		Select(account.FieldID, account.FieldDisplayName, account.FieldEmail, account.FieldNostrPubkey).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		label := row.DisplayName
-		if label == "" {
-			label = row.Email
-		}
-		result[row.ID] = label
+		result[row.ID] = entstore.AccountLabel(row.ID, row.DisplayName, row.Email, row.NostrPubkey)
 	}
 	return result, nil
 }

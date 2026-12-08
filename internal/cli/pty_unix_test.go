@@ -152,7 +152,7 @@ func TestInlineRewindAndResumeAfterCrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := startPTY(t, home, cwd)
+	p := startPTY(t, home, cwd, "-c", "default_plan_mode=false")
 	p.await(t, 0, "Ready")
 	planLabel := "Plan mode (Shift+Tab to cycle)"
 	interrupted := "■ Conversation interrupted"
