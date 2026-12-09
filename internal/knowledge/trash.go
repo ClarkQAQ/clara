@@ -15,6 +15,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/sharelink"
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/wikipage"
 	"clara/internal/db/ent/wikispace"
@@ -233,8 +234,13 @@ func removeTrashedSpace(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeW
 	if _, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID)).Exec(ctx); err != nil {
 		return err
 	}
-	if err := writer.Remove(path.Join("/", spaceID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	if err := writer.Remove(path.Join("/", spaceID)); err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if _, err := tx.ShareLink.Delete().Where(sharelink.NodeIDEQ(space.StorageNodeID), sharelink.OwnerIDEQ(space.OwnerID)).Exec(ctx); err != nil {
+			return err
+		}
 	}
 	return tx.WikiSpace.DeleteOneID(spaceID).Exec(ctx)
 }

@@ -152,6 +152,12 @@ type Tx struct {
 	SSHKey *SSHKeyClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// ShareLink is the client for interacting with the ShareLink builders.
+	ShareLink *ShareLinkClient
+	// ShareLinkClaim is the client for interacting with the ShareLinkClaim builders.
+	ShareLinkClaim *ShareLinkClaimClient
+	// ShareLinkRemoval is the client for interacting with the ShareLinkRemoval builders.
+	ShareLinkRemoval *ShareLinkRemovalClient
 	// SidebarGroup is the client for interacting with the SidebarGroup builders.
 	SidebarGroup *SidebarGroupClient
 	// SidebarVersion is the client for interacting with the SidebarVersion builders.
@@ -393,6 +399,9 @@ func (tx *Tx) init() {
 	tx.RuntimeSetting = NewRuntimeSettingClient(tx.config)
 	tx.SSHKey = NewSSHKeyClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
+	tx.ShareLink = NewShareLinkClient(tx.config)
+	tx.ShareLinkClaim = NewShareLinkClaimClient(tx.config)
+	tx.ShareLinkRemoval = NewShareLinkRemovalClient(tx.config)
 	tx.SidebarGroup = NewSidebarGroupClient(tx.config)
 	tx.SidebarVersion = NewSidebarVersionClient(tx.config)
 	tx.SpecialFile = NewSpecialFileClient(tx.config)

@@ -64,7 +64,10 @@ func invoke(t *testing.T, command tool.Tool, input any) tool.Result {
 func TestBashPersistsToAccountFiles(t *testing.T) {
 	ctx := t.Context()
 	store, _ := workspaceStore(t)
-	if err := store.Scope(blob.Skills).Write(ctx, "one", "/demo/SKILL.md", []byte("hello"), 0600, true, false); err != nil {
+	if _, err := store.CreatePack(ctx, "one", blob.SkillPacks, "writing"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Scope(blob.SkillPacks).Write(ctx, "one", "/writing/demo/SKILL.md", []byte("hello"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Write(ctx, "one", "/tmp/persistent.txt", []byte("account storage"), 0600, true, false); err != nil {
@@ -75,7 +78,7 @@ func TestBashPersistsToAccountFiles(t *testing.T) {
 	result := invoke(t, shell, Command{Script: `which cat >/dev/null &&
 		test "$PWD" = /mnt/space &&
 		mkdir -p output &&
-		cat /mnt/skills/demo/SKILL.md > output/response.txt &&
+		cat /mnt/skill-packs/writing/demo/SKILL.md > output/response.txt &&
 		echo " world" >> output/response.txt &&
 		cat output/response.txt &&
 		test ! -e /tmp/persistent.txt &&
@@ -331,19 +334,29 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 	store, _ := workspaceStore(t)
 	ctx := t.Context()
 	space := Namespace{Store: store, Account: "one"}
+	if _, err := store.CreatePack(ctx, "one", blob.SkillPacks, "writing"); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{
-		InstructionsPath:                       "global rules",
-		SkillsRoot + "/example/SKILL.md":       "skill",
-		StickersRoot + "/cat.png":              "sticker",
-		SpaceRoot + "/skills/example/SKILL.md": "ordinary skill-shaped file",
-		SpaceRoot + "/kept.txt":                "keep me",
+		InstructionsPath: "global rules",
+		SkillPacksRoot + "/writing/example/SKILL.md": "skill",
+		SpaceRoot + "/skills/example/SKILL.md":       "ordinary skill-shaped file",
+		SpaceRoot + "/kept.txt":                      "keep me",
 	} {
 		if err := space.Write(ctx, name, []byte(body), 0600, true, true); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
+	for _, retired := range []string{"/mnt/skills", "/mnt/stickers"} {
+		if _, err := space.Stat(ctx, retired); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("retired mount %s: %v", retired, err)
+		}
+		if err := space.Write(ctx, retired+"/item", []byte("retired"), 0600, true, false); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("write under retired mount %s: %v", retired, err)
+		}
+	}
 	fileSystem := Files{Store: store, Account: "one", RemoteAllowed: true, Cwd: "sftp://box/device"}
-	for _, name := range []string{"/", MountRoot, SpaceRoot, SkillsRoot, StickersRoot, InstructionsPath, "local:///AGENTS.md"} {
+	for _, name := range []string{"/", MountRoot, SpaceRoot, SkillPacksRoot, StickerPacksRoot, InstructionsPath, "local:///AGENTS.md"} {
 		if name == "/" {
 			name = "local:///"
 		}
@@ -372,10 +385,10 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 	if edit := invoke(t, items.Edit(), map[string]string{"input": header + "\nPUT 1.=1:\n+edited by file tool"}); edit.IsError {
 		t.Fatalf("normal instructions edit: %+v", edit)
 	}
-	if body, err := fileSystem.ReadFile(ctx, corefs.Path(SkillsRoot+"/example/SKILL.md"), 32); err != nil || string(body) != "skill" {
+	if body, err := fileSystem.ReadFile(ctx, corefs.Path(SkillPacksRoot+"/writing/example/SKILL.md"), 32); err != nil || string(body) != "skill" {
 		t.Fatalf("local mount with remote cwd: %q, %v", body, err)
 	}
-	if err := fileSystem.Remove(ctx, corefs.Path(SkillsRoot+"/example"), corefs.RemoveOptions{Recursive: true}); err != nil {
+	if err := fileSystem.Remove(ctx, corefs.Path(SkillPacksRoot+"/writing/example"), corefs.RemoveOptions{Recursive: true}); err != nil {
 		t.Fatal(err)
 	}
 	if body, err := space.Read(ctx, SpaceRoot+"/skills/example/SKILL.md"); err != nil || string(body) != "ordinary skill-shaped file" {
@@ -385,7 +398,7 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 		t.Fatalf("cross-account instructions: %q, %v", body, err)
 	}
 	isolated := Namespace{Store: store, Account: "one", Root: "/private-project"}
-	for _, name := range []string{InstructionsPath, SkillsRoot, StickersRoot, SpaceRoot + "/kept.txt"} {
+	for _, name := range []string{InstructionsPath, SkillPacksRoot, StickerPacksRoot, SpaceRoot + "/kept.txt"} {
 		if _, err := isolated.Stat(ctx, name); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("private project saw %s: %v", name, err)
 		}
@@ -399,7 +412,7 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 
 	shell := CommandTool(store, nil, "one", func() string { return "ssh://box/device" }, false)
 	result := invoke(t, shell, Command{Workdir: SpaceRoot, Script: `
-		rm -rf /mnt /mnt/space /mnt/skills /mnt/stickers /mnt/AGENTS.md 2>/dev/null && exit 10
+		rm -rf /mnt /mnt/space /mnt/skill-packs /mnt/sticker-packs /mnt/AGENTS.md 2>/dev/null && exit 10
 		mv -f /mnt/AGENTS.md /mnt/space/kept.txt 2>/dev/null && exit 11
 		mv -f /mnt/AGENTS.md /tmp/renamed 2>/dev/null && exit 12
 		test ! -e /tmp/renamed || exit 13
@@ -422,6 +435,9 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 func TestBashMoveOverwritePreservesReplacedFile(t *testing.T) {
 	store, _ := workspaceStore(t)
 	ctx := t.Context()
+	if _, err := store.CreatePack(ctx, "one", blob.SkillPacks, "writing"); err != nil {
+		t.Fatal(err)
+	}
 	shell := CommandTool(store, nil, "one", func() string { return DefaultCwd }, false)
 	result := invoke(t, shell, Command{Script: `
 		echo source > source.txt && echo original > target.txt &&
@@ -429,9 +445,10 @@ func TestBashMoveOverwritePreservesReplacedFile(t *testing.T) {
 		test "$(cat source.txt)" = source && test "$(cat target.txt)" = original || exit 10
 		mv -f missing.txt target.txt 2>/dev/null && exit 11
 		test "$(cat target.txt)" = original || exit 12
-		echo sticker > /mnt/stickers/asset.png || exit 13
-		mv -f source.txt /mnt/stickers/asset.png 2>/dev/null && exit 14
-		test "$(cat source.txt)" = source && test "$(cat /mnt/stickers/asset.png)" = sticker || exit 15
+		mkdir /mnt/skill-packs/writing/demo || exit 13
+		echo skill > /mnt/skill-packs/writing/demo/SKILL.md || exit 13
+		mv -f source.txt /mnt/skill-packs/writing/demo/SKILL.md 2>/dev/null && exit 14
+		test "$(cat source.txt)" = source && test "$(cat /mnt/skill-packs/writing/demo/SKILL.md)" = skill || exit 15
 		mv -f source.txt target.txt &&
 		test ! -e source.txt && test "$(cat target.txt)" = source
 	`})
@@ -518,9 +535,9 @@ func TestMountedWorkspacePaths(t *testing.T) {
 	for _, test := range []struct{ raw, cwd, root, want string }{
 		{"note.md", "", "", "local:///mnt/space/note.md"},
 		{"note.md", "local:///old", "", "local:///mnt/space/old/note.md"},
-		{"../skills/demo/SKILL.md", DefaultCwd, "", "local:///mnt/skills/demo/SKILL.md"},
-		{"/mnt/skills/demo/SKILL.md", "sftp://box/", "", "local:///mnt/skills/demo/SKILL.md"},
-		{"sftp://box/mnt/skills/demo/SKILL.md", DefaultCwd, "", "sftp://box/mnt/skills/demo/SKILL.md"},
+		{"../skill-packs/writing/demo/SKILL.md", DefaultCwd, "", "local:///mnt/skill-packs/writing/demo/SKILL.md"},
+		{"/mnt/skill-packs/writing/demo/SKILL.md", "sftp://box/", "", "local:///mnt/skill-packs/writing/demo/SKILL.md"},
+		{"sftp://box/mnt/skill-packs/writing/demo/SKILL.md", DefaultCwd, "", "sftp://box/mnt/skill-packs/writing/demo/SKILL.md"},
 		{"local:///AGENTS.md", DefaultCwd, "/private-project", "local:///mnt/space/AGENTS.md"},
 		{"/.agents/skills/demo/SKILL.md", DefaultCwd, "", "local:///mnt/space/.agents/skills/demo/SKILL.md"},
 		{"/", DefaultCwd, "", "local:///"},
@@ -544,10 +561,10 @@ func TestMountedWorkspacePaths(t *testing.T) {
 	if _, ok := SpacePath(project, "/outside.txt"); ok {
 		t.Error("ordinary attachment escaped project scope")
 	}
-	if _, ok := StoragePath("", StickersRoot+"/cat.png"); ok {
+	if _, ok := StoragePath("", StickerPacksRoot+"/cats/cat.png"); ok {
 		t.Error("sticker mapped to ordinary storage")
 	}
-	if kind, physical, ok := (Namespace{}).AccountPath(StickersRoot + "/cat.png"); !ok || kind != blob.Stickers || physical != "/cat.png" {
+	if kind, physical, ok := (Namespace{}).AccountPath(StickerPacksRoot + "/cats/cat.png"); !ok || kind != blob.StickerPacks || physical != "/cats/cat.png" {
 		t.Errorf("account sticker path: %q, %q, %t", kind, physical, ok)
 	}
 	if _, _, ok := (Namespace{}).AccountPath(MountRoot); ok {

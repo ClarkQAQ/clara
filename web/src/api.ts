@@ -66,7 +66,7 @@ export function libraryRequest(resource: string, query?: URLSearchParams | Recor
 }
 
 export type TransferTarget = {
-  kind: 'file' | 'conversation_upload' | 'conversation_file' | 'sticker' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'skills_zip' | 'shared' | 'pack_zip' | 'pack_sticker'
+  kind: 'file' | 'conversation_upload' | 'conversation_file' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'shared' | 'pack_zip' | 'pack_sticker'
   path?: string
   project?: string
   name?: string

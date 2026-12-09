@@ -134,7 +134,7 @@ func documentMetadata(body string) (string, string, string, []string) {
 }
 
 func searchHeader(scope Scope, name, body string) string {
-	if scope != Index && !(scope == Skills && path.Base(name) == "skill.md") && !strings.HasSuffix(name, ".md") {
+	if scope != Index && !strings.HasSuffix(name, ".md") {
 		return ""
 	}
 	concept, title, description, tags := documentMetadata(body)

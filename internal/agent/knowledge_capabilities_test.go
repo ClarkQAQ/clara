@@ -13,6 +13,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/knowledge"
+	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -282,12 +283,7 @@ func TestSharedFileHistorySurvivesRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Blobs.InviteMember(ctx, "one", entry.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Blobs.RespondToInvite(ctx, "two", entry.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
 	chat, err := s.Create(ctx, "two", "", false)
 	if err != nil {
 		t.Fatal(err)

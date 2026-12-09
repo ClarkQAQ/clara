@@ -301,13 +301,26 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			}
 			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "resume", "Resumed from a checkpoint")
 		}
+		resumePlan := false
+		if current.PlanID != "" {
+			short, legacy := approvalMessageKeys(current.ConversationID, current.PlanID)
+			hasApproval, err := tx.TurnInput.Query().Where(turninput.TurnIDEQ(current.ID),
+				turninput.HasMessageWith(message.KeyIn(short, legacy))).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if !hasApproval {
+				state.appendPlanContinuation(current.ID)
+				resumePlan = true
+			}
+		}
 		if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateRunning).Exec(ctx); err != nil {
 			return err
 		}
 		if !chat.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, chat.AccountID)
 		}
-		if state.Temporary {
+		if state.Temporary || resumePlan {
 			if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 				return err
 			}

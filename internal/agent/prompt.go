@@ -112,7 +112,6 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		roots = append(roots, "local://"+agentfs.InstructionsPath)
 	}
 	roots = append(roots,
-		"local://"+agentfs.SkillsRoot, "local://"+agentfs.StickersRoot,
 		"local://"+agentfs.SkillPacksRoot, "local://"+agentfs.StickerPacksRoot, "local://"+agentfs.SharedRoot,
 	)
 	if s.Knowledge != nil {
@@ -351,7 +350,7 @@ func (s *Service) promptSkills(ctx context.Context, account string) (prompt.Frag
 	if err != nil {
 		return prompt.Fragment{}, prompt.Fragment{}, err
 	}
-	private, err := skillCatalogFragment("skills", agentfs.MountRoot, catalog)
+	private, err := skillCatalogFragment("skills", agentfs.SkillPacksRoot, catalog)
 	if err != nil {
 		return prompt.Fragment{}, prompt.Fragment{}, err
 	}

@@ -60,7 +60,6 @@ const reasonMessages: Record<string, string> = {
   storage_quota_exceeded: '账户容量不足',
   knowledge_request_failed: '无法处理资料空间请求，请稍后重试',
   method_not_allowed: '不支持此操作',
-  sticker_preview_unsupported: '此贴纸不支持预览',
   web_build_missing: '界面暂时无法加载',
   file_path_invalid: '文件路径无效',
   file_read_failed: '无法读取文件',

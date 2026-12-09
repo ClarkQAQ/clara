@@ -59,16 +59,6 @@ type Member struct {
 	CreatedAt, JoinedAt                          int64
 }
 
-type Invitation struct {
-	Space  Space
-	Member Member
-}
-
-type InvitationList struct {
-	Invitations []Invitation
-	NextCursor  string
-}
-
 type Page struct {
 	ID, SpaceID, ParentID, Title, Description, Markdown         string
 	Document                                                    json.RawMessage

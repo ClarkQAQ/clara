@@ -28,15 +28,6 @@ func createLibraryPack(t *testing.T, fixture libraryFixture, actor string, kind 
 	return pack
 }
 
-func invitePackMember(t *testing.T, fixture libraryFixture, pack libraryPack, role string) {
-	t.Helper()
-	if _, err := fixture.app.InviteStorageMember(t.Context(), wikiRequest(fixture, "one", &v1.InviteStorageMemberRequest{
-		EntryId: pack.EntryID, Email: "two@library.test", Role: role,
-	})); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestLibrarySharedSkillPack(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
@@ -48,17 +39,16 @@ func TestLibrarySharedSkillPack(t *testing.T) {
 	}
 	zipRoute := base + "/zip?name=writing.zip"
 	fixture.request(t, "one", http.MethodPost, zipRoute, archive("Review"), http.StatusNoContent)
-	fixture.request(t, "one", http.MethodPost, "/api/library/skills?name=review.zip", archive("Personal review"), http.StatusNoContent)
-	legacy, err := fixture.app.Blobs.Scope(blob.Skills).Stat(ctx, "one", "/review")
+	member, err := fixture.app.Blobs.PackStat(ctx, "one", pack.EntryID, "/review")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fixture.app.InviteStorageMember(ctx, wikiRequest(fixture, "one", &v1.InviteStorageMemberRequest{
-		EntryId: legacy.ID, Email: "two@library.test", Role: "viewer",
+	if _, err := fixture.app.CreateShareLink(ctx, wikiRequest(fixture, "one", &v1.CreateShareLinkRequest{
+		Target: &v1.ShareTarget{EntryId: member.ID}, Options: &v1.ShareLinkOptions{Role: "viewer"},
 	})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("single skill invite = %v", err)
 	}
-	invitePackMember(t, fixture, pack, "viewer")
+	invite := createTestShareLink(t, fixture.app, fixture, &v1.ShareTarget{EntryId: pack.EntryID}, "viewer")
 	fixture.request(t, "two", http.MethodGet, base+"/items", nil, http.StatusNotFound)
 	catalog := func(actor string) []*v1.Skill {
 		t.Helper()
@@ -74,17 +64,23 @@ func TestLibrarySharedSkillPack(t *testing.T) {
 	if entries := catalog("two"); len(entries) != 0 {
 		t.Fatalf("pending invite exposes skills: %v", entries)
 	}
-	if _, err := fixture.app.RespondToStorageInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToStorageInviteRequest{
-		EntryId: pack.EntryID, Accept: true,
-	})); err != nil {
-		t.Fatal(err)
+	acceptTestShareLink(t, fixture.app, fixture, invite, "two")
+	shared, err := fixture.app.ListSharedStorage(ctx, wikiRequest(fixture, "two", &v1.StorageEmpty{}))
+	if err != nil || len(shared.Msg.Entries) != 1 || shared.Msg.Entries[0].OwnerName != "one" {
+		t.Fatalf("shared pack source = %v, %v", shared, err)
+	}
+	metadata := fixture.request(t, "two", http.MethodGet, base, nil, http.StatusOK)
+	var view libraryPack
+	if err := json.Unmarshal(metadata.Body.Bytes(), &view); err != nil || view.OwnerName != shared.Msg.Entries[0].OwnerName {
+		t.Fatalf("shared pack metadata = %s, %v", metadata.Body, err)
 	}
 	if entries := catalog("two"); len(entries) != 1 || entries[0].Name != "Review" || entries[0].PackName != pack.Name ||
 		entries[0].Path != "/mnt/shared/"+pack.EntryID+"/review/SKILL.md" {
 		t.Fatalf("accepted pack catalog = %v", entries)
 	}
-	if entries := catalog("one"); len(entries) != 2 || entries[0].Path == entries[1].Path {
-		t.Fatalf("independent and pack skills catalog = %v", entries)
+	if entries := catalog("one"); len(entries) != 1 || entries[0].Name != "Review" || entries[0].PackName != pack.Name ||
+		entries[0].Path != "/mnt/skill-packs/Team writing/review/SKILL.md" {
+		t.Fatalf("owned pack catalog = %v", entries)
 	}
 	fixture.request(t, "two", http.MethodPost, zipRoute, archive("Update"), http.StatusForbidden)
 	if _, err := fixture.app.UpdateStorageMember(ctx, wikiRequest(fixture, "one", &v1.UpdateStorageMemberRequest{
@@ -142,7 +138,7 @@ func TestLibrarySharedSkillPack(t *testing.T) {
 	}
 }
 
-func TestLibraryStickerPackArchiveAndTransfer(t *testing.T) {
+func TestLibraryStickerPackArchiveAndUpload(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Reactions")
 	base := "/api/library/packs/" + pack.EntryID
@@ -159,10 +155,6 @@ func TestLibraryStickerPackArchiveAndTransfer(t *testing.T) {
 	bad := fixtureZip(t, archiveFile{"bad.gif", "not an image", 0}, archiveFile{"other.gif", string(image), 0})
 	fixture.request(t, "one", http.MethodPost, zipRoute, bad, http.StatusUnsupportedMediaType)
 	fixture.request(t, "one", http.MethodGet, base+"/file?path=/other.gif", nil, http.StatusNotFound)
-	const personal = "/api/library/stickers/file?path=/local.gif"
-	fixture.request(t, "one", http.MethodPut, personal, image, http.StatusNoContent)
-	fixture.request(t, "one", http.MethodPost, base+"/transfer", []byte(`{"paths":["/local.gif"],"move":true}`), http.StatusNoContent)
-	fixture.request(t, "one", http.MethodGet, personal, nil, http.StatusNotFound)
 	transfer := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(fmt.Sprintf(
 		`{"target":{"kind":"pack_sticker","entryId":%q,"path":"/wave.gif"},"size":%d}`, pack.EntryID, len(image))), http.StatusOK)
 	var plan transferUploadPlan
@@ -172,7 +164,7 @@ func TestLibraryStickerPackArchiveAndTransfer(t *testing.T) {
 	fixture.request(t, "one", plan.Method, plan.URL, image, http.StatusNoContent)
 	response := fixture.request(t, "one", http.MethodGet, base+"/zip", nil, http.StatusOK)
 	entries := readPackZip(t, response.Body.Bytes())
-	for _, name := range []string{"faces/hi.gif", "local.gif", "wave.gif"} {
+	for _, name := range []string{"faces/hi.gif", "wave.gif"} {
 		if !bytes.Equal(entries[name], image) {
 			t.Fatalf("export member %s missing or changed", name)
 		}

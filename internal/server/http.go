@@ -85,6 +85,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	registerRPC(api, prefix, handler, v1.File_cloud_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
 	prefix, handler = cloudv1connect.NewAccountStorageServiceHandler(s, options...)
 	registerRPC(api, prefix, handler, v1.File_cloud_v1_account_storage_proto.Services().ByName("AccountStorageService"))
+	prefix, handler = cloudv1connect.NewSharingServiceHandler(s, options...)
+	registerRPC(api, prefix, handler, v1.File_cloud_v1_sharing_proto.Services().ByName("SharingService"))
 	prefix, handler = cloudv1connect.NewCalendarServiceHandler(s, options...)
 	registerRPC(api, prefix, handler, v1.File_cloud_v1_calendar_proto.Services().ByName("CalendarService"))
 	api.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)

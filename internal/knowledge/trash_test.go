@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/blob"
 	"clara/internal/testutil/postgresfixture"
+	"clara/internal/testutil/sharefixture"
 )
 
 func TestKnowledgeTrashPermissionsAndPurge(t *testing.T) {
@@ -29,10 +31,9 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 	space, err := service.CreateSpace(ctx, "owner", "\u56e2\u961f\u77e5\u8bc6\u5e93", "")
 	must(err)
 	for account, role := range map[string]string{"editor": RoleEditor, "viewer": RoleViewer, "other": RoleEditor} {
-		_, err := service.InviteMember(ctx, "owner", space.ID, account+"@example.test", role)
-		must(err)
+		link := sharefixture.Create(t, ctx, service.Blobs, "owner", blob.ShareTarget{SpaceID: space.ID}, role)
 		if account != "other" {
-			must(service.RespondInvitation(ctx, account, space.ID, true))
+			sharefixture.Accept(t, ctx, service.Blobs, account, link)
 		}
 	}
 	parent, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "\u7236\u9875\u9762", Markdown: "# \u7236\u9875\u9762\n"})

@@ -20,6 +20,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/blob"
 	"clara/internal/config"
+	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
 )
 
@@ -107,26 +108,27 @@ func TestTransferUploadRelayInstructions(t *testing.T) {
 	read("one", "instructions", "\u5bf9\u8bdd\u89c4\u5219")
 }
 
-func TestTransferUploadRelaySkillArchive(t *testing.T) {
+func TestTransferUploadRelaySkillPackArchive(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	const route = "/api/transfers/uploads"
+	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
 	archive := fixtureZip(t, archiveFile{"sample/SKILL.md", "\u8bf4\u660e", 0}, archiveFile{"sample/empty.txt", "", 0})
-	request := []byte(fmt.Sprintf(`{"target":{"kind":"skills_zip","name":"sample.zip"},"size":%d}`, len(archive)))
+	request := []byte(fmt.Sprintf(`{"target":{"kind":"pack_zip","entryId":%q,"name":"sample.zip"},"size":%d}`, pack.EntryID, len(archive)))
 	response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
 	var plan transferUploadPlan
 	if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
 		t.Fatal(err)
 	}
-	if plan.Mode != "relay" || plan.Method != http.MethodPost || plan.URL != "/api/library/skills?name=sample.zip" {
+	if plan.Mode != "relay" || plan.Method != http.MethodPost || plan.URL != "/api/library/packs/"+pack.EntryID+"/zip?name=sample.zip" {
 		t.Fatalf("unexpected archive plan: %+v", plan)
 	}
 	fixture.request(t, "one", plan.Method, plan.URL, archive, http.StatusNoContent)
-	store := fixture.app.Blobs.Scope(blob.Skills)
-	content, err := store.Read(t.Context(), "one", "/sample/SKILL.md")
+	store := fixture.app.Blobs
+	content, _, err := store.PackReadVersion(t.Context(), "one", pack.EntryID, "/sample/SKILL.md")
 	if err != nil || string(content) != "\u8bf4\u660e" {
 		t.Fatalf("manifest = %q, %v", content, err)
 	}
-	entry, err := store.Stat(t.Context(), "one", "/sample/empty.txt")
+	entry, err := store.PackStat(t.Context(), "one", pack.EntryID, "/sample/empty.txt")
 	if err != nil || entry.Size != 0 || entry.Mode.IsDir() {
 		t.Fatalf("empty archive member = %+v, %v", entry, err)
 	}
@@ -302,12 +304,40 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	if copyCount != 1 || objectCount != 1 || canonical != "fixture" {
 		t.Fatalf("staging promoted %d times, %d objects after cleanup", copyCount, objectCount)
 	}
-	t.Run("shared pack completion", func(t *testing.T) {
-		pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Team stickers")
-		invitePackMember(t, fixture, pack, blob.ShareEditor)
-		if err := fixture.app.Blobs.RespondToInvite(ctx, "two", pack.EntryID, true); err != nil {
+	t.Run("retired standalone completion", func(t *testing.T) {
+		const body = "old upload"
+		for _, target := range []string{`{"kind":"sticker","path":"/old.gif"}`, `{"kind":"skills_zip","name":"old.zip"}`} {
+			grant, err := fixture.app.Blobs.BeginUpload(ctx, "one", `{"target":`+target+`}`, int64(len(body)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			address, err := url.Parse(grant.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			stagedSizes[address.Path] = int64(len(body))
+			mu.Unlock()
+			stage(t, transferUploadPlan{Method: http.MethodPut, URL: grant.URL, Headers: map[string]string{"If-None-Match": "*"}}, body, http.StatusOK)
+			fixture.request(t, "one", http.MethodPost, route+"/"+grant.ID+"/complete", nil, http.StatusBadRequest)
+			if err := database.BlobTransfer.UpdateOneID(grant.ID).SetCompleted(true).SetRevision("old-revision").Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			fixture.request(t, "one", http.MethodPost, route+"/"+grant.ID+"/complete", nil, http.StatusNotFound)
+		}
+		if err := fixture.app.Blobs.CleanTransfers(ctx, time.Now().Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(objects) != 1 || copies != 1 {
+			t.Fatalf("retired transfers left %d objects and %d copies", len(objects), copies)
+		}
+	})
+	t.Run("shared pack completion", func(t *testing.T) {
+		pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Team stickers")
+		invite := createTestShareLink(t, fixture.app, fixture, &v1.ShareTarget{EntryId: pack.EntryID}, blob.ShareEditor)
+		acceptTestShareLink(t, fixture.app, fixture, invite, "two")
 		image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 		if err != nil {
 			t.Fatal(err)
@@ -374,12 +404,13 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		}
 	})
 
-	skills := fixture.app.Blobs.Scope(blob.Skills)
-	if err := skills.Write(ctx, "one", "/writing/SKILL.md", []byte("old rules"), 0600, true, false); err != nil {
+	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
+	skills := fixture.app.Blobs.Scope(blob.SkillPacks)
+	if err := skills.Write(ctx, "one", "/Writing/writing/SKILL.md", []byte("old rules"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	archive := fixtureZip(t, archiveFile{"SKILL.md", "new rules", 0})
-	plan = prepare(t, `{"kind":"skills_zip","name":"writing.zip"}`, len(archive), "")
+	plan = prepare(t, fmt.Sprintf(`{"kind":"pack_zip","entryId":%q,"name":"writing.zip"}`, pack.EntryID), len(archive), "")
 	stage(t, plan, string(archive), http.StatusOK)
 	complete = route + "/" + plan.UploadID + "/complete"
 	conflict := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusConflict)
@@ -390,7 +421,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	decision := []byte(fmt.Sprintf(`{"revision":%q}`, confirmation.Revision))
 	fixture.request(t, "one", http.MethodPost, complete, decision, http.StatusNoContent)
 	fixture.request(t, "one", http.MethodPost, complete, decision, http.StatusNoContent)
-	content, err = skills.Read(ctx, "one", "/writing/SKILL.md")
+	content, err = skills.Read(ctx, "one", "/Writing/writing/SKILL.md")
 	if err != nil || string(content) != "new rules" {
 		t.Fatalf("published skill = %q, %v", content, err)
 	}

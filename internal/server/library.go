@@ -21,10 +21,6 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 	api.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
 	api.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
 	api.Any("/library/index/file", echo.WrapHandler(s.libraryAuth(s.indexFile)))
-	api.Any("/library/skills", echo.WrapHandler(s.libraryAuth(s.manageSkills)))
-	registerGet(api, "/library/skills/zip", s.libraryAuth(s.downloadSkills))
-	registerGet(api, "/library/stickers", s.libraryAuth(s.listStickers))
-	api.Any("/library/stickers/file", echo.WrapHandler(s.libraryAuth(s.stickerFile)))
 	s.packRoutes(api)
 }
 
@@ -107,19 +103,6 @@ type stickerEntry struct {
 	Mime       string `json:"mime"`
 }
 
-func (s *Server) listStickers(w http.ResponseWriter, r *http.Request, account string) {
-	name := r.URL.Query().Get("path")
-	if name == "" {
-		name = "/"
-	}
-	entries, err := s.Blobs.Scope(blob.Stickers).List(r.Context(), account, name)
-	if err != nil {
-		s.libraryError(w, r, err)
-		return
-	}
-	libraryJSON(w, http.StatusOK, map[string]any{"files": stickerSummaries(entries)})
-}
-
 func stickerSummaries(entries []blob.Entry) []stickerEntry {
 	result := make([]stickerEntry, 0, len(entries))
 	for _, entry := range entries {
@@ -130,83 +113,4 @@ func stickerSummaries(entries []blob.Entry) []stickerEntry {
 		result = append(result, stickerEntry{entry.Path, entry.Mode.IsDir(), entry.Size, entry.Modified.UnixMilli(), kind})
 	}
 	return result
-}
-
-func (s *Server) stickerFile(w http.ResponseWriter, r *http.Request, account string) {
-	args := r.URL.Query()
-	name, err := blob.Clean(args.Get("path"))
-	if err != nil || name == "/" {
-		s.libraryError(w, r, fs.ErrInvalid)
-		return
-	}
-	ctx := r.Context()
-	store := s.Blobs.Scope(blob.Stickers)
-	switch r.Method {
-	case http.MethodGet, http.MethodHead:
-		content, err := store.DownloadMetadata(ctx, account, name)
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		kind := "application/octet-stream"
-		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
-		if args.Get("preview") == "1" {
-			reader, err := s.Blobs.OpenDownload(ctx, content)
-			if err != nil {
-				s.libraryError(w, r, err)
-				return
-			}
-			kind = blob.StickerContentType(reader)
-			reader.Close()
-			disposition = ""
-			if kind == "" {
-				apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "sticker_preview_unsupported", "This sticker cannot be previewed")
-				return
-			}
-		}
-		s.serveTransferContent(w, r, content, kind, disposition)
-		return
-	case http.MethodPut:
-		staged, err := blob.StageContent(ctx, r.Body, s.Blobs.MaxFileBytes())
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		defer staged.Close()
-		reader, err := staged.Open()
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		kind := blob.StickerContentType(reader)
-		reader.Close()
-		if kind == "" {
-			apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "invalid_image", "Upload a valid PNG, JPEG, GIF, or WebP image")
-			return
-		}
-		_, err = store.WriteStaged(ctx, account, name, staged, 0600, false, args.Get("overwrite") == "1", "")
-		if errors.Is(err, fs.ErrExist) {
-			if info, statErr := store.Stat(ctx, account, name); statErr == nil && info.Mode.IsDir() {
-				err = fs.ErrInvalid
-			}
-		}
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-	case http.MethodPost:
-		if err := store.Rename(ctx, account, name, args.Get("to")); err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-	case http.MethodDelete:
-		if err := store.Remove(ctx, account, name, args.Get("recursive") == "1"); err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-	default:
-		libraryMethod(w, "GET, HEAD, PUT, POST, DELETE")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
 }

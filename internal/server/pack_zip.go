@@ -70,7 +70,7 @@ func (s *Server) servePackZip(w http.ResponseWriter, r *http.Request, actor stri
 		s.libraryError(w, r, err)
 		return
 	}
-	file, _, err := s.buildLibraryArchive(ctx, func(visit func(string, blob.Entry, io.Reader) error) error {
+	file, err := s.buildLibraryArchive(ctx, func(visit func(string, blob.Entry, io.Reader) error) error {
 		return s.Blobs.VisitPackTreeContentVersion(ctx, actor, pack.ID, roots, expected, visit)
 	})
 	if errors.Is(err, blob.ErrVersionConflict) {
@@ -81,7 +81,7 @@ func (s *Server) servePackZip(w http.ResponseWriter, r *http.Request, actor stri
 		s.libraryError(w, r, err)
 		return
 	}
-	defer removeSkillExport(file)
+	defer removeLibraryArchive(file)
 	if expected != "" {
 		w.Header().Set("ETag", `"`+expected+`"`)
 	}
@@ -89,7 +89,7 @@ func (s *Server) servePackZip(w http.ResponseWriter, r *http.Request, actor stri
 }
 
 func (s *Server) importPackSkills(ctx context.Context, actor, id, filename, requested string, archive *blob.StagedContent) error {
-	parsed, err := parseSkills(ctx, archive, filename, s.Blobs.MaxFileBytes(), true)
+	parsed, err := parseSkills(ctx, archive, filename, s.Blobs.MaxFileBytes())
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func (s *Server) importPackStickers(ctx context.Context, actor, id, filename, re
 		return err
 	}
 	defer file.Close()
-	entries, err := libraryZipEntries(file, archive.Size, s.Blobs.MaxFileBytes(), true)
+	entries, err := libraryZipEntries(file, archive.Size, s.Blobs.MaxFileBytes())
 	if err != nil {
 		return err
 	}

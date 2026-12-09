@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net/http"
 	"path"
 	"strings"
 
@@ -36,17 +35,9 @@ type managedSkill struct {
 	Valid       bool   `json:"valid"`
 }
 
-func skillSummary(ctx context.Context, store *blob.ScopedStore, account string, item blob.Entry) (managedSkill, error) {
-	return summarizeSkill(item, agentfs.SkillsRoot, func(name string) (blob.Entry, error) {
-		return store.Stat(ctx, account, name)
-	}, func(name string) ([]byte, error) {
-		return store.Read(ctx, account, name)
-	})
-}
-
 func summarizeSkill(item blob.Entry, root string, stat func(string) (blob.Entry, error), read func(string) ([]byte, error)) (managedSkill, error) {
 	id := path.Base(item.Path)
-	result := managedSkill{ID: id, EntryID: item.ID, Name: id, Path: root + item.Path,
+	result := managedSkill{ID: id, Name: id, Path: root + item.Path,
 		Size: item.Size, ModifiedAt: item.Modified.UnixMilli()}
 	if !item.Mode.IsDir() {
 		return result, nil
@@ -111,45 +102,6 @@ func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*
 		return emit(batch)
 	}
 	return nil
-}
-
-func (s *Server) manageSkills(w http.ResponseWriter, r *http.Request, account string) {
-	ctx := r.Context()
-	store := s.Blobs.Scope(blob.Skills)
-	switch r.Method {
-	case http.MethodGet:
-		entries, err := store.List(ctx, account, "/")
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		result := make([]managedSkill, 0, len(entries))
-		for _, entry := range entries {
-			skill, err := skillSummary(ctx, store, account, entry)
-			if err != nil {
-				s.libraryError(w, r, err)
-				return
-			}
-			skill.EntryID = ""
-			result = append(result, skill)
-		}
-		libraryJSON(w, http.StatusOK, map[string]any{"skills": result})
-	case http.MethodPost:
-		s.uploadSkills(w, r, account)
-	case http.MethodDelete:
-		id := r.URL.Query().Get("id")
-		if id == "" || strings.Contains(id, "/") {
-			s.libraryError(w, r, fs.ErrInvalid)
-			return
-		}
-		if err := store.Remove(ctx, account, "/"+id, true); err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	default:
-		libraryMethod(w, "GET, POST, DELETE")
-	}
 }
 
 func readSkillHeader(body []byte, skill *v1.Skill) {

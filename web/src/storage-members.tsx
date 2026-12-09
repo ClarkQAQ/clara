@@ -1,98 +1,239 @@
-import { useState, type ComponentType } from 'react'
-import { LockKeyhole, Sparkles, Sticker } from 'lucide-react'
+import { useId, useState, type ComponentType, type FormEvent } from 'react'
+import { Sparkles, Sticker } from 'lucide-react'
+import { accountLocalInput, formatAccountTime, parseAccountLocalTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
+import { DisplayError } from './errors'
 import { isPackKind, packLabel } from './library-api'
-import { FileIcon, FolderIcon, LinkIcon, TrashIcon } from './openai-icons'
+import { EditIcon, FileIcon, FolderIcon, LinkIcon, TrashIcon } from './openai-icons'
 import { PanelStatus, usePanel } from './panels'
+import { usePreferences } from './preferences'
+import type { ShareLink, ShareLinkOptions } from './rpc/cloud/v1/sharing_pb'
+import { SettingsTabs, StatusLabel } from './settings-components'
+import { shareInviteURL, sharingApi } from './sharing-api'
 import { storageApi } from './storage-sharing-data'
+import { TooltipButton } from './tooltip'
+import './storage-members.css'
 
-export const roleLabel: Record<string, string> = {owner:'所有者',editor:'可编辑',viewer:'可查看'}
+export const roleLabel: Record<string, string> = {owner: '所有者', editor: '可编辑', viewer: '可查看'}
 
-type Member = {accountId: string; name: string; email: string; role: string; invited: boolean}
+const shareRoles = ['viewer', 'editor']
+const shareTabs = [{id: 'members', label: '管理权限'}, {id: 'links', label: '分享链接'}]
+const linkStatusLabel: Record<string, string> = {active: '有效', expired: '已到期', revoked: '已撤销', exhausted: '名额已满'}
 
-export function ResourceMembersDialog({name, label, icon: Icon, owner, close, copyLink, changed, list, invite, update, remove}: {
-  name: string; label: string; icon: ComponentType; owner: boolean; close: () => void
-  copyLink?: () => Promise<void>; changed?: () => void
+type Member = {accountId: string; name: string; email: string; role: string; invited?: boolean}
+type ShareTarget = {entryId: string} | {spaceId: string}
+type LinkOptions = Pick<ShareLinkOptions, 'role' | 'maxAccounts' | 'expiresAt'>
+
+export function ResourceMembersDialog({target, name, label, icon: Icon, owner, close, changed, list, update, remove}: {
+  target: ShareTarget; name: string; label: string; icon: ComponentType; owner: boolean; close: () => void
+  changed?: () => void
   list: (signal: AbortSignal) => Promise<{members: Member[]}>
-  invite: (email: string, role: string) => Promise<unknown>
   update: (accountId: string, role: string) => Promise<unknown>
   remove: (accountId: string) => Promise<unknown>
 }) {
   const report = useErrorReporter()
   const {data, busy, error, refresh} = usePanel(list)
-  const [email, setEmail] = useState('')
-  const [role, setRole] = useState('viewer')
+  const [tab, setTab] = useState('members')
   const [acting, setActing] = useState(false)
   const [confirm, setConfirm] = useState<ConfirmActionOptions>()
-  const [copied, setCopied] = useState(false)
+  const tabsId = useId()
+
   async function act(change: () => Promise<unknown>) {
     setActing(true)
     try {
       await change()
       await refresh(true)
       changed?.()
-    } finally {setActing(false)}
+    } finally {
+      setActing(false)
+    }
   }
-  const isSpace = label === '资料空间'
-  return <Dialog title={'共享' + label} close={close} closeDisabled={acting} className="wiki-members-dialog">
-    <p className="wiki-members-target"><Icon />{name}</p>
-    {owner && <form className="work-form wiki-invite-form" onSubmit={event => {
-      event.preventDefault()
-      if (!email.trim() || acting) return
-      void act(async () => {await invite(email.trim(),role);setEmail('')}).catch(report)
-    }}>
-      <label className="wiki-invite-email">账号邮箱<input type="email" required placeholder="添加成员的邮箱" value={email}
-        onChange={event => setEmail(event.target.value)} disabled={acting} /></label>
-      <label>邀请权限<select value={role} onChange={event => setRole(event.target.value)} disabled={acting}>
-        <option value="viewer">可查看</option><option value="editor">可编辑</option>
-      </select></label>
-      <button className="primary" disabled={acting || !email.trim()}>发送邀请</button>
-    </form>}
-    {copyLink && <section className="wiki-members-access" aria-label="链接访问权限">
-      <h3>链接访问权限</h3>
-      <div className="wiki-members-access-row"><span className="wiki-member-avatar"><LockKeyhole /></span><span>仅限空间成员</span></div>
-    </section>}
-    <section className="wiki-members-section" aria-label={isSpace ? '空间成员' : '成员'}>
-      <h3>谁有访问权限</h3>
-      <ul className="wiki-member-list">{data?.members.map(member => {
-        const name = member.name || member.email
-        const details = [member.name && member.email, member.invited && '等待接受'].filter(Boolean).join(' · ')
-        const initial = (Array.from(name.trim())[0] ?? '?').toLocaleUpperCase()
-        return <li key={member.accountId}>
-          <span className="wiki-member-avatar" aria-hidden="true">{initial}</span>
-          <div><strong>{name}</strong>{details && <small>{details}</small>}</div>
-          {owner && member.role !== 'owner' ? <>
-            <select aria-label={member.email + ' 的权限'} value={member.role} disabled={acting} onChange={event => {
-              const role = event.target.value
-              void act(() => update(member.accountId,role)).catch(report)
-            }}><option value="viewer">可查看</option><option value="editor">可编辑</option></select>
-            <button className="icon" title="移除成员" aria-label={'移除成员 ' + member.email} type="button" disabled={acting}
-              onClick={() => setConfirm({
-                title:'移除成员', description:`移除 ${member.email} 对此${isSpace ? '空间' : label}的访问权限？`, danger:true, label:'移除成员',
-                run:() => act(() => remove(member.accountId)),
-              })}><TrashIcon /></button>
-          </> : <span className="wiki-role">{roleLabel[member.role]}</span>}
-        </li>
-      })}</ul>
-      <PanelStatus busy={busy} error={error} refresh={() => void refresh()} />
-    </section>
-    <div className="dialog-actions wiki-members-footer">
-      {copyLink && <button className="chip wiki-icon-button" type="button" onClick={async () => {
-        try {await copyLink();setCopied(true)} catch (reason) {report(reason)}
-      }}><LinkIcon />{copied ? '链接已复制' : '复制空间链接'}</button>}
-      <button className="primary" type="button" onClick={close} disabled={acting}>完成</button>
-    </div>
+
+  const members = <section aria-label="有访问权限的成员">
+    <ul className="sharing-list">{data?.members.filter(member => !member.invited).map(member => {
+      const memberName = member.name || member.email
+      const initial = (Array.from(memberName.trim())[0] ?? '?').toLocaleUpperCase()
+      return <li className="sharing-member" key={member.accountId}>
+        <span className="sharing-member-avatar" aria-hidden="true">{initial}</span>
+        <div className="sharing-member-name"><strong>{memberName}</strong>{member.name && <small>{member.email}</small>}</div>
+        {owner && member.role !== 'owner' ? <>
+          <select aria-label={memberName + ' 的权限'} value={member.role} disabled={acting} onChange={event => {
+            const role = event.target.value
+            void act(() => update(member.accountId, role)).catch(report)
+          }}>{shareRoles.map(role => <option value={role} key={role}>{roleLabel[role]}</option>)}</select>
+          <TooltipButton type="button" className="icon" label={'移除成员 ' + memberName} disabled={acting}
+            onClick={() => setConfirm({
+              title: '移除成员', description: `移除「${memberName}」对「${name}」的访问权限？对方需要新的邀请链接才能重新加入。`, danger: true,
+              label: '移除成员', run: () => act(() => remove(member.accountId)),
+            })}><TrashIcon /></TooltipButton>
+        </> : <span>{roleLabel[member.role]}</span>}
+      </li>
+    })}</ul>
+    <PanelStatus busy={busy} error={error} refresh={() => void refresh()} />
+  </section>
+
+  return <Dialog title={owner ? '分享' + label : '空间成员'} close={close} closeDisabled={acting} className="resource-sharing-dialog">
+    <p className="sharing-target"><Icon />{name}</p>
+    {owner ? <>
+      <SettingsTabs id={tabsId} label="分享设置" items={shareTabs} value={tab} onChange={setTab} />
+      <div role="tabpanel" id={tabsId + '-members-panel'} aria-labelledby={tabsId + '-members-tab'} hidden={tab !== 'members'} tabIndex={0}>
+        {members}
+      </div>
+      <div role="tabpanel" id={tabsId + '-links-panel'} aria-labelledby={tabsId + '-links-tab'} hidden={tab !== 'links'} tabIndex={0}>
+        {tab === 'links' && <ShareLinksPanel target={target} />}
+      </div>
+    </> : members}
     {confirm && <ConfirmAction action={confirm} close={() => setConfirm(undefined)} />}
   </Dialog>
 }
 
-type ShareTarget = {entryId: string; name: string; kind: string}
+function ShareLinksPanel({target}: {target: ShareTarget}) {
+  const {timezone} = usePreferences()
+  const {data, busy, error, refresh} = usePanel(signal => sharingApi.listShareLinks(target, {signal}))
+  const [editing, setEditing] = useState<ShareLink | 'new'>()
+  const [revoking, setRevoking] = useState<ShareLink>()
+  const links = data?.links ?? []
 
-function titleFor(kind: string) {
+  async function save(options: LinkOptions) {
+    const link = editing && editing !== 'new'
+      ? await sharingApi.updateShareLink({target, linkId: editing.id, options})
+      : await sharingApi.createShareLink({target, options})
+    void refresh(true)
+    return link
+  }
+
+  return <>
+    <div className="sharing-panel-actions">
+      <button type="button" className="primary" onClick={() => setEditing('new')}>创建分享链接</button>
+    </div>
+    <PanelStatus busy={busy} error={error} refresh={() => void refresh()} />
+    {!busy && !error && !links.length && <p className="subtle">暂无分享链接</p>}
+    {!error && <ul className="sharing-list">
+      {links.map(link => {
+        const url = link.status === 'active' && link.token ? shareInviteURL(link.token) : undefined
+        const immutable = link.status === 'revoked'
+        return <li className="sharing-link" key={link.id}>
+          <div className="sharing-link-info">
+            <div className="sharing-link-title">
+              <strong>{roleLabel[link.role]}</strong>
+              <StatusLabel tone={link.status === 'active' ? 'success' : 'neutral'}>{linkStatusLabel[link.status]}</StatusLabel>
+            </div>
+            <small>{[
+              link.token && '…' + link.token.slice(-8),
+              link.expiresAt ? formatAccountTime(link.expiresAt, timezone, shortDateTime) + ' 到期' : link.status === 'active' && '长期有效',
+              link.maxAccounts ? `已接受 ${link.usedAccounts}/${link.maxAccounts} 个账号` : `已接受 ${link.usedAccounts} 个账号`,
+            ].filter(Boolean).join(' · ')}</small>
+          </div>
+          {!immutable && <div className="sharing-link-actions">
+            {url && <CopyShareLinkButton url={url} />}
+            <TooltipButton type="button" className="icon" label="编辑链接" onClick={() => setEditing(link)}><EditIcon /></TooltipButton>
+            <TooltipButton type="button" className="icon" label="撤销链接" onClick={() => setRevoking(link)}><TrashIcon /></TooltipButton>
+          </div>}
+        </li>
+      })}
+    </ul>}
+    {editing && <ShareLinkEditor link={editing === 'new' ? undefined : editing} save={save} close={() => setEditing(undefined)} />}
+    {revoking && <ConfirmAction close={() => setRevoking(undefined)} action={{
+      title: '撤销分享链接', label: '撤销链接', danger: true,
+      description: '撤销后，链接将无法接受。已获得权限的成员可以继续访问。',
+      run: async () => {
+        await sharingApi.revokeShareLink({target, linkId: revoking.id})
+        await refresh(true)
+      },
+    }} />}
+  </>
+}
+
+function CopyShareLinkButton({url}: {url: string}) {
+  const [copied, setCopied] = useState(false)
+  const [manualCopy, setManualCopy] = useState(false)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      setManualCopy(true)
+    }
+  }
+
+  return <>
+    <button type="button" className="chip sharing-copy-button" onClick={() => void copy()}>
+      <LinkIcon /><span aria-live="polite">{copied ? '已复制' : '复制链接'}</span>
+    </button>
+    {manualCopy && <Dialog title="复制分享链接" close={() => setManualCopy(false)}>
+      <div className="work-form"><ShareLinkAddress url={url} /></div>
+    </Dialog>}
+  </>
+}
+
+function ShareLinkAddress({url}: {url: string}) {
+  return <label>分享链接<input value={url} readOnly onFocus={event => event.currentTarget.select()} /></label>
+}
+
+function ShareLinkEditor({link, save, close}: {
+  link?: ShareLink; save: (options: LinkOptions) => Promise<ShareLink>; close: () => void
+}) {
+  const {timezone} = usePreferences()
+  const report = useErrorReporter()
+  const [busy, setBusy] = useState(false)
+  const [createdURL, setCreatedURL] = useState('')
+  const [initialExpiry] = useState(() => {
+    const expiresAt = link ? link.expiresAt : Date.now() + 7 * 24 * 60 * 60 * 1000
+    return expiresAt ? accountLocalInput(expiresAt, timezone) : ''
+  })
+  const initialLimit = link ? link.maxAccounts : 1n
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    try {
+      const fields = new FormData(event.currentTarget)
+      const role = String(fields.get('role'))
+      const limit = String(fields.get('maxAccounts'))
+      const expires = String(fields.get('expiresAt'))
+      if (limit && (!/^\d+$/.test(limit) || BigInt(limit) > 9_223_372_036_854_775_807n)) {
+        throw new DisplayError('请输入有效的人数上限')
+      }
+      const maxAccounts = limit ? BigInt(limit) : 0n
+      const expiresAt = expires ? parseAccountLocalTime(expires, timezone, link?.expiresAt || undefined) : 0n
+      const result = await save({role, maxAccounts, expiresAt})
+      if (link) close()
+      else setCreatedURL(shareInviteURL(result.token))
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <Dialog title={createdURL ? '分享链接已创建' : link ? '编辑分享链接' : '创建分享链接'}
+    close={close} closeDisabled={busy}>
+    {createdURL ? <div className="work-form">
+      <ShareLinkAddress url={createdURL} />
+      <div className="dialog-actions"><CopyShareLinkButton url={createdURL} /><button type="button" className="primary" onClick={close}>完成</button></div>
+    </div> : <form className="work-form" onSubmit={event => void submit(event)}>
+      <label>权限<select name="role" disabled={busy} defaultValue={link?.role ?? 'viewer'}>
+        {shareRoles.map(role => <option value={role} key={role}>{roleLabel[role]}</option>)}
+      </select></label>
+      <label>人数上限<input name="maxAccounts" type="number" min="1" step="1" placeholder="不限人数"
+        defaultValue={initialLimit ? String(initialLimit) : ''} disabled={busy} /></label>
+      <label>到期时间（可选）<input name="expiresAt" type="datetime-local"
+        defaultValue={initialExpiry} disabled={busy} /></label>
+      <div className="dialog-actions">
+        <button type="button" className="chip" onClick={close} disabled={busy}>取消</button>
+        <button className="primary" disabled={busy}>{busy ? '正在保存…' : link ? '保存' : '创建链接'}</button>
+      </div>
+    </form>}
+  </Dialog>
+}
+
+type StorageShareTarget = {entryId: string; name: string; kind: string}
+
+function storageKindLabel(kind: string) {
   if (isPackKind(kind)) return packLabel[kind]
-  if (kind === 'folder') return '文件夹'
-  return '文件'
+  return kind === 'folder' ? '文件夹' : '文件'
 }
 
 export function storageKindIcon(kind: string) {
@@ -102,12 +243,11 @@ export function storageKindIcon(kind: string) {
   return FileIcon
 }
 
-export function StorageShareDialog({target, close}: {target: ShareTarget; close: () => void}) {
-  const key = {entryId:target.entryId}
-  return <ResourceMembersDialog name={target.name} label={titleFor(target.kind)} icon={storageKindIcon(target.kind)} owner close={close}
-    list={signal => storageApi.listStorageMembers(key,{signal})}
-    invite={(email,role) => storageApi.inviteStorageMember({...key,email,role})}
-    update={(accountId,role) => storageApi.updateStorageMember({...key,accountId,role})}
-    remove={accountId => storageApi.removeStorageMember({...key,accountId})} />
+export function StorageShareDialog({target, close}: {target: StorageShareTarget; close: () => void}) {
+  const key = {entryId: target.entryId}
+  return <ResourceMembersDialog target={key} name={target.name} label={storageKindLabel(target.kind)}
+    icon={storageKindIcon(target.kind)} owner close={close}
+    list={signal => storageApi.listStorageMembers(key, {signal})}
+    update={(accountId, role) => storageApi.updateStorageMember({...key, accountId, role})}
+    remove={accountId => storageApi.removeStorageMember({...key, accountId})} />
 }
-

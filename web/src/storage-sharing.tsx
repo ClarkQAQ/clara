@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { DisplayError } from './errors'
 import { apiURL, authorizedRequest, authorizedUploadRequest, downloadResource } from './api'
-import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { checkLibraryResponse, isPackKind, packLabel } from './library-api'
 import { LibraryPackDetails } from './library-assets'
@@ -12,8 +11,6 @@ import { roleLabel, storageKindIcon } from './storage-members'
 import { refreshSharedFiles, storageApi, useStorageWatch } from './storage-sharing-data'
 import { TooltipButton } from './tooltip'
 import { useStartUpload, useUploadBusy } from './upload-tasks'
-
-export { ResourceMembersDialog, StorageShareDialog, roleLabel } from './storage-members'
 
 function downloadShared(entryId: string, path: string, name: string) {
   return downloadResource({kind:'shared',entryId,path,name})
@@ -111,83 +108,59 @@ function SharedFolderContents({entry, path, open}: {entry: StorageShare; path: s
   </>
 }
 
-function SharedFolder({entry, close}: {entry: StorageShare; close: () => void}) {
+function SharedFolder({entry}: {entry: StorageShare}) {
   const [path, setPath] = useState('/')
-  return <Dialog title={entry.name} close={close}>
-    <SharedFolderContents key={path} entry={entry} path={path} open={setPath} />
-  </Dialog>
+  return <SharedFolderContents key={path} entry={entry} path={path} open={setPath} />
 }
 
-export function SharedStoragePage() {
+function SharedFileActions({entry}: {entry: StorageShare}) {
   const report = useErrorReporter()
-  const shares = usePanel(async signal => {
-    const [joined,invitations] = await Promise.all([
-      storageApi.listSharedStorage({}, {signal}), storageApi.listStorageInvitations({}, {signal}),
-    ])
-    return {entries:joined.entries,invitations:invitations.invitations}
-  })
+  return <div className="library-row-actions">
+    {entry.role === 'editor' && <ReplaceSharedFile entryId={entry.entryId} path="/" name={entry.name} />}
+    <TooltipButton type="button" className="icon" label={'下载 ' + entry.name}
+      onClick={() => void downloadShared(entry.entryId,'/',entry.name).catch(report)}><DownloadIcon /></TooltipButton>
+  </div>
+}
+
+export function SharedStoragePage({entryId, openEntry}: {entryId?: string; openEntry: (entryId?: string) => void}) {
+  const shares = usePanel(signal => storageApi.listSharedStorage({}, {signal}))
   const refresh = shares.refresh
   useStorageWatch(undefined,refresh)
-  const [folderId, setFolderId] = useState('')
-  const [packId, setPackId] = useState('')
-  const [working, setWorking] = useState('')
   useEffect(() => {
     const onFocus = () => void refresh(true)
     window.addEventListener('focus',onFocus)
     return () => window.removeEventListener('focus',onFocus)
   },[refresh])
 
-  async function answer(entryId: string, accept: boolean) {
-    setWorking(entryId)
-    try {
-      await storageApi.respondToStorageInvite({entryId,accept})
-      await refresh(true)
-    } catch (reason) {report(reason)} finally {setWorking('')}
-  }
-
-  const invitations = shares.data?.invitations.filter(entry => entry.kind !== 'space') ?? []
   const entries = shares.data?.entries.filter(entry => entry.kind !== 'space') ?? []
-  const folder = entries.find(entry => entry.entryId === folderId && entry.directory)
-  const pack = entries.find(entry => entry.entryId === packId)
-  if (!shares.error && pack && isPackKind(pack.kind)) return <section className="library-page library-managed">
+  const selected = entries.find(entry => entry.entryId === entryId)
+  if (!shares.error && selected && isPackKind(selected.kind)) return <section className="library-page library-managed">
     <header className="library-heading"><h1>与我共享</h1></header>
-    <LibraryPackDetails key={pack.entryId} pack={{...pack,kind:pack.kind}} close={() => setPackId('')} />
+    <LibraryPackDetails key={selected.entryId + ':' + selected.role} pack={{...selected,kind:selected.kind}}
+      backLabel="返回共享列表" close={() => openEntry()} />
   </section>
   return <section className="library-page library-managed">
     <header className="library-heading"><h1>与我共享</h1></header>
+    {entryId && <div className="library-toolbar">
+      <TooltipButton type="button" className="icon" label="返回共享列表" onClick={() => openEntry()}><ArrowLeftIcon /></TooltipButton>
+      {selected && <h2>{selected.name}</h2>}
+      <div className="toolbar-spacer" />
+      {selected && !selected.directory && <SharedFileActions entry={selected} />}
+    </div>}
     <PanelStatus {...shares} refresh={() => void refresh()} />
-    {!shares.error && invitations.length > 0 && <section className="wiki-invitations" aria-label="共享邀请">
-      <h2>邀请</h2>
-      <ul className="library-managed-list">{invitations.map(entry => {
-        const Icon = storageKindIcon(entry.kind)
-        return <li className="library-managed-row" key={entry.entryId}>
-          <span className="library-file-icon"><Icon /></span>
-          <div className="library-managed-name"><strong>{entry.name}</strong><small>{shareDetails(entry)}</small></div>
-          <div className="library-row-actions">
-            <button type="button" className="chip" disabled={!!working} onClick={() => void answer(entry.entryId,false)}>拒绝邀请</button>
-            <button type="button" className="primary" disabled={!!working} onClick={() => void answer(entry.entryId,true)}>接受邀请</button>
-          </div>
-        </li>
-      })}</ul>
-    </section>}
-    {!shares.error && entries.length > 0 && <ul className="library-managed-list" aria-label="共享条目">{entries.map(entry => {
+    {!shares.error && selected && <p className="subtle">{shareDetails(selected)}</p>}
+    {!shares.error && selected?.directory && <SharedFolder key={selected.entryId} entry={selected} />}
+    {entryId && !shares.busy && !shares.error && !selected && <p role="status">此共享条目已移除，或你的访问权限已变更。</p>}
+    {!entryId && !shares.error && entries.length > 0 && <ul className="library-managed-list" aria-label="共享条目">{entries.map(entry => {
       const Icon = storageKindIcon(entry.kind)
       return <li className="library-managed-row" key={entry.entryId}>
-        <button type="button" className="library-open" onClick={() => {
-          if (isPackKind(entry.kind)) setPackId(entry.entryId)
-          else if (entry.directory) setFolderId(entry.entryId)
-          else void downloadShared(entry.entryId,'/',entry.name).catch(report)
-        }}><span className="library-file-icon"><Icon /></span>
+        <button type="button" className="library-open" onClick={() => openEntry(entry.entryId)}>
+          <span className="library-file-icon"><Icon /></span>
           <span className="library-managed-name"><strong>{entry.name}</strong><small>{shareDetails(entry)}</small></span>
         </button>
-        {!isPackKind(entry.kind) && <div className="library-row-actions">
-          {!entry.directory && entry.role === 'editor' && <ReplaceSharedFile entryId={entry.entryId} path="/" name={entry.name} />}
-          {!entry.directory && <TooltipButton type="button" className="icon" label={'下载 ' + entry.name}
-            onClick={() => void downloadShared(entry.entryId,'/',entry.name).catch(report)}><DownloadIcon /></TooltipButton>}
-        </div>}
+        {!entry.directory && !isPackKind(entry.kind) && <SharedFileActions entry={entry} />}
       </li>
     })}</ul>}
-    {!shares.busy && !shares.error && !invitations.length && !entries.length && <div className="library-empty"><UsersIcon /><h2>暂无共享条目</h2></div>}
-    {folder && <SharedFolder key={folder.entryId} entry={folder} close={() => setFolderId('')} />}
+    {!entryId && !shares.busy && !shares.error && !entries.length && <div className="library-empty"><UsersIcon /><h2>暂无共享条目</h2></div>}
   </section>
 }

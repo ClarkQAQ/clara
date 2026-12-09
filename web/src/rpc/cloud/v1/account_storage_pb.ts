@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/account_storage.proto.
  */
 export const file_cloud_v1_account_storage: GenFile = /*@__PURE__*/
-  fileDesc("Ch5jbG91ZC92MS9hY2NvdW50X3N0b3JhZ2UucHJvdG8SCGNsb3VkLnYxIg4KDFN0b3JhZ2VFbXB0eSIjCg9TdG9yYWdlRW50cnlLZXkSEAoIZW50cnlfaWQYASABKAkiOAoQU3RvcmFnZU1lbWJlcktleRIQCghlbnRyeV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJIl8KDVN0b3JhZ2VNZW1iZXISEgoKYWNjb3VudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEgwKBHJvbGUYBCABKAkSDwoHaW52aXRlZBgFIAEoCCJGChpMaXN0U3RvcmFnZU1lbWJlcnNSZXNwb25zZRIoCgdtZW1iZXJzGAEgAygLMhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlciJLChpJbnZpdGVTdG9yYWdlTWVtYmVyUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRyb2xlGAMgASgJIlAKGlVwZGF0ZVN0b3JhZ2VNZW1iZXJSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkSDAoEcm9sZRgDIAEoCSKtAQoMU3RvcmFnZVNoYXJlEhAKCGVudHJ5X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKb3duZXJfbmFtZRgDIAEoCRIMCgRyb2xlGAQgASgJEhEKCWRpcmVjdG9yeRgFIAEoCBIMCgRraW5kGAYgASgJSgQIBxAKUg1za2lsbF92ZXJzaW9uUg1za2lsbF9lbmFibGVkUhZza2lsbF91cGRhdGVfYXZhaWxhYmxlIk0KHkxpc3RTdG9yYWdlSW52aXRhdGlvbnNSZXNwb25zZRIrCgtpbnZpdGF0aW9ucxgBIAMoCzIWLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZSJBCh1SZXNwb25kVG9TdG9yYWdlSW52aXRlUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRIOCgZhY2NlcHQYAiABKAgiRAoZTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRInCgdlbnRyaWVzGAEgAygLMhYuY2xvdWQudjEuU3RvcmFnZVNoYXJlIjMKEVNoYXJlZFN0b3JhZ2VQYXRoEhAKCGVudHJ5X2lkGAEgASgJEgwKBHBhdGgYAiABKAkiZQoRU2hhcmVkU3RvcmFnZUZpbGUSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCBIMCgRzaXplGAQgASgDEhMKC21vZGlmaWVkX2F0GAUgASgDIlEKIUxpc3RTaGFyZWRTdG9yYWdlQ2hpbGRyZW5SZXNwb25zZRIsCgdlbnRyaWVzGAEgAygLMhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZUZpbGUiKgoZV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBINCgVhZnRlchgBIAEoAyIoChRTdG9yYWdlU2hhcmVBY3Rpdml0eRIQCghzZXF1ZW5jZRgBIAEoAyI7ChhXYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QSEAoIZW50cnlfaWQYASABKAkSDQoFYWZ0ZXIYAiABKAMiZQoTU3RvcmFnZUVudHJ5Q2hhbmdlcxIQCghzZXF1ZW5jZRgBIAEoAxINCgVyZXNldBgCIAEoCBItCgdjaGFuZ2VzGAMgAygLMhwuY2xvdWQudjEuU3RvcmFnZUVudHJ5Q2hhbmdlIpkBChJTdG9yYWdlRW50cnlDaGFuZ2USEAoIc2VxdWVuY2UYASABKAMSEAoIZW50cnlfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIVCg1wcmV2aW91c19wYXRoGAQgASgJEhEKCW9wZXJhdGlvbhgFIAEoCRIQCghyZXZpc2lvbhgGIAEoCRIVCg1tZXRhX3JldmlzaW9uGAcgASgDMowHChVBY2NvdW50U3RvcmFnZVNlcnZpY2USVQoSTGlzdFN0b3JhZ2VNZW1iZXJzEhkuY2xvdWQudjEuU3RvcmFnZUVudHJ5S2V5GiQuY2xvdWQudjEuTGlzdFN0b3JhZ2VNZW1iZXJzUmVzcG9uc2USVAoTSW52aXRlU3RvcmFnZU1lbWJlchIkLmNsb3VkLnYxLkludml0ZVN0b3JhZ2VNZW1iZXJSZXF1ZXN0GhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlchJUChNVcGRhdGVTdG9yYWdlTWVtYmVyEiQuY2xvdWQudjEuVXBkYXRlU3RvcmFnZU1lbWJlclJlcXVlc3QaFy5jbG91ZC52MS5TdG9yYWdlTWVtYmVyEkkKE1JlbW92ZVN0b3JhZ2VNZW1iZXISGi5jbG91ZC52MS5TdG9yYWdlTWVtYmVyS2V5GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5EloKFkxpc3RTdG9yYWdlSW52aXRhdGlvbnMSFi5jbG91ZC52MS5TdG9yYWdlRW1wdHkaKC5jbG91ZC52MS5MaXN0U3RvcmFnZUludml0YXRpb25zUmVzcG9uc2USWQoWUmVzcG9uZFRvU3RvcmFnZUludml0ZRInLmNsb3VkLnYxLlJlc3BvbmRUb1N0b3JhZ2VJbnZpdGVSZXF1ZXN0GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5ElAKEUxpc3RTaGFyZWRTdG9yYWdlEhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5GiMuY2xvdWQudjEuTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRJlChlMaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuEhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZVBhdGgaKy5jbG91ZC52MS5MaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuUmVzcG9uc2USWwoSV2F0Y2hTdG9yYWdlU2hhcmVzEiMuY2xvdWQudjEuV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBoeLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZUFjdGl2aXR5MAESWAoRV2F0Y2hTdG9yYWdlRW50cnkSIi5jbG91ZC52MS5XYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QaHS5jbG91ZC52MS5TdG9yYWdlRW50cnlDaGFuZ2VzMAFCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw");
+  fileDesc("Ch5jbG91ZC92MS9hY2NvdW50X3N0b3JhZ2UucHJvdG8SCGNsb3VkLnYxIg4KDFN0b3JhZ2VFbXB0eSIjCg9TdG9yYWdlRW50cnlLZXkSEAoIZW50cnlfaWQYASABKAkiOAoQU3RvcmFnZU1lbWJlcktleRIQCghlbnRyeV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJIl8KDVN0b3JhZ2VNZW1iZXISEgoKYWNjb3VudF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJEgwKBHJvbGUYBCABKAkSDwoHaW52aXRlZBgFIAEoCCJGChpMaXN0U3RvcmFnZU1lbWJlcnNSZXNwb25zZRIoCgdtZW1iZXJzGAEgAygLMhcuY2xvdWQudjEuU3RvcmFnZU1lbWJlciJQChpVcGRhdGVTdG9yYWdlTWVtYmVyUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJEgwKBHJvbGUYAyABKAkirQEKDFN0b3JhZ2VTaGFyZRIQCghlbnRyeV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm93bmVyX25hbWUYAyABKAkSDAoEcm9sZRgEIAEoCRIRCglkaXJlY3RvcnkYBSABKAgSDAoEa2luZBgGIAEoCUoECAcQClINc2tpbGxfdmVyc2lvblINc2tpbGxfZW5hYmxlZFIWc2tpbGxfdXBkYXRlX2F2YWlsYWJsZSJEChlMaXN0U2hhcmVkU3RvcmFnZVJlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5jbG91ZC52MS5TdG9yYWdlU2hhcmUiMwoRU2hhcmVkU3RvcmFnZVBhdGgSEAoIZW50cnlfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJlChFTaGFyZWRTdG9yYWdlRmlsZRIMCgRwYXRoGAEgASgJEgwKBG5hbWUYAiABKAkSEQoJZGlyZWN0b3J5GAMgASgIEgwKBHNpemUYBCABKAMSEwoLbW9kaWZpZWRfYXQYBSABKAMiUQohTGlzdFNoYXJlZFN0b3JhZ2VDaGlsZHJlblJlc3BvbnNlEiwKB2VudHJpZXMYASADKAsyGy5jbG91ZC52MS5TaGFyZWRTdG9yYWdlRmlsZSIqChlXYXRjaFN0b3JhZ2VTaGFyZXNSZXF1ZXN0Eg0KBWFmdGVyGAEgASgDIigKFFN0b3JhZ2VTaGFyZUFjdGl2aXR5EhAKCHNlcXVlbmNlGAEgASgDIjsKGFdhdGNoU3RvcmFnZUVudHJ5UmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRINCgVhZnRlchgCIAEoAyJlChNTdG9yYWdlRW50cnlDaGFuZ2VzEhAKCHNlcXVlbmNlGAEgASgDEg0KBXJlc2V0GAIgASgIEi0KB2NoYW5nZXMYAyADKAsyHC5jbG91ZC52MS5TdG9yYWdlRW50cnlDaGFuZ2UimQEKElN0b3JhZ2VFbnRyeUNoYW5nZRIQCghzZXF1ZW5jZRgBIAEoAxIQCghlbnRyeV9pZBgCIAEoCRIMCgRwYXRoGAMgASgJEhUKDXByZXZpb3VzX3BhdGgYBCABKAkSEQoJb3BlcmF0aW9uGAUgASgJEhAKCHJldmlzaW9uGAYgASgJEhUKDW1ldGFfcmV2aXNpb24YByABKAMy/wQKFUFjY291bnRTdG9yYWdlU2VydmljZRJVChJMaXN0U3RvcmFnZU1lbWJlcnMSGS5jbG91ZC52MS5TdG9yYWdlRW50cnlLZXkaJC5jbG91ZC52MS5MaXN0U3RvcmFnZU1lbWJlcnNSZXNwb25zZRJUChNVcGRhdGVTdG9yYWdlTWVtYmVyEiQuY2xvdWQudjEuVXBkYXRlU3RvcmFnZU1lbWJlclJlcXVlc3QaFy5jbG91ZC52MS5TdG9yYWdlTWVtYmVyEkkKE1JlbW92ZVN0b3JhZ2VNZW1iZXISGi5jbG91ZC52MS5TdG9yYWdlTWVtYmVyS2V5GhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5ElAKEUxpc3RTaGFyZWRTdG9yYWdlEhYuY2xvdWQudjEuU3RvcmFnZUVtcHR5GiMuY2xvdWQudjEuTGlzdFNoYXJlZFN0b3JhZ2VSZXNwb25zZRJlChlMaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuEhsuY2xvdWQudjEuU2hhcmVkU3RvcmFnZVBhdGgaKy5jbG91ZC52MS5MaXN0U2hhcmVkU3RvcmFnZUNoaWxkcmVuUmVzcG9uc2USWwoSV2F0Y2hTdG9yYWdlU2hhcmVzEiMuY2xvdWQudjEuV2F0Y2hTdG9yYWdlU2hhcmVzUmVxdWVzdBoeLmNsb3VkLnYxLlN0b3JhZ2VTaGFyZUFjdGl2aXR5MAESWAoRV2F0Y2hTdG9yYWdlRW50cnkSIi5jbG91ZC52MS5XYXRjaFN0b3JhZ2VFbnRyeVJlcXVlc3QaHS5jbG91ZC52MS5TdG9yYWdlRW50cnlDaGFuZ2VzMAFCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw");
 
 /**
  * @generated from message cloud.v1.StorageEmpty
@@ -121,35 +121,6 @@ export const ListStorageMembersResponseSchema: GenMessage<ListStorageMembersResp
   messageDesc(file_cloud_v1_account_storage, 4);
 
 /**
- * @generated from message cloud.v1.InviteStorageMemberRequest
- */
-export type InviteStorageMemberRequest = Message<"cloud.v1.InviteStorageMemberRequest"> & {
-  /**
-   * @generated from field: string entry_id = 1;
-   */
-  entryId: string;
-
-  /**
-   * @generated from field: string email = 2;
-   */
-  email: string;
-
-  /**
-   * editor or viewer.
-   *
-   * @generated from field: string role = 3;
-   */
-  role: string;
-};
-
-/**
- * Describes the message cloud.v1.InviteStorageMemberRequest.
- * Use `create(InviteStorageMemberRequestSchema)` to create a new message.
- */
-export const InviteStorageMemberRequestSchema: GenMessage<InviteStorageMemberRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 5);
-
-/**
  * @generated from message cloud.v1.UpdateStorageMemberRequest
  */
 export type UpdateStorageMemberRequest = Message<"cloud.v1.UpdateStorageMemberRequest"> & {
@@ -176,7 +147,7 @@ export type UpdateStorageMemberRequest = Message<"cloud.v1.UpdateStorageMemberRe
  * Use `create(UpdateStorageMemberRequestSchema)` to create a new message.
  */
 export const UpdateStorageMemberRequestSchema: GenMessage<UpdateStorageMemberRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 6);
+  messageDesc(file_cloud_v1_account_storage, 5);
 
 /**
  * @generated from message cloud.v1.StorageShare
@@ -222,46 +193,7 @@ export type StorageShare = Message<"cloud.v1.StorageShare"> & {
  * Use `create(StorageShareSchema)` to create a new message.
  */
 export const StorageShareSchema: GenMessage<StorageShare> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 7);
-
-/**
- * @generated from message cloud.v1.ListStorageInvitationsResponse
- */
-export type ListStorageInvitationsResponse = Message<"cloud.v1.ListStorageInvitationsResponse"> & {
-  /**
-   * @generated from field: repeated cloud.v1.StorageShare invitations = 1;
-   */
-  invitations: StorageShare[];
-};
-
-/**
- * Describes the message cloud.v1.ListStorageInvitationsResponse.
- * Use `create(ListStorageInvitationsResponseSchema)` to create a new message.
- */
-export const ListStorageInvitationsResponseSchema: GenMessage<ListStorageInvitationsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 8);
-
-/**
- * @generated from message cloud.v1.RespondToStorageInviteRequest
- */
-export type RespondToStorageInviteRequest = Message<"cloud.v1.RespondToStorageInviteRequest"> & {
-  /**
-   * @generated from field: string entry_id = 1;
-   */
-  entryId: string;
-
-  /**
-   * @generated from field: bool accept = 2;
-   */
-  accept: boolean;
-};
-
-/**
- * Describes the message cloud.v1.RespondToStorageInviteRequest.
- * Use `create(RespondToStorageInviteRequestSchema)` to create a new message.
- */
-export const RespondToStorageInviteRequestSchema: GenMessage<RespondToStorageInviteRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 9);
+  messageDesc(file_cloud_v1_account_storage, 6);
 
 /**
  * @generated from message cloud.v1.ListSharedStorageResponse
@@ -278,7 +210,7 @@ export type ListSharedStorageResponse = Message<"cloud.v1.ListSharedStorageRespo
  * Use `create(ListSharedStorageResponseSchema)` to create a new message.
  */
 export const ListSharedStorageResponseSchema: GenMessage<ListSharedStorageResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 10);
+  messageDesc(file_cloud_v1_account_storage, 7);
 
 /**
  * @generated from message cloud.v1.SharedStoragePath
@@ -302,7 +234,7 @@ export type SharedStoragePath = Message<"cloud.v1.SharedStoragePath"> & {
  * Use `create(SharedStoragePathSchema)` to create a new message.
  */
 export const SharedStoragePathSchema: GenMessage<SharedStoragePath> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 11);
+  messageDesc(file_cloud_v1_account_storage, 8);
 
 /**
  * @generated from message cloud.v1.SharedStorageFile
@@ -339,7 +271,7 @@ export type SharedStorageFile = Message<"cloud.v1.SharedStorageFile"> & {
  * Use `create(SharedStorageFileSchema)` to create a new message.
  */
 export const SharedStorageFileSchema: GenMessage<SharedStorageFile> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 12);
+  messageDesc(file_cloud_v1_account_storage, 9);
 
 /**
  * @generated from message cloud.v1.ListSharedStorageChildrenResponse
@@ -356,7 +288,7 @@ export type ListSharedStorageChildrenResponse = Message<"cloud.v1.ListSharedStor
  * Use `create(ListSharedStorageChildrenResponseSchema)` to create a new message.
  */
 export const ListSharedStorageChildrenResponseSchema: GenMessage<ListSharedStorageChildrenResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 13);
+  messageDesc(file_cloud_v1_account_storage, 10);
 
 /**
  * @generated from message cloud.v1.WatchStorageSharesRequest
@@ -375,7 +307,7 @@ export type WatchStorageSharesRequest = Message<"cloud.v1.WatchStorageSharesRequ
  * Use `create(WatchStorageSharesRequestSchema)` to create a new message.
  */
 export const WatchStorageSharesRequestSchema: GenMessage<WatchStorageSharesRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 14);
+  messageDesc(file_cloud_v1_account_storage, 11);
 
 /**
  * @generated from message cloud.v1.StorageShareActivity
@@ -392,7 +324,7 @@ export type StorageShareActivity = Message<"cloud.v1.StorageShareActivity"> & {
  * Use `create(StorageShareActivitySchema)` to create a new message.
  */
 export const StorageShareActivitySchema: GenMessage<StorageShareActivity> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 15);
+  messageDesc(file_cloud_v1_account_storage, 12);
 
 /**
  * @generated from message cloud.v1.WatchStorageEntryRequest
@@ -416,7 +348,7 @@ export type WatchStorageEntryRequest = Message<"cloud.v1.WatchStorageEntryReques
  * Use `create(WatchStorageEntryRequestSchema)` to create a new message.
  */
 export const WatchStorageEntryRequestSchema: GenMessage<WatchStorageEntryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 16);
+  messageDesc(file_cloud_v1_account_storage, 13);
 
 /**
  * @generated from message cloud.v1.StorageEntryChanges
@@ -443,7 +375,7 @@ export type StorageEntryChanges = Message<"cloud.v1.StorageEntryChanges"> & {
  * Use `create(StorageEntryChangesSchema)` to create a new message.
  */
 export const StorageEntryChangesSchema: GenMessage<StorageEntryChanges> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 17);
+  messageDesc(file_cloud_v1_account_storage, 14);
 
 /**
  * @generated from message cloud.v1.StorageEntryChange
@@ -490,16 +422,16 @@ export type StorageEntryChange = Message<"cloud.v1.StorageEntryChange"> & {
  * Use `create(StorageEntryChangeSchema)` to create a new message.
  */
 export const StorageEntryChangeSchema: GenMessage<StorageEntryChange> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_account_storage, 18);
+  messageDesc(file_cloud_v1_account_storage, 15);
 
 /**
- * AccountStorageService manages access and invitations for account storage entries.
+ * AccountStorageService manages access to account storage entries.
  *
  * @generated from service cloud.v1.AccountStorageService
  */
 export const AccountStorageService: GenService<{
   /**
-   * ListStorageMembers lists the entry's members and pending invitations.
+   * ListStorageMembers lists the entry's members.
    *
    * @generated from rpc cloud.v1.AccountStorageService.ListStorageMembers
    */
@@ -507,16 +439,6 @@ export const AccountStorageService: GenService<{
     methodKind: "unary";
     input: typeof StorageEntryKeySchema;
     output: typeof ListStorageMembersResponseSchema;
-  },
-  /**
-   * InviteStorageMember invites an existing account by email.
-   *
-   * @generated from rpc cloud.v1.AccountStorageService.InviteStorageMember
-   */
-  inviteStorageMember: {
-    methodKind: "unary";
-    input: typeof InviteStorageMemberRequestSchema;
-    output: typeof StorageMemberSchema;
   },
   /**
    * UpdateStorageMember changes an existing member's access.
@@ -529,33 +451,13 @@ export const AccountStorageService: GenService<{
     output: typeof StorageMemberSchema;
   },
   /**
-   * RemoveStorageMember revokes a member's access or removes a pending invitation.
+   * RemoveStorageMember revokes a member's access.
    *
    * @generated from rpc cloud.v1.AccountStorageService.RemoveStorageMember
    */
   removeStorageMember: {
     methodKind: "unary";
     input: typeof StorageMemberKeySchema;
-    output: typeof StorageEmptySchema;
-  },
-  /**
-   * ListStorageInvitations lists pending storage invitations for the signed-in account.
-   *
-   * @generated from rpc cloud.v1.AccountStorageService.ListStorageInvitations
-   */
-  listStorageInvitations: {
-    methodKind: "unary";
-    input: typeof StorageEmptySchema;
-    output: typeof ListStorageInvitationsResponseSchema;
-  },
-  /**
-   * RespondToStorageInvite accepts or declines a storage invitation.
-   *
-   * @generated from rpc cloud.v1.AccountStorageService.RespondToStorageInvite
-   */
-  respondToStorageInvite: {
-    methodKind: "unary";
-    input: typeof RespondToStorageInviteRequestSchema;
     output: typeof StorageEmptySchema;
   },
   /**
@@ -579,9 +481,9 @@ export const AccountStorageService: GenService<{
     output: typeof ListSharedStorageChildrenResponseSchema;
   },
   /**
-   * WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
+   * WatchStorageShares subscribes to updates to the signed-in account's incoming shares.
    *
-   * Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
+   * Each StorageShareActivity frame carries the current sharing cursor. Reload the share list after receiving a new cursor.
    *
    * @generated from rpc cloud.v1.AccountStorageService.WatchStorageShares
    */

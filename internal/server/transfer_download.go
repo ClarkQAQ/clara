@@ -59,29 +59,7 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 	}
 	expiresAt := time.Now().Add(downloadLifetime).Unix()
 	result := transferDownloadResponse{ExpiresAt: expiresAt * 1000, ContentType: transferContentType(target)}
-	if target.Kind == "skills_zip" {
-		if purpose != "download" {
-			return transferDownloadResponse{}, fs.ErrInvalid
-		}
-		roots, _, err := skillExportRoots(target.IDs)
-		if err != nil {
-			return transferDownloadResponse{}, err
-		}
-		versions, err := s.Blobs.Scope(blob.Skills).TreeVersions(ctx, account, roots)
-		if err != nil {
-			return transferDownloadResponse{}, err
-		}
-		for _, root := range roots {
-			if versions[root] == "" {
-				return transferDownloadResponse{}, fs.ErrNotExist
-			}
-		}
-		result.Revision = blob.TreeContentRevision(versions)
-		target.IDs = make([]string, 0, len(roots))
-		for _, root := range roots {
-			target.IDs = append(target.IDs, strings.TrimPrefix(root, "/"))
-		}
-	} else if target.Kind == "pack_zip" {
+	if target.Kind == "pack_zip" {
 		if purpose != "download" {
 			return transferDownloadResponse{}, fs.ErrInvalid
 		}
@@ -148,10 +126,6 @@ func (s *Server) resolveDownloadContent(ctx context.Context, account string, tar
 
 func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, ticket downloadTicket) {
 	expiresAt := time.Unix(ticket.Expiry, 0)
-	if ticket.Target.Kind == "skills_zip" {
-		s.serveSkillExport(w, r, ticket.Account, ticket.Target, ticket.Hash, expiresAt)
-		return
-	}
 	if ticket.Target.Kind == "pack_zip" {
 		s.servePackZip(w, r, ticket.Account, ticket.Target, ticket.Hash)
 		return
@@ -175,7 +149,7 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 		disposition = attachmentDisposition(ticket.Target.Name, name)
 	}
 	if ticket.Target.Kind != "shared" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
-		public := ticket.Purpose == "download" && (ticket.Target.Kind == "file" || ticket.Target.Kind == "sticker")
+		public := ticket.Purpose == "download" && ticket.Target.Kind == "file"
 		location, err := s.Blobs.DownloadRedirect(r.Context(), content, contentType, disposition, expiresAt, public)
 		if err != nil {
 			s.libraryError(w, r, err)
@@ -205,7 +179,7 @@ func transferContentType(target transferTarget) string {
 	switch target.Kind {
 	case "instructions", "resident_instructions", "instructions_backup", "project_instructions", "memory", "index":
 		return "text/plain; charset=utf-8"
-	case "skills_zip", "pack_zip":
+	case "pack_zip":
 		return "application/zip"
 	default:
 		return "application/octet-stream"

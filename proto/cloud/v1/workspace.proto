@@ -98,7 +98,7 @@ message ListConversationFilesResponse {
   string next_page_token = 2;
 }
 
-// Skill describes a skill installed on the account.
+// Skill describes a member of an available skill pack.
 message Skill {
   // Skill display name, falling back to the directory name when no valid manifest name is available.
   string name = 1;
@@ -106,11 +106,11 @@ message Skill {
   string description = 2;
   // Path of the SKILL.md manifest in the workspace virtual file system.
   string path = 3;
-  // Display name of the skill pack, when this skill belongs to one.
+  // Display name of the skill pack.
   string pack_name = 4;
 }
 
-// ListSkillsRequest enumerates skills on the current account.
+// ListSkillsRequest enumerates skills available to the current account.
 message ListSkillsRequest {}
 
 // ListSkillsResponse is one batch in the skill list stream.

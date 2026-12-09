@@ -1,5 +1,6 @@
 import { completeResourceUpload, downloadResource, libraryRequest, uploadResource } from './api'
 import { DisplayError, checkHttpResponse } from './errors'
+import { storageApi } from './storage-sharing-data'
 
 export type ManagedSkill = {
   id: string; entryId: string; name: string; description: string; path: string; size: number; modifiedAt: number; valid: boolean
@@ -9,7 +10,7 @@ export type StickerFile = {
 }
 export type SkillConflict = {conflicts: string[]; revision: string}
 export type PackKind = 'skill_pack' | 'sticker_pack'
-export type ResourcePack = {entryId: string; kind: PackKind; name: string; role: string}
+export type ResourcePack = {entryId: string; kind: PackKind; name: string; ownerName: string; role: string}
 export type PackChange = {
   id: string; actorName: string; operation: string; paths: string[]; previousPaths: string[]; createdAt: number
 }
@@ -26,21 +27,19 @@ export function canEditPack(pack: ResourcePack) {
 
 export const checkLibraryResponse = checkHttpResponse
 
-export async function listManagedSkills(signal?: AbortSignal, entryId?: string) {
-  const response = checkLibraryResponse(await (entryId
-    ? packRequest(entryId, 'items', {path:'/'}, {signal})
-    : libraryRequest('skills', undefined, {signal})))
+export async function listManagedSkills(entryId: string, signal?: AbortSignal) {
+  const response = checkLibraryResponse(await packRequest(entryId, 'items', {path:'/'}, {signal}))
   const data: {skills: ManagedSkill[]} = await response.json()
   return data.skills ?? []
 }
 
-const pendingLibraryUploads = new WeakMap<File, {id: string; entryId?: string; expiresAt: number}>()
+const pendingLibraryUploads = new WeakMap<File, {id: string; entryId: string; expiresAt: number}>()
 
-export async function uploadLibraryZip(file: File, revision?: string, entryId?: string, signal?: AbortSignal): Promise<SkillConflict | undefined> {
+export async function uploadLibraryZip(entryId: string, file: File, revision?: string, signal?: AbortSignal): Promise<SkillConflict | undefined> {
   const pending = pendingLibraryUploads.get(file)
   const response = revision && pending && pending.entryId === entryId && Date.now() < pending.expiresAt
     ? await completeResourceUpload(pending.id, revision, signal)
-    : await uploadResource({kind:entryId ? 'pack_zip' : 'skills_zip', name:file.name, entryId}, file, {
+    : await uploadResource({kind:'pack_zip', name:file.name, entryId}, file, {
       revision,
       signal,
       onDirectUpload: (id, expiresAt) => pendingLibraryUploads.set(file, {id, entryId, expiresAt}),
@@ -54,15 +53,8 @@ export async function uploadLibraryZip(file: File, revision?: string, entryId?: 
   pendingLibraryUploads.delete(file)
 }
 
-export async function downloadSkills(ids: string[], pack?: ResourcePack) {
-  if (pack) return downloadPack(pack, ids)
-  await downloadResource({kind:'skills_zip', ids, name:(ids.length === 1 ? ids[0] : 'skills') + '.zip'})
-}
-
-export async function listStickers(path: string, signal?: AbortSignal, entryId?: string) {
-  const response = checkLibraryResponse(await (entryId
-    ? packRequest(entryId, 'items', {path}, {signal})
-    : libraryRequest('stickers', {path}, {signal})))
+export async function listStickers(entryId: string, path: string, signal?: AbortSignal) {
+  const response = checkLibraryResponse(await packRequest(entryId, 'items', {path}, {signal}))
   const data: {files: StickerFile[]} = await response.json()
   return data.files ?? []
 }
@@ -76,9 +68,16 @@ function jsonRequest(method: 'POST' | 'PATCH', data: object): RequestInit {
 }
 
 export async function listPacks(kind: PackKind, signal: AbortSignal): Promise<ResourcePack[]> {
-  const response = checkLibraryResponse(await libraryRequest('packs', {kind}, {signal}))
+  const [response, shared] = await Promise.all([
+    libraryRequest('packs', {kind}, {signal}).then(checkLibraryResponse),
+    storageApi.listSharedStorage({}, {signal}),
+  ])
   const data = await response.json() as {packs: ResourcePack[]}
-  return data.packs ?? []
+  const joined = shared.entries.filter(entry => entry.kind === kind).map(entry => ({
+    entryId:entry.entryId, kind, name:entry.name, ownerName:entry.ownerName, role:entry.role,
+  }))
+  return [...(data.packs ?? []), ...joined].sort((a, b) =>
+    a.name.localeCompare(b.name, 'zh-CN') || a.ownerName.localeCompare(b.ownerName, 'zh-CN'))
 }
 
 export async function savePack(kind: PackKind, name: string, pack?: ResourcePack): Promise<ResourcePack> {
@@ -88,10 +87,6 @@ export async function savePack(kind: PackKind, name: string, pack?: ResourcePack
   }
   const response = checkLibraryResponse(await libraryRequest('packs', undefined, jsonRequest('POST', {kind,name})))
   return response.json()
-}
-
-export async function transferToPack(entryId: string, paths: string[], move: boolean) {
-  checkLibraryResponse(await packRequest(entryId, 'transfer', undefined, jsonRequest('POST', {paths,move})))
 }
 
 export async function listPackHistory(entryId: string, before: string, signal: AbortSignal) {

@@ -31,9 +31,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 	if _, err := store.PatchMeta(ctx, "one", root, map[string]any{"description": nil}, 0); !errors.Is(err, ErrVersionConflict) {
 		t.Fatalf("stale meta write = %v", err)
 	}
-	if _, err := store.InviteMember(ctx, "one", entry.ID, "two@example.test", ShareViewer); err != nil {
-		t.Fatal(err)
-	}
+	link := createTestShareLink(t, ctx, store, entry.ID, ShareViewer)
 	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/mnt/shared/" + entry.ID}}
 	search := func(cursor string) SearchPage {
 		t.Helper()
@@ -46,9 +44,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 	if got := search(""); len(got.Hits) != 0 {
 		t.Fatalf("pending grant exposed %+v", got)
 	}
-	if err := store.RespondToInvite(ctx, "two", entry.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	acceptTestShareLink(t, ctx, store, link)
 	first := search("")
 	if len(first.Hits) != 1 || first.NextCursor == "" || first.Hits[0].Meta["title"] != "\u6062\u590d\u624b\u518c" {
 		t.Fatalf("first search page = %+v", first)
@@ -92,12 +88,8 @@ func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.InviteMember(ctx, "one", node.ID, "two@example.test", ShareEditor); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RespondToInvite(ctx, "two", node.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	link := createTestShareLink(t, ctx, store, node.ID, ShareEditor)
+	acceptTestShareLink(t, ctx, store, link)
 	if err := store.SharedWrite(ctx, "two", node.ID, "/first.txt", []byte("test"), 0600, false, false, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -135,12 +127,8 @@ func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.InviteMember(ctx, "one", node.ID, "two@example.test", ShareEditor); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RespondToInvite(ctx, "two", node.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	link := createTestShareLink(t, ctx, store, node.ID, ShareEditor)
+	acceptTestShareLink(t, ctx, store, link)
 	entries, err := store.SharedList(ctx, "two", node.ID, "/")
 	if err != nil || len(entries) != 2 || entries[0].Path != "/notes.txt" || entries[1].Path != "/projects-notes.txt" {
 		t.Fatalf("shared list = %+v, %v", entries, err)
@@ -213,7 +201,7 @@ func TestAccountStorageSearchScale(t *testing.T) {
 	}
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()
-	kinds := []Scope{Space, Index, Skills}
+	kinds := []Scope{Space, Index, SkillPacks}
 	for start := 0; start < 10_020; start += 100 {
 		if err := db.Write(ctx, func(tx *ent.Tx) error {
 			var nodes []*ent.FileCreate
@@ -223,8 +211,12 @@ func TestAccountStorageSearchScale(t *testing.T) {
 					owner, body = "two", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment \u9ed1\u66dc\u77f3 private."
 				}
 				kind := kinds[i%len(kinds)]
+				name := fmt.Sprintf("/handbook_%05d.md", i)
+				if kind == SkillPacks {
+					name = "/guides/reference" + name
+				}
 				nodes = append(nodes, tx.File.Create().SetAccountID(owner).SetKind(string(kind)).SetMode(0600).
-					SetPath([]byte(fmt.Sprintf("/handbook_%05d.md", i))).SetModifiedAt(1).SetSearchText(body).SetSearchIndexed(true))
+					SetPath([]byte(name)).SetModifiedAt(1).SetSearchText(body).SetSearchIndexed(true))
 			}
 			rows, err := tx.File.CreateBulk(nodes...).Save(ctx)
 			if err != nil {
@@ -241,7 +233,7 @@ func TestAccountStorageSearchScale(t *testing.T) {
 		}
 	}
 	roots := []SearchRoot{{Account: "one", Scope: Space, Path: "/", Virtual: "/mnt/space"},
-		{Account: "one", Scope: Index, Path: "/", Virtual: "/mnt/index"}, {Account: "one", Scope: Skills, Path: "/", Virtual: "/mnt/skills"}}
+		{Account: "one", Scope: Index, Path: "/", Virtual: "/mnt/index"}, {Account: "one", Scope: SkillPacks, Path: "/", Virtual: "/mnt/skill-packs"}}
 	private, err := store.SearchNodes(ctx, "one", roots, "\u9ed1\u66dc\u77f3", "", 20)
 	if err != nil || len(private.Hits) > 0 {
 		t.Fatalf("private result = %+v, %v", private, err)

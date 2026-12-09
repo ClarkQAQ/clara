@@ -6,7 +6,9 @@ import (
 	"sync"
 	"testing"
 
+	"clara/internal/blob"
 	"clara/internal/testutil/postgresfixture"
+	"clara/internal/testutil/sharefixture"
 )
 
 func operationPointer[T any](value T) *T {
@@ -121,18 +123,8 @@ func exerciseKnowledgeMutations(t *testing.T, dsn string) {
 	if err != nil || restored.Deleted || restored.MetadataRevision != 3 {
 		t.Fatalf("restore failed: %+v, %v", restored, err)
 	}
-	if _, err := s.InviteMember(ctx, "owner", spaceID, "editor@example.test", RoleEditor); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.RespondInvitation(ctx, "editor", spaceID, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.InviteMember(ctx, "owner", spaceID, "viewer@example.test", RoleViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.RespondInvitation(ctx, "viewer", spaceID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, s.Blobs, "owner", "editor", blob.ShareTarget{SpaceID: spaceID}, RoleEditor)
+	sharefixture.Join(t, ctx, s.Blobs, "owner", "viewer", blob.ShareTarget{SpaceID: spaceID}, RoleViewer)
 	if _, err := s.Mutate(ctx, "editor", "editor-space-update", Mutation{Action: "update_space", SpaceID: spaceID, Name: operationPointer("\u8d8a\u6743"), BaseMetadataRevision: operationPointer(int64(1))}); !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("editor changed owner metadata: %v", err)
 	}

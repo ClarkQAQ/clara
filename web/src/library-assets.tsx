@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Image, RotateCcw, Sparkles } from 'lucide-react'
 import { DisplayError, errorMessage } from './errors'
-import { api, downloadResource, libraryRequest, uploadResource } from './api'
+import { api, downloadResource, uploadResource } from './api'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -10,14 +10,14 @@ import { BlobMediaPreview } from './file-preview'
 import { knowledgeApi } from './knowledge-api'
 import { refreshKnowledgeDirectory, useKnowledgeCursor } from './knowledge-data'
 import {
-  canEditPack, checkLibraryResponse, downloadPack, downloadSkills, listManagedSkills, listStickers, packLabel,
+  canEditPack, checkLibraryResponse, downloadPack, listManagedSkills, listStickers, packLabel,
   packRequest, uploadLibraryZip, type ManagedSkill, type PackKind, type ResourcePack, type SkillConflict, type StickerFile,
 } from './library-api'
-import { OwnedPacks, PackHistory, PackNameDialog, PackTransferDialog } from './library-packs'
-import { ArrowLeftIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, HistoryIcon, PlusIcon, SearchIcon, StackIcon, TrashIcon, UploadIcon, UsersIcon } from './openai-icons'
+import { LibraryPacks, PackHistory, PackNameDialog } from './library-packs'
+import { LibrarySearch } from './library-search'
+import { ArrowLeftIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, HistoryIcon, PlusIcon, StackIcon, TrashIcon, UploadIcon, UsersIcon } from './openai-icons'
 import { EditDialog, field, PanelStatus, RowActions, usePanel } from './panels'
 import { usePreferences } from './preferences'
-import { SettingsTabs } from './settings-components'
 import { roleLabel, StorageShareDialog } from './storage-members'
 import { useStorageWatch } from './storage-sharing-data'
 import { TooltipButton } from './tooltip'
@@ -30,8 +30,7 @@ const supportedStickerTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/we
 
 type StickerBatch = {controller: AbortController; directory: string; uploaded: number; replaced: number; skipped: number; failed: number}
 type StickerConflict = {batch: StickerBatch; file: File; path: string; remaining: File[]; revision?: string}
-type TransferSelection = {paths: string[]; move: boolean}
-type PackItemsProps = {pack?: ResourcePack; version?: number}
+type PackItemsProps = {pack: ResourcePack; version: number}
 
 export function Empty({ icon: Icon, title }: {icon: ComponentType; title: string}) {
   return <div className="library-empty"><Icon /><h2>{title}</h2></div>
@@ -42,7 +41,7 @@ export function Loading({ failed, retry }: {failed: boolean; retry: () => void})
     <p className="subtle library-load" role="status">正在加载…</p>
 }
 
-function useLibraryZip(pack: ResourcePack | undefined, done: (replaced: boolean) => void) {
+function useLibraryZip(entryId: string, done: (replaced: boolean) => void) {
   const report = useErrorReporter()
   const [working, setWorking] = useState(false)
   const [conflict, setConflict] = useState<{file: File; value: SkillConflict}>()
@@ -55,7 +54,7 @@ function useLibraryZip(pack: ResourcePack | undefined, done: (replaced: boolean)
     active.current = controller
     setWorking(true)
     try {
-      const value = await uploadLibraryZip(file, revision, pack?.entryId, controller.signal)
+      const value = await uploadLibraryZip(entryId, file, revision, controller.signal)
       if (controller.signal.aborted) return
       if (value) setConflict({file, value})
       else {
@@ -104,12 +103,11 @@ function SkillsItems({pack, version}: PackItemsProps) {
   const [attempt, setAttempt] = useState(0)
   const [exporting, setExporting] = useState(false)
   const [action, setAction] = useState<ConfirmActionOptions>()
-  const [transfer, setTransfer] = useState<TransferSelection>()
   const [status, setStatus] = useState('')
   const uploadInput = useRef<HTMLInputElement>(null)
-  const entryId = pack?.entryId
-  const writable = !pack || canEditPack(pack)
-  const zip = useLibraryZip(pack, replaced => {
+  const entryId = pack.entryId
+  const writable = canEditPack(pack)
+  const zip = useLibraryZip(entryId, replaced => {
     setStatus(replaced ? '技能已覆盖' : '技能已上传')
     refresh()
   })
@@ -122,7 +120,7 @@ function SkillsItems({pack, version}: PackItemsProps) {
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
-    void listManagedSkills(signal, entryId).then(items => {
+    void listManagedSkills(entryId, signal).then(items => {
       if (signal.aborted) return
       setSkills(items)
       setLoadFailed(false)
@@ -138,16 +136,14 @@ function SkillsItems({pack, version}: PackItemsProps) {
 
   async function exportSkills(ids: string[]) {
     setExporting(true)
-    try { await downloadSkills(ids, pack) }
+    try { await downloadPack(pack, ids) }
     catch (reason) { report(reason) }
     finally { setExporting(false) }
   }
 
   function remove(skill: ManagedSkill) {
     setAction({title:'永久删除技能', description:`永久删除技能「${skill.name || skill.id}」？此操作无法撤销。`, label:'永久删除', danger:true, run:async () => {
-      checkLibraryResponse(await (entryId
-        ? packRequest(entryId, 'items', {path:'/' + skill.id, recursive:'1'}, {method:'DELETE'})
-        : libraryRequest('skills', {id:skill.id}, {method:'DELETE'})))
+      checkLibraryResponse(await packRequest(entryId, 'items', {path:'/' + skill.id, recursive:'1'}, {method:'DELETE'}))
       setSkills(items => items?.filter(item => item.id !== skill.id))
       setSelected(items => items.filter(id => id !== skill.id))
       setStatus('技能已删除')
@@ -160,8 +156,8 @@ function SkillsItems({pack, version}: PackItemsProps) {
   return <>
     <div className="library-managed-toolbar">
       <div className="library-actions library-managed-actions">
-        <label className="library-search"><SearchIcon /><input aria-label="搜索技能" placeholder="搜索" value={term} onChange={event => setTerm(event.target.value)} /></label>
-        {writable && <button type="button" className="primary inline" disabled={zip.working} onClick={() => uploadInput.current?.click()}><UploadIcon />{pack ? '导入 ZIP' : '上传 ZIP'}</button>}
+        <LibrarySearch label="搜索技能" value={term} change={setTerm} />
+        {writable && <button type="button" className="primary inline" disabled={zip.working} onClick={() => uploadInput.current?.click()}><UploadIcon />导入 ZIP</button>}
       </div>
     </div>
     {writable && <p className="subtle library-summary">ZIP 须包含 <code>SKILL.md</code>。</p>}
@@ -176,13 +172,12 @@ function SkillsItems({pack, version}: PackItemsProps) {
     <div className="library-managed-toolbar">
       <span className="subtle" role="status">{status || (selected.length ? `已选择 ${selected.length} 项` : '')}</span>
       <div className="library-actions">
-        {!pack && selected.length > 0 && <TransferActions paths={selected.map(id => '/' + id)} kind="skill_pack" open={setTransfer} />}
         <button type="button" className="chip" disabled={!selected.length || exporting} onClick={() => void exportSkills(selected)}><DownloadIcon />下载所选 ZIP</button>
       </div>
     </div>
     {!skills || loadFailed ? <Loading failed={loadFailed} retry={refresh} /> : !shown?.length ?
       <Empty icon={Sparkles} title={query ? '没有匹配的技能' : '暂无技能'} /> :
-      <ul className="library-managed-list" aria-label="已安装的技能">
+      <ul className="library-managed-list" aria-label="包内技能">
         {shown.map(skill => <li className="library-managed-row" key={skill.id}>
           <input type="checkbox" aria-label={'选择技能 ' + skill.id} checked={selected.includes(skill.id)} onChange={event => {
             const checked = event.target.checked
@@ -205,27 +200,15 @@ function SkillsItems({pack, version}: PackItemsProps) {
       </ul>}
     {writable && <ZipConflictDialog kind="skill_pack" zip={zip} />}
     {writable && action && <ConfirmAction action={action} close={() => setAction(undefined)} />}
-    {transfer && <PackTransferDialog kind="skill_pack" {...transfer} close={() => setTransfer(undefined)} transferred={() => {
-      setSelected([])
-      setStatus(transfer.move ? '技能已移动' : '技能已复制')
-      if (transfer.move) refresh()
-    }} />}
   </>
 }
 
-function TransferActions({kind, paths, open}: {kind: PackKind; paths: string[]; open: (target: TransferSelection) => void}) {
-  return <>
-    <button type="button" className="chip" onClick={() => open({paths,move:false})}>复制到{packLabel[kind]}</button>
-    <button type="button" className="chip" onClick={() => open({paths,move:true})}>移动到{packLabel[kind]}</button>
-  </>
-}
-
-function StickerPreview({file, entryId, close}: {file: StickerFile; entryId?: string; close: () => void}) {
+function StickerPreview({file, entryId, close}: {file: StickerFile; entryId: string; close: () => void}) {
   const path = file.path
   const report = useErrorReporter()
   const load = useCallback(async (signal: AbortSignal) => {
     const query = {path, preview:'1'}
-    const response = await (entryId ? packRequest(entryId, 'file', query, {signal}) : libraryRequest('stickers/file', query, {signal}))
+    const response = await packRequest(entryId, 'file', query, {signal})
     if (response.status === 415) throw new DisplayError('无法预览此文件类型')
     await checkLibraryResponse(response)
     const blob = await response.blob()
@@ -236,17 +219,16 @@ function StickerPreview({file, entryId, close}: {file: StickerFile; entryId?: st
     download={() => downloadSticker(path, entryId)} close={close} report={report} />
 }
 
-async function downloadSticker(path: string, entryId?: string) {
-  await downloadResource({kind:entryId ? 'pack_sticker' : 'sticker', entryId, path, name:nameOf(path)})
+async function downloadSticker(path: string, entryId: string) {
+  await downloadResource({kind:'pack_sticker', entryId, path, name:nameOf(path)})
 }
 
 function StickersItems({pack, version}: PackItemsProps) {
   const report = useErrorReporter()
-  const entryId = pack?.entryId
-  const writable = !pack || canEditPack(pack)
+  const entryId = pack.entryId
+  const writable = canEditPack(pack)
   const [directory, setDirectory] = useState('/')
   const [files, setFiles] = useState<StickerFile[]>()
-  const [selected, setSelected] = useState<string[]>([])
   const [loadFailed, setLoadFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -254,14 +236,13 @@ function StickersItems({pack, version}: PackItemsProps) {
   const [newFolder, setNewFolder] = useState(false)
   const [preview, setPreview] = useState<StickerFile>()
   const [action, setAction] = useState<ConfirmActionOptions>()
-  const [transfer, setTransfer] = useState<TransferSelection>()
   const [status, setStatus] = useState('')
   const [uploading, setUploading] = useState(false)
   const [conflict, setConflict] = useState<StickerConflict>()
   const uploadInput = useRef<HTMLInputElement>(null)
   const zipInput = useRef<HTMLInputElement>(null)
   const currentBatch = useRef<StickerBatch>(undefined)
-  const zip = useLibraryZip(pack, () => {
+  const zip = useLibraryZip(entryId, () => {
     setStatus('已导入 ZIP')
     refresh()
   })
@@ -276,11 +257,10 @@ function StickersItems({pack, version}: PackItemsProps) {
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
-    void listStickers(directory, signal, entryId).then(items => {
+    void listStickers(entryId, directory, signal).then(items => {
       if (signal.aborted) return
       setFiles(items)
       setLoadFailed(false)
-      setSelected(paths => paths.filter(path => items.some(item => item.path === path)))
     }).catch(reason => {
       if (!signal.aborted) {
         setLoadFailed(true)
@@ -292,7 +272,6 @@ function StickersItems({pack, version}: PackItemsProps) {
 
   function navigate(path: string) {
     setFiles(undefined)
-    setSelected([])
     setLoadFailed(false)
     setStatus('')
     setDirectory(path)
@@ -304,11 +283,11 @@ function StickersItems({pack, version}: PackItemsProps) {
       if (signal.aborted) return
       const path = batch.directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')
       try {
-        const response = await uploadResource({kind:entryId ? 'pack_sticker' : 'sticker', entryId, path}, file, {signal})
+        const response = await uploadResource({kind:'pack_sticker', entryId, path}, file, {signal})
         if (signal.aborted) return
         if (response.status === 409) {
           if (batch.uploaded || batch.replaced) refresh()
-          const revision = entryId ? await stickerRevision(entryId, path, signal) : undefined
+          const revision = await stickerRevision(entryId, path, signal)
           if (!signal.aborted) setConflict({batch, file, path, remaining:files.slice(index + 1), revision})
           return
         }
@@ -345,8 +324,8 @@ function StickersItems({pack, version}: PackItemsProps) {
       const {signal} = batch.controller
       setBusy(true)
       try {
-        const response = await uploadResource({kind:entryId ? 'pack_sticker' : 'sticker', entryId, path}, file, {overwrite:true, revision:value.revision, signal})
-        if (entryId && (response.status === 409 || response.status === 412)) {
+        const response = await uploadResource({kind:'pack_sticker', entryId, path}, file, {overwrite:true, revision:value.revision, signal})
+        if (response.status === 409 || response.status === 412) {
           const revision = await stickerRevision(entryId, path, signal)
           setConflict({...value, revision})
           report(new DisplayError('贴纸已更新，请确认后重试'))
@@ -372,10 +351,8 @@ function StickersItems({pack, version}: PackItemsProps) {
     if (file && name === nameOf(file.path)) return
     if (file) {
       const query = {path:file.path, to:file.path.slice(0, file.path.lastIndexOf('/') + 1) + name}
-      checkLibraryResponse(await (entryId
-        ? packRequest(entryId, 'items', query, {method:'POST'})
-        : libraryRequest('stickers/file', query, {method:'POST'})))
-    } else if (entryId) {
+      checkLibraryResponse(await packRequest(entryId, 'items', query, {method:'POST'}))
+    } else {
       const path = directory.replace(/\/$/, '') + '/' + name
       checkLibraryResponse(await packRequest(entryId, 'items', {path}, {method:'POST'}))
     }
@@ -388,9 +365,7 @@ function StickersItems({pack, version}: PackItemsProps) {
     const target = file.directory ? `文件夹「${name}」及其中的贴纸` : `贴纸「${name}」`
     setAction({title:'永久删除贴纸', description:`永久删除${target}？此操作无法撤销。`, label:'永久删除', danger:true, run:async () => {
       const query = {path:file.path, recursive:file.directory ? '1' : '0'}
-      checkLibraryResponse(await (entryId
-        ? packRequest(entryId, 'items', query, {method:'DELETE'})
-        : libraryRequest('stickers/file', query, {method:'DELETE'})))
+      checkLibraryResponse(await packRequest(entryId, 'items', query, {method:'DELETE'}))
       setFiles(items => items?.filter(item => item.path !== file.path))
       setStatus('已删除 ' + name)
       refresh()
@@ -401,10 +376,8 @@ function StickersItems({pack, version}: PackItemsProps) {
   return <>
     {writable && <div className="library-managed-toolbar library-pack-actions">
       <button type="button" className="primary inline" disabled={writing} onClick={() => uploadInput.current?.click()}><UploadIcon />上传贴纸</button>
-      {pack && <>
-        <button type="button" className="chip" disabled={writing} onClick={() => zipInput.current?.click()}><UploadIcon />导入 ZIP</button>
-        <button type="button" className="chip" disabled={writing} onClick={() => setNewFolder(true)}><PlusIcon />新建文件夹</button>
-      </>}
+      <button type="button" className="chip" disabled={writing} onClick={() => zipInput.current?.click()}><UploadIcon />导入 ZIP</button>
+      <button type="button" className="chip" disabled={writing} onClick={() => setNewFolder(true)}><PlusIcon />新建文件夹</button>
     </div>}
     {writable && <p className="subtle library-summary">支持 PNG、JPEG、GIF 和 WebP。</p>}
     {writable && <input type="file" hidden multiple ref={uploadInput} aria-label="贴纸文件" accept={supportedStickerTypes.join(',')} onChange={event => {
@@ -412,19 +385,18 @@ function StickersItems({pack, version}: PackItemsProps) {
       event.target.value = ''
       startUpload(files)
     }} />}
-    {pack && writable && <input type="file" hidden ref={zipInput} aria-label="贴纸 ZIP" accept=".zip,application/zip" onChange={event => {
+    {writable && <input type="file" hidden ref={zipInput} aria-label="贴纸 ZIP" accept=".zip,application/zip" onChange={event => {
       const file = event.target.files?.[0]
       event.target.value = ''
       if (file) void zip.upload(file)
     }} />}
-    <div className="library-managed-toolbar">
+    {(directory !== '/' || status) && <div className="library-managed-toolbar">
       {directory !== '/' && <div className="inline">
         <TooltipButton className="icon" label="上一级" disabled={uploading} onClick={() => navigate(directory.slice(0, directory.lastIndexOf('/')) || '/')}><ArrowLeftIcon /></TooltipButton>
         <code>{directory}</code>
       </div>}
-      <span className="subtle" role="status">{status || (selected.length ? `已选择 ${selected.length} 项` : '')}</span>
-      {!pack && !!selected.length && <div className="library-actions"><TransferActions kind="sticker_pack" paths={selected} open={setTransfer} /></div>}
-    </div>
+      {status && <span className="subtle" role="status">{status}</span>}
+    </div>}
     {!files || loadFailed ? <Loading failed={loadFailed} retry={refresh} /> : !files.length ?
       <Empty icon={Image} title="暂无贴纸" /> :
       <ul className="library-managed-list" aria-label="贴纸列表">
@@ -432,11 +404,6 @@ function StickersItems({pack, version}: PackItemsProps) {
           const name = nameOf(file.path)
           const canPreview = supportedStickerTypes.includes(file.mime)
           return <li key={file.path} className="library-managed-row">
-            {!pack && <input type="checkbox" aria-label={'选择贴纸项目 ' + name} checked={selected.includes(file.path)} onChange={event => {
-              const {checked} = event.target
-              setSelected(paths => checked ? [...paths, file.path] : paths.filter(path => path !== file.path))
-              setStatus('')
-            }} />}
             <button type="button" className="library-open" disabled={uploading && file.directory} onClick={event => {
               if (file.directory) {
                 navigate(file.path)
@@ -468,17 +435,12 @@ function StickersItems({pack, version}: PackItemsProps) {
         </div>
       </div>
     </Dialog>}
-    {writable && pack && <ZipConflictDialog kind="sticker_pack" zip={zip} />}
+    {writable && <ZipConflictDialog kind="sticker_pack" zip={zip} />}
     {writable && (rename || newFolder) && <EditDialog title={rename ? '重命名' : '新建文件夹'} submit={rename ? '保存' : '创建'}
       close={() => {setRename(undefined);setNewFolder(false)}} save={data => editFolder(field(data, 'name'), rename)}>
       <label>名称<input name="name" defaultValue={rename && nameOf(rename.path)} required autoFocus /></label>
     </EditDialog>}
     {writable && action && <ConfirmAction action={action} close={() => setAction(undefined)} />}
-    {transfer && <PackTransferDialog kind="sticker_pack" {...transfer} close={() => setTransfer(undefined)} transferred={() => {
-      setSelected([])
-      setStatus(transfer.move ? '贴纸已移动' : '贴纸已复制')
-      if (transfer.move) refresh()
-    }} />}
   </>
 }
 
@@ -489,12 +451,14 @@ async function stickerRevision(entryId: string, path: string, signal: AbortSigna
   return revision
 }
 
-export function LibraryPackDetails({pack, close}: {pack: ResourcePack; close: () => void}) {
+export function LibraryPackDetails({pack, close, backLabel}: {pack: ResourcePack; close: (deleted?: boolean) => void; backLabel?: string}) {
   const report = useErrorReporter()
   const entryId = pack.entryId
   const [version, setVersion] = useState(0)
   const [modal, setModal] = useState<'rename' | 'share' | 'history' | 'delete'>()
   const [exporting, setExporting] = useState(false)
+  const back = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => back.current?.focus(), [])
   const metadata = usePanel(async signal => {
     const response = checkLibraryResponse(await packRequest(entryId, '', undefined, {signal}))
     return await response.json() as ResourcePack
@@ -505,7 +469,7 @@ export function LibraryPackDetails({pack, close}: {pack: ResourcePack; close: ()
     await refresh(quiet)
   }, [refresh])
   useStorageWatch(entryId, changed)
-  const current = {...pack, name:metadata.data?.name ?? pack.name}
+  const current = metadata.data ?? pack
   const owner = current.role === 'owner'
   const label = packLabel[current.kind]
   const Items = current.kind === 'skill_pack' ? SkillsItems : StickersItems
@@ -519,13 +483,14 @@ export function LibraryPackDetails({pack, close}: {pack: ResourcePack; close: ()
 
   return <>
     <div className="library-managed-toolbar library-pack-toolbar">
-      <TooltipButton type="button" className="icon" label={'返回' + label + '列表'} onClick={close}><ArrowLeftIcon /></TooltipButton>
-      <div className="library-managed-name"><strong>{current.name}</strong>{!owner && <small>{roleLabel[current.role]}</small>}</div>
-      {!metadata.error && <div className="library-actions library-pack-actions">
+      <TooltipButton ref={back} type="button" className="icon" label={backLabel ?? '返回' + label + '列表'} onClick={() => close()}><ArrowLeftIcon /></TooltipButton>
+      <div className="library-managed-name"><strong>{current.name}</strong>{!owner &&
+        <small>{[current.ownerName, roleLabel[current.role]].filter(Boolean).join(' · ')}</small>}</div>
+      {metadata.data && !metadata.error && <div className="library-actions library-pack-actions">
         <TooltipButton type="button" className="icon" label="下载包 ZIP" disabled={exporting} onClick={() => void exportPack()}><DownloadIcon /></TooltipButton>
         <TooltipButton type="button" className="icon" label="变更历史" onClick={() => setModal('history')}><HistoryIcon /></TooltipButton>
         {owner && <>
-          <TooltipButton type="button" className="icon" label={'共享' + label} onClick={() => setModal('share')}><UsersIcon /></TooltipButton>
+          <TooltipButton type="button" className="icon" label={'分享' + label} onClick={() => setModal('share')}><UsersIcon /></TooltipButton>
           <RowActions label={label + '操作'} items={[
             {id:'rename', label:'重命名', icon:<EditIcon />, action:() => setModal('rename')},
             {id:'delete', label:'永久删除', icon:<TrashIcon />, danger:true, action:() => setModal('delete')},
@@ -533,8 +498,8 @@ export function LibraryPackDetails({pack, close}: {pack: ResourcePack; close: ()
         </>}
       </div>}
     </div>
-    {metadata.error ? <PanelStatus {...metadata} refresh={() => void changed(false)} /> :
-      <Items key={entryId + ':' + current.role} pack={current} version={version} />}
+    {metadata.data && !metadata.error ? <Items key={entryId + ':' + current.role} pack={current} version={version} /> :
+      <PanelStatus {...metadata} refresh={() => void changed(false)} />}
     {!metadata.error && modal === 'history' && <PackHistory entryId={entryId} version={version} close={() => setModal(undefined)} />}
     {!metadata.error && owner && modal === 'share' && <StorageShareDialog target={current} close={() => setModal(undefined)} />}
     {!metadata.error && owner && modal === 'rename' && <PackNameDialog kind={current.kind} pack={current} close={() => setModal(undefined)} saved={() => void changed(true)} />}
@@ -543,27 +508,15 @@ export function LibraryPackDetails({pack, close}: {pack: ResourcePack; close: ()
       description:`永久删除「${current.name}」及包内所有内容？共享成员将失去访问权限。`,
       run:async () => {
         checkLibraryResponse(await packRequest(entryId, '', undefined, {method:'DELETE'}))
-        close()
+        close(true)
       },
     }} />}
   </>
 }
 
 function ResourceLibrary({kind}: {kind: PackKind}) {
-  const id = useId()
-  const [tab, setTab] = useState('personal')
-  const skills = kind === 'skill_pack'
-  const title = skills ? '技能' : '贴纸'
-  return <section className="library-page library-managed">
-    <header className="library-heading"><h1>{title}</h1></header>
-    <div className="library-pack-tabs">
-      <SettingsTabs label={title} items={[{id:'personal',label:'个人' + title}, {id:'packs',label:packLabel[kind]}]} value={tab} onChange={setTab} id={id} />
-    </div>
-    <div role="tabpanel" id={`${id}-${tab}-panel`} aria-labelledby={`${id}-${tab}-tab`}>
-      {tab === 'personal' ? skills ? <SkillsItems /> : <StickersItems /> :
-        <OwnedPacks kind={kind} detail={(pack, close) => <LibraryPackDetails pack={pack} close={close} />} />}
-    </div>
-  </section>
+  return <LibraryPacks kind={kind} detail={(pack, close) =>
+    <LibraryPackDetails key={pack.entryId + ':' + pack.role} pack={pack} close={close} />} />
 }
 
 export function SkillsPage() { return <ResourceLibrary kind="skill_pack" /> }

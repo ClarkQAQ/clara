@@ -731,7 +731,7 @@ type CloudServiceClient interface {
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
 	// ListConversationFiles lists files sent or received in conversations.
 	ListConversationFiles(context.Context, *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error)
-	// ListSkills streams the current account's available skills in batches.
+	// ListSkills streams skills from the account's owned and accepted shared skill packs.
 	//
 	// Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error)
@@ -3108,7 +3108,7 @@ type CloudServiceHandler interface {
 	ListFiles(context.Context, *connect.Request[v1.ListFilesRequest]) (*connect.Response[v1.ListFilesResponse], error)
 	// ListConversationFiles lists files sent or received in conversations.
 	ListConversationFiles(context.Context, *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error)
-	// ListSkills streams the current account's available skills in batches.
+	// ListSkills streams skills from the account's owned and accepted shared skill packs.
 	//
 	// Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error

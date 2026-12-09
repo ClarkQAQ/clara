@@ -57,6 +57,8 @@ import (
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/ent/schema"
 	"clara/internal/db/ent/session"
+	"clara/internal/db/ent/sharelink"
+	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
 	"clara/internal/db/ent/specialfile"
@@ -1193,6 +1195,40 @@ func init() {
 	sessionDescID := sessionFields[0].Descriptor()
 	// session.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	session.IDValidator = sessionDescID.Validators[0].(func(string) error)
+	sharelinkFields := schema.ShareLink{}.Fields()
+	_ = sharelinkFields
+	// sharelinkDescNodeID is the schema descriptor for node_id field.
+	sharelinkDescNodeID := sharelinkFields[1].Descriptor()
+	// sharelink.NodeIDValidator is a validator for the "node_id" field. It is called by the builders before save.
+	sharelink.NodeIDValidator = sharelinkDescNodeID.Validators[0].(func(int64) error)
+	// sharelinkDescExpiresAt is the schema descriptor for expires_at field.
+	sharelinkDescExpiresAt := sharelinkFields[6].Descriptor()
+	// sharelink.DefaultExpiresAt holds the default value on creation for the expires_at field.
+	sharelink.DefaultExpiresAt = sharelinkDescExpiresAt.Default.(int64)
+	// sharelink.ExpiresAtValidator is a validator for the "expires_at" field. It is called by the builders before save.
+	sharelink.ExpiresAtValidator = sharelinkDescExpiresAt.Validators[0].(func(int64) error)
+	// sharelinkDescMaxAccounts is the schema descriptor for max_accounts field.
+	sharelinkDescMaxAccounts := sharelinkFields[7].Descriptor()
+	// sharelink.DefaultMaxAccounts holds the default value on creation for the max_accounts field.
+	sharelink.DefaultMaxAccounts = sharelinkDescMaxAccounts.Default.(int64)
+	// sharelink.MaxAccountsValidator is a validator for the "max_accounts" field. It is called by the builders before save.
+	sharelink.MaxAccountsValidator = sharelinkDescMaxAccounts.Validators[0].(func(int64) error)
+	// sharelinkDescUsedAccounts is the schema descriptor for used_accounts field.
+	sharelinkDescUsedAccounts := sharelinkFields[8].Descriptor()
+	// sharelink.DefaultUsedAccounts holds the default value on creation for the used_accounts field.
+	sharelink.DefaultUsedAccounts = sharelinkDescUsedAccounts.Default.(int64)
+	// sharelink.UsedAccountsValidator is a validator for the "used_accounts" field. It is called by the builders before save.
+	sharelink.UsedAccountsValidator = sharelinkDescUsedAccounts.Validators[0].(func(int64) error)
+	// sharelinkDescRevoked is the schema descriptor for revoked field.
+	sharelinkDescRevoked := sharelinkFields[9].Descriptor()
+	// sharelink.DefaultRevoked holds the default value on creation for the revoked field.
+	sharelink.DefaultRevoked = sharelinkDescRevoked.Default.(bool)
+	sharelinkremovalFields := schema.ShareLinkRemoval{}.Fields()
+	_ = sharelinkremovalFields
+	// sharelinkremovalDescNodeID is the schema descriptor for node_id field.
+	sharelinkremovalDescNodeID := sharelinkremovalFields[0].Descriptor()
+	// sharelinkremoval.NodeIDValidator is a validator for the "node_id" field. It is called by the builders before save.
+	sharelinkremoval.NodeIDValidator = sharelinkremovalDescNodeID.Validators[0].(func(int64) error)
 	sidebargroupFields := schema.SidebarGroup{}.Fields()
 	_ = sidebargroupFields
 	// sidebargroupDescCollapsed is the schema descriptor for collapsed field.

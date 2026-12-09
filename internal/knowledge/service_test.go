@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
+	"clara/internal/testutil/sharefixture"
 
 	"clara/pkg/util/id"
 )
@@ -94,14 +95,10 @@ func verifySpaceSharingStatus(t *testing.T, databaseURL string) {
 	}
 	assertSharing("owner", RoleOwner, false)
 	assertSharing("editor", "", false)
-	if _, err := s.InviteMember(ctx, "owner", space.ID, "editor@example.test", RoleEditor); err != nil {
-		t.Fatal(err)
-	}
+	link := sharefixture.Create(t, ctx, s.Blobs, "owner", blob.ShareTarget{SpaceID: space.ID}, RoleEditor)
 	assertSharing("owner", RoleOwner, false)
 	assertSharing("editor", "", false)
-	if err := s.RespondInvitation(ctx, "editor", space.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Accept(t, ctx, s.Blobs, "editor", link)
 	assertSharing("owner", RoleOwner, true)
 	assertSharing("editor", RoleEditor, true)
 	if err := s.DB.Account.UpdateOneID("editor").SetDisabled(true).Exec(ctx); err != nil {
@@ -116,6 +113,21 @@ func verifySpaceSharingStatus(t *testing.T, databaseURL string) {
 	}
 	assertSharing("owner", RoleOwner, false)
 	assertSharing("editor", "", false)
+	if preview, err := s.Blobs.PreviewShareLink(ctx, "editor", link.Token); err != nil || preview.Status != blob.ShareLinkMemberRemoved {
+		t.Fatalf("removed member invitation = %+v, %v", preview, err)
+	}
+	if err := s.DeleteSpace(ctx, "owner", space.ID); err != nil {
+		t.Fatal(err)
+	}
+	if preview, err := s.Blobs.PreviewShareLink(ctx, "", link.Token); err != nil || preview.Status != blob.ShareLinkInvalid {
+		t.Fatalf("trashed space invitation = %+v, %v", preview, err)
+	}
+	if err := s.RestoreSpace(ctx, "owner", space.ID); err != nil {
+		t.Fatal(err)
+	}
+	if preview, err := s.Blobs.PreviewShareLink(ctx, "", link.Token); err != nil || preview.Status != blob.ShareLinkActive {
+		t.Fatalf("restored space invitation = %+v, %v", preview, err)
+	}
 }
 
 func exerciseWiki(t *testing.T, databaseURL string) {
@@ -139,20 +151,16 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	}
 
 	for _, incoming := range []struct{ account, role string }{{"editor", RoleEditor}, {"viewer", RoleViewer}} {
-		member, err := service.InviteMember(ctx, "owner", space.ID, strings.ToUpper(incoming.account+"@example.test"), incoming.role)
-		if err != nil || member.Role != incoming.role || member.JoinedAt != 0 {
-			t.Fatalf("invite = %+v, %v", member, err)
-		}
+		link := sharefixture.Create(t, ctx, service.Blobs, "owner", blob.ShareTarget{SpaceID: space.ID}, incoming.role)
 		if _, err := service.GetPage(ctx, incoming.account, space.ID, created.ID); !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("pending invite can read: %v", err)
 		}
-		list, err := service.ListInvitations(ctx, incoming.account, "")
-		if err != nil || len(list.Invitations) != 1 || list.Invitations[0].Space.ID != space.ID {
-			t.Fatalf("invitation list = %+v, %v", list, err)
+		preview, err := service.Blobs.PreviewShareLink(ctx, incoming.account, link.Token)
+		if err != nil || preview.Status != blob.ShareLinkActive || preview.Name != space.Name || preview.Kind != "space" ||
+			preview.Role != incoming.role || preview.SpaceID != "" {
+			t.Fatalf("invitation preview = %+v, %v", preview, err)
 		}
-		if err := service.RespondInvitation(ctx, incoming.account, space.ID, true); err != nil {
-			t.Fatal(err)
-		}
+		sharefixture.Accept(t, ctx, service.Blobs, incoming.account, link)
 		spaces, err := service.ListSpaces(ctx, incoming.account, "")
 		if err != nil || len(spaces.Spaces) != 1 || spaces.Spaces[0].Role != incoming.role {
 			t.Fatalf("shared space list = %+v, %v", spaces, err)
@@ -164,7 +172,7 @@ func exerciseWiki(t *testing.T, databaseURL string) {
 	if _, err := service.GetPage(ctx, "viewer", space.ID, created.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.InviteMember(ctx, "editor", space.ID, "other@example.test", RoleViewer); !errors.Is(err, fs.ErrPermission) {
+	if _, err := service.Blobs.CreateShareLink(ctx, "editor", blob.ShareTarget{SpaceID: space.ID}, blob.ShareLinkOptions{Role: RoleViewer}, testutil.ShareLinkBox(t)); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("editor invite = %v", err)
 	}
 

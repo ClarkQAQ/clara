@@ -216,6 +216,15 @@ type SSHKey func(*sql.Selector)
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 
+// ShareLink is the predicate function for sharelink builders.
+type ShareLink func(*sql.Selector)
+
+// ShareLinkClaim is the predicate function for sharelinkclaim builders.
+type ShareLinkClaim func(*sql.Selector)
+
+// ShareLinkRemoval is the predicate function for sharelinkremoval builders.
+type ShareLinkRemoval func(*sql.Selector)
+
 // SidebarGroup is the predicate function for sidebargroup builders.
 type SidebarGroup func(*sql.Selector)
 

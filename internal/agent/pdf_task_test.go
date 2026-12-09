@@ -17,11 +17,13 @@ import (
 	"testing"
 
 	"clara/internal/agentfs"
+	"clara/internal/blob"
 	logrow "clara/internal/db/ent/requestlog"
 	"clara/internal/knowledge"
 	"clara/internal/relay"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
+	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
 )
 
@@ -198,12 +200,7 @@ func TestPDFTaskRechecksPageSource(t *testing.T) {
 					t.Fatal(err)
 				}
 				account = "two"
-				if _, err := s.Knowledge.InviteMember(ctx, "one", space.ID, "two@test.local", knowledge.RoleViewer); err != nil {
-					t.Fatal(err)
-				}
-				if err := s.Knowledge.RespondInvitation(ctx, account, space.ID, true); err != nil {
-					t.Fatal(err)
-				}
+				sharefixture.Join(t, ctx, s.Blobs, "one", account, blob.ShareTarget{SpaceID: space.ID}, knowledge.RoleViewer)
 				location, err := s.Knowledge.StoragePath(ctx, account, space.ID, page.ID)
 				if err != nil {
 					t.Fatal(err)

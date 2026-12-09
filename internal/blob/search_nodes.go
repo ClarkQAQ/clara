@@ -83,7 +83,7 @@ func searchableBytes(body []byte) string {
 
 func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent.File) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
-	if s.kind == sharedSkillSnapshot || s.kind == ConversationFiles {
+	if s.kind == ConversationFiles {
 		return nil
 	}
 	if s.kind == Index && (item.Digest == nil || !fs.FileMode(item.Mode).IsRegular() || !entstore.IsIndexDocumentPath(string(item.Path))) {

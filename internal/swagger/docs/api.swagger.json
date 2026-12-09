@@ -12,15 +12,19 @@
     },
     {
       "name": "KnowledgeSpacesService",
-      "description": "Manages team Wiki pages, membership, collaborative editing, and invitations."
+      "description": "Manages team Wiki pages, membership and collaborative editing."
     },
     {
       "name": "AccountStorageService",
-      "description": "AccountStorageService manages access and invitations for account storage entries."
+      "description": "AccountStorageService manages access to account storage entries."
     },
     {
       "name": "CalendarService",
       "description": "CalendarService manages the signed-in account's personal calendar."
+    },
+    {
+      "name": "SharingService",
+      "description": "SharingService manages and redeems invitations to account resources."
     }
   ],
   "basePath": "/api/rpc",
@@ -31,33 +35,6 @@
     "application/json"
   ],
   "paths": {
-    "/cloud.v1.AccountStorageService/InviteStorageMember": {
-      "post": {
-        "summary": "InviteStorageMember invites an existing account by email.",
-        "operationId": "AccountStorageService_InviteStorageMember",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1StorageMember"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1InviteStorageMemberRequest"
-            }
-          }
-        ],
-        "tags": [
-          "AccountStorageService"
-        ]
-      }
-    },
     "/cloud.v1.AccountStorageService/ListSharedStorage": {
       "post": {
         "summary": "ListSharedStorage lists the shared entries the signed-in account has accepted.",
@@ -112,36 +89,9 @@
         ]
       }
     },
-    "/cloud.v1.AccountStorageService/ListStorageInvitations": {
-      "post": {
-        "summary": "ListStorageInvitations lists pending storage invitations for the signed-in account.",
-        "operationId": "AccountStorageService_ListStorageInvitations",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListStorageInvitationsResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1StorageEmpty"
-            }
-          }
-        ],
-        "tags": [
-          "AccountStorageService"
-        ]
-      }
-    },
     "/cloud.v1.AccountStorageService/ListStorageMembers": {
       "post": {
-        "summary": "ListStorageMembers lists the entry's members and pending invitations.",
+        "summary": "ListStorageMembers lists the entry's members.",
         "operationId": "AccountStorageService_ListStorageMembers",
         "responses": {
           "200": {
@@ -168,7 +118,7 @@
     },
     "/cloud.v1.AccountStorageService/RemoveStorageMember": {
       "post": {
-        "summary": "RemoveStorageMember revokes a member's access or removes a pending invitation.",
+        "summary": "RemoveStorageMember revokes a member's access.",
         "operationId": "AccountStorageService_RemoveStorageMember",
         "responses": {
           "200": {
@@ -185,33 +135,6 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1StorageMemberKey"
-            }
-          }
-        ],
-        "tags": [
-          "AccountStorageService"
-        ]
-      }
-    },
-    "/cloud.v1.AccountStorageService/RespondToStorageInvite": {
-      "post": {
-        "summary": "RespondToStorageInvite accepts or declines a storage invitation.",
-        "operationId": "AccountStorageService_RespondToStorageInvite",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1StorageEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1RespondToStorageInviteRequest"
             }
           }
         ],
@@ -286,8 +209,8 @@
     },
     "/cloud.v1.AccountStorageService/WatchStorageShares": {
       "post": {
-        "summary": "WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.",
-        "description": "Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.",
+        "summary": "WatchStorageShares subscribes to updates to the signed-in account's incoming shares.",
+        "description": "Each StorageShareActivity frame carries the current sharing cursor. Reload the share list after receiving a new cursor.",
         "operationId": "AccountStorageService_WatchStorageShares",
         "responses": {
           "200": {
@@ -3197,7 +3120,7 @@
     },
     "/cloud.v1.CloudService/ListSkills": {
       "post": {
-        "summary": "ListSkills streams the current account's available skills in batches.",
+        "summary": "ListSkills streams skills from the account's owned and accepted shared skill packs.",
         "description": "Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.",
         "operationId": "CloudService_ListSkills",
         "responses": {
@@ -3212,7 +3135,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "ListSkillsRequest enumerates skills on the current account.",
+            "description": "ListSkillsRequest enumerates skills available to the current account.",
             "in": "body",
             "required": true,
             "schema": {
@@ -5381,33 +5304,6 @@
         ]
       }
     },
-    "/cloud.v1.KnowledgeSpacesService/InviteMember": {
-      "post": {
-        "summary": "InviteMember invites a registered account by email.",
-        "operationId": "KnowledgeSpacesService_InviteMember",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeMember"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1InviteKnowledgeMemberRequest"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
     "/cloud.v1.KnowledgeSpacesService/ListAttachments": {
       "post": {
         "summary": "ListAttachments reads the page attachment list.",
@@ -5427,33 +5323,6 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1KnowledgePageKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/ListInvitations": {
-      "post": {
-        "summary": "ListInvitations lists invitations received by the current account.",
-        "operationId": "KnowledgeSpacesService_ListInvitations",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeInvitationsResponse"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1ListKnowledgeSpacesRequest"
             }
           }
         ],
@@ -5491,7 +5360,7 @@
     },
     "/cloud.v1.KnowledgeSpacesService/ListMembers": {
       "post": {
-        "summary": "ListMembers lists space members and pending invitations.",
+        "summary": "ListMembers lists space members.",
         "operationId": "KnowledgeSpacesService_ListMembers",
         "responses": {
           "200": {
@@ -5644,33 +5513,6 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1KnowledgeMemberKey"
-            }
-          }
-        ],
-        "tags": [
-          "KnowledgeSpacesService"
-        ]
-      }
-    },
-    "/cloud.v1.KnowledgeSpacesService/RespondToInvite": {
-      "post": {
-        "summary": "RespondToInvite accepts or declines an invitation.",
-        "operationId": "KnowledgeSpacesService_RespondToInvite",
-        "responses": {
-          "200": {
-            "description": "A successful response.",
-            "schema": {
-              "$ref": "#/definitions/v1KnowledgeEmpty"
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "body",
-            "in": "body",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/v1RespondToKnowledgeInviteRequest"
             }
           }
         ],
@@ -5904,6 +5746,169 @@
           "application/connect+proto"
         ]
       }
+    },
+    "/cloud.v1.SharingService/AcceptShareLink": {
+      "post": {
+        "summary": "AcceptShareLink grants access to the signed-in account after it confirms the offered role.",
+        "operationId": "SharingService_AcceptShareLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ShareLinkPreview"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AcceptShareLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SharingService"
+        ]
+      }
+    },
+    "/cloud.v1.SharingService/CreateShareLink": {
+      "post": {
+        "summary": "CreateShareLink creates an invitation to a resource owned by the caller.",
+        "operationId": "SharingService_CreateShareLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ShareLink"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateShareLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SharingService"
+        ]
+      }
+    },
+    "/cloud.v1.SharingService/ListShareLinks": {
+      "post": {
+        "summary": "ListShareLinks lists the invitation links for a resource owned by the caller.",
+        "operationId": "SharingService_ListShareLinks",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListShareLinksResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ShareTarget"
+            }
+          }
+        ],
+        "tags": [
+          "SharingService"
+        ]
+      }
+    },
+    "/cloud.v1.SharingService/PreviewShareLink": {
+      "post": {
+        "summary": "PreviewShareLink shows the invitation summary without granting access. Authentication is optional.",
+        "operationId": "SharingService_PreviewShareLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ShareLinkPreview"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PreviewShareLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SharingService"
+        ],
+        "security": []
+      }
+    },
+    "/cloud.v1.SharingService/RevokeShareLink": {
+      "post": {
+        "summary": "RevokeShareLink stops future redemptions.",
+        "operationId": "SharingService_RevokeShareLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ShareLinkEmpty"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ShareLinkKey"
+            }
+          }
+        ],
+        "tags": [
+          "SharingService"
+        ]
+      }
+    },
+    "/cloud.v1.SharingService/UpdateShareLink": {
+      "post": {
+        "summary": "UpdateShareLink changes the terms for future redemptions.",
+        "operationId": "SharingService_UpdateShareLink",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ShareLink"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateShareLinkRequest"
+            }
+          }
+        ],
+        "tags": [
+          "SharingService"
+        ]
+      }
     }
   },
   "definitions": {
@@ -5914,6 +5919,17 @@
       ],
       "default": "NULL_VALUE",
       "description": "Represents a JSON `null`.\n\n`NullValue` is a sentinel, using an enum with only one value to represent\nthe null value for the `Value` type union.\n\nA field of type `NullValue` with any value other than `0` is considered\ninvalid. Most ProtoJSON serializers will emit a `Value` with a `null_value`\nset as a JSON `null` regardless of the integer value, and so will round trip\nto a `0` value.\n\n - NULL_VALUE: Null value."
+    },
+    "v1AcceptShareLinkRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "confirmedRole": {
+          "type": "string"
+        }
+      }
     },
     "v1Account": {
       "type": "object",
@@ -8327,6 +8343,17 @@
         }
       }
     },
+    "v1CreateShareLinkRequest": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/definitions/v1ShareTarget"
+        },
+        "options": {
+          "$ref": "#/definitions/v1ShareLinkOptions"
+        }
+      }
+    },
     "v1DelegationCallback": {
       "type": "object",
       "properties": {
@@ -10086,35 +10113,6 @@
       },
       "description": "An ordinary conversation's ongoing goal and its execution budget."
     },
-    "v1InviteKnowledgeMemberRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "email": {
-          "type": "string"
-        },
-        "role": {
-          "type": "string"
-        }
-      }
-    },
-    "v1InviteStorageMemberRequest": {
-      "type": "object",
-      "properties": {
-        "entryId": {
-          "type": "string"
-        },
-        "email": {
-          "type": "string"
-        },
-        "role": {
-          "type": "string",
-          "description": "editor or viewer."
-        }
-      }
-    },
     "v1IssueLoginLinkRequest": {
       "type": "object",
       "properties": {
@@ -10164,17 +10162,6 @@
     },
     "v1KnowledgeEmpty": {
       "type": "object"
-    },
-    "v1KnowledgeInvitation": {
-      "type": "object",
-      "properties": {
-        "space": {
-          "$ref": "#/definitions/v1KnowledgeSpace"
-        },
-        "member": {
-          "$ref": "#/definitions/v1KnowledgeMember"
-        }
-      }
     },
     "v1KnowledgeMember": {
       "type": "object",
@@ -10898,21 +10885,6 @@
         }
       }
     },
-    "v1ListKnowledgeInvitationsResponse": {
-      "type": "object",
-      "properties": {
-        "invitations": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1KnowledgeInvitation"
-          }
-        },
-        "nextCursor": {
-          "type": "string"
-        }
-      }
-    },
     "v1ListKnowledgeMembersResponse": {
       "type": "object",
       "properties": {
@@ -11256,6 +11228,18 @@
       },
       "description": "Current account's session list."
     },
+    "v1ListShareLinksResponse": {
+      "type": "object",
+      "properties": {
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ShareLink"
+          }
+        }
+      }
+    },
     "v1ListSharedStorageChildrenResponse": {
       "type": "object",
       "properties": {
@@ -11282,7 +11266,7 @@
     },
     "v1ListSkillsRequest": {
       "type": "object",
-      "description": "ListSkillsRequest enumerates skills on the current account."
+      "description": "ListSkillsRequest enumerates skills available to the current account."
     },
     "v1ListSkillsResponse": {
       "type": "object",
@@ -11297,18 +11281,6 @@
         }
       },
       "description": "ListSkillsResponse is one batch in the skill list stream."
-    },
-    "v1ListStorageInvitationsResponse": {
-      "type": "object",
-      "properties": {
-        "invitations": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1StorageShare"
-          }
-        }
-      }
     },
     "v1ListStorageMembersResponse": {
       "type": "object",
@@ -12142,6 +12114,14 @@
       },
       "description": "Current account preferences and their independent versions."
     },
+    "v1PreviewShareLinkRequest": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        }
+      }
+    },
     "v1ProbeDeviceRequest": {
       "type": "object",
       "properties": {
@@ -12880,28 +12860,6 @@
         }
       },
       "description": "RequestUpstream describes the upstream model target recorded in a log."
-    },
-    "v1RespondToKnowledgeInviteRequest": {
-      "type": "object",
-      "properties": {
-        "spaceId": {
-          "type": "string"
-        },
-        "accept": {
-          "type": "boolean"
-        }
-      }
-    },
-    "v1RespondToStorageInviteRequest": {
-      "type": "object",
-      "properties": {
-        "entryId": {
-          "type": "string"
-        },
-        "accept": {
-          "type": "boolean"
-        }
-      }
     },
     "v1RestoreTrashRequest": {
       "type": "object",
@@ -13920,6 +13878,110 @@
       "type": "object",
       "description": "SetSpeechResponse confirms that the voice selection was saved."
     },
+    "v1ShareLink": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "token": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "maxAccounts": {
+          "type": "string",
+          "format": "int64"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "usedAccounts": {
+          "type": "string",
+          "format": "int64"
+        },
+        "status": {
+          "type": "string",
+          "description": "active, expired, revoked, or exhausted."
+        }
+      }
+    },
+    "v1ShareLinkEmpty": {
+      "type": "object"
+    },
+    "v1ShareLinkKey": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/definitions/v1ShareTarget"
+        },
+        "linkId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ShareLinkOptions": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "viewer or editor."
+        },
+        "maxAccounts": {
+          "type": "string",
+          "format": "int64",
+          "description": "Zero allows any number of accounts."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds. Zero makes the link permanent."
+        }
+      }
+    },
+    "v1ShareLinkPreview": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "active, invalid, expired, revoked, exhausted, member_removed, owner, already_joined, or role_changed."
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "file, folder, space, skill_pack, or sticker_pack."
+        },
+        "ownerName": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "entryId": {
+          "type": "string",
+          "description": "Destination IDs are returned only when the account already has access."
+        },
+        "spaceId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ShareTarget": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "description": "Set exactly one resource ID. A Wiki page uses its space ID."
+        },
+        "spaceId": {
+          "type": "string"
+        }
+      }
+    },
     "v1SharedStorageFile": {
       "type": "object",
       "properties": {
@@ -14078,10 +14140,10 @@
         },
         "packName": {
           "type": "string",
-          "description": "Display name of the skill pack, when this skill belongs to one."
+          "description": "Display name of the skill pack."
         }
       },
-      "description": "Skill describes a skill installed on the account."
+      "description": "Skill describes a member of an available skill pack."
     },
     "v1StartWeChatRequest": {
       "type": "object",
@@ -14989,6 +15051,20 @@
       "properties": {
         "settings": {
           "$ref": "#/definitions/v1RuntimeSettings"
+        }
+      }
+    },
+    "v1UpdateShareLinkRequest": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/definitions/v1ShareTarget"
+        },
+        "linkId": {
+          "type": "string"
+        },
+        "options": {
+          "$ref": "#/definitions/v1ShareLinkOptions"
         }
       }
     },

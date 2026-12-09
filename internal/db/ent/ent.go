@@ -72,6 +72,9 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/ent/session"
+	"clara/internal/db/ent/sharelink"
+	"clara/internal/db/ent/sharelinkclaim"
+	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
 	"clara/internal/db/ent/specialfile"
@@ -232,6 +235,9 @@ func checkColumn(t, c string) error {
 			runtimesetting.Table:              runtimesetting.ValidColumn,
 			sshkey.Table:                      sshkey.ValidColumn,
 			session.Table:                     session.ValidColumn,
+			sharelink.Table:                   sharelink.ValidColumn,
+			sharelinkclaim.Table:              sharelinkclaim.ValidColumn,
+			sharelinkremoval.Table:            sharelinkremoval.ValidColumn,
 			sidebargroup.Table:                sidebargroup.ValidColumn,
 			sidebarversion.Table:              sidebarversion.ValidColumn,
 			specialfile.Table:                 specialfile.ValidColumn,

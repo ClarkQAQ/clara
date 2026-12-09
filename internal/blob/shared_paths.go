@@ -267,7 +267,7 @@ func (s *Store) SharedPatchMeta(ctx context.Context, actor, id, name string, pat
 func (s *Store) SharedRoots(ctx context.Context, actor string) ([]SearchRoot, error) {
 	var roots []SearchRoot
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		rows, err := s.recipientShares(ctx, tx.Client(), actor, true)
+		rows, err := s.recipientShares(ctx, tx.Client(), actor)
 		if err != nil {
 			return err
 		}
@@ -294,7 +294,7 @@ func (s *Store) permittedSearchRoots(ctx context.Context, client *ent.Client, ac
 	}
 	permitted := make([]SearchRoot, 0, len(roots))
 	for _, root := range roots {
-		if root.Scope == Knowledge || root.Scope == sharedSkillSnapshot {
+		if root.Scope == Knowledge {
 			continue
 		}
 		if root.Scope == ProjectInstructions {

@@ -22,6 +22,7 @@ func TestAccountStorageSharingAndDownloadRevocation(t *testing.T) {
 	defer host.Close()
 	workspace := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
 	storage := cloudv1connect.NewAccountStorageServiceClient(host.Client(), host.URL+"/api/rpc")
+	sharing := cloudv1connect.NewSharingServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx := t.Context()
 
 	fixture.request(t, "one", http.MethodPut, "/api/files?path=/team/notes.txt", []byte("owner file"), http.StatusNoContent)
@@ -33,23 +34,11 @@ func TestAccountStorageSharingAndDownloadRevocation(t *testing.T) {
 	resource := "/api/storage/shared/" + entryID + "?path=" + url.QueryEscape("/notes.txt")
 	key := &v1.SharedStoragePath{EntryId: entryID, Path: "/"}
 	fixture.request(t, "two", http.MethodGet, resource, nil, http.StatusNotFound)
-	if _, err := storage.InviteStorageMember(ctx, wikiRequest(fixture, "one", &v1.InviteStorageMemberRequest{
-		EntryId: entryID, Email: "two@library.test", Role: "viewer",
-	})); err != nil {
-		t.Fatal(err)
-	}
-	invitations, err := storage.ListStorageInvitations(ctx, wikiRequest(fixture, "two", &v1.StorageEmpty{}))
-	if err != nil || len(invitations.Msg.Invitations) != 1 || invitations.Msg.Invitations[0].EntryId != entryID {
-		t.Fatalf("invitations: %v, %v", invitations, err)
-	}
+	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{EntryId: entryID}, "viewer")
 	if _, err := storage.ListSharedStorageChildren(ctx, wikiRequest(fixture, "two", key)); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("pending member listed children: %v", err)
+		t.Fatalf("an unclaimed link granted access: %v", err)
 	}
-	if _, err := storage.RespondToStorageInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToStorageInviteRequest{
-		EntryId: entryID, Accept: true,
-	})); err != nil {
-		t.Fatal(err)
-	}
+	acceptTestShareLink(t, sharing, fixture, invite, "two")
 	if _, err := workspace.MoveFile(ctx, wikiRequest(fixture, "one", &v1.MoveFileRequest{From: "/team", To: "/renamed"})); err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +100,7 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 	defer host.Close()
 	workspace := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc")
 	storage := cloudv1connect.NewAccountStorageServiceClient(host.Client(), host.URL+"/api/rpc")
+	sharing := cloudv1connect.NewSharingServiceClient(host.Client(), host.URL+"/api/rpc")
 	ctx := t.Context()
 	const root = "/.agents"
 	const regular = "/.agents-notes"
@@ -154,16 +144,8 @@ func TestAccountStorageSharesAgentsFolderWithPrivateChildren(t *testing.T) {
 	if _, err := storage.ListStorageMembers(ctx, wikiRequest(fixture, "one", &v1.StorageEntryKey{EntryId: rootID})); err != nil {
 		t.Fatalf("owner cannot open agents folder sharing: %v", err)
 	}
-	if _, err := storage.InviteStorageMember(ctx, wikiRequest(fixture, "one", &v1.InviteStorageMemberRequest{
-		EntryId: rootID, Email: "two@library.test", Role: "editor",
-	})); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := storage.RespondToStorageInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToStorageInviteRequest{
-		EntryId: rootID, Accept: true,
-	})); err != nil {
-		t.Fatal(err)
-	}
+	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{EntryId: rootID}, "editor")
+	acceptTestShareLink(t, sharing, fixture, invite, "two")
 	children, err := storage.ListSharedStorageChildren(ctx, wikiRequest(fixture, "two", &v1.SharedStoragePath{EntryId: rootID, Path: "/"}))
 	if err != nil || len(children.Msg.Entries) != 1 || children.Msg.Entries[0].Path != "/notes.txt" {
 		t.Fatalf("shared agents folder children: %v, %v", children, err)

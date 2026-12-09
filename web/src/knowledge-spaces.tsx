@@ -1,5 +1,5 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Brain, Mail, MessageCircle, Sparkles, Sticker } from 'lucide-react'
+import { Brain, MessageCircle, Sparkles, Sticker } from 'lucide-react'
 import { formatAccountTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { cloudPageURL } from './desktop-api'
@@ -20,15 +20,15 @@ import {
 import { usePanel } from './panels'
 import { usePreferences } from './preferences'
 import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
-import type { KnowledgeInvitation, KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
-import { ResourceMembersDialog, roleLabel } from './storage-sharing'
+import type { KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
+import { ResourceMembersDialog } from './storage-members'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import './knowledge-spaces.css'
 
 const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
 type Navigate = (route: KnowledgeRoute) => void
 const librarySections = [
-  ['files','文件',FileIcon], ['conversations','对话',MessageCircle], ['skills','技能',Sparkles], ['stickers','贴纸',Sticker], ['memory','记忆',Brain],
+  ['files','文件',FileIcon], ['conversations','对话',MessageCircle], ['skills','技能包',Sparkles], ['stickers','贴纸包',Sticker], ['memory','记忆',Brain],
   ['shared','与我共享',UsersIcon],
 ] as const
 
@@ -137,8 +137,8 @@ function SpaceActionsMenu({anchor, space, label, close, select, copy, viewTrash}
     run()
   }
   const items: SidebarMenuItem[] = [
-    {id:'share', label:'共享空间', icon:<UsersIcon />, action:() => pick(() => select('share'))},
-    {id:'copy', label:'复制空间链接', icon:<LinkIcon />, action:() => pick(copy)},
+    {id:'share', label:space.role === 'owner' ? '分享空间' : '空间成员', icon:<UsersIcon />, action:() => pick(() => select('share'))},
+    {id:'copy', label:'复制访问地址', icon:<LinkIcon />, action:() => pick(copy)},
   ]
   if (space.role === 'owner') {
     items.push({id:'settings', label:'空间设置', icon:<EditIcon />, action:() => pick(() => select('settings'))})
@@ -173,21 +173,9 @@ export function KnowledgeSidebar({route, navigate, create, librarySection, openL
   librarySection: LibrarySection; openLibrary: (section: LibrarySection) => void
 }) {
   const directory = useSpaceDirectory()
-  const invitations = useKnowledgeCursor('invitations', async (cursor, signal) => {
-    const result = await knowledgeApi.listInvitations({cursor}, {signal})
-    return {items:result.invitations, cursor:result.nextCursor}
-  })
-  const [invitation, setInvitation] = useState<KnowledgeInvitation>()
   const [menu, setMenu] = useState<{space: KnowledgeSpace; anchor: HTMLButtonElement}>()
   const [dialog, setDialog] = useState<SpaceDialog>()
   const {copy,copied} = useSpaceLinkCopy()
-  const refreshInvitations = invitations.refresh
-  useEffect(() => {
-    const listener = () => void refreshInvitations()
-    window.addEventListener('focus', listener)
-    return () => window.removeEventListener('focus', listener)
-  }, [refreshInvitations])
-  const invitedSpace = invitation?.space
   const all = !!route && !route.spaceId && !route.view
   return <>
     <div className="nav-shortcuts wiki-sidebar">
@@ -220,11 +208,7 @@ export function KnowledgeSidebar({route, navigate, create, librarySection, openL
         </div>
       })}
       <DirectoryState state={directory} />
-      {invitations.items.map(item => item.space && <button key={item.space.id} type="button" className="nav-row" onClick={() => setInvitation(item)}>
-        <Mail /><span className="wiki-space-name">{item.space.name}</span><span className="wiki-sidebar-badge">邀请</span>
-      </button>)}
-      {(invitations.cursor || invitations.error) && <DirectoryState state={invitations} />}
-      {copied && <p className="wiki-space-copy-feedback" role="status">链接已复制</p>}
+      {copied && <p className="wiki-space-copy-feedback" role="status">访问地址已复制</p>}
     </div>
     {menu && <SpaceActionsMenu anchor={menu.anchor} space={menu.space} label={'空间操作 ' + menu.space.name}
       close={() => setMenu(undefined)} select={action => setDialog({space:menu.space,action})} copy={() => void copy(menu.space)} />}
@@ -237,35 +221,7 @@ export function KnowledgeSidebar({route, navigate, create, librarySection, openL
         <TrashIcon />回收站
       </button>
     </div>
-    {invitedSpace && <SpaceInvitationDialog space={invitedSpace} role={invitation?.member?.role} close={() => setInvitation(undefined)} answered={accept => {
-      setInvitation(undefined)
-      void invitations.refresh()
-      refreshKnowledgeDirectory()
-      if (accept) navigate({spaceId:invitedSpace.id})
-    }} />}
   </>
-}
-
-function SpaceInvitationDialog({space, role, close, answered}: {
-  space: KnowledgeSpace; role?: string; close: () => void; answered: (accept: boolean) => void
-}) {
-  const report = useErrorReporter()
-  const [busy, setBusy] = useState(false)
-  async function answer(accept: boolean) {
-    setBusy(true)
-    try {
-      await knowledgeApi.respondToInvite({spaceId:space.id,accept})
-      answered(accept)
-    } catch (reason) { report(reason) } finally { setBusy(false) }
-  }
-  return <Dialog title="空间邀请" close={close} closeDisabled={busy}>
-    <p>加入「{space.name}」</p>
-    <p className="subtle">{roleLabel[role ?? 'viewer']}</p>
-    <div className="dialog-actions">
-      <button type="button" className="chip" disabled={busy} onClick={() => void answer(false)}>拒绝邀请</button>
-      <button type="button" className="primary" disabled={busy} onClick={() => void answer(true)}>接受邀请</button>
-    </div>
-  </Dialog>
 }
 
 export function KnowledgeCreateDialog({action, spaceId, navigate, close}: {
@@ -339,10 +295,9 @@ function SpaceSearch({navigate}: {navigate: Navigate}) {
 
 export function MembersDialog({space, close}: {space: KnowledgeSpace; close: () => void}) {
   const key = {spaceId:space.id}
-  return <ResourceMembersDialog name={space.name} label="资料空间" icon={StackIcon} owner={space.role === 'owner'}
-    close={close} copyLink={() => copySpaceLink(space.id)} changed={refreshKnowledgeDirectory}
+  return <ResourceMembersDialog target={key} name={space.name} label="资料空间" icon={StackIcon} owner={space.role === 'owner'}
+    close={close} changed={refreshKnowledgeDirectory}
     list={signal => knowledgeApi.listMembers(key,{signal})}
-    invite={(email,role) => knowledgeApi.inviteMember({...key,email,role})}
     update={(accountId,role) => knowledgeApi.updateMember({...key,accountId,role})}
     remove={accountId => knowledgeApi.removeMember({...key,accountId})} />
 }
@@ -397,7 +352,7 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
   const owner = loaded.role === 'owner' && !writeRevoked
   const space = latest.role === loaded.role && !writeRevoked ? latest : {...latest, role:writeRevoked ? 'viewer' : loaded.role}
   const canCreatePage = owner || loaded.role === 'editor'
-  const shareLabel = owner ? '共享空间' : '空间成员'
+  const shareLabel = owner ? '分享空间' : '空间成员'
   const selectedView = view === 'trash' && !canCreatePage ? 'overview' : view
   const dirty = !!(sync?.dirty || titleStatus?.dirty || titleStatus?.busy)
   useKnowledgeChatTarget(selectedView === 'trash' ? undefined : {spaceId:space.id, dirty, editorRoot})
@@ -474,7 +429,7 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
         </button>}
       </div>}
     </header>
-    {copied && <p className="wiki-space-copy-feedback" role="status">链接已复制</p>}
+    {copied && <p className="wiki-space-copy-feedback" role="status">访问地址已复制</p>}
     <div className="wiki-content-toolbar wiki-space-view-bar">
       <div className="wiki-tabs" role="group" aria-label="空间内容">
         {directoryViews.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedView === id}

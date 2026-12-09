@@ -3,14 +3,11 @@ package server
 import (
 	"archive/zip"
 	"context"
-	"errors"
 	"io"
 	"io/fs"
-	"net/http"
 	"os"
 	"slices"
 	"strings"
-	"time"
 
 	"clara/internal/blob"
 )
@@ -49,16 +46,10 @@ func skillExportRoots(ids []string) ([]string, string, error) {
 	return roots, name, nil
 }
 
-func (s *Server) buildSkillExport(ctx context.Context, account string, roots []string, expected string) (*os.File, int64, error) {
-	return s.buildLibraryArchive(ctx, func(visit func(string, blob.Entry, io.Reader) error) error {
-		return s.Blobs.Scope(blob.Skills).VisitTreeContentVersion(ctx, account, roots, expected, visit)
-	})
-}
-
-func (s *Server) buildLibraryArchive(ctx context.Context, walk func(func(string, blob.Entry, io.Reader) error) error) (*os.File, int64, error) {
+func (s *Server) buildLibraryArchive(ctx context.Context, walk func(func(string, blob.Entry, io.Reader) error) error) (*os.File, error) {
 	file, err := os.CreateTemp(s.Auth.Config.DataRoot, ".clara-export-*.zip")
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	output := &archiveLimit{file: file, remaining: blob.MaxTreeBytes}
 	archive := zip.NewWriter(output)
@@ -97,53 +88,13 @@ func (s *Server) buildLibraryArchive(ctx context.Context, walk func(func(string,
 		_, err = file.Seek(0, io.SeekStart)
 	}
 	if err != nil {
-		removeSkillExport(file)
-		return nil, 0, err
+		removeLibraryArchive(file)
+		return nil, err
 	}
-	return file, blob.MaxTreeBytes - output.remaining, nil
+	return file, nil
 }
 
-func removeSkillExport(file *os.File) {
+func removeLibraryArchive(file *os.File) {
 	_ = file.Close()
 	_ = os.Remove(file.Name())
-}
-
-func (s *Server) downloadSkills(w http.ResponseWriter, r *http.Request, account string) {
-	target := transferTarget{Kind: "skills_zip", IDs: r.URL.Query()["id"]}
-	s.serveSkillExport(w, r, account, target, "", time.Now().Add(downloadLifetime))
-}
-
-func (s *Server) serveSkillExport(w http.ResponseWriter, r *http.Request, account string, target transferTarget, expected string, expiresAt time.Time) {
-	roots, name, err := skillExportRoots(target.IDs)
-	if err != nil {
-		s.libraryError(w, r, err)
-		return
-	}
-	file, size, err := s.buildSkillExport(r.Context(), account, roots, expected)
-	if errors.Is(err, blob.ErrVersionConflict) {
-		http.NotFound(w, r)
-		return
-	}
-	if err != nil {
-		s.libraryError(w, r, err)
-		return
-	}
-	defer removeSkillExport(file)
-	contentType := transferContentType(target)
-	disposition := attachmentDisposition(target.Name, name)
-	if canRedirectDownload(r) {
-		location, err := s.Blobs.ExportRedirect(r.Context(), file, size, contentType, disposition, expiresAt)
-		if err != nil {
-			s.libraryError(w, r, err)
-			return
-		}
-		if location != "" {
-			http.Redirect(w, r, location, http.StatusFound)
-			return
-		}
-	}
-	if expected != "" {
-		w.Header().Set("ETag", `"`+expected+`"`)
-	}
-	serveTransferReader(w, r, name, time.Time{}, file, contentType, disposition)
 }

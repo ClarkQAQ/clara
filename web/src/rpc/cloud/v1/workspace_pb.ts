@@ -354,7 +354,7 @@ export const ListConversationFilesResponseSchema: GenMessage<ListConversationFil
   messageDesc(file_cloud_v1_workspace, 7);
 
 /**
- * Skill describes a skill installed on the account.
+ * Skill describes a member of an available skill pack.
  *
  * @generated from message cloud.v1.Skill
  */
@@ -381,7 +381,7 @@ export type Skill = Message<"cloud.v1.Skill"> & {
   path: string;
 
   /**
-   * Display name of the skill pack, when this skill belongs to one.
+   * Display name of the skill pack.
    *
    * @generated from field: string pack_name = 4;
    */
@@ -396,7 +396,7 @@ export const SkillSchema: GenMessage<Skill> = /*@__PURE__*/
   messageDesc(file_cloud_v1_workspace, 8);
 
 /**
- * ListSkillsRequest enumerates skills on the current account.
+ * ListSkillsRequest enumerates skills available to the current account.
  *
  * @generated from message cloud.v1.ListSkillsRequest
  */

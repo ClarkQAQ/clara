@@ -6,10 +6,10 @@
 @password = replace-with-your-local-password
 @token = replace-with-session-token
 
-# AccountStorageService manages access and invitations for account storage entries.
+# AccountStorageService manages access to account storage entries.
 
 ### ListStorageMembers
-# ListStorageMembers lists the entry's members and pending invitations.
+# ListStorageMembers lists the entry's members.
 # entryId (string)
 # @name ListStorageMembers
 POST {{host}}/cloud.v1.AccountStorageService/ListStorageMembers
@@ -20,24 +20,6 @@ Authorization: Bearer {{token}}
 
 {
   "entryId": "<entryId>"
-}
-
-### InviteStorageMember
-# InviteStorageMember invites an existing account by email.
-# entryId (string)
-# email (string)
-# role (string) — editor or viewer.
-# @name InviteStorageMember
-POST {{host}}/cloud.v1.AccountStorageService/InviteStorageMember
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "entryId": "<entryId>",
-  "email": "{{email}}",
-  "role": "<role>"
 }
 
 ### UpdateStorageMember
@@ -59,7 +41,7 @@ Authorization: Bearer {{token}}
 }
 
 ### RemoveStorageMember
-# RemoveStorageMember revokes a member's access or removes a pending invitation.
+# RemoveStorageMember revokes a member's access.
 # entryId (string)
 # accountId (string)
 # @name RemoveStorageMember
@@ -72,33 +54,6 @@ Authorization: Bearer {{token}}
 {
   "entryId": "<entryId>",
   "accountId": "<accountId>"
-}
-
-### ListStorageInvitations
-# ListStorageInvitations lists pending storage invitations for the signed-in account.
-# @name ListStorageInvitations
-POST {{host}}/cloud.v1.AccountStorageService/ListStorageInvitations
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### RespondToStorageInvite
-# RespondToStorageInvite accepts or declines a storage invitation.
-# entryId (string)
-# accept (bool)
-# @name RespondToStorageInvite
-POST {{host}}/cloud.v1.AccountStorageService/RespondToStorageInvite
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "entryId": "<entryId>",
-  "accept": false
 }
 
 ### ListSharedStorage
@@ -129,8 +84,8 @@ Authorization: Bearer {{token}}
 }
 
 ### WatchStorageShares (streaming)
-# WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
-# Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
+# WatchStorageShares subscribes to updates to the signed-in account's incoming shares.
+# Each StorageShareActivity frame carries the current sharing cursor. Reload the share list after receiving a new cursor.
 # /api/rpc/cloud.v1.AccountStorageService/WatchStorageShares
 # The request type is cloud.v1.WatchStorageSharesRequest and the response type is cloud.v1.StorageShareActivity.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
@@ -2037,7 +1992,7 @@ Authorization: Bearer {{token}}
 }
 
 ### ListSkills (streaming)
-# ListSkills streams the current account's available skills in batches.
+# ListSkills streams skills from the account's owned and accepted shared skill packs.
 # Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
 # /api/rpc/cloud.v1.CloudService/ListSkills
 # The request type is cloud.v1.ListSkillsRequest and the response type is cloud.v1.ListSkillsResponse.
@@ -3010,7 +2965,7 @@ Authorization: Bearer {{token}}
   "summaryOnly": false
 }
 
-# Manages team Wiki pages, membership, collaborative editing, and invitations.
+# Manages team Wiki pages, membership and collaborative editing.
 
 ### ListSpaces
 # ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
@@ -3148,7 +3103,7 @@ Authorization: Bearer {{token}}
 {}
 
 ### ListMembers
-# ListMembers lists space members and pending invitations.
+# ListMembers lists space members.
 # spaceId (string)
 # @name ListMembers
 POST {{host}}/cloud.v1.KnowledgeSpacesService/ListMembers
@@ -3159,56 +3114,6 @@ Authorization: Bearer {{token}}
 
 {
   "spaceId": "<spaceId>"
-}
-
-### ListInvitations
-# ListInvitations lists invitations received by the current account.
-# cursor (string)
-# trash (bool)
-# @name ListInvitations
-POST {{host}}/cloud.v1.KnowledgeSpacesService/ListInvitations
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "cursor": "<cursor>",
-  "trash": false
-}
-
-### InviteMember
-# InviteMember invites a registered account by email.
-# spaceId (string)
-# email (string)
-# role (string)
-# @name InviteMember
-POST {{host}}/cloud.v1.KnowledgeSpacesService/InviteMember
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "email": "{{email}}",
-  "role": "<role>"
-}
-
-### RespondToInvite
-# RespondToInvite accepts or declines an invitation.
-# spaceId (string)
-# accept (bool)
-# @name RespondToInvite
-POST {{host}}/cloud.v1.KnowledgeSpacesService/RespondToInvite
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "spaceId": "<spaceId>",
-  "accept": false
 }
 
 ### RemoveMember
@@ -3488,4 +3393,119 @@ Authorization: Bearer {{token}}
 {
   "spaceId": "<spaceId>",
   "pageId": "<pageId>"
+}
+
+# SharingService manages and redeems invitations to account resources.
+
+### CreateShareLink
+# CreateShareLink creates an invitation to a resource owned by the caller.
+# target (cloud.v1.ShareTarget)
+# options (cloud.v1.ShareLinkOptions)
+# @name CreateShareLink
+POST {{host}}/cloud.v1.SharingService/CreateShareLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "target": {
+    "entryId": "<entryId>",
+    "spaceId": "<spaceId>"
+  },
+  "options": {
+    "role": "<role>",
+    "maxAccounts": "0",
+    "expiresAt": "0"
+  }
+}
+
+### ListShareLinks
+# ListShareLinks lists the invitation links for a resource owned by the caller.
+# entryId (string) — Set exactly one resource ID. A Wiki page uses its space ID.
+# spaceId (string)
+# @name ListShareLinks
+POST {{host}}/cloud.v1.SharingService/ListShareLinks
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryId": "<entryId>",
+  "spaceId": "<spaceId>"
+}
+
+### UpdateShareLink
+# UpdateShareLink changes the terms for future redemptions.
+# target (cloud.v1.ShareTarget)
+# linkId (string)
+# options (cloud.v1.ShareLinkOptions)
+# @name UpdateShareLink
+POST {{host}}/cloud.v1.SharingService/UpdateShareLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "target": {
+    "entryId": "<entryId>",
+    "spaceId": "<spaceId>"
+  },
+  "linkId": "<linkId>",
+  "options": {
+    "role": "<role>",
+    "maxAccounts": "0",
+    "expiresAt": "0"
+  }
+}
+
+### RevokeShareLink
+# RevokeShareLink stops future redemptions.
+# target (cloud.v1.ShareTarget)
+# linkId (string)
+# @name RevokeShareLink
+POST {{host}}/cloud.v1.SharingService/RevokeShareLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "target": {
+    "entryId": "<entryId>",
+    "spaceId": "<spaceId>"
+  },
+  "linkId": "<linkId>"
+}
+
+### PreviewShareLink
+# PreviewShareLink shows the invitation summary without granting access. Authentication is optional.
+# token (string)
+# @name PreviewShareLink
+POST {{host}}/cloud.v1.SharingService/PreviewShareLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "token": "<token>"
+}
+
+### AcceptShareLink
+# AcceptShareLink grants access to the signed-in account after it confirms the offered role.
+# token (string)
+# confirmedRole (string)
+# @name AcceptShareLink
+POST {{host}}/cloud.v1.SharingService/AcceptShareLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "token": "<token>",
+  "confirmedRole": "<confirmedRole>"
 }

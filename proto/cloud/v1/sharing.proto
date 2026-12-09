@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// SharingService manages and redeems invitations to account resources.
+service SharingService {
+  // CreateShareLink creates an invitation to a resource owned by the caller.
+  rpc CreateShareLink(CreateShareLinkRequest) returns (ShareLink);
+  // ListShareLinks lists the invitation links for a resource owned by the caller.
+  rpc ListShareLinks(ShareTarget) returns (ListShareLinksResponse);
+  // UpdateShareLink changes the terms for future redemptions.
+  rpc UpdateShareLink(UpdateShareLinkRequest) returns (ShareLink);
+  // RevokeShareLink stops future redemptions.
+  rpc RevokeShareLink(ShareLinkKey) returns (ShareLinkEmpty);
+  // PreviewShareLink shows the invitation summary without granting access. Authentication is optional.
+  rpc PreviewShareLink(PreviewShareLinkRequest) returns (ShareLinkPreview);
+  // AcceptShareLink grants access to the signed-in account after it confirms the offered role.
+  rpc AcceptShareLink(AcceptShareLinkRequest) returns (ShareLinkPreview);
+}
+
+message ShareLinkEmpty {}
+
+message ShareTarget {
+  // Set exactly one resource ID. A Wiki page uses its space ID.
+  string entry_id = 1;
+  string space_id = 2;
+}
+
+message ShareLinkOptions {
+  // viewer or editor.
+  string role = 1;
+  // Zero allows any number of accounts.
+  int64 max_accounts = 2;
+  // Unix milliseconds. Zero makes the link permanent.
+  int64 expires_at = 3;
+}
+
+message ShareLink {
+  string id = 1;
+  string token = 2;
+  string role = 3;
+  int64 max_accounts = 4;
+  int64 expires_at = 5;
+  int64 used_accounts = 6;
+  // active, expired, revoked, or exhausted.
+  string status = 7;
+}
+
+message CreateShareLinkRequest {
+  ShareTarget target = 1;
+  ShareLinkOptions options = 2;
+}
+
+message ListShareLinksResponse {
+  repeated ShareLink links = 1;
+}
+
+message ShareLinkKey {
+  ShareTarget target = 1;
+  string link_id = 2;
+}
+
+message UpdateShareLinkRequest {
+  ShareTarget target = 1;
+  string link_id = 2;
+  ShareLinkOptions options = 3;
+}
+
+message PreviewShareLinkRequest {
+  string token = 1;
+}
+
+message AcceptShareLinkRequest {
+  string token = 1;
+  string confirmed_role = 2;
+}
+
+message ShareLinkPreview {
+  // active, invalid, expired, revoked, exhausted, member_removed, owner, already_joined, or role_changed.
+  string status = 1;
+  string name = 2;
+  // file, folder, space, skill_pack, or sticker_pack.
+  string kind = 3;
+  string owner_name = 4;
+  string role = 5;
+  // Destination IDs are returned only when the account already has access.
+  string entry_id = 6;
+  string space_id = 7;
+}

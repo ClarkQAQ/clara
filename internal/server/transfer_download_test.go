@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -38,21 +39,24 @@ func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	app := fixture.app
-	if err := app.Blobs.Scope(blob.Stickers).Write(t.Context(), "one", "/private.png", []byte("0123456789"), 0600, false, false); err != nil {
+	pack := createLibraryPack(t, fixture, "one", blob.StickerPacks, "Private stickers")
+	image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+	if err != nil {
 		t.Fatal(err)
 	}
-	const sticker = "{\"target\":{\"kind\":\"sticker\",\"path\":\"/private.png\",\"name\":\"\u56fe\u7247.png\"},\"purpose\":\"download\"}"
+	fixture.request(t, "one", http.MethodPut, "/api/library/packs/"+pack.EntryID+"/file?path=/private.gif", image, http.StatusNoContent)
+	sticker := fmt.Sprintf(`{"target":{"kind":"pack_sticker","entryId":%q,"path":"/private.gif","name":"图片.gif"},"purpose":"download"}`, pack.EntryID)
 	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(sticker), http.StatusNotFound)
-	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(`{"target":{"kind":"file","path":"/private.png"},"purpose":"download"}`), http.StatusNotFound)
+	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads", []byte(`{"target":{"kind":"file","path":"/private.gif"},"purpose":"download"}`), http.StatusNotFound)
 	transfer := prepareTestDownload(t, fixture, "one", sticker)
-	if transfer.Size != 10 {
+	if transfer.Size != int64(len(image)) {
 		t.Fatalf("download size = %d", transfer.Size)
 	}
 	request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
 	request.Header.Set("Range", "bytes=2-4")
 	response := httptest.NewRecorder()
 	app.Handler(app.Auth.Config).ServeHTTP(response, request)
-	if response.Code != http.StatusPartialContent || response.Body.String() != "234" || !strings.Contains(response.Header().Get("Content-Disposition"), "filename*=") {
+	if response.Code != http.StatusPartialContent || !bytes.Equal(response.Body.Bytes(), image[2:5]) || !strings.Contains(response.Header().Get("Content-Disposition"), "filename*=") {
 		t.Fatalf("range download = %d %q %v", response.Code, response.Body, response.Header())
 	}
 	if err := app.Blobs.Scope(blob.Memory).Write(t.Context(), "one", blob.MemoryPath, []byte("private note"), 0600, false, true); err != nil {
@@ -124,16 +128,17 @@ func TestTransferDownloadInstructionsBackupAvailability(t *testing.T) {
 	}
 }
 
-func TestSkillExportTicketBindsTreeVersion(t *testing.T) {
+func TestSkillPackExportTicketBindsTreeVersion(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	store := fixture.app.Blobs.Scope(blob.Skills)
-	if err := store.Write(t.Context(), "one", "/folder/SKILL.md", []byte("first"), 0600, true, false); err != nil {
+	pack := createLibraryPack(t, fixture, "one", blob.SkillPacks, "Writing")
+	store := fixture.app.Blobs.Scope(blob.SkillPacks)
+	if err := store.Write(t.Context(), "one", "/Writing/folder/SKILL.md", []byte("first"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	const request = `{"target":{"kind":"skills_zip","ids":["folder"]},"purpose":"download"}`
+	request := fmt.Sprintf(`{"target":{"kind":"pack_zip","entryId":%q,"ids":["folder"]},"purpose":"download"}`, pack.EntryID)
 	transfer := prepareTestDownload(t, fixture, "one", request)
-	if err := store.Write(t.Context(), "one", "/folder/SKILL.md", []byte("second"), 0600, false, true); err != nil {
+	if err := store.Write(t.Context(), "one", "/Writing/folder/SKILL.md", []byte("second"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
 	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)

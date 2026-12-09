@@ -256,7 +256,7 @@ service CloudService {
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
   // ListConversationFiles lists files sent or received in conversations.
   rpc ListConversationFiles(ListConversationFilesRequest) returns (ListConversationFilesResponse);
-  // ListSkills streams the current account's available skills in batches.
+  // ListSkills streams skills from the account's owned and accepted shared skill packs.
   //
   // Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
   rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);

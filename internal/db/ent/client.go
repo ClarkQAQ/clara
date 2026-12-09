@@ -80,6 +80,9 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/ent/session"
+	"clara/internal/db/ent/sharelink"
+	"clara/internal/db/ent/sharelinkclaim"
+	"clara/internal/db/ent/sharelinkremoval"
 	"clara/internal/db/ent/sidebargroup"
 	"clara/internal/db/ent/sidebarversion"
 	"clara/internal/db/ent/specialfile"
@@ -253,6 +256,12 @@ type Client struct {
 	SSHKey *SSHKeyClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// ShareLink is the client for interacting with the ShareLink builders.
+	ShareLink *ShareLinkClient
+	// ShareLinkClaim is the client for interacting with the ShareLinkClaim builders.
+	ShareLinkClaim *ShareLinkClaimClient
+	// ShareLinkRemoval is the client for interacting with the ShareLinkRemoval builders.
+	ShareLinkRemoval *ShareLinkRemovalClient
 	// SidebarGroup is the client for interacting with the SidebarGroup builders.
 	SidebarGroup *SidebarGroupClient
 	// SidebarVersion is the client for interacting with the SidebarVersion builders.
@@ -374,6 +383,9 @@ func (c *Client) init() {
 	c.RuntimeSetting = NewRuntimeSettingClient(c.config)
 	c.SSHKey = NewSSHKeyClient(c.config)
 	c.Session = NewSessionClient(c.config)
+	c.ShareLink = NewShareLinkClient(c.config)
+	c.ShareLinkClaim = NewShareLinkClaimClient(c.config)
+	c.ShareLinkRemoval = NewShareLinkRemovalClient(c.config)
 	c.SidebarGroup = NewSidebarGroupClient(c.config)
 	c.SidebarVersion = NewSidebarVersionClient(c.config)
 	c.SpecialFile = NewSpecialFileClient(c.config)
@@ -556,6 +568,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		RuntimeSetting:              NewRuntimeSettingClient(cfg),
 		SSHKey:                      NewSSHKeyClient(cfg),
 		Session:                     NewSessionClient(cfg),
+		ShareLink:                   NewShareLinkClient(cfg),
+		ShareLinkClaim:              NewShareLinkClaimClient(cfg),
+		ShareLinkRemoval:            NewShareLinkRemovalClient(cfg),
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
 		SpecialFile:                 NewSpecialFileClient(cfg),
@@ -665,6 +680,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		RuntimeSetting:              NewRuntimeSettingClient(cfg),
 		SSHKey:                      NewSSHKeyClient(cfg),
 		Session:                     NewSessionClient(cfg),
+		ShareLink:                   NewShareLinkClient(cfg),
+		ShareLinkClaim:              NewShareLinkClaimClient(cfg),
+		ShareLinkRemoval:            NewShareLinkRemovalClient(cfg),
 		SidebarGroup:                NewSidebarGroupClient(cfg),
 		SidebarVersion:              NewSidebarVersionClient(cfg),
 		SpecialFile:                 NewSpecialFileClient(cfg),
@@ -730,10 +748,11 @@ func (c *Client) Use(hooks ...Hook) {
 		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
 		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
 		c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun,
-		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
-		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
-		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
+		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile,
+		c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
+		c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
 		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
@@ -760,10 +779,11 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
 		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
 		c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun,
-		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.SidebarGroup, c.SidebarVersion,
-		c.SpecialFile, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
-		c.TrashFile, c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
+		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile,
+		c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
+		c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
 		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
@@ -913,6 +933,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SSHKey.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
+	case *ShareLinkMutation:
+		return c.ShareLink.mutate(ctx, m)
+	case *ShareLinkClaimMutation:
+		return c.ShareLinkClaim.mutate(ctx, m)
+	case *ShareLinkRemovalMutation:
+		return c.ShareLinkRemoval.mutate(ctx, m)
 	case *SidebarGroupMutation:
 		return c.SidebarGroup.mutate(ctx, m)
 	case *SidebarVersionMutation:
@@ -12462,6 +12488,453 @@ func (c *SessionClient) mutate(ctx context.Context, m *SessionMutation) (Value, 
 	}
 }
 
+// ShareLinkClient is a client for the ShareLink schema.
+type ShareLinkClient struct {
+	config
+}
+
+// NewShareLinkClient returns a client for the ShareLink from the given config.
+func NewShareLinkClient(c config) *ShareLinkClient {
+	return &ShareLinkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sharelink.Hooks(f(g(h())))`.
+func (c *ShareLinkClient) Use(hooks ...Hook) {
+	c.hooks.ShareLink = append(c.hooks.ShareLink, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sharelink.Intercept(f(g(h())))`.
+func (c *ShareLinkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShareLink = append(c.inters.ShareLink, interceptors...)
+}
+
+// Create returns a builder for creating a ShareLink entity.
+func (c *ShareLinkClient) Create() *ShareLinkCreate {
+	mutation := newShareLinkMutation(c.config, OpCreate)
+	return &ShareLinkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShareLink entities.
+func (c *ShareLinkClient) CreateBulk(builders ...*ShareLinkCreate) *ShareLinkCreateBulk {
+	return &ShareLinkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShareLinkClient) MapCreateBulk(slice any, setFunc func(*ShareLinkCreate, int)) *ShareLinkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShareLinkCreateBulk{err: fmt.Errorf("calling to ShareLinkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShareLinkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShareLinkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShareLink.
+func (c *ShareLinkClient) Update() *ShareLinkUpdate {
+	mutation := newShareLinkMutation(c.config, OpUpdate)
+	return &ShareLinkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShareLinkClient) UpdateOne(_m *ShareLink) *ShareLinkUpdateOne {
+	mutation := newShareLinkMutation(c.config, OpUpdateOne, withShareLink(_m))
+	return &ShareLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShareLinkClient) UpdateOneID(id int64) *ShareLinkUpdateOne {
+	mutation := newShareLinkMutation(c.config, OpUpdateOne, withShareLinkID(id))
+	return &ShareLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShareLink.
+func (c *ShareLinkClient) Delete() *ShareLinkDelete {
+	mutation := newShareLinkMutation(c.config, OpDelete)
+	return &ShareLinkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShareLinkClient) DeleteOne(_m *ShareLink) *ShareLinkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShareLinkClient) DeleteOneID(id int64) *ShareLinkDeleteOne {
+	builder := c.Delete().Where(sharelink.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShareLinkDeleteOne{builder}
+}
+
+// Query returns a query builder for ShareLink.
+func (c *ShareLinkClient) Query() *ShareLinkQuery {
+	return &ShareLinkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShareLink},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShareLink entity by its id.
+func (c *ShareLinkClient) Get(ctx context.Context, id int64) (*ShareLink, error) {
+	return c.Query().Where(sharelink.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShareLinkClient) GetX(ctx context.Context, id int64) *ShareLink {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryOwner queries the owner edge of a ShareLink.
+func (c *ShareLinkClient) QueryOwner(_m *ShareLink) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sharelink.Table, sharelink.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, sharelink.OwnerTable, sharelink.OwnerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ShareLinkClient) Hooks() []Hook {
+	return c.hooks.ShareLink
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShareLinkClient) Interceptors() []Interceptor {
+	return c.inters.ShareLink
+}
+
+func (c *ShareLinkClient) mutate(ctx context.Context, m *ShareLinkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShareLinkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShareLinkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShareLinkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShareLinkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShareLink mutation op: %q", m.Op())
+	}
+}
+
+// ShareLinkClaimClient is a client for the ShareLinkClaim schema.
+type ShareLinkClaimClient struct {
+	config
+}
+
+// NewShareLinkClaimClient returns a client for the ShareLinkClaim from the given config.
+func NewShareLinkClaimClient(c config) *ShareLinkClaimClient {
+	return &ShareLinkClaimClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sharelinkclaim.Hooks(f(g(h())))`.
+func (c *ShareLinkClaimClient) Use(hooks ...Hook) {
+	c.hooks.ShareLinkClaim = append(c.hooks.ShareLinkClaim, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sharelinkclaim.Intercept(f(g(h())))`.
+func (c *ShareLinkClaimClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShareLinkClaim = append(c.inters.ShareLinkClaim, interceptors...)
+}
+
+// Create returns a builder for creating a ShareLinkClaim entity.
+func (c *ShareLinkClaimClient) Create() *ShareLinkClaimCreate {
+	mutation := newShareLinkClaimMutation(c.config, OpCreate)
+	return &ShareLinkClaimCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShareLinkClaim entities.
+func (c *ShareLinkClaimClient) CreateBulk(builders ...*ShareLinkClaimCreate) *ShareLinkClaimCreateBulk {
+	return &ShareLinkClaimCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShareLinkClaimClient) MapCreateBulk(slice any, setFunc func(*ShareLinkClaimCreate, int)) *ShareLinkClaimCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShareLinkClaimCreateBulk{err: fmt.Errorf("calling to ShareLinkClaimClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShareLinkClaimCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShareLinkClaimCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShareLinkClaim.
+func (c *ShareLinkClaimClient) Update() *ShareLinkClaimUpdate {
+	mutation := newShareLinkClaimMutation(c.config, OpUpdate)
+	return &ShareLinkClaimUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShareLinkClaimClient) UpdateOne(_m *ShareLinkClaim) *ShareLinkClaimUpdateOne {
+	mutation := newShareLinkClaimMutation(c.config, OpUpdateOne, withShareLinkClaim(_m))
+	return &ShareLinkClaimUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShareLinkClaimClient) UpdateOneID(id int) *ShareLinkClaimUpdateOne {
+	mutation := newShareLinkClaimMutation(c.config, OpUpdateOne, withShareLinkClaimID(id))
+	return &ShareLinkClaimUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShareLinkClaim.
+func (c *ShareLinkClaimClient) Delete() *ShareLinkClaimDelete {
+	mutation := newShareLinkClaimMutation(c.config, OpDelete)
+	return &ShareLinkClaimDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShareLinkClaimClient) DeleteOne(_m *ShareLinkClaim) *ShareLinkClaimDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShareLinkClaimClient) DeleteOneID(id int) *ShareLinkClaimDeleteOne {
+	builder := c.Delete().Where(sharelinkclaim.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShareLinkClaimDeleteOne{builder}
+}
+
+// Query returns a query builder for ShareLinkClaim.
+func (c *ShareLinkClaimClient) Query() *ShareLinkClaimQuery {
+	return &ShareLinkClaimQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShareLinkClaim},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShareLinkClaim entity by its id.
+func (c *ShareLinkClaimClient) Get(ctx context.Context, id int) (*ShareLinkClaim, error) {
+	return c.Query().Where(sharelinkclaim.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShareLinkClaimClient) GetX(ctx context.Context, id int) *ShareLinkClaim {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryLink queries the link edge of a ShareLinkClaim.
+func (c *ShareLinkClaimClient) QueryLink(_m *ShareLinkClaim) *ShareLinkQuery {
+	query := (&ShareLinkClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sharelinkclaim.Table, sharelinkclaim.FieldID, id),
+			sqlgraph.To(sharelink.Table, sharelink.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, sharelinkclaim.LinkTable, sharelinkclaim.LinkColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ShareLinkClaimClient) Hooks() []Hook {
+	return c.hooks.ShareLinkClaim
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShareLinkClaimClient) Interceptors() []Interceptor {
+	return c.inters.ShareLinkClaim
+}
+
+func (c *ShareLinkClaimClient) mutate(ctx context.Context, m *ShareLinkClaimMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShareLinkClaimCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShareLinkClaimUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShareLinkClaimUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShareLinkClaimDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShareLinkClaim mutation op: %q", m.Op())
+	}
+}
+
+// ShareLinkRemovalClient is a client for the ShareLinkRemoval schema.
+type ShareLinkRemovalClient struct {
+	config
+}
+
+// NewShareLinkRemovalClient returns a client for the ShareLinkRemoval from the given config.
+func NewShareLinkRemovalClient(c config) *ShareLinkRemovalClient {
+	return &ShareLinkRemovalClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sharelinkremoval.Hooks(f(g(h())))`.
+func (c *ShareLinkRemovalClient) Use(hooks ...Hook) {
+	c.hooks.ShareLinkRemoval = append(c.hooks.ShareLinkRemoval, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sharelinkremoval.Intercept(f(g(h())))`.
+func (c *ShareLinkRemovalClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShareLinkRemoval = append(c.inters.ShareLinkRemoval, interceptors...)
+}
+
+// Create returns a builder for creating a ShareLinkRemoval entity.
+func (c *ShareLinkRemovalClient) Create() *ShareLinkRemovalCreate {
+	mutation := newShareLinkRemovalMutation(c.config, OpCreate)
+	return &ShareLinkRemovalCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShareLinkRemoval entities.
+func (c *ShareLinkRemovalClient) CreateBulk(builders ...*ShareLinkRemovalCreate) *ShareLinkRemovalCreateBulk {
+	return &ShareLinkRemovalCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShareLinkRemovalClient) MapCreateBulk(slice any, setFunc func(*ShareLinkRemovalCreate, int)) *ShareLinkRemovalCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShareLinkRemovalCreateBulk{err: fmt.Errorf("calling to ShareLinkRemovalClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShareLinkRemovalCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShareLinkRemovalCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShareLinkRemoval.
+func (c *ShareLinkRemovalClient) Update() *ShareLinkRemovalUpdate {
+	mutation := newShareLinkRemovalMutation(c.config, OpUpdate)
+	return &ShareLinkRemovalUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShareLinkRemovalClient) UpdateOne(_m *ShareLinkRemoval) *ShareLinkRemovalUpdateOne {
+	mutation := newShareLinkRemovalMutation(c.config, OpUpdateOne, withShareLinkRemoval(_m))
+	return &ShareLinkRemovalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShareLinkRemovalClient) UpdateOneID(id int) *ShareLinkRemovalUpdateOne {
+	mutation := newShareLinkRemovalMutation(c.config, OpUpdateOne, withShareLinkRemovalID(id))
+	return &ShareLinkRemovalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShareLinkRemoval.
+func (c *ShareLinkRemovalClient) Delete() *ShareLinkRemovalDelete {
+	mutation := newShareLinkRemovalMutation(c.config, OpDelete)
+	return &ShareLinkRemovalDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShareLinkRemovalClient) DeleteOne(_m *ShareLinkRemoval) *ShareLinkRemovalDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShareLinkRemovalClient) DeleteOneID(id int) *ShareLinkRemovalDeleteOne {
+	builder := c.Delete().Where(sharelinkremoval.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShareLinkRemovalDeleteOne{builder}
+}
+
+// Query returns a query builder for ShareLinkRemoval.
+func (c *ShareLinkRemovalClient) Query() *ShareLinkRemovalQuery {
+	return &ShareLinkRemovalQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShareLinkRemoval},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShareLinkRemoval entity by its id.
+func (c *ShareLinkRemovalClient) Get(ctx context.Context, id int) (*ShareLinkRemoval, error) {
+	return c.Query().Where(sharelinkremoval.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShareLinkRemovalClient) GetX(ctx context.Context, id int) *ShareLinkRemoval {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryThroughLink queries the through_link edge of a ShareLinkRemoval.
+func (c *ShareLinkRemovalClient) QueryThroughLink(_m *ShareLinkRemoval) *ShareLinkQuery {
+	query := (&ShareLinkClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(sharelinkremoval.Table, sharelinkremoval.FieldID, id),
+			sqlgraph.To(sharelink.Table, sharelink.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, sharelinkremoval.ThroughLinkTable, sharelinkremoval.ThroughLinkColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ShareLinkRemovalClient) Hooks() []Hook {
+	return c.hooks.ShareLinkRemoval
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShareLinkRemovalClient) Interceptors() []Interceptor {
+	return c.inters.ShareLinkRemoval
+}
+
+func (c *ShareLinkRemovalClient) mutate(ctx context.Context, m *ShareLinkRemovalMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShareLinkRemovalCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShareLinkRemovalUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShareLinkRemovalUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShareLinkRemovalDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShareLinkRemoval mutation op: %q", m.Op())
+	}
+}
+
 // SidebarGroupClient is a client for the SidebarGroup schema.
 type SidebarGroupClient struct {
 	config
@@ -15557,10 +16030,11 @@ type (
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
 		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
 		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
-		Session, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
-		StorageGrant, StorageTerm, Submission, TrashFile, TrashItem, TurnInput,
-		UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage,
-		WikiRevision, WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
+		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
+		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
+		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
+		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
@@ -15577,9 +16051,10 @@ type (
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
 		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
 		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
-		Session, SidebarGroup, SidebarVersion, SpecialFile, StorageChange,
-		StorageGrant, StorageTerm, Submission, TrashFile, TrashItem, TurnInput,
-		UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage,
-		WikiRevision, WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
+		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
+		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
+		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
+		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
 	}
 )

@@ -18,7 +18,7 @@ In **Administration → Runtime settings**, configure account registration, sess
 
   With `S3_CDN_SIGNED=false`, set a separate `S3_CDN_PUBLIC_BUCKET` and map the CDN base URL to it. The delivery and private buckets use the same S3 API and signing region. Server credentials must allow writes and cleanup on the delivery bucket. Public URLs serve copies from the delivery bucket and work for anyone who has the URL. The deployment controls the CDN cache duration.
 
-  Anonymous delivery applies to ordinary files and stickers. Memories, instructions, the index, and skill ZIP archives keep using private URLs. Add lifecycle rules for `.transfers/` under `S3_PREFIX` in the private bucket and for `downloads/` in the delivery bucket. Set their retention longer than the signature lifetime.
+  Anonymous delivery applies to ordinary files. Memories, instructions, the index, and pack downloads use private delivery. Add lifecycle rules for `.transfers/` under `S3_PREFIX` in the private bucket and for `downloads/` in the delivery bucket. Set their retention longer than the signature lifetime.
 
   New objects use SHA-512 content digests as names and are checked against IEEE CRC32. Existing SHA-256 objects remain readable and eligible for deduplication under their original keys, so upgrades can leave them in place.
 

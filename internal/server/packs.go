@@ -30,7 +30,6 @@ func (s *Server) packRoutes(api *echo.Group) {
 	api.Match([]string{http.MethodGet, http.MethodPost, http.MethodDelete}, "/library/packs/:id/items", echo.WrapHandler(s.libraryAuth(s.packItems)))
 	api.Match([]string{http.MethodGet, http.MethodHead, http.MethodPut}, "/library/packs/:id/file", echo.WrapHandler(s.libraryAuth(s.packStickerFile)))
 	api.Match([]string{http.MethodGet, http.MethodHead, http.MethodPost}, "/library/packs/:id/zip", echo.WrapHandler(s.libraryAuth(s.packZip)))
-	api.POST("/library/packs/:id/transfer", echo.WrapHandler(s.libraryAuth(s.transferPackItems)))
 	registerGet(api, "/library/packs/:id/history", s.libraryAuth(s.packHistory))
 }
 
@@ -140,7 +139,6 @@ func (s *Server) packItems(w http.ResponseWriter, r *http.Request, actor string)
 				s.libraryError(w, r, err)
 				return
 			}
-			skill.EntryID = ""
 			skills = append(skills, skill)
 		}
 		libraryJSON(w, http.StatusOK, map[string]any{"skills": skills})
@@ -155,22 +153,6 @@ func (s *Server) packItems(w http.ResponseWriter, r *http.Request, actor string)
 		err = s.Blobs.PackRemove(ctx, actor, id, name, args.Get("recursive") == "1")
 	}
 	if err != nil {
-		s.transferUploadError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) transferPackItems(w http.ResponseWriter, r *http.Request, actor string) {
-	var input struct {
-		Paths []string `json:"paths"`
-		Move  bool     `json:"move"`
-	}
-	if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
-		s.transferUploadError(w, r, err)
-		return
-	}
-	if err := s.Blobs.TransferPackItems(r.Context(), actor, r.PathValue("id"), input.Paths, input.Move); err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}

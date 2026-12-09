@@ -22,8 +22,6 @@ const (
 	InstructionsPath        = MountRoot + "/AGENTS.md"
 	MemoryPath              = MountRoot + "/MEMORY.md"
 	IndexRoot               = MountRoot + "/index"
-	SkillsRoot              = MountRoot + "/skills"
-	StickersRoot            = MountRoot + "/stickers"
 	SkillPacksRoot          = MountRoot + "/skill-packs"
 	StickerPacksRoot        = MountRoot + "/sticker-packs"
 	ProjectInstructionsRoot = MountRoot + "/project"
@@ -42,8 +40,6 @@ var accountMounts = [...]accountMount{
 	{path: InstructionsPath, legacy: "/AGENTS.md", file: blob.InstructionsPath, scope: blob.Instructions},
 	{path: MemoryPath, file: blob.MemoryPath, scope: blob.Memory},
 	{path: IndexRoot, scope: blob.Index},
-	{path: SkillsRoot, scope: blob.Skills},
-	{path: StickersRoot, scope: blob.Stickers},
 	{path: SkillPacksRoot, scope: blob.SkillPacks},
 	{path: StickerPacksRoot, scope: blob.StickerPacks},
 }

@@ -848,6 +848,42 @@ func (f SessionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SessionMutation", m)
 }
 
+// The ShareLinkFunc type is an adapter to allow the use of ordinary
+// function as ShareLink mutator.
+type ShareLinkFunc func(context.Context, *ent.ShareLinkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShareLinkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShareLinkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShareLinkMutation", m)
+}
+
+// The ShareLinkClaimFunc type is an adapter to allow the use of ordinary
+// function as ShareLinkClaim mutator.
+type ShareLinkClaimFunc func(context.Context, *ent.ShareLinkClaimMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShareLinkClaimFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShareLinkClaimMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShareLinkClaimMutation", m)
+}
+
+// The ShareLinkRemovalFunc type is an adapter to allow the use of ordinary
+// function as ShareLinkRemoval mutator.
+type ShareLinkRemovalFunc func(context.Context, *ent.ShareLinkRemovalMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShareLinkRemovalFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShareLinkRemovalMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShareLinkRemovalMutation", m)
+}
+
 // The SidebarGroupFunc type is an adapter to allow the use of ordinary
 // function as SidebarGroup mutator.
 type SidebarGroupFunc func(context.Context, *ent.SidebarGroupMutation) (ent.Value, error)

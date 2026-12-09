@@ -65,10 +65,19 @@ func packView(ctx context.Context, client *ent.Client, access shareAccess) (Pack
 		return Pack{}, fileError(err)
 	}
 	role := "owner"
+	ownerName := owner.DisplayName
 	if access.grant != nil {
 		role = access.grant.Role
+		ownerName = packOwnerName(owner)
 	}
-	return Pack{ID: nodeIDString(node.ID), Name: path.Base(string(node.Path)), Owner: owner.DisplayName, Role: role, Kind: Scope(node.Kind)}, nil
+	return Pack{ID: nodeIDString(node.ID), Name: path.Base(string(node.Path)), Owner: ownerName, Role: role, Kind: Scope(node.Kind)}, nil
+}
+
+func packOwnerName(owner *ent.Account) string {
+	if name := strings.TrimSpace(owner.DisplayName); name != "" {
+		return name
+	}
+	return owner.ID
 }
 
 func (s *Store) ListPacks(ctx context.Context, actor string, kind Scope) ([]Pack, error) {

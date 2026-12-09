@@ -66,13 +66,6 @@ func (s *Server) ListStorageMembers(ctx context.Context, req *connect.Request[v1
 	return connect.NewResponse(result), nil
 }
 
-func (s *Server) InviteStorageMember(ctx context.Context, req *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error) {
-	return storageCall(s, ctx, req, func(actor string, msg *v1.InviteStorageMemberRequest) (*v1.StorageMember, error) {
-		member, err := s.Blobs.InviteMember(ctx, actor, msg.EntryId, msg.Email, msg.Role)
-		return storageMember(member), err
-	})
-}
-
 func (s *Server) UpdateStorageMember(ctx context.Context, req *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error) {
 	return storageCall(s, ctx, req, func(actor string, msg *v1.UpdateStorageMemberRequest) (*v1.StorageMember, error) {
 		member, err := s.Blobs.UpdateMember(ctx, actor, msg.EntryId, msg.AccountId, msg.Role)
@@ -83,25 +76,6 @@ func (s *Server) UpdateStorageMember(ctx context.Context, req *connect.Request[v
 func (s *Server) RemoveStorageMember(ctx context.Context, req *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error) {
 	return storageCall(s, ctx, req, func(actor string, msg *v1.StorageMemberKey) (*v1.StorageEmpty, error) {
 		return &v1.StorageEmpty{}, s.Blobs.RemoveMember(ctx, actor, msg.EntryId, msg.AccountId)
-	})
-}
-
-func (s *Server) ListStorageInvitations(ctx context.Context, req *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error) {
-	return storageCall(s, ctx, req, func(actor string, _ *v1.StorageEmpty) (*v1.ListStorageInvitationsResponse, error) {
-		items, err := s.Blobs.ListInvitations(ctx, actor)
-		result := &v1.ListStorageInvitationsResponse{}
-		for _, item := range items {
-			entry := storageShare(item.Entry)
-			entry.Role = item.Grant.Role
-			result.Invitations = append(result.Invitations, entry)
-		}
-		return result, err
-	})
-}
-
-func (s *Server) RespondToStorageInvite(ctx context.Context, req *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error) {
-	return storageCall(s, ctx, req, func(actor string, msg *v1.RespondToStorageInviteRequest) (*v1.StorageEmpty, error) {
-		return &v1.StorageEmpty{}, s.Blobs.RespondToInvite(ctx, actor, msg.EntryId, msg.Accept)
 	})
 }
 

@@ -124,7 +124,7 @@ leaves a retrieval pointer.
 {{end}}
 
 {{define "tool-file_send"}}
-Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. Send stickers from /mnt/stickers, /mnt/sticker-packs, or an accepted sticker pack under /mnt/shared.
+Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. Send stickers from /mnt/sticker-packs or an accepted sticker pack under /mnt/shared.
 {{end}}
 
 {{define "tool-speech_generate"}}

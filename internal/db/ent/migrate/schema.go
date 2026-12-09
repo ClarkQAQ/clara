@@ -2454,6 +2454,95 @@ var (
 			},
 		},
 	}
+	// ShareLinksColumns holds the columns for the "share_links" table.
+	ShareLinksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "node_id", Type: field.TypeInt64},
+		{Name: "token_hash", Type: field.TypeString, Unique: true},
+		{Name: "token_ciphertext", Type: field.TypeBytes},
+		{Name: "role", Type: field.TypeString},
+		{Name: "expires_at", Type: field.TypeInt64, Default: 0},
+		{Name: "max_accounts", Type: field.TypeInt64, Default: 0},
+		{Name: "used_accounts", Type: field.TypeInt64, Default: 0},
+		{Name: "revoked", Type: field.TypeBool, Default: false},
+		{Name: "owner_id", Type: field.TypeString},
+	}
+	// ShareLinksTable holds the schema information for the "share_links" table.
+	ShareLinksTable = &schema.Table{
+		Name:       "share_links",
+		Columns:    ShareLinksColumns,
+		PrimaryKey: []*schema.Column{ShareLinksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "share_links_accounts_owner",
+				Columns:    []*schema.Column{ShareLinksColumns[9]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sharelink_node_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{ShareLinksColumns[1], ShareLinksColumns[0]},
+			},
+		},
+	}
+	// ShareLinkClaimsColumns holds the columns for the "share_link_claims" table.
+	ShareLinkClaimsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "account_id", Type: field.TypeString},
+		{Name: "link_id", Type: field.TypeInt64},
+	}
+	// ShareLinkClaimsTable holds the schema information for the "share_link_claims" table.
+	ShareLinkClaimsTable = &schema.Table{
+		Name:       "share_link_claims",
+		Columns:    ShareLinkClaimsColumns,
+		PrimaryKey: []*schema.Column{ShareLinkClaimsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "share_link_claims_share_links_link",
+				Columns:    []*schema.Column{ShareLinkClaimsColumns[2]},
+				RefColumns: []*schema.Column{ShareLinksColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sharelinkclaim_link_id_account_id",
+				Unique:  true,
+				Columns: []*schema.Column{ShareLinkClaimsColumns[2], ShareLinkClaimsColumns[1]},
+			},
+		},
+	}
+	// ShareLinkRemovalsColumns holds the columns for the "share_link_removals" table.
+	ShareLinkRemovalsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "node_id", Type: field.TypeInt64},
+		{Name: "account_id", Type: field.TypeString},
+		{Name: "through_link_id", Type: field.TypeInt64},
+	}
+	// ShareLinkRemovalsTable holds the schema information for the "share_link_removals" table.
+	ShareLinkRemovalsTable = &schema.Table{
+		Name:       "share_link_removals",
+		Columns:    ShareLinkRemovalsColumns,
+		PrimaryKey: []*schema.Column{ShareLinkRemovalsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "share_link_removals_share_links_through_link",
+				Columns:    []*schema.Column{ShareLinkRemovalsColumns[3]},
+				RefColumns: []*schema.Column{ShareLinksColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "sharelinkremoval_node_id_account_id",
+				Unique:  true,
+				Columns: []*schema.Column{ShareLinkRemovalsColumns[1], ShareLinkRemovalsColumns[2]},
+			},
+		},
+	}
 	// SidebarGroupsColumns holds the columns for the "sidebar_groups" table.
 	SidebarGroupsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -3273,6 +3362,9 @@ var (
 		RuntimeSettingsTable,
 		SSHKeysTable,
 		SessionsTable,
+		ShareLinksTable,
+		ShareLinkClaimsTable,
+		ShareLinkRemovalsTable,
 		SidebarGroupsTable,
 		SidebarVersionsTable,
 		SpecialFilesTable,
@@ -3580,6 +3672,9 @@ func init() {
 	SessionsTable.Annotation = &entsql.Annotation{
 		Table: "sessions",
 	}
+	ShareLinksTable.ForeignKeys[0].RefTable = AccountsTable
+	ShareLinkClaimsTable.ForeignKeys[0].RefTable = ShareLinksTable
+	ShareLinkRemovalsTable.ForeignKeys[0].RefTable = ShareLinksTable
 	SidebarGroupsTable.ForeignKeys[0].RefTable = AccountsTable
 	SidebarGroupsTable.Annotation = &entsql.Annotation{
 		Table: "sidebar_groups",

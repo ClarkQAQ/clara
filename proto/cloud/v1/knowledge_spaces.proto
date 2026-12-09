@@ -4,7 +4,7 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
-// Manages team Wiki pages, membership, collaborative editing, and invitations.
+// Manages team Wiki pages, membership and collaborative editing.
 service KnowledgeSpacesService {
   // ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
   rpc ListSpaces(ListKnowledgeSpacesRequest) returns (ListKnowledgeSpacesResponse);
@@ -24,14 +24,8 @@ service KnowledgeSpacesService {
   rpc PurgeKnowledgeTrash(KnowledgePageKey) returns (KnowledgeEmpty);
   // ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
   rpc ClearKnowledgeTrash(KnowledgeEmpty) returns (KnowledgeEmpty);
-  // ListMembers lists space members and pending invitations.
+  // ListMembers lists space members.
   rpc ListMembers(KnowledgeSpaceKey) returns (ListKnowledgeMembersResponse);
-  // ListInvitations lists invitations received by the current account.
-  rpc ListInvitations(ListKnowledgeSpacesRequest) returns (ListKnowledgeInvitationsResponse);
-  // InviteMember invites a registered account by email.
-  rpc InviteMember(InviteKnowledgeMemberRequest) returns (KnowledgeMember);
-  // RespondToInvite accepts or declines an invitation.
-  rpc RespondToInvite(RespondToKnowledgeInviteRequest) returns (KnowledgeEmpty);
   // RemoveMember removes a member and revokes space access.
   rpc RemoveMember(KnowledgeMemberKey) returns (KnowledgeEmpty);
   // UpdateMember changes a member's edit or read access.
@@ -164,27 +158,6 @@ message KnowledgeMemberKey {
 
 message ListKnowledgeMembersResponse {
   repeated KnowledgeMember members = 1;
-}
-
-message KnowledgeInvitation {
-  KnowledgeSpace space = 1;
-  KnowledgeMember member = 2;
-}
-
-message ListKnowledgeInvitationsResponse {
-  repeated KnowledgeInvitation invitations = 1;
-  string next_cursor = 2;
-}
-
-message InviteKnowledgeMemberRequest {
-  string space_id = 1;
-  string email = 2;
-  string role = 3;
-}
-
-message RespondToKnowledgeInviteRequest {
-  string space_id = 1;
-  bool accept = 2;
 }
 
 message UpdateKnowledgeMemberRequest {

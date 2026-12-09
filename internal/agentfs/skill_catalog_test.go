@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"clara/internal/blob"
+	"clara/internal/testutil/sharefixture"
 )
 
 func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
@@ -26,10 +27,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	if err := owner.Write(ctx, manifest, []byte("v1"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.Write(ctx, SkillsRoot+"/writing/brief/SKILL.md", []byte("nested"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := owner.Write(ctx, SkillsRoot+"/brief/SKILL.md", []byte("standalone"), 0600, true, false); err != nil {
+	if err := owner.Write(ctx, packRoot+"/nested/brief/SKILL.md", []byte("nested"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := owner.Remove(ctx, packRoot, true); !errors.Is(err, fs.ErrPermission) {
@@ -44,9 +42,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	}
 	shared := path.Join(SharedRoot, pack.ID)
 	sharedManifest := path.Join(shared, "brief", "SKILL.md")
-	if _, err := store.InviteMember(ctx, "one", pack.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
+	link := sharefixture.Create(t, ctx, store, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
 	discover := func(account string) []SkillManifest {
 		t.Helper()
 		var result []SkillManifest
@@ -59,7 +55,6 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 		return result
 	}
 	if got := discover("one"); !slices.Equal(got, []SkillManifest{
-		{Name: "brief", Path: SkillsRoot + "/brief/SKILL.md", Size: 10},
 		{Name: "brief", Path: manifest, PackName: "writing", Size: 2},
 	}) {
 		t.Fatalf("owned skill catalog = %+v", got)
@@ -67,9 +62,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	if got := discover("two"); len(got) != 0 {
 		t.Fatalf("pending share discovered: %+v", got)
 	}
-	if err := store.RespondToInvite(ctx, "two", pack.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Accept(t, ctx, store, "two", link)
 	if got := discover("two"); !slices.Equal(got, []SkillManifest{
 		{Name: "brief", Path: sharedManifest, PackName: "writing", Size: 2, Shared: true},
 	}) {

@@ -36,21 +36,12 @@ const (
 	// AccountStorageServiceListStorageMembersProcedure is the fully-qualified name of the
 	// AccountStorageService's ListStorageMembers RPC.
 	AccountStorageServiceListStorageMembersProcedure = "/cloud.v1.AccountStorageService/ListStorageMembers"
-	// AccountStorageServiceInviteStorageMemberProcedure is the fully-qualified name of the
-	// AccountStorageService's InviteStorageMember RPC.
-	AccountStorageServiceInviteStorageMemberProcedure = "/cloud.v1.AccountStorageService/InviteStorageMember"
 	// AccountStorageServiceUpdateStorageMemberProcedure is the fully-qualified name of the
 	// AccountStorageService's UpdateStorageMember RPC.
 	AccountStorageServiceUpdateStorageMemberProcedure = "/cloud.v1.AccountStorageService/UpdateStorageMember"
 	// AccountStorageServiceRemoveStorageMemberProcedure is the fully-qualified name of the
 	// AccountStorageService's RemoveStorageMember RPC.
 	AccountStorageServiceRemoveStorageMemberProcedure = "/cloud.v1.AccountStorageService/RemoveStorageMember"
-	// AccountStorageServiceListStorageInvitationsProcedure is the fully-qualified name of the
-	// AccountStorageService's ListStorageInvitations RPC.
-	AccountStorageServiceListStorageInvitationsProcedure = "/cloud.v1.AccountStorageService/ListStorageInvitations"
-	// AccountStorageServiceRespondToStorageInviteProcedure is the fully-qualified name of the
-	// AccountStorageService's RespondToStorageInvite RPC.
-	AccountStorageServiceRespondToStorageInviteProcedure = "/cloud.v1.AccountStorageService/RespondToStorageInvite"
 	// AccountStorageServiceListSharedStorageProcedure is the fully-qualified name of the
 	// AccountStorageService's ListSharedStorage RPC.
 	AccountStorageServiceListSharedStorageProcedure = "/cloud.v1.AccountStorageService/ListSharedStorage"
@@ -67,25 +58,19 @@ const (
 
 // AccountStorageServiceClient is a client for the cloud.v1.AccountStorageService service.
 type AccountStorageServiceClient interface {
-	// ListStorageMembers lists the entry's members and pending invitations.
+	// ListStorageMembers lists the entry's members.
 	ListStorageMembers(context.Context, *connect.Request[v1.StorageEntryKey]) (*connect.Response[v1.ListStorageMembersResponse], error)
-	// InviteStorageMember invites an existing account by email.
-	InviteStorageMember(context.Context, *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
 	// UpdateStorageMember changes an existing member's access.
 	UpdateStorageMember(context.Context, *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
-	// RemoveStorageMember revokes a member's access or removes a pending invitation.
+	// RemoveStorageMember revokes a member's access.
 	RemoveStorageMember(context.Context, *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error)
-	// ListStorageInvitations lists pending storage invitations for the signed-in account.
-	ListStorageInvitations(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error)
-	// RespondToStorageInvite accepts or declines a storage invitation.
-	RespondToStorageInvite(context.Context, *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error)
 	// ListSharedStorage lists the shared entries the signed-in account has accepted.
 	ListSharedStorage(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListSharedStorageResponse], error)
 	// ListSharedStorageChildren lists direct children of a shared folder.
 	ListSharedStorageChildren(context.Context, *connect.Request[v1.SharedStoragePath]) (*connect.Response[v1.ListSharedStorageChildrenResponse], error)
-	// WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
+	// WatchStorageShares subscribes to updates to the signed-in account's incoming shares.
 	//
-	// Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
+	// Each StorageShareActivity frame carries the current sharing cursor. Reload the share list after receiving a new cursor.
 	WatchStorageShares(context.Context, *connect.Request[v1.WatchStorageSharesRequest]) (*connect.ServerStreamForClient[v1.StorageShareActivity], error)
 	// WatchStorageEntry subscribes to changes to an accessible file or folder.
 	//
@@ -110,12 +95,6 @@ func NewAccountStorageServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(accountStorageServiceMethods.ByName("ListStorageMembers")),
 			connect.WithClientOptions(opts...),
 		),
-		inviteStorageMember: connect.NewClient[v1.InviteStorageMemberRequest, v1.StorageMember](
-			httpClient,
-			baseURL+AccountStorageServiceInviteStorageMemberProcedure,
-			connect.WithSchema(accountStorageServiceMethods.ByName("InviteStorageMember")),
-			connect.WithClientOptions(opts...),
-		),
 		updateStorageMember: connect.NewClient[v1.UpdateStorageMemberRequest, v1.StorageMember](
 			httpClient,
 			baseURL+AccountStorageServiceUpdateStorageMemberProcedure,
@@ -126,18 +105,6 @@ func NewAccountStorageServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+AccountStorageServiceRemoveStorageMemberProcedure,
 			connect.WithSchema(accountStorageServiceMethods.ByName("RemoveStorageMember")),
-			connect.WithClientOptions(opts...),
-		),
-		listStorageInvitations: connect.NewClient[v1.StorageEmpty, v1.ListStorageInvitationsResponse](
-			httpClient,
-			baseURL+AccountStorageServiceListStorageInvitationsProcedure,
-			connect.WithSchema(accountStorageServiceMethods.ByName("ListStorageInvitations")),
-			connect.WithClientOptions(opts...),
-		),
-		respondToStorageInvite: connect.NewClient[v1.RespondToStorageInviteRequest, v1.StorageEmpty](
-			httpClient,
-			baseURL+AccountStorageServiceRespondToStorageInviteProcedure,
-			connect.WithSchema(accountStorageServiceMethods.ByName("RespondToStorageInvite")),
 			connect.WithClientOptions(opts...),
 		),
 		listSharedStorage: connect.NewClient[v1.StorageEmpty, v1.ListSharedStorageResponse](
@@ -170,11 +137,8 @@ func NewAccountStorageServiceClient(httpClient connect.HTTPClient, baseURL strin
 // accountStorageServiceClient implements AccountStorageServiceClient.
 type accountStorageServiceClient struct {
 	listStorageMembers        *connect.Client[v1.StorageEntryKey, v1.ListStorageMembersResponse]
-	inviteStorageMember       *connect.Client[v1.InviteStorageMemberRequest, v1.StorageMember]
 	updateStorageMember       *connect.Client[v1.UpdateStorageMemberRequest, v1.StorageMember]
 	removeStorageMember       *connect.Client[v1.StorageMemberKey, v1.StorageEmpty]
-	listStorageInvitations    *connect.Client[v1.StorageEmpty, v1.ListStorageInvitationsResponse]
-	respondToStorageInvite    *connect.Client[v1.RespondToStorageInviteRequest, v1.StorageEmpty]
 	listSharedStorage         *connect.Client[v1.StorageEmpty, v1.ListSharedStorageResponse]
 	listSharedStorageChildren *connect.Client[v1.SharedStoragePath, v1.ListSharedStorageChildrenResponse]
 	watchStorageShares        *connect.Client[v1.WatchStorageSharesRequest, v1.StorageShareActivity]
@@ -186,11 +150,6 @@ func (c *accountStorageServiceClient) ListStorageMembers(ctx context.Context, re
 	return c.listStorageMembers.CallUnary(ctx, req)
 }
 
-// InviteStorageMember calls cloud.v1.AccountStorageService.InviteStorageMember.
-func (c *accountStorageServiceClient) InviteStorageMember(ctx context.Context, req *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error) {
-	return c.inviteStorageMember.CallUnary(ctx, req)
-}
-
 // UpdateStorageMember calls cloud.v1.AccountStorageService.UpdateStorageMember.
 func (c *accountStorageServiceClient) UpdateStorageMember(ctx context.Context, req *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error) {
 	return c.updateStorageMember.CallUnary(ctx, req)
@@ -199,16 +158,6 @@ func (c *accountStorageServiceClient) UpdateStorageMember(ctx context.Context, r
 // RemoveStorageMember calls cloud.v1.AccountStorageService.RemoveStorageMember.
 func (c *accountStorageServiceClient) RemoveStorageMember(ctx context.Context, req *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error) {
 	return c.removeStorageMember.CallUnary(ctx, req)
-}
-
-// ListStorageInvitations calls cloud.v1.AccountStorageService.ListStorageInvitations.
-func (c *accountStorageServiceClient) ListStorageInvitations(ctx context.Context, req *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error) {
-	return c.listStorageInvitations.CallUnary(ctx, req)
-}
-
-// RespondToStorageInvite calls cloud.v1.AccountStorageService.RespondToStorageInvite.
-func (c *accountStorageServiceClient) RespondToStorageInvite(ctx context.Context, req *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error) {
-	return c.respondToStorageInvite.CallUnary(ctx, req)
 }
 
 // ListSharedStorage calls cloud.v1.AccountStorageService.ListSharedStorage.
@@ -233,25 +182,19 @@ func (c *accountStorageServiceClient) WatchStorageEntry(ctx context.Context, req
 
 // AccountStorageServiceHandler is an implementation of the cloud.v1.AccountStorageService service.
 type AccountStorageServiceHandler interface {
-	// ListStorageMembers lists the entry's members and pending invitations.
+	// ListStorageMembers lists the entry's members.
 	ListStorageMembers(context.Context, *connect.Request[v1.StorageEntryKey]) (*connect.Response[v1.ListStorageMembersResponse], error)
-	// InviteStorageMember invites an existing account by email.
-	InviteStorageMember(context.Context, *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
 	// UpdateStorageMember changes an existing member's access.
 	UpdateStorageMember(context.Context, *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error)
-	// RemoveStorageMember revokes a member's access or removes a pending invitation.
+	// RemoveStorageMember revokes a member's access.
 	RemoveStorageMember(context.Context, *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error)
-	// ListStorageInvitations lists pending storage invitations for the signed-in account.
-	ListStorageInvitations(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error)
-	// RespondToStorageInvite accepts or declines a storage invitation.
-	RespondToStorageInvite(context.Context, *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error)
 	// ListSharedStorage lists the shared entries the signed-in account has accepted.
 	ListSharedStorage(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListSharedStorageResponse], error)
 	// ListSharedStorageChildren lists direct children of a shared folder.
 	ListSharedStorageChildren(context.Context, *connect.Request[v1.SharedStoragePath]) (*connect.Response[v1.ListSharedStorageChildrenResponse], error)
-	// WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
+	// WatchStorageShares subscribes to updates to the signed-in account's incoming shares.
 	//
-	// Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
+	// Each StorageShareActivity frame carries the current sharing cursor. Reload the share list after receiving a new cursor.
 	WatchStorageShares(context.Context, *connect.Request[v1.WatchStorageSharesRequest], *connect.ServerStream[v1.StorageShareActivity]) error
 	// WatchStorageEntry subscribes to changes to an accessible file or folder.
 	//
@@ -272,12 +215,6 @@ func NewAccountStorageServiceHandler(svc AccountStorageServiceHandler, opts ...c
 		connect.WithSchema(accountStorageServiceMethods.ByName("ListStorageMembers")),
 		connect.WithHandlerOptions(opts...),
 	)
-	accountStorageServiceInviteStorageMemberHandler := connect.NewUnaryHandler(
-		AccountStorageServiceInviteStorageMemberProcedure,
-		svc.InviteStorageMember,
-		connect.WithSchema(accountStorageServiceMethods.ByName("InviteStorageMember")),
-		connect.WithHandlerOptions(opts...),
-	)
 	accountStorageServiceUpdateStorageMemberHandler := connect.NewUnaryHandler(
 		AccountStorageServiceUpdateStorageMemberProcedure,
 		svc.UpdateStorageMember,
@@ -288,18 +225,6 @@ func NewAccountStorageServiceHandler(svc AccountStorageServiceHandler, opts ...c
 		AccountStorageServiceRemoveStorageMemberProcedure,
 		svc.RemoveStorageMember,
 		connect.WithSchema(accountStorageServiceMethods.ByName("RemoveStorageMember")),
-		connect.WithHandlerOptions(opts...),
-	)
-	accountStorageServiceListStorageInvitationsHandler := connect.NewUnaryHandler(
-		AccountStorageServiceListStorageInvitationsProcedure,
-		svc.ListStorageInvitations,
-		connect.WithSchema(accountStorageServiceMethods.ByName("ListStorageInvitations")),
-		connect.WithHandlerOptions(opts...),
-	)
-	accountStorageServiceRespondToStorageInviteHandler := connect.NewUnaryHandler(
-		AccountStorageServiceRespondToStorageInviteProcedure,
-		svc.RespondToStorageInvite,
-		connect.WithSchema(accountStorageServiceMethods.ByName("RespondToStorageInvite")),
 		connect.WithHandlerOptions(opts...),
 	)
 	accountStorageServiceListSharedStorageHandler := connect.NewUnaryHandler(
@@ -330,16 +255,10 @@ func NewAccountStorageServiceHandler(svc AccountStorageServiceHandler, opts ...c
 		switch r.URL.Path {
 		case AccountStorageServiceListStorageMembersProcedure:
 			accountStorageServiceListStorageMembersHandler.ServeHTTP(w, r)
-		case AccountStorageServiceInviteStorageMemberProcedure:
-			accountStorageServiceInviteStorageMemberHandler.ServeHTTP(w, r)
 		case AccountStorageServiceUpdateStorageMemberProcedure:
 			accountStorageServiceUpdateStorageMemberHandler.ServeHTTP(w, r)
 		case AccountStorageServiceRemoveStorageMemberProcedure:
 			accountStorageServiceRemoveStorageMemberHandler.ServeHTTP(w, r)
-		case AccountStorageServiceListStorageInvitationsProcedure:
-			accountStorageServiceListStorageInvitationsHandler.ServeHTTP(w, r)
-		case AccountStorageServiceRespondToStorageInviteProcedure:
-			accountStorageServiceRespondToStorageInviteHandler.ServeHTTP(w, r)
 		case AccountStorageServiceListSharedStorageProcedure:
 			accountStorageServiceListSharedStorageHandler.ServeHTTP(w, r)
 		case AccountStorageServiceListSharedStorageChildrenProcedure:
@@ -361,24 +280,12 @@ func (UnimplementedAccountStorageServiceHandler) ListStorageMembers(context.Cont
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.ListStorageMembers is not implemented"))
 }
 
-func (UnimplementedAccountStorageServiceHandler) InviteStorageMember(context.Context, *connect.Request[v1.InviteStorageMemberRequest]) (*connect.Response[v1.StorageMember], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.InviteStorageMember is not implemented"))
-}
-
 func (UnimplementedAccountStorageServiceHandler) UpdateStorageMember(context.Context, *connect.Request[v1.UpdateStorageMemberRequest]) (*connect.Response[v1.StorageMember], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.UpdateStorageMember is not implemented"))
 }
 
 func (UnimplementedAccountStorageServiceHandler) RemoveStorageMember(context.Context, *connect.Request[v1.StorageMemberKey]) (*connect.Response[v1.StorageEmpty], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.RemoveStorageMember is not implemented"))
-}
-
-func (UnimplementedAccountStorageServiceHandler) ListStorageInvitations(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListStorageInvitationsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.ListStorageInvitations is not implemented"))
-}
-
-func (UnimplementedAccountStorageServiceHandler) RespondToStorageInvite(context.Context, *connect.Request[v1.RespondToStorageInviteRequest]) (*connect.Response[v1.StorageEmpty], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.AccountStorageService.RespondToStorageInvite is not implemented"))
 }
 
 func (UnimplementedAccountStorageServiceHandler) ListSharedStorage(context.Context, *connect.Request[v1.StorageEmpty]) (*connect.Response[v1.ListSharedStorageResponse], error) {
