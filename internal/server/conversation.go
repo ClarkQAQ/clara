@@ -43,10 +43,10 @@ func (s *Server) RegenerateReply(ctx context.Context, req *connect.Request[v1.Re
 	msg := req.Msg
 	var edit *agent.TurnInputEdit
 	if msg.Edit != nil {
-		edit = &agent.TurnInputEdit{MessageID: msg.Edit.MessageId, Text: msg.Edit.Text}
+		edit = &agent.TurnInputEdit{MessageID: msg.Edit.MessageId, Text: msg.Edit.Text, RequestID: msg.Edit.RequestId}
 	}
 	turn, err := s.Agents.Regenerate(ctx, account.ID, msg.Id, msg.GetTurnId(), msg.GetMessageId(), asModelSelection(msg.ModelSelection), edit)
-	return response(&v1.RegenerateReplyResponse{TurnId: turn}, s.rpcError(ctx, err))
+	return response(&v1.RegenerateReplyResponse{TurnId: turn, EditPending: err == nil && edit != nil && turn == ""}, s.rpcError(ctx, err))
 }
 
 func (s *Server) ContinueTurn(ctx context.Context, req *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {

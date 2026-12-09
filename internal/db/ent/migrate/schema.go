@@ -2778,7 +2778,9 @@ var (
 		{Name: "knowledge_context", Type: field.TypeJSON, Nullable: true},
 		{Name: "knowledge_edit", Type: field.TypeBool, Default: false},
 		{Name: "mode", Type: field.TypeEnum, Enums: []string{"steer", "queue"}},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "steering", "delivered", "removed"}},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "steering", "delivered", "removed", "pending_edit", "applied_edit"}},
+		{Name: "edit_source_turn_id", Type: field.TypeString, Default: ""},
+		{Name: "edit_result_turn_id", Type: field.TypeString, Default: ""},
 		{Name: "fingerprint", Type: field.TypeString, Default: ""},
 		{Name: "model_alias", Type: field.TypeString, Default: ""},
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
@@ -2797,7 +2799,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "submissions_conversations_submissions",
-				Columns:    []*schema.Column{SubmissionsColumns[22]},
+				Columns:    []*schema.Column{SubmissionsColumns[24]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2806,7 +2808,12 @@ var (
 			{
 				Name:    "submissions_pending",
 				Unique:  false,
-				Columns: []*schema.Column{SubmissionsColumns[22], SubmissionsColumns[13], SubmissionsColumns[0]},
+				Columns: []*schema.Column{SubmissionsColumns[24], SubmissionsColumns[13], SubmissionsColumns[0]},
+			},
+			{
+				Name:    "submissions_status_sequence",
+				Unique:  false,
+				Columns: []*schema.Column{SubmissionsColumns[13], SubmissionsColumns[0]},
 			},
 			{
 				Name:    "submission_key",

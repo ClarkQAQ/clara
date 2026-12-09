@@ -35,7 +35,9 @@ func (Submission) Fields() []ent.Field {
 		field.JSON("knowledge_context", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),
 		field.Bool("knowledge_edit").Default(false),
 		field.Enum("mode").Values("steer", "queue"),
-		field.Enum("status").Values("queued", "steering", "delivered", "removed"),
+		field.Enum("status").Values("queued", "steering", "delivered", "removed", "pending_edit", "applied_edit"),
+		field.String("edit_source_turn_id").Default(""),
+		field.String("edit_result_turn_id").Default(""),
 		field.String("fingerprint").Default(""),
 		field.String("model_alias").Default(""),
 		field.String("reasoning_effort").Default(""),
@@ -56,6 +58,7 @@ func (Submission) Edges() []ent.Edge {
 func (Submission) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("conversation_id", "status", "id").StorageKey("submissions_pending"),
+		index.Fields("status", "id").StorageKey("submissions_status_sequence"),
 		index.Fields("key").Unique(),
 	}
 }

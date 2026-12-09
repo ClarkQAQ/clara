@@ -1657,10 +1657,10 @@ Authorization: Bearer {{token}}
 ### RegenerateReply
 # RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
 # id (string) — Ordinary conversation ID.
-# turnId (string) [target] — ID of the turn that can currently be retried.
+# turnId (string) [target] — ID of the turn that can currently be retried or edited.
 # messageId (string) [target] — ID of the reply that can currently be retried, such as a reply inherited by a branch.
 # modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this retry. Omit to use the conversation settings.
-# edit (cloud.v1.TurnInputEdit) — Optionally replace the original message text before retrying the turn.
+# edit (cloud.v1.TurnInputEdit) — Optionally edit the latest input. This requires turn_id.
 # @name RegenerateReply
 POST {{host}}/cloud.v1.CloudService/RegenerateReply
 Content-Type: application/json
@@ -1677,7 +1677,8 @@ Authorization: Bearer {{token}}
   },
   "edit": {
     "messageId": "<messageId>",
-    "text": "<text>"
+    "text": "<text>",
+    "requestId": "<requestId>"
   }
 }
 

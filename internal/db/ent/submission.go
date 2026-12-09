@@ -47,6 +47,10 @@ type Submission struct {
 	Mode submission.Mode `json:"mode,omitempty"`
 	// Status holds the value of the "status" field.
 	Status submission.Status `json:"status,omitempty"`
+	// EditSourceTurnID holds the value of the "edit_source_turn_id" field.
+	EditSourceTurnID string `json:"edit_source_turn_id,omitempty"`
+	// EditResultTurnID holds the value of the "edit_result_turn_id" field.
+	EditResultTurnID string `json:"edit_result_turn_id,omitempty"`
 	// Fingerprint holds the value of the "fingerprint" field.
 	Fingerprint string `json:"fingerprint,omitempty"`
 	// ModelAlias holds the value of the "model_alias" field.
@@ -100,7 +104,7 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case submission.FieldID, submission.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case submission.FieldKey, submission.FieldConversationID, submission.FieldTurnID, submission.FieldRole, submission.FieldBody, submission.FieldReplyTo, submission.FieldDraft, submission.FieldMode, submission.FieldStatus, submission.FieldFingerprint, submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldSourceAgentID, submission.FieldSourceName, submission.FieldQuestionQuote:
+		case submission.FieldKey, submission.FieldConversationID, submission.FieldTurnID, submission.FieldRole, submission.FieldBody, submission.FieldReplyTo, submission.FieldDraft, submission.FieldMode, submission.FieldStatus, submission.FieldEditSourceTurnID, submission.FieldEditResultTurnID, submission.FieldFingerprint, submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldSourceAgentID, submission.FieldSourceName, submission.FieldQuestionQuote:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -214,6 +218,18 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
 				_m.Status = submission.Status(value.String)
+			}
+		case submission.FieldEditSourceTurnID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field edit_source_turn_id", values[i])
+			} else if value.Valid {
+				_m.EditSourceTurnID = value.String
+			}
+		case submission.FieldEditResultTurnID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field edit_result_turn_id", values[i])
+			} else if value.Valid {
+				_m.EditResultTurnID = value.String
 			}
 		case submission.FieldFingerprint:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -345,6 +361,12 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
+	builder.WriteString(", ")
+	builder.WriteString("edit_source_turn_id=")
+	builder.WriteString(_m.EditSourceTurnID)
+	builder.WriteString(", ")
+	builder.WriteString("edit_result_turn_id=")
+	builder.WriteString(_m.EditResultTurnID)
 	builder.WriteString(", ")
 	builder.WriteString("fingerprint=")
 	builder.WriteString(_m.Fingerprint)

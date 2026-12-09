@@ -71170,6 +71170,8 @@ type SubmissionMutation struct {
 	knowledge_edit             *bool
 	mode                       *submission.Mode
 	status                     *submission.Status
+	edit_source_turn_id        *string
+	edit_result_turn_id        *string
 	fingerprint                *string
 	model_alias                *string
 	reasoning_effort           *string
@@ -71883,6 +71885,78 @@ func (m *SubmissionMutation) ResetStatus() {
 	m.status = nil
 }
 
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (m *SubmissionMutation) SetEditSourceTurnID(s string) {
+	m.edit_source_turn_id = &s
+}
+
+// EditSourceTurnID returns the value of the "edit_source_turn_id" field in the mutation.
+func (m *SubmissionMutation) EditSourceTurnID() (r string, exists bool) {
+	v := m.edit_source_turn_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEditSourceTurnID returns the old "edit_source_turn_id" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldEditSourceTurnID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEditSourceTurnID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEditSourceTurnID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEditSourceTurnID: %w", err)
+	}
+	return oldValue.EditSourceTurnID, nil
+}
+
+// ResetEditSourceTurnID resets all changes to the "edit_source_turn_id" field.
+func (m *SubmissionMutation) ResetEditSourceTurnID() {
+	m.edit_source_turn_id = nil
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (m *SubmissionMutation) SetEditResultTurnID(s string) {
+	m.edit_result_turn_id = &s
+}
+
+// EditResultTurnID returns the value of the "edit_result_turn_id" field in the mutation.
+func (m *SubmissionMutation) EditResultTurnID() (r string, exists bool) {
+	v := m.edit_result_turn_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEditResultTurnID returns the old "edit_result_turn_id" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldEditResultTurnID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEditResultTurnID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEditResultTurnID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEditResultTurnID: %w", err)
+	}
+	return oldValue.EditResultTurnID, nil
+}
+
+// ResetEditResultTurnID resets all changes to the "edit_result_turn_id" field.
+func (m *SubmissionMutation) ResetEditResultTurnID() {
+	m.edit_result_turn_id = nil
+}
+
 // SetFingerprint sets the "fingerprint" field.
 func (m *SubmissionMutation) SetFingerprint(s string) {
 	m.fingerprint = &s
@@ -72252,7 +72326,7 @@ func (m *SubmissionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubmissionMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 24)
 	if m.key != nil {
 		fields = append(fields, submission.FieldKey)
 	}
@@ -72294,6 +72368,12 @@ func (m *SubmissionMutation) Fields() []string {
 	}
 	if m.status != nil {
 		fields = append(fields, submission.FieldStatus)
+	}
+	if m.edit_source_turn_id != nil {
+		fields = append(fields, submission.FieldEditSourceTurnID)
+	}
+	if m.edit_result_turn_id != nil {
+		fields = append(fields, submission.FieldEditResultTurnID)
 	}
 	if m.fingerprint != nil {
 		fields = append(fields, submission.FieldFingerprint)
@@ -72355,6 +72435,10 @@ func (m *SubmissionMutation) Field(name string) (ent.Value, bool) {
 		return m.Mode()
 	case submission.FieldStatus:
 		return m.Status()
+	case submission.FieldEditSourceTurnID:
+		return m.EditSourceTurnID()
+	case submission.FieldEditResultTurnID:
+		return m.EditResultTurnID()
 	case submission.FieldFingerprint:
 		return m.Fingerprint()
 	case submission.FieldModelAlias:
@@ -72408,6 +72492,10 @@ func (m *SubmissionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldMode(ctx)
 	case submission.FieldStatus:
 		return m.OldStatus(ctx)
+	case submission.FieldEditSourceTurnID:
+		return m.OldEditSourceTurnID(ctx)
+	case submission.FieldEditResultTurnID:
+		return m.OldEditResultTurnID(ctx)
 	case submission.FieldFingerprint:
 		return m.OldFingerprint(ctx)
 	case submission.FieldModelAlias:
@@ -72530,6 +72618,20 @@ func (m *SubmissionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStatus(v)
+		return nil
+	case submission.FieldEditSourceTurnID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEditSourceTurnID(v)
+		return nil
+	case submission.FieldEditResultTurnID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEditResultTurnID(v)
 		return nil
 	case submission.FieldFingerprint:
 		v, ok := value.(string)
@@ -72707,6 +72809,12 @@ func (m *SubmissionMutation) ResetField(name string) error {
 		return nil
 	case submission.FieldStatus:
 		m.ResetStatus()
+		return nil
+	case submission.FieldEditSourceTurnID:
+		m.ResetEditSourceTurnID()
+		return nil
+	case submission.FieldEditResultTurnID:
+		m.ResetEditResultTurnID()
 		return nil
 	case submission.FieldFingerprint:
 		m.ResetFingerprint()

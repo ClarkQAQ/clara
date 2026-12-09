@@ -43,6 +43,10 @@ const (
 	FieldMode = "mode"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
+	// FieldEditSourceTurnID holds the string denoting the edit_source_turn_id field in the database.
+	FieldEditSourceTurnID = "edit_source_turn_id"
+	// FieldEditResultTurnID holds the string denoting the edit_result_turn_id field in the database.
+	FieldEditResultTurnID = "edit_result_turn_id"
 	// FieldFingerprint holds the string denoting the fingerprint field in the database.
 	FieldFingerprint = "fingerprint"
 	// FieldModelAlias holds the string denoting the model_alias field in the database.
@@ -91,6 +95,8 @@ var Columns = []string{
 	FieldKnowledgeEdit,
 	FieldMode,
 	FieldStatus,
+	FieldEditSourceTurnID,
+	FieldEditResultTurnID,
 	FieldFingerprint,
 	FieldModelAlias,
 	FieldReasoningEffort,
@@ -130,6 +136,10 @@ var (
 	DefaultKnowledgeContext jsontext.Value
 	// DefaultKnowledgeEdit holds the default value on creation for the "knowledge_edit" field.
 	DefaultKnowledgeEdit bool
+	// DefaultEditSourceTurnID holds the default value on creation for the "edit_source_turn_id" field.
+	DefaultEditSourceTurnID string
+	// DefaultEditResultTurnID holds the default value on creation for the "edit_result_turn_id" field.
+	DefaultEditResultTurnID string
 	// DefaultFingerprint holds the default value on creation for the "fingerprint" field.
 	DefaultFingerprint string
 	// DefaultModelAlias holds the default value on creation for the "model_alias" field.
@@ -174,10 +184,12 @@ type Status string
 
 // Status values.
 const (
-	StatusQueued    Status = "queued"
-	StatusSteering  Status = "steering"
-	StatusDelivered Status = "delivered"
-	StatusRemoved   Status = "removed"
+	StatusQueued      Status = "queued"
+	StatusSteering    Status = "steering"
+	StatusDelivered   Status = "delivered"
+	StatusRemoved     Status = "removed"
+	StatusPendingEdit Status = "pending_edit"
+	StatusAppliedEdit Status = "applied_edit"
 )
 
 func (s Status) String() string {
@@ -187,7 +199,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusQueued, StatusSteering, StatusDelivered, StatusRemoved:
+	case StatusQueued, StatusSteering, StatusDelivered, StatusRemoved, StatusPendingEdit, StatusAppliedEdit:
 		return nil
 	default:
 		return fmt.Errorf("submission: invalid enum value for status field: %q", s)
@@ -250,6 +262,16 @@ func ByMode(opts ...sql.OrderTermOption) OrderOption {
 // ByStatus orders the results by the status field.
 func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+}
+
+// ByEditSourceTurnID orders the results by the edit_source_turn_id field.
+func ByEditSourceTurnID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEditSourceTurnID, opts...).ToFunc()
+}
+
+// ByEditResultTurnID orders the results by the edit_result_turn_id field.
+func ByEditResultTurnID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldEditResultTurnID, opts...).ToFunc()
 }
 
 // ByFingerprint orders the results by the fingerprint field.

@@ -397,12 +397,16 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		if err != nil {
 			return err
 		}
+		pendingEdit, err := pendingTurnEditExists(ctx, tx.Client(), conversation)
+		if err != nil {
+			return err
+		}
 		mode, queueAction := in.Mode, in.QueueAction
-		if rewriting || stopping {
+		if rewriting || stopping || pendingEdit {
 			mode, queueAction = "queue", ""
 		}
 		if source != nil && source.Approve {
-			if rewriting {
+			if rewriting || pendingEdit {
 				return ErrBusy
 			}
 			if err := approveLatestPlan(ctx, tx, c, in.ReplyTo); err != nil {
@@ -532,7 +536,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return err
 			}
 		}
-		if !rewriting && !stopping && (mode == "steer" || (turn == "" && pendingPlan == nil)) && (!c.QueuePaused || approval) && !c.Paused {
+		if !rewriting && !stopping && !pendingEdit && (mode == "steer" || (turn == "" && pendingPlan == nil)) && (!c.QueuePaused || approval) && !c.Paused {
 			next := result.MessageID
 			if mode == "queue" {
 				nextSubmission, err := nextQueuedSubmission(ctx, tx, conversation)
@@ -682,8 +686,17 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 
 func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string) error {
 	query := tx.Submission.Query().Where(queuedSubmissions(conversation)...)
+	edits := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.StatusEQ(sub.StatusPendingEdit))
 	if key != "" {
 		query.Where(sub.KeyEQ(key))
+		edits.Where(sub.ReplyToEQ(key))
+	}
+	reserved, err := edits.Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if reserved {
+		return ErrBusy
 	}
 	items, err := query.All(ctx)
 	if err != nil {
@@ -745,6 +758,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 func (s *Service) promoteQueues(ctx context.Context) error {
 	eligible := []predicate.Conversation{conv.ArchivedEQ(false), conv.LockedEQ(false), conv.PausedEQ(false), conv.QueuePausedEQ(false),
 		conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusQueued)),
+		conv.Not(conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusPendingEdit))),
 		conv.Not(conv.HasPlansWith(conversationplan.StateEQ(planPending))),
 		conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))),
 		conv.Not(conv.HasContextOperationsWith(activeContextOperationState()))}
@@ -842,6 +856,13 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 		if action == "steer" || action == "resume" {
 			if err := ensureNotStopping(ctx, tx, conversation); err != nil {
 				return err
+			}
+			pendingEdit, err := pendingTurnEditExists(ctx, tx.Client(), conversation)
+			if err != nil {
+				return err
+			}
+			if pendingEdit {
+				return ErrBusy
 			}
 		}
 		q, err := ReadQueue(ctx, tx, conversation)

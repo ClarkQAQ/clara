@@ -144,15 +144,16 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				return err
 			}
 			if includeActive {
+				retryTurn, retryMessage, edit, err := agent.RetryTarget(ctx, tx, selected)
+				if err != nil {
+					return err
+				}
 				if continueTurn == "" {
-					var edit *agent.EditableTurnInput
-					msg.RetryTurnId, msg.RetryMessageId, edit, err = agent.RetryTarget(ctx, tx, selected)
-					if err != nil {
-						return err
-					}
-					if edit != nil {
-						msg.EditableInput = &v1.EditableTurnInput{MessageId: edit.MessageID, Draft: edit.Draft, HasAttachments: edit.HasAttachments}
-					}
+					msg.RetryTurnId, msg.RetryMessageId = retryTurn, retryMessage
+				}
+				if edit != nil {
+					msg.EditableInput = &v1.EditableTurnInput{MessageId: edit.MessageID, Draft: edit.Draft, HasAttachments: edit.HasAttachments,
+						TurnId: edit.TurnID, Correction: edit.Correction}
 				}
 				msg.PendingQuestions, err = pendingTimelineQuestions(ctx, tx, id)
 				if err != nil {

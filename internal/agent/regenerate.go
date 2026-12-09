@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
 
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
@@ -29,15 +28,6 @@ const TimelineRegeneratedEvent = "timeline.regenerated"
 
 var ErrStaleRetry = apperror.New("retry_stale", "Only the latest reply can be regenerated")
 
-type EditableTurnInput struct {
-	MessageID, Draft string
-	HasAttachments   bool
-}
-
-type TurnInputEdit struct {
-	MessageID, Text string
-}
-
 type retryTarget struct {
 	run   *ent.Run
 	reply *ent.Message
@@ -57,33 +47,43 @@ func (t retryTarget) IDs() (turn, reply string) {
 	return turn, reply
 }
 
-// RetryTarget returns the only target that can be regenerated in this snapshot.
+// RetryTarget returns the current regeneration and editing targets.
 func RetryTarget(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation) (turnID, messageID string, edit *EditableTurnInput, err error) {
 	if conversation.Kind != "ordinary" || conversation.Archived || conversation.Locked || conversation.Paused {
 		return "", "", nil, nil
 	}
+	editable, err := latestEditableInput(ctx, tx.Client(), conversation)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if editable != nil {
+		correction, err := hasRecoveryBoundary(ctx, tx.Client(), editable.run)
+		if err != nil {
+			return "", "", nil, err
+		}
+		edit = &EditableTurnInput{TurnID: editable.run.ID, MessageID: editable.input[0].Key, Draft: editable.draft,
+			HasAttachments: len(editable.files) != 0, Correction: correction || editable.run.State == run.StateInterrupted}
+	}
 	if err := ensureIdle(ctx, tx, conversation.ID); err != nil {
 		if errors.Is(err, ErrBusy) {
-			return "", "", nil, nil
+			return "", "", edit, nil
 		}
 		return "", "", nil, err
 	}
 	blocked, err := hasUnconfirmedRun(ctx, tx.Client(), conversation.ID)
 	if err != nil || blocked {
-		return "", "", nil, err
+		return "", "", edit, err
 	}
 	target, err := latestRetryTarget(ctx, tx.Client(), conversation)
 	if err != nil || len(target.input) == 0 {
-		return "", "", nil, err
+		return "", "", edit, err
 	}
 	turnID, messageID = target.IDs()
-	edit, _, err = editableTurnInput(ctx, tx.Client(), target)
-	return turnID, messageID, edit, err
+	return turnID, messageID, edit, nil
 }
 
 func latestRetryTarget(ctx context.Context, client *ent.Client, conversation *ent.Conversation) (retryTarget, error) {
-	current, err := client.Run.Query().Where(run.ConversationIDEQ(conversation.ID), run.KindEQ(run.KindOrdinary), run.BackgroundTickEQ(false)).
-		Order(ent.Desc(run.FieldSequence)).First(ctx)
+	current, err := latestOrdinaryRecoveryRun(ctx, client, conversation.ID)
 	if err == nil {
 		if current.PlanID != "" {
 			return retryTarget{}, nil
@@ -160,8 +160,12 @@ func retryRunTarget(ctx context.Context, client *ent.Client, current *ent.Run) (
 			continue
 		}
 		item, err := client.Submission.Query().Where(submission.KeyEQ(row.Key),
-			submission.StatusIn(submission.StatusQueued, submission.StatusDelivered)).Only(ctx)
+			submission.Or(submission.StatusIn(submission.StatusQueued, submission.StatusDelivered),
+				submission.And(submission.StatusEQ(submission.StatusSteering), submission.TurnIDEQ(current.ID)))).Only(ctx)
 		if ent.IsNotFound(err) {
+			if len(row.Edges.TurnInputs) > 0 {
+				queued = append(queued, row)
+			}
 			continue
 		}
 		if err != nil {
@@ -184,7 +188,8 @@ func laterRecoveryMessages(ctx context.Context, client *ent.Client, current *ent
 	if len(input) > 1 {
 		return true, nil
 	}
-	queue := client.Submission.Query().Where(queuedSubmissions(current.ConversationID)...)
+	queue := client.Submission.Query().Where(submission.ConversationIDEQ(current.ConversationID),
+		submission.StatusIn(submission.StatusQueued, submission.StatusPendingEdit))
 	later := client.Message.Query().Where(message.ConversationIDEQ(current.ConversationID), message.SendKeyEQ(""),
 		message.Or(message.RoleIn("user", "channel", "clara", "callback"),
 			message.And(message.RoleIn("assistant", "attachment"), message.TurnIDNEQ(current.ID))))
@@ -199,69 +204,6 @@ func laterRecoveryMessages(ctx context.Context, client *ent.Client, current *ent
 		return queued, err
 	}
 	return later.Exist(ctx)
-}
-
-func editableTurnInput(ctx context.Context, client *ent.Client, target retryTarget) (*EditableTurnInput, *ent.Submission, error) {
-	if target.run == nil || (target.run.State != run.StateFailed && target.run.State != run.StateStopped) || len(target.input) != 1 {
-		return nil, nil, nil
-	}
-	input := target.input[0]
-	if input.Role != "user" || input.ChannelID != "web" {
-		return nil, nil, nil
-	}
-	files, err := messageBatchFiles(ctx, client, input.ConversationID, input)
-	if err != nil {
-		return nil, nil, err
-	}
-	edit := &EditableTurnInput{MessageID: input.Key, Draft: input.Body, HasAttachments: len(files[input.Key]) > 0}
-	item, err := client.Submission.Query().Where(submission.ConversationIDEQ(input.ConversationID), submission.KeyEQ(input.Key)).Only(ctx)
-	if item != nil {
-		edit.Draft = item.Draft
-	}
-	return edit, item, ent.MaskNotFound(err)
-}
-
-func applyTurnInputEdit(ctx context.Context, tx *ent.Tx, target retryTarget, edit TurnInputEdit) error {
-	allowed, item, err := editableTurnInput(ctx, tx.Client(), target)
-	if err != nil {
-		return err
-	}
-	if allowed == nil || allowed.MessageID != edit.MessageID {
-		return ErrStaleRetry
-	}
-	draft := strings.TrimSpace(edit.Text)
-	body := draft
-	var skills []ComposerSkill
-	if item != nil && len(item.Skills) > 0 {
-		if err := json.Unmarshal(item.Skills, &skills); err != nil {
-			return err
-		}
-	}
-	if len(skills) > 0 {
-		// Web submissions may store skill instructions before the original draft.
-		previous := strings.TrimSpace(item.Draft)
-		prefix := item.Body
-		if previous != "" {
-			var found bool
-			prefix, found = strings.CutSuffix(item.Body, "\n\n"+previous)
-			if !found {
-				prefix = ""
-			}
-		}
-		if prefix != "" {
-			body = strings.TrimSpace(prefix + "\n\n" + draft)
-		}
-	}
-	if len(body) > maxSubmissionTextBytes || (body == "" && !allowed.HasAttachments) {
-		return ErrInvalid
-	}
-	if err := tx.Message.UpdateOneID(target.input[0].ID).SetBody(body).Exec(ctx); err != nil {
-		return err
-	}
-	if item != nil {
-		return tx.Submission.UpdateOneID(item.ID).SetBody(body).SetDraft(draft).Exec(ctx)
-	}
-	return nil
 }
 
 func conversationalMessage() predicate.Message {
@@ -282,6 +224,12 @@ func inheritedInputBoundary(ctx context.Context, client *ent.Client, reply *ent.
 func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID, messageID string, selection *ModelSelection, edit *TurnInputEdit) (string, error) {
 	if (turnID == "") == (messageID == "") {
 		return "", ErrInvalid
+	}
+	if edit != nil {
+		if turnID == "" {
+			return "", ErrInvalid
+		}
+		return s.editLatestTurn(ctx, account, conversation, turnID, selection, *edit)
 	}
 	var replacement string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -329,63 +277,71 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 				return ErrBusy
 			}
 		}
-		alias, effort := c.ModelAlias, c.ReasoningEffort
-		if selection != nil {
-			alias, effort = selection.Alias, selection.Effort
-		}
-		if s.SelectModel != nil {
-			alias, err = s.SelectModel(ctx, tx, alias, effort)
-			if selection == nil && effort != "" && errors.Is(err, relay.ErrModel) {
-				alias, err = s.SelectModel(ctx, tx, c.ModelAlias, "")
-				effort = ""
-			}
-			if err != nil {
-				return err
-			}
-		}
-		source, err := retryHistory(ctx, tx, c, target)
+		model, err := s.retryModel(ctx, tx, c, selection)
 		if err != nil {
 			return err
 		}
-		if err := replaceAgentHistory(ctx, tx, conversation, source.version, source.history); err != nil {
-			return err
-		}
-		if edit != nil {
-			if err := applyTurnInputEdit(ctx, tx, target, *edit); err != nil {
-				return err
-			}
-		}
-		// Keep the old run in the ordinal calculation, even when it will be removed.
-		replacement = id.New("turn")
-		if _, err := createQueuedRun(ctx, tx, c, replacement, alias, effort, c.PlanMode); err != nil {
-			return err
-		}
-		if err := discardRetryOutput(ctx, tx, conversation, target); err != nil {
-			return err
-		}
-		for _, input := range target.input {
-			if err := tx.Message.Update().Where(message.ConversationIDEQ(conversation), messageBatchRows(input.Key)).
-				SetTurnID(replacement).Exec(ctx); err != nil {
-				return err
-			}
-			if err := addRunInput(ctx, tx, input, replacement, false); err != nil {
-				return err
-			}
-			if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).SetKnowledgeEdit(false).
-				SetStatus(submission.StatusSteering).Exec(ctx); err != nil {
-				return err
-			}
-		}
-		if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
-			return err
-		}
-		return insertEvent(ctx, s.DB, tx, conversation, "", TimelineRegeneratedEvent, "")
+		replacement, err = s.replaceReply(ctx, tx, c, target, model, c.PlanMode)
+		return err
 	})
 	if err != nil {
 		return "", err
 	}
 	s.signal()
 	return replacement, nil
+}
+
+func (s *Service) retryModel(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, selection *ModelSelection) (ModelSelection, error) {
+	choice := ModelSelection{Alias: chat.ModelAlias, Effort: chat.ReasoningEffort}
+	if selection != nil {
+		choice = *selection
+	}
+	if s.SelectModel == nil {
+		return choice, nil
+	}
+	alias, err := s.SelectModel(ctx, tx, choice.Alias, choice.Effort)
+	if selection == nil && choice.Effort != "" && errors.Is(err, relay.ErrModel) {
+		alias, err = s.SelectModel(ctx, tx, chat.ModelAlias, "")
+		choice.Effort = ""
+	}
+	choice.Alias = alias
+	return choice, err
+}
+
+func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, target retryTarget, selection ModelSelection, plan bool) (string, error) {
+	conversation := chat.ID
+	source, err := retryHistory(ctx, tx, chat, target)
+	if err != nil {
+		return "", err
+	}
+	if err := replaceAgentHistory(ctx, tx, conversation, source.version, source.history); err != nil {
+		return "", err
+	}
+	// Keep the old run in the ordinal calculation, even when it will be removed.
+	replacement := id.New("turn")
+	if _, err := createQueuedRun(ctx, tx, chat, replacement, selection.Alias, selection.Effort, plan); err != nil {
+		return "", err
+	}
+	if err := discardRetryOutput(ctx, tx, conversation, target); err != nil {
+		return "", err
+	}
+	for _, input := range target.input {
+		if err := tx.Message.Update().Where(message.ConversationIDEQ(conversation), messageBatchRows(input.Key)).
+			SetTurnID(replacement).Exec(ctx); err != nil {
+			return "", err
+		}
+		if err := addRunInput(ctx, tx, input, replacement, false); err != nil {
+			return "", err
+		}
+		if err := tx.Submission.Update().Where(submission.KeyEQ(input.Key)).SetTurnID(replacement).SetKnowledgeEdit(false).
+			SetStatus(submission.StatusSteering).Exec(ctx); err != nil {
+			return "", err
+		}
+	}
+	if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
+		return "", err
+	}
+	return replacement, insertEvent(ctx, s.DB, tx, conversation, "", TimelineRegeneratedEvent, "")
 }
 
 func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation, target retryTarget) (historySource, error) {

@@ -89,7 +89,7 @@ func hasRecordedRecoveryBoundary(ctx context.Context, client *ent.Client, curren
 		return true, nil
 	}
 	recorded, err := client.Event.Query().Where(event.ConversationIDEQ(current.ConversationID), event.TurnIDEQ(current.ID),
-		event.KindIn("tool.call", "tool.result", "tool", "question", "question.async", "task")).Exist(ctx)
+		event.KindIn(ToolBoundaryEvent, "tool.call", "tool.result", "tool", "question", "question.async", "task")).Exist(ctx)
 	if err != nil || recorded {
 		return recorded, err
 	}

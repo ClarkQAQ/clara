@@ -559,12 +559,12 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     data-reaction-open={reaction?.open || undefined}
     data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
     {moreFirst && more}
+    {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label="编辑消息" onClick={edit}><EditIcon /></TooltipButton>}
     {attachment && <DownloadFileButton file={attachment} report={report} />}
     {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
     {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
     {!moreFirst && more}
-    {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label="编辑消息" onClick={edit}><EditIcon /></TooltipButton>}
     {side && reaction?.open && <ClaraReactionPicker messageId={message.id} anchor={moreTrigger} {...reaction} />}
   </div>
 }

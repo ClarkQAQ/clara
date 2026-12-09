@@ -517,7 +517,7 @@ message GetTimelineResponse {
   ConversationPlan plan = 17;
   // Current proposal awaiting approval.
   ConversationPlan pending_plan = 18;
-  // Original web message eligible for editing and retrying.
+  // Latest web message eligible for editing.
   EditableTurnInput editable_input = 19;
 }
 
@@ -527,6 +527,10 @@ message EditableTurnInput {
   string draft = 2;
   // The message can be retried with empty text when it has attachments.
   bool has_attachments = 3;
+  // Turn whose input can be edited.
+  string turn_id = 4;
+  // Editing will submit a correction while retaining the original turn.
+  bool correction = 5;
 }
 
 // Turn file messages used to resolve links in message text. Each file message is displayed separately.
@@ -619,20 +623,20 @@ message SendMessageResponse {
   string status = 3;
 }
 
-// Regenerates a reply from a turn or reply message that is still eligible for retry.
+// Regenerates an eligible reply or applies an edit to the latest eligible input.
 message RegenerateReplyRequest {
   // Ordinary conversation ID.
   string id = 1;
-  // Supply one retry target from the latest GetTimeline response.
+  // Supply one retry or edit target from the latest GetTimeline response.
   oneof target {
-    // ID of the turn that can currently be retried.
+    // ID of the turn that can currently be retried or edited.
     string turn_id = 2;
     // ID of the reply that can currently be retried, such as a reply inherited by a branch.
     string message_id = 3;
   }
   // Model and reasoning settings for this retry. Omit to use the conversation settings.
   ModelSelection model_selection = 4;
-  // Optionally replace the original message text before retrying the turn.
+  // Optionally edit the latest input. This requires turn_id.
   TurnInputEdit edit = 5;
 }
 
@@ -641,12 +645,16 @@ message TurnInputEdit {
   string message_id = 1;
   // Edited draft. Existing attachments and composer skills are retained.
   string text = 2;
+  // Client idempotency key, up to 100 bytes. Reuse when retrying the same edit.
+  string request_id = 3;
 }
 
-// The new turn created by regenerating a reply.
+// The new turn or confirmation that an edit is pending.
 message RegenerateReplyResponse {
-  // New turn ID.
+  // New turn ID. Empty while an accepted edit is pending.
   string turn_id = 1;
+  // An edit is saved and will be applied after the original turn settles and any required confirmation is received.
+  bool edit_pending = 2;
 }
 
 // Continues an eligible failed, stopped, or acknowledged interrupted turn.
