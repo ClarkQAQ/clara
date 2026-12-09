@@ -82,9 +82,6 @@ func mergeMeta(current, patch map[string]any) map[string]any {
 }
 
 func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, operation string, entry *ent.File, oldPath string, changed bool) error {
-	if s.kind == sharedSkillSnapshot {
-		return nil
-	}
 	insert := tx.StorageChange.Create().SetAccountID(account).SetScope(string(s.kind)).
 		SetOperation(operation).SetNodeID(entry.ID).SetPath(entry.Path).SetMetaRevision(entry.MetaRevision).
 		SetCreatedAt(time.Now().UnixMilli())

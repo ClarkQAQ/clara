@@ -301,12 +301,16 @@ func (s *Service) continueTrackedPlan(ctx context.Context, j job, state *checkpo
 	next := *state
 	next.Complete, next.Final = false, ""
 	next.History = slices.Clone(state.History)
-	continuation := model.NewUserMessage("Continue executing the approved plan. Make concrete progress on the remaining steps. Use update_plan to report verified completion or a concrete blocker.")
-	continuation.Metadata = &model.MessageMetadata{Kind: model.MessageKindInternalTurn, TurnID: j.turn}
-	next.appendPendingInputs(continuation)
+	next.appendPlanContinuation(j.turn)
 	if err := s.save(ctx, j, &next); err != nil {
 		return err
 	}
 	*state = next
 	return nil
+}
+
+func (state *checkpoint) appendPlanContinuation(turn string) {
+	continuation := model.NewUserMessage("Continue executing the approved plan. Make concrete progress on the remaining steps. Use update_plan to report verified completion or a concrete blocker.")
+	continuation.Metadata = &model.MessageMetadata{Kind: model.MessageKindInternalTurn, TurnID: turn}
+	state.appendPendingInputs(continuation)
 }

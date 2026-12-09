@@ -31,8 +31,6 @@ const (
 	Instructions         Scope = "instructions"
 	ResidentInstructions Scope = "resident_instructions"
 	LegacyInstructions   Scope = "legacy_instructions"
-	Skills               Scope = "skills"
-	Stickers             Scope = "stickers"
 	SkillPacks           Scope = "skill_pack"
 	StickerPacks         Scope = "sticker_pack"
 	Index                Scope = "index"
@@ -147,7 +145,7 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		return "", fs.ErrInvalid
 	}
 	switch s.kind {
-	case Space, Skills, Stickers, SkillPacks, StickerPacks, Knowledge, sharedSkillSnapshot:
+	case Space, SkillPacks, StickerPacks, Knowledge:
 		return name, nil
 	case ConversationFiles:
 		if IsConversationFilePath(name) {

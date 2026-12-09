@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/http"
 	"os"
 	"path"
 	"slices"
@@ -17,7 +16,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"clara/internal/apperror"
 	"clara/internal/blob"
 )
 
@@ -30,9 +28,9 @@ func skillID(name string) bool {
 	return archiveComponent(name) && name != "__MACOSX" && name != ".DS_Store" && len(name) <= 255
 }
 
-func libraryZipEntries(source io.ReaderAt, size, maxFile int64, allowEmpty bool) (map[string]*zip.File, error) {
+func libraryZipEntries(source io.ReaderAt, size, maxFile int64) (map[string]*zip.File, error) {
 	archive, err := zip.NewReader(source, size)
-	if err != nil || !allowEmpty && len(archive.File) == 0 {
+	if err != nil {
 		return nil, fs.ErrInvalid
 	}
 	if len(archive.File) > blob.MaxTreeEntries {
@@ -81,13 +79,13 @@ func (u *skillUpload) close() {
 	}
 }
 
-func parseSkills(ctx context.Context, archive *blob.StagedContent, filename string, maxFile int64, pack bool) (_ *skillUpload, resultErr error) {
+func parseSkills(ctx context.Context, archive *blob.StagedContent, filename string, maxFile int64) (_ *skillUpload, resultErr error) {
 	file, err := archive.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
-	entries, err := libraryZipEntries(file, archive.Size, maxFile, pack)
+	entries, err := libraryZipEntries(file, archive.Size, maxFile)
 	if err != nil {
 		return nil, err
 	}
@@ -118,10 +116,6 @@ func parseSkills(ctx context.Context, archive *blob.StagedContent, filename stri
 			if !skillID(id) || relative == "" && !mode.IsDir() {
 				return nil, fs.ErrInvalid
 			}
-			manifest := entries[id+"/SKILL.md"]
-			if !pack && (manifest == nil || !manifest.Mode().IsRegular()) {
-				return nil, fs.ErrInvalid
-			}
 		}
 		if len(id)+len(relative)+2 > 4096 {
 			return nil, fs.ErrInvalid
@@ -141,9 +135,6 @@ func parseSkills(ctx context.Context, archive *blob.StagedContent, filename stri
 			item.Source = source
 		}
 		groups[id] = append(groups[id], item)
-	}
-	if len(groups) == 0 && !pack {
-		return nil, fs.ErrInvalid
 	}
 	upload.updates = make([]blob.TreeUpdate, 0, len(groups))
 	for id, files := range groups {
@@ -201,64 +192,4 @@ func conflictRevision(account, filename, archiveHash string, updates []blob.Tree
 	}
 	result.Revision = hex.EncodeToString(hash.Sum(nil))
 	return result
-}
-
-func (s *Server) uploadSkills(w http.ResponseWriter, r *http.Request, account string) {
-	ctx := r.Context()
-	archive, err := blob.StageContent(ctx, http.MaxBytesReader(w, r.Body, blob.MaxTreeBytes), blob.MaxTreeBytes)
-	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) || errors.Is(err, io.ErrUnexpectedEOF) {
-			apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "file_too_large_or_incomplete", "The file exceeds the size limit or was not uploaded completely")
-		} else {
-			s.libraryError(w, r, err)
-		}
-		return
-	}
-	defer archive.Close()
-	args := r.URL.Query()
-	if err := s.importSkillArchive(ctx, account, archive, args.Get("name"), args.Get("revision")); err != nil {
-		var conflicts skillConflicts
-		if errors.As(err, &conflicts) {
-			libraryJSON(w, http.StatusConflict, conflicts)
-			return
-		}
-		s.libraryError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) importSkillArchive(ctx context.Context, account string, archive *blob.StagedContent, filename, requested string) error {
-	parsed, err := parseSkills(ctx, archive, filename, s.Blobs.MaxFileBytes(), false)
-	if err != nil {
-		return err
-	}
-	defer parsed.close()
-	updates := parsed.updates
-	roots := make([]string, 0, len(updates))
-	for _, item := range updates {
-		roots = append(roots, item.Root)
-	}
-	store := s.Blobs.Scope(blob.Skills)
-	versions, err := store.TreeVersions(ctx, account, roots)
-	if err != nil {
-		return err
-	}
-	conflicts := conflictRevision(account, filename, archive.SHA256, updates, versions)
-	if requested == "" && len(conflicts.Conflicts) > 0 || requested != "" && requested != conflicts.Revision {
-		return conflicts
-	}
-	for i := range updates {
-		updates[i].Expected = versions[updates[i].Root]
-	}
-	err = store.ReplaceTrees(ctx, account, updates)
-	if !errors.Is(err, blob.ErrVersionConflict) {
-		return err
-	}
-	versions, err = store.TreeVersions(ctx, account, roots)
-	if err != nil {
-		return err
-	}
-	return conflictRevision(account, filename, archive.SHA256, updates, versions)
 }

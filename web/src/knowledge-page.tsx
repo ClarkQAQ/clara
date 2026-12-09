@@ -354,9 +354,10 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     setMenu(undefined)
     setPane(pane === next ? undefined : next)
   }
+  const shareLabel = role === 'owner' ? '分享所属空间' : '空间成员'
   const menuItems: SidebarMenuItem[] = [
-    {id:'share',label:'共享所属空间',icon:<UsersIcon />,action:() => {setMenu(undefined);setMembers(true)}},
-    {id:'link',label:copied ? '链接已复制' : '复制页面链接',icon:<LinkIcon />,action:() => {
+    {id:'share',label:shareLabel,icon:<UsersIcon />,action:() => {setMenu(undefined);setMembers(true)}},
+    {id:'link',label:copied ? '访问地址已复制' : '复制访问地址',icon:<LinkIcon />,action:() => {
       void navigator.clipboard.writeText(cloudPageURL(knowledgePath({spaceId:space.id,pageId}))).then(() => setCopied(true),report)
       setMenu(undefined)
     }},
@@ -385,8 +386,8 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
         role="status" title={syncMessage}>
         <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
       </span>
-      <button type="button" className="wiki-share-button" onClick={() => setMembers(true)} aria-label="共享所属空间">
-        <span className="wiki-member-avatar" aria-hidden="true">{space.name.slice(0,1)}</span><span className="wiki-share-label">共享</span>
+      <button type="button" className="wiki-share-button" onClick={() => setMembers(true)} aria-label={shareLabel}>
+        <span className="wiki-member-avatar" aria-hidden="true">{space.name.slice(0,1)}</span><span className="wiki-share-label">{role === 'owner' ? '分享' : '空间成员'}</span>
       </button>
       <TooltipButton type="button" className="icon" label="关闭页面" onClick={() => navigate({spaceId:space.id})}><CloseIcon /></TooltipButton>
     </div>

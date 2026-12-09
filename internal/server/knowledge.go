@@ -129,34 +129,6 @@ func (s *Server) ListMembers(ctx context.Context, req *connect.Request[v1.Knowle
 	})
 }
 
-func (s *Server) ListInvitations(ctx context.Context, req *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.ListKnowledgeSpacesRequest) (*v1.ListKnowledgeInvitationsResponse, error) {
-		page, err := s.Knowledge.ListInvitations(ctx, actor, msg.Cursor)
-		result := &v1.ListKnowledgeInvitationsResponse{NextCursor: page.NextCursor}
-		for _, invite := range page.Invitations {
-			space := asKnowledgeSpace(invite.Space)
-			space.Invited = true
-			result.Invitations = append(result.Invitations, &v1.KnowledgeInvitation{
-				Space: space, Member: asKnowledgeMember(invite.Member),
-			})
-		}
-		return result, err
-	})
-}
-
-func (s *Server) InviteMember(ctx context.Context, req *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.InviteKnowledgeMemberRequest) (*v1.KnowledgeMember, error) {
-		member, err := s.Knowledge.InviteMember(ctx, actor, msg.SpaceId, msg.Email, msg.Role)
-		return asKnowledgeMember(member), err
-	})
-}
-
-func (s *Server) RespondToInvite(ctx context.Context, req *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
-	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.RespondToKnowledgeInviteRequest) (*v1.KnowledgeEmpty, error) {
-		return &v1.KnowledgeEmpty{}, s.Knowledge.RespondInvitation(ctx, actor, msg.SpaceId, msg.Accept)
-	})
-}
-
 func (s *Server) RemoveMember(ctx context.Context, req *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.KnowledgeMemberKey) (*v1.KnowledgeEmpty, error) {
 		err := s.Knowledge.RemoveMember(ctx, actor, msg.SpaceId, msg.AccountId)

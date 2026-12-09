@@ -126,7 +126,10 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	if err := s.Blobs.Scope(blob.Instructions).Write(ctx, "one", "/AGENTS.md", []byte("account-rule-marker"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Blobs.Scope(blob.Skills).Write(ctx, "one", "/personal/SKILL.md", []byte("account-skill-marker"), 0600, true, false); err != nil {
+	if _, err := s.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "testing"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Scope(blob.SkillPacks).Write(ctx, "one", "/testing/example/SKILL.md", []byte("account-skill-marker"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{

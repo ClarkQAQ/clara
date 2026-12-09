@@ -635,7 +635,7 @@ func (x *ListConversationFilesResponse) GetNextPageToken() string {
 	return ""
 }
 
-// Skill describes a skill installed on the account.
+// Skill describes a member of an available skill pack.
 type Skill struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Skill display name, falling back to the directory name when no valid manifest name is available.
@@ -644,7 +644,7 @@ type Skill struct {
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// Path of the SKILL.md manifest in the workspace virtual file system.
 	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
-	// Display name of the skill pack, when this skill belongs to one.
+	// Display name of the skill pack.
 	PackName      string `protobuf:"bytes,4,opt,name=pack_name,json=packName,proto3" json:"pack_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -708,7 +708,7 @@ func (x *Skill) GetPackName() string {
 	return ""
 }
 
-// ListSkillsRequest enumerates skills on the current account.
+// ListSkillsRequest enumerates skills available to the current account.
 type ListSkillsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

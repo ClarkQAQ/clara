@@ -17,8 +17,7 @@ type SkillManifest struct {
 	Shared   bool
 }
 
-// DiscoverSkills visits standalone skills, owned pack members, and members of
-// accepted shared packs in their workspace namespaces.
+// DiscoverSkills visits skills in owned and accepted shared packs.
 func DiscoverSkills(ctx context.Context, store *blob.Store, account string, visit func(SkillManifest) error) error {
 	namespace := Namespace{Store: store, Account: account}
 	discover := func(root, packName string, shared bool) error {
@@ -52,9 +51,6 @@ func DiscoverSkills(ctx context.Context, store *blob.Store, account string, visi
 			}
 		}
 		return ctx.Err()
-	}
-	if err := discover(SkillsRoot, "", false); err != nil {
-		return err
 	}
 	packs, err := namespace.List(ctx, SkillPacksRoot)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

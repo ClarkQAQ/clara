@@ -963,222 +963,6 @@ func (x *ListKnowledgeMembersResponse) GetMembers() []*KnowledgeMember {
 	return nil
 }
 
-type KnowledgeInvitation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Space         *KnowledgeSpace        `protobuf:"bytes,1,opt,name=space,proto3" json:"space,omitempty"`
-	Member        *KnowledgeMember       `protobuf:"bytes,2,opt,name=member,proto3" json:"member,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *KnowledgeInvitation) Reset() {
-	*x = KnowledgeInvitation{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *KnowledgeInvitation) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*KnowledgeInvitation) ProtoMessage() {}
-
-func (x *KnowledgeInvitation) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use KnowledgeInvitation.ProtoReflect.Descriptor instead.
-func (*KnowledgeInvitation) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{16}
-}
-
-func (x *KnowledgeInvitation) GetSpace() *KnowledgeSpace {
-	if x != nil {
-		return x.Space
-	}
-	return nil
-}
-
-func (x *KnowledgeInvitation) GetMember() *KnowledgeMember {
-	if x != nil {
-		return x.Member
-	}
-	return nil
-}
-
-type ListKnowledgeInvitationsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Invitations   []*KnowledgeInvitation `protobuf:"bytes,1,rep,name=invitations,proto3" json:"invitations,omitempty"`
-	NextCursor    string                 `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListKnowledgeInvitationsResponse) Reset() {
-	*x = ListKnowledgeInvitationsResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListKnowledgeInvitationsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListKnowledgeInvitationsResponse) ProtoMessage() {}
-
-func (x *ListKnowledgeInvitationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListKnowledgeInvitationsResponse.ProtoReflect.Descriptor instead.
-func (*ListKnowledgeInvitationsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *ListKnowledgeInvitationsResponse) GetInvitations() []*KnowledgeInvitation {
-	if x != nil {
-		return x.Invitations
-	}
-	return nil
-}
-
-func (x *ListKnowledgeInvitationsResponse) GetNextCursor() string {
-	if x != nil {
-		return x.NextCursor
-	}
-	return ""
-}
-
-type InviteKnowledgeMemberRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *InviteKnowledgeMemberRequest) Reset() {
-	*x = InviteKnowledgeMemberRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InviteKnowledgeMemberRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InviteKnowledgeMemberRequest) ProtoMessage() {}
-
-func (x *InviteKnowledgeMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InviteKnowledgeMemberRequest.ProtoReflect.Descriptor instead.
-func (*InviteKnowledgeMemberRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *InviteKnowledgeMemberRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *InviteKnowledgeMemberRequest) GetEmail() string {
-	if x != nil {
-		return x.Email
-	}
-	return ""
-}
-
-func (x *InviteKnowledgeMemberRequest) GetRole() string {
-	if x != nil {
-		return x.Role
-	}
-	return ""
-}
-
-type RespondToKnowledgeInviteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	Accept        bool                   `protobuf:"varint,2,opt,name=accept,proto3" json:"accept,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RespondToKnowledgeInviteRequest) Reset() {
-	*x = RespondToKnowledgeInviteRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RespondToKnowledgeInviteRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RespondToKnowledgeInviteRequest) ProtoMessage() {}
-
-func (x *RespondToKnowledgeInviteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RespondToKnowledgeInviteRequest.ProtoReflect.Descriptor instead.
-func (*RespondToKnowledgeInviteRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *RespondToKnowledgeInviteRequest) GetSpaceId() string {
-	if x != nil {
-		return x.SpaceId
-	}
-	return ""
-}
-
-func (x *RespondToKnowledgeInviteRequest) GetAccept() bool {
-	if x != nil {
-		return x.Accept
-	}
-	return false
-}
-
 type UpdateKnowledgeMemberRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
@@ -1190,7 +974,7 @@ type UpdateKnowledgeMemberRequest struct {
 
 func (x *UpdateKnowledgeMemberRequest) Reset() {
 	*x = UpdateKnowledgeMemberRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[20]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1202,7 +986,7 @@ func (x *UpdateKnowledgeMemberRequest) String() string {
 func (*UpdateKnowledgeMemberRequest) ProtoMessage() {}
 
 func (x *UpdateKnowledgeMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[20]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1215,7 +999,7 @@ func (x *UpdateKnowledgeMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateKnowledgeMemberRequest.ProtoReflect.Descriptor instead.
 func (*UpdateKnowledgeMemberRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateKnowledgeMemberRequest) GetSpaceId() string {
@@ -1261,7 +1045,7 @@ type KnowledgePage struct {
 
 func (x *KnowledgePage) Reset() {
 	*x = KnowledgePage{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[21]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1273,7 +1057,7 @@ func (x *KnowledgePage) String() string {
 func (*KnowledgePage) ProtoMessage() {}
 
 func (x *KnowledgePage) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[21]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1286,7 +1070,7 @@ func (x *KnowledgePage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgePage.ProtoReflect.Descriptor instead.
 func (*KnowledgePage) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *KnowledgePage) GetId() string {
@@ -1392,7 +1176,7 @@ type ListKnowledgePagesRequest struct {
 
 func (x *ListKnowledgePagesRequest) Reset() {
 	*x = ListKnowledgePagesRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[22]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1404,7 +1188,7 @@ func (x *ListKnowledgePagesRequest) String() string {
 func (*ListKnowledgePagesRequest) ProtoMessage() {}
 
 func (x *ListKnowledgePagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[22]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1417,7 +1201,7 @@ func (x *ListKnowledgePagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnowledgePagesRequest.ProtoReflect.Descriptor instead.
 func (*ListKnowledgePagesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListKnowledgePagesRequest) GetSpaceId() string {
@@ -1458,7 +1242,7 @@ type ListKnowledgePagesResponse struct {
 
 func (x *ListKnowledgePagesResponse) Reset() {
 	*x = ListKnowledgePagesResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[23]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1470,7 +1254,7 @@ func (x *ListKnowledgePagesResponse) String() string {
 func (*ListKnowledgePagesResponse) ProtoMessage() {}
 
 func (x *ListKnowledgePagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[23]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1483,7 +1267,7 @@ func (x *ListKnowledgePagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnowledgePagesResponse.ProtoReflect.Descriptor instead.
 func (*ListKnowledgePagesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListKnowledgePagesResponse) GetPages() []*KnowledgePage {
@@ -1512,7 +1296,7 @@ type SearchKnowledgePagesRequest struct {
 
 func (x *SearchKnowledgePagesRequest) Reset() {
 	*x = SearchKnowledgePagesRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[24]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1524,7 +1308,7 @@ func (x *SearchKnowledgePagesRequest) String() string {
 func (*SearchKnowledgePagesRequest) ProtoMessage() {}
 
 func (x *SearchKnowledgePagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[24]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1537,7 +1321,7 @@ func (x *SearchKnowledgePagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchKnowledgePagesRequest.ProtoReflect.Descriptor instead.
 func (*SearchKnowledgePagesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SearchKnowledgePagesRequest) GetQuery() string {
@@ -1579,7 +1363,7 @@ type KnowledgeSearchHit struct {
 
 func (x *KnowledgeSearchHit) Reset() {
 	*x = KnowledgeSearchHit{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[25]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +1375,7 @@ func (x *KnowledgeSearchHit) String() string {
 func (*KnowledgeSearchHit) ProtoMessage() {}
 
 func (x *KnowledgeSearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[25]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +1388,7 @@ func (x *KnowledgeSearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeSearchHit.ProtoReflect.Descriptor instead.
 func (*KnowledgeSearchHit) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *KnowledgeSearchHit) GetPage() *KnowledgePage {
@@ -1638,7 +1422,7 @@ type SearchKnowledgePagesResponse struct {
 
 func (x *SearchKnowledgePagesResponse) Reset() {
 	*x = SearchKnowledgePagesResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[26]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1650,7 +1434,7 @@ func (x *SearchKnowledgePagesResponse) String() string {
 func (*SearchKnowledgePagesResponse) ProtoMessage() {}
 
 func (x *SearchKnowledgePagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[26]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1663,7 +1447,7 @@ func (x *SearchKnowledgePagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchKnowledgePagesResponse.ProtoReflect.Descriptor instead.
 func (*SearchKnowledgePagesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SearchKnowledgePagesResponse) GetHits() []*KnowledgeSearchHit {
@@ -1694,7 +1478,7 @@ type CreateKnowledgePageRequest struct {
 
 func (x *CreateKnowledgePageRequest) Reset() {
 	*x = CreateKnowledgePageRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[27]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1706,7 +1490,7 @@ func (x *CreateKnowledgePageRequest) String() string {
 func (*CreateKnowledgePageRequest) ProtoMessage() {}
 
 func (x *CreateKnowledgePageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[27]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1719,7 +1503,7 @@ func (x *CreateKnowledgePageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKnowledgePageRequest.ProtoReflect.Descriptor instead.
 func (*CreateKnowledgePageRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{27}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreateKnowledgePageRequest) GetSpaceId() string {
@@ -1780,7 +1564,7 @@ type UpdateKnowledgePageRequest struct {
 
 func (x *UpdateKnowledgePageRequest) Reset() {
 	*x = UpdateKnowledgePageRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[28]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +1576,7 @@ func (x *UpdateKnowledgePageRequest) String() string {
 func (*UpdateKnowledgePageRequest) ProtoMessage() {}
 
 func (x *UpdateKnowledgePageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[28]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +1589,7 @@ func (x *UpdateKnowledgePageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateKnowledgePageRequest.ProtoReflect.Descriptor instead.
 func (*UpdateKnowledgePageRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{28}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateKnowledgePageRequest) GetSpaceId() string {
@@ -1877,7 +1661,7 @@ type KnowledgeAttachment struct {
 
 func (x *KnowledgeAttachment) Reset() {
 	*x = KnowledgeAttachment{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[29]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1889,7 +1673,7 @@ func (x *KnowledgeAttachment) String() string {
 func (*KnowledgeAttachment) ProtoMessage() {}
 
 func (x *KnowledgeAttachment) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[29]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1902,7 +1686,7 @@ func (x *KnowledgeAttachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeAttachment.ProtoReflect.Descriptor instead.
 func (*KnowledgeAttachment) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{29}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *KnowledgeAttachment) GetId() string {
@@ -1949,7 +1733,7 @@ type ListKnowledgeAttachmentsResponse struct {
 
 func (x *ListKnowledgeAttachmentsResponse) Reset() {
 	*x = ListKnowledgeAttachmentsResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[30]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1961,7 +1745,7 @@ func (x *ListKnowledgeAttachmentsResponse) String() string {
 func (*ListKnowledgeAttachmentsResponse) ProtoMessage() {}
 
 func (x *ListKnowledgeAttachmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[30]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1974,7 +1758,7 @@ func (x *ListKnowledgeAttachmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnowledgeAttachmentsResponse.ProtoReflect.Descriptor instead.
 func (*ListKnowledgeAttachmentsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{30}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListKnowledgeAttachmentsResponse) GetAttachments() []*KnowledgeAttachment {
@@ -1995,7 +1779,7 @@ type CopyKnowledgeAttachmentRequest struct {
 
 func (x *CopyKnowledgeAttachmentRequest) Reset() {
 	*x = CopyKnowledgeAttachmentRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[31]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2007,7 +1791,7 @@ func (x *CopyKnowledgeAttachmentRequest) String() string {
 func (*CopyKnowledgeAttachmentRequest) ProtoMessage() {}
 
 func (x *CopyKnowledgeAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[31]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2020,7 +1804,7 @@ func (x *CopyKnowledgeAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyKnowledgeAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*CopyKnowledgeAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{31}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CopyKnowledgeAttachmentRequest) GetSpaceId() string {
@@ -2056,7 +1840,7 @@ type KnowledgeStepBatch struct {
 
 func (x *KnowledgeStepBatch) Reset() {
 	*x = KnowledgeStepBatch{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[32]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2068,7 +1852,7 @@ func (x *KnowledgeStepBatch) String() string {
 func (*KnowledgeStepBatch) ProtoMessage() {}
 
 func (x *KnowledgeStepBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[32]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2081,7 +1865,7 @@ func (x *KnowledgeStepBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgeStepBatch.ProtoReflect.Descriptor instead.
 func (*KnowledgeStepBatch) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{32}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *KnowledgeStepBatch) GetFromRevision() int64 {
@@ -2128,7 +1912,7 @@ type ApplyKnowledgePageStepsRequest struct {
 
 func (x *ApplyKnowledgePageStepsRequest) Reset() {
 	*x = ApplyKnowledgePageStepsRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[33]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2140,7 +1924,7 @@ func (x *ApplyKnowledgePageStepsRequest) String() string {
 func (*ApplyKnowledgePageStepsRequest) ProtoMessage() {}
 
 func (x *ApplyKnowledgePageStepsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[33]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2153,7 +1937,7 @@ func (x *ApplyKnowledgePageStepsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyKnowledgePageStepsRequest.ProtoReflect.Descriptor instead.
 func (*ApplyKnowledgePageStepsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{33}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ApplyKnowledgePageStepsRequest) GetSpaceId() string {
@@ -2215,7 +1999,7 @@ type ApplyKnowledgePageStepsResponse struct {
 
 func (x *ApplyKnowledgePageStepsResponse) Reset() {
 	*x = ApplyKnowledgePageStepsResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[34]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2227,7 +2011,7 @@ func (x *ApplyKnowledgePageStepsResponse) String() string {
 func (*ApplyKnowledgePageStepsResponse) ProtoMessage() {}
 
 func (x *ApplyKnowledgePageStepsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[34]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2240,7 +2024,7 @@ func (x *ApplyKnowledgePageStepsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyKnowledgePageStepsResponse.ProtoReflect.Descriptor instead.
 func (*ApplyKnowledgePageStepsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{34}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ApplyKnowledgePageStepsResponse) GetBatch() *KnowledgeStepBatch {
@@ -2269,7 +2053,7 @@ type WatchKnowledgePageRequest struct {
 
 func (x *WatchKnowledgePageRequest) Reset() {
 	*x = WatchKnowledgePageRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[35]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2065,7 @@ func (x *WatchKnowledgePageRequest) String() string {
 func (*WatchKnowledgePageRequest) ProtoMessage() {}
 
 func (x *WatchKnowledgePageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[35]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2078,7 @@ func (x *WatchKnowledgePageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchKnowledgePageRequest.ProtoReflect.Descriptor instead.
 func (*WatchKnowledgePageRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{35}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *WatchKnowledgePageRequest) GetSpaceId() string {
@@ -2338,7 +2122,7 @@ type KnowledgePagePresence struct {
 
 func (x *KnowledgePagePresence) Reset() {
 	*x = KnowledgePagePresence{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[36]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2350,7 +2134,7 @@ func (x *KnowledgePagePresence) String() string {
 func (*KnowledgePagePresence) ProtoMessage() {}
 
 func (x *KnowledgePagePresence) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[36]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2363,7 +2147,7 @@ func (x *KnowledgePagePresence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgePagePresence.ProtoReflect.Descriptor instead.
 func (*KnowledgePagePresence) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{36}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *KnowledgePagePresence) GetClientId() string {
@@ -2410,7 +2194,7 @@ type KnowledgePagePresenceList struct {
 
 func (x *KnowledgePagePresenceList) Reset() {
 	*x = KnowledgePagePresenceList{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[37]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2422,7 +2206,7 @@ func (x *KnowledgePagePresenceList) String() string {
 func (*KnowledgePagePresenceList) ProtoMessage() {}
 
 func (x *KnowledgePagePresenceList) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[37]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2435,7 +2219,7 @@ func (x *KnowledgePagePresenceList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KnowledgePagePresenceList.ProtoReflect.Descriptor instead.
 func (*KnowledgePagePresenceList) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{37}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *KnowledgePagePresenceList) GetViewers() []*KnowledgePagePresence {
@@ -2459,7 +2243,7 @@ type WatchKnowledgePageResponse struct {
 
 func (x *WatchKnowledgePageResponse) Reset() {
 	*x = WatchKnowledgePageResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[38]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2471,7 +2255,7 @@ func (x *WatchKnowledgePageResponse) String() string {
 func (*WatchKnowledgePageResponse) ProtoMessage() {}
 
 func (x *WatchKnowledgePageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[38]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2484,7 +2268,7 @@ func (x *WatchKnowledgePageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchKnowledgePageResponse.ProtoReflect.Descriptor instead.
 func (*WatchKnowledgePageResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{38}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WatchKnowledgePageResponse) GetUpdate() isWatchKnowledgePageResponse_Update {
@@ -2557,7 +2341,7 @@ type UpdateKnowledgePagePresenceRequest struct {
 
 func (x *UpdateKnowledgePagePresenceRequest) Reset() {
 	*x = UpdateKnowledgePagePresenceRequest{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[39]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +2353,7 @@ func (x *UpdateKnowledgePagePresenceRequest) String() string {
 func (*UpdateKnowledgePagePresenceRequest) ProtoMessage() {}
 
 func (x *UpdateKnowledgePagePresenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[39]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +2366,7 @@ func (x *UpdateKnowledgePagePresenceRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateKnowledgePagePresenceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateKnowledgePagePresenceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{39}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdateKnowledgePagePresenceRequest) GetSpaceId() string {
@@ -2636,7 +2420,7 @@ type OpenKnowledgePageChatResponse struct {
 
 func (x *OpenKnowledgePageChatResponse) Reset() {
 	*x = OpenKnowledgePageChatResponse{}
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[40]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2648,7 +2432,7 @@ func (x *OpenKnowledgePageChatResponse) String() string {
 func (*OpenKnowledgePageChatResponse) ProtoMessage() {}
 
 func (x *OpenKnowledgePageChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[40]
+	mi := &file_cloud_v1_knowledge_spaces_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2661,7 +2445,7 @@ func (x *OpenKnowledgePageChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenKnowledgePageChatResponse.ProtoReflect.Descriptor instead.
 func (*OpenKnowledgePageChatResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{40}
+	return file_cloud_v1_knowledge_spaces_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *OpenKnowledgePageChatResponse) GetConversationId() string {
@@ -2749,21 +2533,7 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tR\taccountId\"S\n" +
 	"\x1cListKnowledgeMembersResponse\x123\n" +
-	"\amembers\x18\x01 \x03(\v2\x19.cloud.v1.KnowledgeMemberR\amembers\"x\n" +
-	"\x13KnowledgeInvitation\x12.\n" +
-	"\x05space\x18\x01 \x01(\v2\x18.cloud.v1.KnowledgeSpaceR\x05space\x121\n" +
-	"\x06member\x18\x02 \x01(\v2\x19.cloud.v1.KnowledgeMemberR\x06member\"\x84\x01\n" +
-	" ListKnowledgeInvitationsResponse\x12?\n" +
-	"\vinvitations\x18\x01 \x03(\v2\x1d.cloud.v1.KnowledgeInvitationR\vinvitations\x12\x1f\n" +
-	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\"c\n" +
-	"\x1cInviteKnowledgeMemberRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x14\n" +
-	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
-	"\x04role\x18\x03 \x01(\tR\x04role\"T\n" +
-	"\x1fRespondToKnowledgeInviteRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x16\n" +
-	"\x06accept\x18\x02 \x01(\bR\x06accept\"l\n" +
+	"\amembers\x18\x01 \x03(\v2\x19.cloud.v1.KnowledgeMemberR\amembers\"l\n" +
 	"\x1cUpdateKnowledgeMemberRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
@@ -2887,7 +2657,7 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x06anchor\x18\x05 \x01(\rR\x06anchor\x12\x12\n" +
 	"\x04head\x18\x06 \x01(\rR\x04head\"H\n" +
 	"\x1dOpenKnowledgePageChatResponse\x12'\n" +
-	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId2\xa3\x12\n" +
+	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId2\x93\x10\n" +
 	"\x16KnowledgeSpacesService\x12Y\n" +
 	"\n" +
 	"ListSpaces\x12$.cloud.v1.ListKnowledgeSpacesRequest\x1a%.cloud.v1.ListKnowledgeSpacesResponse\x12N\n" +
@@ -2899,10 +2669,7 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x12ListKnowledgeTrash\x12#.cloud.v1.ListKnowledgeTrashRequest\x1a$.cloud.v1.ListKnowledgeTrashResponse\x12K\n" +
 	"\x13PurgeKnowledgeTrash\x12\x1a.cloud.v1.KnowledgePageKey\x1a\x18.cloud.v1.KnowledgeEmpty\x12I\n" +
 	"\x13ClearKnowledgeTrash\x12\x18.cloud.v1.KnowledgeEmpty\x1a\x18.cloud.v1.KnowledgeEmpty\x12R\n" +
-	"\vListMembers\x12\x1b.cloud.v1.KnowledgeSpaceKey\x1a&.cloud.v1.ListKnowledgeMembersResponse\x12c\n" +
-	"\x0fListInvitations\x12$.cloud.v1.ListKnowledgeSpacesRequest\x1a*.cloud.v1.ListKnowledgeInvitationsResponse\x12Q\n" +
-	"\fInviteMember\x12&.cloud.v1.InviteKnowledgeMemberRequest\x1a\x19.cloud.v1.KnowledgeMember\x12V\n" +
-	"\x0fRespondToInvite\x12).cloud.v1.RespondToKnowledgeInviteRequest\x1a\x18.cloud.v1.KnowledgeEmpty\x12F\n" +
+	"\vListMembers\x12\x1b.cloud.v1.KnowledgeSpaceKey\x1a&.cloud.v1.ListKnowledgeMembersResponse\x12F\n" +
 	"\fRemoveMember\x12\x1c.cloud.v1.KnowledgeMemberKey\x1a\x18.cloud.v1.KnowledgeEmpty\x12Q\n" +
 	"\fUpdateMember\x12&.cloud.v1.UpdateKnowledgeMemberRequest\x1a\x19.cloud.v1.KnowledgeMember\x12V\n" +
 	"\tListPages\x12#.cloud.v1.ListKnowledgePagesRequest\x1a$.cloud.v1.ListKnowledgePagesResponse\x12\\\n" +
@@ -2934,7 +2701,7 @@ func file_cloud_v1_knowledge_spaces_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_knowledge_spaces_proto_rawDescData
 }
 
-var file_cloud_v1_knowledge_spaces_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_cloud_v1_knowledge_spaces_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_cloud_v1_knowledge_spaces_proto_goTypes = []any{
 	(*KnowledgeEmpty)(nil),                     // 0: cloud.v1.KnowledgeEmpty
 	(*KnowledgeSpaceKey)(nil),                  // 1: cloud.v1.KnowledgeSpaceKey
@@ -2952,110 +2719,97 @@ var file_cloud_v1_knowledge_spaces_proto_goTypes = []any{
 	(*KnowledgeMember)(nil),                    // 13: cloud.v1.KnowledgeMember
 	(*KnowledgeMemberKey)(nil),                 // 14: cloud.v1.KnowledgeMemberKey
 	(*ListKnowledgeMembersResponse)(nil),       // 15: cloud.v1.ListKnowledgeMembersResponse
-	(*KnowledgeInvitation)(nil),                // 16: cloud.v1.KnowledgeInvitation
-	(*ListKnowledgeInvitationsResponse)(nil),   // 17: cloud.v1.ListKnowledgeInvitationsResponse
-	(*InviteKnowledgeMemberRequest)(nil),       // 18: cloud.v1.InviteKnowledgeMemberRequest
-	(*RespondToKnowledgeInviteRequest)(nil),    // 19: cloud.v1.RespondToKnowledgeInviteRequest
-	(*UpdateKnowledgeMemberRequest)(nil),       // 20: cloud.v1.UpdateKnowledgeMemberRequest
-	(*KnowledgePage)(nil),                      // 21: cloud.v1.KnowledgePage
-	(*ListKnowledgePagesRequest)(nil),          // 22: cloud.v1.ListKnowledgePagesRequest
-	(*ListKnowledgePagesResponse)(nil),         // 23: cloud.v1.ListKnowledgePagesResponse
-	(*SearchKnowledgePagesRequest)(nil),        // 24: cloud.v1.SearchKnowledgePagesRequest
-	(*KnowledgeSearchHit)(nil),                 // 25: cloud.v1.KnowledgeSearchHit
-	(*SearchKnowledgePagesResponse)(nil),       // 26: cloud.v1.SearchKnowledgePagesResponse
-	(*CreateKnowledgePageRequest)(nil),         // 27: cloud.v1.CreateKnowledgePageRequest
-	(*UpdateKnowledgePageRequest)(nil),         // 28: cloud.v1.UpdateKnowledgePageRequest
-	(*KnowledgeAttachment)(nil),                // 29: cloud.v1.KnowledgeAttachment
-	(*ListKnowledgeAttachmentsResponse)(nil),   // 30: cloud.v1.ListKnowledgeAttachmentsResponse
-	(*CopyKnowledgeAttachmentRequest)(nil),     // 31: cloud.v1.CopyKnowledgeAttachmentRequest
-	(*KnowledgeStepBatch)(nil),                 // 32: cloud.v1.KnowledgeStepBatch
-	(*ApplyKnowledgePageStepsRequest)(nil),     // 33: cloud.v1.ApplyKnowledgePageStepsRequest
-	(*ApplyKnowledgePageStepsResponse)(nil),    // 34: cloud.v1.ApplyKnowledgePageStepsResponse
-	(*WatchKnowledgePageRequest)(nil),          // 35: cloud.v1.WatchKnowledgePageRequest
-	(*KnowledgePagePresence)(nil),              // 36: cloud.v1.KnowledgePagePresence
-	(*KnowledgePagePresenceList)(nil),          // 37: cloud.v1.KnowledgePagePresenceList
-	(*WatchKnowledgePageResponse)(nil),         // 38: cloud.v1.WatchKnowledgePageResponse
-	(*UpdateKnowledgePagePresenceRequest)(nil), // 39: cloud.v1.UpdateKnowledgePagePresenceRequest
-	(*OpenKnowledgePageChatResponse)(nil),      // 40: cloud.v1.OpenKnowledgePageChatResponse
+	(*UpdateKnowledgeMemberRequest)(nil),       // 16: cloud.v1.UpdateKnowledgeMemberRequest
+	(*KnowledgePage)(nil),                      // 17: cloud.v1.KnowledgePage
+	(*ListKnowledgePagesRequest)(nil),          // 18: cloud.v1.ListKnowledgePagesRequest
+	(*ListKnowledgePagesResponse)(nil),         // 19: cloud.v1.ListKnowledgePagesResponse
+	(*SearchKnowledgePagesRequest)(nil),        // 20: cloud.v1.SearchKnowledgePagesRequest
+	(*KnowledgeSearchHit)(nil),                 // 21: cloud.v1.KnowledgeSearchHit
+	(*SearchKnowledgePagesResponse)(nil),       // 22: cloud.v1.SearchKnowledgePagesResponse
+	(*CreateKnowledgePageRequest)(nil),         // 23: cloud.v1.CreateKnowledgePageRequest
+	(*UpdateKnowledgePageRequest)(nil),         // 24: cloud.v1.UpdateKnowledgePageRequest
+	(*KnowledgeAttachment)(nil),                // 25: cloud.v1.KnowledgeAttachment
+	(*ListKnowledgeAttachmentsResponse)(nil),   // 26: cloud.v1.ListKnowledgeAttachmentsResponse
+	(*CopyKnowledgeAttachmentRequest)(nil),     // 27: cloud.v1.CopyKnowledgeAttachmentRequest
+	(*KnowledgeStepBatch)(nil),                 // 28: cloud.v1.KnowledgeStepBatch
+	(*ApplyKnowledgePageStepsRequest)(nil),     // 29: cloud.v1.ApplyKnowledgePageStepsRequest
+	(*ApplyKnowledgePageStepsResponse)(nil),    // 30: cloud.v1.ApplyKnowledgePageStepsResponse
+	(*WatchKnowledgePageRequest)(nil),          // 31: cloud.v1.WatchKnowledgePageRequest
+	(*KnowledgePagePresence)(nil),              // 32: cloud.v1.KnowledgePagePresence
+	(*KnowledgePagePresenceList)(nil),          // 33: cloud.v1.KnowledgePagePresenceList
+	(*WatchKnowledgePageResponse)(nil),         // 34: cloud.v1.WatchKnowledgePageResponse
+	(*UpdateKnowledgePagePresenceRequest)(nil), // 35: cloud.v1.UpdateKnowledgePagePresenceRequest
+	(*OpenKnowledgePageChatResponse)(nil),      // 36: cloud.v1.OpenKnowledgePageChatResponse
 }
 var file_cloud_v1_knowledge_spaces_proto_depIdxs = []int32{
 	8,  // 0: cloud.v1.ListKnowledgeTrashResponse.items:type_name -> cloud.v1.KnowledgeTrashItem
 	5,  // 1: cloud.v1.ListKnowledgeSpacesResponse.spaces:type_name -> cloud.v1.KnowledgeSpace
 	13, // 2: cloud.v1.ListKnowledgeMembersResponse.members:type_name -> cloud.v1.KnowledgeMember
-	5,  // 3: cloud.v1.KnowledgeInvitation.space:type_name -> cloud.v1.KnowledgeSpace
-	13, // 4: cloud.v1.KnowledgeInvitation.member:type_name -> cloud.v1.KnowledgeMember
-	16, // 5: cloud.v1.ListKnowledgeInvitationsResponse.invitations:type_name -> cloud.v1.KnowledgeInvitation
-	21, // 6: cloud.v1.ListKnowledgePagesResponse.pages:type_name -> cloud.v1.KnowledgePage
-	21, // 7: cloud.v1.KnowledgeSearchHit.page:type_name -> cloud.v1.KnowledgePage
-	25, // 8: cloud.v1.SearchKnowledgePagesResponse.hits:type_name -> cloud.v1.KnowledgeSearchHit
-	29, // 9: cloud.v1.ListKnowledgeAttachmentsResponse.attachments:type_name -> cloud.v1.KnowledgeAttachment
-	32, // 10: cloud.v1.ApplyKnowledgePageStepsResponse.batch:type_name -> cloud.v1.KnowledgeStepBatch
-	21, // 11: cloud.v1.ApplyKnowledgePageStepsResponse.page:type_name -> cloud.v1.KnowledgePage
-	36, // 12: cloud.v1.KnowledgePagePresenceList.viewers:type_name -> cloud.v1.KnowledgePagePresence
-	32, // 13: cloud.v1.WatchKnowledgePageResponse.batch:type_name -> cloud.v1.KnowledgeStepBatch
-	21, // 14: cloud.v1.WatchKnowledgePageResponse.page:type_name -> cloud.v1.KnowledgePage
-	37, // 15: cloud.v1.WatchKnowledgePageResponse.presence:type_name -> cloud.v1.KnowledgePagePresenceList
-	9,  // 16: cloud.v1.KnowledgeSpacesService.ListSpaces:input_type -> cloud.v1.ListKnowledgeSpacesRequest
-	11, // 17: cloud.v1.KnowledgeSpacesService.CreateSpace:input_type -> cloud.v1.CreateKnowledgeSpaceRequest
-	1,  // 18: cloud.v1.KnowledgeSpacesService.GetSpace:input_type -> cloud.v1.KnowledgeSpaceKey
-	12, // 19: cloud.v1.KnowledgeSpacesService.UpdateSpace:input_type -> cloud.v1.UpdateKnowledgeSpaceRequest
-	1,  // 20: cloud.v1.KnowledgeSpacesService.DeleteSpace:input_type -> cloud.v1.KnowledgeSpaceKey
-	1,  // 21: cloud.v1.KnowledgeSpacesService.RestoreSpace:input_type -> cloud.v1.KnowledgeSpaceKey
-	6,  // 22: cloud.v1.KnowledgeSpacesService.ListKnowledgeTrash:input_type -> cloud.v1.ListKnowledgeTrashRequest
-	2,  // 23: cloud.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:input_type -> cloud.v1.KnowledgePageKey
-	0,  // 24: cloud.v1.KnowledgeSpacesService.ClearKnowledgeTrash:input_type -> cloud.v1.KnowledgeEmpty
-	1,  // 25: cloud.v1.KnowledgeSpacesService.ListMembers:input_type -> cloud.v1.KnowledgeSpaceKey
-	9,  // 26: cloud.v1.KnowledgeSpacesService.ListInvitations:input_type -> cloud.v1.ListKnowledgeSpacesRequest
-	18, // 27: cloud.v1.KnowledgeSpacesService.InviteMember:input_type -> cloud.v1.InviteKnowledgeMemberRequest
-	19, // 28: cloud.v1.KnowledgeSpacesService.RespondToInvite:input_type -> cloud.v1.RespondToKnowledgeInviteRequest
-	14, // 29: cloud.v1.KnowledgeSpacesService.RemoveMember:input_type -> cloud.v1.KnowledgeMemberKey
-	20, // 30: cloud.v1.KnowledgeSpacesService.UpdateMember:input_type -> cloud.v1.UpdateKnowledgeMemberRequest
-	22, // 31: cloud.v1.KnowledgeSpacesService.ListPages:input_type -> cloud.v1.ListKnowledgePagesRequest
-	24, // 32: cloud.v1.KnowledgeSpacesService.SearchPages:input_type -> cloud.v1.SearchKnowledgePagesRequest
-	27, // 33: cloud.v1.KnowledgeSpacesService.CreatePage:input_type -> cloud.v1.CreateKnowledgePageRequest
-	2,  // 34: cloud.v1.KnowledgeSpacesService.GetPage:input_type -> cloud.v1.KnowledgePageKey
-	28, // 35: cloud.v1.KnowledgeSpacesService.UpdatePage:input_type -> cloud.v1.UpdateKnowledgePageRequest
-	2,  // 36: cloud.v1.KnowledgeSpacesService.DeletePage:input_type -> cloud.v1.KnowledgePageKey
-	2,  // 37: cloud.v1.KnowledgeSpacesService.RestorePage:input_type -> cloud.v1.KnowledgePageKey
-	2,  // 38: cloud.v1.KnowledgeSpacesService.ListAttachments:input_type -> cloud.v1.KnowledgePageKey
-	31, // 39: cloud.v1.KnowledgeSpacesService.CopyAttachment:input_type -> cloud.v1.CopyKnowledgeAttachmentRequest
-	33, // 40: cloud.v1.KnowledgeSpacesService.ApplyPageSteps:input_type -> cloud.v1.ApplyKnowledgePageStepsRequest
-	35, // 41: cloud.v1.KnowledgeSpacesService.WatchPage:input_type -> cloud.v1.WatchKnowledgePageRequest
-	39, // 42: cloud.v1.KnowledgeSpacesService.UpdatePagePresence:input_type -> cloud.v1.UpdateKnowledgePagePresenceRequest
-	2,  // 43: cloud.v1.KnowledgeSpacesService.OpenPageChat:input_type -> cloud.v1.KnowledgePageKey
-	10, // 44: cloud.v1.KnowledgeSpacesService.ListSpaces:output_type -> cloud.v1.ListKnowledgeSpacesResponse
-	5,  // 45: cloud.v1.KnowledgeSpacesService.CreateSpace:output_type -> cloud.v1.KnowledgeSpace
-	5,  // 46: cloud.v1.KnowledgeSpacesService.GetSpace:output_type -> cloud.v1.KnowledgeSpace
-	5,  // 47: cloud.v1.KnowledgeSpacesService.UpdateSpace:output_type -> cloud.v1.KnowledgeSpace
-	0,  // 48: cloud.v1.KnowledgeSpacesService.DeleteSpace:output_type -> cloud.v1.KnowledgeEmpty
-	0,  // 49: cloud.v1.KnowledgeSpacesService.RestoreSpace:output_type -> cloud.v1.KnowledgeEmpty
-	7,  // 50: cloud.v1.KnowledgeSpacesService.ListKnowledgeTrash:output_type -> cloud.v1.ListKnowledgeTrashResponse
-	0,  // 51: cloud.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:output_type -> cloud.v1.KnowledgeEmpty
-	0,  // 52: cloud.v1.KnowledgeSpacesService.ClearKnowledgeTrash:output_type -> cloud.v1.KnowledgeEmpty
-	15, // 53: cloud.v1.KnowledgeSpacesService.ListMembers:output_type -> cloud.v1.ListKnowledgeMembersResponse
-	17, // 54: cloud.v1.KnowledgeSpacesService.ListInvitations:output_type -> cloud.v1.ListKnowledgeInvitationsResponse
-	13, // 55: cloud.v1.KnowledgeSpacesService.InviteMember:output_type -> cloud.v1.KnowledgeMember
-	0,  // 56: cloud.v1.KnowledgeSpacesService.RespondToInvite:output_type -> cloud.v1.KnowledgeEmpty
-	0,  // 57: cloud.v1.KnowledgeSpacesService.RemoveMember:output_type -> cloud.v1.KnowledgeEmpty
-	13, // 58: cloud.v1.KnowledgeSpacesService.UpdateMember:output_type -> cloud.v1.KnowledgeMember
-	23, // 59: cloud.v1.KnowledgeSpacesService.ListPages:output_type -> cloud.v1.ListKnowledgePagesResponse
-	26, // 60: cloud.v1.KnowledgeSpacesService.SearchPages:output_type -> cloud.v1.SearchKnowledgePagesResponse
-	21, // 61: cloud.v1.KnowledgeSpacesService.CreatePage:output_type -> cloud.v1.KnowledgePage
-	21, // 62: cloud.v1.KnowledgeSpacesService.GetPage:output_type -> cloud.v1.KnowledgePage
-	21, // 63: cloud.v1.KnowledgeSpacesService.UpdatePage:output_type -> cloud.v1.KnowledgePage
-	0,  // 64: cloud.v1.KnowledgeSpacesService.DeletePage:output_type -> cloud.v1.KnowledgeEmpty
-	0,  // 65: cloud.v1.KnowledgeSpacesService.RestorePage:output_type -> cloud.v1.KnowledgeEmpty
-	30, // 66: cloud.v1.KnowledgeSpacesService.ListAttachments:output_type -> cloud.v1.ListKnowledgeAttachmentsResponse
-	29, // 67: cloud.v1.KnowledgeSpacesService.CopyAttachment:output_type -> cloud.v1.KnowledgeAttachment
-	34, // 68: cloud.v1.KnowledgeSpacesService.ApplyPageSteps:output_type -> cloud.v1.ApplyKnowledgePageStepsResponse
-	38, // 69: cloud.v1.KnowledgeSpacesService.WatchPage:output_type -> cloud.v1.WatchKnowledgePageResponse
-	0,  // 70: cloud.v1.KnowledgeSpacesService.UpdatePagePresence:output_type -> cloud.v1.KnowledgeEmpty
-	40, // 71: cloud.v1.KnowledgeSpacesService.OpenPageChat:output_type -> cloud.v1.OpenKnowledgePageChatResponse
-	44, // [44:72] is the sub-list for method output_type
-	16, // [16:44] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	17, // 3: cloud.v1.ListKnowledgePagesResponse.pages:type_name -> cloud.v1.KnowledgePage
+	17, // 4: cloud.v1.KnowledgeSearchHit.page:type_name -> cloud.v1.KnowledgePage
+	21, // 5: cloud.v1.SearchKnowledgePagesResponse.hits:type_name -> cloud.v1.KnowledgeSearchHit
+	25, // 6: cloud.v1.ListKnowledgeAttachmentsResponse.attachments:type_name -> cloud.v1.KnowledgeAttachment
+	28, // 7: cloud.v1.ApplyKnowledgePageStepsResponse.batch:type_name -> cloud.v1.KnowledgeStepBatch
+	17, // 8: cloud.v1.ApplyKnowledgePageStepsResponse.page:type_name -> cloud.v1.KnowledgePage
+	32, // 9: cloud.v1.KnowledgePagePresenceList.viewers:type_name -> cloud.v1.KnowledgePagePresence
+	28, // 10: cloud.v1.WatchKnowledgePageResponse.batch:type_name -> cloud.v1.KnowledgeStepBatch
+	17, // 11: cloud.v1.WatchKnowledgePageResponse.page:type_name -> cloud.v1.KnowledgePage
+	33, // 12: cloud.v1.WatchKnowledgePageResponse.presence:type_name -> cloud.v1.KnowledgePagePresenceList
+	9,  // 13: cloud.v1.KnowledgeSpacesService.ListSpaces:input_type -> cloud.v1.ListKnowledgeSpacesRequest
+	11, // 14: cloud.v1.KnowledgeSpacesService.CreateSpace:input_type -> cloud.v1.CreateKnowledgeSpaceRequest
+	1,  // 15: cloud.v1.KnowledgeSpacesService.GetSpace:input_type -> cloud.v1.KnowledgeSpaceKey
+	12, // 16: cloud.v1.KnowledgeSpacesService.UpdateSpace:input_type -> cloud.v1.UpdateKnowledgeSpaceRequest
+	1,  // 17: cloud.v1.KnowledgeSpacesService.DeleteSpace:input_type -> cloud.v1.KnowledgeSpaceKey
+	1,  // 18: cloud.v1.KnowledgeSpacesService.RestoreSpace:input_type -> cloud.v1.KnowledgeSpaceKey
+	6,  // 19: cloud.v1.KnowledgeSpacesService.ListKnowledgeTrash:input_type -> cloud.v1.ListKnowledgeTrashRequest
+	2,  // 20: cloud.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:input_type -> cloud.v1.KnowledgePageKey
+	0,  // 21: cloud.v1.KnowledgeSpacesService.ClearKnowledgeTrash:input_type -> cloud.v1.KnowledgeEmpty
+	1,  // 22: cloud.v1.KnowledgeSpacesService.ListMembers:input_type -> cloud.v1.KnowledgeSpaceKey
+	14, // 23: cloud.v1.KnowledgeSpacesService.RemoveMember:input_type -> cloud.v1.KnowledgeMemberKey
+	16, // 24: cloud.v1.KnowledgeSpacesService.UpdateMember:input_type -> cloud.v1.UpdateKnowledgeMemberRequest
+	18, // 25: cloud.v1.KnowledgeSpacesService.ListPages:input_type -> cloud.v1.ListKnowledgePagesRequest
+	20, // 26: cloud.v1.KnowledgeSpacesService.SearchPages:input_type -> cloud.v1.SearchKnowledgePagesRequest
+	23, // 27: cloud.v1.KnowledgeSpacesService.CreatePage:input_type -> cloud.v1.CreateKnowledgePageRequest
+	2,  // 28: cloud.v1.KnowledgeSpacesService.GetPage:input_type -> cloud.v1.KnowledgePageKey
+	24, // 29: cloud.v1.KnowledgeSpacesService.UpdatePage:input_type -> cloud.v1.UpdateKnowledgePageRequest
+	2,  // 30: cloud.v1.KnowledgeSpacesService.DeletePage:input_type -> cloud.v1.KnowledgePageKey
+	2,  // 31: cloud.v1.KnowledgeSpacesService.RestorePage:input_type -> cloud.v1.KnowledgePageKey
+	2,  // 32: cloud.v1.KnowledgeSpacesService.ListAttachments:input_type -> cloud.v1.KnowledgePageKey
+	27, // 33: cloud.v1.KnowledgeSpacesService.CopyAttachment:input_type -> cloud.v1.CopyKnowledgeAttachmentRequest
+	29, // 34: cloud.v1.KnowledgeSpacesService.ApplyPageSteps:input_type -> cloud.v1.ApplyKnowledgePageStepsRequest
+	31, // 35: cloud.v1.KnowledgeSpacesService.WatchPage:input_type -> cloud.v1.WatchKnowledgePageRequest
+	35, // 36: cloud.v1.KnowledgeSpacesService.UpdatePagePresence:input_type -> cloud.v1.UpdateKnowledgePagePresenceRequest
+	2,  // 37: cloud.v1.KnowledgeSpacesService.OpenPageChat:input_type -> cloud.v1.KnowledgePageKey
+	10, // 38: cloud.v1.KnowledgeSpacesService.ListSpaces:output_type -> cloud.v1.ListKnowledgeSpacesResponse
+	5,  // 39: cloud.v1.KnowledgeSpacesService.CreateSpace:output_type -> cloud.v1.KnowledgeSpace
+	5,  // 40: cloud.v1.KnowledgeSpacesService.GetSpace:output_type -> cloud.v1.KnowledgeSpace
+	5,  // 41: cloud.v1.KnowledgeSpacesService.UpdateSpace:output_type -> cloud.v1.KnowledgeSpace
+	0,  // 42: cloud.v1.KnowledgeSpacesService.DeleteSpace:output_type -> cloud.v1.KnowledgeEmpty
+	0,  // 43: cloud.v1.KnowledgeSpacesService.RestoreSpace:output_type -> cloud.v1.KnowledgeEmpty
+	7,  // 44: cloud.v1.KnowledgeSpacesService.ListKnowledgeTrash:output_type -> cloud.v1.ListKnowledgeTrashResponse
+	0,  // 45: cloud.v1.KnowledgeSpacesService.PurgeKnowledgeTrash:output_type -> cloud.v1.KnowledgeEmpty
+	0,  // 46: cloud.v1.KnowledgeSpacesService.ClearKnowledgeTrash:output_type -> cloud.v1.KnowledgeEmpty
+	15, // 47: cloud.v1.KnowledgeSpacesService.ListMembers:output_type -> cloud.v1.ListKnowledgeMembersResponse
+	0,  // 48: cloud.v1.KnowledgeSpacesService.RemoveMember:output_type -> cloud.v1.KnowledgeEmpty
+	13, // 49: cloud.v1.KnowledgeSpacesService.UpdateMember:output_type -> cloud.v1.KnowledgeMember
+	19, // 50: cloud.v1.KnowledgeSpacesService.ListPages:output_type -> cloud.v1.ListKnowledgePagesResponse
+	22, // 51: cloud.v1.KnowledgeSpacesService.SearchPages:output_type -> cloud.v1.SearchKnowledgePagesResponse
+	17, // 52: cloud.v1.KnowledgeSpacesService.CreatePage:output_type -> cloud.v1.KnowledgePage
+	17, // 53: cloud.v1.KnowledgeSpacesService.GetPage:output_type -> cloud.v1.KnowledgePage
+	17, // 54: cloud.v1.KnowledgeSpacesService.UpdatePage:output_type -> cloud.v1.KnowledgePage
+	0,  // 55: cloud.v1.KnowledgeSpacesService.DeletePage:output_type -> cloud.v1.KnowledgeEmpty
+	0,  // 56: cloud.v1.KnowledgeSpacesService.RestorePage:output_type -> cloud.v1.KnowledgeEmpty
+	26, // 57: cloud.v1.KnowledgeSpacesService.ListAttachments:output_type -> cloud.v1.ListKnowledgeAttachmentsResponse
+	25, // 58: cloud.v1.KnowledgeSpacesService.CopyAttachment:output_type -> cloud.v1.KnowledgeAttachment
+	30, // 59: cloud.v1.KnowledgeSpacesService.ApplyPageSteps:output_type -> cloud.v1.ApplyKnowledgePageStepsResponse
+	34, // 60: cloud.v1.KnowledgeSpacesService.WatchPage:output_type -> cloud.v1.WatchKnowledgePageResponse
+	0,  // 61: cloud.v1.KnowledgeSpacesService.UpdatePagePresence:output_type -> cloud.v1.KnowledgeEmpty
+	36, // 62: cloud.v1.KnowledgeSpacesService.OpenPageChat:output_type -> cloud.v1.OpenKnowledgePageChatResponse
+	38, // [38:63] is the sub-list for method output_type
+	13, // [13:38] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_knowledge_spaces_proto_init() }
@@ -3065,9 +2819,9 @@ func file_cloud_v1_knowledge_spaces_proto_init() {
 	}
 	file_cloud_v1_knowledge_spaces_proto_msgTypes[5].OneofWrappers = []any{}
 	file_cloud_v1_knowledge_spaces_proto_msgTypes[12].OneofWrappers = []any{}
-	file_cloud_v1_knowledge_spaces_proto_msgTypes[28].OneofWrappers = []any{}
-	file_cloud_v1_knowledge_spaces_proto_msgTypes[33].OneofWrappers = []any{}
-	file_cloud_v1_knowledge_spaces_proto_msgTypes[38].OneofWrappers = []any{
+	file_cloud_v1_knowledge_spaces_proto_msgTypes[24].OneofWrappers = []any{}
+	file_cloud_v1_knowledge_spaces_proto_msgTypes[29].OneofWrappers = []any{}
+	file_cloud_v1_knowledge_spaces_proto_msgTypes[34].OneofWrappers = []any{
 		(*WatchKnowledgePageResponse_Batch)(nil),
 		(*WatchKnowledgePageResponse_Page)(nil),
 		(*WatchKnowledgePageResponse_Presence)(nil),
@@ -3078,7 +2832,7 @@ func file_cloud_v1_knowledge_spaces_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_knowledge_spaces_proto_rawDesc), len(file_cloud_v1_knowledge_spaces_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   41,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

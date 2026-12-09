@@ -129,6 +129,11 @@ type outputAttachment struct {
 	share string
 }
 
+const (
+	retiredSkillSource   blob.Scope = "skills"
+	retiredStickerSource blob.Scope = "stickers"
+)
+
 func outputSource(name string) (outputAttachment, error) {
 	target, err := agentfs.ResolveWorkspace(name, agentfs.DefaultCwd, "")
 	if err != nil || target.Scheme != "local" || name == "" {
@@ -139,6 +144,13 @@ func outputSource(name string) (outputAttachment, error) {
 	}
 	if share, relative, ok := agentfs.SharedPath(target.Path); ok && relative != "/" {
 		return outputAttachment{scope: blob.StickerPacks, path: relative, share: share}, nil
+	}
+	// Retain the source identity for matching a send saved before these mounts were removed.
+	if relative, ok := strings.CutPrefix(target.Path, "/mnt/skills/"); ok {
+		return outputAttachment{scope: retiredSkillSource, path: "/" + relative}, nil
+	}
+	if relative, ok := strings.CutPrefix(target.Path, "/mnt/stickers/"); ok {
+		return outputAttachment{scope: retiredStickerSource, path: "/" + relative}, nil
 	}
 	workspace := agentfs.Namespace{WorkspaceOptions: agentfs.WorkspaceOptions{ResidentInstructions: true}}
 	scope, location, ok := workspace.AccountPath(target.Path)
@@ -279,6 +291,11 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 				result.reference = messageReference(saved)
 			}
 			return nil
+		}
+		for _, source := range sources {
+			if source.scope == retiredSkillSource || source.scope == retiredStickerSource {
+				return ErrInvalid
+			}
 		}
 		platform := "web"
 		var binding *ent.ChannelBinding

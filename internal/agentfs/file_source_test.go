@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"clara/internal/blob"
+	"clara/internal/testutil/sharefixture"
 	corefs "clara/pkg/tool/fs"
 )
 
@@ -57,12 +58,7 @@ func TestFileSourceRechecksSharedGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.InviteMember(ctx, "one", entry.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RespondToInvite(ctx, "two", entry.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, store, "one", "two", blob.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
 	files := Files{Store: store, Account: "two"}
 	unreadable := SharedRoot + "/" + entry.ID + "/unavailable.png"
 	if _, err := files.ReadFileSource(ctx, unreadable, 20); !errors.Is(err, fs.ErrNotExist) {

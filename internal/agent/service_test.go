@@ -14,6 +14,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/entstore"
@@ -46,7 +47,7 @@ func testServiceWithDatabase(t *testing.T, database *entstore.Store, cfg config.
 			t.Fatal(err)
 		}
 		if err := database.AccountPreference.Create().SetAccountID(account).SetComposer([]byte(`{"defaultPlanMode":false}`)).
-			OnConflict().Ignore().Exec(ctx); err != nil {
+			OnConflictColumns(accountpreference.FieldAccountID).Ignore().Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}

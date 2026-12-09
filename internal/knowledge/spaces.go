@@ -3,10 +3,7 @@ package knowledge
 import (
 	"context"
 	"io/fs"
-	"net/mail"
 	"path"
-	"strconv"
-	"strings"
 	"time"
 
 	"clara/internal/blob"
@@ -357,11 +354,8 @@ func (s *Service) ListMembers(ctx context.Context, actor, spaceID string) ([]Mem
 		if role == RoleOwner {
 			result[0].Email = person.Email
 		}
-		query := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID))
-		if role != RoleOwner {
-			query.Where(storagegrant.JoinedAtGT(0))
-		}
-		rows, err := query.WithRecipient().Order(ent.Asc(storagegrant.FieldID)).All(ctx)
+		rows, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID),
+			storagegrant.JoinedAtGT(0)).WithRecipient().Order(ent.Asc(storagegrant.FieldID)).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -377,42 +371,6 @@ func (s *Service) ListMembers(ctx context.Context, actor, spaceID string) ([]Mem
 	return result, err
 }
 
-func (s *Service) InviteMember(ctx context.Context, actor, spaceID, email, role string) (Member, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	parsed, err := mail.ParseAddress(email)
-	if err != nil || parsed.Address != email || len(email) > 254 || !validMemberRole(role) {
-		return Member{}, fs.ErrInvalid
-	}
-	var result Member
-	err = s.ownerWrite(ctx, spaceID, func(tx *ent.Tx) error {
-		space, err := ownedSpace(ctx, tx.Client(), actor, spaceID)
-		if err != nil {
-			return err
-		}
-		target, err := tx.Account.Query().Where(account.EmailEQ(email), account.DisabledEQ(false)).Only(ctx)
-		if err != nil {
-			return err
-		}
-		if target.ID == actor {
-			return fs.ErrInvalid
-		}
-		value, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.AccountIDEQ(target.ID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			value, err = tx.StorageGrant.Create().SetNodeID(space.StorageNodeID).SetOwnerID(space.OwnerID).SetAccountID(target.ID).
-				SetRole(role).SetCreatedAt(time.Now().UnixMilli()).Save(ctx)
-		}
-		if err != nil {
-			return err
-		}
-		if value.Role != role {
-			return fs.ErrExist
-		}
-		result = toMember(spaceID, value, target)
-		return nil
-	})
-	return result, err
-}
-
 func (s *Service) UpdateMember(ctx context.Context, actor, spaceID, accountID, role string) (Member, error) {
 	if !validMemberRole(role) || accountID == actor {
 		return Member{}, fs.ErrInvalid
@@ -423,7 +381,8 @@ func (s *Service) UpdateMember(ctx context.Context, actor, spaceID, accountID, r
 		if err != nil {
 			return err
 		}
-		value, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.AccountIDEQ(accountID)).WithRecipient().Only(ctx)
+		value, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID),
+			storagegrant.AccountIDEQ(accountID), storagegrant.JoinedAtGT(0)).WithRecipient().Only(ctx)
 		if err != nil {
 			return err
 		}
@@ -446,8 +405,12 @@ func (s *Service) RemoveMember(ctx context.Context, actor, spaceID, accountID st
 		if accountID == space.OwnerID || (role != RoleOwner && accountID != actor) {
 			return fs.ErrPermission
 		}
-		_, err = tx.StorageGrant.Delete().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.AccountIDEQ(accountID)).Exec(ctx)
-		return err
+		removed, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.OwnerIDEQ(space.OwnerID),
+			storagegrant.AccountIDEQ(accountID), storagegrant.JoinedAtGT(0)).Exec(ctx)
+		if err != nil || removed == 0 || role != RoleOwner {
+			return err
+		}
+		return blob.BlockRemovedShareMember(ctx, tx, space.StorageNodeID, space.OwnerID, accountID)
 	})
 }
 
@@ -457,75 +420,4 @@ func ownedSpace(ctx context.Context, client *ent.Client, actor, spaceID string) 
 		err = fs.ErrPermission
 	}
 	return space, err
-}
-
-func (s *Service) ListInvitations(ctx context.Context, actor, cursor string) (InvitationList, error) {
-	key := cursorKey("storage-invites", actor)
-	after, err := decodeCursor(key, cursor)
-	if err != nil {
-		return InvitationList{}, err
-	}
-	var afterID int
-	if after != "" {
-		afterID, err = strconv.Atoi(after)
-		if err != nil || afterID < 1 {
-			return InvitationList{}, fs.ErrInvalid
-		}
-	}
-	var result InvitationList
-	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
-		if err := AuthorizeAccount(ctx, tx.Client(), actor); err != nil {
-			return err
-		}
-		rows, err := tx.StorageGrant.Query().Where(storagegrant.AccountIDEQ(actor), storagegrant.JoinedAtEQ(0), storagegrant.IDGT(afterID),
-			func(selector *sql.Selector) {
-				spaces := sql.Table(wikispace.Table)
-				active := sql.Select(spaces.C(wikispace.FieldStorageNodeID)).From(spaces).Where(sql.EQ(spaces.C(wikispace.FieldDeletedAt), 0))
-				selector.Where(sql.In(selector.C(storagegrant.FieldNodeID), active))
-			}).WithRecipient().Order(ent.Asc(storagegrant.FieldID)).Limit(pageSize + 1).All(ctx)
-		if err != nil {
-			return err
-		}
-		if len(rows) > pageSize {
-			rows = rows[:pageSize]
-			result.NextCursor = encodeCursor(key, strconv.Itoa(rows[pageSize-1].ID))
-		}
-		result.Invitations = make([]Invitation, 0, len(rows))
-		for _, row := range rows {
-			space, err := tx.WikiSpace.Query().Where(wikispace.StorageNodeIDEQ(row.NodeID), wikispace.OwnerIDEQ(row.OwnerID)).Only(ctx)
-			if err != nil {
-				return normalizeError(err)
-			}
-			result.Invitations = append(result.Invitations, Invitation{Space: toSpace(space, row.Role, false), Member: toMember(space.ID, row, row.Edges.Recipient)})
-		}
-		return nil
-	})
-	return result, err
-}
-
-func (s *Service) RespondInvitation(ctx context.Context, actor, spaceID string, accept bool) error {
-	return s.ownerWrite(ctx, spaceID, func(tx *ent.Tx) error {
-		if err := AuthorizeAccount(ctx, tx.Client(), actor); err != nil {
-			return err
-		}
-		space, err := tx.WikiSpace.Query().Where(wikispace.IDEQ(spaceID), wikispace.DeletedAtEQ(0)).Only(ctx)
-		if err != nil {
-			return err
-		}
-		row, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(space.StorageNodeID), storagegrant.AccountIDEQ(actor),
-			storagegrant.OwnerIDEQ(space.OwnerID)).Only(ctx)
-		if err != nil {
-			return err
-		}
-		if row.JoinedAt > 0 {
-			if accept {
-				return nil
-			}
-			return fs.ErrInvalid
-		}
-		if !accept {
-			return tx.StorageGrant.DeleteOneID(row.ID).Exec(ctx)
-		}
-		return tx.StorageGrant.UpdateOneID(row.ID).SetJoinedAt(time.Now().UnixMilli()).Exec(ctx)
-	})
 }

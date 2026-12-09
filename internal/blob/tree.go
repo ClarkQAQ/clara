@@ -246,7 +246,7 @@ func (s *ScopedStore) prepareTree(ctx context.Context, update TreeUpdate, remain
 				return nil, fs.ErrInvalid
 			}
 			size := treeFileSize(file)
-			if file.Source != nil && (len(file.Body) != 0 || s.kind != Skills && !s.kind.isPack()) {
+			if file.Source != nil && (len(file.Body) != 0 || !s.kind.isPack()) {
 				return nil, fs.ErrInvalid
 			}
 			if size > s.MaxFileBytes() || size > *remainingBytes {

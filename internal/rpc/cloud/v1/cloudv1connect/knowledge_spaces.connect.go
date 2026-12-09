@@ -63,15 +63,6 @@ const (
 	// KnowledgeSpacesServiceListMembersProcedure is the fully-qualified name of the
 	// KnowledgeSpacesService's ListMembers RPC.
 	KnowledgeSpacesServiceListMembersProcedure = "/cloud.v1.KnowledgeSpacesService/ListMembers"
-	// KnowledgeSpacesServiceListInvitationsProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's ListInvitations RPC.
-	KnowledgeSpacesServiceListInvitationsProcedure = "/cloud.v1.KnowledgeSpacesService/ListInvitations"
-	// KnowledgeSpacesServiceInviteMemberProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's InviteMember RPC.
-	KnowledgeSpacesServiceInviteMemberProcedure = "/cloud.v1.KnowledgeSpacesService/InviteMember"
-	// KnowledgeSpacesServiceRespondToInviteProcedure is the fully-qualified name of the
-	// KnowledgeSpacesService's RespondToInvite RPC.
-	KnowledgeSpacesServiceRespondToInviteProcedure = "/cloud.v1.KnowledgeSpacesService/RespondToInvite"
 	// KnowledgeSpacesServiceRemoveMemberProcedure is the fully-qualified name of the
 	// KnowledgeSpacesService's RemoveMember RPC.
 	KnowledgeSpacesServiceRemoveMemberProcedure = "/cloud.v1.KnowledgeSpacesService/RemoveMember"
@@ -139,14 +130,8 @@ type KnowledgeSpacesServiceClient interface {
 	PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
 	ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListMembers lists space members and pending invitations.
+	// ListMembers lists space members.
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
-	// ListInvitations lists invitations received by the current account.
-	ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error)
-	// InviteMember invites a registered account by email.
-	InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// RespondToInvite accepts or declines an invitation.
-	RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// RemoveMember removes a member and revokes space access.
 	RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// UpdateMember changes a member's edit or read access.
@@ -254,24 +239,6 @@ func NewKnowledgeSpacesServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListMembers")),
 			connect.WithClientOptions(opts...),
 		),
-		listInvitations: connect.NewClient[v1.ListKnowledgeSpacesRequest, v1.ListKnowledgeInvitationsResponse](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceListInvitationsProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListInvitations")),
-			connect.WithClientOptions(opts...),
-		),
-		inviteMember: connect.NewClient[v1.InviteKnowledgeMemberRequest, v1.KnowledgeMember](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceInviteMemberProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("InviteMember")),
-			connect.WithClientOptions(opts...),
-		),
-		respondToInvite: connect.NewClient[v1.RespondToKnowledgeInviteRequest, v1.KnowledgeEmpty](
-			httpClient,
-			baseURL+KnowledgeSpacesServiceRespondToInviteProcedure,
-			connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RespondToInvite")),
-			connect.WithClientOptions(opts...),
-		),
 		removeMember: connect.NewClient[v1.KnowledgeMemberKey, v1.KnowledgeEmpty](
 			httpClient,
 			baseURL+KnowledgeSpacesServiceRemoveMemberProcedure,
@@ -377,9 +344,6 @@ type knowledgeSpacesServiceClient struct {
 	purgeKnowledgeTrash *connect.Client[v1.KnowledgePageKey, v1.KnowledgeEmpty]
 	clearKnowledgeTrash *connect.Client[v1.KnowledgeEmpty, v1.KnowledgeEmpty]
 	listMembers         *connect.Client[v1.KnowledgeSpaceKey, v1.ListKnowledgeMembersResponse]
-	listInvitations     *connect.Client[v1.ListKnowledgeSpacesRequest, v1.ListKnowledgeInvitationsResponse]
-	inviteMember        *connect.Client[v1.InviteKnowledgeMemberRequest, v1.KnowledgeMember]
-	respondToInvite     *connect.Client[v1.RespondToKnowledgeInviteRequest, v1.KnowledgeEmpty]
 	removeMember        *connect.Client[v1.KnowledgeMemberKey, v1.KnowledgeEmpty]
 	updateMember        *connect.Client[v1.UpdateKnowledgeMemberRequest, v1.KnowledgeMember]
 	listPages           *connect.Client[v1.ListKnowledgePagesRequest, v1.ListKnowledgePagesResponse]
@@ -445,21 +409,6 @@ func (c *knowledgeSpacesServiceClient) ClearKnowledgeTrash(ctx context.Context, 
 // ListMembers calls cloud.v1.KnowledgeSpacesService.ListMembers.
 func (c *knowledgeSpacesServiceClient) ListMembers(ctx context.Context, req *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error) {
 	return c.listMembers.CallUnary(ctx, req)
-}
-
-// ListInvitations calls cloud.v1.KnowledgeSpacesService.ListInvitations.
-func (c *knowledgeSpacesServiceClient) ListInvitations(ctx context.Context, req *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error) {
-	return c.listInvitations.CallUnary(ctx, req)
-}
-
-// InviteMember calls cloud.v1.KnowledgeSpacesService.InviteMember.
-func (c *knowledgeSpacesServiceClient) InviteMember(ctx context.Context, req *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error) {
-	return c.inviteMember.CallUnary(ctx, req)
-}
-
-// RespondToInvite calls cloud.v1.KnowledgeSpacesService.RespondToInvite.
-func (c *knowledgeSpacesServiceClient) RespondToInvite(ctx context.Context, req *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
-	return c.respondToInvite.CallUnary(ctx, req)
 }
 
 // RemoveMember calls cloud.v1.KnowledgeSpacesService.RemoveMember.
@@ -560,14 +509,8 @@ type KnowledgeSpacesServiceHandler interface {
 	PurgeKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ClearKnowledgeTrash permanently deletes eligible trashed spaces and pages owned by the current account.
 	ClearKnowledgeTrash(context.Context, *connect.Request[v1.KnowledgeEmpty]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// ListMembers lists space members and pending invitations.
+	// ListMembers lists space members.
 	ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error)
-	// ListInvitations lists invitations received by the current account.
-	ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error)
-	// InviteMember invites a registered account by email.
-	InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// RespondToInvite accepts or declines an invitation.
-	RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// RemoveMember removes a member and revokes space access.
 	RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// UpdateMember changes a member's edit or read access.
@@ -669,24 +612,6 @@ func NewKnowledgeSpacesServiceHandler(svc KnowledgeSpacesServiceHandler, opts ..
 		KnowledgeSpacesServiceListMembersProcedure,
 		svc.ListMembers,
 		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListMembers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceListInvitationsHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceListInvitationsProcedure,
-		svc.ListInvitations,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("ListInvitations")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceInviteMemberHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceInviteMemberProcedure,
-		svc.InviteMember,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("InviteMember")),
-		connect.WithHandlerOptions(opts...),
-	)
-	knowledgeSpacesServiceRespondToInviteHandler := connect.NewUnaryHandler(
-		KnowledgeSpacesServiceRespondToInviteProcedure,
-		svc.RespondToInvite,
-		connect.WithSchema(knowledgeSpacesServiceMethods.ByName("RespondToInvite")),
 		connect.WithHandlerOptions(opts...),
 	)
 	knowledgeSpacesServiceRemoveMemberHandler := connect.NewUnaryHandler(
@@ -801,12 +726,6 @@ func NewKnowledgeSpacesServiceHandler(svc KnowledgeSpacesServiceHandler, opts ..
 			knowledgeSpacesServiceClearKnowledgeTrashHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceListMembersProcedure:
 			knowledgeSpacesServiceListMembersHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceListInvitationsProcedure:
-			knowledgeSpacesServiceListInvitationsHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceInviteMemberProcedure:
-			knowledgeSpacesServiceInviteMemberHandler.ServeHTTP(w, r)
-		case KnowledgeSpacesServiceRespondToInviteProcedure:
-			knowledgeSpacesServiceRespondToInviteHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceRemoveMemberProcedure:
 			knowledgeSpacesServiceRemoveMemberHandler.ServeHTTP(w, r)
 		case KnowledgeSpacesServiceUpdateMemberProcedure:
@@ -884,18 +803,6 @@ func (UnimplementedKnowledgeSpacesServiceHandler) ClearKnowledgeTrash(context.Co
 
 func (UnimplementedKnowledgeSpacesServiceHandler) ListMembers(context.Context, *connect.Request[v1.KnowledgeSpaceKey]) (*connect.Response[v1.ListKnowledgeMembersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.KnowledgeSpacesService.ListMembers is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) ListInvitations(context.Context, *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeInvitationsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.KnowledgeSpacesService.ListInvitations is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) InviteMember(context.Context, *connect.Request[v1.InviteKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.KnowledgeSpacesService.InviteMember is not implemented"))
-}
-
-func (UnimplementedKnowledgeSpacesServiceHandler) RespondToInvite(context.Context, *connect.Request[v1.RespondToKnowledgeInviteRequest]) (*connect.Response[v1.KnowledgeEmpty], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.KnowledgeSpacesService.RespondToInvite is not implemented"))
 }
 
 func (UnimplementedKnowledgeSpacesServiceHandler) RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error) {

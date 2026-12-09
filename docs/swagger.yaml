@@ -41,6 +41,8 @@ openapi_options:
       option: *anonymous
     - method: cloud.v1.CloudService.RedeemLoginLink
       option: *anonymous
+    - method: cloud.v1.SharingService.PreviewShareLink
+      option: *anonymous
     - method: cloud.v1.CloudService.WatchClara
       option: &server_stream
         consumes: &framed [application/connect+json, application/connect+proto]

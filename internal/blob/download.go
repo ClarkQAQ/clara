@@ -145,24 +145,6 @@ func (r *verifiedRead) Read(p []byte) (int, error) {
 	return n, io.EOF
 }
 
-func (s *ScopedStore) VisitTreeContent(ctx context.Context, account string, roots []string, visit func(string, Entry, io.Reader) error) error {
-	return s.VisitTreeContentVersion(ctx, account, roots, "", visit)
-}
-
-func (s *ScopedStore) VisitTreeContentVersion(ctx context.Context, account string, roots []string, expected string, visit func(string, Entry, io.Reader) error) error {
-	roots, err := s.treeRoots(roots)
-	if err != nil {
-		return err
-	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	snapshot, err := s.treeSnapshot(ctx, account, roots)
-	if err != nil {
-		return err
-	}
-	return s.visitTreeSnapshot(ctx, roots, expected, snapshot, visit)
-}
-
 func (s *ScopedStore) visitTreeSnapshot(ctx context.Context, roots []string, expected string, snapshot map[string][]treeEntry, visit func(string, Entry, io.Reader) error) error {
 	if expected != "" {
 		versions := make(map[string]string, len(snapshot))

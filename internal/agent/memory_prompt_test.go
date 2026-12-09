@@ -304,12 +304,15 @@ func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
 			}
 			write(blob.Instructions, blob.InstructionsPath, "account-personalization-rule")
 			write(blob.Space, "/AGENTS.md", "workspace-local-rule")
-			write(blob.Skills, "/catalog-skill/SKILL.md", "---\nname: catalog-skill\ndescription: A test skill\n---\nExplicit skill content")
+			if _, err := s.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "testing"); err != nil {
+				t.Fatal(err)
+			}
+			write(blob.SkillPacks, "/testing/catalog-skill/SKILL.md", "---\nname: catalog-skill\ndescription: A test skill\n---\nExplicit skill content")
 
 			const input = "temporary message with Explicit skill content"
 			draft := "temporary message"
 			if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: input, Draft: &draft,
-				Skills: []ComposerSkill{{Name: "catalog-skill", Path: "local:///mnt/skills/catalog-skill/SKILL.md"}}}); err != nil {
+				Skills: []ComposerSkill{{Name: "catalog-skill", Path: "local:///mnt/skill-packs/testing/catalog-skill/SKILL.md"}}}); err != nil {
 				t.Fatal(err)
 			}
 			j := nextJob(t, s, chat.ID)
@@ -356,7 +359,7 @@ func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
 			}{
 				{"account-personalization-memory", user, scenario.includeMemory},
 				{"account-personalization-rule", user, scenario.includeAccount},
-				{`"catalog-skill" (source: local:///mnt/skills/catalog-skill/SKILL.md)`, user, scenario.includeAccount},
+				{`"catalog-skill" from "testing" (source: local:///mnt/skill-packs/testing/catalog-skill/SKILL.md)`, user, scenario.includeAccount},
 				{"workspace-local-rule", user, true},
 				{input, user, true},
 				{"local:///mnt/index", developer, false},

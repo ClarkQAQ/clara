@@ -14,6 +14,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent/event"
 	"clara/internal/knowledge"
+	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
 )
 
@@ -26,12 +27,7 @@ func imageViewWikiFixture(t *testing.T) (*Service, string, func() error) {
 	if _, err := s.Knowledge.CopyAttachment(ctx, "one", space.ID, page.ID, "/"+filename); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Knowledge.InviteMember(ctx, "one", space.ID, "two@test.local", knowledge.RoleViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Knowledge.RespondInvitation(ctx, "two", space.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{SpaceID: space.ID}, knowledge.RoleViewer)
 	pagePath, err := s.Knowledge.StoragePath(ctx, "two", space.ID, page.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -55,12 +51,7 @@ func imageViewSharedFixture(t *testing.T, replace bool) (*Service, string, func(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Blobs.InviteMember(ctx, "one", entry.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Blobs.RespondToInvite(ctx, "two", entry.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
 	change := func() error { return s.Blobs.RemoveMember(ctx, "one", entry.ID, "two") }
 	if replace {
 		const replacement = "/replacement-image.png"

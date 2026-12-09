@@ -17,6 +17,7 @@ import (
 	storedblob "clara/internal/db/ent/blob"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/predicate"
+	"clara/internal/db/ent/sharelink"
 	"clara/internal/db/ent/storagechange"
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/trashfile"
@@ -89,7 +90,7 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 	if err := s.deleteTree(ctx, tx, account, entry.Path); err != nil {
 		return err
 	}
-	if (s.kind == Skills || s.kind == Knowledge || s.kind.isPack()) && path.Dir(entry.Path) == "/" {
+	if (s.kind == Knowledge || s.kind.isPack()) && path.Dir(entry.Path) == "/" {
 		if err := s.removeRootGrants(ctx, tx, account, entries); err != nil {
 			return err
 		}
@@ -283,7 +284,14 @@ func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
 		if err := s.db.LockInstallation(ctx, tx); err != nil {
 			return err
 		}
-		if err := purgeTrash(ctx, tx, now, false, trashitem.ExpiresAtLTE(now.UnixMilli())); err != nil {
+		expired := trashitem.ExpiresAtLTE(now.UnixMilli())
+		if s.db.Dialect() == dialect.Postgres {
+			// A concurrent restore holds the trash row while reusing the original node IDs.
+			if _, err := tx.TrashItem.Query().Where(expired).Order(ent.Asc(trashitem.FieldID)).ForUpdate().IDs(ctx); err != nil {
+				return err
+			}
+		}
+		if err := purgeTrash(ctx, tx, now, false, expired); err != nil {
 			return err
 		}
 		staleUploads := file.And(file.KindEQ(string(ConversationFiles)), file.OriginConversationIDEQ(""),
@@ -313,6 +321,9 @@ func purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, required bool, f
 		if _, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDIn(batch...)).Exec(ctx); err != nil {
 			return err
 		}
+		if _, err := tx.ShareLink.Delete().Where(sharelink.NodeIDIn(batch...)).Exec(ctx); err != nil {
+			return err
+		}
 	}
 	count, err := tx.TrashItem.Delete().Where(filters...).Exec(ctx)
 	if err == nil && required && count == 0 {
@@ -326,6 +337,9 @@ func (s *ScopedStore) removeRootGrants(ctx context.Context, tx *ent.Tx, account 
 		return nil
 	}
 	nodeID := entries[0].id
+	if _, err := tx.ShareLink.Delete().Where(sharelink.NodeIDEQ(nodeID), sharelink.OwnerIDEQ(account)).Exec(ctx); err != nil {
+		return err
+	}
 	rows, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(nodeID), storagegrant.OwnerIDEQ(account)).All(ctx)
 	if err != nil || len(rows) == 0 {
 		return err
@@ -335,9 +349,6 @@ func (s *ScopedStore) removeRootGrants(ctx context.Context, tx *ent.Tx, account 
 	}
 	store := &Store{ScopedStore: s}
 	for _, row := range rows {
-		if err := store.releaseSkillVersion(ctx, tx, row, row.SkillVersion); err != nil {
-			return err
-		}
 		if err := store.recordShareActivity(ctx, tx, nodeID, row.AccountID); err != nil {
 			return err
 		}

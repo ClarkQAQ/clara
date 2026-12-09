@@ -67,6 +67,7 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 		v1.File_cloud_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"),
 		v1.File_cloud_v1_account_storage_proto.Services().ByName("AccountStorageService"),
 		v1.File_cloud_v1_calendar_proto.Services().ByName("CalendarService"),
+		v1.File_cloud_v1_sharing_proto.Services().ByName("SharingService"),
 	}
 	expected := 0
 	for _, service := range services {
@@ -75,7 +76,7 @@ func TestSwaggerMatchesConnectServices(t *testing.T) {
 	if len(spec.Paths) != expected {
 		t.Errorf("Swagger describes %d paths for %d RPCs", len(spec.Paths), expected)
 	}
-	anonymous := []string{"GetAuthMethods", "Register", "Login", "RedeemLoginLink", "BeginPasskeyLogin", "FinishPasskeyLogin"}
+	anonymous := []string{"GetAuthMethods", "Register", "Login", "RedeemLoginLink", "BeginPasskeyLogin", "FinishPasskeyLogin", "PreviewShareLink"}
 	streamTypes := []string{"application/connect+json", "application/connect+proto"}
 	for _, service := range services {
 		methods := service.Methods()

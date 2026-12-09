@@ -30,10 +30,10 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		const instruction = "使用技能「Review」（/mnt/skills/review/SKILL.md）。"
+		const instruction = "使用技能「Review」（/mnt/skill-packs/Writing/review/SKILL.md）。"
 		draft := "Original input"
 		input := &v1.SendMessageRequest{Id: chat.ID, Text: instruction + "\n\n" + draft, Draft: &draft, RequestId: "original-input",
-			Skills: []*v1.ComposerSkill{{Name: "Review", Path: "/mnt/skills/review/SKILL.md"}}}
+			Skills: []*v1.ComposerSkill{{Name: "Review", Path: "/mnt/skill-packs/Writing/review/SKILL.md"}}}
 		first, err := app.SendMessage(ctx, preferenceRequest(input, token))
 		if err != nil || first.Msg.TurnId == "" {
 			t.Fatalf("send initial input: %v, %v", first, err)

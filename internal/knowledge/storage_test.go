@@ -9,6 +9,7 @@ import (
 
 	"clara/internal/agentfs"
 	"clara/internal/blob"
+	"clara/internal/testutil/sharefixture"
 )
 
 func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.T) {
@@ -26,12 +27,7 @@ func TestWikiImageSourcePreservesAttachmentNameAndRechecksMembership(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.InviteMember(ctx, "owner", space.ID, "viewer@example.test", RoleViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.RespondInvitation(ctx, "viewer", space.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, service.Blobs, "owner", "viewer", blob.ShareTarget{SpaceID: space.ID}, RoleViewer)
 	pagePath, err := service.StoragePath(ctx, "viewer", space.ID, page.ID)
 	if err != nil {
 		t.Fatal(err)

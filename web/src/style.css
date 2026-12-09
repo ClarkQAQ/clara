@@ -357,7 +357,7 @@ small, .subtle { color: var(--muted); }
 .recent-row .icon { opacity:0; }
 .recent-row:hover .icon,.recent-row:focus-within .icon,.recent-row[data-open="true"] .icon { opacity:1; }
 .pin-indicator { width:13px;height:13px; }
-.shell:not([data-page="chat"]) .topbar { height:0;min-height:0;overflow:hidden;padding:0; }
+.shell:not([data-page="chat"],[data-page="spaces"]) .topbar { height:0;min-height:0;overflow:hidden;padding:0; }
 .model-anchor,.add-anchor { position:relative;min-width:0; }
 .model-anchor { --effort-accent-text:color-mix(in srgb,var(--accent) 60%,var(--foreground)); }
 .model-trigger { display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--raised);font-size:1rem;white-space:nowrap;max-width:45vw;overflow:hidden; }
@@ -495,7 +495,7 @@ small, .subtle { color: var(--muted); }
   .shell { height:var(--visible-height,100dvh); }
   .navigation { max-height:var(--visible-height,100dvh); }
   .work-dialog { max-height:calc(var(--visible-height,100dvh) - 28px); }
-  .shell:not([data-page="chat"]) .topbar { height:49px;padding-inline:7px; }
+  .shell:not([data-page="chat"],[data-page="spaces"]) .topbar { height:49px;padding-inline:7px; }
   .home .model-popover { top:auto;bottom:calc(100% + 6px); }
   .chat-layout.clara-chat .clara-identity { margin-top:0; }
   .clara-identity .clara-mark { width:42px;height:42px; }

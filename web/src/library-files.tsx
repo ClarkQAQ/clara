@@ -9,13 +9,14 @@ import { FilePreviewDialog } from './file-preview'
 import { fileTypeLabel, type PreviewFile } from './file-preview-types'
 import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
 import { useKnowledgeCursor } from './knowledge-data'
+import { LibrarySearch } from './library-search'
 import {
-  ArrowLeftIcon, BookOpenIcon, CopyIcon, DotsIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, SearchIcon, TrashIcon, UsersIcon,
+  ArrowLeftIcon, BookOpenIcon, CopyIcon, DotsIcon, DownloadIcon, EditIcon, FileIcon, FolderIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
 import type { File as WorkspaceFile } from './rpc/cloud/v1/workspace_pb'
 import { usePreferences } from './preferences'
 import { SidebarMenu } from './sidebar-menu'
-import { StorageShareDialog } from './storage-sharing'
+import { StorageShareDialog } from './storage-members'
 import { TooltipButton } from './tooltip'
 import { useStartUpload } from './upload-tasks'
 import { formatBytes } from './workspace'
@@ -113,12 +114,6 @@ function useFileDeletion(files: DeleteTarget[], refresh: () => Promise<void>) {
 }
 
 type FileDeletion = ReturnType<typeof useFileDeletion>
-
-function FileSearch({label, value, change}: {label: string; value: string; change: (term: string) => void}) {
-  return <label className="library-search"><SearchIcon aria-hidden="true" />
-    <input aria-label={label} placeholder="搜索" value={value} onChange={event => change(event.target.value)} />
-  </label>
-}
 
 function FileList({rows, selection}: {rows: ListRow[]; selection: FileDeletion}) {
   const {timezone} = usePreferences()
@@ -308,7 +303,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
       <header className="library-heading">
         <h1>文件</h1>
         <div className="library-actions">
-          <FileSearch label="搜索资料库" value={term} change={value => {selection.clear(); setMenu(undefined); setTerm(value)}} />
+          <LibrarySearch label="搜索资料库" value={term} change={value => {selection.clear(); setMenu(undefined); setTerm(value)}} />
           <KnowledgeCreateMenu create={create} primary />
         </div>
       </header>
@@ -333,7 +328,7 @@ export function FilesPage({ref, create}: {ref: Ref<FileCreateActions>; create: (
     {menu && <SidebarMenu anchor={menu.anchor} close={closeMenu} label={'文件选项 ' + nameOf(menu.file.path)} items={[
       ...(!menu.file.directory ? [{id: 'download', label: '下载', icon: <DownloadIcon />,
         action: () => {closeMenu(true); void downloadResource({kind: 'file', path: menu.file.path}).catch(report)}}] : []),
-      ...(menu.file.entryId ? [{id: 'share', label: '共享', icon: <UsersIcon />, action: () => {closeMenu(true); setSharing(menu.file)}}] : []),
+      ...(menu.file.entryId ? [{id: 'share', label: '分享', icon: <UsersIcon />, action: () => {closeMenu(true); setSharing(menu.file)}}] : []),
       {id: 'move', label: '移动或重命名', icon: <EditIcon />, action: () => {closeMenu(true); setRelocate({file: menu.file, copy: false})}},
       {id: 'copy', label: '复制', icon: <CopyIcon />, action: () => {closeMenu(true); setRelocate({file: menu.file, copy: true})}},
       {id: 'delete', label: '移到回收站', icon: <TrashIcon />, danger: true, separated: true, action: () => {
@@ -424,7 +419,7 @@ export function ConversationFilesPage({openConversation}: {openConversation: (id
       <header className="library-heading">
         <h1>对话</h1>
         <div className="library-actions">
-          <FileSearch label="搜索对话文件" value={term} change={value => {selection.clear(); setTerm(value)}} />
+          <LibrarySearch label="搜索对话文件" value={term} change={value => {selection.clear(); setTerm(value)}} />
         </div>
       </header>
       {rows.length > 0 ? <FileList rows={rows} selection={selection} /> : !files.busy && !files.error &&

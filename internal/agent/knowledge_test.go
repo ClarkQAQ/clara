@@ -11,12 +11,14 @@ import (
 	"testing"
 
 	"clara/internal/agentfs"
+	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/messagefeedbacksnapshotitem"
 	"clara/internal/db/entstore"
 	"clara/internal/knowledge"
 	"clara/internal/testutil/postgresfixture"
+	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
 )
 
@@ -194,12 +196,7 @@ func TestKnowledgeReferencesPreferSourcesAndRespectRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Knowledge.InviteMember(ctx, "one", space.ID, "two@test.local", knowledge.RoleViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Knowledge.RespondInvitation(ctx, "two", space.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{SpaceID: space.ID}, knowledge.RoleViewer)
 	file := wikiPageFixturePath(t, s, "two", space.ID, page.ID)
 	chat, err := s.Create(ctx, "two", "", false)
 	if err != nil {

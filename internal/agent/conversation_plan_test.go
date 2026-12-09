@@ -180,6 +180,84 @@ func TestCloudPlanPauseReviseDiscardAndResume(t *testing.T) {
 	}
 }
 
+func TestCloudPlanResumesAfterQueuedPause(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	s.Model = Demo{}
+	proposal, err := s.Send(ctx, "one", chat.ID, "PLAN_TEST", "", "", "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	key := answerMessageKey(proposal)
+	first := submitTest(t, s, chat.ID, "Next task", "queue")
+	second := submitTest(t, s, chat.ID, "Later task", "queue")
+	turn, err := s.ApprovePlan(ctx, "one", chat.ID, key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		queued, err := s.DB.Run.Get(ctx, turn)
+		if err != nil || queued.State != run.StateQueued {
+			t.Fatalf("turn before pause = %+v, %v", queued, err)
+		}
+		if err := s.Stop(ctx, "one", chat.ID, false, turn); err != nil {
+			t.Fatal(err)
+		}
+		stopped, err := s.DB.Run.Get(ctx, turn)
+		if err != nil || stopped.State != run.StateStopped || len(stopped.Checkpoint) != 0 {
+			t.Fatalf("queued turn after pause = %+v, %v", stopped, err)
+		}
+		plan, resumed, err := s.ControlPlan(ctx, "one", chat.ID, key, "resume")
+		if err != nil || plan.State != planRunning || resumed == "" || resumed == turn {
+			t.Fatalf("resume = %+v, %q, %v", plan, resumed, err)
+		}
+		turn = resumed
+	}
+	if _, repeated, err := s.ControlPlan(ctx, "one", chat.ID, key, "resume"); err != nil || repeated != turn {
+		t.Fatalf("repeated resume = %q, %v, want %q", repeated, err, turn)
+	}
+	if queue := queueTest(t, s, chat.ID); queue.Paused || len(queue.Messages) != 2 ||
+		queue.Messages[0].ID != first.MessageID || queue.Messages[1].ID != second.MessageID {
+		t.Fatalf("queue after resuming = %+v", queue)
+	}
+	fixture := &capturedPromptModel{}
+	s.Model = fixture
+	j := nextJob(t, s, chat.ID)
+	// Start separately so run must reload the checkpoint before the first model call.
+	if state, err := s.begin(ctx, j); err != nil || state == nil {
+		t.Fatalf("begin resumed turn = %+v, %v", state, err)
+	}
+	if err := s.run(ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.calls) == 0 {
+		t.Fatal("resumed turn never reached the model")
+	}
+	input := promptLayerText(fixture.calls[0], model.MessageRoleUser)
+	requirePromptText(t, input, "# Add a health check")
+	if got := strings.Count(input, "Continue executing the approved plan."); got != 1 {
+		t.Fatalf("resume instructions in first model call = %d, want 1", got)
+	}
+	plan, err := s.DB.ConversationPlan.Get(ctx, key)
+	if err != nil || plan.State != planCompleted || plan.TurnID != turn || plan.Summary != "Verified the demo plan." {
+		t.Fatalf("finished plan = %+v, %v", plan, err)
+	}
+	countTest(t, 2, s.DB.Message.Query().Where(message.ConversationIDEQ(chat.ID), message.RoleEQ("user")))
+	if err := s.promoteQueues(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if follow := nextJob(t, s, chat.ID); !follow.plan || follow.planID != "" || follow.turn == turn {
+		t.Fatalf("queued task inherited the resumed plan: %+v", follow)
+	}
+}
+
 func TestTemporaryConversationPlanIsDiscardedWithConversation(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()

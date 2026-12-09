@@ -70,14 +70,9 @@ func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 	if _, err := update("one", &initial.Msg.MetadataRevision, &source); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("source with stale base returned %v", err)
 	}
-	if _, err := client.InviteMember(ctx, wikiRequest(fixture, "one", &v1.InviteKnowledgeMemberRequest{
-		SpaceId: key.SpaceId, Email: "two@library.test", Role: "editor",
-	})); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.RespondToInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToKnowledgeInviteRequest{SpaceId: key.SpaceId, Accept: true})); err != nil {
-		t.Fatal(err)
-	}
+	sharing := cloudv1connect.NewSharingServiceClient(host.Client(), host.URL+"/api/rpc")
+	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{SpaceId: key.SpaceId}, "editor")
+	acceptTestShareLink(t, sharing, fixture, invite, "two")
 	sharedSpace, err := client.GetSpace(ctx, wikiRequest(fixture, "two", key))
 	if err != nil || sharedSpace.Msg.GetMarkdown() != agentSource {
 		t.Fatalf("member should see source: %+v, %v", sharedSpace, err)
@@ -224,18 +219,14 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	if _, err := client.GetPage(ctx, wikiRequest(fixture, "two", page)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("unshared page returned %v", err)
 	}
-	invite, err := client.InviteMember(ctx, wikiRequest(fixture, "one", &v1.InviteKnowledgeMemberRequest{
-		SpaceId: spaceID, Email: "two@library.test", Role: "editor",
-	}))
-	if err != nil || !invite.Msg.Invited {
-		t.Fatalf("invitation: %+v, %v", invite, err)
+	sharing := cloudv1connect.NewSharingServiceClient(host.Client(), host.URL+"/api/rpc")
+	invite := createTestShareLink(t, sharing, fixture, &v1.ShareTarget{SpaceId: spaceID}, "editor")
+	previews, err := sharing.PreviewShareLink(ctx, connect.NewRequest(&v1.PreviewShareLinkRequest{Token: invite.Token}))
+	if err != nil || previews.Msg.Status != "active" || previews.Msg.Kind != "space" || previews.Msg.SpaceId != "" {
+		t.Fatalf("public space preview: %v, %v", previews, err)
 	}
-	pending, err := client.ListInvitations(ctx, wikiRequest(fixture, "two", &v1.ListKnowledgeSpacesRequest{}))
-	if err != nil || len(pending.Msg.Invitations) != 1 || pending.Msg.Invitations[0].GetSpace().GetShared() {
-		t.Fatalf("pending invitations: %+v, %v", pending, err)
-	}
-	if _, err := client.RespondToInvite(ctx, wikiRequest(fixture, "two", &v1.RespondToKnowledgeInviteRequest{SpaceId: spaceID, Accept: true})); err != nil {
-		t.Fatal(err)
+	if accepted := acceptTestShareLink(t, sharing, fixture, invite, "two"); accepted.SpaceId != spaceID {
+		t.Fatalf("space destination: %v", accepted)
 	}
 	for _, actor := range []string{"one", "two"} {
 		list, err := client.ListSpaces(ctx, wikiRequest(fixture, actor, &v1.ListKnowledgeSpacesRequest{}))

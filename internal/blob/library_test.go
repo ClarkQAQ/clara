@@ -110,7 +110,10 @@ func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	if err := store.Write(ctx, "one", "/parent/reports/note", []byte("report"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Scope(Stickers).Write(ctx, "one", "/cat.png", []byte("1234"), 0600, false, false); err != nil {
+	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Scope(SkillPacks).Write(ctx, "one", "/Writing/memo/context.txt", []byte("1234"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Remove(ctx, "one", "/parent/reports", false); !errors.Is(err, ErrDirectoryNotEmpty) {
@@ -204,7 +207,10 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 	store, _ := testLibrary(t, 10)
 	ctx := t.Context()
 	rules := store.Scope(Instructions)
-	skills := store.Scope(Skills)
+	skills := store.Scope(SkillPacks)
+	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+		t.Fatal(err)
+	}
 	for _, protected := range []func() error{
 		func() error { return rules.Remove(ctx, "one", InstructionsPath, false) },
 		func() error { return rules.Rename(ctx, "one", InstructionsPath, "/old") },
@@ -229,26 +235,28 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 	file := func(name, body string) []TreeFile {
 		return []TreeFile{{Path: name, Body: []byte(body), Mode: 0600}}
 	}
-	first, err := skills.ReplaceTree(ctx, "one", "/first", file("/old/SKILL.md", "123"), "")
+	const firstRoot = "/Writing/first"
+	const secondRoot = "/Writing/second"
+	first, err := skills.ReplaceTree(ctx, "one", firstRoot, file("/old/SKILL.md", "123"), "")
 	if err != nil || first == "" {
 		t.Fatalf("initial replacement: %q %v", first, err)
 	}
 	mode := fs.FileMode(0644)
-	if err := skills.SetMetadata(ctx, "one", "/first/old/SKILL.md", &mode, nil); err != nil {
+	if err := skills.SetMetadata(ctx, "one", firstRoot+"/old/SKILL.md", &mode, nil); err != nil {
 		t.Fatal(err)
 	}
 	updates := []TreeUpdate{
-		{Root: "/first", Files: file("/SKILL.md", "first"), Expected: first},
-		{Root: "/second", Files: file("/SKILL.md", "second")},
+		{Root: firstRoot, Files: file("/SKILL.md", "first"), Expected: first},
+		{Root: secondRoot, Files: file("/SKILL.md", "second")},
 	}
 	if err := skills.ReplaceTrees(ctx, "one", updates); !errors.Is(err, ErrVersionConflict) {
 		t.Fatalf("stale replacement: %v", err)
 	}
-	versions, err := skills.TreeVersions(ctx, "one", []string{"/first", "/second"})
-	if err != nil || versions["/first"] == first || versions["/second"] != "" {
+	versions, err := skills.TreeVersions(ctx, "one", []string{firstRoot, secondRoot})
+	if err != nil || versions[firstRoot] == first || versions[secondRoot] != "" {
 		t.Fatalf("partial or unchanged metadata version: %+v %v", versions, err)
 	}
-	updates[0].Expected = versions["/first"]
+	updates[0].Expected = versions[firstRoot]
 	if err := skills.ReplaceTrees(ctx, "one", updates); !errors.Is(err, ErrQuota) {
 		t.Fatalf("quota violation: %v", err)
 	}
@@ -256,15 +264,15 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 	if err := skills.ReplaceTrees(ctx, "one", updates); err != nil {
 		t.Fatal(err)
 	}
-	trees, err := skills.ReadTrees(ctx, "one", []string{"/first", "/second"})
-	if err != nil || len(trees) != 2 || len(trees["/first"].Files) != 2 ||
-		string(trees["/first"].Files[1].Body) != "first" || string(trees["/second"].Files[1].Body) != "two" {
+	trees, err := skills.ReadTrees(ctx, "one", []string{firstRoot, secondRoot})
+	if err != nil || len(trees) != 2 || len(trees[firstRoot].Files) != 2 ||
+		string(trees[firstRoot].Files[1].Body) != "first" || string(trees[secondRoot].Files[1].Body) != "two" {
 		t.Fatalf("replacement snapshot: %+v %v", trees, err)
 	}
-	if _, err := skills.Read(ctx, "one", "/first/old/SKILL.md"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := skills.Read(ctx, "one", firstRoot+"/old/SKILL.md"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("overwrite retained an old resource: %v", err)
 	}
-	if err := skills.Remove(ctx, "one", "/first", true); err != nil {
+	if err := skills.Remove(ctx, "one", firstRoot, true); err != nil {
 		t.Fatal(err)
 	}
 	trash, err := store.ListTrash(ctx, "one", "", 50)
@@ -279,12 +287,16 @@ func TestSpecialFilesProtectionAndAtomicTreeReplacement(t *testing.T) {
 func TestSnapshotSpecialHonorsTheOuterTransactionAndQuota(t *testing.T) {
 	store, database := testLibrary(t, 8)
 	ctx := t.Context()
-	if err := store.Scope(Stickers).Write(ctx, "one", "/cat.png", []byte("cat"), 0600, false, false); err != nil {
+	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
+		t.Fatal(err)
+	}
+	const source = "/Writing/memo/cat.png"
+	if err := store.Scope(SkillPacks).Write(ctx, "one", source, []byte("cat"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	destination := "/.agents/outputs/example/cat.png"
 	snapshot := func(ctx context.Context, tx *ent.Tx, account, to string) error {
-		return store.SnapshotSpecial(ctx, tx, account, Stickers, "/cat.png", to)
+		return store.SnapshotSpecial(ctx, tx, account, SkillPacks, source, to)
 	}
 	aborted := errors.New("abort")
 	if err := database.Write(ctx, func(tx *ent.Tx) error {
@@ -382,13 +394,16 @@ func TestRenameReplacingKeepsOriginalsOnFailureAndTrashesTarget(t *testing.T) {
 	read(space, "/source/new", "new")
 	read(space, "/target/old", "old")
 
-	skills := store.Scope(Skills)
-	write(skills, "/old/SKILL.md", "old")
-	write(skills, "/new/SKILL.md", "new")
-	if err := skills.RenameReplacing(ctx, "one", "/new", "/old"); err != nil {
+	if _, err := store.CreatePack(ctx, "one", SkillPacks, "Writing"); err != nil {
 		t.Fatal(err)
 	}
-	read(skills, "/old/SKILL.md", "new")
+	skills := store.Scope(SkillPacks)
+	write(skills, "/Writing/old/SKILL.md", "old")
+	write(skills, "/Writing/new/SKILL.md", "new")
+	if err := skills.RenameReplacing(ctx, "one", "/Writing/new", "/Writing/old"); err != nil {
+		t.Fatal(err)
+	}
+	read(skills, "/Writing/old/SKILL.md", "new")
 	items, err = store.ListTrash(ctx, "one", "", 20)
 	if err != nil || len(items) != 0 {
 		t.Fatalf("special replacement entered ordinary trash: %+v %v", items, err)

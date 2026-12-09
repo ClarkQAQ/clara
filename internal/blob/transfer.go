@@ -18,7 +18,6 @@ import (
 
 const (
 	transferUpload     = "upload"
-	transferExport     = "export"
 	transferPublic     = "public"
 	uploadConfirmGrace = 10 * time.Minute
 )
@@ -266,7 +265,8 @@ func (s *Store) publicDownload(ctx context.Context, store objectStore, content D
 	}
 	id := rand.Text()
 	key := "downloads/" + id
-	if err := s.recordDownload(ctx, id, transferPublic, s.config.S3CDNPublicBucket, key, expiresAt); err != nil {
+	if err := s.db.BlobTransfer.Create().SetID(id).SetKind(transferPublic).SetBucket(s.config.S3CDNPublicBucket).SetObjectKey(key).
+		SetExpiresAt(expiresAt.UnixMilli()).SetCleanupAt(expiresAt.Add(time.Minute).UnixMilli()).Exec(ctx); err != nil {
 		return "", err
 	}
 	headers := http.Header{
@@ -277,44 +277,6 @@ func (s *Store) publicDownload(ctx context.Context, store objectStore, content D
 		return "", err
 	}
 	return store.cdnURL(key)
-}
-
-func (s *Store) ExportRedirect(ctx context.Context, reader io.ReadSeeker, size int64, contentType, disposition string, expiresAt time.Time) (string, error) {
-	store, ok := s.backend.(objectStore)
-	if !ok || s.config.S3DownloadMode != "redirect" {
-		return "", nil
-	}
-	id := rand.Text()
-	key := store.objectKey(".transfers/export/" + id)
-	if unsafeBrowserObjectKey(key) {
-		return "", nil
-	}
-	meta, err := scanContent(ctx, reader, size, io.Discard)
-	if err != nil {
-		return "", err
-	}
-	if meta.Size != size {
-		return "", io.ErrUnexpectedEOF
-	}
-	if _, err := reader.Seek(0, io.SeekStart); err != nil {
-		return "", err
-	}
-	address, err := s.signDownload(store, key, contentType, disposition, expiresAt)
-	if err != nil || address == "" {
-		return address, err
-	}
-	if err := s.recordDownload(ctx, id, transferExport, s.config.S3Bucket, key, expiresAt); err != nil {
-		return "", err
-	}
-	if err := store.putObjectStream(ctx, key, reader, size, meta.SHA256, meta.md5); err != nil {
-		return "", err
-	}
-	return address, nil
-}
-
-func (s *Store) recordDownload(ctx context.Context, id, kind, bucket, key string, expiresAt time.Time) error {
-	return s.db.BlobTransfer.Create().SetID(id).SetKind(kind).SetBucket(bucket).SetObjectKey(key).
-		SetExpiresAt(expiresAt.UnixMilli()).SetCleanupAt(expiresAt.Add(time.Minute).UnixMilli()).Exec(ctx)
 }
 
 func (s *Store) CleanTransfers(ctx context.Context, now time.Time) error {

@@ -302,7 +302,7 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 		}
 		paths[index] = name
 	}
-	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/mnt/skills/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: paths}
+	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/mnt/skill-packs/examples/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: paths}
 	queued, err := s.Submit(ctx, "one", c.ID, in)
 	if err != nil {
 		t.Fatal(err)

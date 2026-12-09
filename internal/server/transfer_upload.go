@@ -98,9 +98,6 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 		}
 		route = "/transfers/conversation-upload"
 		params.Set("path", name)
-	case "sticker":
-		route = "/library/stickers/file"
-		params.Set("path", name)
 	case "instructions":
 		route = "/library/instructions"
 	case "resident_instructions":
@@ -113,13 +110,6 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 	case "index":
 		route = "/library/index/file"
 		params.Set("path", name)
-	case "skills_zip":
-		route = "/library/skills"
-		plan.Method = http.MethodPost
-		params.Set("name", i.Target.Name)
-		if i.Revision != "" {
-			params.Set("revision", i.Revision)
-		}
 	case "pack_zip":
 		route = "/library/packs/" + i.Target.EntryID + "/zip"
 		plan.Method = http.MethodPost
@@ -133,7 +123,7 @@ func (i transferUploadIntent) relayPlan(name string) (transferUploadPlan, error)
 	default:
 		return transferUploadPlan{}, fs.ErrPermission
 	}
-	if i.Overwrite && (i.Target.Kind == "file" || i.Target.Kind == "sticker" || i.Target.Kind == "index" || i.Target.Kind == "pack_sticker") {
+	if i.Overwrite && (i.Target.Kind == "file" || i.Target.Kind == "index" || i.Target.Kind == "pack_sticker") {
 		params.Set("overwrite", "1")
 	}
 	revision, err := i.expectedRevision()
@@ -192,17 +182,21 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 	if reader != nil {
 		defer reader.Close()
 	}
-	if session.Completed {
-		writeTransferUploadComplete(w, session.Revision)
-		return
-	}
 	var intent transferUploadIntent
 	if err := json.Unmarshal([]byte(session.Target), &intent); err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}
+	if session.Completed {
+		if intent.Target.Kind == "sticker" || intent.Target.Kind == "skills_zip" {
+			s.transferUploadError(w, r, fs.ErrNotExist)
+			return
+		}
+		writeTransferUploadComplete(w, session.Revision)
+		return
+	}
 	if req.Revision != nil {
-		if intent.Target.Kind != "skills_zip" && intent.Target.Kind != "pack_zip" && *req.Revision != intent.Revision {
+		if intent.Target.Kind != "pack_zip" && *req.Revision != intent.Revision {
 			s.transferUploadError(w, r, fs.ErrInvalid)
 			return
 		}
@@ -245,7 +239,7 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 		}
 	case "instructions", "resident_instructions", "project_instructions", "memory":
 		overwrite = true
-	case "skills_zip", "sticker", "pack_zip", "pack_sticker":
+	case "pack_zip", "pack_sticker":
 		staged, err := blob.StageContent(ctx, reader, size)
 		if err != nil {
 			return "", err
@@ -254,24 +248,7 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 		if staged.Size != size {
 			return "", fs.ErrInvalid
 		}
-		if intent.Target.Kind == "skills_zip" {
-			return "", s.importSkillArchive(ctx, account, staged, intent.Target.Name, intent.Revision)
-		}
-		if intent.Target.Kind == "pack_zip" || intent.Target.Kind == "pack_sticker" {
-			return s.applyPackUpload(ctx, account, intent, staged)
-		}
-		file, err := staged.Open()
-		if err != nil {
-			return "", err
-		}
-		defer file.Close()
-		if blob.StickerContentType(file) == "" {
-			return "", blob.ErrInvalidSticker
-		}
-		if _, err := file.Seek(0, io.SeekStart); err != nil {
-			return "", err
-		}
-		reader = file
+		return s.applyPackUpload(ctx, account, intent, staged)
 	default:
 		return "", fs.ErrPermission
 	}

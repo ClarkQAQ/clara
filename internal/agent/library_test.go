@@ -15,6 +15,7 @@ import (
 	"clara/internal/db/ent/channelbinding"
 	"clara/internal/db/ent/channeldelivery"
 	"clara/internal/db/ent/message"
+	"clara/internal/testutil/sharefixture"
 	"clara/pkg/model"
 )
 
@@ -30,8 +31,15 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if _, err := s.begin(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	stickers := s.Blobs.Scope(blob.Stickers)
-	if err := stickers.Write(ctx, "one", "/fun.png", []byte("original"), 0600, false, false); err != nil {
+	stickers := s.Blobs.Scope(blob.StickerPacks)
+	if _, err := s.Blobs.CreatePack(ctx, "one", blob.StickerPacks, "photos"); err != nil {
+		t.Fatal(err)
+	}
+	image, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1ZQAAAAASUVORK5CYII=")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stickers.Write(ctx, "one", "/photos/fun.png", image, 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DB.ChannelBinding.Create().SetID("telegram").SetAccountID("one").
@@ -39,7 +47,7 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 		SetCredentialHash("hash").SetEnabled(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	in := SendOutput{Channel: "telegram", Attachments: []SendAttachment{{Path: "local:///mnt/stickers/fun.png"}}}
+	in := SendOutput{Channel: "telegram", Attachments: []SendAttachment{{Path: "local:///mnt/sticker-packs/photos/fun.png", Type: wire.AttachmentSticker}}}
 	result, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "sticker-call", in)
 	if err != nil || result.Status != "pending" {
 		t.Fatalf("send result: %+v %v", result, err)
@@ -56,17 +64,33 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err := json.Unmarshal(raw, &files); err != nil || len(files) != 1 || files[0].Name != "fun.png" {
 		t.Fatalf("outbound files: %s %v", raw, err)
 	}
-	if err := stickers.Remove(ctx, "one", "/fun.png", false); err != nil {
+	if err := stickers.Remove(ctx, "one", "/photos/fun.png", false); err != nil {
 		t.Fatal(err)
 	}
-	in.Attachments[0].Path = "/mnt/stickers/fun.png"
+	in.Attachments[0].Path = "/mnt/sticker-packs/photos/fun.png"
 	retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "sticker-call", in)
 	if err != nil || retry != result {
 		t.Fatalf("retry after deletion: %+v %v", retry, err)
 	}
 	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", files[0].Path)
-	if err != nil || string(body) != "original" {
+	if err != nil || !bytes.Equal(body, image) {
 		t.Fatalf("snapshot after source deletion: %q %v", body, err)
+	}
+	// Model the attachment metadata of a send saved before the standalone mount was removed.
+	files[0].SourcePath = "stickers:/fun.png"
+	legacy, err := json.Marshal(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Message.Update().Where(message.KeyEQ(result.ID)).SetAttachment(legacy).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	in.Attachments[0].Path = "/mnt/stickers/fun.png"
+	if retry, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "sticker-call", in); err != nil || retry != result {
+		t.Fatalf("retry of legacy send: %+v %v", retry, err)
+	}
+	if _, err := s.Clara.SendOutput(ctx, "one", resident.ID, j.turn, "new-sticker-call", in); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("new send from retired mount: %v", err)
 	}
 	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.MessageIDEQ(result.ID)))
 }
@@ -89,9 +113,7 @@ func TestSharedStickerPackAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Blobs.InviteMember(ctx, "one", pack.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
+	link := sharefixture.Create(t, ctx, service.Blobs, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
 	resident, err := service.Clara.Ensure(ctx, "two")
 	if err != nil {
 		t.Fatal(err)
@@ -111,9 +133,7 @@ func TestSharedStickerPackAttachments(t *testing.T) {
 	if _, err := send("pending"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("invited sticker sent before acceptance: %v", err)
 	}
-	if err := service.Blobs.RespondToInvite(ctx, "two", pack.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Accept(t, ctx, service.Blobs, "two", link)
 	if err := service.Blobs.Write(ctx, "one", "/ordinary/hello.png", image, 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
@@ -121,12 +141,7 @@ func TestSharedStickerPackAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Blobs.InviteMember(ctx, "one", ordinary.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.Blobs.RespondToInvite(ctx, "two", ordinary.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Join(t, ctx, service.Blobs, "one", "two", blob.ShareTarget{EntryID: ordinary.ID}, blob.ShareViewer)
 	other := SendOutput{Channel: "web", Attachments: []SendAttachment{{
 		Path: agentfs.SharedRoot + "/" + ordinary.ID + "/hello.png", Type: wire.AttachmentFile,
 	}}}
@@ -210,17 +225,13 @@ func TestSkillPackPromptPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Blobs.InviteMember(ctx, "one", pack.ID, "two@test.local", blob.ShareViewer); err != nil {
-		t.Fatal(err)
-	}
+	link := sharefixture.Create(t, ctx, service.Blobs, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
 	owned, shared, err := service.promptSkills(ctx, "one")
 	if err != nil || !strings.Contains(owned.Text, `"brief" from "writing" (source: local:///mnt/skill-packs/writing/brief/SKILL.md)`) ||
 		strings.Contains(owned.Text, "lazy-loaded inline marker") || shared.Text != "" {
 		t.Fatalf("owner catalog = %q, %q, %v", owned.Text, shared.Text, err)
 	}
-	if err := service.Blobs.RespondToInvite(ctx, "two", pack.ID, true); err != nil {
-		t.Fatal(err)
-	}
+	sharefixture.Accept(t, ctx, service.Blobs, "two", link)
 	owned, shared, err = service.promptSkills(ctx, "two")
 	expected := "local:///mnt/shared/" + pack.ID + "/brief/SKILL.md"
 	if err != nil || owned.Text != "" || !strings.Contains(shared.Text, expected) || strings.Contains(shared.Text, "lazy-loaded inline marker") {

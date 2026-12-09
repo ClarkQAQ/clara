@@ -4,27 +4,21 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
-// AccountStorageService manages access and invitations for account storage entries.
+// AccountStorageService manages access to account storage entries.
 service AccountStorageService {
-  // ListStorageMembers lists the entry's members and pending invitations.
+  // ListStorageMembers lists the entry's members.
   rpc ListStorageMembers(StorageEntryKey) returns (ListStorageMembersResponse);
-  // InviteStorageMember invites an existing account by email.
-  rpc InviteStorageMember(InviteStorageMemberRequest) returns (StorageMember);
   // UpdateStorageMember changes an existing member's access.
   rpc UpdateStorageMember(UpdateStorageMemberRequest) returns (StorageMember);
-  // RemoveStorageMember revokes a member's access or removes a pending invitation.
+  // RemoveStorageMember revokes a member's access.
   rpc RemoveStorageMember(StorageMemberKey) returns (StorageEmpty);
-  // ListStorageInvitations lists pending storage invitations for the signed-in account.
-  rpc ListStorageInvitations(StorageEmpty) returns (ListStorageInvitationsResponse);
-  // RespondToStorageInvite accepts or declines a storage invitation.
-  rpc RespondToStorageInvite(RespondToStorageInviteRequest) returns (StorageEmpty);
   // ListSharedStorage lists the shared entries the signed-in account has accepted.
   rpc ListSharedStorage(StorageEmpty) returns (ListSharedStorageResponse);
   // ListSharedStorageChildren lists direct children of a shared folder.
   rpc ListSharedStorageChildren(SharedStoragePath) returns (ListSharedStorageChildrenResponse);
-  // WatchStorageShares subscribes to updates to the signed-in account's incoming shares and invitations.
+  // WatchStorageShares subscribes to updates to the signed-in account's incoming shares.
   //
-  // Each StorageShareActivity frame carries the current sharing cursor. Reload the invitation and share lists after receiving a new cursor.
+  // Each StorageShareActivity frame carries the current sharing cursor. Reload the share list after receiving a new cursor.
   rpc WatchStorageShares(WatchStorageSharesRequest) returns (stream StorageShareActivity);
   // WatchStorageEntry subscribes to changes to an accessible file or folder.
   //
@@ -56,13 +50,6 @@ message ListStorageMembersResponse {
   repeated StorageMember members = 1;
 }
 
-message InviteStorageMemberRequest {
-  string entry_id = 1;
-  string email = 2;
-  // editor or viewer.
-  string role = 3;
-}
-
 message UpdateStorageMemberRequest {
   string entry_id = 1;
   string account_id = 2;
@@ -81,15 +68,6 @@ message StorageShare {
   string kind = 6;
   reserved 7 to 9;
   reserved "skill_version", "skill_enabled", "skill_update_available";
-}
-
-message ListStorageInvitationsResponse {
-  repeated StorageShare invitations = 1;
-}
-
-message RespondToStorageInviteRequest {
-  string entry_id = 1;
-  bool accept = 2;
 }
 
 message ListSharedStorageResponse {

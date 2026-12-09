@@ -3,6 +3,7 @@ import { adminPath, adminSection } from './src/admin-route'
 import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
+import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
 
 describe('direct page routes', () => {
   test('home, calendar, admin, and knowledge spaces share route definitions', () => {
@@ -31,6 +32,29 @@ describe('direct page routes', () => {
     expect(appPages.desktopAuthorize).toBe('/desktop/authorize')
     expect(isAppPage('/desktop/authorize')).toBe(true)
     expect(isAppPage('/api/desktop/authorize')).toBe(false)
+  })
+
+  test('serves the invitation and its shared storage destinations as app pages', () => {
+    const token = 'A'.repeat(43)
+    const invite = new URL(shareInvitePath(token), 'https://clara.example')
+    expect(isAppPage(invite.pathname)).toBe(true)
+    expect(shareInviteToken(invite.pathname + '/', invite.hash)).toBe(token)
+    expect(shareInviteToken('/', invite.hash)).toBeUndefined()
+    expect(shareInviteToken('/share', '#invite=short')).toBeUndefined()
+    expect(sharedStorageRoute(sharedStoragePath())).toEqual({})
+    expect(isAppPage(sharedStoragePath('102') + '/')).toBe(true)
+    expect(sharedStorageRoute(sharedStoragePath('102') + '/')).toEqual({entryId: '102'})
+    expect(sharedStorageRoute('/spaces/shared/%2F')).toBeUndefined()
+  })
+
+  test('restores an invitation only after a valid OIDC callback on the home page', () => {
+    const token = 'A'.repeat(43)
+    const auth = '#auth=' + '0'.repeat(64)
+    expect(shareLoginReturnToken('/', auth, token)).toBe(token)
+    expect(shareLoginReturnToken('/', '#auth-error=oidc_sign_in_failed', token)).toBe(token)
+    expect(shareLoginReturnToken('/desktop/authorize', auth, token)).toBeUndefined()
+    expect(shareLoginReturnToken('/', '#auth=invalid', token)).toBeUndefined()
+    expect(shareLoginReturnToken('/', auth, 'https://other.example')).toBeUndefined()
   })
 
   test('unknown paths, API requests, and assets bypass the app entry', () => {

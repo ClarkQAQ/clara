@@ -50,6 +50,8 @@ import { SkillsPage, StickersPage, TrashPage } from './library-assets'
 import { ConversationFilesPage, FilesPage, type FileCreateActions } from './library-files'
 import { MemoryPage } from './memory-library'
 import { SharedStoragePage } from './storage-sharing'
+import { ShareLanding } from './share-landing'
+import { rememberShareLogin, shareInviteToken, sharedStoragePath, sharedStorageRoute, type SharedStorageRoute } from './share-route'
 import { type KnowledgeSelection } from './knowledge-api'
 import { KnowledgePicker } from './knowledge-picker'
 import { KnowledgeChatTargetContext, conversationKnowledgeContext, isKnowledgeChatCandidate, knowledgeChatChoices, knowledgeChatMeta, type KnowledgeChatReference, type KnowledgeChatTarget } from './knowledge-chat-context'
@@ -130,7 +132,7 @@ const settingsSections=[
   ['archive','已归档的聊天',ArchiveIcon],['storage','存储',StorageIcon],['devices','连接',DesktopIcon],
 ] as const
 type Section = typeof settingsSections[number][0]
-const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage, shared:SharedStoragePage}
+const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage}
 const pageNames:Record<Page,string>={chat:claraBrandName,settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',calendar:'日历',admin:'管理'}
 type AgentKind='clara'|'chat'
 
@@ -217,7 +219,7 @@ function oidcLoginURL(provider: string) {
   return url.href
 }
 
-function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice?:string}) {
+function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) => void; notice?:string; inviteToken?:string}) {
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState<'password' | 'passkey'>()
   const [nostrOpen, setNostrOpen] = useState(false)
@@ -271,14 +273,12 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
     const payload = {email: String(form.get('email')), password: String(form.get('password'))}
     void signIn('password', () => register ? api.register({...payload, timezone: browserTimezone()}) : api.login(payload))
   }
-  return <main className="login">
-    <form onSubmit={submit} className="login-card" onInput={event => {
+  const form = <>
+    <form onSubmit={submit} className={inviteToken ? 'share-landing-auth' : 'login-card'} onInput={event => {
       const fields = new FormData(event.currentTarget)
       setCredentialsEntered(!!(fields.get('email') || fields.get('password')))
     }}>
-      <ClaraMark />
-      <h1>{claraBrandName}</h1>
-      <AppNotices />
+      {!inviteToken && <><ClaraMark /><h1>{claraBrandName}</h1><AppNotices /></>}
       <label>邮箱<input type="email" name="email" required autoComplete="username" /></label>
       <label>密码<input type="password" name="password" required autoComplete={register ? 'new-password' : 'current-password'} /></label>
       {(error||notice) && <div role="alert" className="error">{error||notice}</div>}
@@ -294,6 +294,7 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
         onClick={() => setNostrOpen(true)}>使用 Nostr 登录</button>}
       {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
       {!register && methods.oidc.map(name => <a className="chip" key={name} href={oidcLoginURL(name)} onClick={() => {
+        rememberShareLogin(inviteToken)
         rememberDesktopAuthorization()
         const path = location.pathname
         if (canonicalPagePath(path) === appPages.admin || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
@@ -305,7 +306,8 @@ function Login({ onLogin, notice }: {onLogin: (account: Account) => void; notice
       request.signal.throwIfAborted()
       completeLogin(result)
     }} />}
-  </main>
+  </>
+  return inviteToken ? form : <main className="login">{form}</main>
 }
 
 function conversationHash(id: string) {
@@ -316,7 +318,7 @@ function workLocationKey(value: DesktopLocation) {
   return value.kind === 'device' ? 'device:' + value.device.id : value.kind
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn, desktopLocation }: {
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, sharedRoute, updateSharedStorage, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn, desktopLocation }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
@@ -326,6 +328,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   leaveAdmin: () => void
   spaceRoute?: KnowledgeRoute
   updateSpaceRoute: (route?: KnowledgeRoute) => void
+  sharedRoute?: SharedStorageRoute
+  updateSharedStorage: (entryId?: string) => void
   calendarSection?: CalendarSection
   updateCalendarRoute: (section?: CalendarSection) => void
   securityReturn?: SecurityReturn
@@ -362,8 +366,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const generalSettingsOpen = page === 'settings' && section === 'general'
   const [settingsTerm,setSettingsTerm]=useState('')
   const [adminTerm,setAdminTerm]=useState('')
-  const [librarySection,setLibrarySection]=useState<LibrarySection>('files')
-  const ManagedLibraryPage = librarySection === 'files' || librarySection === 'conversations' ? undefined : managedLibraryPages[librarySection]
+  const [selectedLibrarySection,setLibrarySection]=useState<Exclude<LibrarySection, 'shared'>>('files')
+  const librarySection = sharedRoute ? 'shared' : selectedLibrarySection
+  const ManagedLibraryPage = selectedLibrarySection === 'files' || selectedLibrarySection === 'conversations'
+    ? undefined : managedLibraryPages[selectedLibrarySection]
   const [knowledgeCreate,setKnowledgeCreate]=useState<'page' | 'space'>()
   const fileCreate = useRef<FileCreateActions>(null)
   const [scheduleID,setScheduleID]=useState('')
@@ -912,7 +918,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   function chooseNavigationArea(area: NavigationArea, id = '') {
     if (area === 'spaces') {
-      openSpace(spaceRoute)
+      if (sharedRoute) prepareNavigation()
+      else openSpace(spaceRoute)
     } else if (area === 'calendar') {
       openCalendar()
     } else if (area === 'chat' && dock) {
@@ -945,6 +952,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   function openLibrary(section: LibrarySection) {
+    if (section === 'shared') {
+      if (spaceRoute && !confirmKnowledgeNavigation()) return false
+      prepareNavigation()
+      updateSharedStorage()
+      return true
+    }
     if (!openSpace()) return false
     setLibrarySection(section)
     return true
@@ -1141,7 +1154,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report}
         account={account} updateAccount={setAccount} revokeCurrent={logout} securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
       {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace">
-        {librarySection === 'conversations' ? <ConversationFilesPage openConversation={id => choose('chat', id)} /> :
+        {sharedRoute ? <SharedStoragePage entryId={sharedRoute.entryId} openEntry={updateSharedStorage} /> :
+          librarySection === 'conversations' ? <ConversationFilesPage openConversation={id => choose('chat', id)} /> :
           ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage ref={fileCreate} create={createKnowledge} />}
       </section>}
       {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage />}
@@ -3265,6 +3279,7 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
     return nativeDesktop || !!token || !!loginGrant
   })
   const [path, setPath] = useState(() => location.pathname)
+  const [inviteToken, setInviteToken] = useState(() => shareInviteToken(location.pathname, location.hash))
   const activePath = useRef(path)
   activePath.current = path
   const report = useErrorReporter()
@@ -3279,7 +3294,8 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
   const savedHash = location.pathname === appPages.home ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
   const section = adminSection(path)
-  const spaceRoute = knowledgeRoute(path)
+  const sharedRoute = sharedStorageRoute(path)
+  const spaceRoute = sharedRoute ? {} : knowledgeRoute(path)
   const adminRequested = canonicalPagePath(path) === appPages.admin || section !== undefined
   const inAdmin = !!account?.admin && adminRequested
   const disconnected = serverStatus === 'offline' || serverStatus === 'unreachable'
@@ -3347,6 +3363,14 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
     }
   }
 
+  function updateSharedStorage(entryId?: string) {
+    const destination = sharedStoragePath(entryId)
+    if (canonicalPagePath(location.pathname) !== destination) {
+      history.pushState({workspaceHash: workspaceHash.current}, '', destination)
+    }
+    setPath(destination)
+  }
+
   function updateCalendarRoute(section?: CalendarSection) {
     if (!section) returnToWorkspace()
     else {
@@ -3373,9 +3397,19 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
         history.replaceState(null, '', appPages.home + workspaceHash.current)
       }
       setPath(location.pathname)
+      setInviteToken(shareInviteToken(location.pathname, location.hash))
+    }
+    function restoreInviteHash() {
+      if (canonicalPagePath(location.pathname) === appPages.shareInvite) {
+        setInviteToken(shareInviteToken(location.pathname, location.hash))
+      }
     }
     window.addEventListener('popstate', restoreLocation)
-    return () => window.removeEventListener('popstate', restoreLocation)
+    window.addEventListener('hashchange', restoreInviteHash)
+    return () => {
+      window.removeEventListener('popstate', restoreLocation)
+      window.removeEventListener('hashchange', restoreInviteHash)
+    }
   }, [])
 
   useEffect(() => {
@@ -3465,11 +3499,30 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
     <ClaraMark /><AppNotices />
   </div> : <ClaraMark />}</main>
   if (!account && nativeDesktop) return <DesktopLogin onLogin={retryRestore} notice={linkError} mark={<ClaraMark />} />
-  if (!account) return <Login onLogin={value=>{setLinkError('');setAccount(value);consumeSecurityReturn()}} notice={linkError} />
+  function signedIn(value: Account) {
+    setLinkError('')
+    setAccount(value)
+    consumeSecurityReturn()
+  }
+  if (canonicalPagePath(path) === appPages.shareInvite) return <ShareLanding key={`${inviteToken ?? ''}:${account?.id ?? ''}`}
+    token={inviteToken} identity={account ? accountIdentity(account) : undefined} notices={<AppNotices />}
+    login={<Login onLogin={signedIn} notice={linkError} inviteToken={inviteToken} />}
+    open={destination => {
+      history.replaceState({workspaceHash: workspaceHash.current}, '', destination)
+      setPath(destination)
+    }}
+    onSessionExpired={() => {
+      sessionStorage.removeItem(tokenKey)
+      localStorage.removeItem(tokenKey)
+      setLinkError('登录信息无效或已过期')
+      setAccount(undefined)
+    }} />
+  if (!account) return <Login onLogin={signedIn} notice={linkError} />
   if (canonicalPagePath(path) === appPages.desktopAuthorize) return <DesktopAuthorization identity={accountIdentity(account)} mark={<ClaraMark />} />
   return <UploadTasksProvider key={account.id}><Shell account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
+      sharedRoute={sharedRoute} updateSharedStorage={updateSharedStorage}
       calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} desktopLocation={desktopLocation} /></UploadTasksProvider>
 }

@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/installation"
 	"clara/internal/db/ent/requestsetting"
 	_ "clara/internal/db/ent/runtime"
+	"clara/internal/db/ent/storagegrant"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/jackc/pgx/v5"
@@ -125,6 +126,9 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		}
 		if err := dropLegacyHeartbeatMemory(ctx, pool, backend); err != nil {
 			return nil, fmt.Errorf("remove legacy heartbeat memory: %w", err)
+		}
+		if _, err := store.StorageGrant.Delete().Where(storagegrant.JoinedAtEQ(0)).Exec(ctx); err != nil {
+			return nil, fmt.Errorf("remove pending email invitations: %w", err)
 		}
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)

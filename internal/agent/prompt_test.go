@@ -166,6 +166,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if _, err := service.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "testing"); err != nil {
+				t.Fatal(err)
+			}
 			files := []struct {
 				scope               blob.Scope
 				account, path, text string
@@ -173,8 +176,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				{blob.Instructions, "one", "/AGENTS.md", longInstructions + accountRules},
 				{blob.ResidentInstructions, "one", "/AGENTS.md", longInstructions + claraRules},
 				{blob.Memory, "one", blob.MemoryPath, memory},
-				{blob.Skills, "one", "/local-test/SKILL.md", "lazy-skill-body"},
-				{blob.Skills, "one", "/second-test/SKILL.md", "second-lazy-skill-body"},
+				{blob.SkillPacks, "one", "/testing/local-test/SKILL.md", "lazy-skill-body"},
+				{blob.SkillPacks, "one", "/testing/second-test/SKILL.md", "second-lazy-skill-body"},
 				{blob.Instructions, "two", "/AGENTS.md", "other-account-rule"},
 			}
 			for _, file := range files {
@@ -223,9 +226,10 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				ownRules, otherRules = claraRules, accountRules
 			}
 			requirePromptText(t, context, ownRules, "<cwd>local:///mnt/space</cwd>", "<current_date>", "<timezone>",
-				"- \"local-test\" (source: local:///mnt/skills/local-test/SKILL.md)\n- \"second-test\" (source: local:///mnt/skills/second-test/SKILL.md)",
+				`- "local-test" from "testing" (source: local:///mnt/skill-packs/testing/local-test/SKILL.md)`,
+				`- "second-test" from "testing" (source: local:///mnt/skill-packs/testing/second-test/SKILL.md)`,
 				"user-input-marker")
-			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body", otherRules} {
+			for _, unwanted := range []string{"other-account-rule", "lazy-skill-body", otherRules, "/mnt/skills", "/mnt/stickers"} {
 				if strings.Contains(context, unwanted) || strings.Contains(policy, unwanted) {
 					t.Errorf("unexpected prompt content %q", unwanted)
 				}

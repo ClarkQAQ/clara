@@ -189,6 +189,9 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	defer objects.Close()
 	objects.UseRuntimeSettings(settings)
+	if err := objects.PurgeRetiredStandaloneAssets(ctx); err != nil {
+		return fmt.Errorf("purge retired standalone assets: %w", err)
+	}
 	devices, err := do.Invoke[*device.Service](injector)
 	if err != nil {
 		return err

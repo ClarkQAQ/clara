@@ -36,14 +36,19 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	pack, err := store.CreatePack(ctx, "one", blob.SkillPacks, "Writing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	skillsStore := store.Scope(blob.SkillPacks)
 	for i := range 73 {
-		name := fmt.Sprintf("/skill-%03d/SKILL.md", i)
+		name := fmt.Sprintf("/Writing/skill-%03d/SKILL.md", i)
 		body := fmt.Sprintf("---\nname: \u6280\u80fd %d\ndescription: >-\n  \u7b2c\u4e00\u884c\n  \u7b2c\u4e8c\u884c\n---\n\u5185\u5bb9", i)
-		if err := store.Scope(blob.Skills).Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
+		if err := skillsStore.Write(ctx, "one", name, []byte(body), 0600, true, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.Scope(blob.Skills).Write(ctx, "one", "/nested/child/SKILL.md", []byte("hidden"), 0600, true, false); err != nil {
+	if err := skillsStore.Write(ctx, "one", "/Writing/nested/child/SKILL.md", []byte("hidden"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Write(ctx, "one", "/outside/SKILL.md", []byte("hidden"), 0600, true, false); err != nil {
@@ -82,6 +87,11 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 		}
 		if account == "one" && (len(skills) != 73 || batches != 3 || skills[0].Description != "\u7b2c\u4e00\u884c \u7b2c\u4e8c\u884c" || skills[72].Name != "\u6280\u80fd 72") {
 			t.Fatalf("incomplete stream: %d skills, %d batches", len(skills), batches)
+		}
+		for i, skill := range skills {
+			if skill.PackName != pack.Name || skill.Path != fmt.Sprintf("/mnt/skill-packs/Writing/skill-%03d/SKILL.md", i) {
+				t.Fatalf("skill source = %+v", skill)
+			}
 		}
 	}
 	stream, err := client.ListSkills(ctx, connect.NewRequest(&v1.ListSkillsRequest{}))

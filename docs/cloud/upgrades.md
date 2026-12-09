@@ -26,8 +26,18 @@ Cloud initializes the current Ent schema on startup and applies supported schema
 
 If the new release changes persisted data in a way the previous binary cannot read, restore the matching database, blobs, and configuration before restarting the previous version.
 
+### Skill and sticker packs
+
+The first startup of the pack-only release permanently deletes standalone Cloud skills and stickers, including old single-skill shares. Export any standalone items you need before upgrading and import them into packs after the upgrade. Existing packs and conversation attachments remain available. Storage reclaims unreferenced blobs after the `BLOB_GRACE` interval.
+
+### Sharing invitations
+
+Cloud removes unaccepted email invitations on startup. Current members keep their access and role. Resource owners can create invitation links for recipients who had yet to join.
+
 ## Client compatibility
 
 External Connect clients regenerate from `proto/cloud/v1/` and use `/api/rpc` as the base URL. Explicit procedure URLs and reverse-proxy routes use `/api/rpc/cloud.v1.<Service>/<Method>`. Clients deserialize structured errors as `cloud.v1.ErrorDetail`.
+
+Use `SharingService` to create, list, edit, revoke, preview, and accept invitations. Clients continue to use `AccountStorageService` and `KnowledgeSpacesService` for member management and resource access.
 
 See the [API guide](api.md) for current endpoint paths and reverse proxy setup. See [storage configuration](configuration.md#blob-storage) before changing S3 endpoints or credentials.
