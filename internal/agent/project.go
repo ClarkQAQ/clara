@@ -64,7 +64,7 @@ func (j job) importantMemoryAllowed() bool {
 
 func (j job) workspaceOptions() agentfs.WorkspaceOptions {
 	options := agentfs.WorkspaceOptions{HideMemory: j.temporary, HideAccountInstructions: !j.personalizationAllowed(),
-		ResidentInstructions: j.kind == "clara"}
+		ResidentInstructions: j.kind == "clara", ShowHomeGreetings: j.kind == "clara"}
 	if j.project != nil {
 		options.ProjectID = j.project.ID
 	}

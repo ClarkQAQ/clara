@@ -25,6 +25,7 @@ type WorkspaceOptions struct {
 	HideMemory              bool
 	HideAccountInstructions bool
 	ResidentInstructions    bool
+	ShowHomeGreetings       bool
 	Wiki                    WikiStorage
 	ConversationFiles       *ConversationFileAccess
 }
@@ -122,7 +123,8 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 			if !n.allows(mount) || name != mount.path && (mount.file != "" || !pathIn(name, mount.path)) {
 				continue
 			}
-			entry.scope, entry.protected = n.accountMountScope(mount), name == mount.path
+			entry.scope = n.accountMountScope(mount)
+			entry.protected = name == mount.path && entry.scope != blob.HomeGreetings
 			entry.physical = path.Join("/", strings.TrimPrefix(name, mount.path))
 			if entry.physical != "/" && path.Dir(entry.physical) == "/" &&
 				(entry.scope == blob.SkillPacks || entry.scope == blob.StickerPacks) {
@@ -149,6 +151,8 @@ func (n Namespace) allows(mount accountMount) bool {
 		return !n.HideAccountInstructions
 	case blob.Memory, blob.Index:
 		return !n.HideMemory
+	case blob.HomeGreetings:
+		return n.ShowHomeGreetings
 	default:
 		return true
 	}
@@ -256,6 +260,9 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 		items := make([]blob.Entry, 0, len(children))
 		for _, child := range children {
 			item, err := n.Stat(ctx, child)
+			if child == HomeGreetingsPath && errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -325,7 +332,7 @@ func (n Namespace) readVersion(ctx context.Context, name string) ([]byte, string
 
 func (m mountEntry) tracksRevision() bool {
 	return m.scope == blob.Memory || m.scope == blob.Index || m.scope == blob.ProjectInstructions ||
-		m.scope == blob.SkillPacks || m.scope == blob.StickerPacks
+		m.scope == blob.HomeGreetings || m.scope == blob.SkillPacks || m.scope == blob.StickerPacks
 }
 
 func (m mountEntry) sensitive() bool {

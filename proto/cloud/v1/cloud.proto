@@ -148,6 +148,8 @@ service CloudService {
   rpc UpdateAccountBilling(UpdateAccountBillingRequest) returns (UpdateAccountBillingResponse);
   // GetAccount reads the signed-in account profile.
   rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  // GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
+  rpc GetHomeGreetings(GetHomeGreetingsRequest) returns (GetHomeGreetingsResponse);
   // UpdateAccount updates whether the current account shows execution details in real time.
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
   // ListModels lists model and reasoning options available to the current account.

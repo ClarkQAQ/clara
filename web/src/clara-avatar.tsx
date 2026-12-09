@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react'
-import { fileRequest } from './api'
+import { api, fileRequest } from './api'
 import { ClaraFace } from './clara-face'
 import { SharedClaraFace } from './clara-face-shared'
 import { defaultPersonalAgentName } from './personal-agent-name'
@@ -60,15 +60,25 @@ function WorkspaceAvatarFace(props: ComponentProps<typeof SharedClaraFace>) {
   return <SharedClaraFace {...props} reducedMotion={reducedMotion} />
 }
 
-const greetings = ['累了就靠过来歇会儿', '今天想聊点什么？', '我在，慢慢说', '有什么想做的，我陪你', '想到什么就说什么', '嗨，你来啦～']
+const fallbackGreeting = '今天想聊点什么？'
 
 export function HomeGreeting({ avatar = defaultPersonalAgentAvatarPath, color, name, inputActive = false, visible = true }: {
   avatar?: string; color?: string; name?: string; inputActive?: boolean; visible?: boolean
 }) {
-  const [greeting] = useState(() => greetings[Math.floor(Math.random() * greetings.length)])
+  const [greeting, setGreeting] = useState('')
   const {reducedMotion} = usePreferences()
+  useEffect(() => {
+    const controller = new AbortController()
+    void api.getHomeGreetings({}, {signal: controller.signal, timeoutMs: 5000}).then(({greetings}) => {
+      if (controller.signal.aborted) return
+      setGreeting(greetings[Math.floor(Math.random() * greetings.length)] ?? fallbackGreeting)
+    }, () => {
+      if (!controller.signal.aborted) setGreeting(fallbackGreeting)
+    })
+    return () => controller.abort()
+  }, [])
   return <div className="home-greeting">
     <ClaraAvatar path={avatar} color={color} name={name} size="welcome-avatar" face={{interactive: true, reducedMotion, inputActive, visible}} />
-    <h1>{greeting}</h1>
+    <h1 aria-hidden={!greeting}>{greeting}</h1>
   </div>
 }

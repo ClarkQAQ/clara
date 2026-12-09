@@ -15,7 +15,7 @@ var defaultChatInstructions []byte
 //go:embed defaults/agent.md
 var defaultAgentInstructions []byte
 
-// WriteAccountWithDefaults creates a new account and its instruction files in one
+// WriteAccountWithDefaults creates a new account and its default files in one
 // transaction. The callback returns an empty ID when it uses an existing account.
 func (s *Store) WriteAccountWithDefaults(ctx context.Context, create func(*ent.Tx) (string, error)) error {
 	addDefaults, complete := s.AccountDefaults(ctx)
@@ -37,29 +37,45 @@ func (s *Store) WriteAccountWithDefaults(ctx context.Context, create func(*ent.T
 func (s *Store) AccountDefaults(ctx context.Context) (addDefaults func(*ent.Tx, string) error, complete func(error) error) {
 	var uploads []string
 	return func(tx *ent.Tx, account string) error {
-			now := time.Now()
-			for _, instructions := range []struct {
+			for _, item := range []struct {
 				scope Scope
+				path  string
 				body  []byte
 			}{
-				{Instructions, defaultChatInstructions},
-				{ResidentInstructions, defaultAgentInstructions},
+				{Instructions, InstructionsPath, defaultChatInstructions},
+				{ResidentInstructions, InstructionsPath, defaultAgentInstructions},
+				{HomeGreetings, HomeGreetingsPath, defaultHomeGreetings},
 			} {
-				digest, err := s.putBlob(ctx, tx, instructions.body, now.UnixMilli(), &uploads)
-				if err != nil {
-					return fmt.Errorf("store default %s: %w", instructions.scope, err)
-				}
-				entry := fileEntry{
-					Entry:  Entry{Path: InstructionsPath, Mode: 0600, Modified: now},
-					digest: &digest,
-					text:   searchableBytes(instructions.body),
-				}
-				if err := s.Scope(instructions.scope).createFiles(ctx, tx, account, []fileEntry{entry}); err != nil {
-					return fmt.Errorf("create default %s: %w", instructions.scope, err)
+				if err := s.Scope(item.scope).writeDefaultFile(ctx, tx, account, item.path, item.body, fileEntry{}, &uploads); err != nil {
+					return fmt.Errorf("create default %s: %w", item.scope, err)
 				}
 			}
 			return nil
 		}, func(err error) error {
 			return s.cleanupFailedUploads(ctx, err, uploads)
 		}
+}
+
+func (s *ScopedStore) writeDefaultFile(ctx context.Context, tx *ent.Tx, account, name string, body []byte, previous fileEntry, uploads *[]string) error {
+	now := time.Now()
+	digest, err := s.putBlob(ctx, tx, body, now.UnixMilli(), uploads)
+	if err != nil {
+		return err
+	}
+	entry := fileEntry{
+		Entry:  Entry{Path: name, Mode: 0600, Modified: now},
+		id:     previous.id,
+		digest: &digest,
+		text:   searchableBytes(body),
+	}
+	if previous.id == 0 {
+		return s.createFiles(ctx, tx, account, []fileEntry{entry})
+	}
+	if err := s.overwriteFile(ctx, tx, entry, true); err != nil {
+		return err
+	}
+	if previous.digest != nil && *previous.digest != digest {
+		return s.releaseBlobs(ctx, tx, []string{*previous.digest}, now.UnixMilli())
+	}
+	return nil
 }

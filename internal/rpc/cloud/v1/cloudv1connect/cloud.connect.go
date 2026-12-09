@@ -185,6 +185,9 @@ const (
 	CloudServiceUpdateAccountBillingProcedure = "/cloud.v1.CloudService/UpdateAccountBilling"
 	// CloudServiceGetAccountProcedure is the fully-qualified name of the CloudService's GetAccount RPC.
 	CloudServiceGetAccountProcedure = "/cloud.v1.CloudService/GetAccount"
+	// CloudServiceGetHomeGreetingsProcedure is the fully-qualified name of the CloudService's
+	// GetHomeGreetings RPC.
+	CloudServiceGetHomeGreetingsProcedure = "/cloud.v1.CloudService/GetHomeGreetings"
 	// CloudServiceUpdateAccountProcedure is the fully-qualified name of the CloudService's
 	// UpdateAccount RPC.
 	CloudServiceUpdateAccountProcedure = "/cloud.v1.CloudService/UpdateAccount"
@@ -623,6 +626,8 @@ type CloudServiceClient interface {
 	UpdateAccountBilling(context.Context, *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error)
 	// GetAccount reads the signed-in account profile.
 	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
+	// GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
+	GetHomeGreetings(context.Context, *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error)
 	// UpdateAccount updates whether the current account shows execution details in real time.
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
 	// ListModels lists model and reasoning options available to the current account.
@@ -1248,6 +1253,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetAccountProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		getHomeGreetings: connect.NewClient[v1.GetHomeGreetingsRequest, v1.GetHomeGreetingsResponse](
+			httpClient,
+			baseURL+CloudServiceGetHomeGreetingsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetHomeGreetings")),
 			connect.WithClientOptions(opts...),
 		),
 		updateAccount: connect.NewClient[v1.UpdateAccountRequest, v1.UpdateAccountResponse](
@@ -1951,6 +1962,7 @@ type cloudServiceClient struct {
 	getAccountBilling            *connect.Client[v1.GetAccountBillingRequest, v1.GetAccountBillingResponse]
 	updateAccountBilling         *connect.Client[v1.UpdateAccountBillingRequest, v1.UpdateAccountBillingResponse]
 	getAccount                   *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
+	getHomeGreetings             *connect.Client[v1.GetHomeGreetingsRequest, v1.GetHomeGreetingsResponse]
 	updateAccount                *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
 	listModels                   *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
 	setConversationPresentation  *connect.Client[v1.SetConversationPresentationRequest, v1.SetConversationPresentationResponse]
@@ -2328,6 +2340,11 @@ func (c *cloudServiceClient) UpdateAccountBilling(ctx context.Context, req *conn
 // GetAccount calls cloud.v1.CloudService.GetAccount.
 func (c *cloudServiceClient) GetAccount(ctx context.Context, req *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error) {
 	return c.getAccount.CallUnary(ctx, req)
+}
+
+// GetHomeGreetings calls cloud.v1.CloudService.GetHomeGreetings.
+func (c *cloudServiceClient) GetHomeGreetings(ctx context.Context, req *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error) {
+	return c.getHomeGreetings.CallUnary(ctx, req)
 }
 
 // UpdateAccount calls cloud.v1.CloudService.UpdateAccount.
@@ -3000,6 +3017,8 @@ type CloudServiceHandler interface {
 	UpdateAccountBilling(context.Context, *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error)
 	// GetAccount reads the signed-in account profile.
 	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
+	// GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
+	GetHomeGreetings(context.Context, *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error)
 	// UpdateAccount updates whether the current account shows execution details in real time.
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
 	// ListModels lists model and reasoning options available to the current account.
@@ -3621,6 +3640,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetAccountProcedure,
 		svc.GetAccount,
 		connect.WithSchema(cloudServiceMethods.ByName("GetAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetHomeGreetingsHandler := connect.NewUnaryHandler(
+		CloudServiceGetHomeGreetingsProcedure,
+		svc.GetHomeGreetings,
+		connect.WithSchema(cloudServiceMethods.ByName("GetHomeGreetings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceUpdateAccountHandler := connect.NewUnaryHandler(
@@ -4375,6 +4400,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceUpdateAccountBillingHandler.ServeHTTP(w, r)
 		case CloudServiceGetAccountProcedure:
 			cloudServiceGetAccountHandler.ServeHTTP(w, r)
+		case CloudServiceGetHomeGreetingsProcedure:
+			cloudServiceGetHomeGreetingsHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateAccountProcedure:
 			cloudServiceUpdateAccountHandler.ServeHTTP(w, r)
 		case CloudServiceListModelsProcedure:
@@ -4812,6 +4839,10 @@ func (UnimplementedCloudServiceHandler) UpdateAccountBilling(context.Context, *c
 
 func (UnimplementedCloudServiceHandler) GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetAccount is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetHomeGreetings(context.Context, *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetHomeGreetings is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
