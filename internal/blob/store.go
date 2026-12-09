@@ -37,6 +37,7 @@ const (
 	Knowledge            Scope = "knowledge"
 	Memory               Scope = "memory"
 	ProjectInstructions  Scope = "project_instructions"
+	HomeGreetings        Scope = "home_greetings"
 	ConversationFiles    Scope = "conversation_files"
 
 	InstructionsPath = "/AGENTS.md"
@@ -162,6 +163,10 @@ func (s *ScopedStore) clean(name string) (string, error) {
 		}
 	case Memory:
 		if name == "/" || name == MemoryPath {
+			return name, nil
+		}
+	case HomeGreetings:
+		if name == "/" || name == HomeGreetingsPath {
 			return name, nil
 		}
 	case ProjectInstructions:
@@ -477,10 +482,12 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if !overwrite {
 			return "", fs.ErrExist
 		}
+		mode = 0600
+	}
+	if s.kind.virtualTextFile() || s.kind == HomeGreetings {
 		if err := validateText(ctx, source); err != nil {
 			return "", err
 		}
-		mode = 0600
 	}
 	var indexBody []byte
 	if s.kind == Index {
@@ -605,7 +612,7 @@ func (s *ScopedStore) createDirectory(ctx context.Context, tx *ent.Tx, account, 
 }
 
 func (s *ScopedStore) Mkdir(ctx context.Context, account, name string, mode fs.FileMode, parents bool) error {
-	if s.kind == Index {
+	if s.kind == Index || s.kind == HomeGreetings {
 		return fs.ErrPermission
 	}
 	name, err := s.clean(name)

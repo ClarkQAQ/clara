@@ -21,6 +21,7 @@ const (
 	AccountLibraryRoot      = MountRoot + "/account"
 	InstructionsPath        = MountRoot + "/AGENTS.md"
 	MemoryPath              = MountRoot + "/MEMORY.md"
+	HomeGreetingsPath       = MountRoot + blob.HomeGreetingsPath
 	IndexRoot               = MountRoot + "/index"
 	SkillPacksRoot          = MountRoot + "/skill-packs"
 	StickerPacksRoot        = MountRoot + "/sticker-packs"
@@ -39,6 +40,7 @@ type accountMount struct {
 var accountMounts = [...]accountMount{
 	{path: InstructionsPath, legacy: "/AGENTS.md", file: blob.InstructionsPath, scope: blob.Instructions},
 	{path: MemoryPath, file: blob.MemoryPath, scope: blob.Memory},
+	{path: HomeGreetingsPath, file: blob.HomeGreetingsPath, scope: blob.HomeGreetings},
 	{path: IndexRoot, scope: blob.Index},
 	{path: SkillPacksRoot, scope: blob.SkillPacks},
 	{path: StickerPacksRoot, scope: blob.StickerPacks},

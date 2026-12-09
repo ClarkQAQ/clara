@@ -11,12 +11,13 @@ export type ChatHomeProps = {
   name: string
   inputActive?: boolean
   visible?: boolean
+  greetingVisit?: number
   children: ReactNode
 }
 
-export function ChatHome({children, ...greeting}: ChatHomeProps) {
+export function ChatHome({children, greetingVisit, ...greeting}: ChatHomeProps) {
   return <section className="home">
-    <HomeGreeting {...greeting} />
+    {greetingVisit !== undefined && <HomeGreeting key={greetingVisit} {...greeting} />}
     <div className="home-compose">{children}</div>
   </section>
 }

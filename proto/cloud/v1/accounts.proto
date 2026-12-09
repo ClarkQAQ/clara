@@ -73,6 +73,14 @@ message GetAccountResponse {
   Account account = 1;
 }
 
+// Gets the home greetings for the signed-in account.
+message GetHomeGreetingsRequest {}
+
+// The current account's home greetings.
+message GetHomeGreetingsResponse {
+  repeated string greetings = 1;
+}
+
 // Saves the current account's execution detail preference.
 message UpdateAccountRequest {
   // Whether to show execution details in real time.

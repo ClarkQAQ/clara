@@ -87,10 +87,10 @@ function localImage(file: File, signal: AbortSignal): Promise<DesktopImage> {
   })
 }
 
-export function DesktopChat({location, workspaceLocation, homeGreeting, homePlaceholder, workspaceID, setWorkspaceID, draft,
+export function DesktopChat({location, workspaceLocation, homeGreeting, workspaceID, setWorkspaceID, draft,
   onInputActivity, onActionsOpenChange, visible, catalog, choice, changeModel, refreshCatalog, report, openChatSearch, onTitle, Composer}: {
   location: LocalLocation; workspaceLocation: ComposerWorkspaceProps['location']; homeGreeting: Omit<ChatHomeProps, 'children'>
-  homePlaceholder: string; workspaceID: DesktopWorkspaceID | ''; setWorkspaceID: (id: DesktopWorkspaceID | '') => void; draft: HomeComposerDraft
+  workspaceID: DesktopWorkspaceID | ''; setWorkspaceID: (id: DesktopWorkspaceID | '') => void; draft: HomeComposerDraft
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean
   catalog?: ListModelsResponse; choice: ModelChoice
   changeModel: (choice: ModelChoice) => Promise<void>; refreshCatalog: () => void; report: Report; openChatSearch: () => void
@@ -408,7 +408,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, homePlac
     approve={id => beginPlan(id, 'approve')} resume={id => beginPlan(id, 'resume')} discard={discardPlan}
     revise={() => setFocusRequest(value => value + 1)} />
   const composer = <Composer key={draftKey} onSend={send} busy={!workspaceKey || pending || sending || changingPlan || (!session ? !preferencesReady : !snapshot)}
-    placeholder={session ? '发送消息' : homePlaceholder} stop={pending && session ? stop : undefined}
+    placeholder="发送消息" stop={pending && session ? stop : undefined}
     stopping={stopping} catalog={catalog} choice={selectedChoice} changeModel={async value => {setModel(value); await changeModel(value)}}
     workspaceBar={session ? undefined : (onOpen, busy) => <ComposerWorkspace location={workspaceLocation} projects={projects}
       selectedProject={selectedProject} clearProject={() => selectWorkspace('')} projectLoading={!workspaces && !error} busy={busy || choosing}

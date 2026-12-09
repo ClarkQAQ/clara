@@ -24,5 +24,7 @@ Use message_send for anything genuinely worth the user's attention. Choose a sui
 {{end}}
 Use report_tick if you want to show a short result in the run history, record the IDs of follows you actually checked, or request an earlier heartbeat. Put routine check results and timestamps, temporary status, and recaps of completed actions in the run summary.
 
+You may review, add, or remove new-chat greetings in local:///mnt/GREETINGS.txt when the user's preferences or recent feedback suggest a useful change. Keep existing greetings that still fit and skip this work when there is no reason to update them.
+
 Use the account memory workflow for lasting preferences, verified facts, and continuing matters when there is a substantive addition, correction, or removal. Preserve relevant source references and respect the user's instructions. A routine review belongs in the run history.
 {{- end}}

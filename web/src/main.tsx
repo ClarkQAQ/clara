@@ -65,7 +65,7 @@ import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
 import type { CalendarView } from './calendar-date'
 import { calendarPath, calendarSectionAt, type CalendarSection } from './calendar-route'
 import { PreferencesProvider, usePreferences } from './preferences'
-import { claraBrandName, conversationAgentName, defaultPersonalAgentName, PersonalAgentNameContext, usePersonalAgentName } from './personal-agent-name'
+import { claraBrandName, defaultPersonalAgentName, PersonalAgentNameContext, usePersonalAgentName } from './personal-agent-name'
 import { useChatScroll } from './chat-scroll'
 import { useSmartPunctuation } from './smart-punctuation'
 import { useInputActivity } from './use-input-activity'
@@ -1024,6 +1024,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     ] : undefined,
   }
   const homeGreeting = {avatar: clara?.avatarPath, color: clara?.color, name: personalAgentName,
+    greetingVisit: page === 'chat' ? homeDraft : undefined,
     inputActive: homeInputActive, visible: foreground && !drawer && !search && !homeActionsOpen && page === 'chat'}
   const sidebarFaceVisible = foreground && !search && sidebarArea === 'chat' && (mobile ? drawer : sidebar || !!previewArea)
   const shareChatFace = page === 'chat' && !localChat && !!current?.clara
@@ -1039,7 +1040,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         icon: project ? <ProjectIcon project={project} /> : undefined} : undefined}
       clearProject={() => selectDraftProject('')} onOpen={onOpen} /> : undefined}
     report={report} busy={sendingDraft === homeDraft || savingModel || ordinaryHome && !!draftProject && !project || dock && !workspaceReady}
-    placeholder={temporaryMode ? '发送消息' : dock ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : `交给${conversationAgentName}`}
+    placeholder={dock && !temporaryMode ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'}
     openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: enabled => setPlannedHomeDraft({draft: homeDraft, enabled})}}
     knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : homeKnowledgeContext}
     knowledgePending={dock && !!knowledgeTarget?.dirty}
@@ -1178,7 +1179,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       </Suspense>}
       {page === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
       {localChat ? <DesktopChat key={locationKey + ':' + homeDraft}
-        location={locationChoice} workspaceLocation={workLocation} homeGreeting={homeGreeting} homePlaceholder={`交给${conversationAgentName}`}
+        location={locationChoice} workspaceLocation={workLocation} homeGreeting={homeGreeting}
         visible={foreground && !drawer && !search}
         onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} draft={locationDrafts[locationKey]}
         workspaceID={localProjects[locationKey] ?? ''} setWorkspaceID={id => setLocalProjects(previous => ({...previous, [locationKey]: id}))}

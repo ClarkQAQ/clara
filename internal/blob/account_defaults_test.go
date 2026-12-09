@@ -67,12 +67,14 @@ func TestWriteAccountWithDefaultsRollsBackFailedSecondUpload(t *testing.T) {
 	}
 	for _, test := range []struct {
 		scope Scope
+		path  string
 		body  []byte
 	}{
-		{Instructions, defaultChatInstructions},
-		{ResidentInstructions, defaultAgentInstructions},
+		{Instructions, InstructionsPath, defaultChatInstructions},
+		{ResidentInstructions, InstructionsPath, defaultAgentInstructions},
+		{HomeGreetings, HomeGreetingsPath, defaultHomeGreetings},
 	} {
-		body, revision, err := store.Scope(test.scope).ReadVersion(ctx, account, InstructionsPath)
+		body, revision, err := store.Scope(test.scope).ReadVersion(ctx, account, test.path)
 		if err != nil || revision != fmt.Sprintf("%x", sha512.Sum512(test.body)) || !bytes.Equal(body, test.body) {
 			t.Fatalf("%s after retry: size %d, revision %q, error %v", test.scope, len(body), revision, err)
 		}

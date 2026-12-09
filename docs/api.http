@@ -1175,6 +1175,17 @@ Authorization: Bearer {{token}}
 
 {}
 
+### GetHomeGreetings
+# GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
+# @name GetHomeGreetings
+POST {{host}}/cloud.v1.CloudService/GetHomeGreetings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
 ### UpdateAccount
 # UpdateAccount updates whether the current account shows execution details in real time.
 # detailsLive (bool) — Whether to show execution details in real time.

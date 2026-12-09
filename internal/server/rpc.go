@@ -283,6 +283,15 @@ func (s *Server) GetAccount(ctx context.Context, req *connect.Request[v1.GetAcco
 	return response(&v1.GetAccountResponse{Account: asAccount(account)}, err)
 }
 
+func (s *Server) GetHomeGreetings(ctx context.Context, req *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	greetings, err := s.Blobs.ReadHomeGreetings(ctx, account.ID)
+	return response(&v1.GetHomeGreetingsResponse{Greetings: greetings}, s.rpcError(ctx, err))
+}
+
 func (s *Server) UpdateAccount(ctx context.Context, req *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {

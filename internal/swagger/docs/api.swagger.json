@@ -2244,6 +2244,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/GetHomeGreetings": {
+      "post": {
+        "summary": "GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.",
+        "operationId": "CloudService_GetHomeGreetings",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetHomeGreetingsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Gets the home greetings for the signed-in account.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetHomeGreetingsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/GetLogRetention": {
       "post": {
         "summary": "GetLogRetention reads retention policies for request and audit logs.",
@@ -9687,6 +9715,22 @@
         }
       },
       "description": "Current goal state and budget."
+    },
+    "v1GetHomeGreetingsRequest": {
+      "type": "object",
+      "description": "Gets the home greetings for the signed-in account."
+    },
+    "v1GetHomeGreetingsResponse": {
+      "type": "object",
+      "properties": {
+        "greetings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "The current account's home greetings."
     },
     "v1GetLogRetentionRequest": {
       "type": "object",
