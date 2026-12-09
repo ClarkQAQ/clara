@@ -231,6 +231,34 @@ func (_u *SubmissionUpdate) SetNillableStatus(v *submission.Status) *SubmissionU
 	return _u
 }
 
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (_u *SubmissionUpdate) SetEditSourceTurnID(v string) *SubmissionUpdate {
+	_u.mutation.SetEditSourceTurnID(v)
+	return _u
+}
+
+// SetNillableEditSourceTurnID sets the "edit_source_turn_id" field if the given value is not nil.
+func (_u *SubmissionUpdate) SetNillableEditSourceTurnID(v *string) *SubmissionUpdate {
+	if v != nil {
+		_u.SetEditSourceTurnID(*v)
+	}
+	return _u
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (_u *SubmissionUpdate) SetEditResultTurnID(v string) *SubmissionUpdate {
+	_u.mutation.SetEditResultTurnID(v)
+	return _u
+}
+
+// SetNillableEditResultTurnID sets the "edit_result_turn_id" field if the given value is not nil.
+func (_u *SubmissionUpdate) SetNillableEditResultTurnID(v *string) *SubmissionUpdate {
+	if v != nil {
+		_u.SetEditResultTurnID(*v)
+	}
+	return _u
+}
+
 // SetFingerprint sets the "fingerprint" field.
 func (_u *SubmissionUpdate) SetFingerprint(v string) *SubmissionUpdate {
 	_u.mutation.SetFingerprint(v)
@@ -493,6 +521,12 @@ func (_u *SubmissionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(submission.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.EditSourceTurnID(); ok {
+		_spec.SetField(submission.FieldEditSourceTurnID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EditResultTurnID(); ok {
+		_spec.SetField(submission.FieldEditResultTurnID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Fingerprint(); ok {
 		_spec.SetField(submission.FieldFingerprint, field.TypeString, value)
@@ -768,6 +802,34 @@ func (_u *SubmissionUpdateOne) SetStatus(v submission.Status) *SubmissionUpdateO
 func (_u *SubmissionUpdateOne) SetNillableStatus(v *submission.Status) *SubmissionUpdateOne {
 	if v != nil {
 		_u.SetStatus(*v)
+	}
+	return _u
+}
+
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (_u *SubmissionUpdateOne) SetEditSourceTurnID(v string) *SubmissionUpdateOne {
+	_u.mutation.SetEditSourceTurnID(v)
+	return _u
+}
+
+// SetNillableEditSourceTurnID sets the "edit_source_turn_id" field if the given value is not nil.
+func (_u *SubmissionUpdateOne) SetNillableEditSourceTurnID(v *string) *SubmissionUpdateOne {
+	if v != nil {
+		_u.SetEditSourceTurnID(*v)
+	}
+	return _u
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (_u *SubmissionUpdateOne) SetEditResultTurnID(v string) *SubmissionUpdateOne {
+	_u.mutation.SetEditResultTurnID(v)
+	return _u
+}
+
+// SetNillableEditResultTurnID sets the "edit_result_turn_id" field if the given value is not nil.
+func (_u *SubmissionUpdateOne) SetNillableEditResultTurnID(v *string) *SubmissionUpdateOne {
+	if v != nil {
+		_u.SetEditResultTurnID(*v)
 	}
 	return _u
 }
@@ -1064,6 +1126,12 @@ func (_u *SubmissionUpdateOne) sqlSave(ctx context.Context) (_node *Submission, 
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(submission.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.EditSourceTurnID(); ok {
+		_spec.SetField(submission.FieldEditSourceTurnID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.EditResultTurnID(); ok {
+		_spec.SetField(submission.FieldEditResultTurnID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Fingerprint(); ok {
 		_spec.SetField(submission.FieldFingerprint, field.TypeString, value)

@@ -94,6 +94,16 @@ func KnowledgeEdit(v bool) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldKnowledgeEdit, v))
 }
 
+// EditSourceTurnID applies equality check predicate on the "edit_source_turn_id" field. It's identical to EditSourceTurnIDEQ.
+func EditSourceTurnID(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldEditSourceTurnID, v))
+}
+
+// EditResultTurnID applies equality check predicate on the "edit_result_turn_id" field. It's identical to EditResultTurnIDEQ.
+func EditResultTurnID(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldEditResultTurnID, v))
+}
+
 // Fingerprint applies equality check predicate on the "fingerprint" field. It's identical to FingerprintEQ.
 func Fingerprint(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldFingerprint, v))
@@ -657,6 +667,136 @@ func StatusIn(vs ...Status) predicate.Submission {
 // StatusNotIn applies the NotIn predicate on the "status" field.
 func StatusNotIn(vs ...Status) predicate.Submission {
 	return predicate.Submission(sql.FieldNotIn(FieldStatus, vs...))
+}
+
+// EditSourceTurnIDEQ applies the EQ predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDNEQ applies the NEQ predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDNEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldNEQ(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDIn applies the In predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldIn(FieldEditSourceTurnID, vs...))
+}
+
+// EditSourceTurnIDNotIn applies the NotIn predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDNotIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldNotIn(FieldEditSourceTurnID, vs...))
+}
+
+// EditSourceTurnIDGT applies the GT predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDGT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGT(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDGTE applies the GTE predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDGTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGTE(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDLT applies the LT predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDLT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLT(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDLTE applies the LTE predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDLTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLTE(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDContains applies the Contains predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDContains(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContains(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDHasPrefix applies the HasPrefix predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDHasPrefix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasPrefix(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDHasSuffix applies the HasSuffix predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDHasSuffix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasSuffix(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDEqualFold applies the EqualFold predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDEqualFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEqualFold(FieldEditSourceTurnID, v))
+}
+
+// EditSourceTurnIDContainsFold applies the ContainsFold predicate on the "edit_source_turn_id" field.
+func EditSourceTurnIDContainsFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContainsFold(FieldEditSourceTurnID, v))
+}
+
+// EditResultTurnIDEQ applies the EQ predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDNEQ applies the NEQ predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDNEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldNEQ(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDIn applies the In predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldIn(FieldEditResultTurnID, vs...))
+}
+
+// EditResultTurnIDNotIn applies the NotIn predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDNotIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldNotIn(FieldEditResultTurnID, vs...))
+}
+
+// EditResultTurnIDGT applies the GT predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDGT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGT(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDGTE applies the GTE predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDGTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGTE(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDLT applies the LT predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDLT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLT(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDLTE applies the LTE predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDLTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLTE(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDContains applies the Contains predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDContains(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContains(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDHasPrefix applies the HasPrefix predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDHasPrefix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasPrefix(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDHasSuffix applies the HasSuffix predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDHasSuffix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasSuffix(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDEqualFold applies the EqualFold predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDEqualFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEqualFold(FieldEditResultTurnID, v))
+}
+
+// EditResultTurnIDContainsFold applies the ContainsFold predicate on the "edit_result_turn_id" field.
+func EditResultTurnIDContainsFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContainsFold(FieldEditResultTurnID, v))
 }
 
 // FingerprintEQ applies the EQ predicate on the "fingerprint" field.

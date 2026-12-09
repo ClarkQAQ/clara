@@ -465,6 +465,7 @@ func ensureIdle(ctx context.Context, tx *ent.Tx, conversation string) error {
 	exists, err := tx.Conversation.Query().Where(conv.IDEQ(conversation), conv.Or(
 		conv.HasRunsWith(activeRunState()),
 		conv.HasContextOperationsWith(activeContextOperationState()),
+		conv.HasSubmissionsWith(submission.StatusEQ(submission.StatusPendingEdit)),
 	)).Exist(ctx)
 	if err == nil && exists {
 		return ErrBusy
@@ -663,6 +664,12 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if stopping && !queueInput {
 			return ErrBusy
 		}
+		allowUnconfirmedQueue := queueInput
+		pendingEdit, err := pendingTurnEditExists(ctx, tx.Client(), conversation)
+		if err != nil {
+			return err
+		}
+		queueInput = queueInput || pendingEdit
 		rewriting, err := tx.ContextOperation.Query().Where(manualContextOperation(conversation)...).Exist(ctx)
 		if err != nil {
 			return err
@@ -672,6 +679,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			return ErrBusy
 		}
 		if approve {
+			if pendingEdit {
+				return ErrBusy
+			}
 			if err := approveLatestPlan(ctx, tx, value, reply); err != nil {
 				return err
 			}
@@ -680,7 +690,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
-		if blocked && !value.Paused && !queueInput {
+		if blocked && !value.Paused && !allowUnconfirmedQueue {
 			return ErrConfirmation
 		}
 		if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
@@ -794,7 +804,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		}
 		if queueInput {
 			mode := submission.ModeSteer
-			if role == "channel" {
+			if role == "channel" || pendingEdit {
 				mode = submission.ModeQueue
 			}
 			err = tx.Submission.Create().SetKey(messageID).SetConversationID(conversation).SetRole(role).
@@ -1169,20 +1179,21 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) dispatch(ctx context.Context) error {
+	pendingEditErr := s.applyPendingTurnEdits(ctx)
 	if err := s.promoteQueues(ctx); err != nil {
-		return err
+		return errors.Join(pendingEditErr, err)
 	}
 	s.mu.Lock()
 	available := s.Limits().MaxConcurrentTurns - len(s.active)
 	s.mu.Unlock()
 	if available < 1 {
-		return nil
+		return pendingEditErr
 	}
 	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindOrdinary), dispatchableRunState(), withoutSynchronousQuestion(),
 		run.HasConversationWith(conv.PausedEQ(false), conv.Not(conv.HasRunsWith(unconfirmedRun())))).
 		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
-		return err
+		return errors.Join(pendingEditErr, err)
 	}
 	for _, row := range rows {
 		chat := row.Edges.Conversation
@@ -1214,7 +1225,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 			}
 		})
 	}
-	return nil
+	return pendingEditErr
 }
 
 func (s *Service) languageModel(ctx context.Context, account, alias, effort string) (model.LanguageModel, error) {

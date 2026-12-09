@@ -174,6 +174,11 @@ function isConnectionFailure(reason: unknown) {
   return code === Code.Unavailable || code === Code.DeadlineExceeded || cause instanceof TypeError
 }
 
+function uncertainMutation(reason: unknown) {
+  return [Code.Canceled, Code.Unknown, Code.DeadlineExceeded, Code.Internal, Code.Unavailable, Code.DataLoss]
+    .includes(ConnectError.from(reason).code)
+}
+
 function useRetryOnReconnect(enabled: boolean, retry: () => void) {
   const {status} = useServerStatus()
   const sawDisconnect = useRef(false)
@@ -2101,7 +2106,8 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
               continue
             }
             flush()
-            if (['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
+            if ((!resident && event.kind === 'tool.boundary') ||
+              ['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
               if (event.kind !== 'conversation.title') markRecoveryPending()
               if (!resident || event.kind !== 'lock') await snapshot(true)
             } else {
@@ -2293,7 +2299,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const branchRequest = useRef(false)
   const [retryRevision, setRetryRevision] = useState<bigint>()
   const [continuingTurn, setContinuingTurn] = useState<string>()
-  const [editingInput, setEditingInput] = useState<string>()
+  const [editingInput, setEditingInput] = useState<{messageId: string; turnId: string}>()
+  const [submittingEdit, setSubmittingEdit] = useState(false)
+  const editRequest = useRef<{messageId: string; turnId: string; text: string; requestId: string; selection: ModelChoice}>(undefined)
   const retryInFlight = useRef(false)
   const [locking, setLocking] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
@@ -2345,7 +2353,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     if (unreadReply) return markRead(conversation.id, unreadReply)
   }, [conversation.id, markRead, unreadReply])
   const claraTyping = conversation.clara && online && !conversation.paused && !stopping && running?.state === 'running'
-  const retrying = retryRevision === timelineRevision || !!continuingTurn
+  const retrying = retryRevision === timelineRevision || !!continuingTurn || submittingEdit
   const retryDisabled = retrying || !online || savingModel || stopping
   const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
   const asynchronousQuestions = useMemo(() => pendingQuestions.filter(event => event.kind === 'question.async'), [pendingQuestions])
@@ -2362,9 +2370,14 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const supportsBranch = !conversation.clara && !conversation.temporary
   const canEditChat = !conversation.locked && !conversation.archived && online
   const canRecover = canEditChat && !conversation.paused && !running && !forceQueue && !recoveryPending
+  const editTurnId = editableInput?.turnId || retryTurnId
+  const canEditInput = !!(editableInput && editTurnId) && canEditChat && !conversation.paused &&
+    !recoveryPending && !retryDisabled && !changingPlan
   useLayoutEffect(() => {
-    if (editingInput && editingInput !== editableInput?.messageId) setEditingInput(undefined)
-  }, [editingInput, editableInput?.messageId])
+    if (editingInput && (editingInput.messageId !== editableInput?.messageId || editingInput.turnId !== editTurnId)) {
+      setEditingInput(undefined)
+    }
+  }, [editingInput, editableInput?.messageId, editTurnId])
   const rewriteDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || !!queue?.messages.length || changingPlan || retrying
   const branchDisabled = conversation.locked || !online || !!running || forceQueue || branching
   const canPausePlan = planMode && approvedPlan?.state === 'running'
@@ -2442,7 +2455,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
       if (result.status !== 'removed') {
         acknowledge?.(result.messageId)
-        if (!conversation.clara && (retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()
+        if (!conversation.clara && (editableInput || retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()
       }
       onActivity?.()
       setReply(undefined)
@@ -2525,9 +2538,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     } catch (reason) {
       const failedRequest = request
       if (stopRequestRef.current !== failedRequest) return
-      const uncertain = [Code.Canceled, Code.Unknown, Code.DeadlineExceeded, Code.Internal, Code.Unavailable, Code.DataLoss]
-        .includes(ConnectError.from(reason).code)
-      if (uncertain) {
+      if (uncertainMutation(reason)) {
         const snapshot = await refreshTimeline()
         if (!snapshot || stopRequestRef.current !== failedRequest) return
         const target = 'turnId' in failedRequest
@@ -2555,13 +2566,12 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     void changePlan(() => api.controlPlan({id: conversation.id, planId, action}))
   }
 
-  async function regenerate(target: RegenerateReplyRequest['target'], edit?: {messageId: string; text: string}) {
-    if (retryInFlight.current || retryDisabled || !canRecover) return
+  async function regenerate(target: RegenerateReplyRequest['target']) {
+    if (editingInput || retryInFlight.current || retryDisabled || !canRecover) return
     retryInFlight.current = true
     setRetryRevision(timelineRevision)
     try {
-      await api.regenerateReply({id: conversation.id, target, modelSelection: choice, edit})
-      if (edit) setEditingInput(undefined)
+      await api.regenerateReply({id: conversation.id, target, modelSelection: choice})
       void refreshTimeline()
     } catch (reason) {
       setRetryRevision(undefined)
@@ -2569,6 +2579,34 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       report(reason)
     } finally {
       retryInFlight.current = false
+    }
+  }
+
+  async function submitEdit(text: string) {
+    if (!editingInput || !canEditInput || retryInFlight.current || editingInput.messageId !== editableInput?.messageId ||
+      editingInput.turnId !== editTurnId) return
+    const {messageId, turnId} = editingInput
+    let request = editRequest.current
+    if (!request || request.messageId !== messageId || request.turnId !== turnId || request.text !== text) {
+      request = {messageId, turnId, text, requestId: crypto.randomUUID(), selection: choice}
+      editRequest.current = request
+    }
+    retryInFlight.current = true
+    setSubmittingEdit(true)
+    try {
+      await api.regenerateReply({id: conversation.id, target: {case: 'turnId', value: turnId}, modelSelection: request.selection,
+        edit: {messageId, text, requestId: request.requestId}})
+      editRequest.current = undefined
+      setEditingInput(undefined)
+      void refreshTimeline()
+    } catch (reason) {
+      const uncertain = uncertainMutation(reason)
+      if (!uncertain) editRequest.current = undefined
+      if (uncertain || errorReason(reason) === 'retry_stale') void refreshTimeline()
+      report(reason)
+    } finally {
+      retryInFlight.current = false
+      setSubmittingEdit(false)
     }
   }
 
@@ -2838,15 +2876,16 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     } : undefined
     const canRate = !conversation.locked && !conversation.temporary && message.role === 'assistant' &&
       !message.attachment && draft === undefined && (!conversation.clara || !!message.turnId)
-    const edit = editableInput?.messageId === message.id && retryTurnId ? {
+    const edit = editableInput?.messageId === message.id && editTurnId ? {
       initialText: editableInput.draft,
       hasAttachments: editableInput.hasAttachments,
-      active: editingInput === message.id,
-      start: canRecover && !retryDisabled ? () => setEditingInput(message.id) : undefined,
+      correction: editableInput.correction,
+      active: editingInput?.messageId === message.id && editingInput.turnId === editTurnId,
+      start: canEditInput ? () => setEditingInput({messageId: message.id, turnId: editTurnId}) : undefined,
       cancel: () => setEditingInput(undefined),
-      submit: (text: string) => void regenerate({case: 'turnId', value: retryTurnId}, {messageId: message.id, text}),
-      busy: retrying,
-      blocked: !canRecover || retryDisabled,
+      submit: submitEdit,
+      busy: submittingEdit,
+      blocked: !canEditInput,
     } : undefined
     return <Message key={message.id} message={message} draft={draft} retryDelivery={retryDelivery} clara={conversation.clara}
       receipt={receipt?.queued ? undefined : receipt?.text}
@@ -2861,7 +2900,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
       if (!conversation.clara) setFocusRequest(value => value + 1)
     }} report={report} speech={speech} ordinary={!conversation.clara ? {
       branch: supportsBranch && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
-      regenerate: retry, retrying: retryDisabled, edit,
+      regenerate: retry, retrying: retryDisabled || !!editingInput, edit,
     } : undefined} />
   }
   const timelineRows = messages.flatMap((message, i) => {
@@ -3076,6 +3115,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
 type MessageEdit = {
   initialText: string
   hasAttachments: boolean
+  correction: boolean
   active: boolean
   busy: boolean
   blocked: boolean
@@ -3107,12 +3147,12 @@ function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?: React.
   }}>
     {quote}
     <textarea ref={input} aria-label="编辑消息" aria-invalid={tooLong || undefined} readOnly={edit.busy}
-      rows={3} value={text} onChange={event => setText(event.target.value)} />
+      rows={2} value={text} onChange={event => setText(event.target.value)} />
     {tooLong && <span className="error" role="status">消息超过长度限制。</span>}
     <div className="message-editor-actions">
       <button className="chip" type="button" disabled={edit.busy} onClick={cancel}>取消</button>
       <button className="primary" type="submit" disabled={!canSubmit}>
-        {edit.busy ? '正在发送…' : '发送'}
+        {edit.busy ? '正在发送…' : edit.correction ? '发送修正' : '发送'}
       </button>
     </div>
   </form>

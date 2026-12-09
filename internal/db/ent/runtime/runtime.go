@@ -1403,32 +1403,40 @@ func init() {
 	submissionDescKnowledgeEdit := submissionFields[12].Descriptor()
 	// submission.DefaultKnowledgeEdit holds the default value on creation for the knowledge_edit field.
 	submission.DefaultKnowledgeEdit = submissionDescKnowledgeEdit.Default.(bool)
+	// submissionDescEditSourceTurnID is the schema descriptor for edit_source_turn_id field.
+	submissionDescEditSourceTurnID := submissionFields[15].Descriptor()
+	// submission.DefaultEditSourceTurnID holds the default value on creation for the edit_source_turn_id field.
+	submission.DefaultEditSourceTurnID = submissionDescEditSourceTurnID.Default.(string)
+	// submissionDescEditResultTurnID is the schema descriptor for edit_result_turn_id field.
+	submissionDescEditResultTurnID := submissionFields[16].Descriptor()
+	// submission.DefaultEditResultTurnID holds the default value on creation for the edit_result_turn_id field.
+	submission.DefaultEditResultTurnID = submissionDescEditResultTurnID.Default.(string)
 	// submissionDescFingerprint is the schema descriptor for fingerprint field.
-	submissionDescFingerprint := submissionFields[15].Descriptor()
+	submissionDescFingerprint := submissionFields[17].Descriptor()
 	// submission.DefaultFingerprint holds the default value on creation for the fingerprint field.
 	submission.DefaultFingerprint = submissionDescFingerprint.Default.(string)
 	// submissionDescModelAlias is the schema descriptor for model_alias field.
-	submissionDescModelAlias := submissionFields[16].Descriptor()
+	submissionDescModelAlias := submissionFields[18].Descriptor()
 	// submission.DefaultModelAlias holds the default value on creation for the model_alias field.
 	submission.DefaultModelAlias = submissionDescModelAlias.Default.(string)
 	// submissionDescReasoningEffort is the schema descriptor for reasoning_effort field.
-	submissionDescReasoningEffort := submissionFields[17].Descriptor()
+	submissionDescReasoningEffort := submissionFields[19].Descriptor()
 	// submission.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	submission.DefaultReasoningEffort = submissionDescReasoningEffort.Default.(string)
 	// submissionDescPlanMode is the schema descriptor for plan_mode field.
-	submissionDescPlanMode := submissionFields[18].Descriptor()
+	submissionDescPlanMode := submissionFields[20].Descriptor()
 	// submission.DefaultPlanMode holds the default value on creation for the plan_mode field.
 	submission.DefaultPlanMode = submissionDescPlanMode.Default.(bool)
 	// submissionDescSourceAgentID is the schema descriptor for source_agent_id field.
-	submissionDescSourceAgentID := submissionFields[20].Descriptor()
+	submissionDescSourceAgentID := submissionFields[22].Descriptor()
 	// submission.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	submission.DefaultSourceAgentID = submissionDescSourceAgentID.Default.(string)
 	// submissionDescSourceName is the schema descriptor for source_name field.
-	submissionDescSourceName := submissionFields[21].Descriptor()
+	submissionDescSourceName := submissionFields[23].Descriptor()
 	// submission.DefaultSourceName holds the default value on creation for the source_name field.
 	submission.DefaultSourceName = submissionDescSourceName.Default.(string)
 	// submissionDescQuestionQuote is the schema descriptor for question_quote field.
-	submissionDescQuestionQuote := submissionFields[22].Descriptor()
+	submissionDescQuestionQuote := submissionFields[24].Descriptor()
 	// submission.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	submission.DefaultQuestionQuote = submissionDescQuestionQuote.Default.(string)
 	trashfileHooks := schema.TrashFile{}.Hooks()

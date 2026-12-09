@@ -232,6 +232,7 @@ func TestCloudModelStepRetriesAndContinuesThroughRelay(t *testing.T) {
 				t.Fatalf("tool calls = %d, requests = %d", toolCalls.Load(), requests.Load())
 			}
 			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("tool.result")))
+			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ(ToolBoundaryEvent)))
 		})
 	}
 }

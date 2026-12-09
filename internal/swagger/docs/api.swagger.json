@@ -3709,7 +3709,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Regenerates a reply from a turn or reply message that is still eligible for retry.",
+            "description": "Regenerates an eligible reply or applies an edit to the latest eligible input.",
             "in": "body",
             "required": true,
             "schema": {
@@ -8824,6 +8824,14 @@
         "hasAttachments": {
           "type": "boolean",
           "description": "The message can be retried with empty text when it has attachments."
+        },
+        "turnId": {
+          "type": "string",
+          "description": "Turn whose input can be edited."
+        },
+        "correction": {
+          "type": "boolean",
+          "description": "Editing will submit a correction while retaining the original turn."
         }
       }
     },
@@ -9990,7 +9998,7 @@
           ]
         },
         "editableInput": {
-          "description": "Original web message eligible for editing and retrying.",
+          "description": "Latest web message eligible for editing.",
           "allOf": [
             {
               "$ref": "#/definitions/v1EditableTurnInput"
@@ -12521,7 +12529,7 @@
         },
         "turnId": {
           "type": "string",
-          "description": "ID of the turn that can currently be retried."
+          "description": "ID of the turn that can currently be retried or edited."
         },
         "messageId": {
           "type": "string",
@@ -12536,7 +12544,7 @@
           ]
         },
         "edit": {
-          "description": "Optionally replace the original message text before retrying the turn.",
+          "description": "Optionally edit the latest input. This requires turn_id.",
           "allOf": [
             {
               "$ref": "#/definitions/v1TurnInputEdit"
@@ -12544,17 +12552,21 @@
           ]
         }
       },
-      "description": "Regenerates a reply from a turn or reply message that is still eligible for retry."
+      "description": "Regenerates an eligible reply or applies an edit to the latest eligible input."
     },
     "v1RegenerateReplyResponse": {
       "type": "object",
       "properties": {
         "turnId": {
           "type": "string",
-          "description": "New turn ID."
+          "description": "New turn ID. Empty while an accepted edit is pending."
+        },
+        "editPending": {
+          "type": "boolean",
+          "description": "An edit is saved and will be applied after the original turn settles and any required confirmation is received."
         }
       },
-      "description": "The new turn created by regenerating a reply."
+      "description": "The new turn or confirmation that an edit is pending."
     },
     "v1RegisterRequest": {
       "type": "object",
@@ -14664,6 +14676,10 @@
         "text": {
           "type": "string",
           "description": "Edited draft. Existing attachments and composer skills are retained."
+        },
+        "requestId": {
+          "type": "string",
+          "description": "Client idempotency key, up to 100 bytes. Reuse when retrying the same edit."
         }
       }
     },

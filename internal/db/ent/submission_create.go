@@ -147,6 +147,34 @@ func (_c *SubmissionCreate) SetStatus(v submission.Status) *SubmissionCreate {
 	return _c
 }
 
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (_c *SubmissionCreate) SetEditSourceTurnID(v string) *SubmissionCreate {
+	_c.mutation.SetEditSourceTurnID(v)
+	return _c
+}
+
+// SetNillableEditSourceTurnID sets the "edit_source_turn_id" field if the given value is not nil.
+func (_c *SubmissionCreate) SetNillableEditSourceTurnID(v *string) *SubmissionCreate {
+	if v != nil {
+		_c.SetEditSourceTurnID(*v)
+	}
+	return _c
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (_c *SubmissionCreate) SetEditResultTurnID(v string) *SubmissionCreate {
+	_c.mutation.SetEditResultTurnID(v)
+	return _c
+}
+
+// SetNillableEditResultTurnID sets the "edit_result_turn_id" field if the given value is not nil.
+func (_c *SubmissionCreate) SetNillableEditResultTurnID(v *string) *SubmissionCreate {
+	if v != nil {
+		_c.SetEditResultTurnID(*v)
+	}
+	return _c
+}
+
 // SetFingerprint sets the "fingerprint" field.
 func (_c *SubmissionCreate) SetFingerprint(v string) *SubmissionCreate {
 	_c.mutation.SetFingerprint(v)
@@ -333,6 +361,14 @@ func (_c *SubmissionCreate) defaults() {
 		v := submission.DefaultKnowledgeEdit
 		_c.mutation.SetKnowledgeEdit(v)
 	}
+	if _, ok := _c.mutation.EditSourceTurnID(); !ok {
+		v := submission.DefaultEditSourceTurnID
+		_c.mutation.SetEditSourceTurnID(v)
+	}
+	if _, ok := _c.mutation.EditResultTurnID(); !ok {
+		v := submission.DefaultEditResultTurnID
+		_c.mutation.SetEditResultTurnID(v)
+	}
 	if _, ok := _c.mutation.Fingerprint(); !ok {
 		v := submission.DefaultFingerprint
 		_c.mutation.SetFingerprint(v)
@@ -410,6 +446,12 @@ func (_c *SubmissionCreate) check() error {
 		if err := submission.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Submission.status": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.EditSourceTurnID(); !ok {
+		return &ValidationError{Name: "edit_source_turn_id", err: errors.New(`ent: missing required field "Submission.edit_source_turn_id"`)}
+	}
+	if _, ok := _c.mutation.EditResultTurnID(); !ok {
+		return &ValidationError{Name: "edit_result_turn_id", err: errors.New(`ent: missing required field "Submission.edit_result_turn_id"`)}
 	}
 	if _, ok := _c.mutation.Fingerprint(); !ok {
 		return &ValidationError{Name: "fingerprint", err: errors.New(`ent: missing required field "Submission.fingerprint"`)}
@@ -522,6 +564,14 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(submission.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
+	}
+	if value, ok := _c.mutation.EditSourceTurnID(); ok {
+		_spec.SetField(submission.FieldEditSourceTurnID, field.TypeString, value)
+		_node.EditSourceTurnID = value
+	}
+	if value, ok := _c.mutation.EditResultTurnID(); ok {
+		_spec.SetField(submission.FieldEditResultTurnID, field.TypeString, value)
+		_node.EditResultTurnID = value
 	}
 	if value, ok := _c.mutation.Fingerprint(); ok {
 		_spec.SetField(submission.FieldFingerprint, field.TypeString, value)
@@ -801,6 +851,30 @@ func (u *SubmissionUpsert) SetStatus(v submission.Status) *SubmissionUpsert {
 // UpdateStatus sets the "status" field to the value that was provided on create.
 func (u *SubmissionUpsert) UpdateStatus() *SubmissionUpsert {
 	u.SetExcluded(submission.FieldStatus)
+	return u
+}
+
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (u *SubmissionUpsert) SetEditSourceTurnID(v string) *SubmissionUpsert {
+	u.Set(submission.FieldEditSourceTurnID, v)
+	return u
+}
+
+// UpdateEditSourceTurnID sets the "edit_source_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateEditSourceTurnID() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldEditSourceTurnID)
+	return u
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (u *SubmissionUpsert) SetEditResultTurnID(v string) *SubmissionUpsert {
+	u.Set(submission.FieldEditResultTurnID, v)
+	return u
+}
+
+// UpdateEditResultTurnID sets the "edit_result_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateEditResultTurnID() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldEditResultTurnID)
 	return u
 }
 
@@ -1161,6 +1235,34 @@ func (u *SubmissionUpsertOne) SetStatus(v submission.Status) *SubmissionUpsertOn
 func (u *SubmissionUpsertOne) UpdateStatus() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (u *SubmissionUpsertOne) SetEditSourceTurnID(v string) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetEditSourceTurnID(v)
+	})
+}
+
+// UpdateEditSourceTurnID sets the "edit_source_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateEditSourceTurnID() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateEditSourceTurnID()
+	})
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (u *SubmissionUpsertOne) SetEditResultTurnID(v string) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetEditResultTurnID(v)
+	})
+}
+
+// UpdateEditResultTurnID sets the "edit_result_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateEditResultTurnID() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateEditResultTurnID()
 	})
 }
 
@@ -1704,6 +1806,34 @@ func (u *SubmissionUpsertBulk) SetStatus(v submission.Status) *SubmissionUpsertB
 func (u *SubmissionUpsertBulk) UpdateStatus() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetEditSourceTurnID sets the "edit_source_turn_id" field.
+func (u *SubmissionUpsertBulk) SetEditSourceTurnID(v string) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetEditSourceTurnID(v)
+	})
+}
+
+// UpdateEditSourceTurnID sets the "edit_source_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateEditSourceTurnID() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateEditSourceTurnID()
+	})
+}
+
+// SetEditResultTurnID sets the "edit_result_turn_id" field.
+func (u *SubmissionUpsertBulk) SetEditResultTurnID(v string) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetEditResultTurnID(v)
+	})
+}
+
+// UpdateEditResultTurnID sets the "edit_result_turn_id" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateEditResultTurnID() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateEditResultTurnID()
 	})
 }
 

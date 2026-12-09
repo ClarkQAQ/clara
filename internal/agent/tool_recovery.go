@@ -15,6 +15,9 @@ import (
 
 const finishSilentlyToolName = "finish_silently" // Retired tool recorded in older histories and checkpoints.
 
+// ToolBoundaryEvent marks the first tool call durably recorded in an ordinary turn.
+const ToolBoundaryEvent = "tool.boundary"
+
 var (
 	toolNotDispatched  = prompts.MustRender("tool-not-dispatched", nil)
 	toolResultLost     = prompts.MustRender("tool-result-lost", nil)
@@ -47,6 +50,7 @@ func (s *Service) recordProviderToolBoundary(ctx context.Context, j job, state *
 	// evidence before the worker releases the run to stop finalization.
 	write, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
+	firstToolBoundary := state.ToolBoundary == nil || !*state.ToolBoundary
 	state.ToolBoundary, state.RecoveryBlocked = new(true), true
 	return s.DB.Write(write, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockConversation(write, tx, j.conversation); err != nil {
@@ -56,7 +60,13 @@ func (s *Service) recordProviderToolBoundary(ctx context.Context, j job, state *
 		if err != nil {
 			return err
 		}
-		return writeCheckpointForState(write, s.DB, tx, j, state, current.State)
+		if err := writeCheckpointForState(write, s.DB, tx, j, state, current.State); err != nil {
+			return err
+		}
+		if firstToolBoundary {
+			return insertEvent(write, s.DB, tx, j.conversation, j.turn, ToolBoundaryEvent, "")
+		}
+		return nil
 	})
 }
 

@@ -3014,7 +3014,7 @@ type GetTimelineResponse struct {
 	Plan *ConversationPlan `protobuf:"bytes,17,opt,name=plan,proto3" json:"plan,omitempty"`
 	// Current proposal awaiting approval.
 	PendingPlan *ConversationPlan `protobuf:"bytes,18,opt,name=pending_plan,json=pendingPlan,proto3" json:"pending_plan,omitempty"`
-	// Original web message eligible for editing and retrying.
+	// Latest web message eligible for editing.
 	EditableInput *EditableTurnInput `protobuf:"bytes,19,opt,name=editable_input,json=editableInput,proto3" json:"editable_input,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3190,8 +3190,12 @@ type EditableTurnInput struct {
 	Draft string `protobuf:"bytes,2,opt,name=draft,proto3" json:"draft,omitempty"`
 	// The message can be retried with empty text when it has attachments.
 	HasAttachments bool `protobuf:"varint,3,opt,name=has_attachments,json=hasAttachments,proto3" json:"has_attachments,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Turn whose input can be edited.
+	TurnId string `protobuf:"bytes,4,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	// Editing will submit a correction while retaining the original turn.
+	Correction    bool `protobuf:"varint,5,opt,name=correction,proto3" json:"correction,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EditableTurnInput) Reset() {
@@ -3241,6 +3245,20 @@ func (x *EditableTurnInput) GetDraft() string {
 func (x *EditableTurnInput) GetHasAttachments() bool {
 	if x != nil {
 		return x.HasAttachments
+	}
+	return false
+}
+
+func (x *EditableTurnInput) GetTurnId() string {
+	if x != nil {
+		return x.TurnId
+	}
+	return ""
+}
+
+func (x *EditableTurnInput) GetCorrection() bool {
+	if x != nil {
+		return x.Correction
 	}
 	return false
 }
@@ -3767,12 +3785,12 @@ func (x *SendMessageResponse) GetStatus() string {
 	return ""
 }
 
-// Regenerates a reply from a turn or reply message that is still eligible for retry.
+// Regenerates an eligible reply or applies an edit to the latest eligible input.
 type RegenerateReplyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Supply one retry target from the latest GetTimeline response.
+	// Supply one retry or edit target from the latest GetTimeline response.
 	//
 	// Types that are valid to be assigned to Target:
 	//
@@ -3781,7 +3799,7 @@ type RegenerateReplyRequest struct {
 	Target isRegenerateReplyRequest_Target `protobuf_oneof:"target"`
 	// Model and reasoning settings for this retry. Omit to use the conversation settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,4,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
-	// Optionally replace the original message text before retrying the turn.
+	// Optionally edit the latest input. This requires turn_id.
 	Edit          *TurnInputEdit `protobuf:"bytes,5,opt,name=edit,proto3" json:"edit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3868,7 +3886,7 @@ type isRegenerateReplyRequest_Target interface {
 }
 
 type RegenerateReplyRequest_TurnId struct {
-	// ID of the turn that can currently be retried.
+	// ID of the turn that can currently be retried or edited.
 	TurnId string `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3,oneof"`
 }
 
@@ -3886,7 +3904,9 @@ type TurnInputEdit struct {
 	// ID from the latest GetTimeline response.
 	MessageId string `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
 	// Edited draft. Existing attachments and composer skills are retained.
-	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	// Client idempotency key, up to 100 bytes. Reuse when retrying the same edit.
+	RequestId     string `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3935,11 +3955,20 @@ func (x *TurnInputEdit) GetText() string {
 	return ""
 }
 
-// The new turn created by regenerating a reply.
+func (x *TurnInputEdit) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+// The new turn or confirmation that an edit is pending.
 type RegenerateReplyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// New turn ID.
-	TurnId        string `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	// New turn ID. Empty while an accepted edit is pending.
+	TurnId string `protobuf:"bytes,1,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	// An edit is saved and will be applied after the original turn settles and any required confirmation is received.
+	EditPending   bool `protobuf:"varint,2,opt,name=edit_pending,json=editPending,proto3" json:"edit_pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3979,6 +4008,13 @@ func (x *RegenerateReplyResponse) GetTurnId() string {
 		return x.TurnId
 	}
 	return ""
+}
+
+func (x *RegenerateReplyResponse) GetEditPending() bool {
+	if x != nil {
+		return x.EditPending
+	}
+	return false
 }
 
 // Continues an eligible failed, stopped, or acknowledged interrupted turn.
@@ -7708,12 +7744,16 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x1dbranch_after_message_sequence\x18\x10 \x01(\x03R\x1abranchAfterMessageSequence\x12.\n" +
 	"\x04plan\x18\x11 \x01(\v2\x1a.cloud.v1.ConversationPlanR\x04plan\x12=\n" +
 	"\fpending_plan\x18\x12 \x01(\v2\x1a.cloud.v1.ConversationPlanR\vpendingPlan\x12B\n" +
-	"\x0eeditable_input\x18\x13 \x01(\v2\x1b.cloud.v1.EditableTurnInputR\reditableInput\"q\n" +
+	"\x0eeditable_input\x18\x13 \x01(\v2\x1b.cloud.v1.EditableTurnInputR\reditableInput\"\xaa\x01\n" +
 	"\x11EditableTurnInput\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x14\n" +
 	"\x05draft\x18\x02 \x01(\tR\x05draft\x12'\n" +
-	"\x0fhas_attachments\x18\x03 \x01(\bR\x0ehasAttachments\"z\n" +
+	"\x0fhas_attachments\x18\x03 \x01(\bR\x0ehasAttachments\x12\x17\n" +
+	"\aturn_id\x18\x04 \x01(\tR\x06turnId\x12\x1e\n" +
+	"\n" +
+	"correction\x18\x05 \x01(\bR\n" +
+	"correction\"z\n" +
 	"\tTurnFiles\x12\x19\n" +
 	"\bgroup_id\x18\x01 \x01(\tR\agroupId\x121\n" +
 	"\bmessages\x18\x02 \x03(\v2\x15.cloud.v1.ChatMessageR\bmessages\x12\x1f\n" +
@@ -7767,13 +7807,16 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"message_id\x18\x03 \x01(\tH\x00R\tmessageId\x12A\n" +
 	"\x0fmodel_selection\x18\x04 \x01(\v2\x18.cloud.v1.ModelSelectionR\x0emodelSelection\x12+\n" +
 	"\x04edit\x18\x05 \x01(\v2\x17.cloud.v1.TurnInputEditR\x04editB\b\n" +
-	"\x06target\"B\n" +
+	"\x06target\"a\n" +
 	"\rTurnInputEdit\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"2\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\"U\n" +
 	"\x17RegenerateReplyResponse\x12\x17\n" +
-	"\aturn_id\x18\x01 \x01(\tR\x06turnId\"\xac\x01\n" +
+	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12!\n" +
+	"\fedit_pending\x18\x02 \x01(\bR\veditPending\"\xac\x01\n" +
 	"\x13ContinueTurnRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12)\n" +

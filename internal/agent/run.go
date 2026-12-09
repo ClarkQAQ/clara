@@ -541,6 +541,8 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 					return ErrInvalid
 				}
 				body = approvedPlanInstruction + proposal.Markdown
+			} else if row.RevisedRequest {
+				body = withRevisedRequest(withQuestionQuote(body, row.QuestionQuote), row.QuotedBody)
 			} else if row.QuestionQuote != "" {
 				body = withQuestionQuote(body, row.QuestionQuote)
 			} else if row.QuotedBody != "" {
@@ -590,6 +592,15 @@ type pendingRunInput struct {
 	ChannelSource                                                 *wire.InboundSource
 	Attachments                                                   []MessageAttachment
 	CreatedAt, MessageID, ResidentEventID                         int64
+	RevisedRequest                                                bool
+}
+
+func withRevisedRequest(body, original string) string {
+	prompt := "The user revised the earlier request. Follow the revised request where the two differ. Keep earlier work that still applies. Do not repeat completed operations or operations with unknown outcomes just because of this revision."
+	if original != "" {
+		prompt += "\n\nEarlier request for reference:\n" + limitedReplyQuote(original)
+	}
+	return prompt + "\n\nRevised request:\n" + body
 }
 
 func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root string) ([]pendingRunInput, error) {
@@ -636,6 +647,21 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		if err != nil {
 			return nil, err
 		}
+		revised := make(map[string]bool)
+		if len(messages) != 0 {
+			keys := make([]string, 0, len(messages))
+			for _, source := range messages {
+				keys = append(keys, source.Key)
+			}
+			edits, err := client.Submission.Query().Where(submission.ConversationIDEQ(j.conversation),
+				submission.KeyIn(keys...), submission.EditSourceTurnIDNEQ("")).Select(submission.FieldKey).Strings(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, key := range edits {
+				revised[key] = true
+			}
+		}
 		for _, source := range messages {
 			body, err := historyMessageBody(ctx, client, source, root)
 			if err != nil {
@@ -644,7 +670,7 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 			inputs = append(inputs, pendingRunInput{ID: source.Key, Role: source.Role, Body: body, ReplyTo: source.ReplyTo,
 				Attachments: files[source.Key], ChannelID: source.ChannelID, ChannelLabel: source.ChannelLabel,
 				ChannelSource: source.ChannelSource, QuestionQuote: source.QuestionQuote,
-				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key})
+				CreatedAt: source.CreatedAt, MessageID: source.ID, MessageKey: source.Key, RevisedRequest: revised[source.Key]})
 		}
 	}
 	for i := range inputs {
@@ -1209,7 +1235,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		},
 		OnModelMessages: func(messages []model.Message) error {
 			messages = pairedProviderTools(messages)
+			firstToolBoundary := false
 			if j.kind == "ordinary" && toolExchange(messages) {
+				firstToolBoundary = state.ToolBoundary == nil || !*state.ToolBoundary
 				state.ToolBoundary = new(true)
 				if !recoveryAlreadyBlocked && len(providerToolIDs) > 0 && providerToolsSaved(messages, providerToolIDs) {
 					state.RecoveryBlocked = false
@@ -1259,6 +1287,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return s.DB.Write(ctx, func(tx *ent.Tx) error {
 				if err := writeCheckpoint(ctx, s.DB, tx, j, state); err != nil {
 					return err
+				}
+				if firstToolBoundary {
+					if err := insertEvent(ctx, s.DB, tx, j.conversation, j.turn, ToolBoundaryEvent, ""); err != nil {
+						return err
+					}
 				}
 				if err := recordContextUsage(ctx, tx, j, stepUsage); err != nil {
 					return err
@@ -1565,8 +1598,14 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 		return err
 	}
 	update := tx.Conversation.UpdateOneID(j.conversation).SetStreamFloor(max(chat.StreamFloor, floor))
-	if status != "completed" && (status != "stopped" || j.retiredMode != "goal") {
-		update.SetQueuePaused(true)
+	if !chat.QueuePaused && status != "completed" && (status != "stopped" || j.retiredMode != "goal") {
+		pendingEdit, err := pendingTurnEditExists(ctx, tx.Client(), j.conversation)
+		if err != nil {
+			return err
+		}
+		if !pendingEdit {
+			update.SetQueuePaused(true)
+		}
 	}
 	if err := update.Exec(ctx); err != nil {
 		return err
