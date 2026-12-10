@@ -166,7 +166,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 			apperror.WriteHTTP(w, http.StatusServiceUnavailable, "web_build_missing", "Run bun run build first")
 			return
 		}
-		policy := officePreviewPolicy(w.Header().Get("Content-Security-Policy"))
+		policy := officePreviewPolicy(w.Header().Get("Content-Security-Policy")) + "; worker-src 'self' blob:"
 		if s.Auth.NostrEnabled() {
 			policy = nostrSignerPolicy(policy)
 		}

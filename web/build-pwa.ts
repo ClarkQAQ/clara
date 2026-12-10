@@ -16,7 +16,11 @@ const assets = new Set(Array.from(index.matchAll(/<(?:script|link)\b[^>]*\s(?:sr
 const manifest: {icons: Array<{src: string}>} = await Bun.file('dist/manifest.webmanifest').json()
 manifest.icons.forEach(({src}) => assets.add(src))
 const chunks: Manifest = await Bun.file('dist/.vite/manifest.json').json()
-const onDemand = new Set(['src/file-format-content.tsx', 'src/file-video-player.tsx'])
+const onDemand = new Set([
+  'src/file-format-content.tsx',
+  'src/file-video-player.tsx',
+  'node_modules/heic-to/dist/csp/heic-to.js',
+])
 const visited = new Set<string>()
 
 function precacheChunk(key: string) {

@@ -23,6 +23,8 @@ test('adds screenshot extensions and preserves filenames and existing extensions
   expect(composerAttachmentName({name: '\u622A\u56FE', type: 'image/jpeg'})).toBe('\u622A\u56FE.jpg')
   expect(composerAttachmentName({name: '\u622A\u56FE.', type: 'image/gif'})).toBe('\u622A\u56FE.gif')
   expect(composerAttachmentName({name: '\u622A\u56FE', type: 'image/webp'})).toBe('\u622A\u56FE.webp')
+  expect(composerAttachmentName({name: '\u622A\u56FE', type: 'image/bmp'})).toBe('\u622A\u56FE.bmp')
+  expect(composerAttachmentName({name: '\u622A\u56FE', type: 'image/tiff'})).toBe('\u622A\u56FE.tiff')
   expect(composerAttachmentName({name: '\u622A\u56FE.JPEG', type: 'image/jpeg'})).toBe('\u622A\u56FE.JPEG')
   expect(composerAttachmentName({name: '\u622A\u56FE.PNG.', type: 'image/png'})).toBe('\u622A\u56FE.PNG')
   expect(composerAttachmentName({name: '\u9879\u76EE \u8BF4\u660E.v2.pdf', type: 'application/pdf'})).toBe('\u9879\u76EE \u8BF4\u660E.v2.pdf')

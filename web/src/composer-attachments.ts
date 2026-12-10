@@ -29,6 +29,8 @@ const imageExtensions = new Map([
   ['image/jpeg', '.jpg'],
   ['image/gif', '.gif'],
   ['image/webp', '.webp'],
+  ['image/bmp', '.bmp'],
+  ['image/tiff', '.tiff'],
 ])
 
 export function transferFiles(transfer: Pick<DataTransfer, 'files' | 'items'>): File[] {

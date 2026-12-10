@@ -4,6 +4,7 @@ import { DisplayError, errorMessage, errorReason } from './errors'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
+import { imageUploadAccept, prepareImageUpload } from './image-upload'
 import { knowledgeApi, uploadKnowledgeAttachment, type KnowledgeSelection, type PageKey } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
 import { knowledgeDirectoryChanged } from './knowledge-data'
@@ -260,7 +261,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   function chooseFile(inline: boolean, image = false) {
     if (copyPending.current || uploadBusy || !uploader.current) return
     uploadChoice.current = {inline, image}
-    uploader.current.accept = image ? 'image/png,image/jpeg,image/webp,image/gif,image/avif' : ''
+    uploader.current.accept = image ? imageUploadAccept : ''
     uploader.current.click()
   }
 
@@ -271,13 +272,14 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   function uploadAttachment(file: File) {
     if (copyPending.current || uploadBusy) return
     const {inline, image} = uploadChoice.current
-    if (image && !/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) {
-      report(new DisplayError('请选择可预览的图片文件'))
-      return
-    }
     const insertAt = inline ? {canvas, generation: editorGeneration} : undefined
+    let prepared: File | undefined
     startUpload({file, key: uploadKey,
-      run: ({file, signal, onProgress, id}) => uploadKnowledgeAttachment(key, file, {signal, onProgress, idempotencyKey:id}),
+      run: async ({file, signal, onProgress, id}) => {
+        prepared ??= await prepareImageUpload(file, 'wiki', signal, image)
+        signal.throwIfAborted()
+        return uploadKnowledgeAttachment(key, prepared, {signal, onProgress, idempotencyKey:id})
+      },
       onSuccess: uploaded => {
         window.dispatchEvent(new CustomEvent<UploadedAttachment>(attachmentUploaded, {detail:{page:key, file:uploaded, insertAt}}))
       },
