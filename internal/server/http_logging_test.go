@@ -154,6 +154,9 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 				strings.Contains(policy, "style-src-attr 'unsafe-hashes'") != spa || strings.Contains(policy, "'unsafe-inline'") {
 				t.Fatalf("unexpected Office preview policy: %s", policy)
 			}
+			if strings.Contains(policy, "worker-src 'self' blob:") != spa {
+				t.Fatalf("unexpected worker policy: %s", policy)
+			}
 			if test.method == http.MethodHead && response.Body.Len() != 0 {
 				t.Fatalf("HEAD wrote a response body: %q", response.Body)
 			}

@@ -85,6 +85,7 @@ import { ComposerActions, type ComposerActionsHandle, type ComposerCommand, type
 import { ComposerAttachmentCard } from './composer-attachment-card'
 import { composerAttachmentKind, composerAttachmentName, composerLibraryBatch, desktopComposerAttachmentBatch, maxDesktopComposerAttachments, transferFiles } from './composer-attachments'
 import { ComposerContextUsage } from './composer-context-usage'
+import { prepareImageUpload } from './image-upload'
 import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
@@ -1486,11 +1487,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
 
     const uploads = accepted.map(file => {
       const name = composerAttachmentName(file)
+      const directory = localImages ? '' : `/mnt/conversation/${crypto.randomUUID()}`
       const attachment: ComposerAttachment = localImages ? {name, path: ''} : {
-        name, path: `/mnt/conversation/${crypto.randomUUID()}/${name}`, staged: true, mime: file.type,
+        name, path: `${directory}/${name}`, staged: true, mime: file.type,
         image: composerAttachmentKind(name, file.type) === 'image' ? file : undefined,
       }
-      return {file, attachment}
+      return {file, attachment, directory}
     })
     const request: ComposerUploadRequest = {controller: new AbortController(), files: new Map()}
     const {signal} = request.controller
@@ -1502,29 +1504,41 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     }
     setUploading(true)
     try {
-      for (const {file, attachment} of uploads) {
+      for (const {file, attachment, directory} of uploads) {
         if (signal.aborted) break
-        const {name, path} = attachment
+        const {name, path: pendingPath} = attachment
         if (!localImages) {
-          if (!request.files.has(path)) continue
-          request.files.set(path, 'active')
+          if (!request.files.has(pendingPath)) continue
+          request.files.set(pendingPath, 'active')
         }
+        let stagedPath = ''
         try {
-          const uploadedPath = await (localImages ? localImages.upload(file, signal) : uploadAttachment(file, path, signal))
-          if (signal.aborted || request.files.get(path) === 'removed') continue
+          const prepared = await prepareImageUpload(file, localImages ? 'desktop-chat' : 'cloud-chat', signal, !!localImages)
+          if (signal.aborted || request.files.get(pendingPath) === 'removed') continue
+          const uploadName = composerAttachmentName(prepared)
+          if (!localImages) stagedPath = `${directory}/${uploadName}`
+          const uploadedPath = await (localImages ? localImages.upload(prepared, signal) : uploadAttachment(prepared, stagedPath, signal))
+          if (signal.aborted || request.files.get(pendingPath) === 'removed') {
+            localImages?.discard(uploadedPath)
+            continue
+          }
           requestId.current = ''
-          setAttachments(items => [...items, {...attachment, path: uploadedPath}])
+          const uploaded: ComposerAttachment = localImages ? {name: uploadName, path: uploadedPath} : {
+            name: uploadName, path: uploadedPath, staged: true, mime: prepared.type,
+            image: composerAttachmentKind(uploadName, prepared.type) === 'image' ? prepared : undefined,
+          }
+          setAttachments(items => [...items, uploaded])
         } catch (reason) {
-          if (!signal.aborted && request.files.get(path) !== 'removed') {
+          if (!signal.aborted && request.files.get(pendingPath) !== 'removed') {
             report(new DisplayError(`无法上传「${name}」。${errorMessage(reason) || '请重试'}`))
           }
         } finally {
           if (!localImages) {
-            if (request.files.get(path) === 'removed' || signal.aborted) {
-              void discardConversationUpload(path).catch(reason => {if (!signal.aborted) report(reason)})
+            if (stagedPath && (request.files.get(pendingPath) === 'removed' || signal.aborted)) {
+              void discardConversationUpload(stagedPath).catch(reason => {if (!signal.aborted) report(reason)})
             }
-            request.files.delete(path)
-            if (!signal.aborted) setPendingUploads(items => items.filter(item => item.path !== path))
+            request.files.delete(pendingPath)
+            if (!signal.aborted) setPendingUploads(items => items.filter(item => item.path !== pendingPath))
           }
         }
       }

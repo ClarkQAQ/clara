@@ -10,6 +10,7 @@ import { chooseDesktopFolder, desktopCall, desktopDevices, savedDesktopModel, un
 import { ToolOutput } from './diff-code'
 import { DisplayError, errorMessage } from './errors'
 import { clearHomeComposerDraft, type HomeComposerDraft } from './home-composer-draft'
+import { imageUploadAccept } from './image-upload'
 import { ArrowDownIcon, FolderIcon } from './openai-icons'
 import { usePreferences } from './preferences'
 import type { SidebarMenuItem } from './sidebar-menu'
@@ -21,7 +22,6 @@ import './desktop.css'
 type Report = (error: unknown) => void
 type LocalLocation = Exclude<DesktopLocation, {kind: 'cloud'}>
 
-const imageTypes = 'image/png,image/jpeg,image/gif,image/webp'
 const ProposalCard = lazy(() => import('./proposal-card'))
 
 export function useDesktopDevices(enabled: boolean) {
@@ -70,7 +70,6 @@ export type DesktopComposerProps = {
 }
 
 function localImage(file: File, signal: AbortSignal): Promise<DesktopImage> {
-  if (!imageTypes.split(',').includes(file.type)) throw new DisplayError('请选择 PNG、JPEG、GIF 或 WebP 图片')
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(signal.reason); return }
     const reader = new FileReader()
@@ -419,7 +418,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     refreshCatalog={refreshCatalog} report={report} plan={{enabled: planMode, toggle: togglePlanMode, disabled: planModeDisabled, canPause: canPausePlan}}
     planPrompt={planPrompt} focusRequest={focusRequest}
     openChatSearch={openChatSearch} questionOpen={!!questions?.length}
-    localImages={{accept: imageTypes, discard: id => images.delete(id), upload: async (file, signal) => {
+    localImages={{accept: imageUploadAccept, discard: id => images.delete(id), upload: async (file, signal) => {
       const image = await localImage(file, signal)
       const id = crypto.randomUUID()
       images.set(id, image)

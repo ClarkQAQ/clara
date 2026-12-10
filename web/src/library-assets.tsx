@@ -7,6 +7,7 @@ import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { BlobMediaPreview } from './file-preview'
+import { imageUploadAccept, prepareImageUpload } from './image-upload'
 import { knowledgeApi } from './knowledge-api'
 import { refreshKnowledgeDirectory, useKnowledgeCursor } from './knowledge-data'
 import {
@@ -279,10 +280,12 @@ function StickersItems({pack, version}: PackItemsProps) {
 
   async function uploadFiles(batch: StickerBatch, files: File[]) {
     const {signal} = batch.controller
-    for (const [index, file] of files.entries()) {
+    for (const [index, original] of files.entries()) {
       if (signal.aborted) return
-      const path = batch.directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')
       try {
+        const file = await prepareImageUpload(original, 'sticker', signal, true)
+        signal.throwIfAborted()
+        const path = batch.directory.replace(/\/$/, '') + '/' + file.name.replaceAll('\\', '_')
         const response = await uploadResource({kind:'pack_sticker', entryId, path}, file, {signal})
         if (signal.aborted) return
         if (response.status === 409) {
@@ -296,7 +299,7 @@ function StickersItems({pack, version}: PackItemsProps) {
       } catch (reason) {
         if (signal.aborted) return
         batch.failed++
-        report(new DisplayError(`无法上传「${file.name}」：${errorMessage(reason) || '请重试'}`))
+        report(new DisplayError(`无法上传「${original.name}」：${errorMessage(reason) || '请重试'}`))
       }
     }
     if (signal.aborted) return
@@ -379,8 +382,7 @@ function StickersItems({pack, version}: PackItemsProps) {
       <button type="button" className="chip" disabled={writing} onClick={() => zipInput.current?.click()}><UploadIcon />导入 ZIP</button>
       <button type="button" className="chip" disabled={writing} onClick={() => setNewFolder(true)}><PlusIcon />新建文件夹</button>
     </div>}
-    {writable && <p className="subtle library-summary">支持 PNG、JPEG、GIF 和 WebP。</p>}
-    {writable && <input type="file" hidden multiple ref={uploadInput} aria-label="贴纸文件" accept={supportedStickerTypes.join(',')} onChange={event => {
+    {writable && <input type="file" hidden multiple ref={uploadInput} aria-label="贴纸文件" accept={imageUploadAccept} onChange={event => {
       const files = Array.from(event.target.files ?? [])
       event.target.value = ''
       startUpload(files)
