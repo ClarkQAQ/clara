@@ -32,6 +32,8 @@ message RegisterRequest {
   string password = 2;
   // Initial IANA time zone reported by the browser. Omit to use the account default.
   string timezone = 3;
+  // Persistent UUID for this browser profile. Omit for clients without an identifier.
+  string browser_id = 4;
 }
 
 // Registration result and newly created session.
@@ -48,6 +50,8 @@ message LoginRequest {
   string email = 1;
   // Current password.
   string password = 2;
+  // Persistent UUID for this browser profile. Omit for clients without an identifier.
+  string browser_id = 3;
 }
 
 // Result of signing in with a password.
@@ -121,6 +125,14 @@ message ChangePasswordRequest {
 // Confirms that the password was updated. The current session remains valid and other sign-in sessions are revoked.
 message ChangePasswordResponse {}
 
+// Client that created the sign-in session.
+enum SessionClientType {
+  SESSION_CLIENT_TYPE_UNSPECIFIED = 0;
+  SESSION_CLIENT_TYPE_BROWSER = 1;
+  SESSION_CLIENT_TYPE_DESKTOP = 2;
+  SESSION_CLIENT_TYPE_DELEGATED = 3;
+}
+
 // An active sign-in session for the current account.
 message Session {
   // ID for revoking the session.
@@ -129,6 +141,16 @@ message Session {
   int64 expires_at = 2;
   // Whether this session issued the request.
   bool current = 3;
+  // Client that created this session.
+  SessionClientType client_type = 4;
+  // Browser family when known.
+  string browser = 5;
+  // Client operating system when known.
+  string platform = 6;
+  // Name of the desktop device when known.
+  string device_name = 7;
+  // Most recent sign-in time in Unix milliseconds.
+  int64 signed_in_at = 8;
 }
 
 // Lists the current account's active sign-in sessions.

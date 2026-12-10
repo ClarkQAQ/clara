@@ -130,6 +130,83 @@ func (_u *SessionUpdate) SetNillableDesktop(v *bool) *SessionUpdate {
 	return _u
 }
 
+// SetClientID sets the "client_id" field.
+func (_u *SessionUpdate) SetClientID(v string) *SessionUpdate {
+	_u.mutation.SetClientID(v)
+	return _u
+}
+
+// SetNillableClientID sets the "client_id" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableClientID(v *string) *SessionUpdate {
+	if v != nil {
+		_u.SetClientID(*v)
+	}
+	return _u
+}
+
+// SetBrowser sets the "browser" field.
+func (_u *SessionUpdate) SetBrowser(v string) *SessionUpdate {
+	_u.mutation.SetBrowser(v)
+	return _u
+}
+
+// SetNillableBrowser sets the "browser" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableBrowser(v *string) *SessionUpdate {
+	if v != nil {
+		_u.SetBrowser(*v)
+	}
+	return _u
+}
+
+// SetPlatform sets the "platform" field.
+func (_u *SessionUpdate) SetPlatform(v string) *SessionUpdate {
+	_u.mutation.SetPlatform(v)
+	return _u
+}
+
+// SetNillablePlatform sets the "platform" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillablePlatform(v *string) *SessionUpdate {
+	if v != nil {
+		_u.SetPlatform(*v)
+	}
+	return _u
+}
+
+// SetDeviceName sets the "device_name" field.
+func (_u *SessionUpdate) SetDeviceName(v string) *SessionUpdate {
+	_u.mutation.SetDeviceName(v)
+	return _u
+}
+
+// SetNillableDeviceName sets the "device_name" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableDeviceName(v *string) *SessionUpdate {
+	if v != nil {
+		_u.SetDeviceName(*v)
+	}
+	return _u
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (_u *SessionUpdate) SetSignedInAt(v int64) *SessionUpdate {
+	_u.mutation.ResetSignedInAt()
+	_u.mutation.SetSignedInAt(v)
+	return _u
+}
+
+// SetNillableSignedInAt sets the "signed_in_at" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableSignedInAt(v *int64) *SessionUpdate {
+	if v != nil {
+		_u.SetSignedInAt(*v)
+	}
+	return _u
+}
+
+// AddSignedInAt adds value to the "signed_in_at" field.
+func (_u *SessionUpdate) AddSignedInAt(v int64) *SessionUpdate {
+	_u.mutation.AddSignedInAt(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SessionUpdate) SetAccount(v *Account) *SessionUpdate {
 	return _u.SetAccountID(v.ID)
@@ -327,6 +404,24 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Desktop(); ok {
 		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ClientID(); ok {
+		_spec.SetField(session.FieldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Browser(); ok {
+		_spec.SetField(session.FieldBrowser, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Platform(); ok {
+		_spec.SetField(session.FieldPlatform, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DeviceName(); ok {
+		_spec.SetField(session.FieldDeviceName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SignedInAt(); ok {
+		_spec.SetField(session.FieldSignedInAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSignedInAt(); ok {
+		_spec.AddField(session.FieldSignedInAt, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -612,6 +707,83 @@ func (_u *SessionUpdateOne) SetNillableDesktop(v *bool) *SessionUpdateOne {
 	return _u
 }
 
+// SetClientID sets the "client_id" field.
+func (_u *SessionUpdateOne) SetClientID(v string) *SessionUpdateOne {
+	_u.mutation.SetClientID(v)
+	return _u
+}
+
+// SetNillableClientID sets the "client_id" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableClientID(v *string) *SessionUpdateOne {
+	if v != nil {
+		_u.SetClientID(*v)
+	}
+	return _u
+}
+
+// SetBrowser sets the "browser" field.
+func (_u *SessionUpdateOne) SetBrowser(v string) *SessionUpdateOne {
+	_u.mutation.SetBrowser(v)
+	return _u
+}
+
+// SetNillableBrowser sets the "browser" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableBrowser(v *string) *SessionUpdateOne {
+	if v != nil {
+		_u.SetBrowser(*v)
+	}
+	return _u
+}
+
+// SetPlatform sets the "platform" field.
+func (_u *SessionUpdateOne) SetPlatform(v string) *SessionUpdateOne {
+	_u.mutation.SetPlatform(v)
+	return _u
+}
+
+// SetNillablePlatform sets the "platform" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillablePlatform(v *string) *SessionUpdateOne {
+	if v != nil {
+		_u.SetPlatform(*v)
+	}
+	return _u
+}
+
+// SetDeviceName sets the "device_name" field.
+func (_u *SessionUpdateOne) SetDeviceName(v string) *SessionUpdateOne {
+	_u.mutation.SetDeviceName(v)
+	return _u
+}
+
+// SetNillableDeviceName sets the "device_name" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableDeviceName(v *string) *SessionUpdateOne {
+	if v != nil {
+		_u.SetDeviceName(*v)
+	}
+	return _u
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (_u *SessionUpdateOne) SetSignedInAt(v int64) *SessionUpdateOne {
+	_u.mutation.ResetSignedInAt()
+	_u.mutation.SetSignedInAt(v)
+	return _u
+}
+
+// SetNillableSignedInAt sets the "signed_in_at" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableSignedInAt(v *int64) *SessionUpdateOne {
+	if v != nil {
+		_u.SetSignedInAt(*v)
+	}
+	return _u
+}
+
+// AddSignedInAt adds value to the "signed_in_at" field.
+func (_u *SessionUpdateOne) AddSignedInAt(v int64) *SessionUpdateOne {
+	_u.mutation.AddSignedInAt(v)
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *SessionUpdateOne) SetAccount(v *Account) *SessionUpdateOne {
 	return _u.SetAccountID(v.ID)
@@ -839,6 +1011,24 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 	}
 	if value, ok := _u.mutation.Desktop(); ok {
 		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ClientID(); ok {
+		_spec.SetField(session.FieldClientID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Browser(); ok {
+		_spec.SetField(session.FieldBrowser, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Platform(); ok {
+		_spec.SetField(session.FieldPlatform, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DeviceName(); ok {
+		_spec.SetField(session.FieldDeviceName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SignedInAt(); ok {
+		_spec.SetField(session.FieldSignedInAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSignedInAt(); ok {
+		_spec.AddField(session.FieldSignedInAt, field.TypeInt64, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

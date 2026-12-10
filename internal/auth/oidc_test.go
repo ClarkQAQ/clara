@@ -45,7 +45,7 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	t.Cleanup(objects.Close)
 	flow.auth.Blobs = objects
 	claims := signedOIDCClaims{subject: "new-user", email: oidcFixtureEmail, verified: true}
-	result := oidcSignInForTest(t, flow, provider, claims, "Asia/Kathmandu")
+	result := oidcSignInForTest(t, flow, provider, claims, "Asia/Kathmandu", testBrowserID)
 	fragment := oidcResultFragment(t, result)
 	token, ok := strings.CutPrefix(fragment, "auth=")
 	if !ok || len(token) != 64 {
@@ -75,9 +75,12 @@ func TestOIDCFirstAccountIsAdministrator(t *testing.T) {
 	if err := resident.WriteIfMatch(t.Context(), account.ID, blob.InstructionsPath, nil, 0600, false, revision); err != nil {
 		t.Fatal(err)
 	}
-	result = oidcSignInForTest(t, flow, provider, claims, "Pacific/Honolulu")
+	result = oidcSignInForTest(t, flow, provider, claims, "Pacific/Honolulu", testBrowserID)
 	if !strings.HasPrefix(oidcResultFragment(t, result), "auth=") {
 		t.Fatal("existing identity could not sign in")
+	}
+	if _, err := auth.AuthenticateSession(t.Context(), "Bearer "+token); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("browser session replaced by OIDC login = %v", err)
 	}
 	zone, err = accounttimezone.Read(t.Context(), auth.DB.Client, account.ID)
 	if err != nil || zone.String() != "Asia/Kathmandu" {
@@ -414,12 +417,19 @@ func newOIDCTestAccount(t *testing.T, auth Service, email string) (string, strin
 	return account.ID, "Bearer " + token
 }
 
-func oidcSignInForTest(t *testing.T, flow *OIDC, provider *oidcFixture, claims signedOIDCClaims, timezone string) *httptest.ResponseRecorder {
+func oidcSignInForTest(t *testing.T, flow *OIDC, provider *oidcFixture, claims signedOIDCClaims, timezone string, browserIDs ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	start := httptest.NewRecorder()
 	startURL := oidcFixtureOrigin + oidcPath + "fixture/start"
+	query := url.Values{}
 	if timezone != "" {
-		startURL += "?" + url.Values{"timezone": {timezone}}.Encode()
+		query.Set("timezone", timezone)
+	}
+	if len(browserIDs) > 0 {
+		query.Set("browser_id", browserIDs[0])
+	}
+	if len(query) > 0 {
+		startURL += "?" + query.Encode()
 	}
 	flow.ServeHTTP(start, httptest.NewRequest(http.MethodGet, startURL, nil))
 	location, err := start.Result().Location()

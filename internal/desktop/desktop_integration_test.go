@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/config"
+	"clara/internal/db/ent/session"
 	"clara/internal/relay"
 	"clara/internal/server"
 	"clara/internal/testutil"
@@ -199,6 +201,19 @@ func TestDesktopCloudLoginAndLocalAgent(t *testing.T) {
 		return observed.Authenticated
 	})
 	checkHealth()
+
+	var persisted configuration
+	if err := readJSON(app.configFile(), &persisted); err != nil {
+		t.Fatal(err)
+	}
+	login, err := database.Session.Query().Where(session.AccountIDEQ(accountID), session.DesktopEQ(true)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	platform := map[string]string{"darwin": "macos", "linux": "linux", "windows": "windows"}[runtime.GOOS]
+	if persisted.Device == "" || login.ClientID != persisted.Device || login.Platform != platform || login.DeviceName == "" || login.SignedInAt <= 0 {
+		t.Fatalf("Desktop session has unexpected client metadata: %v", login)
+	}
 
 	var device appwire.DesktopDevice
 	desktopTestWait(t, ctx, "Desktop reverse connection", func() bool {

@@ -2,15 +2,15 @@
 // @generated from file cloud/v1/accounts.proto (package cloud.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file cloud/v1/accounts.proto.
  */
 export const file_cloud_v1_accounts: GenFile = /*@__PURE__*/
-  fileDesc("ChdjbG91ZC92MS9hY2NvdW50cy5wcm90bxIIY2xvdWQudjEimwEKB0FjY291bnQSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSFAoMZGV0YWlsc19saXZlGAQgASgIEhAKCGRpc2FibGVkGAUgASgIEhIKCmNyZWF0ZWRfYXQYBiABKAMSFAoMZGlzcGxheV9uYW1lGAcgASgJEhQKDG5vc3RyX3B1YmtleRgIIAEoCSJECg9SZWdpc3RlclJlcXVlc3QSDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSEAoIdGltZXpvbmUYAyABKAkiRQoQUmVnaXN0ZXJSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIiCgdhY2NvdW50GAIgASgLMhEuY2xvdWQudjEuQWNjb3VudCIvCgxMb2dpblJlcXVlc3QSDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkiQgoNTG9naW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCRIiCgdhY2NvdW50GAIgASgLMhEuY2xvdWQudjEuQWNjb3VudCIPCg1Mb2dvdXRSZXF1ZXN0IhAKDkxvZ291dFJlc3BvbnNlIhMKEUdldEFjY291bnRSZXF1ZXN0IjgKEkdldEFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xvdWQudjEuQWNjb3VudCIZChdHZXRIb21lR3JlZXRpbmdzUmVxdWVzdCItChhHZXRIb21lR3JlZXRpbmdzUmVzcG9uc2USEQoJZ3JlZXRpbmdzGAEgAygJIiwKFFVwZGF0ZUFjY291bnRSZXF1ZXN0EhQKDGRldGFpbHNfbGl2ZRgBIAEoCCI7ChVVcGRhdGVBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiFwoVR2V0QXV0aE1ldGhvZHNSZXF1ZXN0IoUBChZHZXRBdXRoTWV0aG9kc1Jlc3BvbnNlEhQKDHJlZ2lzdHJhdGlvbhgBIAEoCBIMCgRvaWRjGAIgAygJEhgKEHBhc3NrZXlzX2VuYWJsZWQYAyABKAgSFgoOcGFzc2tleV9vcmlnaW4YBCABKAkSFQoNbm9zdHJfZW5hYmxlZBgFIAEoCCJDChVDaGFuZ2VQYXNzd29yZFJlcXVlc3QSFAoMb2xkX3Bhc3N3b3JkGAEgASgJEhQKDG5ld19wYXNzd29yZBgCIAEoCSIYChZDaGFuZ2VQYXNzd29yZFJlc3BvbnNlIjoKB1Nlc3Npb24SCgoCaWQYASABKAkSEgoKZXhwaXJlc19hdBgCIAEoAxIPCgdjdXJyZW50GAMgASgIIhUKE0xpc3RTZXNzaW9uc1JlcXVlc3QiOwoUTGlzdFNlc3Npb25zUmVzcG9uc2USIwoIc2Vzc2lvbnMYASADKAsyES5jbG91ZC52MS5TZXNzaW9uIiIKFFJldm9rZVNlc3Npb25SZXF1ZXN0EgoKAmlkGAEgASgJIhcKFVJldm9rZVNlc3Npb25SZXNwb25zZSISChBHZXRBUElLZXlSZXF1ZXN0IjoKEUdldEFQSUtleVJlc3BvbnNlEhEKCWxhc3RfZm91chgBIAEoCRISCgpjcmVhdGVkX2F0GAIgASgDIhUKE1JvdGF0ZUFQSUtleVJlcXVlc3QiOAoUUm90YXRlQVBJS2V5UmVzcG9uc2USDQoFdG9rZW4YASABKAkSEQoJbGFzdF9mb3VyGAIgASgJIrcBChNMaXN0QWNjb3VudHNSZXF1ZXN0Eg4KBnNlYXJjaBgBIAEoCRISCgVhZG1pbhgCIAEoCEgAiAEBEhQKB2VuYWJsZWQYAyABKAhIAYgBARIMCgRmcm9tGAQgASgDEg0KBXVudGlsGAUgASgDEhQKDG9sZGVzdF9maXJzdBgGIAEoCBIOCgZjdXJzb3IYByABKAkSDQoFbGltaXQYCCABKAVCCAoGX2FkbWluQgoKCF9lbmFibGVkIlAKFExpc3RBY2NvdW50c1Jlc3BvbnNlEiMKCGFjY291bnRzGAEgAygLMhEuY2xvdWQudjEuQWNjb3VudBITCgtuZXh0X2N1cnNvchgCIAEoCSI3ChRDcmVhdGVBY2NvdW50UmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSI7ChVDcmVhdGVBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiIgoURGVsZXRlQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQWNjb3VudFJlc3BvbnNlIhEKD0dldFVzYWdlUmVxdWVzdCJlChBHZXRVc2FnZVJlc3BvbnNlEg4KBnRva2VucxgBIAEoAxITCgt0b2tlbl9xdW90YRgCIAEoAxIVCg1zdG9yYWdlX2J5dGVzGAMgASgDEhUKDXN0b3JhZ2VfcXVvdGEYBCABKAMijQEKEkVkaXRBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVlbWFpbBgCIAEoCRINCgVhZG1pbhgDIAEoCBIPCgdlbmFibGVkGAQgASgIEhAKCHBhc3N3b3JkGAUgASgJEhkKDGRpc3BsYXlfbmFtZRgGIAEoCUgAiAEBQg8KDV9kaXNwbGF5X25hbWUiOQoTRWRpdEFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xvdWQudjEuQWNjb3VudCIjChVJc3N1ZUxvZ2luTGlua1JlcXVlc3QSCgoCaWQYASABKAkiOwoWSXNzdWVMb2dpbkxpbmtSZXNwb25zZRINCgVncmFudBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDIicKFlJlZGVlbUxvZ2luTGlua1JlcXVlc3QSDQoFZ3JhbnQYASABKAkiTAoXUmVkZWVtTG9naW5MaW5rUmVzcG9uc2USDQoFdG9rZW4YASABKAkSIgoHYWNjb3VudBgCIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiJAoWR2V0QWRtaW5BY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCSI9ChdHZXRBZG1pbkFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xvdWQudjEuQWNjb3VudEIlWiNjbGFyYS9pbnRlcm5hbC9ycGMvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z");
+  fileDesc("ChdjbG91ZC92MS9hY2NvdW50cy5wcm90bxIIY2xvdWQudjEimwEKB0FjY291bnQSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSFAoMZGV0YWlsc19saXZlGAQgASgIEhAKCGRpc2FibGVkGAUgASgIEhIKCmNyZWF0ZWRfYXQYBiABKAMSFAoMZGlzcGxheV9uYW1lGAcgASgJEhQKDG5vc3RyX3B1YmtleRgIIAEoCSJYCg9SZWdpc3RlclJlcXVlc3QSDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSEAoIdGltZXpvbmUYAyABKAkSEgoKYnJvd3Nlcl9pZBgEIAEoCSJFChBSZWdpc3RlclJlc3BvbnNlEg0KBXRva2VuGAEgASgJEiIKB2FjY291bnQYAiABKAsyES5jbG91ZC52MS5BY2NvdW50IkMKDExvZ2luUmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRISCgpicm93c2VyX2lkGAMgASgJIkIKDUxvZ2luUmVzcG9uc2USDQoFdG9rZW4YASABKAkSIgoHYWNjb3VudBgCIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiDwoNTG9nb3V0UmVxdWVzdCIQCg5Mb2dvdXRSZXNwb25zZSITChFHZXRBY2NvdW50UmVxdWVzdCI4ChJHZXRBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiGQoXR2V0SG9tZUdyZWV0aW5nc1JlcXVlc3QiLQoYR2V0SG9tZUdyZWV0aW5nc1Jlc3BvbnNlEhEKCWdyZWV0aW5ncxgBIAMoCSIsChRVcGRhdGVBY2NvdW50UmVxdWVzdBIUCgxkZXRhaWxzX2xpdmUYASABKAgiOwoVVXBkYXRlQWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbG91ZC52MS5BY2NvdW50IhcKFUdldEF1dGhNZXRob2RzUmVxdWVzdCKFAQoWR2V0QXV0aE1ldGhvZHNSZXNwb25zZRIUCgxyZWdpc3RyYXRpb24YASABKAgSDAoEb2lkYxgCIAMoCRIYChBwYXNza2V5c19lbmFibGVkGAMgASgIEhYKDnBhc3NrZXlfb3JpZ2luGAQgASgJEhUKDW5vc3RyX2VuYWJsZWQYBSABKAgiQwoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EhQKDG9sZF9wYXNzd29yZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSK6AQoHU2Vzc2lvbhIKCgJpZBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEg8KB2N1cnJlbnQYAyABKAgSMAoLY2xpZW50X3R5cGUYBCABKA4yGy5jbG91ZC52MS5TZXNzaW9uQ2xpZW50VHlwZRIPCgdicm93c2VyGAUgASgJEhAKCHBsYXRmb3JtGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJEhQKDHNpZ25lZF9pbl9hdBgIIAEoAyIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IjsKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiMKCHNlc3Npb25zGAEgAygLMhEuY2xvdWQudjEuU2Vzc2lvbiIiChRSZXZva2VTZXNzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZXZva2VTZXNzaW9uUmVzcG9uc2UiEgoQR2V0QVBJS2V5UmVxdWVzdCI6ChFHZXRBUElLZXlSZXNwb25zZRIRCglsYXN0X2ZvdXIYASABKAkSEgoKY3JlYXRlZF9hdBgCIAEoAyIVChNSb3RhdGVBUElLZXlSZXF1ZXN0IjgKFFJvdGF0ZUFQSUtleVJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhEKCWxhc3RfZm91chgCIAEoCSK3AQoTTGlzdEFjY291bnRzUmVxdWVzdBIOCgZzZWFyY2gYASABKAkSEgoFYWRtaW4YAiABKAhIAIgBARIUCgdlbmFibGVkGAMgASgISAGIAQESDAoEZnJvbRgEIAEoAxINCgV1bnRpbBgFIAEoAxIUCgxvbGRlc3RfZmlyc3QYBiABKAgSDgoGY3Vyc29yGAcgASgJEg0KBWxpbWl0GAggASgFQggKBl9hZG1pbkIKCghfZW5hYmxlZCJQChRMaXN0QWNjb3VudHNSZXNwb25zZRIjCghhY2NvdW50cxgBIAMoCzIRLmNsb3VkLnYxLkFjY291bnQSEwoLbmV4dF9jdXJzb3IYAiABKAkiNwoUQ3JlYXRlQWNjb3VudFJlcXVlc3QSDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkiOwoVQ3JlYXRlQWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbG91ZC52MS5BY2NvdW50IiIKFERlbGV0ZUFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUFjY291bnRSZXNwb25zZSIRCg9HZXRVc2FnZVJlcXVlc3QiZQoQR2V0VXNhZ2VSZXNwb25zZRIOCgZ0b2tlbnMYASABKAMSEwoLdG9rZW5fcXVvdGEYAiABKAMSFQoNc3RvcmFnZV9ieXRlcxgDIAEoAxIVCg1zdG9yYWdlX3F1b3RhGAQgASgDIo0BChJFZGl0QWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSDwoHZW5hYmxlZBgEIAEoCBIQCghwYXNzd29yZBgFIAEoCRIZCgxkaXNwbGF5X25hbWUYBiABKAlIAIgBAUIPCg1fZGlzcGxheV9uYW1lIjkKE0VkaXRBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiIwoVSXNzdWVMb2dpbkxpbmtSZXF1ZXN0EgoKAmlkGAEgASgJIjsKFklzc3VlTG9naW5MaW5rUmVzcG9uc2USDQoFZ3JhbnQYASABKAkSEgoKZXhwaXJlc19hdBgCIAEoAyInChZSZWRlZW1Mb2dpbkxpbmtSZXF1ZXN0Eg0KBWdyYW50GAEgASgJIkwKF1JlZGVlbUxvZ2luTGlua1Jlc3BvbnNlEg0KBXRva2VuGAEgASgJEiIKB2FjY291bnQYAiABKAsyES5jbG91ZC52MS5BY2NvdW50IiQKFkdldEFkbWluQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiPQoXR2V0QWRtaW5BY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQqnQEKEVNlc3Npb25DbGllbnRUeXBlEiMKH1NFU1NJT05fQ0xJRU5UX1RZUEVfVU5TUEVDSUZJRUQQABIfChtTRVNTSU9OX0NMSUVOVF9UWVBFX0JST1dTRVIQARIfChtTRVNTSU9OX0NMSUVOVF9UWVBFX0RFU0tUT1AQAhIhCh1TRVNTSU9OX0NMSUVOVF9UWVBFX0RFTEVHQVRFRBADQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
 
 /**
  * Profile of the current account or of an account an administrator looked up.
@@ -108,6 +108,13 @@ export type RegisterRequest = Message<"cloud.v1.RegisterRequest"> & {
    * @generated from field: string timezone = 3;
    */
   timezone: string;
+
+  /**
+   * Persistent UUID for this browser profile. Omit for clients without an identifier.
+   *
+   * @generated from field: string browser_id = 4;
+   */
+  browserId: string;
 };
 
 /**
@@ -164,6 +171,13 @@ export type LoginRequest = Message<"cloud.v1.LoginRequest"> & {
    * @generated from field: string password = 2;
    */
   password: string;
+
+  /**
+   * Persistent UUID for this browser profile. Omit for clients without an identifier.
+   *
+   * @generated from field: string browser_id = 3;
+   */
+  browserId: string;
 };
 
 /**
@@ -476,6 +490,41 @@ export type Session = Message<"cloud.v1.Session"> & {
    * @generated from field: bool current = 3;
    */
   current: boolean;
+
+  /**
+   * Client that created this session.
+   *
+   * @generated from field: cloud.v1.SessionClientType client_type = 4;
+   */
+  clientType: SessionClientType;
+
+  /**
+   * Browser family when known.
+   *
+   * @generated from field: string browser = 5;
+   */
+  browser: string;
+
+  /**
+   * Client operating system when known.
+   *
+   * @generated from field: string platform = 6;
+   */
+  platform: string;
+
+  /**
+   * Name of the desktop device when known.
+   *
+   * @generated from field: string device_name = 7;
+   */
+  deviceName: string;
+
+  /**
+   * Most recent sign-in time in Unix milliseconds.
+   *
+   * @generated from field: int64 signed_in_at = 8;
+   */
+  signedInAt: bigint;
 };
 
 /**
@@ -1099,4 +1148,37 @@ export type GetAdminAccountResponse = Message<"cloud.v1.GetAdminAccountResponse"
  */
 export const GetAdminAccountResponseSchema: GenMessage<GetAdminAccountResponse> = /*@__PURE__*/
   messageDesc(file_cloud_v1_accounts, 41);
+
+/**
+ * Client that created the sign-in session.
+ *
+ * @generated from enum cloud.v1.SessionClientType
+ */
+export enum SessionClientType {
+  /**
+   * @generated from enum value: SESSION_CLIENT_TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SESSION_CLIENT_TYPE_BROWSER = 1;
+   */
+  BROWSER = 1,
+
+  /**
+   * @generated from enum value: SESSION_CLIENT_TYPE_DESKTOP = 2;
+   */
+  DESKTOP = 2,
+
+  /**
+   * @generated from enum value: SESSION_CLIENT_TYPE_DELEGATED = 3;
+   */
+  DELEGATED = 3,
+}
+
+/**
+ * Describes the enum cloud.v1.SessionClientType.
+ */
+export const SessionClientTypeSchema: GenEnum<SessionClientType> = /*@__PURE__*/
+  enumDesc(file_cloud_v1_accounts, 0);
 

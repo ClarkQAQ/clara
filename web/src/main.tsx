@@ -6,7 +6,8 @@ import {
   CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
+import { acceptBrowserSession, api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
+import { browserId, clearSessionToken, pendingOIDCTokenKey, sessionToken, sessionTokenStorage } from './browser-session'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { DisplayError, checkHttpResponse, errorMessage, errorReason, isCanceled, isFormError, reasonMessage, storedErrorMessage } from './errors'
@@ -16,7 +17,7 @@ import type { ChatMessage, ContextOperation, Conversation, ConversationActivity,
 import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
 import type { Device, Skill } from './rpc/cloud/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
-import { AccountSettings, browserToken } from './account'
+import { AccountSettings } from './account'
 import { accountIdentity, accountInitials } from './account-identity'
 import { AccountUsage, UsagePopover } from './account-usage'
 import { accountDate, clockTime, formatAccountTime } from './account-time'
@@ -218,9 +219,10 @@ function AppNotices({hideUpdate = false}: {hideUpdate?: boolean}) {
   </>
 }
 
-function oidcLoginURL(provider: string) {
+function oidcLoginURL(provider: string, browser: string) {
   const url = apiURL('/oidc/' + encodeURIComponent(provider) + '/start')
   url.searchParams.set('timezone', browserTimezone())
+  url.searchParams.set('browser_id', browser)
   return url.href
 }
 
@@ -229,6 +231,7 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
   const [busy, setBusy] = useState<'password' | 'passkey'>()
   const [nostrOpen, setNostrOpen] = useState(false)
   const [credentialsEntered, setCredentialsEntered] = useState(false)
+  const [oidcBrowserId, setOIDCBrowserId] = useState('')
   const [methods, setMethods] = useState({registration:false, oidc:[] as string[], passkeysEnabled:false, passkeyOrigin:'', nostrEnabled:false})
   const [methodsFailed, setMethodsFailed] = useState(false)
   const [methodsAttempt, setMethodsAttempt] = useState(0)
@@ -241,6 +244,11 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
     const controller = new AbortController()
     const {signal} = controller
     setMethodsFailed(false)
+    void browserId().then(value => {
+      if (!signal.aborted) setOIDCBrowserId(value)
+    }).catch(reason => {
+      if (!signal.aborted) report(reason)
+    })
     void api.getAuthMethods({}, {signal, timeoutMs: 15000}).then(result => {
       if (!signal.aborted) setMethods(result)
     }).catch(reason => {
@@ -253,18 +261,18 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
     return () => controller.abort()
   }, [methodsAttempt, probeServer, report])
   const [error, setError] = useState('')
-  function completeLogin(result: {account?: Account; token: string}) {
+  async function completeLogin(result: {account?: Account; token: string}, signal?: AbortSignal) {
     if (!result.account || !result.token) throw new DisplayError('无法读取账号')
-    sessionStorage.removeItem(tokenKey)
-    localStorage.setItem(tokenKey, result.token)
-    onLogin(result.account)
+    const account = await acceptBrowserSession(result.token, signal)
+    signal?.throwIfAborted()
+    onLogin(account)
   }
   async function signIn(method: 'password' | 'passkey', action: () => Promise<{account?: Account; token: string}>) {
     if (busy) return
     setBusy(method)
     setError('')
     try {
-      completeLogin(await action())
+      await completeLogin(await action())
     } catch (reason) {
       const browserError = method === 'passkey' ? passkeyError(reason) : undefined
       if (browserError) setError(browserError)
@@ -276,7 +284,10 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const payload = {email: String(form.get('email')), password: String(form.get('password'))}
-    void signIn('password', () => register ? api.register({...payload, timezone: browserTimezone()}) : api.login(payload))
+    void signIn('password', async () => {
+      const input = {...payload, browserId: await browserId()}
+      return register ? api.register({...input, timezone: browserTimezone()}) : api.login(input)
+    })
   }
   const form = <>
     <form onSubmit={submit} className={inviteToken ? 'share-landing-auth' : 'login-card'} onInput={event => {
@@ -292,13 +303,15 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
         无法读取其他登录方式 <button type="button" className="plain" onClick={retryMethods}>重试</button>
       </div>}
       {!register && methods.passkeysEnabled && supportsPasskeys(methods.passkeyOrigin) && <button type="button" className="chip login-passkey" disabled={!!busy}
-        onClick={() => void signIn('passkey', async () => api.finishPasskeyLogin(await assertPasskey('login')))}>
+        onClick={() => void signIn('passkey', async () => api.finishPasskeyLogin({
+          ...await assertPasskey('login'), browserId: await browserId(),
+        }))}>
         <KeyRound aria-hidden="true" />{busy === 'passkey' ? '正在验证通行密钥…' : '使用通行密钥登录'}
       </button>}
       {!register && methods.nostrEnabled && <button type="button" className="chip" disabled={!!busy}
         onClick={() => setNostrOpen(true)}>使用 Nostr 登录</button>}
       {methods.registration && <button type="button" className="plain" disabled={!!busy} onClick={() => {setRegister(!register); setError('')}}>{register ? '已有账号？登录' : '没有账号？注册'}</button>}
-      {!register && methods.oidc.map(name => <a className="chip" key={name} href={oidcLoginURL(name)} onClick={() => {
+      {!register && oidcBrowserId && methods.oidc.map(name => <a className="chip" key={name} href={oidcLoginURL(name, oidcBrowserId)} onClick={() => {
         rememberShareLogin(inviteToken)
         rememberDesktopAuthorization()
         const path = location.pathname
@@ -309,7 +322,7 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
     {nostrOpen && <NostrDialog title="Nostr 登录" primary="登录" close={() => setNostrOpen(false)} action={async request => {
       const result = await nostrLogin(browserTimezone(), request)
       request.signal.throwIfAborted()
-      completeLogin(result)
+      await completeLogin(result, request.signal)
     }} />}
   </>
   return inviteToken ? form : <main className="login">{form}</main>
@@ -860,17 +873,17 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   async function logout() {
     if (spaceRoute && !confirmKnowledgeNavigation()) return
+    const storage = sessionTokenStorage()
+    const token = storage.getItem(tokenKey)
     navigationVersion.current++
     await endTemporary()
     try {
       if (nativeDesktop) await nativeRequest('logout')
-      else await api.logout({})
+      else await api.logout({}, {headers: {Authorization: token ? 'Bearer ' + token : ''}})
     } catch (reason) {
       if (ConnectError.from(reason).code !== Code.Unauthenticated) return report(reason)
     }
-    if (sessionStorage.getItem(tokenKey)) sessionStorage.removeItem(tokenKey)
-    else localStorage.removeItem(tokenKey)
-    setAccount(undefined)
+    if (await clearSessionToken(storage, token)) setAccount(undefined)
   }
 
   function toggleSidebar() {
@@ -3209,7 +3222,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   const textBubble = <div className="bubble" data-message-bubble>
     {quoteMarkup}
     {manager && <div className="message-label">来自 {personalAgentName}</div>}
-    {mine ? <span>{message.text}</span> :
+    {mine || clara ? <span>{message.text}</span> :
       ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
         <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
       </Suspense> :
@@ -3300,25 +3313,17 @@ function ArchivedChats({conversations, open, report}: {
 
 type AppStartup = {
   loginGrant: string | null
+  oidcToken: string | null
   initialAuthError: string
   initialSecurityReturn: SecurityReturn | undefined
 }
 
-function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) {
+function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: AppStartup) {
   const [account, setAccount] = useState<Account>()
   const [desktopLocation, setDesktopLocation] = useState<DesktopStatus['location']>()
   const [securityReturn, setSecurityReturn] = useState(initialSecurityReturn)
   const consumeSecurityReturn = useCallback(() => setSecurityReturn(undefined), [])
-  const [loading, setLoading] = useState(() => {
-    const auth = new URLSearchParams(location.hash.slice(1)).get('auth')
-    const token = browserToken()
-    if (!loginGrant && auth && auth === token) {
-      const pending = sessionStorage.getItem(pendingAdminLogin)
-      sessionStorage.removeItem(pendingAdminLogin)
-      if (pending && (canonicalPagePath(pending) === appPages.admin || adminSection(pending))) history.replaceState(null, '', pending)
-    }
-    return nativeDesktop || !!token || !!loginGrant
-  })
+  const [loading, setLoading] = useState(() => nativeDesktop || !!sessionToken() || !!loginGrant || !!oidcToken)
   const [path, setPath] = useState(() => location.pathname)
   const [inviteToken, setInviteToken] = useState(() => shareInviteToken(location.pathname, location.hash))
   const activePath = useRef(path)
@@ -3330,7 +3335,12 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
     'connection' | 'request' | 'nostr_admission_denied' | 'nostr_admission_unavailable' | 'nostr_disabled'
   >()
   const pendingGrant = useRef(loginGrant)
-  usePwaUpdateGuard({busy: loading, dirty: !!restoreFailure && !!pendingGrant.current, autoBlocked: !account})
+  const pendingOIDC = useRef(oidcToken)
+  const clearPendingOIDC = useCallback(() => {
+    pendingOIDC.current = null
+    sessionStorage.removeItem(pendingOIDCTokenKey)
+  }, [])
+  usePwaUpdateGuard({busy: loading, dirty: !!restoreFailure && !!(pendingGrant.current || pendingOIDC.current), autoBlocked: !account})
   const [linkError,setLinkError]=useState(initialAuthError)
   const savedHash = location.pathname === appPages.home ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
@@ -3355,6 +3365,7 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
       sessionStorage.removeItem(tokenKey)
       localStorage.removeItem(tokenKey)
       pendingGrant.current = null
+      clearPendingOIDC()
       setLinkError('')
       setRestoreFailure(undefined)
     } catch (reason) {
@@ -3469,14 +3480,13 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
     if (!loading) return
     const controller = new AbortController()
     const grant = pendingGrant.current
-    const sessionToken = sessionStorage.getItem(tokenKey)
-    const storage = sessionToken !== null ? sessionStorage : localStorage
+    const oidc = pendingOIDC.current
+    const storage = sessionTokenStorage()
     const token = storage.getItem(tokenKey)
     let superseded = false
     function current() {
       if (controller.signal.aborted) return false
-      const activeStorage = sessionStorage.getItem(tokenKey) !== null ? sessionStorage : localStorage
-      if (activeStorage !== storage || storage.getItem(tokenKey) !== token) {
+      if (sessionTokenStorage() !== storage || storage.getItem(tokenKey) !== token) {
         superseded = true
         pendingGrant.current = null
         setAttempt(value => value + 1)
@@ -3493,6 +3503,14 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
           setDesktopInstance(status.instance)
           setDesktopLocation(status.location)
         }
+        if (oidc) {
+          const account = await acceptBrowserSession(oidc, controller.signal)
+          if (controller.signal.aborted) return
+          clearPendingOIDC()
+          setAccount(account)
+          setRestoreFailure(undefined)
+          return
+        }
         const result = grant
           ? await api.redeemLoginLink({grant}, options)
           : await api.getAccount({}, options)
@@ -3503,13 +3521,24 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
         setRestoreFailure(undefined)
         if (nativeDesktop) probeServer()
       } catch (reason) {
-        if (!current()) return
+        if (oidc ? controller.signal.aborted : !current()) return
         const code = errorReason(reason)
         if (code === 'nostr_admission_denied' || code === 'nostr_admission_unavailable' || code === 'nostr_disabled') {
           setRestoreFailure(code)
         } else if (ConnectError.from(reason).code === Code.Unauthenticated) {
-          if (!grant) storage.removeItem(tokenKey)
-          setLinkError(grant ? '登录链接已使用、已过期或无效' : '登录信息无效或已过期')
+          if (oidc) {
+            clearPendingOIDC()
+            const fallback = localStorage.getItem(tokenKey)
+            if (fallback && fallback !== oidc) {
+              superseded = true
+              setAttempt(value => value + 1)
+              return
+            }
+            setLinkError(reasonMessage('oidc_sign_in_failed') ?? '')
+          } else {
+            if (!grant) storage.removeItem(tokenKey)
+            setLinkError(grant ? '登录链接已使用、已过期或无效' : '登录信息无效或已过期')
+          }
           setRestoreFailure(undefined)
         } else {
           const connectionFailure = isConnectionFailure(reason)
@@ -3523,7 +3552,7 @@ function App({loginGrant, initialAuthError, initialSecurityReturn}: AppStartup) 
     }
     void restore()
     return () => controller.abort()
-  }, [attempt, probeServer, report])
+  }, [attempt, clearPendingOIDC, probeServer, report])
   if (restoreFailure) return <main className="login">
     <section className="login-card" aria-busy={loading}>
       <ClaraMark />

@@ -70,6 +70,27 @@
   padding-block: 12px;
 }
 
+.account-session-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.account-tab-panel .account-session-label > svg {
+  flex: none;
+  margin-inline-end: 0;
+}
+
+.account-session-current {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.account-session-row > .settings-row-controls {
+  flex: none;
+}
+
 .account-api-key {
   width: min(100%, 52ch);
   min-width: 0;

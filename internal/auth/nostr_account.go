@@ -27,7 +27,7 @@ var (
 	ErrNostrAlreadyLinked = apperror.New("nostr_already_linked", "The account is already linked to a different Nostr public key")
 )
 
-func (s Service) LoginNostr(ctx context.Context, pubkey, eventID string, expiresAt int64, timezone string) (*ent.Account, string, error) {
+func (s Service) LoginNostr(ctx context.Context, pubkey, eventID string, expiresAt int64, timezone string, clients ...SessionClient) (*ent.Account, string, error) {
 	if err := s.CheckNostrAdmission(ctx, pubkey); err != nil {
 		return nil, "", err
 	}
@@ -64,8 +64,7 @@ func (s Service) LoginNostr(ctx context.Context, pubkey, eventID string, expires
 			}
 		}
 		value = current
-		return createdID, tx.Session.Create().SetID(digest(token)).SetAccountID(current.ID).SetNostrPubkey(pubkey).
-			SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).Exec(ctx)
+		return createdID, s.issueSession(ctx, tx, current.ID, token, firstSessionClient(clients), false, pubkey)
 	})
 	if err != nil {
 		return nil, "", err

@@ -724,8 +724,10 @@ type FinishPasskeyLoginRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	CredentialJson string                 `protobuf:"bytes,2,opt,name=credential_json,json=credentialJson,proto3" json:"credential_json,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Persistent UUID for this browser profile. Omit for clients without an identifier.
+	BrowserId     string `protobuf:"bytes,3,opt,name=browser_id,json=browserId,proto3" json:"browser_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FinishPasskeyLoginRequest) Reset() {
@@ -768,6 +770,13 @@ func (x *FinishPasskeyLoginRequest) GetId() string {
 func (x *FinishPasskeyLoginRequest) GetCredentialJson() string {
 	if x != nil {
 		return x.CredentialJson
+	}
+	return ""
+}
+
+func (x *FinishPasskeyLoginRequest) GetBrowserId() string {
+	if x != nil {
+		return x.BrowserId
 	}
 	return ""
 }
@@ -1491,10 +1500,12 @@ const file_cloud_v1_account_security_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12'\n" +
 	"\x0fcredential_json\x18\x03 \x01(\tR\x0ecredentialJson\"P\n" +
 	"!FinishPasskeyRegistrationResponse\x12+\n" +
-	"\apasskey\x18\x01 \x01(\v2\x11.cloud.v1.PasskeyR\apasskey\"T\n" +
+	"\apasskey\x18\x01 \x01(\v2\x11.cloud.v1.PasskeyR\apasskey\"s\n" +
 	"\x19FinishPasskeyLoginRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
-	"\x0fcredential_json\x18\x02 \x01(\tR\x0ecredentialJson\"U\n" +
+	"\x0fcredential_json\x18\x02 \x01(\tR\x0ecredentialJson\x12\x1d\n" +
+	"\n" +
+	"browser_id\x18\x03 \x01(\tR\tbrowserId\"U\n" +
 	"\x1aFinishPasskeyReauthRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fcredential_json\x18\x02 \x01(\tR\x0ecredentialJson\"\x1d\n" +

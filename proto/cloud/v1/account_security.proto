@@ -76,6 +76,8 @@ message FinishPasskeyRegistrationResponse {
 message FinishPasskeyLoginRequest {
   string id = 1;
   string credential_json = 2;
+  // Persistent UUID for this browser profile. Omit for clients without an identifier.
+  string browser_id = 3;
 }
 
 message FinishPasskeyReauthRequest {

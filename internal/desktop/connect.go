@@ -15,11 +15,16 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
-func (p *profile) connect() {
+func deviceName() string {
 	name, _ := os.Hostname()
+	name = strings.TrimSuffix(name, ".local")
 	if name == "" {
-		name = "Clara Desktop"
+		return "Clara Desktop"
 	}
+	return name
+}
+
+func (p *profile) connect() {
 	address := *p.cloud
 	address.Scheme = "wss"
 	if p.cloud.Scheme == "http" {
@@ -28,7 +33,7 @@ func (p *profile) connect() {
 	address.Path = "/api/desktop/connect"
 	query := address.Query()
 	query.Set("device_id", p.device)
-	query.Set("device_name", strings.TrimSuffix(name, ".local"))
+	query.Set("device_name", deviceName())
 	address.RawQuery = query.Encode()
 	backoff := time.Second
 	for p.ctx.Err() == nil {

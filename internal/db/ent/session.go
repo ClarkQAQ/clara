@@ -29,6 +29,16 @@ type Session struct {
 	SecurityVerifiedAt int64 `json:"security_verified_at,omitempty"`
 	// Desktop holds the value of the "desktop" field.
 	Desktop bool `json:"desktop,omitempty"`
+	// ClientID holds the value of the "client_id" field.
+	ClientID string `json:"client_id,omitempty"`
+	// Browser holds the value of the "browser" field.
+	Browser string `json:"browser,omitempty"`
+	// Platform holds the value of the "platform" field.
+	Platform string `json:"platform,omitempty"`
+	// DeviceName holds the value of the "device_name" field.
+	DeviceName string `json:"device_name,omitempty"`
+	// SignedInAt holds the value of the "signed_in_at" field.
+	SignedInAt int64 `json:"signed_in_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the SessionQuery when eager-loading is set.
 	Edges        SessionEdges `json:"edges"`
@@ -95,9 +105,9 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case session.FieldDesktop:
 			values[i] = new(sql.NullBool)
-		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt:
+		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt, session.FieldSignedInAt:
 			values[i] = new(sql.NullInt64)
-		case session.FieldID, session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey:
+		case session.FieldID, session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey, session.FieldClientID, session.FieldBrowser, session.FieldPlatform, session.FieldDeviceName:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -155,6 +165,36 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field desktop", values[i])
 			} else if value.Valid {
 				_m.Desktop = value.Bool
+			}
+		case session.FieldClientID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field client_id", values[i])
+			} else if value.Valid {
+				_m.ClientID = value.String
+			}
+		case session.FieldBrowser:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field browser", values[i])
+			} else if value.Valid {
+				_m.Browser = value.String
+			}
+		case session.FieldPlatform:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field platform", values[i])
+			} else if value.Valid {
+				_m.Platform = value.String
+			}
+		case session.FieldDeviceName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field device_name", values[i])
+			} else if value.Valid {
+				_m.DeviceName = value.String
+			}
+		case session.FieldSignedInAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field signed_in_at", values[i])
+			} else if value.Valid {
+				_m.SignedInAt = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -229,6 +269,21 @@ func (_m *Session) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("desktop=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Desktop))
+	builder.WriteString(", ")
+	builder.WriteString("client_id=")
+	builder.WriteString(_m.ClientID)
+	builder.WriteString(", ")
+	builder.WriteString("browser=")
+	builder.WriteString(_m.Browser)
+	builder.WriteString(", ")
+	builder.WriteString("platform=")
+	builder.WriteString(_m.Platform)
+	builder.WriteString(", ")
+	builder.WriteString("device_name=")
+	builder.WriteString(_m.DeviceName)
+	builder.WriteString(", ")
+	builder.WriteString("signed_in_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SignedInAt))
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { KeyRound } from 'lucide-react'
-import { api, tokenKey } from './api'
+import { KeyRound, Smartphone, Tablet } from 'lucide-react'
+import { api } from './api'
 import { accountIdentity, accountInitials, nostrIdentity } from './account-identity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction } from './dialog'
@@ -11,7 +11,7 @@ import { ChangePasswordDialog, SecurityTaskDialog } from './account-security-dia
 import { supportsPasskeys, type SecurityReturn, type SecurityTask } from './account-security-auth'
 import { usePreferences } from './preferences'
 import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
-import type { Account, Session } from './rpc/cloud/v1/accounts_pb'
+import { SessionClientType, type Account, type Session } from './rpc/cloud/v1/accounts_pb'
 import type { GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 import './account-security.css'
 
@@ -23,6 +23,16 @@ const accountTabs = [
   {id: 'sessions', label: '会话'},
   {id: 'api-key', label: 'API 密钥'},
 ]
+
+const sessionPlatforms: Record<string, string> = {
+  android: 'Android',
+  chromeos: 'ChromeOS',
+  ios: 'iOS',
+  ipados: 'iPadOS',
+  linux: 'Linux',
+  macos: 'macOS',
+  windows: 'Windows',
+}
 
 const returnMessages: Record<SecurityReturn['status'], string> = {
   linked: '第三方登录已关联',
@@ -126,14 +136,11 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
       <SettingsGroup title="活动会话">
         <PanelStatus busy={sessions.busy} error={sessions.error} refresh={() => void sessions.refresh()} />
         {sessions.data?.sessions.length === 0 && <p className="subtle account-list-status">暂无活动会话</p>}
-        {sessions.data?.sessions.map(item => <SettingRow key={item.id}
-          label={<><DesktopIcon aria-hidden="true" />{item.current ? '当前会话' : `登录会话 · ${item.id.slice(0, 8)}`}</>}
-          description={`有效至 ${formatAccountTime(item.expiresAt, timezone, shortDateTime)}`}>
-          <button type="button" className="chip danger" onClick={event => {
-            trigger.current = event.currentTarget
+        {sessions.data?.sessions.map(item => <SessionRow key={item.id} item={item} timezone={timezone}
+          choose={source => {
+            trigger.current = source
             setRevoke(item)
-          }}>{item.current ? '退出登录' : '撤销会话'}</button>
-        </SettingRow>)}
+          }} />)}
       </SettingsGroup>
     </div>
     <div className="account-tab-panel" id={`${tabsId}-api-key-panel`} role="tabpanel" tabIndex={0}
@@ -162,6 +169,37 @@ export function AccountSettings({account, updateAccount, revokeCurrent, security
     {task && methods?.allowChanges && <SecurityTaskDialog account={account} security={methods} task={task}
       close={() => setTask(undefined)} complete={complete} refreshVerification={() => void security.refresh(true)} sessionEnded={revokeCurrent} />}
   </div>
+}
+
+function SessionRow({item, timezone, choose}: {item: Session; timezone: string; choose: (trigger: HTMLButtonElement) => void}) {
+  const platform = sessionPlatforms[item.platform]
+  const Icon = item.platform === 'ipados' ? Tablet : item.platform === 'ios' || item.platform === 'android' ? Smartphone : DesktopIcon
+  let title = '登录会话'
+  switch (item.clientType) {
+    case SessionClientType.BROWSER:
+      title = item.browser || '浏览器'
+      break
+    case SessionClientType.DESKTOP:
+      title = 'Clara Desktop'
+      break
+    case SessionClientType.DELEGATED:
+      title = '代登录会话'
+      break
+  }
+  const device = item.deviceName !== title ? item.deviceName : ''
+  const details = [device, platform,
+    item.signedInAt ? `登录于 ${formatAccountTime(item.signedInAt, timezone, shortDateTime)}` : '',
+    `有效至 ${formatAccountTime(item.expiresAt, timezone, shortDateTime)}`,
+  ].filter(Boolean).join(' · ')
+  return <SettingRow className="account-session-row" label={<span className="account-session-label">
+    <Icon aria-hidden="true" />
+    <span>{title}</span>
+    {item.current && <span className="account-session-current">当前会话</span>}
+  </span>} description={details}>
+    <button type="button" className="chip danger" onClick={event => choose(event.currentTarget)}>
+      {item.current ? '退出登录' : '撤销会话'}
+    </button>
+  </SettingRow>
 }
 
 function NostrSettings({methods, choose}: {methods: GetAccountSecurityResponse; choose: OpenSecurityTask}) {
@@ -291,14 +329,4 @@ function ModelAPIKeySettings({active, report}: {active: boolean; report: Report}
       run: rotateKey,
     }} close={() => setConfirmRotation(false)} />}
   </>
-}
-
-export function browserToken() {
-  const hash = new URLSearchParams(location.hash.slice(1))
-  const oidc = hash.get('auth')
-  if (oidc && /^[0-9a-f]{64}$/.test(oidc)) {
-    localStorage.setItem(tokenKey, oidc)
-    history.replaceState(null, '', location.pathname + location.search)
-  }
-  return sessionStorage.getItem(tokenKey) ?? localStorage.getItem(tokenKey)
 }

@@ -244,7 +244,7 @@ func (s Service) Redeem(ctx context.Context, grant string) (*ent.Account, string
 		}
 		expires := min(login.ExpiresAt, now.Add(15*time.Minute).UnixMilli())
 		if err := tx.Session.Create().SetID(digest(token)).SetAccountID(value.ID).
-			SetExpiresAt(expires).SetOriginID(origin).SetNostrPubkey(login.NostrPubkey).Exec(ctx); err != nil {
+			SetExpiresAt(expires).SetSignedInAt(now.UnixMilli()).SetOriginID(origin).SetNostrPubkey(login.NostrPubkey).Exec(ctx); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, actor, "account.login_link.redeem", value.ID, nil, nil, map[string]int64{"session_expires_at": expires})

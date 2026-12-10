@@ -19,6 +19,62 @@ import (
 	"connectrpc.com/connect"
 )
 
+func TestBrowserLoginReplacesSession(t *testing.T) {
+	ctx := t.Context()
+	db, err := testutil.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
+	app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
+	site := httptest.NewServer(app.Handler(cfg))
+	t.Cleanup(site.Close)
+	client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")
+	const email, password = "browser@example.test", "test account password"
+	const browserID, otherID = "bd82580a-96fb-48ac-aab3-078bc1b089e9", "16858acb-4a0f-49df-a337-7e410c6ddf21"
+	const userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
+	registration := connect.NewRequest(&v1.RegisterRequest{Email: email, Password: password, BrowserId: browserID})
+	registration.Header().Set("User-Agent", userAgent)
+	registered, err := client.Register(ctx, registration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := func(id string) string {
+		t.Helper()
+		request := connect.NewRequest(&v1.LoginRequest{Email: email, Password: password, BrowserId: id})
+		request.Header().Set("User-Agent", userAgent)
+		result, err := client.Login(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Msg.Token
+	}
+	other := login(otherID)
+	current := login(browserID)
+	for _, token := range []string{other, current} {
+		listed, err := client.ListSessions(ctx, preferenceRequest(&v1.ListSessionsRequest{}, token))
+		if err != nil || len(listed.Msg.Sessions) != 2 {
+			t.Fatalf("list sessions: %v, %v", listed, err)
+		}
+		active := 0
+		for _, session := range listed.Msg.Sessions {
+			if session.ClientType != v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER || session.Browser != "Chrome" || session.Platform != "macos" || session.SignedInAt == 0 || session.ExpiresAt <= session.SignedInAt {
+				t.Fatalf("session metadata: %v", session)
+			}
+			if session.Current {
+				active++
+			}
+		}
+		if active != 1 {
+			t.Fatalf("current sessions for request: %d", active)
+		}
+	}
+	if _, err := client.GetAccount(ctx, preferenceRequest(&v1.GetAccountRequest{}, registered.Msg.Token)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("replaced token authentication: %v", err)
+	}
+}
+
 func TestAccountSecurityConnect(t *testing.T) {
 	ctx := t.Context()
 	db, err := testutil.Open(ctx, t.TempDir())

@@ -186,7 +186,7 @@ func (s Service) Login(ctx context.Context, email, password string) (*ent.Accoun
 	return value, nil
 }
 
-func (s Service) Issue(ctx context.Context, accountID string) (string, error) {
+func (s Service) Issue(ctx context.Context, accountID string, clients ...SessionClient) (string, error) {
 	token, err := randomToken()
 	if err != nil {
 		return "", err
@@ -202,7 +202,7 @@ func (s Service) Issue(ctx context.Context, accountID string) (string, error) {
 		if value.Disabled {
 			return ErrCredentials
 		}
-		return s.issueSession(ctx, tx, accountID, token)
+		return s.issueSession(ctx, tx, accountID, token, firstSessionClient(clients), false, "")
 	})
 	if err != nil {
 		return "", err
@@ -210,12 +210,7 @@ func (s Service) Issue(ctx context.Context, accountID string) (string, error) {
 	return token, nil
 }
 
-func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token string) error {
-	return tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
-		SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).Exec(ctx)
-}
-
-func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account) (string, error) {
+func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account, clients ...SessionClient) (string, error) {
 	token, err := randomToken()
 	if err != nil {
 		return "", err
@@ -231,7 +226,7 @@ func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account
 		if current.Disabled || current.PasswordHash != verified.PasswordHash || current.Email != verified.Email {
 			return ErrCredentials
 		}
-		return s.issueSession(ctx, tx, current.ID, token)
+		return s.issueSession(ctx, tx, current.ID, token, firstSessionClient(clients), false, "")
 	})
 	if err != nil {
 		return "", err

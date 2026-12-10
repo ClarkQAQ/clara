@@ -28,11 +28,15 @@ func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
 		RedirectURI  string `json:"redirect_uri"`
 		Code         string `json:"code"`
 		CodeVerifier string `json:"code_verifier"`
+		DeviceID     string `json:"device_id"`
+		Platform     string `json:"platform"`
+		DeviceName   string `json:"device_name"`
 	}
 	if !readDesktopAuth(w, r, &request) {
 		return
 	}
-	token, err := s.Auth.ExchangeDesktopCode(r.Context(), request.RedirectURI, request.Code, request.CodeVerifier)
+	client := auth.SessionClient{ID: request.DeviceID, Platform: request.Platform, DeviceName: request.DeviceName}
+	token, err := s.Auth.ExchangeDesktopCode(r.Context(), request.RedirectURI, request.Code, request.CodeVerifier, client)
 	s.writeDesktopAuth(w, r, "token", token, err)
 }
 
@@ -43,7 +47,7 @@ func readDesktopAuth(w http.ResponseWriter, r *http.Request, dst any) bool {
 		apperror.WriteHTTP(w, http.StatusUnsupportedMediaType, "unsupported_media_type", "Expected an application/json request")
 		return false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
 	if err != nil || json.Unmarshal(body, dst) != nil {
 		apperror.WriteHTTP(w, http.StatusBadRequest, "invalid_request", "Invalid desktop sign-in request")
 		return false

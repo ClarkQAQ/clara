@@ -1,8 +1,9 @@
 import { createRoot } from 'react-dom/client'
-import { browserToken } from './account'
 import { readSecurityReturn } from './account-security-auth'
-import { pendingAdminLogin } from './admin-route'
+import { adminSection, pendingAdminLogin } from './admin-route'
 import { tokenKey } from './api'
+import { appPages, canonicalPagePath } from './app-routes'
+import { pendingOIDCTokenKey } from './browser-session'
 import { nativeDesktop } from './desktop-api'
 import { restoreDesktopAuthorization } from './desktop-auth'
 import { ErrorProvider } from './error-provider'
@@ -33,15 +34,23 @@ const loginHash = new URLSearchParams(location.hash.slice(1))
 const loginGrant = loginHash.get('login-link')
 const authFailure = loginHash.get('auth-error')
 const initialAuthError = authFailure === 'oidc_sign_in_failed' ? reasonMessage(authFailure) ?? '' : ''
+const auth = loginHash.get('auth')
+const oidcReturn = !loginGrant && !initialAuthError && auth && /^[0-9a-f]{64}$/.test(auth) ? auth : null
+if (oidcReturn) sessionStorage.setItem(pendingOIDCTokenKey, oidcReturn)
+else if (loginGrant || initialAuthError) sessionStorage.removeItem(pendingOIDCTokenKey)
+const oidcToken = sessionStorage.getItem(pendingOIDCTokenKey)
 if (shareReturn) {
-  if (!initialAuthError) {
-    sessionStorage.removeItem(tokenKey)
-    browserToken()
-  }
+  if (!initialAuthError) sessionStorage.removeItem(tokenKey)
   sessionStorage.removeItem(pendingAdminLogin)
   history.replaceState(history.state, '', shareInvitePath(shareReturn))
-} else if (loginGrant) history.replaceState(null, '', location.pathname + location.search)
-else if (initialAuthError) {
+} else if (loginGrant) {
+  history.replaceState(null, '', location.pathname + location.search)
+} else if (oidcReturn) {
+  const adminPath = sessionStorage.getItem(pendingAdminLogin)
+  sessionStorage.removeItem(pendingAdminLogin)
+  const returnToAdmin = adminPath && (canonicalPagePath(adminPath) === appPages.admin || adminSection(adminPath))
+  history.replaceState(null, '', returnToAdmin ? adminPath : location.pathname + location.search)
+} else if (initialAuthError) {
   loginHash.delete('auth-error')
   const remainingHash = loginHash.toString()
   history.replaceState(history.state, '', location.pathname + location.search + (remainingHash ? '#' + remainingHash : ''))
@@ -51,7 +60,7 @@ else if (initialAuthError) {
 createRoot(document.getElementById('root')!).render(
   <ErrorProvider>
     <ServerStatusProvider credentials={nativeDesktop ? 'same-origin' : 'omit'}>
-      <Application loginGrant={loginGrant} initialAuthError={initialAuthError} initialSecurityReturn={readSecurityReturn()} />
+      <Application loginGrant={loginGrant} oidcToken={oidcToken} initialAuthError={initialAuthError} initialSecurityReturn={readSecurityReturn()} />
     </ServerStatusProvider>
   </ErrorProvider>,
 )

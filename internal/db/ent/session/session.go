@@ -24,6 +24,16 @@ const (
 	FieldSecurityVerifiedAt = "security_verified_at"
 	// FieldDesktop holds the string denoting the desktop field in the database.
 	FieldDesktop = "desktop"
+	// FieldClientID holds the string denoting the client_id field in the database.
+	FieldClientID = "client_id"
+	// FieldBrowser holds the string denoting the browser field in the database.
+	FieldBrowser = "browser"
+	// FieldPlatform holds the string denoting the platform field in the database.
+	FieldPlatform = "platform"
+	// FieldDeviceName holds the string denoting the device_name field in the database.
+	FieldDeviceName = "device_name"
+	// FieldSignedInAt holds the string denoting the signed_in_at field in the database.
+	FieldSignedInAt = "signed_in_at"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// EdgeLoginGrants holds the string denoting the login_grants edge name in mutations.
@@ -77,6 +87,11 @@ var Columns = []string{
 	FieldNostrPubkey,
 	FieldSecurityVerifiedAt,
 	FieldDesktop,
+	FieldClientID,
+	FieldBrowser,
+	FieldPlatform,
+	FieldDeviceName,
+	FieldSignedInAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -98,6 +113,16 @@ var (
 	DefaultSecurityVerifiedAt int64
 	// DefaultDesktop holds the default value on creation for the "desktop" field.
 	DefaultDesktop bool
+	// DefaultClientID holds the default value on creation for the "client_id" field.
+	DefaultClientID string
+	// DefaultBrowser holds the default value on creation for the "browser" field.
+	DefaultBrowser string
+	// DefaultPlatform holds the default value on creation for the "platform" field.
+	DefaultPlatform string
+	// DefaultDeviceName holds the default value on creation for the "device_name" field.
+	DefaultDeviceName string
+	// DefaultSignedInAt holds the default value on creation for the "signed_in_at" field.
+	DefaultSignedInAt int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -138,6 +163,31 @@ func BySecurityVerifiedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDesktop orders the results by the desktop field.
 func ByDesktop(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDesktop, opts...).ToFunc()
+}
+
+// ByClientID orders the results by the client_id field.
+func ByClientID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldClientID, opts...).ToFunc()
+}
+
+// ByBrowser orders the results by the browser field.
+func ByBrowser(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBrowser, opts...).ToFunc()
+}
+
+// ByPlatform orders the results by the platform field.
+func ByPlatform(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPlatform, opts...).ToFunc()
+}
+
+// ByDeviceName orders the results by the device_name field.
+func ByDeviceName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeviceName, opts...).ToFunc()
+}
+
+// BySignedInAt orders the results by the signed_in_at field.
+func BySignedInAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSignedInAt, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

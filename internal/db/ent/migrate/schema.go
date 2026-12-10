@@ -2426,6 +2426,11 @@ var (
 		{Name: "nostr_pubkey", Type: field.TypeString, Default: ""},
 		{Name: "security_verified_at", Type: field.TypeInt64, Default: 0},
 		{Name: "desktop", Type: field.TypeBool, Default: false},
+		{Name: "client_id", Type: field.TypeString, Default: ""},
+		{Name: "browser", Type: field.TypeString, Default: ""},
+		{Name: "platform", Type: field.TypeString, Default: ""},
+		{Name: "device_name", Type: field.TypeString, Default: ""},
+		{Name: "signed_in_at", Type: field.TypeInt64, Default: 0},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// SessionsTable holds the schema information for the "sessions" table.
@@ -2436,7 +2441,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sessions_accounts_sessions",
-				Columns:    []*schema.Column{SessionsColumns[6]},
+				Columns:    []*schema.Column{SessionsColumns[11]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2450,7 +2455,15 @@ var (
 			{
 				Name:    "sessions_account",
 				Unique:  false,
-				Columns: []*schema.Column{SessionsColumns[6]},
+				Columns: []*schema.Column{SessionsColumns[11]},
+			},
+			{
+				Name:    "sessions_account_client",
+				Unique:  true,
+				Columns: []*schema.Column{SessionsColumns[11], SessionsColumns[5], SessionsColumns[6]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "client_id <> '' AND origin_id = ''",
+				},
 			},
 		},
 	}

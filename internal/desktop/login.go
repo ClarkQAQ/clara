@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"runtime"
 	"time"
 
 	v1 "clara/internal/rpc/cloud/v1"
@@ -49,6 +50,7 @@ func (a *Application) beginLogin(requestCtx context.Context, input string) error
 		a.login.cancel()
 	}
 	a.login, a.loginError = attempt, ""
+	deviceID := a.config.Device
 	a.mu.Unlock()
 
 	state, verifier := randomKey(), randomKey()
@@ -84,7 +86,7 @@ func (a *Application) beginLogin(requestCtx context.Context, input string) error
 			if response.reason != "" {
 				loginError = "login_cancelled"
 			} else {
-				loginError = a.exchangeLogin(ctx, attempt, instance, redirect, verifier, response.code)
+				loginError = a.exchangeLogin(ctx, attempt, instance, redirect, verifier, response.code, deviceID)
 			}
 		case <-ctx.Done():
 			loginError = "login_timeout"
@@ -113,10 +115,13 @@ func (a *Application) finishLogin(attempt *loginAttempt, reason string) {
 	}
 }
 
-func (a *Application) exchangeLogin(ctx context.Context, attempt *loginAttempt, instance, redirect, verifier, code string) string {
+func (a *Application) exchangeLogin(ctx context.Context, attempt *loginAttempt, instance, redirect, verifier, code, deviceID string) string {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
-	body, _ := json.Marshal(map[string]string{"redirect_uri": redirect, "code": code, "code_verifier": verifier})
+	body, _ := json.Marshal(map[string]string{
+		"redirect_uri": redirect, "code": code, "code_verifier": verifier,
+		"device_id": deviceID, "platform": runtime.GOOS, "device_name": deviceName(),
+	})
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, instance+"/api/desktop/token", bytes.NewReader(body))
 	if err != nil {
 		return "login_failed"
