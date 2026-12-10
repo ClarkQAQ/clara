@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
@@ -22,7 +23,7 @@ const desktopCodeTTL = 5 * time.Minute
 var ErrDesktopLoginRequest = apperror.New("invalid_request", "Invalid desktop sign-in request")
 
 func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectURI, challenge string) (string, error) {
-	if !validDesktopRedirect(redirectURI) || !validDesktopChallenge(challenge) {
+	if !validDesktopRedirect(redirectURI) || !validDesktopKey(challenge) {
 		return "", ErrDesktopLoginRequest
 	}
 	source := sessionDigest(authorization)
@@ -49,10 +50,26 @@ func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectUR
 	return code, nil
 }
 
-func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, verifier string) (string, error) {
+func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, verifier string, clients ...SessionClient) (string, error) {
 	if !validDesktopRedirect(redirectURI) || !validDesktopVerifier(verifier) || len(code) != 64 {
 		return "", ErrDesktopLoginRequest
 	}
+	client := firstSessionClient(clients)
+	if client.ID != "" && !validDesktopKey(client.ID) {
+		return "", ErrDesktopLoginRequest
+	}
+	client.Browser = ""
+	switch client.Platform {
+	case "darwin", "macos":
+		client.Platform = "macos"
+	case "windows", "linux":
+	default:
+		client.Platform = ""
+	}
+	name := []rune(strings.Join(strings.FieldsFunc(client.DeviceName, func(ch rune) bool {
+		return unicode.IsControl(ch) || unicode.IsSpace(ch)
+	}), " "))
+	client.DeviceName = string(name[:min(len(name), 80)])
 	hash := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
 	grantID := digest(code)
@@ -94,8 +111,7 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 		if err := tx.DesktopLoginCode.DeleteOneID(grant.ID).Exec(ctx); err != nil {
 			return err
 		}
-		return tx.Session.Create().SetID(digest(token)).SetAccountID(browser.AccountID).
-			SetExpiresAt(time.Now().Add(s.accountSettings().SessionTTL).UnixMilli()).SetDesktop(true).SetNostrPubkey(browser.NostrPubkey).Exec(ctx)
+		return s.issueSession(ctx, tx, browser.AccountID, token, client, true, browser.NostrPubkey)
 	})
 	if err != nil {
 		return "", err
@@ -139,7 +155,7 @@ func validDesktopRedirect(value string) bool {
 	return err == nil && port != 0 && value == "http://127.0.0.1:"+strconv.FormatUint(port, 10)+"/oauth/callback"
 }
 
-func validDesktopChallenge(value string) bool {
+func validDesktopKey(value string) bool {
 	if len(value) != 43 {
 		return false
 	}

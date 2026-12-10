@@ -2,12 +2,14 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"clara/internal/apperror"
+	"clara/internal/auth"
 )
 
 func TestDesktopBrowserSignInHTTP(t *testing.T) {
@@ -38,19 +40,34 @@ func TestDesktopBrowserSignInHTTP(t *testing.T) {
 		t.Fatalf("missing credentials error code: %v", denied.Header())
 	}
 	post(authorizePath, fixture.token["one"], authorizeBody+`{}`, http.StatusBadRequest)
-	authorized := post(authorizePath, fixture.token["one"], authorizeBody, http.StatusOK)
-	var grant struct{ Code string }
-	if err := json.Unmarshal(authorized.Body.Bytes(), &grant); err != nil || grant.Code == "" {
-		t.Fatalf("invalid authorization response: %v", err)
+	const deviceID = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	exchange := func() string {
+		t.Helper()
+		authorized := post(authorizePath, fixture.token["one"], authorizeBody, http.StatusOK)
+		var grant struct{ Code string }
+		if err := json.Unmarshal(authorized.Body.Bytes(), &grant); err != nil || grant.Code == "" {
+			t.Fatalf("invalid authorization response: %v", err)
+		}
+		body, err := json.Marshal(map[string]string{
+			"redirect_uri": redirect, "code": grant.Code, "code_verifier": verifier,
+			"device_id": deviceID, "platform": "darwin", "device_name": "Laptop",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		exchanged := post(tokenPath, "", string(body), http.StatusOK)
+		var login struct{ Token string }
+		if err := json.Unmarshal(exchanged.Body.Bytes(), &login); err != nil || login.Token == "" {
+			t.Fatalf("invalid token response: %v", err)
+		}
+		post(tokenPath, "", string(body), http.StatusUnauthorized)
+		return "Bearer " + login.Token
 	}
-	exchangeBody := `{"redirect_uri":"` + redirect + `","code":"` + grant.Code + `","code_verifier":"` + verifier + `"}`
-	exchanged := post(tokenPath, "", exchangeBody, http.StatusOK)
-	var session struct{ Token string }
-	if err := json.Unmarshal(exchanged.Body.Bytes(), &session); err != nil || session.Token == "" {
-		t.Fatalf("invalid token response: %v", err)
-	}
-	if account, err := fixture.app.Auth.AuthenticateDesktop(t.Context(), "Bearer "+session.Token); err != nil || account.ID != "one" {
+	old, current := exchange(), exchange()
+	if account, err := fixture.app.Auth.AuthenticateDesktop(t.Context(), current); err != nil || account.ID != "one" {
 		t.Fatalf("invalid desktop session: %v, %v", account, err)
 	}
-	post(tokenPath, "", exchangeBody, http.StatusUnauthorized)
+	if _, err := fixture.app.Auth.AuthenticateDesktop(t.Context(), old); !errors.Is(err, auth.ErrCredentials) {
+		t.Fatalf("replaced desktop token authentication: %v", err)
+	}
 }

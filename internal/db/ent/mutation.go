@@ -63482,6 +63482,12 @@ type SessionMutation struct {
 	security_verified_at       *int64
 	addsecurity_verified_at    *int64
 	desktop                    *bool
+	client_id                  *string
+	browser                    *string
+	platform                   *string
+	device_name                *string
+	signed_in_at               *int64
+	addsigned_in_at            *int64
 	clearedFields              map[string]struct{}
 	account                    *string
 	clearedaccount             bool
@@ -63859,6 +63865,206 @@ func (m *SessionMutation) ResetDesktop() {
 	m.desktop = nil
 }
 
+// SetClientID sets the "client_id" field.
+func (m *SessionMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *SessionMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *SessionMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetBrowser sets the "browser" field.
+func (m *SessionMutation) SetBrowser(s string) {
+	m.browser = &s
+}
+
+// Browser returns the value of the "browser" field in the mutation.
+func (m *SessionMutation) Browser() (r string, exists bool) {
+	v := m.browser
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBrowser returns the old "browser" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldBrowser(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBrowser is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBrowser requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBrowser: %w", err)
+	}
+	return oldValue.Browser, nil
+}
+
+// ResetBrowser resets all changes to the "browser" field.
+func (m *SessionMutation) ResetBrowser() {
+	m.browser = nil
+}
+
+// SetPlatform sets the "platform" field.
+func (m *SessionMutation) SetPlatform(s string) {
+	m.platform = &s
+}
+
+// Platform returns the value of the "platform" field in the mutation.
+func (m *SessionMutation) Platform() (r string, exists bool) {
+	v := m.platform
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPlatform returns the old "platform" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldPlatform(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPlatform is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPlatform requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPlatform: %w", err)
+	}
+	return oldValue.Platform, nil
+}
+
+// ResetPlatform resets all changes to the "platform" field.
+func (m *SessionMutation) ResetPlatform() {
+	m.platform = nil
+}
+
+// SetDeviceName sets the "device_name" field.
+func (m *SessionMutation) SetDeviceName(s string) {
+	m.device_name = &s
+}
+
+// DeviceName returns the value of the "device_name" field in the mutation.
+func (m *SessionMutation) DeviceName() (r string, exists bool) {
+	v := m.device_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeviceName returns the old "device_name" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldDeviceName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeviceName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeviceName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeviceName: %w", err)
+	}
+	return oldValue.DeviceName, nil
+}
+
+// ResetDeviceName resets all changes to the "device_name" field.
+func (m *SessionMutation) ResetDeviceName() {
+	m.device_name = nil
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (m *SessionMutation) SetSignedInAt(i int64) {
+	m.signed_in_at = &i
+	m.addsigned_in_at = nil
+}
+
+// SignedInAt returns the value of the "signed_in_at" field in the mutation.
+func (m *SessionMutation) SignedInAt() (r int64, exists bool) {
+	v := m.signed_in_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSignedInAt returns the old "signed_in_at" field's value of the Session entity.
+// If the Session object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SessionMutation) OldSignedInAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSignedInAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSignedInAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignedInAt: %w", err)
+	}
+	return oldValue.SignedInAt, nil
+}
+
+// AddSignedInAt adds i to the "signed_in_at" field.
+func (m *SessionMutation) AddSignedInAt(i int64) {
+	if m.addsigned_in_at != nil {
+		*m.addsigned_in_at += i
+	} else {
+		m.addsigned_in_at = &i
+	}
+}
+
+// AddedSignedInAt returns the value that was added to the "signed_in_at" field in this mutation.
+func (m *SessionMutation) AddedSignedInAt() (r int64, exists bool) {
+	v := m.addsigned_in_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSignedInAt resets all changes to the "signed_in_at" field.
+func (m *SessionMutation) ResetSignedInAt() {
+	m.signed_in_at = nil
+	m.addsigned_in_at = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *SessionMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -64082,7 +64288,7 @@ func (m *SessionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 11)
 	if m.account != nil {
 		fields = append(fields, session.FieldAccountID)
 	}
@@ -64100,6 +64306,21 @@ func (m *SessionMutation) Fields() []string {
 	}
 	if m.desktop != nil {
 		fields = append(fields, session.FieldDesktop)
+	}
+	if m.client_id != nil {
+		fields = append(fields, session.FieldClientID)
+	}
+	if m.browser != nil {
+		fields = append(fields, session.FieldBrowser)
+	}
+	if m.platform != nil {
+		fields = append(fields, session.FieldPlatform)
+	}
+	if m.device_name != nil {
+		fields = append(fields, session.FieldDeviceName)
+	}
+	if m.signed_in_at != nil {
+		fields = append(fields, session.FieldSignedInAt)
 	}
 	return fields
 }
@@ -64121,6 +64342,16 @@ func (m *SessionMutation) Field(name string) (ent.Value, bool) {
 		return m.SecurityVerifiedAt()
 	case session.FieldDesktop:
 		return m.Desktop()
+	case session.FieldClientID:
+		return m.ClientID()
+	case session.FieldBrowser:
+		return m.Browser()
+	case session.FieldPlatform:
+		return m.Platform()
+	case session.FieldDeviceName:
+		return m.DeviceName()
+	case session.FieldSignedInAt:
+		return m.SignedInAt()
 	}
 	return nil, false
 }
@@ -64142,6 +64373,16 @@ func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldSecurityVerifiedAt(ctx)
 	case session.FieldDesktop:
 		return m.OldDesktop(ctx)
+	case session.FieldClientID:
+		return m.OldClientID(ctx)
+	case session.FieldBrowser:
+		return m.OldBrowser(ctx)
+	case session.FieldPlatform:
+		return m.OldPlatform(ctx)
+	case session.FieldDeviceName:
+		return m.OldDeviceName(ctx)
+	case session.FieldSignedInAt:
+		return m.OldSignedInAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Session field %s", name)
 }
@@ -64193,6 +64434,41 @@ func (m *SessionMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDesktop(v)
 		return nil
+	case session.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case session.FieldBrowser:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBrowser(v)
+		return nil
+	case session.FieldPlatform:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPlatform(v)
+		return nil
+	case session.FieldDeviceName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeviceName(v)
+		return nil
+	case session.FieldSignedInAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignedInAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)
 }
@@ -64207,6 +64483,9 @@ func (m *SessionMutation) AddedFields() []string {
 	if m.addsecurity_verified_at != nil {
 		fields = append(fields, session.FieldSecurityVerifiedAt)
 	}
+	if m.addsigned_in_at != nil {
+		fields = append(fields, session.FieldSignedInAt)
+	}
 	return fields
 }
 
@@ -64219,6 +64498,8 @@ func (m *SessionMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedExpiresAt()
 	case session.FieldSecurityVerifiedAt:
 		return m.AddedSecurityVerifiedAt()
+	case session.FieldSignedInAt:
+		return m.AddedSignedInAt()
 	}
 	return nil, false
 }
@@ -64241,6 +64522,13 @@ func (m *SessionMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSecurityVerifiedAt(v)
+		return nil
+	case session.FieldSignedInAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSignedInAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Session numeric field %s", name)
@@ -64286,6 +64574,21 @@ func (m *SessionMutation) ResetField(name string) error {
 		return nil
 	case session.FieldDesktop:
 		m.ResetDesktop()
+		return nil
+	case session.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case session.FieldBrowser:
+		m.ResetBrowser()
+		return nil
+	case session.FieldPlatform:
+		m.ResetPlatform()
+		return nil
+	case session.FieldDeviceName:
+		m.ResetDeviceName()
+		return nil
+	case session.FieldSignedInAt:
+		m.ResetSignedInAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Session field %s", name)

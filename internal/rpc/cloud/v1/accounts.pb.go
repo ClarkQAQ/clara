@@ -21,6 +21,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Client that created the sign-in session.
+type SessionClientType int32
+
+const (
+	SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED SessionClientType = 0
+	SessionClientType_SESSION_CLIENT_TYPE_BROWSER     SessionClientType = 1
+	SessionClientType_SESSION_CLIENT_TYPE_DESKTOP     SessionClientType = 2
+	SessionClientType_SESSION_CLIENT_TYPE_DELEGATED   SessionClientType = 3
+)
+
+// Enum value maps for SessionClientType.
+var (
+	SessionClientType_name = map[int32]string{
+		0: "SESSION_CLIENT_TYPE_UNSPECIFIED",
+		1: "SESSION_CLIENT_TYPE_BROWSER",
+		2: "SESSION_CLIENT_TYPE_DESKTOP",
+		3: "SESSION_CLIENT_TYPE_DELEGATED",
+	}
+	SessionClientType_value = map[string]int32{
+		"SESSION_CLIENT_TYPE_UNSPECIFIED": 0,
+		"SESSION_CLIENT_TYPE_BROWSER":     1,
+		"SESSION_CLIENT_TYPE_DESKTOP":     2,
+		"SESSION_CLIENT_TYPE_DELEGATED":   3,
+	}
+)
+
+func (x SessionClientType) Enum() *SessionClientType {
+	p := new(SessionClientType)
+	*p = x
+	return p
+}
+
+func (x SessionClientType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SessionClientType) Descriptor() protoreflect.EnumDescriptor {
+	return file_cloud_v1_accounts_proto_enumTypes[0].Descriptor()
+}
+
+func (SessionClientType) Type() protoreflect.EnumType {
+	return &file_cloud_v1_accounts_proto_enumTypes[0]
+}
+
+func (x SessionClientType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SessionClientType.Descriptor instead.
+func (SessionClientType) EnumDescriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{0}
+}
+
 // Profile of the current account or of an account an administrator looked up.
 type Account struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -138,7 +191,9 @@ type RegisterRequest struct {
 	// Initial password, 10 to 1024 bytes.
 	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	// Initial IANA time zone reported by the browser. Omit to use the account default.
-	Timezone      string `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Timezone string `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	// Persistent UUID for this browser profile. Omit for clients without an identifier.
+	BrowserId     string `protobuf:"bytes,4,opt,name=browser_id,json=browserId,proto3" json:"browser_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -190,6 +245,13 @@ func (x *RegisterRequest) GetPassword() string {
 func (x *RegisterRequest) GetTimezone() string {
 	if x != nil {
 		return x.Timezone
+	}
+	return ""
+}
+
+func (x *RegisterRequest) GetBrowserId() string {
+	if x != nil {
+		return x.BrowserId
 	}
 	return ""
 }
@@ -255,7 +317,9 @@ type LoginRequest struct {
 	// Account email address.
 	Email string `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
 	// Current password.
-	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	// Persistent UUID for this browser profile. Omit for clients without an identifier.
+	BrowserId     string `protobuf:"bytes,3,opt,name=browser_id,json=browserId,proto3" json:"browser_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -300,6 +364,13 @@ func (x *LoginRequest) GetEmail() string {
 func (x *LoginRequest) GetPassword() string {
 	if x != nil {
 		return x.Password
+	}
+	return ""
+}
+
+func (x *LoginRequest) GetBrowserId() string {
+	if x != nil {
+		return x.BrowserId
 	}
 	return ""
 }
@@ -909,7 +980,17 @@ type Session struct {
 	// Session expiration in Unix milliseconds.
 	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Whether this session issued the request.
-	Current       bool `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
+	Current bool `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
+	// Client that created this session.
+	ClientType SessionClientType `protobuf:"varint,4,opt,name=client_type,json=clientType,proto3,enum=cloud.v1.SessionClientType" json:"client_type,omitempty"`
+	// Browser family when known.
+	Browser string `protobuf:"bytes,5,opt,name=browser,proto3" json:"browser,omitempty"`
+	// Client operating system when known.
+	Platform string `protobuf:"bytes,6,opt,name=platform,proto3" json:"platform,omitempty"`
+	// Name of the desktop device when known.
+	DeviceName string `protobuf:"bytes,7,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	// Most recent sign-in time in Unix milliseconds.
+	SignedInAt    int64 `protobuf:"varint,8,opt,name=signed_in_at,json=signedInAt,proto3" json:"signed_in_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -963,6 +1044,41 @@ func (x *Session) GetCurrent() bool {
 		return x.Current
 	}
 	return false
+}
+
+func (x *Session) GetClientType() SessionClientType {
+	if x != nil {
+		return x.ClientType
+	}
+	return SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED
+}
+
+func (x *Session) GetBrowser() string {
+	if x != nil {
+		return x.Browser
+	}
+	return ""
+}
+
+func (x *Session) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *Session) GetDeviceName() string {
+	if x != nil {
+		return x.DeviceName
+	}
+	return ""
+}
+
+func (x *Session) GetSignedInAt() int64 {
+	if x != nil {
+		return x.SignedInAt
+	}
+	return 0
 }
 
 // Lists the current account's active sign-in sessions.
@@ -2218,17 +2334,21 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\x03R\tcreatedAt\x12!\n" +
 	"\fdisplay_name\x18\a \x01(\tR\vdisplayName\x12!\n" +
-	"\fnostr_pubkey\x18\b \x01(\tR\vnostrPubkey\"_\n" +
+	"\fnostr_pubkey\x18\b \x01(\tR\vnostrPubkey\"~\n" +
 	"\x0fRegisterRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1a\n" +
-	"\btimezone\x18\x03 \x01(\tR\btimezone\"U\n" +
+	"\btimezone\x18\x03 \x01(\tR\btimezone\x12\x1d\n" +
+	"\n" +
+	"browser_id\x18\x04 \x01(\tR\tbrowserId\"U\n" +
 	"\x10RegisterResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12+\n" +
-	"\aaccount\x18\x02 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"@\n" +
+	"\aaccount\x18\x02 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"_\n" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
-	"\bpassword\x18\x02 \x01(\tR\bpassword\"R\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1d\n" +
+	"\n" +
+	"browser_id\x18\x03 \x01(\tR\tbrowserId\"R\n" +
 	"\rLoginResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12+\n" +
 	"\aaccount\x18\x02 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"\x0f\n" +
@@ -2254,12 +2374,20 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x15ChangePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
 	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"R\n" +
+	"\x16ChangePasswordResponse\"\x89\x02\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12\x18\n" +
-	"\acurrent\x18\x03 \x01(\bR\acurrent\"\x15\n" +
+	"\acurrent\x18\x03 \x01(\bR\acurrent\x12<\n" +
+	"\vclient_type\x18\x04 \x01(\x0e2\x1b.cloud.v1.SessionClientTypeR\n" +
+	"clientType\x12\x18\n" +
+	"\abrowser\x18\x05 \x01(\tR\abrowser\x12\x1a\n" +
+	"\bplatform\x18\x06 \x01(\tR\bplatform\x12\x1f\n" +
+	"\vdevice_name\x18\a \x01(\tR\n" +
+	"deviceName\x12 \n" +
+	"\fsigned_in_at\x18\b \x01(\x03R\n" +
+	"signedInAt\"\x15\n" +
 	"\x13ListSessionsRequest\"E\n" +
 	"\x14ListSessionsResponse\x12-\n" +
 	"\bsessions\x18\x01 \x03(\v2\x11.cloud.v1.SessionR\bsessions\"&\n" +
@@ -2330,7 +2458,12 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x16GetAdminAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"F\n" +
 	"\x17GetAdminAccountResponse\x12+\n" +
-	"\aaccount\x18\x01 \x01(\v2\x11.cloud.v1.AccountR\aaccountB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"\aaccount\x18\x01 \x01(\v2\x11.cloud.v1.AccountR\aaccount*\x9d\x01\n" +
+	"\x11SessionClientType\x12#\n" +
+	"\x1fSESSION_CLIENT_TYPE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bSESSION_CLIENT_TYPE_BROWSER\x10\x01\x12\x1f\n" +
+	"\x1bSESSION_CLIENT_TYPE_DESKTOP\x10\x02\x12!\n" +
+	"\x1dSESSION_CLIENT_TYPE_DELEGATED\x10\x03B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_accounts_proto_rawDescOnce sync.Once
@@ -2344,67 +2477,70 @@ func file_cloud_v1_accounts_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_accounts_proto_rawDescData
 }
 
+var file_cloud_v1_accounts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_cloud_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_cloud_v1_accounts_proto_goTypes = []any{
-	(*Account)(nil),                  // 0: cloud.v1.Account
-	(*RegisterRequest)(nil),          // 1: cloud.v1.RegisterRequest
-	(*RegisterResponse)(nil),         // 2: cloud.v1.RegisterResponse
-	(*LoginRequest)(nil),             // 3: cloud.v1.LoginRequest
-	(*LoginResponse)(nil),            // 4: cloud.v1.LoginResponse
-	(*LogoutRequest)(nil),            // 5: cloud.v1.LogoutRequest
-	(*LogoutResponse)(nil),           // 6: cloud.v1.LogoutResponse
-	(*GetAccountRequest)(nil),        // 7: cloud.v1.GetAccountRequest
-	(*GetAccountResponse)(nil),       // 8: cloud.v1.GetAccountResponse
-	(*GetHomeGreetingsRequest)(nil),  // 9: cloud.v1.GetHomeGreetingsRequest
-	(*GetHomeGreetingsResponse)(nil), // 10: cloud.v1.GetHomeGreetingsResponse
-	(*UpdateAccountRequest)(nil),     // 11: cloud.v1.UpdateAccountRequest
-	(*UpdateAccountResponse)(nil),    // 12: cloud.v1.UpdateAccountResponse
-	(*GetAuthMethodsRequest)(nil),    // 13: cloud.v1.GetAuthMethodsRequest
-	(*GetAuthMethodsResponse)(nil),   // 14: cloud.v1.GetAuthMethodsResponse
-	(*ChangePasswordRequest)(nil),    // 15: cloud.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),   // 16: cloud.v1.ChangePasswordResponse
-	(*Session)(nil),                  // 17: cloud.v1.Session
-	(*ListSessionsRequest)(nil),      // 18: cloud.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),     // 19: cloud.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),     // 20: cloud.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),    // 21: cloud.v1.RevokeSessionResponse
-	(*GetAPIKeyRequest)(nil),         // 22: cloud.v1.GetAPIKeyRequest
-	(*GetAPIKeyResponse)(nil),        // 23: cloud.v1.GetAPIKeyResponse
-	(*RotateAPIKeyRequest)(nil),      // 24: cloud.v1.RotateAPIKeyRequest
-	(*RotateAPIKeyResponse)(nil),     // 25: cloud.v1.RotateAPIKeyResponse
-	(*ListAccountsRequest)(nil),      // 26: cloud.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),     // 27: cloud.v1.ListAccountsResponse
-	(*CreateAccountRequest)(nil),     // 28: cloud.v1.CreateAccountRequest
-	(*CreateAccountResponse)(nil),    // 29: cloud.v1.CreateAccountResponse
-	(*DeleteAccountRequest)(nil),     // 30: cloud.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),    // 31: cloud.v1.DeleteAccountResponse
-	(*GetUsageRequest)(nil),          // 32: cloud.v1.GetUsageRequest
-	(*GetUsageResponse)(nil),         // 33: cloud.v1.GetUsageResponse
-	(*EditAccountRequest)(nil),       // 34: cloud.v1.EditAccountRequest
-	(*EditAccountResponse)(nil),      // 35: cloud.v1.EditAccountResponse
-	(*IssueLoginLinkRequest)(nil),    // 36: cloud.v1.IssueLoginLinkRequest
-	(*IssueLoginLinkResponse)(nil),   // 37: cloud.v1.IssueLoginLinkResponse
-	(*RedeemLoginLinkRequest)(nil),   // 38: cloud.v1.RedeemLoginLinkRequest
-	(*RedeemLoginLinkResponse)(nil),  // 39: cloud.v1.RedeemLoginLinkResponse
-	(*GetAdminAccountRequest)(nil),   // 40: cloud.v1.GetAdminAccountRequest
-	(*GetAdminAccountResponse)(nil),  // 41: cloud.v1.GetAdminAccountResponse
+	(SessionClientType)(0),           // 0: cloud.v1.SessionClientType
+	(*Account)(nil),                  // 1: cloud.v1.Account
+	(*RegisterRequest)(nil),          // 2: cloud.v1.RegisterRequest
+	(*RegisterResponse)(nil),         // 3: cloud.v1.RegisterResponse
+	(*LoginRequest)(nil),             // 4: cloud.v1.LoginRequest
+	(*LoginResponse)(nil),            // 5: cloud.v1.LoginResponse
+	(*LogoutRequest)(nil),            // 6: cloud.v1.LogoutRequest
+	(*LogoutResponse)(nil),           // 7: cloud.v1.LogoutResponse
+	(*GetAccountRequest)(nil),        // 8: cloud.v1.GetAccountRequest
+	(*GetAccountResponse)(nil),       // 9: cloud.v1.GetAccountResponse
+	(*GetHomeGreetingsRequest)(nil),  // 10: cloud.v1.GetHomeGreetingsRequest
+	(*GetHomeGreetingsResponse)(nil), // 11: cloud.v1.GetHomeGreetingsResponse
+	(*UpdateAccountRequest)(nil),     // 12: cloud.v1.UpdateAccountRequest
+	(*UpdateAccountResponse)(nil),    // 13: cloud.v1.UpdateAccountResponse
+	(*GetAuthMethodsRequest)(nil),    // 14: cloud.v1.GetAuthMethodsRequest
+	(*GetAuthMethodsResponse)(nil),   // 15: cloud.v1.GetAuthMethodsResponse
+	(*ChangePasswordRequest)(nil),    // 16: cloud.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),   // 17: cloud.v1.ChangePasswordResponse
+	(*Session)(nil),                  // 18: cloud.v1.Session
+	(*ListSessionsRequest)(nil),      // 19: cloud.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),     // 20: cloud.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),     // 21: cloud.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),    // 22: cloud.v1.RevokeSessionResponse
+	(*GetAPIKeyRequest)(nil),         // 23: cloud.v1.GetAPIKeyRequest
+	(*GetAPIKeyResponse)(nil),        // 24: cloud.v1.GetAPIKeyResponse
+	(*RotateAPIKeyRequest)(nil),      // 25: cloud.v1.RotateAPIKeyRequest
+	(*RotateAPIKeyResponse)(nil),     // 26: cloud.v1.RotateAPIKeyResponse
+	(*ListAccountsRequest)(nil),      // 27: cloud.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),     // 28: cloud.v1.ListAccountsResponse
+	(*CreateAccountRequest)(nil),     // 29: cloud.v1.CreateAccountRequest
+	(*CreateAccountResponse)(nil),    // 30: cloud.v1.CreateAccountResponse
+	(*DeleteAccountRequest)(nil),     // 31: cloud.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),    // 32: cloud.v1.DeleteAccountResponse
+	(*GetUsageRequest)(nil),          // 33: cloud.v1.GetUsageRequest
+	(*GetUsageResponse)(nil),         // 34: cloud.v1.GetUsageResponse
+	(*EditAccountRequest)(nil),       // 35: cloud.v1.EditAccountRequest
+	(*EditAccountResponse)(nil),      // 36: cloud.v1.EditAccountResponse
+	(*IssueLoginLinkRequest)(nil),    // 37: cloud.v1.IssueLoginLinkRequest
+	(*IssueLoginLinkResponse)(nil),   // 38: cloud.v1.IssueLoginLinkResponse
+	(*RedeemLoginLinkRequest)(nil),   // 39: cloud.v1.RedeemLoginLinkRequest
+	(*RedeemLoginLinkResponse)(nil),  // 40: cloud.v1.RedeemLoginLinkResponse
+	(*GetAdminAccountRequest)(nil),   // 41: cloud.v1.GetAdminAccountRequest
+	(*GetAdminAccountResponse)(nil),  // 42: cloud.v1.GetAdminAccountResponse
 }
 var file_cloud_v1_accounts_proto_depIdxs = []int32{
-	0,  // 0: cloud.v1.RegisterResponse.account:type_name -> cloud.v1.Account
-	0,  // 1: cloud.v1.LoginResponse.account:type_name -> cloud.v1.Account
-	0,  // 2: cloud.v1.GetAccountResponse.account:type_name -> cloud.v1.Account
-	0,  // 3: cloud.v1.UpdateAccountResponse.account:type_name -> cloud.v1.Account
-	17, // 4: cloud.v1.ListSessionsResponse.sessions:type_name -> cloud.v1.Session
-	0,  // 5: cloud.v1.ListAccountsResponse.accounts:type_name -> cloud.v1.Account
-	0,  // 6: cloud.v1.CreateAccountResponse.account:type_name -> cloud.v1.Account
-	0,  // 7: cloud.v1.EditAccountResponse.account:type_name -> cloud.v1.Account
-	0,  // 8: cloud.v1.RedeemLoginLinkResponse.account:type_name -> cloud.v1.Account
-	0,  // 9: cloud.v1.GetAdminAccountResponse.account:type_name -> cloud.v1.Account
-	10, // [10:10] is the sub-list for method output_type
-	10, // [10:10] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	1,  // 0: cloud.v1.RegisterResponse.account:type_name -> cloud.v1.Account
+	1,  // 1: cloud.v1.LoginResponse.account:type_name -> cloud.v1.Account
+	1,  // 2: cloud.v1.GetAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 3: cloud.v1.UpdateAccountResponse.account:type_name -> cloud.v1.Account
+	0,  // 4: cloud.v1.Session.client_type:type_name -> cloud.v1.SessionClientType
+	18, // 5: cloud.v1.ListSessionsResponse.sessions:type_name -> cloud.v1.Session
+	1,  // 6: cloud.v1.ListAccountsResponse.accounts:type_name -> cloud.v1.Account
+	1,  // 7: cloud.v1.CreateAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 8: cloud.v1.EditAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 9: cloud.v1.RedeemLoginLinkResponse.account:type_name -> cloud.v1.Account
+	1,  // 10: cloud.v1.GetAdminAccountResponse.account:type_name -> cloud.v1.Account
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_accounts_proto_init() }
@@ -2419,13 +2555,14 @@ func file_cloud_v1_accounts_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_accounts_proto_rawDesc), len(file_cloud_v1_accounts_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_cloud_v1_accounts_proto_goTypes,
 		DependencyIndexes: file_cloud_v1_accounts_proto_depIdxs,
+		EnumInfos:         file_cloud_v1_accounts_proto_enumTypes,
 		MessageInfos:      file_cloud_v1_accounts_proto_msgTypes,
 	}.Build()
 	File_cloud_v1_accounts_proto = out.File

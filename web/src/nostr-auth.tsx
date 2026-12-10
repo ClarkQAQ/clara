@@ -1,6 +1,7 @@
 import { fromJson } from '@bufbuild/protobuf'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiURL, authorizedRequest } from './api'
+import { browserId } from './browser-session'
 import { Dialog } from './dialog'
 import { DisplayError, checkHttpResponse, errorMessage } from './errors'
 import { signNostrAuthorization, type NostrCredentials } from './nostr-signing'
@@ -18,7 +19,7 @@ function requestSignal(signal: AbortSignal) {
   return AbortSignal.any([signal, AbortSignal.timeout(15_000)])
 }
 
-async function signedRequest(path: string, payload: {timezone: string} | {challenge: string}, request: NostrRequest) {
+async function signedRequest(path: string, payload: {timezone: string; browser_id: string} | {challenge: string}, request: NostrRequest) {
   const {credentials, signal, authorize, onSubmitting} = request
   const url = apiURL('/nostr/' + path)
   const body = JSON.stringify(payload)
@@ -32,7 +33,7 @@ async function signedRequest(path: string, payload: {timezone: string} | {challe
 }
 
 export async function nostrLogin(timezone: string, request: NostrRequest) {
-  const result = await signedRequest('login', {timezone}, request)
+  const result = await signedRequest('login', {timezone, browser_id: await browserId()}, request)
   return fromJson(LoginResponseSchema, await result.json(), {ignoreUnknownFields: true})
 }
 

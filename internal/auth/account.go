@@ -83,7 +83,12 @@ func (s Service) Sessions(ctx context.Context, accountID, authorization string) 
 	var result []SessionInfo
 	current := sessionDigest(authorization)
 	for _, row := range rows {
-		result = append(result, SessionInfo{ID: row.ID, Expires: row.ExpiresAt, Current: row.ID == current})
+		result = append(result, SessionInfo{
+			ID: row.ID, Expires: row.ExpiresAt, Current: row.ID == current,
+			Browser: row.Browser, Platform: row.Platform, DeviceName: row.DeviceName, SignedInAt: row.SignedInAt,
+			Desktop: row.Desktop, Delegated: row.OriginID != "",
+			BrowserClient: !row.Desktop && row.OriginID == "" && (row.ClientID != "" || row.Browser != "" || row.Platform != ""),
+		})
 	}
 	return result, nil
 }
@@ -195,7 +200,14 @@ type KeyInfo struct {
 }
 
 type SessionInfo struct {
-	ID      string
-	Expires int64
-	Current bool
+	ID            string
+	Expires       int64
+	Current       bool
+	Browser       string
+	Platform      string
+	DeviceName    string
+	SignedInAt    int64
+	Desktop       bool
+	Delegated     bool
+	BrowserClient bool
 }

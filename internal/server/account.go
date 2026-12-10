@@ -48,7 +48,19 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 	items, err := s.Auth.Sessions(ctx, account.ID, req.Header().Get("Authorization"))
 	msg := &v1.ListSessionsResponse{}
 	for _, item := range items {
-		msg.Sessions = append(msg.Sessions, &v1.Session{Id: item.ID, ExpiresAt: item.Expires, Current: item.Current})
+		kind := v1.SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED
+		switch {
+		case item.Delegated:
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_DELEGATED
+		case item.Desktop:
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_DESKTOP
+		case item.BrowserClient:
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER
+		}
+		msg.Sessions = append(msg.Sessions, &v1.Session{
+			Id: item.ID, ExpiresAt: item.Expires, Current: item.Current, ClientType: kind,
+			Browser: item.Browser, Platform: item.Platform, DeviceName: item.DeviceName, SignedInAt: item.SignedInAt,
+		})
 	}
 	return response(msg, s.rpcError(ctx, err))
 }

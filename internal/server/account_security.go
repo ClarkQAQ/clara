@@ -99,7 +99,8 @@ func (s *Server) BeginPasskeyLogin(ctx context.Context, _ *connect.Request[v1.Be
 
 func (s *Server) FinishPasskeyLogin(ctx context.Context, req *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error) {
 	ctx = entstore.WithoutDebugLogging(ctx)
-	value, token, err := s.requestPasskeys(ctx).FinishLogin(ctx, req.Msg.Id, req.Msg.CredentialJson)
+	client := auth.BrowserSessionClient(req.Msg.BrowserId, req.Header().Get("User-Agent"))
+	value, token, err := s.requestPasskeys(ctx).FinishLogin(ctx, req.Msg.Id, req.Msg.CredentialJson, client)
 	return securityResponse(&v1.LoginResponse{Account: asAccount(value), Token: token}, s.rpcError(ctx, err))
 }
 

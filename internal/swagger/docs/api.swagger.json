@@ -9124,6 +9124,10 @@
         },
         "credentialJson": {
           "type": "string"
+        },
+        "browserId": {
+          "type": "string",
+          "description": "Persistent UUID for this browser profile. Omit for clients without an identifier."
         }
       }
     },
@@ -11440,6 +11444,10 @@
         "password": {
           "type": "string",
           "description": "Current password."
+        },
+        "browserId": {
+          "type": "string",
+          "description": "Persistent UUID for this browser profile. Omit for clients without an identifier."
         }
       },
       "description": "Creates a sign-in session using a password."
@@ -12626,6 +12634,10 @@
         "timezone": {
           "type": "string",
           "description": "Initial IANA time zone reported by the browser. Omit to use the account default."
+        },
+        "browserId": {
+          "type": "string",
+          "description": "Persistent UUID for this browser profile. Omit for clients without an identifier."
         }
       },
       "description": "Creates an account with an email address and password."
@@ -13637,9 +13649,45 @@
         "current": {
           "type": "boolean",
           "description": "Whether this session issued the request."
+        },
+        "clientType": {
+          "description": "Client that created this session.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1SessionClientType"
+            }
+          ]
+        },
+        "browser": {
+          "type": "string",
+          "description": "Browser family when known."
+        },
+        "platform": {
+          "type": "string",
+          "description": "Client operating system when known."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Name of the desktop device when known."
+        },
+        "signedInAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Most recent sign-in time in Unix milliseconds."
         }
       },
       "description": "An active sign-in session for the current account."
+    },
+    "v1SessionClientType": {
+      "type": "string",
+      "enum": [
+        "SESSION_CLIENT_TYPE_UNSPECIFIED",
+        "SESSION_CLIENT_TYPE_BROWSER",
+        "SESSION_CLIENT_TYPE_DESKTOP",
+        "SESSION_CLIENT_TYPE_DELEGATED"
+      ],
+      "default": "SESSION_CLIENT_TYPE_UNSPECIFIED",
+      "description": "Client that created the sign-in session."
     },
     "v1SetCalendarTaskCompletedRequest": {
       "type": "object",

@@ -743,6 +743,7 @@ Authorization: Bearer {{token}}
 # FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
 # id (string)
 # credentialJson (string)
+# browserId (string) — Persistent UUID for this browser profile. Omit for clients without an identifier.
 # @name FinishPasskeyLogin
 POST {{host}}/cloud.v1.CloudService/FinishPasskeyLogin
 Content-Type: application/json
@@ -752,7 +753,8 @@ Authorization: Bearer {{token}}
 
 {
   "id": "<id>",
-  "credentialJson": "<credentialJson>"
+  "credentialJson": "<credentialJson>",
+  "browserId": "<browserId>"
 }
 
 ### BeginPasskeyReauth
@@ -1037,6 +1039,7 @@ Authorization: Bearer {{token}}
 # email (string) — Email address to use for sign-in.
 # password (string) — Initial password, 10 to 1024 bytes.
 # timezone (string) — Initial IANA time zone reported by the browser. Omit to use the account default.
+# browserId (string) — Persistent UUID for this browser profile. Omit for clients without an identifier.
 # @name Register
 POST {{host}}/cloud.v1.CloudService/Register
 Content-Type: application/json
@@ -1046,7 +1049,8 @@ Connect-Protocol-Version: 1
 {
   "email": "{{email}}",
   "password": "{{password}}",
-  "timezone": "<timezone>"
+  "timezone": "<timezone>",
+  "browserId": "<browserId>"
 }
 
 ### Login
@@ -1054,6 +1058,7 @@ Connect-Protocol-Version: 1
 # This method requires no session token.
 # email (string) — Account email address.
 # password (string) — Current password.
+# browserId (string) — Persistent UUID for this browser profile. Omit for clients without an identifier.
 # @name Login
 POST {{host}}/cloud.v1.CloudService/Login
 Content-Type: application/json
@@ -1062,7 +1067,8 @@ Connect-Protocol-Version: 1
 
 {
   "email": "{{email}}",
-  "password": "{{password}}"
+  "password": "{{password}}",
+  "browserId": "<browserId>"
 }
 
 ### Logout

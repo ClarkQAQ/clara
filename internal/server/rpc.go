@@ -261,7 +261,8 @@ func (s *Server) Register(ctx context.Context, req *connect.Request[v1.RegisterR
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	token, err := s.Auth.Issue(ctx, account.ID)
+	client := auth.BrowserSessionClient(req.Msg.BrowserId, req.Header().Get("User-Agent"))
+	token, err := s.Auth.Issue(ctx, account.ID, client)
 	return response(&v1.RegisterResponse{Token: token, Account: asAccount(account)}, s.rpcError(ctx, err))
 }
 
@@ -270,7 +271,8 @@ func (s *Server) Login(ctx context.Context, req *connect.Request[v1.LoginRequest
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	token, err := s.Auth.IssuePasswordSession(ctx, account)
+	client := auth.BrowserSessionClient(req.Msg.BrowserId, req.Header().Get("User-Agent"))
+	token, err := s.Auth.IssuePasswordSession(ctx, account, client)
 	return response(&v1.LoginResponse{Token: token, Account: asAccount(account)}, s.rpcError(ctx, err))
 }
 

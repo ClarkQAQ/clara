@@ -58,7 +58,8 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	if keys == nil || otherPort == nil || otherHost == nil || keys.RPID() != "clara.example.test" || otherPort.RPID() != keys.RPID() {
 		t.Fatal("passkeys did not resolve the request origins")
 	}
-	token, err := service.Issue(ctx, account.ID)
+	client := BrowserSessionClient(testBrowserID, "")
+	token, err := service.Issue(ctx, account.ID, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,9 +149,12 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 		t.Fatalf("use login challenge from another port: %v", err)
 	}
 	keys = passkeys.ForOrigin(keys.Origin())
-	loggedIn, loginToken, err := keys.FinishLogin(ctx, login.ID, device.assertion(t, keys, login, keys.Origin(), 1, true))
+	loggedIn, loginToken, err := keys.FinishLogin(ctx, login.ID, device.assertion(t, keys, login, keys.Origin(), 1, true), client)
 	if err != nil || loggedIn.ID != account.ID || loggedIn.Email != "changed@example.test" {
 		t.Fatalf("finish login after email change: %v, %v", loggedIn, err)
+	}
+	if _, err := service.AuthenticateSession(ctx, authorization); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("browser session replaced by passkey login = %v", err)
 	}
 	loginHeader := "Bearer " + loginToken
 	if _, err := service.Authenticate(ctx, loginHeader); err != nil {

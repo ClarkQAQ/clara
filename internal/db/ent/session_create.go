@@ -94,6 +94,76 @@ func (_c *SessionCreate) SetNillableDesktop(v *bool) *SessionCreate {
 	return _c
 }
 
+// SetClientID sets the "client_id" field.
+func (_c *SessionCreate) SetClientID(v string) *SessionCreate {
+	_c.mutation.SetClientID(v)
+	return _c
+}
+
+// SetNillableClientID sets the "client_id" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableClientID(v *string) *SessionCreate {
+	if v != nil {
+		_c.SetClientID(*v)
+	}
+	return _c
+}
+
+// SetBrowser sets the "browser" field.
+func (_c *SessionCreate) SetBrowser(v string) *SessionCreate {
+	_c.mutation.SetBrowser(v)
+	return _c
+}
+
+// SetNillableBrowser sets the "browser" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableBrowser(v *string) *SessionCreate {
+	if v != nil {
+		_c.SetBrowser(*v)
+	}
+	return _c
+}
+
+// SetPlatform sets the "platform" field.
+func (_c *SessionCreate) SetPlatform(v string) *SessionCreate {
+	_c.mutation.SetPlatform(v)
+	return _c
+}
+
+// SetNillablePlatform sets the "platform" field if the given value is not nil.
+func (_c *SessionCreate) SetNillablePlatform(v *string) *SessionCreate {
+	if v != nil {
+		_c.SetPlatform(*v)
+	}
+	return _c
+}
+
+// SetDeviceName sets the "device_name" field.
+func (_c *SessionCreate) SetDeviceName(v string) *SessionCreate {
+	_c.mutation.SetDeviceName(v)
+	return _c
+}
+
+// SetNillableDeviceName sets the "device_name" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableDeviceName(v *string) *SessionCreate {
+	if v != nil {
+		_c.SetDeviceName(*v)
+	}
+	return _c
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (_c *SessionCreate) SetSignedInAt(v int64) *SessionCreate {
+	_c.mutation.SetSignedInAt(v)
+	return _c
+}
+
+// SetNillableSignedInAt sets the "signed_in_at" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableSignedInAt(v *int64) *SessionCreate {
+	if v != nil {
+		_c.SetSignedInAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SessionCreate) SetID(v string) *SessionCreate {
 	_c.mutation.SetID(v)
@@ -201,6 +271,26 @@ func (_c *SessionCreate) defaults() {
 		v := session.DefaultDesktop
 		_c.mutation.SetDesktop(v)
 	}
+	if _, ok := _c.mutation.ClientID(); !ok {
+		v := session.DefaultClientID
+		_c.mutation.SetClientID(v)
+	}
+	if _, ok := _c.mutation.Browser(); !ok {
+		v := session.DefaultBrowser
+		_c.mutation.SetBrowser(v)
+	}
+	if _, ok := _c.mutation.Platform(); !ok {
+		v := session.DefaultPlatform
+		_c.mutation.SetPlatform(v)
+	}
+	if _, ok := _c.mutation.DeviceName(); !ok {
+		v := session.DefaultDeviceName
+		_c.mutation.SetDeviceName(v)
+	}
+	if _, ok := _c.mutation.SignedInAt(); !ok {
+		v := session.DefaultSignedInAt
+		_c.mutation.SetSignedInAt(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -222,6 +312,21 @@ func (_c *SessionCreate) check() error {
 	}
 	if _, ok := _c.mutation.Desktop(); !ok {
 		return &ValidationError{Name: "desktop", err: errors.New(`ent: missing required field "Session.desktop"`)}
+	}
+	if _, ok := _c.mutation.ClientID(); !ok {
+		return &ValidationError{Name: "client_id", err: errors.New(`ent: missing required field "Session.client_id"`)}
+	}
+	if _, ok := _c.mutation.Browser(); !ok {
+		return &ValidationError{Name: "browser", err: errors.New(`ent: missing required field "Session.browser"`)}
+	}
+	if _, ok := _c.mutation.Platform(); !ok {
+		return &ValidationError{Name: "platform", err: errors.New(`ent: missing required field "Session.platform"`)}
+	}
+	if _, ok := _c.mutation.DeviceName(); !ok {
+		return &ValidationError{Name: "device_name", err: errors.New(`ent: missing required field "Session.device_name"`)}
+	}
+	if _, ok := _c.mutation.SignedInAt(); !ok {
+		return &ValidationError{Name: "signed_in_at", err: errors.New(`ent: missing required field "Session.signed_in_at"`)}
 	}
 	if v, ok := _c.mutation.ID(); ok {
 		if err := session.IDValidator(v); err != nil {
@@ -286,6 +391,26 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Desktop(); ok {
 		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
 		_node.Desktop = value
+	}
+	if value, ok := _c.mutation.ClientID(); ok {
+		_spec.SetField(session.FieldClientID, field.TypeString, value)
+		_node.ClientID = value
+	}
+	if value, ok := _c.mutation.Browser(); ok {
+		_spec.SetField(session.FieldBrowser, field.TypeString, value)
+		_node.Browser = value
+	}
+	if value, ok := _c.mutation.Platform(); ok {
+		_spec.SetField(session.FieldPlatform, field.TypeString, value)
+		_node.Platform = value
+	}
+	if value, ok := _c.mutation.DeviceName(); ok {
+		_spec.SetField(session.FieldDeviceName, field.TypeString, value)
+		_node.DeviceName = value
+	}
+	if value, ok := _c.mutation.SignedInAt(); ok {
+		_spec.SetField(session.FieldSignedInAt, field.TypeInt64, value)
+		_node.SignedInAt = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -488,6 +613,72 @@ func (u *SessionUpsert) UpdateDesktop() *SessionUpsert {
 	return u
 }
 
+// SetClientID sets the "client_id" field.
+func (u *SessionUpsert) SetClientID(v string) *SessionUpsert {
+	u.Set(session.FieldClientID, v)
+	return u
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateClientID() *SessionUpsert {
+	u.SetExcluded(session.FieldClientID)
+	return u
+}
+
+// SetBrowser sets the "browser" field.
+func (u *SessionUpsert) SetBrowser(v string) *SessionUpsert {
+	u.Set(session.FieldBrowser, v)
+	return u
+}
+
+// UpdateBrowser sets the "browser" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateBrowser() *SessionUpsert {
+	u.SetExcluded(session.FieldBrowser)
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *SessionUpsert) SetPlatform(v string) *SessionUpsert {
+	u.Set(session.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *SessionUpsert) UpdatePlatform() *SessionUpsert {
+	u.SetExcluded(session.FieldPlatform)
+	return u
+}
+
+// SetDeviceName sets the "device_name" field.
+func (u *SessionUpsert) SetDeviceName(v string) *SessionUpsert {
+	u.Set(session.FieldDeviceName, v)
+	return u
+}
+
+// UpdateDeviceName sets the "device_name" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateDeviceName() *SessionUpsert {
+	u.SetExcluded(session.FieldDeviceName)
+	return u
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (u *SessionUpsert) SetSignedInAt(v int64) *SessionUpsert {
+	u.Set(session.FieldSignedInAt, v)
+	return u
+}
+
+// UpdateSignedInAt sets the "signed_in_at" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateSignedInAt() *SessionUpsert {
+	u.SetExcluded(session.FieldSignedInAt)
+	return u
+}
+
+// AddSignedInAt adds v to the "signed_in_at" field.
+func (u *SessionUpsert) AddSignedInAt(v int64) *SessionUpsert {
+	u.Add(session.FieldSignedInAt, v)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -631,6 +822,83 @@ func (u *SessionUpsertOne) SetDesktop(v bool) *SessionUpsertOne {
 func (u *SessionUpsertOne) UpdateDesktop() *SessionUpsertOne {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateDesktop()
+	})
+}
+
+// SetClientID sets the "client_id" field.
+func (u *SessionUpsertOne) SetClientID(v string) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateClientID() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetBrowser sets the "browser" field.
+func (u *SessionUpsertOne) SetBrowser(v string) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetBrowser(v)
+	})
+}
+
+// UpdateBrowser sets the "browser" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateBrowser() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateBrowser()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *SessionUpsertOne) SetPlatform(v string) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdatePlatform() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetDeviceName sets the "device_name" field.
+func (u *SessionUpsertOne) SetDeviceName(v string) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetDeviceName(v)
+	})
+}
+
+// UpdateDeviceName sets the "device_name" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateDeviceName() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateDeviceName()
+	})
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (u *SessionUpsertOne) SetSignedInAt(v int64) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetSignedInAt(v)
+	})
+}
+
+// AddSignedInAt adds v to the "signed_in_at" field.
+func (u *SessionUpsertOne) AddSignedInAt(v int64) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.AddSignedInAt(v)
+	})
+}
+
+// UpdateSignedInAt sets the "signed_in_at" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateSignedInAt() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateSignedInAt()
 	})
 }
 
@@ -944,6 +1212,83 @@ func (u *SessionUpsertBulk) SetDesktop(v bool) *SessionUpsertBulk {
 func (u *SessionUpsertBulk) UpdateDesktop() *SessionUpsertBulk {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateDesktop()
+	})
+}
+
+// SetClientID sets the "client_id" field.
+func (u *SessionUpsertBulk) SetClientID(v string) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateClientID() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetBrowser sets the "browser" field.
+func (u *SessionUpsertBulk) SetBrowser(v string) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetBrowser(v)
+	})
+}
+
+// UpdateBrowser sets the "browser" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateBrowser() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateBrowser()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *SessionUpsertBulk) SetPlatform(v string) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdatePlatform() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetDeviceName sets the "device_name" field.
+func (u *SessionUpsertBulk) SetDeviceName(v string) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetDeviceName(v)
+	})
+}
+
+// UpdateDeviceName sets the "device_name" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateDeviceName() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateDeviceName()
+	})
+}
+
+// SetSignedInAt sets the "signed_in_at" field.
+func (u *SessionUpsertBulk) SetSignedInAt(v int64) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetSignedInAt(v)
+	})
+}
+
+// AddSignedInAt adds v to the "signed_in_at" field.
+func (u *SessionUpsertBulk) AddSignedInAt(v int64) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.AddSignedInAt(v)
+	})
+}
+
+// UpdateSignedInAt sets the "signed_in_at" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateSignedInAt() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateSignedInAt()
 	})
 }
 

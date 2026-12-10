@@ -20,7 +20,7 @@ Conversation speech playback uses a Connect RPC server stream. Reverse proxies s
 
 ## Clara Desktop
 
-Desktop checks compatibility with `GET /api/desktop/status`. It opens the Cloud authorization page at `/desktop/authorize` in the system browser. A signed-in browser calls `POST /api/desktop/authorize` with the loopback redirect URI and PKCE challenge. Desktop exchanges the returned code through `POST /api/desktop/token` with its verifier.
+Desktop checks compatibility with `GET /api/desktop/status`. It opens the Cloud authorization page at `/desktop/authorize` in the system browser. A signed-in browser calls `POST /api/desktop/authorize` with the loopback redirect URI and PKCE challenge. Desktop exchanges the returned code through `POST /api/desktop/token` with its verifier and persistent `device_id`. A successful exchange replaces any session for the same account and Desktop installation. The `platform` and `device_name` fields identify the installation in the session list.
 
 Forward WebSocket upgrades on `/api/desktop/connect`. Desktop initiates the connection using its Cloud Desktop session. Browser requests to `POST /api/desktop/devices` and `POST /api/desktop/call` discover and address devices on the current account. The connected device owns the execution and transcript. An offline device retains its listing and becomes available after reconnecting. Route device requests and WebSocket connections to the same Cloud process.
 

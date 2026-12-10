@@ -26,6 +26,11 @@ func (Session) Fields() []ent.Field {
 		field.String("nostr_pubkey").Default(""),
 		field.Int64("security_verified_at").Default(0),
 		field.Bool("desktop").Default(false),
+		field.String("client_id").Default(""),
+		field.String("browser").Default(""),
+		field.String("platform").Default(""),
+		field.String("device_name").Default(""),
+		field.Int64("signed_in_at").Default(0),
 	}
 }
 
@@ -42,5 +47,7 @@ func (Session) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("expires_at").StorageKey("sessions_expiry"),
 		index.Fields("account_id").StorageKey("sessions_account"),
+		index.Fields("account_id", "desktop", "client_id").Unique().StorageKey("sessions_account_client").
+			Annotations(entsql.IndexWhere("client_id <> '' AND origin_id = ''")),
 	}
 }

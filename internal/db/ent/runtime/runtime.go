@@ -1191,6 +1191,26 @@ func init() {
 	sessionDescDesktop := sessionFields[6].Descriptor()
 	// session.DefaultDesktop holds the default value on creation for the desktop field.
 	session.DefaultDesktop = sessionDescDesktop.Default.(bool)
+	// sessionDescClientID is the schema descriptor for client_id field.
+	sessionDescClientID := sessionFields[7].Descriptor()
+	// session.DefaultClientID holds the default value on creation for the client_id field.
+	session.DefaultClientID = sessionDescClientID.Default.(string)
+	// sessionDescBrowser is the schema descriptor for browser field.
+	sessionDescBrowser := sessionFields[8].Descriptor()
+	// session.DefaultBrowser holds the default value on creation for the browser field.
+	session.DefaultBrowser = sessionDescBrowser.Default.(string)
+	// sessionDescPlatform is the schema descriptor for platform field.
+	sessionDescPlatform := sessionFields[9].Descriptor()
+	// session.DefaultPlatform holds the default value on creation for the platform field.
+	session.DefaultPlatform = sessionDescPlatform.Default.(string)
+	// sessionDescDeviceName is the schema descriptor for device_name field.
+	sessionDescDeviceName := sessionFields[10].Descriptor()
+	// session.DefaultDeviceName holds the default value on creation for the device_name field.
+	session.DefaultDeviceName = sessionDescDeviceName.Default.(string)
+	// sessionDescSignedInAt is the schema descriptor for signed_in_at field.
+	sessionDescSignedInAt := sessionFields[11].Descriptor()
+	// session.DefaultSignedInAt holds the default value on creation for the signed_in_at field.
+	session.DefaultSignedInAt = sessionDescSignedInAt.Default.(int64)
 	// sessionDescID is the schema descriptor for id field.
 	sessionDescID := sessionFields[0].Descriptor()
 	// session.IDValidator is a validator for the "id" field. It is called by the builders before save.

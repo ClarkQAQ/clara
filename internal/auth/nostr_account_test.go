@@ -30,11 +30,12 @@ func TestNostrSignupAndReplay(t *testing.T) {
 		service := nostrTestService(t, databaseURL)
 		pubkey := nostr.KeyOne.Public().Hex()
 		expiresAt := time.Now().Add(time.Minute).UnixMilli()
+		client := BrowserSessionClient(testBrowserID, "")
 		var requests sync.WaitGroup
 		results := make(chan error, 2)
 		for range 2 {
 			requests.Go(func() {
-				value, token, err := service.LoginNostr(ctx, pubkey, digest("one signed event"), expiresAt, "Asia/Shanghai")
+				value, token, err := service.LoginNostr(ctx, pubkey, digest("one signed event"), expiresAt, "Asia/Shanghai", client)
 				if err == nil {
 					if !value.Admin || value.Email != "" || value.PasswordHash != "" || value.NostrPubkey != pubkey || token == "" {
 						t.Errorf("unexpected Nostr account %+v", value)
@@ -67,9 +68,12 @@ func TestNostrSignupAndReplay(t *testing.T) {
 			t.Fatalf("number of Nostr-only accounts = %d, %v", count, err)
 		}
 		service.Config.Registration = false
-		value, token, err := service.LoginNostr(ctx, pubkey, digest("a returning user"), expiresAt, "")
+		value, token, err := service.LoginNostr(ctx, pubkey, digest("a returning user"), expiresAt, "", client)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if count, err := service.DB.Session.Query().Count(ctx); err != nil || count != 1 {
+			t.Fatalf("returning Nostr client sessions = %d, %v", count, err)
 		}
 		profile, err := service.AuthenticateSession(ctx, "Bearer "+token)
 		if err != nil || profile.ID != value.ID || profile.NostrPubkey != pubkey {

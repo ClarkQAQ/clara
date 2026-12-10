@@ -21,14 +21,16 @@ var errNostrRequest = apperror.New("nostr_request_invalid", "Invalid Nostr reque
 func (s *Server) nostrLogin(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var input struct {
-		Timezone string `json:"timezone"`
+		Timezone  string `json:"timezone"`
+		BrowserID string `json:"browser_id"`
 	}
 	proof, err := s.readNostrProof(w, r, &input, true)
 	if err != nil {
 		s.nostrError(w, r, err)
 		return
 	}
-	account, token, err := s.Auth.LoginNostr(r.Context(), proof.Pubkey, proof.EventID, proof.ExpiresAt, input.Timezone)
+	client := auth.BrowserSessionClient(input.BrowserID, r.UserAgent())
+	account, token, err := s.Auth.LoginNostr(r.Context(), proof.Pubkey, proof.EventID, proof.ExpiresAt, input.Timezone, client)
 	if err != nil {
 		s.nostrError(w, r, err)
 		return

@@ -85,6 +85,10 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 		return code
 	}
 	code := authorize()
+	device := SessionClient{ID: testDesktopChallenge, Platform: "darwin", DeviceName: "Desk Mac"}
+	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier, SessionClient{ID: "invalid"}); !errors.Is(err, ErrDesktopLoginRequest) {
+		t.Fatalf("accepted an invalid device ID: %v", err)
+	}
 	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, strings.Repeat("x", 43)); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("accepted another verifier: %v", err)
 	}
@@ -98,7 +102,7 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	results := make(chan exchangeResult, 2)
 	for range 2 {
 		go func() {
-			token, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier)
+			token, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier, device)
 			results <- exchangeResult{token, err}
 		}()
 	}
@@ -128,6 +132,23 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	if _, err := service.AuthorizeDesktop(ctx, header, testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("desktop token can issue another desktop login code: %v", err)
 	}
+	replacement, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, authorize(), testDesktopVerifier, device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.AuthenticateDesktop(ctx, header); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("replaced desktop token accepted: %v", err)
+	}
+	sessions, err := service.Sessions(ctx, "desktop-user", "Bearer "+replacement)
+	if err != nil || len(sessions) != 3 {
+		t.Fatalf("session list after desktop replacement = %+v, %v", sessions, err)
+	}
+	for _, item := range sessions {
+		if item.Desktop != item.Current || (item.Desktop && (item.Platform != "macos" || item.DeviceName != "Desk Mac")) {
+			t.Fatalf("unexpected session after desktop replacement: %+v", item)
+		}
+	}
+	header = "Bearer " + replacement
 	if err := service.Revoke(ctx, header); err != nil {
 		t.Fatal(err)
 	}

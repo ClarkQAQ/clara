@@ -31,6 +31,7 @@ type attempt struct {
 	name, nonce, verifier string
 	origin, redirectURI   string
 	timezone              string
+	client                SessionClient
 	purpose               oidcPurpose
 	accountID, sessionID  string
 	started               time.Time
@@ -178,7 +179,8 @@ func (o *OIDC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (o *OIDC) start(w http.ResponseWriter, r *http.Request, item providerConfig) error {
 	origin := weborigin.FromRequest(r)
 	timezone := browserTimezone(r.URL.Query().Get("timezone"))
-	destination, cookie, err := o.begin(r.Context(), item, attempt{origin: origin, purpose: oidcSignIn, timezone: timezone})
+	client := BrowserSessionClient(r.URL.Query().Get("browser_id"), r.UserAgent())
+	destination, cookie, err := o.begin(r.Context(), item, attempt{origin: origin, purpose: oidcSignIn, timezone: timezone, client: client})
 	if err != nil {
 		return err
 	}
@@ -271,7 +273,7 @@ func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerCon
 	if err != nil {
 		return err
 	}
-	_, session, err := o.auth.oidcLogin(ctx, item.issuer, claims, flow.timezone)
+	_, session, err := o.auth.oidcLogin(ctx, item.issuer, claims, flow.timezone, flow.client)
 	if err != nil {
 		return err
 	}

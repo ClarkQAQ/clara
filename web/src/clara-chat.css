@@ -17,6 +17,7 @@
   line-height: 1.55;
 }
 .clara-chat .theirs .bubble { padding: 10px 17px; background: var(--panel); }
+.clara-chat .theirs .bubble > span { white-space: pre-wrap; }
 .clara-chat .mine .bubble, .clara-chat .send { background: var(--accent); color: #fff; }
 .clara-chat .mine .bubble blockquote { color: inherit; opacity: .8; border-color: currentColor; }
 .clara-message-row { display: flex; align-items: center; gap: 8px; width: fit-content; min-width: 0; max-width: 100%; }

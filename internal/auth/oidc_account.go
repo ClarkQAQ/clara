@@ -18,7 +18,7 @@ var (
 	ErrOIDCAlreadyLinked = apperror.New("oidc_already_linked", "This provider is already linked to the account")
 )
 
-func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims, timezone string) (string, string, error) {
+func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims, timezone string, clients ...SessionClient) (string, string, error) {
 	token, err := randomToken()
 	if err != nil {
 		return "", "", err
@@ -61,7 +61,7 @@ func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims
 			}
 			accountID = value.ID
 		}
-		return createdID, s.issueSession(ctx, tx, accountID, token)
+		return createdID, s.issueSession(ctx, tx, accountID, token, firstSessionClient(clients), false, "")
 	})
 	if err != nil {
 		return "", "", err

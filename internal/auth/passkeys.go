@@ -241,7 +241,7 @@ func (p *PasskeyOrigin) BeginLogin(ctx context.Context) (Ceremony, error) {
 	return p.saveAttempt(passkeyLogin, "", *data, options.Response)
 }
 
-func (p *PasskeyOrigin) FinishLogin(ctx context.Context, attemptID, credentialJSON string) (*ent.Account, string, error) {
+func (p *PasskeyOrigin) FinishLogin(ctx context.Context, attemptID, credentialJSON string, clients ...SessionClient) (*ent.Account, string, error) {
 	data, parsed, err := p.assertion(attemptID, passkeyLogin, "", credentialJSON)
 	if err != nil {
 		return nil, "", err
@@ -280,7 +280,7 @@ func (p *PasskeyOrigin) FinishLogin(ctx context.Context, attemptID, credentialJS
 		if err := p.passkeys.updateCredential(ctx, tx, account.ID, user.credentials[0], verified); err != nil {
 			return err
 		}
-		return p.passkeys.auth.issueSession(ctx, tx, account.ID, token)
+		return p.passkeys.auth.issueSession(ctx, tx, account.ID, token, firstSessionClient(clients), false, "")
 	})
 	if err != nil {
 		return nil, "", err
