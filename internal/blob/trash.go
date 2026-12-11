@@ -354,7 +354,8 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 		}
 		groups := make(map[Scope][]fileEntry)
 		for _, f := range files {
-			if Scope(f.Kind) == Knowledge {
+			kind := Scope(f.Kind)
+			if kind == Knowledge {
 				_, err := tx.WikiSpace.Update().Where(wikispace.IDEQ(path.Base(string(f.Path))), wikispace.OwnerIDEQ(account), wikispace.DeletedAtEQ(item.DeletedAt)).SetDeletedAt(0).AddMetadataRevision(1).SetUpdatedAt(time.Now().UnixMilli()).Save(ctx)
 				if err != nil {
 					return err
@@ -370,7 +371,21 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 			entry.originConversationID = f.OriginConversationID
 			entry.originConversationTitle = f.OriginConversationTitle
 			_ = json.Unmarshal(f.Meta, &entry.Meta)
-			kind := Scope(f.Kind)
+			if kind == Memory {
+				// Older versions recycled important memory with its library folder.
+				memory := s.Scope(Memory)
+				exists, err := memory.nodes(tx.Client(), account).Where(filePath(MemoryPath)).Exist(ctx)
+				if err != nil {
+					return err
+				}
+				if exists {
+					if err := memory.releaseBlobs(ctx, tx, fileDigests([]fileEntry{entry}), time.Now().UnixMilli()); err != nil {
+						return err
+					}
+					continue
+				}
+				entry.libraryParentID, entry.librarySource = 0, ""
+			}
 			groups[kind] = append(groups[kind], entry)
 		}
 		if entries := groups[scope.kind]; len(entries) > 0 {

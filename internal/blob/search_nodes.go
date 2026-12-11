@@ -292,12 +292,12 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 		for _, hit := range hits {
 			node := byID[hit.ID]
 			entry := s.Scope(Scope(node.Kind)).entryView(nodeEntry(node))
-			kind := node.LibraryKind
+			kind, name := node.LibraryKind, node.LibraryName
 			if kind == "skill" {
 				entry = documentEntryMeta(entry, node.SearchText)
 			}
 			if Scope(node.Kind) == Memory {
-				kind = ""
+				kind, name = "", path.Base(entry.Path)
 			}
 			for _, root := range permitted {
 				if node.AccountID == root.Account && Scope(node.Kind) == root.Scope && underPath(entry.Path, root.Path) {
@@ -306,7 +306,7 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 				}
 			}
 			page.Hits = append(page.Hits, SearchHit{
-				Entry: entry, EntryKind: kind, Name: node.LibraryName, Snippet: searchExcerpt(node.SearchText, query, terms),
+				Entry: entry, EntryKind: kind, Name: name, Snippet: searchExcerpt(node.SearchText, query, terms),
 			})
 		}
 		return nil

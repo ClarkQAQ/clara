@@ -320,9 +320,7 @@ export function LibraryFileView({
             <dd>
               {node.scope === 'index'
                 ? '长期记忆'
-                : node.scope === 'memory'
-                  ? '重要记忆'
-                  : node.kind === 'skill' ? nodeLabels.skill : fileTypeLabel(node.name, node.mime)}
+                : node.kind === 'skill' ? nodeLabels.skill : fileTypeLabel(node.name, node.mime)}
             </dd>
             <dt>最近更新</dt>
             <dd>{formatAccountTime(node.modifiedAt, timezone)}</dd>

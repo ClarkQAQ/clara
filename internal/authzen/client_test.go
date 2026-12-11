@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -61,7 +62,7 @@ func TestGatewayAdmission(t *testing.T) {
 			}))
 			defer gateway.Close()
 			origin = gateway.URL
-			cfg := config.Env{NostrAuthZENToken: testToken}
+			cfg := config.Env{NostrAuthZENToken: testToken, NostrAuthZENCacheTTL: time.Minute}
 			if discover {
 				cfg.NostrAuthZENPDPURL = origin
 			} else {
@@ -116,7 +117,9 @@ func TestGatewayDoesNotCacheFailures(t *testing.T) {
 		}
 	}))
 	defer gateway.Close()
-	client, err := New(t.Context(), config.Env{NostrAuthZENEvaluationURL: gateway.URL, NostrAuthZENToken: testToken})
+	client, err := New(t.Context(), config.Env{
+		NostrAuthZENEvaluationURL: gateway.URL, NostrAuthZENToken: testToken, NostrAuthZENCacheTTL: time.Minute,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +154,37 @@ func TestGatewayRechecksExpiredDecision(t *testing.T) {
 	time.Sleep(2 * ttl)
 	if err := client.Check(t.Context(), testPubkey, requirement, 0); !errors.Is(err, ErrDenied) || evaluations.Load() != 2 {
 		t.Fatalf("expired decision was not rechecked: %v, evaluations = %d", err, evaluations.Load())
+	}
+}
+
+func TestGatewayRechecksEveryDecisionWhenCacheIsDisabled(t *testing.T) {
+	var discoveries, evaluations atomic.Int32
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "GET " + discoveryPath:
+			discoveries.Add(1)
+			origin := "http://" + r.Host
+			fmt.Fprintf(w, `{"policy_decision_point":%q,"access_evaluation_endpoint":%q}`, origin, origin+"/access/v1/evaluation")
+		case "POST /access/v1/evaluation":
+			fmt.Fprintf(w, `{"decision":%t}`, evaluations.Add(1) != 2)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(gateway.Close)
+	client, err := New(t.Context(), config.Env{NostrAuthZENPDPURL: gateway.URL, NostrAuthZENToken: testToken})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	for _, want := range []error{nil, ErrDenied, nil} {
+		if err := client.Check(t.Context(), testPubkey, runtimesettings.NostrAdmissionCustodied, 1); !errors.Is(err, want) {
+			t.Fatalf("check: got %v, want %v", err, want)
+		}
+	}
+	if discover, evaluate := discoveries.Load(), evaluations.Load(); discover != 1 || evaluate != 3 {
+		t.Fatalf("got %d discoveries and %d evaluations, want 1 and 3", discover, evaluate)
 	}
 }
 
@@ -197,16 +231,19 @@ func TestGatewayConfiguration(t *testing.T) {
 	if err := client.Check(t.Context(), testPubkey, runtimesettings.NostrAdmissionCustodied, 0); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("required check with no gateway: %v", err)
 	}
-	for _, cfg := range []config.Env{
-		{NostrAuthZENPDPURL: "http://auth.test"},
-		{NostrAuthZENPDPURL: "http://auth.test", NostrAuthZENEvaluationURL: "http://auth.test/eval", NostrAuthZENToken: testToken},
-		{NostrAuthZENPDPURL: "http://auth.test/tenant", NostrAuthZENToken: testToken},
-		{NostrAuthZENPDPURL: "http://auth.test", NostrAuthZENToken: "invalid token"},
-		{NostrAuthZENPDPURL: "http://auth.test", NostrAuthZENToken: testToken, NostrAuthZENCacheTTL: -time.Second},
+	for _, tc := range []struct {
+		cfg  config.Env
+		want string
+	}{
+		{config.Env{NostrAuthZENPDPURL: "http://auth.test"}, "invalid NOSTR_AUTHZEN_TOKEN"},
+		{config.Env{NostrAuthZENPDPURL: "http://auth.test", NostrAuthZENEvaluationURL: "http://auth.test/eval", NostrAuthZENToken: testToken}, "set exactly one"},
+		{config.Env{NostrAuthZENPDPURL: "http://auth.test/tenant", NostrAuthZENToken: testToken}, "NOSTR_AUTHZEN_PDP_URL must be an HTTP or HTTPS origin"},
+		{config.Env{NostrAuthZENPDPURL: "http://auth.test", NostrAuthZENToken: "invalid token"}, "invalid NOSTR_AUTHZEN_TOKEN"},
+		{config.Env{NostrAuthZENCacheTTL: -time.Second}, "NOSTR_AUTHZEN_CACHE_TTL must be zero or positive"},
 	} {
-		if client, err := New(t.Context(), cfg); err == nil {
+		if client, err := New(t.Context(), tc.cfg); err == nil || !strings.Contains(err.Error(), tc.want) {
 			client.Close()
-			t.Error("accepted incomplete or malformed AuthZEN configuration")
+			t.Errorf("configuration error = %v, want %q", err, tc.want)
 		}
 	}
 	for input, want := range map[string]string{

@@ -79,8 +79,8 @@ func (s *ScopedStore) syncLibraryNode(ctx context.Context, client *ent.Client, n
 		default:
 			kind = "sticker"
 		}
-	case Index, Memory:
-		if dir || s.kind == Index && (node.Digest == nil || !fs.FileMode(node.Mode).IsRegular() || !entstore.IsIndexDocumentPath(name)) {
+	case Index:
+		if node.Digest == nil || !fs.FileMode(node.Mode).IsRegular() || !entstore.IsIndexDocumentPath(name) {
 			return nil
 		}
 		kind, root = "memory", true
@@ -193,13 +193,20 @@ func (s *Store) BackfillLibraryCatalog(ctx context.Context) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.db.Write(ctx, func(tx *ent.Tx) error {
+		return tx.File.Update().Where(file.KindEQ(string(Memory)), file.Or(
+			file.LibraryKindNEQ(""), file.LibraryNameNEQ(""), file.LibrarySourceNEQ(""), file.LibraryParentIDNEQ(0),
+		)).SetLibraryKind("").SetLibraryName("").SetLibrarySource("").SetLibraryParentID(0).Exec(ctx)
+	}); err != nil {
+		return err
+	}
 	var after int64
 	for {
 		var rows []*ent.File
 		err := s.db.Write(ctx, func(tx *ent.Tx) error {
 			var err error
 			rows, err = tx.File.Query().Where(file.IDGT(after), file.LibraryHiddenEQ(false),
-				file.KindIn(string(Space), string(Knowledge), string(SkillPacks), string(StickerPacks), string(Memory), string(Index)),
+				file.KindIn(string(Space), string(Knowledge), string(SkillPacks), string(StickerPacks), string(Index)),
 				file.Or(file.LibraryKindEQ(""), file.LibraryKindIn("space", "page"))).
 				Order(ent.Asc(file.FieldID)).Limit(fileBatchSize).All(ctx)
 			if err != nil {

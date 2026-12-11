@@ -129,6 +129,110 @@ func TestChatLibrarySharesCurrentContentAndRecyclesLastReference(t *testing.T) {
 	}
 }
 
+func TestChatAttachmentSnapshotsImportantMemory(t *testing.T) {
+	store, db := testLibrary(t, 0)
+	ctx := t.Context()
+	chat, err := db.Conversation.Create().SetID("chat").SetAccountID("one").SetKind(conversation.KindOrdinary).SetTitle("Chat").SetUpdatedAt(1).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memory := store.Scope(Memory)
+	if err := memory.Write(ctx, "one", MemoryPath, []byte("original memory"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	live, err := memory.Stat(ctx, "one", MemoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent ChatFile
+	if err := db.Write(ctx, func(tx *ent.Tx) error {
+		var err error
+		sent, err = store.ReferenceChatFile(ctx, tx, chat, Memory, MemoryPath, "")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := store.LibraryEntry(ctx, "one", sent.ID)
+	if err != nil || sent.ID == live.ID || entry.Scope != Space || entry.Source != "generated" {
+		t.Fatalf("memory was not snapshotted: %+v, %+v, %v", sent, entry, err)
+	}
+	if err := memory.Write(ctx, "one", MemoryPath, []byte("updated memory"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	content, err := store.ChatFileContent(ctx, "one", sent.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.ReadDownload(ctx, content); err != nil || string(body) != "original memory" {
+		t.Fatalf("attachment changed with the memory: %q, %v", body, err)
+	}
+}
+
+func TestLegacyImportantMemoryAttachmentRequiresSavedReference(t *testing.T) {
+	store, db := testLibrary(t, 0)
+	ctx := t.Context()
+	memory := store.Scope(Memory)
+	if err := memory.Write(ctx, "one", MemoryPath, []byte("owner memory"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	live, err := memory.Stat(ctx, "one", MemoryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyPath := LibraryFileRoot + "/" + live.ID + MemoryPath
+	if _, err := store.ChatFileContent(ctx, "one", legacyPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("unreferenced memory accessed as an attachment: %v", err)
+	}
+	ownerChat, err := db.Conversation.Create().SetID("legacy").SetAccountID("one").SetKind(conversation.KindOrdinary).SetTitle("Legacy").SetTemporary(true).SetUpdatedAt(1).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherChat, err := db.Conversation.Create().SetID("other").SetAccountID("one").SetKind(conversation.KindOrdinary).SetTitle("Other").SetUpdatedAt(1).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := ResolveFileID(ctx, db.Client, live.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ConversationFileReference.Create().SetNodeID(id).SetConversationID(ownerChat.ID).SetSubmissionKey("").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	content, err := store.ChatFileContent(ctx, "one", legacyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.ReadDownload(ctx, content); err != nil || string(body) != "owner memory" {
+		t.Fatalf("saved legacy attachment: %q, %v", body, err)
+	}
+	if _, err := store.ChatFileContent(ctx, "two", legacyPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("legacy attachment crossed accounts: %v", err)
+	}
+	if _, err := store.ChatFileConversations(ctx, "one", live.ID); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("legacy memory available through the library: %v", err)
+	}
+	if err := db.Read(ctx, func(tx *ent.Tx) error {
+		files, err := store.ConversationWorkspaceFiles(ctx, tx, "one", ownerChat.ID, LibraryFileRoot)
+		if err != nil || len(files) != 1 || files[0].Path != legacyPath {
+			return fmt.Errorf("legacy attachment missing from its own chat: %+v, %v", files, err)
+		}
+		files, err = store.ConversationWorkspaceFiles(ctx, tx, "one", otherChat.ID, LibraryFileRoot)
+		if err != nil || len(files) != 0 {
+			return fmt.Errorf("legacy attachment listed in an unrelated chat: %+v, %v", files, err)
+		}
+		_, err = store.ConversationWorkspaceFiles(ctx, tx, "one", otherChat.ID, legacyPath)
+		return err
+	}); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("legacy attachment readable in an unrelated chat: %v", err)
+	}
+	if err := db.Write(ctx, func(tx *ent.Tx) error {
+		_, err := store.ReferenceChatInput(ctx, tx, otherChat, legacyPath, "")
+		return err
+	}); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("legacy memory accepted as a new live attachment: %v", err)
+	}
+}
+
 func TestConcurrentChatUploadRetriesReturnOneNode(t *testing.T) {
 	store, db := testLibrary(t, 0)
 	ctx := t.Context()

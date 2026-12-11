@@ -52,6 +52,10 @@ type decisionKey struct {
 }
 
 func New(ctx context.Context, cfg config.Env) (*Client, error) {
+	ttl := cfg.NostrAuthZENCacheTTL
+	if ttl < 0 {
+		return nil, errors.New("NOSTR_AUTHZEN_CACHE_TTL must be zero or positive")
+	}
 	discover := cfg.NostrAuthZENPDPURL != ""
 	explicit := cfg.NostrAuthZENEvaluationURL != ""
 	if !discover && !explicit && cfg.NostrAuthZENToken == "" {
@@ -61,17 +65,14 @@ func New(ctx context.Context, cfg config.Env) (*Client, error) {
 		return nil, errors.New("set exactly one NOSTR_AUTHZEN_PDP_URL or NOSTR_AUTHZEN_EVALUATION_URL")
 	}
 	if cfg.NostrAuthZENToken == "" || strings.IndexFunc(cfg.NostrAuthZENToken, func(r rune) bool { return r <= ' ' || r >= 0x7f }) != -1 {
-		return nil, errors.New("invalid NOSTR_AUTHZEN_OUTBOUND_TOKEN")
+		return nil, errors.New("invalid NOSTR_AUTHZEN_TOKEN")
 	}
-	timeout, ttl := cfg.NostrAuthZENTimeout, cfg.NostrAuthZENCacheTTL
-	if timeout < 0 || ttl < 0 {
-		return nil, errors.New("NOSTR_AUTHZEN_TIMEOUT and NOSTR_AUTHZEN_CACHE_TTL must be positive")
+	timeout := cfg.NostrAuthZENTimeout
+	if timeout < 0 {
+		return nil, errors.New("NOSTR_AUTHZEN_TIMEOUT must be positive")
 	}
 	if timeout == 0 {
 		timeout = 2 * time.Second
-	}
-	if ttl == 0 {
-		ttl = 10 * time.Minute
 	}
 	address := cfg.NostrAuthZENEvaluationURL
 	if discover {
@@ -91,9 +92,11 @@ func New(ctx context.Context, cfg config.Env) (*Client, error) {
 			return http.ErrUseLastResponse
 		}},
 		discoverGate: make(chan struct{}, 1),
-		decisions: otter.Must(&otter.Options[decisionKey, bool]{
+	}
+	if ttl > 0 {
+		client.decisions = otter.Must(&otter.Options[decisionKey, bool]{
 			MaximumSize: 10_000, ExpiryCalculator: otter.ExpiryWriting[decisionKey, bool](ttl),
-		}),
+		})
 	}
 	if explicit {
 		client.endpoint.Store(&address)
@@ -104,8 +107,11 @@ func New(ctx context.Context, cfg config.Env) (*Client, error) {
 func (c *Client) Configured() bool { return c != nil }
 
 func (c *Client) Close() {
-	if c != nil {
-		c.cancel()
+	if c == nil {
+		return
+	}
+	c.cancel()
+	if c.decisions != nil {
 		c.decisions.StopAllGoroutines()
 	}
 }
@@ -130,8 +136,15 @@ func (c *Client) Check(ctx context.Context, pubkey string, requirement runtimese
 	defer cancel()
 	stop := context.AfterFunc(c.ctx, cancel)
 	defer stop()
-	// Revisions isolate cached decisions even when a requirement is switched off and back on.
-	allowed, err := c.decisions.Get(ctx, decisionKey{pubkey: pubkey, action: action, revision: revision}, otter.LoaderFunc[decisionKey, bool](c.evaluate))
+	key := decisionKey{pubkey: pubkey, action: action, revision: revision}
+	var allowed bool
+	var err error
+	if c.decisions == nil {
+		allowed, err = c.evaluate(ctx, key)
+	} else {
+		// Revisions isolate cached decisions even when a requirement is switched off and back on.
+		allowed, err = c.decisions.Get(ctx, key, otter.LoaderFunc[decisionKey, bool](c.evaluate))
+	}
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
