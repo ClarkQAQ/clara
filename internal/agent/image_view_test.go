@@ -155,7 +155,7 @@ func TestImageViewSendsHistoricalAndRelativePicturesThroughRelay(t *testing.T) {
 			if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			historical := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(initial.MessageID, 0, "\u5386\u53f2\u622a\u56fe.png")}
+			historical := agentfs.Target{Scheme: "local", Path: submittedFilePath(t, s, initial.MessageID, 0)}
 			var steps atomic.Int32
 			requests := make(chan imageViewWireRequest, 4)
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -78,7 +78,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 }
 
 func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
-	store, _ := testLibrary(t, 0)
+	store, db := testLibrary(t, 0)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	if err := store.Mkdir(ctx, "one", "/shared", 0755, false); err != nil {
@@ -93,7 +93,10 @@ func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
 	if err := store.SharedWrite(ctx, "two", node.ID, "/first.txt", []byte("test"), 0600, false, false, ""); err != nil {
 		t.Fatal(err)
 	}
-	id, _ := storageID(node.ID)
+	id, err := ResolveFileID(ctx, db.Client, node.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	head, err := store.readNodeChanges(ctx, "two", id, 0, true)
 	if err != nil || !head.Reset || head.Sequence == 0 {
 		t.Fatalf("start watch = %+v, %v", head, err)
@@ -105,6 +108,17 @@ func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
 	if err != nil || len(changes.Changes) != 1 || changes.Changes[0].Path != "/renamed.txt" || changes.Changes[0].PreviousPath != "/first.txt" {
 		t.Fatalf("replayed changes = %+v, %v", changes, err)
 	}
+	fileID := changes.Changes[0].NodeID
+	if !ValidFileID(fileID) {
+		t.Fatalf("renamed file ID = %q", fileID)
+	}
+	if err := store.SharedRemove(ctx, "two", node.ID, "/renamed.txt", false); err != nil {
+		t.Fatal(err)
+	}
+	changes, err = store.readNodeChanges(ctx, "two", id, changes.Sequence, false)
+	if err != nil || len(changes.Changes) != 1 || changes.Changes[0].Operation != "remove" || changes.Changes[0].NodeID != fileID {
+		t.Fatalf("removed file ID = %+v, %v", changes, err)
+	}
 	if err := store.RemoveMember(ctx, "one", node.ID, "two"); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +128,7 @@ func TestStorageWatchReplaysCommittedChangesAndRechecksGrant(t *testing.T) {
 }
 
 func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
-	store, _ := testLibrary(t, 0)
+	store, db := testLibrary(t, 0)
 	ctx := t.Context()
 	const root = "/.agents"
 	paths := []string{"/notes.txt", "/projects-notes.txt", "/projects/team/hidden.txt", "/outputs/chat/hidden.txt", "/MEMORY.md"}
@@ -159,7 +173,7 @@ func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
 	if next != "" {
 		t.Fatalf("search cursor includes inaccessible results: %s", next)
 	}
-	id, err := storageID(node.ID)
+	id, err := ResolveFileID(ctx, db.Client, node.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,13 +18,10 @@ var (
 	ErrOIDCAlreadyLinked = apperror.New("oidc_already_linked", "This provider is already linked to the account")
 )
 
-func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims, timezone string, clients ...SessionClient) (string, string, error) {
-	token, err := randomToken()
-	if err != nil {
-		return "", "", err
-	}
+func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims, timezone string, clients ...SessionClient) (string, SignInResult, error) {
 	var accountID string
-	err = s.writeAccountCreation(ctx, func(tx *ent.Tx) (string, error) {
+	var result SignInResult
+	err := s.writeAccountCreation(ctx, func(tx *ent.Tx) (string, error) {
 		var createdID string
 		binding, err := tx.OIDCIdentity.Query().Where(oidcidentity.IssuerEQ(issuer),
 			oidcidentity.SubjectEQ(claims.Subject)).Only(ctx)
@@ -43,7 +40,8 @@ func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims
 			}
 			accountID = value.ID
 			createdID = value.ID
-			if err := tx.OIDCIdentity.Create().SetIssuer(issuer).SetSubject(claims.Subject).SetAccountID(accountID).Exec(ctx); err != nil {
+			binding, err = tx.OIDCIdentity.Create().SetIssuer(issuer).SetSubject(claims.Subject).SetAccountID(accountID).Save(ctx)
+			if err != nil {
 				return "", err
 			}
 		case err != nil:
@@ -61,12 +59,13 @@ func (s Service) oidcLogin(ctx context.Context, issuer string, claims oidcClaims
 			}
 			accountID = value.ID
 		}
-		return createdID, s.issueSession(ctx, tx, accountID, token, firstSessionClient(clients), false, "")
+		result, err = s.signIn(ctx, tx, accountID, firstSessionClient(clients), oidcFactor, strconv.FormatInt(binding.ID, 10))
+		return createdID, err
 	})
 	if err != nil {
-		return "", "", err
+		return "", SignInResult{}, err
 	}
-	return accountID, token, nil
+	return accountID, result, nil
 }
 
 func (o *OIDC) BeginLink(ctx context.Context, authorization, provider, origin string) (string, *http.Cookie, error) {
@@ -155,6 +154,7 @@ func (o *OIDC) finishAccountFlow(ctx context.Context, item providerConfig, flow 
 		if err := tx.OIDCIdentity.Create().SetIssuer(item.issuer).SetSubject(claims.Subject).SetAccountID(value.ID).Exec(ctx); err != nil {
 			return err
 		}
+		ctx = audit.WithSessionClient(ctx, audit.ClientForSession(row))
 		return audit.Record(ctx, tx, audit.Actor{Identity: value.ID}, "account.oidc.link", value.ID, nil,
 			map[string]string{"provider": item.name}, nil)
 	})

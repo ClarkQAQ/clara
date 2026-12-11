@@ -241,16 +241,13 @@ func (p *PasskeyOrigin) BeginLogin(ctx context.Context) (Ceremony, error) {
 	return p.saveAttempt(passkeyLogin, "", *data, options.Response)
 }
 
-func (p *PasskeyOrigin) FinishLogin(ctx context.Context, attemptID, credentialJSON string, clients ...SessionClient) (*ent.Account, string, error) {
+func (p *PasskeyOrigin) FinishLogin(ctx context.Context, attemptID, credentialJSON string, clients ...SessionClient) (*ent.Account, SignInResult, error) {
 	data, parsed, err := p.assertion(attemptID, passkeyLogin, "", credentialJSON)
 	if err != nil {
-		return nil, "", err
-	}
-	token, err := randomToken()
-	if err != nil {
-		return nil, "", err
+		return nil, SignInResult{}, err
 	}
 	var account *ent.Account
+	var result SignInResult
 	err = p.passkeys.auth.write(ctx, func(tx *ent.Tx) error {
 		keyID := base64.RawURLEncoding.EncodeToString(parsed.RawID)
 		row, err := tx.Passkey.Query().Where(passkey.IDEQ(keyID), passkey.RpIDEQ(p.RPID())).Only(ctx)
@@ -280,12 +277,13 @@ func (p *PasskeyOrigin) FinishLogin(ctx context.Context, attemptID, credentialJS
 		if err := p.passkeys.updateCredential(ctx, tx, account.ID, user.credentials[0], verified); err != nil {
 			return err
 		}
-		return p.passkeys.auth.issueSession(ctx, tx, account.ID, token, firstSessionClient(clients), false, "")
+		result, err = p.passkeys.auth.signIn(ctx, tx, account.ID, firstSessionClient(clients), passkeyFactor, row.ID)
+		return err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, SignInResult{}, err
 	}
-	return account.Unwrap(), token, nil
+	return account.Unwrap(), result, nil
 }
 
 func (p *PasskeyOrigin) BeginReauth(ctx context.Context, authorization string) (Ceremony, error) {

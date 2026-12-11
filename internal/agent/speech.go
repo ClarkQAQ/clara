@@ -16,7 +16,6 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
-	"clara/internal/id"
 	"clara/internal/speech"
 	"clara/pkg/tool"
 )
@@ -82,7 +81,7 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	if !client.Enabled() || conversation == "" || len(text) == 0 || len(text) > maxSpeechTextBytes {
 		return "", ErrInvalid
 	}
-	chat, err := s.Get(ctx, account, conversation)
+	_, err := s.Get(ctx, account, conversation)
 	if err != nil {
 		return "", err
 	}
@@ -109,8 +108,7 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	if err != nil {
 		return "", err
 	}
-	name := blob.ConversationFileRoot + "/" + id.New("voice") + "/voice.wav"
-	err = s.Blobs.WriteConversationFile(ctx, account, conversation, chat.Title, name, wav, func(tx *ent.Tx) error {
+	file, err := s.Blobs.CreateChatOutput(ctx, account, conversation, "voice.wav", wav, func(tx *ent.Tx, _ blob.ChatFile) error {
 		if _, err := lockOwnedConversation(ctx, s.DB, tx, account, conversation); err != nil {
 			return err
 		}
@@ -119,7 +117,7 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 		}
 		return ensureFileSendRunning(ctx, tx, conversation, turn)
 	})
-	return name, err
+	return file.Path, err
 }
 
 func (s *Service) speechTool(j job) tool.Tool {

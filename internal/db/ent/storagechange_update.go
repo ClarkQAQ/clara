@@ -28,6 +28,20 @@ func (_u *StorageChangeUpdate) Where(ps ...predicate.StorageChange) *StorageChan
 	return _u
 }
 
+// SetPublicID sets the "public_id" field.
+func (_u *StorageChangeUpdate) SetPublicID(v string) *StorageChangeUpdate {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *StorageChangeUpdate) SetNillablePublicID(v *string) *StorageChangeUpdate {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
+}
+
 // Mutation returns the StorageChangeMutation object of the builder.
 func (_u *StorageChangeUpdate) Mutation() *StorageChangeMutation {
 	return _u.mutation
@@ -86,6 +100,9 @@ func (_u *StorageChangeUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			}
 		}
 	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(storagechange.FieldPublicID, field.TypeString, value)
+	}
 	if _u.mutation.PreviousPathCleared() {
 		_spec.ClearField(storagechange.FieldPreviousPath, field.TypeBytes)
 	}
@@ -109,6 +126,20 @@ type StorageChangeUpdateOne struct {
 	hooks     []Hook
 	mutation  *StorageChangeMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetPublicID sets the "public_id" field.
+func (_u *StorageChangeUpdateOne) SetPublicID(v string) *StorageChangeUpdateOne {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *StorageChangeUpdateOne) SetNillablePublicID(v *string) *StorageChangeUpdateOne {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
 }
 
 // Mutation returns the StorageChangeMutation object of the builder.
@@ -198,6 +229,9 @@ func (_u *StorageChangeUpdateOne) sqlSave(ctx context.Context) (_node *StorageCh
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(storagechange.FieldPublicID, field.TypeString, value)
 	}
 	if _u.mutation.PreviousPathCleared() {
 		_spec.ClearField(storagechange.FieldPreviousPath, field.TypeBytes)

@@ -33,6 +33,7 @@ type WorkspaceOptions struct {
 type ConversationFileAccess struct {
 	ConversationID string
 	Resolve        func(context.Context, string) ([]blob.DownloadContent, error)
+	ListFolder     func(context.Context, string) ([]blob.Entry, error)
 	Search         func(context.Context, string, string, string, int) (blob.SearchPage, error)
 }
 
@@ -58,6 +59,7 @@ type WikiStorage interface {
 	StorageRename(context.Context, string, string, string) error
 	StoragePatchMeta(context.Context, string, string, map[string]any, int64) (blob.Entry, error)
 	StorageSearch(context.Context, string, string, string, string, int) (blob.SearchPage, error)
+	StorageSearchSpaces(context.Context, string, string, string, string, int) (blob.SearchPage, error)
 }
 
 // AccountPath resolves an Agent path to its backing account scope and path.
@@ -76,9 +78,12 @@ func (n Namespace) lookup(name string) (mountEntry, error) {
 	entry := mountEntry{virtual: name}
 	if n.ConversationFiles != nil {
 		directory := blob.IsConversationFileDirectory(name)
-		if directory || blob.IsConversationFilePath(name) {
+		if directory || blob.IsConversationFilePath(name) || blob.IsLibraryAttachmentPath(name) {
 			entry.scope, entry.physical, entry.protected, entry.synthetic = blob.ConversationFiles, name, true, directory
 			return entry, nil
+		}
+		if pathIn(name, blob.LibraryFileRoot) {
+			return mountEntry{}, fs.ErrNotExist
 		}
 	}
 	if n.Root != "" && n.ProjectID != "" && pathIn(name, AccountLibraryRoot) {
@@ -170,6 +175,9 @@ func (n Namespace) accountMountScope(mount accountMount) blob.Scope {
 }
 
 func (n Namespace) storage(entry mountEntry) *blob.ScopedStore {
+	if entry.scope == blob.Space && n.ConversationFiles != nil {
+		return n.Store.ChatWorkspace(n.ConversationFiles.ConversationID)
+	}
 	return n.Store.Scope(entry.scope)
 }
 
@@ -225,7 +233,7 @@ func (n Namespace) List(ctx context.Context, name string) ([]blob.Entry, error) 
 		case MountRoot:
 			children = []string{SpaceRoot}
 			if n.ConversationFiles != nil {
-				children = append(children, blob.ConversationFileRoot)
+				children = append(children, blob.LibraryFileRoot)
 			}
 			if n.Wiki != nil {
 				children = append(children, WikiRoot)

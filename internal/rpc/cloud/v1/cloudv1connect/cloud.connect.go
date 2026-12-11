@@ -141,12 +141,42 @@ const (
 	// CloudServiceChangePasswordProcedure is the fully-qualified name of the CloudService's
 	// ChangePassword RPC.
 	CloudServiceChangePasswordProcedure = "/cloud.v1.CloudService/ChangePassword"
+	// CloudServiceBeginAuthenticatorSetupProcedure is the fully-qualified name of the CloudService's
+	// BeginAuthenticatorSetup RPC.
+	CloudServiceBeginAuthenticatorSetupProcedure = "/cloud.v1.CloudService/BeginAuthenticatorSetup"
+	// CloudServiceConfirmAuthenticatorSetupProcedure is the fully-qualified name of the CloudService's
+	// ConfirmAuthenticatorSetup RPC.
+	CloudServiceConfirmAuthenticatorSetupProcedure = "/cloud.v1.CloudService/ConfirmAuthenticatorSetup"
+	// CloudServiceDisableAuthenticatorProcedure is the fully-qualified name of the CloudService's
+	// DisableAuthenticator RPC.
+	CloudServiceDisableAuthenticatorProcedure = "/cloud.v1.CloudService/DisableAuthenticator"
+	// CloudServiceRegenerateAuthenticatorRecoveryCodesProcedure is the fully-qualified name of the
+	// CloudService's RegenerateAuthenticatorRecoveryCodes RPC.
+	CloudServiceRegenerateAuthenticatorRecoveryCodesProcedure = "/cloud.v1.CloudService/RegenerateAuthenticatorRecoveryCodes"
+	// CloudServiceCompleteMFALoginProcedure is the fully-qualified name of the CloudService's
+	// CompleteMFALogin RPC.
+	CloudServiceCompleteMFALoginProcedure = "/cloud.v1.CloudService/CompleteMFALogin"
+	// CloudServiceVerifySessionAuthenticatorProcedure is the fully-qualified name of the CloudService's
+	// VerifySessionAuthenticator RPC.
+	CloudServiceVerifySessionAuthenticatorProcedure = "/cloud.v1.CloudService/VerifySessionAuthenticator"
 	// CloudServiceListSessionsProcedure is the fully-qualified name of the CloudService's ListSessions
 	// RPC.
 	CloudServiceListSessionsProcedure = "/cloud.v1.CloudService/ListSessions"
 	// CloudServiceRevokeSessionProcedure is the fully-qualified name of the CloudService's
 	// RevokeSession RPC.
 	CloudServiceRevokeSessionProcedure = "/cloud.v1.CloudService/RevokeSession"
+	// CloudServiceRevokeAllSessionsProcedure is the fully-qualified name of the CloudService's
+	// RevokeAllSessions RPC.
+	CloudServiceRevokeAllSessionsProcedure = "/cloud.v1.CloudService/RevokeAllSessions"
+	// CloudServiceTrustCurrentDeviceProcedure is the fully-qualified name of the CloudService's
+	// TrustCurrentDevice RPC.
+	CloudServiceTrustCurrentDeviceProcedure = "/cloud.v1.CloudService/TrustCurrentDevice"
+	// CloudServiceRemoveTrustedDeviceProcedure is the fully-qualified name of the CloudService's
+	// RemoveTrustedDevice RPC.
+	CloudServiceRemoveTrustedDeviceProcedure = "/cloud.v1.CloudService/RemoveTrustedDevice"
+	// CloudServiceListSecurityHistoryProcedure is the fully-qualified name of the CloudService's
+	// ListSecurityHistory RPC.
+	CloudServiceListSecurityHistoryProcedure = "/cloud.v1.CloudService/ListSecurityHistory"
 	// CloudServiceGetAPIKeyProcedure is the fully-qualified name of the CloudService's GetAPIKey RPC.
 	CloudServiceGetAPIKeyProcedure = "/cloud.v1.CloudService/GetAPIKey"
 	// CloudServiceRotateAPIKeyProcedure is the fully-qualified name of the CloudService's RotateAPIKey
@@ -191,6 +221,12 @@ const (
 	// CloudServiceUpdateAccountProcedure is the fully-qualified name of the CloudService's
 	// UpdateAccount RPC.
 	CloudServiceUpdateAccountProcedure = "/cloud.v1.CloudService/UpdateAccount"
+	// CloudServiceUpdateAccountNameProcedure is the fully-qualified name of the CloudService's
+	// UpdateAccountName RPC.
+	CloudServiceUpdateAccountNameProcedure = "/cloud.v1.CloudService/UpdateAccountName"
+	// CloudServiceDeleteOwnAccountProcedure is the fully-qualified name of the CloudService's
+	// DeleteOwnAccount RPC.
+	CloudServiceDeleteOwnAccountProcedure = "/cloud.v1.CloudService/DeleteOwnAccount"
 	// CloudServiceListModelsProcedure is the fully-qualified name of the CloudService's ListModels RPC.
 	CloudServiceListModelsProcedure = "/cloud.v1.CloudService/ListModels"
 	// CloudServiceSetConversationPresentationProcedure is the fully-qualified name of the
@@ -359,6 +395,9 @@ const (
 	// CloudServiceDeleteAutomationProcedure is the fully-qualified name of the CloudService's
 	// DeleteAutomation RPC.
 	CloudServiceDeleteAutomationProcedure = "/cloud.v1.CloudService/DeleteAutomation"
+	// CloudServiceListAutomationRunsProcedure is the fully-qualified name of the CloudService's
+	// ListAutomationRuns RPC.
+	CloudServiceListAutomationRunsProcedure = "/cloud.v1.CloudService/ListAutomationRuns"
 	// CloudServiceListAutomationMessagesProcedure is the fully-qualified name of the CloudService's
 	// ListAutomationMessages RPC.
 	CloudServiceListAutomationMessagesProcedure = "/cloud.v1.CloudService/ListAutomationMessages"
@@ -554,7 +593,7 @@ type CloudServiceClient interface {
 	FinishPasskeyRegistration(context.Context, *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error)
 	// BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
 	BeginPasskeyLogin(context.Context, *connect.Request[v1.BeginPasskeyLoginRequest]) (*connect.Response[v1.PasskeyOptions], error)
-	// FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
+	// FinishPasskeyLogin verifies the passkey and returns a session or an authenticator challenge.
 	FinishPasskeyLogin(context.Context, *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// BeginPasskeyReauth starts passkey reauthentication.
 	BeginPasskeyReauth(context.Context, *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error)
@@ -574,13 +613,33 @@ type CloudServiceClient interface {
 	BeginOIDCReauth(context.Context, *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error)
 	// RemoveOIDCIdentity removes a third-party sign-in link from the current account.
 	RemoveOIDCIdentity(context.Context, *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error)
-	// ChangePassword verifies the old password and sets the new password.
+	// ChangePassword verifies the old password or uses a recently verified session to set the first password.
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
-	// ListSessions lists the current account's unexpired sessions.
+	// BeginAuthenticatorSetup starts setting up an authenticator app for the current account.
+	BeginAuthenticatorSetup(context.Context, *connect.Request[v1.BeginAuthenticatorSetupRequest]) (*connect.Response[v1.BeginAuthenticatorSetupResponse], error)
+	// ConfirmAuthenticatorSetup verifies the first authenticator code and enables two-factor sign-in.
+	ConfirmAuthenticatorSetup(context.Context, *connect.Request[v1.ConfirmAuthenticatorSetupRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error)
+	// DisableAuthenticator disables two-factor sign-in after verifying a code.
+	DisableAuthenticator(context.Context, *connect.Request[v1.DisableAuthenticatorRequest]) (*connect.Response[v1.DisableAuthenticatorResponse], error)
+	// RegenerateAuthenticatorRecoveryCodes creates a replacement set of single-use recovery codes.
+	RegenerateAuthenticatorRecoveryCodes(context.Context, *connect.Request[v1.RegenerateAuthenticatorRecoveryCodesRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error)
+	// CompleteMFALogin verifies an authenticator or recovery code and issues a session.
+	CompleteMFALogin(context.Context, *connect.Request[v1.CompleteMFALoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// VerifySessionAuthenticator verifies the current session for Desktop authorization.
+	VerifySessionAuthenticator(context.Context, *connect.Request[v1.VerifySessionAuthenticatorRequest]) (*connect.Response[v1.VerifySessionAuthenticatorResponse], error)
+	// ListSessions lists the current account's unexpired sessions and trusted devices.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
-	// RevokeSession revokes the specified sign-in session on the current account.
+	// RevokeSession revokes the specified sign-in session and removes trust in its device.
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
-	// GetAPIKey reads the current account's model relay API key summary.
+	// RevokeAllSessions signs out all sessions on the current account and removes trust in all its devices.
+	RevokeAllSessions(context.Context, *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error)
+	// TrustCurrentDevice verifies an authenticator code and trusts the current device.
+	TrustCurrentDevice(context.Context, *connect.Request[v1.TrustCurrentDeviceRequest]) (*connect.Response[v1.TrustCurrentDeviceResponse], error)
+	// RemoveTrustedDevice removes trust in a device without signing out its active session.
+	RemoveTrustedDevice(context.Context, *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error)
+	// ListSecurityHistory paginates recent sign-in and security changes for the current account.
+	ListSecurityHistory(context.Context, *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error)
+	// GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
 	GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error)
 	// RotateAPIKey rotates the model relay API key and returns the new key in this response.
 	RotateAPIKey(context.Context, *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error)
@@ -604,7 +663,7 @@ type CloudServiceClient interface {
 	//
 	// This method requires no session token. Password registration must be enabled.
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
-	// Login signs in with an email address and password and returns a session.
+	// Login verifies an email address and password and returns a session or an authenticator challenge.
 	//
 	// This method requires no session token.
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
@@ -630,6 +689,10 @@ type CloudServiceClient interface {
 	GetHomeGreetings(context.Context, *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error)
 	// UpdateAccount updates whether the current account shows execution details in real time.
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
+	// UpdateAccountName sets the current account's display name.
+	UpdateAccountName(context.Context, *connect.Request[v1.UpdateAccountNameRequest]) (*connect.Response[v1.UpdateAccountNameResponse], error)
+	// DeleteOwnAccount permanently deletes the currently verified account.
+	DeleteOwnAccount(context.Context, *connect.Request[v1.DeleteOwnAccountRequest]) (*connect.Response[v1.DeleteOwnAccountResponse], error)
 	// ListModels lists model and reasoning options available to the current account.
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
 	// SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
@@ -769,6 +832,8 @@ type CloudServiceClient interface {
 	PutAutomation(context.Context, *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error)
 	// DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
+	// ListAutomationRuns reads the run history of a single automation.
+	ListAutomationRuns(context.Context, *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error)
 	// ListAutomationMessages paginates messages in an automation rule's inbox.
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
 	// AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
@@ -1153,6 +1218,42 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("ChangePassword")),
 			connect.WithClientOptions(opts...),
 		),
+		beginAuthenticatorSetup: connect.NewClient[v1.BeginAuthenticatorSetupRequest, v1.BeginAuthenticatorSetupResponse](
+			httpClient,
+			baseURL+CloudServiceBeginAuthenticatorSetupProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("BeginAuthenticatorSetup")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmAuthenticatorSetup: connect.NewClient[v1.ConfirmAuthenticatorSetupRequest, v1.AuthenticatorRecoveryCodesResponse](
+			httpClient,
+			baseURL+CloudServiceConfirmAuthenticatorSetupProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ConfirmAuthenticatorSetup")),
+			connect.WithClientOptions(opts...),
+		),
+		disableAuthenticator: connect.NewClient[v1.DisableAuthenticatorRequest, v1.DisableAuthenticatorResponse](
+			httpClient,
+			baseURL+CloudServiceDisableAuthenticatorProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DisableAuthenticator")),
+			connect.WithClientOptions(opts...),
+		),
+		regenerateAuthenticatorRecoveryCodes: connect.NewClient[v1.RegenerateAuthenticatorRecoveryCodesRequest, v1.AuthenticatorRecoveryCodesResponse](
+			httpClient,
+			baseURL+CloudServiceRegenerateAuthenticatorRecoveryCodesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RegenerateAuthenticatorRecoveryCodes")),
+			connect.WithClientOptions(opts...),
+		),
+		completeMFALogin: connect.NewClient[v1.CompleteMFALoginRequest, v1.LoginResponse](
+			httpClient,
+			baseURL+CloudServiceCompleteMFALoginProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CompleteMFALogin")),
+			connect.WithClientOptions(opts...),
+		),
+		verifySessionAuthenticator: connect.NewClient[v1.VerifySessionAuthenticatorRequest, v1.VerifySessionAuthenticatorResponse](
+			httpClient,
+			baseURL+CloudServiceVerifySessionAuthenticatorProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("VerifySessionAuthenticator")),
+			connect.WithClientOptions(opts...),
+		),
 		listSessions: connect.NewClient[v1.ListSessionsRequest, v1.ListSessionsResponse](
 			httpClient,
 			baseURL+CloudServiceListSessionsProcedure,
@@ -1163,6 +1264,30 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceRevokeSessionProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("RevokeSession")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeAllSessions: connect.NewClient[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse](
+			httpClient,
+			baseURL+CloudServiceRevokeAllSessionsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RevokeAllSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		trustCurrentDevice: connect.NewClient[v1.TrustCurrentDeviceRequest, v1.TrustCurrentDeviceResponse](
+			httpClient,
+			baseURL+CloudServiceTrustCurrentDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("TrustCurrentDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		removeTrustedDevice: connect.NewClient[v1.RemoveTrustedDeviceRequest, v1.RemoveTrustedDeviceResponse](
+			httpClient,
+			baseURL+CloudServiceRemoveTrustedDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RemoveTrustedDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		listSecurityHistory: connect.NewClient[v1.ListSecurityHistoryRequest, v1.ListSecurityHistoryResponse](
+			httpClient,
+			baseURL+CloudServiceListSecurityHistoryProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListSecurityHistory")),
 			connect.WithClientOptions(opts...),
 		),
 		getAPIKey: connect.NewClient[v1.GetAPIKeyRequest, v1.GetAPIKeyResponse](
@@ -1265,6 +1390,18 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceUpdateAccountProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("UpdateAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		updateAccountName: connect.NewClient[v1.UpdateAccountNameRequest, v1.UpdateAccountNameResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateAccountNameProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateAccountName")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteOwnAccount: connect.NewClient[v1.DeleteOwnAccountRequest, v1.DeleteOwnAccountResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteOwnAccountProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteOwnAccount")),
 			connect.WithClientOptions(opts...),
 		),
 		listModels: connect.NewClient[v1.ListModelsRequest, v1.ListModelsResponse](
@@ -1633,6 +1770,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DeleteAutomation")),
 			connect.WithClientOptions(opts...),
 		),
+		listAutomationRuns: connect.NewClient[v1.ListAutomationRunsRequest, v1.ListAutomationRunsResponse](
+			httpClient,
+			baseURL+CloudServiceListAutomationRunsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListAutomationRuns")),
+			connect.WithClientOptions(opts...),
+		),
 		listAutomationMessages: connect.NewClient[v1.ListAutomationMessagesRequest, v1.ListAutomationMessagesResponse](
 			httpClient,
 			baseURL+CloudServiceListAutomationMessagesProcedure,
@@ -1908,168 +2051,181 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // cloudServiceClient implements CloudServiceClient.
 type cloudServiceClient struct {
-	getClara                     *connect.Client[v1.GetClaraRequest, v1.GetClaraResponse]
-	sendClaraMessage             *connect.Client[v1.SendClaraMessageRequest, v1.SendClaraMessageResponse]
-	getClaraTimeline             *connect.Client[v1.GetClaraTimelineRequest, v1.GetClaraTimelineResponse]
-	setClaraMessageReaction      *connect.Client[v1.SetClaraMessageReactionRequest, v1.SetClaraMessageReactionResponse]
-	watchClara                   *connect.Client[v1.WatchClaraRequest, v1.WatchClaraResponse]
-	stopClaraRun                 *connect.Client[v1.StopClaraRunRequest, v1.StopClaraRunResponse]
-	rewriteClaraContext          *connect.Client[v1.RewriteClaraContextRequest, v1.RewriteClaraContextResponse]
-	foldConversation             *connect.Client[v1.FoldConversationRequest, v1.FoldConversationResponse]
-	updateComposerSettings       *connect.Client[v1.UpdateComposerSettingsRequest, v1.UpdateComposerSettingsResponse]
-	getMessageQueue              *connect.Client[v1.GetMessageQueueRequest, v1.GetMessageQueueResponse]
-	updateMessageQueue           *connect.Client[v1.UpdateMessageQueueRequest, v1.UpdateMessageQueueResponse]
-	getPreferences               *connect.Client[v1.GetPreferencesRequest, v1.GetPreferencesResponse]
-	updateTimezone               *connect.Client[v1.UpdateTimezoneRequest, v1.UpdateTimezoneResponse]
-	updateAppearance             *connect.Client[v1.UpdateAppearanceRequest, v1.UpdateAppearanceResponse]
-	updateSidebarSettings        *connect.Client[v1.UpdateSidebarSettingsRequest, v1.UpdateSidebarSettingsResponse]
-	getSidebar                   *connect.Client[v1.GetSidebarRequest, v1.GetSidebarResponse]
-	putSidebarGroup              *connect.Client[v1.PutSidebarGroupRequest, v1.PutSidebarGroupResponse]
-	deleteSidebarGroup           *connect.Client[v1.DeleteSidebarGroupRequest, v1.DeleteSidebarGroupResponse]
-	reorderSidebar               *connect.Client[v1.ReorderSidebarRequest, v1.ReorderSidebarResponse]
-	moveSidebarConversation      *connect.Client[v1.MoveSidebarConversationRequest, v1.MoveSidebarConversationResponse]
-	getAuthMethods               *connect.Client[v1.GetAuthMethodsRequest, v1.GetAuthMethodsResponse]
-	getAccountSecurity           *connect.Client[v1.GetAccountSecurityRequest, v1.GetAccountSecurityResponse]
-	verifySecurityPassword       *connect.Client[v1.VerifySecurityPasswordRequest, v1.VerifySecurityPasswordResponse]
-	beginPasskeyRegistration     *connect.Client[v1.BeginPasskeyRegistrationRequest, v1.PasskeyOptions]
-	finishPasskeyRegistration    *connect.Client[v1.FinishPasskeyRegistrationRequest, v1.FinishPasskeyRegistrationResponse]
-	beginPasskeyLogin            *connect.Client[v1.BeginPasskeyLoginRequest, v1.PasskeyOptions]
-	finishPasskeyLogin           *connect.Client[v1.FinishPasskeyLoginRequest, v1.LoginResponse]
-	beginPasskeyReauth           *connect.Client[v1.BeginPasskeyReauthRequest, v1.PasskeyOptions]
-	finishPasskeyReauth          *connect.Client[v1.FinishPasskeyReauthRequest, v1.FinishPasskeyReauthResponse]
-	renamePasskey                *connect.Client[v1.RenamePasskeyRequest, v1.RenamePasskeyResponse]
-	removePasskey                *connect.Client[v1.RemovePasskeyRequest, v1.RemovePasskeyResponse]
-	beginEmailChange             *connect.Client[v1.BeginEmailChangeRequest, v1.BeginEmailChangeResponse]
-	confirmEmailChange           *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
-	beginOIDCLink                *connect.Client[v1.BeginOIDCLinkRequest, v1.OIDCAuthorization]
-	beginOIDCReauth              *connect.Client[v1.BeginOIDCReauthRequest, v1.OIDCAuthorization]
-	removeOIDCIdentity           *connect.Client[v1.RemoveOIDCIdentityRequest, v1.RemoveOIDCIdentityResponse]
-	changePassword               *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
-	listSessions                 *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession                *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	getAPIKey                    *connect.Client[v1.GetAPIKeyRequest, v1.GetAPIKeyResponse]
-	rotateAPIKey                 *connect.Client[v1.RotateAPIKeyRequest, v1.RotateAPIKeyResponse]
-	listAccounts                 *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
-	createAccount                *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
-	deleteAccount                *connect.Client[v1.DeleteAccountRequest, v1.DeleteAccountResponse]
-	listAudit                    *connect.Client[v1.ListAuditRequest, v1.ListAuditResponse]
-	register                     *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
-	login                        *connect.Client[v1.LoginRequest, v1.LoginResponse]
-	logout                       *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
-	getUsage                     *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
-	getMyBillingOverview         *connect.Client[v1.GetMyBillingOverviewRequest, v1.GetMyBillingOverviewResponse]
-	listMyRequestLogs            *connect.Client[v1.ListMyRequestLogsRequest, v1.ListMyRequestLogsResponse]
-	getAccountBilling            *connect.Client[v1.GetAccountBillingRequest, v1.GetAccountBillingResponse]
-	updateAccountBilling         *connect.Client[v1.UpdateAccountBillingRequest, v1.UpdateAccountBillingResponse]
-	getAccount                   *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
-	getHomeGreetings             *connect.Client[v1.GetHomeGreetingsRequest, v1.GetHomeGreetingsResponse]
-	updateAccount                *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
-	listModels                   *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
-	setConversationPresentation  *connect.Client[v1.SetConversationPresentationRequest, v1.SetConversationPresentationResponse]
-	controlClara                 *connect.Client[v1.ControlClaraRequest, v1.ControlClaraResponse]
-	listConversations            *connect.Client[v1.ListConversationsRequest, v1.ListConversationsResponse]
-	listConversationActivity     *connect.Client[v1.ListConversationActivityRequest, v1.ListConversationActivityResponse]
-	watchConversationWorkspace   *connect.Client[v1.WatchConversationWorkspaceRequest, v1.WatchConversationWorkspaceResponse]
-	markConversationRead         *connect.Client[v1.MarkConversationReadRequest, v1.MarkConversationReadResponse]
-	createConversation           *connect.Client[v1.CreateConversationRequest, v1.CreateConversationResponse]
-	saveTemporaryConversation    *connect.Client[v1.SaveTemporaryConversationRequest, v1.SaveTemporaryConversationResponse]
-	discardTemporaryConversation *connect.Client[v1.DiscardTemporaryConversationRequest, v1.DiscardTemporaryConversationResponse]
-	updateConversation           *connect.Client[v1.UpdateConversationRequest, v1.UpdateConversationResponse]
-	setConversationLocked        *connect.Client[v1.SetConversationLockedRequest, v1.SetConversationLockedResponse]
-	branchConversation           *connect.Client[v1.BranchConversationRequest, v1.BranchConversationResponse]
-	compressConversation         *connect.Client[v1.CompressConversationRequest, v1.CompressConversationResponse]
-	setPlanMode                  *connect.Client[v1.SetPlanModeRequest, v1.SetPlanModeResponse]
-	approvePlan                  *connect.Client[v1.ApprovePlanRequest, v1.ApprovePlanResponse]
-	controlPlan                  *connect.Client[v1.ControlPlanRequest, v1.ControlPlanResponse]
-	setMessageFeedback           *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
-	listAdminMessageFeedback     *connect.Client[v1.ListAdminMessageFeedbackRequest, v1.ListAdminMessageFeedbackResponse]
-	getAdminMessageFeedback      *connect.Client[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse]
-	getToolCallDetails           *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
-	getGoal                      *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
-	setGoal                      *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
-	deleteConversation           *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
-	getTimeline                  *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
-	sendMessage                  *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
-	regenerateReply              *connect.Client[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse]
-	continueTurn                 *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
-	answerQuestion               *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
-	confirmInterruptedTurn       *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
-	retryChannelDelivery         *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
-	stopTurn                     *connect.Client[v1.StopTurnRequest, v1.StopTurnResponse]
-	watchConversation            *connect.Client[v1.WatchConversationRequest, v1.WatchConversationResponse]
-	searchMessages               *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
-	createDownload               *connect.Client[v1.CreateDownloadRequest, v1.CreateDownloadResponse]
-	makeDirectory                *connect.Client[v1.MakeDirectoryRequest, v1.MakeDirectoryResponse]
-	moveFile                     *connect.Client[v1.MoveFileRequest, v1.MoveFileResponse]
-	copyFile                     *connect.Client[v1.CopyFileRequest, v1.CopyFileResponse]
-	deleteFile                   *connect.Client[v1.DeleteFileRequest, v1.DeleteFileResponse]
-	deleteFiles                  *connect.Client[v1.DeleteFilesRequest, v1.DeleteFilesResponse]
-	listTrash                    *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
-	restoreTrash                 *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
-	purgeTrash                   *connect.Client[v1.PurgeTrashRequest, v1.PurgeTrashResponse]
-	clearTrash                   *connect.Client[v1.ClearTrashRequest, v1.ClearTrashResponse]
-	probeDevice                  *connect.Client[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse]
-	listFiles                    *connect.Client[v1.ListFilesRequest, v1.ListFilesResponse]
-	listConversationFiles        *connect.Client[v1.ListConversationFilesRequest, v1.ListConversationFilesResponse]
-	listSkills                   *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
-	listDevices                  *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
-	putDevice                    *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
-	setDeviceEnabled             *connect.Client[v1.SetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
-	deleteDevice                 *connect.Client[v1.DeleteDeviceRequest, v1.DeleteDeviceResponse]
-	createSSHKey                 *connect.Client[v1.CreateSSHKeyRequest, v1.CreateSSHKeyResponse]
-	deleteSSHKey                 *connect.Client[v1.DeleteSSHKeyRequest, v1.DeleteSSHKeyResponse]
-	getSpeech                    *connect.Client[v1.GetSpeechRequest, v1.GetSpeechResponse]
-	setSpeech                    *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
-	streamMessageSpeech          *connect.Client[v1.StreamMessageSpeechRequest, v1.StreamMessageSpeechResponse]
-	synthesizeSpeech             *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
-	listAutomations              *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
-	putAutomation                *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
-	deleteAutomation             *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
-	listAutomationMessages       *connect.Client[v1.ListAutomationMessagesRequest, v1.ListAutomationMessagesResponse]
-	addAutomationMessage         *connect.Client[v1.AddAutomationMessageRequest, v1.AddAutomationMessageResponse]
-	markAutomationMessageRead    *connect.Client[v1.MarkAutomationMessageReadRequest, v1.MarkAutomationMessageReadResponse]
-	deleteAutomationMessage      *connect.Client[v1.DeleteAutomationMessageRequest, v1.DeleteAutomationMessageResponse]
-	runAutomationNow             *connect.Client[v1.RunAutomationNowRequest, v1.RunAutomationNowResponse]
-	getAutomationInboxToken      *connect.Client[v1.GetAutomationInboxTokenRequest, v1.GetAutomationInboxTokenResponse]
-	rotateAutomationInboxToken   *connect.Client[v1.RotateAutomationInboxTokenRequest, v1.RotateAutomationInboxTokenResponse]
-	listAgentTicks               *connect.Client[v1.ListAgentTicksRequest, v1.ListAgentTicksResponse]
-	listTickSubscriptions        *connect.Client[v1.ListTickSubscriptionsRequest, v1.ListTickSubscriptionsResponse]
-	putTickSubscription          *connect.Client[v1.PutTickSubscriptionRequest, v1.PutTickSubscriptionResponse]
-	deleteTickSubscription       *connect.Client[v1.DeleteTickSubscriptionRequest, v1.DeleteTickSubscriptionResponse]
-	listChannels                 *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
-	putChannel                   *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
-	deleteChannel                *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
-	createChannelPairing         *connect.Client[v1.CreateChannelPairingRequest, v1.CreateChannelPairingResponse]
-	checkChannelPairing          *connect.Client[v1.CheckChannelPairingRequest, v1.CheckChannelPairingResponse]
-	startWeChat                  *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
-	checkWeChat                  *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
-	getDiagnostics               *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
-	getRuntimeSettings           *connect.Client[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse]
-	updateRuntimeSettings        *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
-	getAdminAccount              *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
-	editAccount                  *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
-	issueLoginLink               *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
-	redeemLoginLink              *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
-	revealModelChannelValue      *connect.Client[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse]
-	switchManagedModelUpstream   *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
-	listRoutingOptions           *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
-	discoverChannelModels        *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
-	listModelChannels            *connect.Client[v1.ListModelChannelsRequest, v1.ListModelChannelsResponse]
-	putModelChannel              *connect.Client[v1.PutModelChannelRequest, v1.PutModelChannelResponse]
-	deleteModelChannel           *connect.Client[v1.DeleteModelChannelRequest, v1.DeleteModelChannelResponse]
-	listManagedModels            *connect.Client[v1.ListManagedModelsRequest, v1.ListManagedModelsResponse]
-	putManagedModel              *connect.Client[v1.PutManagedModelRequest, v1.PutManagedModelResponse]
-	deleteManagedModel           *connect.Client[v1.DeleteManagedModelRequest, v1.DeleteManagedModelResponse]
-	getRequestLogBody            *connect.Client[v1.GetRequestLogBodyRequest, v1.GetRequestLogBodyResponse]
-	createRequestLogExport       *connect.Client[v1.CreateRequestLogExportRequest, v1.CreateRequestLogExportResponse]
-	listRequestLogs              *connect.Client[v1.ListRequestLogsRequest, v1.ListRequestLogsResponse]
-	watchRequestLogs             *connect.Client[v1.WatchRequestLogsRequest, v1.WatchRequestLogsResponse]
-	clearRequestLogs             *connect.Client[v1.ClearRequestLogsRequest, v1.ClearRequestLogsResponse]
-	getLogRetention              *connect.Client[v1.GetLogRetentionRequest, v1.GetLogRetentionResponse]
-	setLogRetention              *connect.Client[v1.SetLogRetentionRequest, v1.SetLogRetentionResponse]
-	exportRequestLogs            *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
-	exportAudit                  *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
-	getConversationContext       *connect.Client[v1.GetConversationContextRequest, v1.GetConversationContextResponse]
+	getClara                             *connect.Client[v1.GetClaraRequest, v1.GetClaraResponse]
+	sendClaraMessage                     *connect.Client[v1.SendClaraMessageRequest, v1.SendClaraMessageResponse]
+	getClaraTimeline                     *connect.Client[v1.GetClaraTimelineRequest, v1.GetClaraTimelineResponse]
+	setClaraMessageReaction              *connect.Client[v1.SetClaraMessageReactionRequest, v1.SetClaraMessageReactionResponse]
+	watchClara                           *connect.Client[v1.WatchClaraRequest, v1.WatchClaraResponse]
+	stopClaraRun                         *connect.Client[v1.StopClaraRunRequest, v1.StopClaraRunResponse]
+	rewriteClaraContext                  *connect.Client[v1.RewriteClaraContextRequest, v1.RewriteClaraContextResponse]
+	foldConversation                     *connect.Client[v1.FoldConversationRequest, v1.FoldConversationResponse]
+	updateComposerSettings               *connect.Client[v1.UpdateComposerSettingsRequest, v1.UpdateComposerSettingsResponse]
+	getMessageQueue                      *connect.Client[v1.GetMessageQueueRequest, v1.GetMessageQueueResponse]
+	updateMessageQueue                   *connect.Client[v1.UpdateMessageQueueRequest, v1.UpdateMessageQueueResponse]
+	getPreferences                       *connect.Client[v1.GetPreferencesRequest, v1.GetPreferencesResponse]
+	updateTimezone                       *connect.Client[v1.UpdateTimezoneRequest, v1.UpdateTimezoneResponse]
+	updateAppearance                     *connect.Client[v1.UpdateAppearanceRequest, v1.UpdateAppearanceResponse]
+	updateSidebarSettings                *connect.Client[v1.UpdateSidebarSettingsRequest, v1.UpdateSidebarSettingsResponse]
+	getSidebar                           *connect.Client[v1.GetSidebarRequest, v1.GetSidebarResponse]
+	putSidebarGroup                      *connect.Client[v1.PutSidebarGroupRequest, v1.PutSidebarGroupResponse]
+	deleteSidebarGroup                   *connect.Client[v1.DeleteSidebarGroupRequest, v1.DeleteSidebarGroupResponse]
+	reorderSidebar                       *connect.Client[v1.ReorderSidebarRequest, v1.ReorderSidebarResponse]
+	moveSidebarConversation              *connect.Client[v1.MoveSidebarConversationRequest, v1.MoveSidebarConversationResponse]
+	getAuthMethods                       *connect.Client[v1.GetAuthMethodsRequest, v1.GetAuthMethodsResponse]
+	getAccountSecurity                   *connect.Client[v1.GetAccountSecurityRequest, v1.GetAccountSecurityResponse]
+	verifySecurityPassword               *connect.Client[v1.VerifySecurityPasswordRequest, v1.VerifySecurityPasswordResponse]
+	beginPasskeyRegistration             *connect.Client[v1.BeginPasskeyRegistrationRequest, v1.PasskeyOptions]
+	finishPasskeyRegistration            *connect.Client[v1.FinishPasskeyRegistrationRequest, v1.FinishPasskeyRegistrationResponse]
+	beginPasskeyLogin                    *connect.Client[v1.BeginPasskeyLoginRequest, v1.PasskeyOptions]
+	finishPasskeyLogin                   *connect.Client[v1.FinishPasskeyLoginRequest, v1.LoginResponse]
+	beginPasskeyReauth                   *connect.Client[v1.BeginPasskeyReauthRequest, v1.PasskeyOptions]
+	finishPasskeyReauth                  *connect.Client[v1.FinishPasskeyReauthRequest, v1.FinishPasskeyReauthResponse]
+	renamePasskey                        *connect.Client[v1.RenamePasskeyRequest, v1.RenamePasskeyResponse]
+	removePasskey                        *connect.Client[v1.RemovePasskeyRequest, v1.RemovePasskeyResponse]
+	beginEmailChange                     *connect.Client[v1.BeginEmailChangeRequest, v1.BeginEmailChangeResponse]
+	confirmEmailChange                   *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
+	beginOIDCLink                        *connect.Client[v1.BeginOIDCLinkRequest, v1.OIDCAuthorization]
+	beginOIDCReauth                      *connect.Client[v1.BeginOIDCReauthRequest, v1.OIDCAuthorization]
+	removeOIDCIdentity                   *connect.Client[v1.RemoveOIDCIdentityRequest, v1.RemoveOIDCIdentityResponse]
+	changePassword                       *connect.Client[v1.ChangePasswordRequest, v1.ChangePasswordResponse]
+	beginAuthenticatorSetup              *connect.Client[v1.BeginAuthenticatorSetupRequest, v1.BeginAuthenticatorSetupResponse]
+	confirmAuthenticatorSetup            *connect.Client[v1.ConfirmAuthenticatorSetupRequest, v1.AuthenticatorRecoveryCodesResponse]
+	disableAuthenticator                 *connect.Client[v1.DisableAuthenticatorRequest, v1.DisableAuthenticatorResponse]
+	regenerateAuthenticatorRecoveryCodes *connect.Client[v1.RegenerateAuthenticatorRecoveryCodesRequest, v1.AuthenticatorRecoveryCodesResponse]
+	completeMFALogin                     *connect.Client[v1.CompleteMFALoginRequest, v1.LoginResponse]
+	verifySessionAuthenticator           *connect.Client[v1.VerifySessionAuthenticatorRequest, v1.VerifySessionAuthenticatorResponse]
+	listSessions                         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession                        *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	revokeAllSessions                    *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
+	trustCurrentDevice                   *connect.Client[v1.TrustCurrentDeviceRequest, v1.TrustCurrentDeviceResponse]
+	removeTrustedDevice                  *connect.Client[v1.RemoveTrustedDeviceRequest, v1.RemoveTrustedDeviceResponse]
+	listSecurityHistory                  *connect.Client[v1.ListSecurityHistoryRequest, v1.ListSecurityHistoryResponse]
+	getAPIKey                            *connect.Client[v1.GetAPIKeyRequest, v1.GetAPIKeyResponse]
+	rotateAPIKey                         *connect.Client[v1.RotateAPIKeyRequest, v1.RotateAPIKeyResponse]
+	listAccounts                         *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
+	createAccount                        *connect.Client[v1.CreateAccountRequest, v1.CreateAccountResponse]
+	deleteAccount                        *connect.Client[v1.DeleteAccountRequest, v1.DeleteAccountResponse]
+	listAudit                            *connect.Client[v1.ListAuditRequest, v1.ListAuditResponse]
+	register                             *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
+	login                                *connect.Client[v1.LoginRequest, v1.LoginResponse]
+	logout                               *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
+	getUsage                             *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	getMyBillingOverview                 *connect.Client[v1.GetMyBillingOverviewRequest, v1.GetMyBillingOverviewResponse]
+	listMyRequestLogs                    *connect.Client[v1.ListMyRequestLogsRequest, v1.ListMyRequestLogsResponse]
+	getAccountBilling                    *connect.Client[v1.GetAccountBillingRequest, v1.GetAccountBillingResponse]
+	updateAccountBilling                 *connect.Client[v1.UpdateAccountBillingRequest, v1.UpdateAccountBillingResponse]
+	getAccount                           *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
+	getHomeGreetings                     *connect.Client[v1.GetHomeGreetingsRequest, v1.GetHomeGreetingsResponse]
+	updateAccount                        *connect.Client[v1.UpdateAccountRequest, v1.UpdateAccountResponse]
+	updateAccountName                    *connect.Client[v1.UpdateAccountNameRequest, v1.UpdateAccountNameResponse]
+	deleteOwnAccount                     *connect.Client[v1.DeleteOwnAccountRequest, v1.DeleteOwnAccountResponse]
+	listModels                           *connect.Client[v1.ListModelsRequest, v1.ListModelsResponse]
+	setConversationPresentation          *connect.Client[v1.SetConversationPresentationRequest, v1.SetConversationPresentationResponse]
+	controlClara                         *connect.Client[v1.ControlClaraRequest, v1.ControlClaraResponse]
+	listConversations                    *connect.Client[v1.ListConversationsRequest, v1.ListConversationsResponse]
+	listConversationActivity             *connect.Client[v1.ListConversationActivityRequest, v1.ListConversationActivityResponse]
+	watchConversationWorkspace           *connect.Client[v1.WatchConversationWorkspaceRequest, v1.WatchConversationWorkspaceResponse]
+	markConversationRead                 *connect.Client[v1.MarkConversationReadRequest, v1.MarkConversationReadResponse]
+	createConversation                   *connect.Client[v1.CreateConversationRequest, v1.CreateConversationResponse]
+	saveTemporaryConversation            *connect.Client[v1.SaveTemporaryConversationRequest, v1.SaveTemporaryConversationResponse]
+	discardTemporaryConversation         *connect.Client[v1.DiscardTemporaryConversationRequest, v1.DiscardTemporaryConversationResponse]
+	updateConversation                   *connect.Client[v1.UpdateConversationRequest, v1.UpdateConversationResponse]
+	setConversationLocked                *connect.Client[v1.SetConversationLockedRequest, v1.SetConversationLockedResponse]
+	branchConversation                   *connect.Client[v1.BranchConversationRequest, v1.BranchConversationResponse]
+	compressConversation                 *connect.Client[v1.CompressConversationRequest, v1.CompressConversationResponse]
+	setPlanMode                          *connect.Client[v1.SetPlanModeRequest, v1.SetPlanModeResponse]
+	approvePlan                          *connect.Client[v1.ApprovePlanRequest, v1.ApprovePlanResponse]
+	controlPlan                          *connect.Client[v1.ControlPlanRequest, v1.ControlPlanResponse]
+	setMessageFeedback                   *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
+	listAdminMessageFeedback             *connect.Client[v1.ListAdminMessageFeedbackRequest, v1.ListAdminMessageFeedbackResponse]
+	getAdminMessageFeedback              *connect.Client[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse]
+	getToolCallDetails                   *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
+	getGoal                              *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
+	setGoal                              *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
+	deleteConversation                   *connect.Client[v1.DeleteConversationRequest, v1.DeleteConversationResponse]
+	getTimeline                          *connect.Client[v1.GetTimelineRequest, v1.GetTimelineResponse]
+	sendMessage                          *connect.Client[v1.SendMessageRequest, v1.SendMessageResponse]
+	regenerateReply                      *connect.Client[v1.RegenerateReplyRequest, v1.RegenerateReplyResponse]
+	continueTurn                         *connect.Client[v1.ContinueTurnRequest, v1.ContinueTurnResponse]
+	answerQuestion                       *connect.Client[v1.AnswerQuestionRequest, v1.AnswerQuestionResponse]
+	confirmInterruptedTurn               *connect.Client[v1.ConfirmInterruptedTurnRequest, v1.ConfirmInterruptedTurnResponse]
+	retryChannelDelivery                 *connect.Client[v1.RetryChannelDeliveryRequest, v1.RetryChannelDeliveryResponse]
+	stopTurn                             *connect.Client[v1.StopTurnRequest, v1.StopTurnResponse]
+	watchConversation                    *connect.Client[v1.WatchConversationRequest, v1.WatchConversationResponse]
+	searchMessages                       *connect.Client[v1.SearchMessagesRequest, v1.SearchMessagesResponse]
+	createDownload                       *connect.Client[v1.CreateDownloadRequest, v1.CreateDownloadResponse]
+	makeDirectory                        *connect.Client[v1.MakeDirectoryRequest, v1.MakeDirectoryResponse]
+	moveFile                             *connect.Client[v1.MoveFileRequest, v1.MoveFileResponse]
+	copyFile                             *connect.Client[v1.CopyFileRequest, v1.CopyFileResponse]
+	deleteFile                           *connect.Client[v1.DeleteFileRequest, v1.DeleteFileResponse]
+	deleteFiles                          *connect.Client[v1.DeleteFilesRequest, v1.DeleteFilesResponse]
+	listTrash                            *connect.Client[v1.ListTrashRequest, v1.ListTrashResponse]
+	restoreTrash                         *connect.Client[v1.RestoreTrashRequest, v1.RestoreTrashResponse]
+	purgeTrash                           *connect.Client[v1.PurgeTrashRequest, v1.PurgeTrashResponse]
+	clearTrash                           *connect.Client[v1.ClearTrashRequest, v1.ClearTrashResponse]
+	probeDevice                          *connect.Client[v1.ProbeDeviceRequest, v1.ProbeDeviceResponse]
+	listFiles                            *connect.Client[v1.ListFilesRequest, v1.ListFilesResponse]
+	listConversationFiles                *connect.Client[v1.ListConversationFilesRequest, v1.ListConversationFilesResponse]
+	listSkills                           *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
+	listDevices                          *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
+	putDevice                            *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
+	setDeviceEnabled                     *connect.Client[v1.SetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
+	deleteDevice                         *connect.Client[v1.DeleteDeviceRequest, v1.DeleteDeviceResponse]
+	createSSHKey                         *connect.Client[v1.CreateSSHKeyRequest, v1.CreateSSHKeyResponse]
+	deleteSSHKey                         *connect.Client[v1.DeleteSSHKeyRequest, v1.DeleteSSHKeyResponse]
+	getSpeech                            *connect.Client[v1.GetSpeechRequest, v1.GetSpeechResponse]
+	setSpeech                            *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
+	streamMessageSpeech                  *connect.Client[v1.StreamMessageSpeechRequest, v1.StreamMessageSpeechResponse]
+	synthesizeSpeech                     *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
+	listAutomations                      *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
+	putAutomation                        *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
+	deleteAutomation                     *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
+	listAutomationRuns                   *connect.Client[v1.ListAutomationRunsRequest, v1.ListAutomationRunsResponse]
+	listAutomationMessages               *connect.Client[v1.ListAutomationMessagesRequest, v1.ListAutomationMessagesResponse]
+	addAutomationMessage                 *connect.Client[v1.AddAutomationMessageRequest, v1.AddAutomationMessageResponse]
+	markAutomationMessageRead            *connect.Client[v1.MarkAutomationMessageReadRequest, v1.MarkAutomationMessageReadResponse]
+	deleteAutomationMessage              *connect.Client[v1.DeleteAutomationMessageRequest, v1.DeleteAutomationMessageResponse]
+	runAutomationNow                     *connect.Client[v1.RunAutomationNowRequest, v1.RunAutomationNowResponse]
+	getAutomationInboxToken              *connect.Client[v1.GetAutomationInboxTokenRequest, v1.GetAutomationInboxTokenResponse]
+	rotateAutomationInboxToken           *connect.Client[v1.RotateAutomationInboxTokenRequest, v1.RotateAutomationInboxTokenResponse]
+	listAgentTicks                       *connect.Client[v1.ListAgentTicksRequest, v1.ListAgentTicksResponse]
+	listTickSubscriptions                *connect.Client[v1.ListTickSubscriptionsRequest, v1.ListTickSubscriptionsResponse]
+	putTickSubscription                  *connect.Client[v1.PutTickSubscriptionRequest, v1.PutTickSubscriptionResponse]
+	deleteTickSubscription               *connect.Client[v1.DeleteTickSubscriptionRequest, v1.DeleteTickSubscriptionResponse]
+	listChannels                         *connect.Client[v1.ListChannelsRequest, v1.ListChannelsResponse]
+	putChannel                           *connect.Client[v1.PutChannelRequest, v1.PutChannelResponse]
+	deleteChannel                        *connect.Client[v1.DeleteChannelRequest, v1.DeleteChannelResponse]
+	createChannelPairing                 *connect.Client[v1.CreateChannelPairingRequest, v1.CreateChannelPairingResponse]
+	checkChannelPairing                  *connect.Client[v1.CheckChannelPairingRequest, v1.CheckChannelPairingResponse]
+	startWeChat                          *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
+	checkWeChat                          *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
+	getDiagnostics                       *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
+	getRuntimeSettings                   *connect.Client[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse]
+	updateRuntimeSettings                *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
+	getAdminAccount                      *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
+	editAccount                          *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
+	issueLoginLink                       *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
+	redeemLoginLink                      *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
+	revealModelChannelValue              *connect.Client[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse]
+	switchManagedModelUpstream           *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
+	listRoutingOptions                   *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
+	discoverChannelModels                *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
+	listModelChannels                    *connect.Client[v1.ListModelChannelsRequest, v1.ListModelChannelsResponse]
+	putModelChannel                      *connect.Client[v1.PutModelChannelRequest, v1.PutModelChannelResponse]
+	deleteModelChannel                   *connect.Client[v1.DeleteModelChannelRequest, v1.DeleteModelChannelResponse]
+	listManagedModels                    *connect.Client[v1.ListManagedModelsRequest, v1.ListManagedModelsResponse]
+	putManagedModel                      *connect.Client[v1.PutManagedModelRequest, v1.PutManagedModelResponse]
+	deleteManagedModel                   *connect.Client[v1.DeleteManagedModelRequest, v1.DeleteManagedModelResponse]
+	getRequestLogBody                    *connect.Client[v1.GetRequestLogBodyRequest, v1.GetRequestLogBodyResponse]
+	createRequestLogExport               *connect.Client[v1.CreateRequestLogExportRequest, v1.CreateRequestLogExportResponse]
+	listRequestLogs                      *connect.Client[v1.ListRequestLogsRequest, v1.ListRequestLogsResponse]
+	watchRequestLogs                     *connect.Client[v1.WatchRequestLogsRequest, v1.WatchRequestLogsResponse]
+	clearRequestLogs                     *connect.Client[v1.ClearRequestLogsRequest, v1.ClearRequestLogsResponse]
+	getLogRetention                      *connect.Client[v1.GetLogRetentionRequest, v1.GetLogRetentionResponse]
+	setLogRetention                      *connect.Client[v1.SetLogRetentionRequest, v1.SetLogRetentionResponse]
+	exportRequestLogs                    *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
+	exportAudit                          *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
+	getConversationContext               *connect.Client[v1.GetConversationContextRequest, v1.GetConversationContextResponse]
 }
 
 // GetClara calls cloud.v1.CloudService.GetClara.
@@ -2257,6 +2413,37 @@ func (c *cloudServiceClient) ChangePassword(ctx context.Context, req *connect.Re
 	return c.changePassword.CallUnary(ctx, req)
 }
 
+// BeginAuthenticatorSetup calls cloud.v1.CloudService.BeginAuthenticatorSetup.
+func (c *cloudServiceClient) BeginAuthenticatorSetup(ctx context.Context, req *connect.Request[v1.BeginAuthenticatorSetupRequest]) (*connect.Response[v1.BeginAuthenticatorSetupResponse], error) {
+	return c.beginAuthenticatorSetup.CallUnary(ctx, req)
+}
+
+// ConfirmAuthenticatorSetup calls cloud.v1.CloudService.ConfirmAuthenticatorSetup.
+func (c *cloudServiceClient) ConfirmAuthenticatorSetup(ctx context.Context, req *connect.Request[v1.ConfirmAuthenticatorSetupRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error) {
+	return c.confirmAuthenticatorSetup.CallUnary(ctx, req)
+}
+
+// DisableAuthenticator calls cloud.v1.CloudService.DisableAuthenticator.
+func (c *cloudServiceClient) DisableAuthenticator(ctx context.Context, req *connect.Request[v1.DisableAuthenticatorRequest]) (*connect.Response[v1.DisableAuthenticatorResponse], error) {
+	return c.disableAuthenticator.CallUnary(ctx, req)
+}
+
+// RegenerateAuthenticatorRecoveryCodes calls
+// cloud.v1.CloudService.RegenerateAuthenticatorRecoveryCodes.
+func (c *cloudServiceClient) RegenerateAuthenticatorRecoveryCodes(ctx context.Context, req *connect.Request[v1.RegenerateAuthenticatorRecoveryCodesRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error) {
+	return c.regenerateAuthenticatorRecoveryCodes.CallUnary(ctx, req)
+}
+
+// CompleteMFALogin calls cloud.v1.CloudService.CompleteMFALogin.
+func (c *cloudServiceClient) CompleteMFALogin(ctx context.Context, req *connect.Request[v1.CompleteMFALoginRequest]) (*connect.Response[v1.LoginResponse], error) {
+	return c.completeMFALogin.CallUnary(ctx, req)
+}
+
+// VerifySessionAuthenticator calls cloud.v1.CloudService.VerifySessionAuthenticator.
+func (c *cloudServiceClient) VerifySessionAuthenticator(ctx context.Context, req *connect.Request[v1.VerifySessionAuthenticatorRequest]) (*connect.Response[v1.VerifySessionAuthenticatorResponse], error) {
+	return c.verifySessionAuthenticator.CallUnary(ctx, req)
+}
+
 // ListSessions calls cloud.v1.CloudService.ListSessions.
 func (c *cloudServiceClient) ListSessions(ctx context.Context, req *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	return c.listSessions.CallUnary(ctx, req)
@@ -2265,6 +2452,26 @@ func (c *cloudServiceClient) ListSessions(ctx context.Context, req *connect.Requ
 // RevokeSession calls cloud.v1.CloudService.RevokeSession.
 func (c *cloudServiceClient) RevokeSession(ctx context.Context, req *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
 	return c.revokeSession.CallUnary(ctx, req)
+}
+
+// RevokeAllSessions calls cloud.v1.CloudService.RevokeAllSessions.
+func (c *cloudServiceClient) RevokeAllSessions(ctx context.Context, req *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error) {
+	return c.revokeAllSessions.CallUnary(ctx, req)
+}
+
+// TrustCurrentDevice calls cloud.v1.CloudService.TrustCurrentDevice.
+func (c *cloudServiceClient) TrustCurrentDevice(ctx context.Context, req *connect.Request[v1.TrustCurrentDeviceRequest]) (*connect.Response[v1.TrustCurrentDeviceResponse], error) {
+	return c.trustCurrentDevice.CallUnary(ctx, req)
+}
+
+// RemoveTrustedDevice calls cloud.v1.CloudService.RemoveTrustedDevice.
+func (c *cloudServiceClient) RemoveTrustedDevice(ctx context.Context, req *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error) {
+	return c.removeTrustedDevice.CallUnary(ctx, req)
+}
+
+// ListSecurityHistory calls cloud.v1.CloudService.ListSecurityHistory.
+func (c *cloudServiceClient) ListSecurityHistory(ctx context.Context, req *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error) {
+	return c.listSecurityHistory.CallUnary(ctx, req)
 }
 
 // GetAPIKey calls cloud.v1.CloudService.GetAPIKey.
@@ -2350,6 +2557,16 @@ func (c *cloudServiceClient) GetHomeGreetings(ctx context.Context, req *connect.
 // UpdateAccount calls cloud.v1.CloudService.UpdateAccount.
 func (c *cloudServiceClient) UpdateAccount(ctx context.Context, req *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
 	return c.updateAccount.CallUnary(ctx, req)
+}
+
+// UpdateAccountName calls cloud.v1.CloudService.UpdateAccountName.
+func (c *cloudServiceClient) UpdateAccountName(ctx context.Context, req *connect.Request[v1.UpdateAccountNameRequest]) (*connect.Response[v1.UpdateAccountNameResponse], error) {
+	return c.updateAccountName.CallUnary(ctx, req)
+}
+
+// DeleteOwnAccount calls cloud.v1.CloudService.DeleteOwnAccount.
+func (c *cloudServiceClient) DeleteOwnAccount(ctx context.Context, req *connect.Request[v1.DeleteOwnAccountRequest]) (*connect.Response[v1.DeleteOwnAccountResponse], error) {
+	return c.deleteOwnAccount.CallUnary(ctx, req)
 }
 
 // ListModels calls cloud.v1.CloudService.ListModels.
@@ -2659,6 +2876,11 @@ func (c *cloudServiceClient) DeleteAutomation(ctx context.Context, req *connect.
 	return c.deleteAutomation.CallUnary(ctx, req)
 }
 
+// ListAutomationRuns calls cloud.v1.CloudService.ListAutomationRuns.
+func (c *cloudServiceClient) ListAutomationRuns(ctx context.Context, req *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error) {
+	return c.listAutomationRuns.CallUnary(ctx, req)
+}
+
 // ListAutomationMessages calls cloud.v1.CloudService.ListAutomationMessages.
 func (c *cloudServiceClient) ListAutomationMessages(ctx context.Context, req *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error) {
 	return c.listAutomationMessages.CallUnary(ctx, req)
@@ -2945,7 +3167,7 @@ type CloudServiceHandler interface {
 	FinishPasskeyRegistration(context.Context, *connect.Request[v1.FinishPasskeyRegistrationRequest]) (*connect.Response[v1.FinishPasskeyRegistrationResponse], error)
 	// BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
 	BeginPasskeyLogin(context.Context, *connect.Request[v1.BeginPasskeyLoginRequest]) (*connect.Response[v1.PasskeyOptions], error)
-	// FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
+	// FinishPasskeyLogin verifies the passkey and returns a session or an authenticator challenge.
 	FinishPasskeyLogin(context.Context, *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// BeginPasskeyReauth starts passkey reauthentication.
 	BeginPasskeyReauth(context.Context, *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error)
@@ -2965,13 +3187,33 @@ type CloudServiceHandler interface {
 	BeginOIDCReauth(context.Context, *connect.Request[v1.BeginOIDCReauthRequest]) (*connect.Response[v1.OIDCAuthorization], error)
 	// RemoveOIDCIdentity removes a third-party sign-in link from the current account.
 	RemoveOIDCIdentity(context.Context, *connect.Request[v1.RemoveOIDCIdentityRequest]) (*connect.Response[v1.RemoveOIDCIdentityResponse], error)
-	// ChangePassword verifies the old password and sets the new password.
+	// ChangePassword verifies the old password or uses a recently verified session to set the first password.
 	ChangePassword(context.Context, *connect.Request[v1.ChangePasswordRequest]) (*connect.Response[v1.ChangePasswordResponse], error)
-	// ListSessions lists the current account's unexpired sessions.
+	// BeginAuthenticatorSetup starts setting up an authenticator app for the current account.
+	BeginAuthenticatorSetup(context.Context, *connect.Request[v1.BeginAuthenticatorSetupRequest]) (*connect.Response[v1.BeginAuthenticatorSetupResponse], error)
+	// ConfirmAuthenticatorSetup verifies the first authenticator code and enables two-factor sign-in.
+	ConfirmAuthenticatorSetup(context.Context, *connect.Request[v1.ConfirmAuthenticatorSetupRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error)
+	// DisableAuthenticator disables two-factor sign-in after verifying a code.
+	DisableAuthenticator(context.Context, *connect.Request[v1.DisableAuthenticatorRequest]) (*connect.Response[v1.DisableAuthenticatorResponse], error)
+	// RegenerateAuthenticatorRecoveryCodes creates a replacement set of single-use recovery codes.
+	RegenerateAuthenticatorRecoveryCodes(context.Context, *connect.Request[v1.RegenerateAuthenticatorRecoveryCodesRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error)
+	// CompleteMFALogin verifies an authenticator or recovery code and issues a session.
+	CompleteMFALogin(context.Context, *connect.Request[v1.CompleteMFALoginRequest]) (*connect.Response[v1.LoginResponse], error)
+	// VerifySessionAuthenticator verifies the current session for Desktop authorization.
+	VerifySessionAuthenticator(context.Context, *connect.Request[v1.VerifySessionAuthenticatorRequest]) (*connect.Response[v1.VerifySessionAuthenticatorResponse], error)
+	// ListSessions lists the current account's unexpired sessions and trusted devices.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
-	// RevokeSession revokes the specified sign-in session on the current account.
+	// RevokeSession revokes the specified sign-in session and removes trust in its device.
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
-	// GetAPIKey reads the current account's model relay API key summary.
+	// RevokeAllSessions signs out all sessions on the current account and removes trust in all its devices.
+	RevokeAllSessions(context.Context, *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error)
+	// TrustCurrentDevice verifies an authenticator code and trusts the current device.
+	TrustCurrentDevice(context.Context, *connect.Request[v1.TrustCurrentDeviceRequest]) (*connect.Response[v1.TrustCurrentDeviceResponse], error)
+	// RemoveTrustedDevice removes trust in a device without signing out its active session.
+	RemoveTrustedDevice(context.Context, *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error)
+	// ListSecurityHistory paginates recent sign-in and security changes for the current account.
+	ListSecurityHistory(context.Context, *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error)
+	// GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
 	GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error)
 	// RotateAPIKey rotates the model relay API key and returns the new key in this response.
 	RotateAPIKey(context.Context, *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error)
@@ -2995,7 +3237,7 @@ type CloudServiceHandler interface {
 	//
 	// This method requires no session token. Password registration must be enabled.
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
-	// Login signs in with an email address and password and returns a session.
+	// Login verifies an email address and password and returns a session or an authenticator challenge.
 	//
 	// This method requires no session token.
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
@@ -3021,6 +3263,10 @@ type CloudServiceHandler interface {
 	GetHomeGreetings(context.Context, *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error)
 	// UpdateAccount updates whether the current account shows execution details in real time.
 	UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error)
+	// UpdateAccountName sets the current account's display name.
+	UpdateAccountName(context.Context, *connect.Request[v1.UpdateAccountNameRequest]) (*connect.Response[v1.UpdateAccountNameResponse], error)
+	// DeleteOwnAccount permanently deletes the currently verified account.
+	DeleteOwnAccount(context.Context, *connect.Request[v1.DeleteOwnAccountRequest]) (*connect.Response[v1.DeleteOwnAccountResponse], error)
 	// ListModels lists model and reasoning options available to the current account.
 	ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error)
 	// SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
@@ -3160,6 +3406,8 @@ type CloudServiceHandler interface {
 	PutAutomation(context.Context, *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error)
 	// DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
 	DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error)
+	// ListAutomationRuns reads the run history of a single automation.
+	ListAutomationRuns(context.Context, *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error)
 	// ListAutomationMessages paginates messages in an automation rule's inbox.
 	ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error)
 	// AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
@@ -3540,6 +3788,42 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("ChangePassword")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceBeginAuthenticatorSetupHandler := connect.NewUnaryHandler(
+		CloudServiceBeginAuthenticatorSetupProcedure,
+		svc.BeginAuthenticatorSetup,
+		connect.WithSchema(cloudServiceMethods.ByName("BeginAuthenticatorSetup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceConfirmAuthenticatorSetupHandler := connect.NewUnaryHandler(
+		CloudServiceConfirmAuthenticatorSetupProcedure,
+		svc.ConfirmAuthenticatorSetup,
+		connect.WithSchema(cloudServiceMethods.ByName("ConfirmAuthenticatorSetup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDisableAuthenticatorHandler := connect.NewUnaryHandler(
+		CloudServiceDisableAuthenticatorProcedure,
+		svc.DisableAuthenticator,
+		connect.WithSchema(cloudServiceMethods.ByName("DisableAuthenticator")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRegenerateAuthenticatorRecoveryCodesHandler := connect.NewUnaryHandler(
+		CloudServiceRegenerateAuthenticatorRecoveryCodesProcedure,
+		svc.RegenerateAuthenticatorRecoveryCodes,
+		connect.WithSchema(cloudServiceMethods.ByName("RegenerateAuthenticatorRecoveryCodes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceCompleteMFALoginHandler := connect.NewUnaryHandler(
+		CloudServiceCompleteMFALoginProcedure,
+		svc.CompleteMFALogin,
+		connect.WithSchema(cloudServiceMethods.ByName("CompleteMFALogin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceVerifySessionAuthenticatorHandler := connect.NewUnaryHandler(
+		CloudServiceVerifySessionAuthenticatorProcedure,
+		svc.VerifySessionAuthenticator,
+		connect.WithSchema(cloudServiceMethods.ByName("VerifySessionAuthenticator")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListSessionsHandler := connect.NewUnaryHandler(
 		CloudServiceListSessionsProcedure,
 		svc.ListSessions,
@@ -3550,6 +3834,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceRevokeSessionProcedure,
 		svc.RevokeSession,
 		connect.WithSchema(cloudServiceMethods.ByName("RevokeSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRevokeAllSessionsHandler := connect.NewUnaryHandler(
+		CloudServiceRevokeAllSessionsProcedure,
+		svc.RevokeAllSessions,
+		connect.WithSchema(cloudServiceMethods.ByName("RevokeAllSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceTrustCurrentDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceTrustCurrentDeviceProcedure,
+		svc.TrustCurrentDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("TrustCurrentDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRemoveTrustedDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceRemoveTrustedDeviceProcedure,
+		svc.RemoveTrustedDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("RemoveTrustedDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListSecurityHistoryHandler := connect.NewUnaryHandler(
+		CloudServiceListSecurityHistoryProcedure,
+		svc.ListSecurityHistory,
+		connect.WithSchema(cloudServiceMethods.ByName("ListSecurityHistory")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceGetAPIKeyHandler := connect.NewUnaryHandler(
@@ -3652,6 +3960,18 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceUpdateAccountProcedure,
 		svc.UpdateAccount,
 		connect.WithSchema(cloudServiceMethods.ByName("UpdateAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateAccountNameHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateAccountNameProcedure,
+		svc.UpdateAccountName,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateAccountName")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteOwnAccountHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteOwnAccountProcedure,
+		svc.DeleteOwnAccount,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteOwnAccount")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceListModelsHandler := connect.NewUnaryHandler(
@@ -4020,6 +4340,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DeleteAutomation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListAutomationRunsHandler := connect.NewUnaryHandler(
+		CloudServiceListAutomationRunsProcedure,
+		svc.ListAutomationRuns,
+		connect.WithSchema(cloudServiceMethods.ByName("ListAutomationRuns")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListAutomationMessagesHandler := connect.NewUnaryHandler(
 		CloudServiceListAutomationMessagesProcedure,
 		svc.ListAutomationMessages,
@@ -4366,10 +4692,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceRemoveOIDCIdentityHandler.ServeHTTP(w, r)
 		case CloudServiceChangePasswordProcedure:
 			cloudServiceChangePasswordHandler.ServeHTTP(w, r)
+		case CloudServiceBeginAuthenticatorSetupProcedure:
+			cloudServiceBeginAuthenticatorSetupHandler.ServeHTTP(w, r)
+		case CloudServiceConfirmAuthenticatorSetupProcedure:
+			cloudServiceConfirmAuthenticatorSetupHandler.ServeHTTP(w, r)
+		case CloudServiceDisableAuthenticatorProcedure:
+			cloudServiceDisableAuthenticatorHandler.ServeHTTP(w, r)
+		case CloudServiceRegenerateAuthenticatorRecoveryCodesProcedure:
+			cloudServiceRegenerateAuthenticatorRecoveryCodesHandler.ServeHTTP(w, r)
+		case CloudServiceCompleteMFALoginProcedure:
+			cloudServiceCompleteMFALoginHandler.ServeHTTP(w, r)
+		case CloudServiceVerifySessionAuthenticatorProcedure:
+			cloudServiceVerifySessionAuthenticatorHandler.ServeHTTP(w, r)
 		case CloudServiceListSessionsProcedure:
 			cloudServiceListSessionsHandler.ServeHTTP(w, r)
 		case CloudServiceRevokeSessionProcedure:
 			cloudServiceRevokeSessionHandler.ServeHTTP(w, r)
+		case CloudServiceRevokeAllSessionsProcedure:
+			cloudServiceRevokeAllSessionsHandler.ServeHTTP(w, r)
+		case CloudServiceTrustCurrentDeviceProcedure:
+			cloudServiceTrustCurrentDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceRemoveTrustedDeviceProcedure:
+			cloudServiceRemoveTrustedDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceListSecurityHistoryProcedure:
+			cloudServiceListSecurityHistoryHandler.ServeHTTP(w, r)
 		case CloudServiceGetAPIKeyProcedure:
 			cloudServiceGetAPIKeyHandler.ServeHTTP(w, r)
 		case CloudServiceRotateAPIKeyProcedure:
@@ -4404,6 +4750,10 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceGetHomeGreetingsHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateAccountProcedure:
 			cloudServiceUpdateAccountHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateAccountNameProcedure:
+			cloudServiceUpdateAccountNameHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteOwnAccountProcedure:
+			cloudServiceDeleteOwnAccountHandler.ServeHTTP(w, r)
 		case CloudServiceListModelsProcedure:
 			cloudServiceListModelsHandler.ServeHTTP(w, r)
 		case CloudServiceSetConversationPresentationProcedure:
@@ -4526,6 +4876,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServicePutAutomationHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteAutomationProcedure:
 			cloudServiceDeleteAutomationHandler.ServeHTTP(w, r)
+		case CloudServiceListAutomationRunsProcedure:
+			cloudServiceListAutomationRunsHandler.ServeHTTP(w, r)
 		case CloudServiceListAutomationMessagesProcedure:
 			cloudServiceListAutomationMessagesHandler.ServeHTTP(w, r)
 		case CloudServiceAddAutomationMessageProcedure:
@@ -4773,12 +5125,52 @@ func (UnimplementedCloudServiceHandler) ChangePassword(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ChangePassword is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) BeginAuthenticatorSetup(context.Context, *connect.Request[v1.BeginAuthenticatorSetupRequest]) (*connect.Response[v1.BeginAuthenticatorSetupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.BeginAuthenticatorSetup is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ConfirmAuthenticatorSetup(context.Context, *connect.Request[v1.ConfirmAuthenticatorSetupRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ConfirmAuthenticatorSetup is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DisableAuthenticator(context.Context, *connect.Request[v1.DisableAuthenticatorRequest]) (*connect.Response[v1.DisableAuthenticatorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DisableAuthenticator is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RegenerateAuthenticatorRecoveryCodes(context.Context, *connect.Request[v1.RegenerateAuthenticatorRecoveryCodesRequest]) (*connect.Response[v1.AuthenticatorRecoveryCodesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RegenerateAuthenticatorRecoveryCodes is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CompleteMFALogin(context.Context, *connect.Request[v1.CompleteMFALoginRequest]) (*connect.Response[v1.LoginResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.CompleteMFALogin is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) VerifySessionAuthenticator(context.Context, *connect.Request[v1.VerifySessionAuthenticatorRequest]) (*connect.Response[v1.VerifySessionAuthenticatorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.VerifySessionAuthenticator is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListSessions is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RevokeSession is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RevokeAllSessions(context.Context, *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RevokeAllSessions is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) TrustCurrentDevice(context.Context, *connect.Request[v1.TrustCurrentDeviceRequest]) (*connect.Response[v1.TrustCurrentDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.TrustCurrentDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RemoveTrustedDevice(context.Context, *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RemoveTrustedDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListSecurityHistory(context.Context, *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListSecurityHistory is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error) {
@@ -4847,6 +5239,14 @@ func (UnimplementedCloudServiceHandler) GetHomeGreetings(context.Context, *conne
 
 func (UnimplementedCloudServiceHandler) UpdateAccount(context.Context, *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.UpdateAccount is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateAccountName(context.Context, *connect.Request[v1.UpdateAccountNameRequest]) (*connect.Response[v1.UpdateAccountNameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.UpdateAccountName is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteOwnAccount(context.Context, *connect.Request[v1.DeleteOwnAccountRequest]) (*connect.Response[v1.DeleteOwnAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DeleteOwnAccount is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListModels(context.Context, *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error) {
@@ -5091,6 +5491,10 @@ func (UnimplementedCloudServiceHandler) PutAutomation(context.Context, *connect.
 
 func (UnimplementedCloudServiceHandler) DeleteAutomation(context.Context, *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DeleteAutomation is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListAutomationRuns(context.Context, *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListAutomationRuns is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListAutomationMessages(context.Context, *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error) {

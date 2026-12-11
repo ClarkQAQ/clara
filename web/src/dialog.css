@@ -25,11 +25,6 @@
   gap: 8px;
 }
 
-.dialog-confirmation-checkbox input {
-  flex: none;
-  accent-color: var(--accent);
-}
-
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;

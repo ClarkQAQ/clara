@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AdminHeading } from './admin-components'
 import { backupFilename, backupImportForm, backupSectionLabels, readBackupReport, type BackupReport, type BackupSection } from './admin-backup-request'
 import { apiURL, authorizedRequest } from './api'
+import { Checkbox } from './checkbox'
 import { ConfirmAction } from './dialog'
 import { checkHttpResponse, errorMessage, reasonMessage } from './errors'
 import { Switch } from './form-controls'
@@ -41,7 +42,7 @@ function BackupChoices({available, selected, change, disabled, descriptions}: {
     const description = descriptions?.[section]
     return <SettingRow key={section} label={backupSectionLabels[section]} controlId={field}
       description={description && <span id={field + '-description'}>{description}</span>}>
-      <input id={field} type="checkbox" className="admin-backup-checkbox" checked={selected.includes(section)} disabled={disabled}
+      <Checkbox id={field} className="admin-backup-checkbox" checked={selected.includes(section)} disabled={disabled}
         aria-describedby={description ? field + '-description' : undefined}
         onChange={event => change(event.target.checked ? [...selected, section] : selected.filter(item => item !== section))} />
     </SettingRow>

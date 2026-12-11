@@ -147,11 +147,17 @@ func (s *Service) prepareDeliveryFiles(ctx context.Context, account string, prep
 }
 
 func (s *Service) readOutboundFile(ctx context.Context, account string, item outboundFile) (wire.File, error) {
-	store := s.blobs.ScopedStore
-	if blob.IsConversationFilePath(item.Path) {
-		store = s.blobs.Scope(blob.ConversationFiles)
+	var body []byte
+	var err error
+	if blob.ChatFileID(item.Path) != "" {
+		var content blob.DownloadContent
+		content, err = s.blobs.ChatFileContent(ctx, account, item.Path)
+		if err == nil {
+			body, err = s.blobs.ReadDownload(ctx, content)
+		}
+	} else {
+		body, err = s.blobs.Read(ctx, account, item.Path)
 	}
-	body, err := store.Read(ctx, account, item.Path)
 	if err != nil {
 		if item.SendType != "" && errors.Is(err, fs.ErrNotExist) {
 			return wire.File{}, fmt.Errorf("%w: saved attachment is missing", wire.ErrAttachmentUnavailable)

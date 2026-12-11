@@ -1,6 +1,6 @@
 # Cloud HTTP and Connect APIs
 
-After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. The model relay uses a separate API key generated in account settings.
+After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. Each account has one model relay API key. Copy it from account security settings or retrieve it with `GetAPIKey`. If the existing key is only stored as a digest, the first read replaces it and returns the new key.
 
 Open [docs/api.http](../api.http) in an editor that supports HTTP request files. Enter a local test account's email and password, run `Login`, and copy the returned `token` into `@token`. Use `GetAuthMethods` to verify anonymous access and `GetAccount` to verify the session. Use a Connect client for streaming methods. Each method documents its cursors and response events.
 
@@ -14,14 +14,18 @@ In development, Vite proxies `/api` requests to `CLARA_DEV_BACKEND`, which defau
 
 Page routes are declared in [`web/app-routes.json`](../../web/app-routes.json). Frontend navigation, Vite development and preview, and the Go service share this route table.
 
+File and directory IDs use the `libfile_` prefix. Use the ID returned by the library or workspace APIs in entry selectors, transfers, and file URLs such as `/spaces?file=libfile_01h2xcejqtf2nbrexx3vqjhp41`.
+
 The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
 
 Conversation speech playback uses a Connect RPC server stream. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
 
-## Clara Desktop
+## Connected device Agents
 
-Desktop checks compatibility with `GET /api/desktop/status`. It opens the Cloud authorization page at `/desktop/authorize` in the system browser. A signed-in browser calls `POST /api/desktop/authorize` with the loopback redirect URI and PKCE challenge. Desktop exchanges the returned code through `POST /api/desktop/token` with its verifier and persistent `device_id`. A successful exchange replaces any session for the same account and Desktop installation. The `platform` and `device_name` fields identify the installation in the session list.
+The device-side implementation lives in [internal/deviceagent](../../internal/deviceagent). A host application supplies a credential store, a browser opener, and the Clara Code executable.
 
-Forward WebSocket upgrades on `/api/desktop/connect`. Desktop initiates the connection using its Cloud Desktop session. Browser requests to `POST /api/desktop/devices` and `POST /api/desktop/call` discover and address devices on the current account. The connected device owns the execution and transcript. An offline device retains its listing and becomes available after reconnecting. Route device requests and WebSocket connections to the same Cloud process.
+A device client checks the protocol version with `GET /api/desktop/status` and opens `/desktop/authorize` in the browser. After the user approves, the browser sends the loopback redirect URI and PKCE challenge to `POST /api/desktop/authorize`. The client exchanges the returned code at `POST /api/desktop/token` using its verifier and persistent `device_id`. A successful exchange replaces the previous device session for the same account and installation. The `platform` and `device_name` fields identify the device in the session list.
 
-Desktop model requests use `POST /api/desktop/models/v1/responses` and `POST /api/desktop/models/v1/responses/compact`. Preserve response streaming and disconnect handling in the proxy. These endpoints use the Cloud Agent model catalog and account billing. Cloud request logs retain usage metadata for Desktop model requests, and the transcript stays on the device.
+The device initiates a WebSocket connection to `/api/desktop/connect` using its device session. The Cloud web interface discovers devices on the current account with `POST /api/desktop/devices` and sends requests to a selected device with `POST /api/desktop/call`. The device runs the Agent in a shared folder and keeps its transcript locally. An offline device retains its listing and becomes available after reconnecting. Forward WebSocket upgrades and route device requests and connections to the same Cloud process.
+
+Device model requests use `POST /api/desktop/models/v1/responses` and `POST /api/desktop/models/v1/responses/compact`. Preserve response streaming and disconnect handling in the proxy. These endpoints use the Cloud Agent model catalog and account billing. Cloud request logs retain usage metadata for device model requests.

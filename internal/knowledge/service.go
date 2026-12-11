@@ -30,7 +30,6 @@ const (
 )
 
 var ErrConflict = apperror.New("knowledge_page_changed", "The page revision has changed")
-var ErrNotEmpty = apperror.New("knowledge_page_has_children", "Move or delete child pages first")
 
 type Service struct {
 	DB    *entstore.Store
@@ -189,7 +188,7 @@ func toSpace(space *ent.WikiSpace, role string, shared bool) Space {
 }
 
 func toPage(page *ent.WikiPage) Page {
-	return Page{ID: page.ID, SpaceID: page.SpaceID, ParentID: page.ParentID, Title: page.Title,
+	return Page{ID: page.ID, SpaceID: page.SpaceID, Title: page.Title,
 		Description: page.Description, Tags: page.Tags, Document: page.Document, Revision: page.Revision,
 		CreatedAt: page.CreatedAt, UpdatedAt: page.UpdatedAt, DeletedAt: page.DeletedAt, MetadataRevision: page.MetadataRevision}
 }

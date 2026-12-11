@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/accounts.proto.
  */
 export const file_cloud_v1_accounts: GenFile = /*@__PURE__*/
-  fileDesc("ChdjbG91ZC92MS9hY2NvdW50cy5wcm90bxIIY2xvdWQudjEimwEKB0FjY291bnQSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSFAoMZGV0YWlsc19saXZlGAQgASgIEhAKCGRpc2FibGVkGAUgASgIEhIKCmNyZWF0ZWRfYXQYBiABKAMSFAoMZGlzcGxheV9uYW1lGAcgASgJEhQKDG5vc3RyX3B1YmtleRgIIAEoCSJYCg9SZWdpc3RlclJlcXVlc3QSDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSEAoIdGltZXpvbmUYAyABKAkSEgoKYnJvd3Nlcl9pZBgEIAEoCSJFChBSZWdpc3RlclJlc3BvbnNlEg0KBXRva2VuGAEgASgJEiIKB2FjY291bnQYAiABKAsyES5jbG91ZC52MS5BY2NvdW50IkMKDExvZ2luUmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRISCgpicm93c2VyX2lkGAMgASgJIkIKDUxvZ2luUmVzcG9uc2USDQoFdG9rZW4YASABKAkSIgoHYWNjb3VudBgCIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiDwoNTG9nb3V0UmVxdWVzdCIQCg5Mb2dvdXRSZXNwb25zZSITChFHZXRBY2NvdW50UmVxdWVzdCI4ChJHZXRBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiGQoXR2V0SG9tZUdyZWV0aW5nc1JlcXVlc3QiLQoYR2V0SG9tZUdyZWV0aW5nc1Jlc3BvbnNlEhEKCWdyZWV0aW5ncxgBIAMoCSIsChRVcGRhdGVBY2NvdW50UmVxdWVzdBIUCgxkZXRhaWxzX2xpdmUYASABKAgiOwoVVXBkYXRlQWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbG91ZC52MS5BY2NvdW50IhcKFUdldEF1dGhNZXRob2RzUmVxdWVzdCKFAQoWR2V0QXV0aE1ldGhvZHNSZXNwb25zZRIUCgxyZWdpc3RyYXRpb24YASABKAgSDAoEb2lkYxgCIAMoCRIYChBwYXNza2V5c19lbmFibGVkGAMgASgIEhYKDnBhc3NrZXlfb3JpZ2luGAQgASgJEhUKDW5vc3RyX2VuYWJsZWQYBSABKAgiQwoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EhQKDG9sZF9wYXNzd29yZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSK6AQoHU2Vzc2lvbhIKCgJpZBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEg8KB2N1cnJlbnQYAyABKAgSMAoLY2xpZW50X3R5cGUYBCABKA4yGy5jbG91ZC52MS5TZXNzaW9uQ2xpZW50VHlwZRIPCgdicm93c2VyGAUgASgJEhAKCHBsYXRmb3JtGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJEhQKDHNpZ25lZF9pbl9hdBgIIAEoAyIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IjsKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEiMKCHNlc3Npb25zGAEgAygLMhEuY2xvdWQudjEuU2Vzc2lvbiIiChRSZXZva2VTZXNzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIXChVSZXZva2VTZXNzaW9uUmVzcG9uc2UiEgoQR2V0QVBJS2V5UmVxdWVzdCI6ChFHZXRBUElLZXlSZXNwb25zZRIRCglsYXN0X2ZvdXIYASABKAkSEgoKY3JlYXRlZF9hdBgCIAEoAyIVChNSb3RhdGVBUElLZXlSZXF1ZXN0IjgKFFJvdGF0ZUFQSUtleVJlc3BvbnNlEg0KBXRva2VuGAEgASgJEhEKCWxhc3RfZm91chgCIAEoCSK3AQoTTGlzdEFjY291bnRzUmVxdWVzdBIOCgZzZWFyY2gYASABKAkSEgoFYWRtaW4YAiABKAhIAIgBARIUCgdlbmFibGVkGAMgASgISAGIAQESDAoEZnJvbRgEIAEoAxINCgV1bnRpbBgFIAEoAxIUCgxvbGRlc3RfZmlyc3QYBiABKAgSDgoGY3Vyc29yGAcgASgJEg0KBWxpbWl0GAggASgFQggKBl9hZG1pbkIKCghfZW5hYmxlZCJQChRMaXN0QWNjb3VudHNSZXNwb25zZRIjCghhY2NvdW50cxgBIAMoCzIRLmNsb3VkLnYxLkFjY291bnQSEwoLbmV4dF9jdXJzb3IYAiABKAkiNwoUQ3JlYXRlQWNjb3VudFJlcXVlc3QSDQoFZW1haWwYASABKAkSEAoIcGFzc3dvcmQYAiABKAkiOwoVQ3JlYXRlQWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbG91ZC52MS5BY2NvdW50IiIKFERlbGV0ZUFjY291bnRSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFURlbGV0ZUFjY291bnRSZXNwb25zZSIRCg9HZXRVc2FnZVJlcXVlc3QiZQoQR2V0VXNhZ2VSZXNwb25zZRIOCgZ0b2tlbnMYASABKAMSEwoLdG9rZW5fcXVvdGEYAiABKAMSFQoNc3RvcmFnZV9ieXRlcxgDIAEoAxIVCg1zdG9yYWdlX3F1b3RhGAQgASgDIo0BChJFZGl0QWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSDwoHZW5hYmxlZBgEIAEoCBIQCghwYXNzd29yZBgFIAEoCRIZCgxkaXNwbGF5X25hbWUYBiABKAlIAIgBAUIPCg1fZGlzcGxheV9uYW1lIjkKE0VkaXRBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiIwoVSXNzdWVMb2dpbkxpbmtSZXF1ZXN0EgoKAmlkGAEgASgJIjsKFklzc3VlTG9naW5MaW5rUmVzcG9uc2USDQoFZ3JhbnQYASABKAkSEgoKZXhwaXJlc19hdBgCIAEoAyInChZSZWRlZW1Mb2dpbkxpbmtSZXF1ZXN0Eg0KBWdyYW50GAEgASgJIkwKF1JlZGVlbUxvZ2luTGlua1Jlc3BvbnNlEg0KBXRva2VuGAEgASgJEiIKB2FjY291bnQYAiABKAsyES5jbG91ZC52MS5BY2NvdW50IiQKFkdldEFkbWluQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiPQoXR2V0QWRtaW5BY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQqnQEKEVNlc3Npb25DbGllbnRUeXBlEiMKH1NFU1NJT05fQ0xJRU5UX1RZUEVfVU5TUEVDSUZJRUQQABIfChtTRVNTSU9OX0NMSUVOVF9UWVBFX0JST1dTRVIQARIfChtTRVNTSU9OX0NMSUVOVF9UWVBFX0RFU0tUT1AQAhIhCh1TRVNTSU9OX0NMSUVOVF9UWVBFX0RFTEVHQVRFRBADQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
+  fileDesc("ChdjbG91ZC92MS9hY2NvdW50cy5wcm90bxIIY2xvdWQudjEiuwEKB0FjY291bnQSCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDQoFYWRtaW4YAyABKAgSFAoMZGV0YWlsc19saXZlGAQgASgIEhAKCGRpc2FibGVkGAUgASgIEhIKCmNyZWF0ZWRfYXQYBiABKAMSFAoMZGlzcGxheV9uYW1lGAcgASgJEhQKDG5vc3RyX3B1YmtleRgIIAEoCRIeChZlZmZlY3RpdmVfZGlzcGxheV9uYW1lGAkgASgJIlgKD1JlZ2lzdGVyUmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCRIQCgh0aW1lem9uZRgDIAEoCRISCgpicm93c2VyX2lkGAQgASgJIkUKEFJlZ2lzdGVyUmVzcG9uc2USDQoFdG9rZW4YASABKAkSIgoHYWNjb3VudBgCIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiQwoMTG9naW5SZXF1ZXN0Eg0KBWVtYWlsGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJEhIKCmJyb3dzZXJfaWQYAyABKAkiWQoNTG9naW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCRIiCgdhY2NvdW50GAIgASgLMhEuY2xvdWQudjEuQWNjb3VudBIVCg1tZmFfY2hhbGxlbmdlGAMgASgJIg8KDUxvZ291dFJlcXVlc3QiEAoOTG9nb3V0UmVzcG9uc2UiEwoRR2V0QWNjb3VudFJlcXVlc3QiOAoSR2V0QWNjb3VudFJlc3BvbnNlEiIKB2FjY291bnQYASABKAsyES5jbG91ZC52MS5BY2NvdW50IhkKF0dldEhvbWVHcmVldGluZ3NSZXF1ZXN0Ii0KGEdldEhvbWVHcmVldGluZ3NSZXNwb25zZRIRCglncmVldGluZ3MYASADKAkiLAoUVXBkYXRlQWNjb3VudFJlcXVlc3QSFAoMZGV0YWlsc19saXZlGAEgASgIIjsKFVVwZGF0ZUFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xvdWQudjEuQWNjb3VudCIwChhVcGRhdGVBY2NvdW50TmFtZVJlcXVlc3QSFAoMZGlzcGxheV9uYW1lGAEgASgJIj8KGVVwZGF0ZUFjY291bnROYW1lUmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiGQoXRGVsZXRlT3duQWNjb3VudFJlcXVlc3QiGgoYRGVsZXRlT3duQWNjb3VudFJlc3BvbnNlIhcKFUdldEF1dGhNZXRob2RzUmVxdWVzdCKFAQoWR2V0QXV0aE1ldGhvZHNSZXNwb25zZRIUCgxyZWdpc3RyYXRpb24YASABKAgSDAoEb2lkYxgCIAMoCRIYChBwYXNza2V5c19lbmFibGVkGAMgASgIEhYKDnBhc3NrZXlfb3JpZ2luGAQgASgJEhUKDW5vc3RyX2VuYWJsZWQYBSABKAgiQwoVQ2hhbmdlUGFzc3dvcmRSZXF1ZXN0EhQKDG9sZF9wYXNzd29yZBgBIAEoCRIUCgxuZXdfcGFzc3dvcmQYAiABKAkiGAoWQ2hhbmdlUGFzc3dvcmRSZXNwb25zZSLoAQoHU2Vzc2lvbhIKCgJpZBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDEg8KB2N1cnJlbnQYAyABKAgSMAoLY2xpZW50X3R5cGUYBCABKA4yGy5jbG91ZC52MS5TZXNzaW9uQ2xpZW50VHlwZRIPCgdicm93c2VyGAUgASgJEhAKCHBsYXRmb3JtGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJEhQKDHNpZ25lZF9pbl9hdBgIIAEoAxIZChF0cnVzdGVkX2RldmljZV9pZBgJIAEoCRIRCgljYW5fdHJ1c3QYCiABKAgiFQoTTGlzdFNlc3Npb25zUmVxdWVzdCJtChRMaXN0U2Vzc2lvbnNSZXNwb25zZRIjCghzZXNzaW9ucxgBIAMoCzIRLmNsb3VkLnYxLlNlc3Npb24SMAoPdHJ1c3RlZF9kZXZpY2VzGAIgAygLMhcuY2xvdWQudjEuVHJ1c3RlZERldmljZSKZAQoNVHJ1c3RlZERldmljZRIKCgJpZBgBIAEoCRIwCgtjbGllbnRfdHlwZRgCIAEoDjIbLmNsb3VkLnYxLlNlc3Npb25DbGllbnRUeXBlEg8KB2Jyb3dzZXIYAyABKAkSEAoIcGxhdGZvcm0YBCABKAkSEwoLZGV2aWNlX25hbWUYBSABKAkSEgoKdHJ1c3RlZF9hdBgGIAEoAyIpChlUcnVzdEN1cnJlbnREZXZpY2VSZXF1ZXN0EgwKBGNvZGUYASABKAkiHAoaVHJ1c3RDdXJyZW50RGV2aWNlUmVzcG9uc2UiKAoaUmVtb3ZlVHJ1c3RlZERldmljZVJlcXVlc3QSCgoCaWQYASABKAkiHQobUmVtb3ZlVHJ1c3RlZERldmljZVJlc3BvbnNlIhoKGFJldm9rZUFsbFNlc3Npb25zUmVxdWVzdCIbChlSZXZva2VBbGxTZXNzaW9uc1Jlc3BvbnNlIjsKGkxpc3RTZWN1cml0eUhpc3RvcnlSZXF1ZXN0Eg4KBmN1cnNvchgBIAEoCRINCgVsaW1pdBgCIAEoBSKqAQoNU2VjdXJpdHlFdmVudBIKCgJpZBgBIAEoAxIOCgZhY3Rpb24YAiABKAkSEwoLb2NjdXJyZWRfYXQYAyABKAMSMAoLY2xpZW50X3R5cGUYBCABKA4yGy5jbG91ZC52MS5TZXNzaW9uQ2xpZW50VHlwZRIPCgdicm93c2VyGAUgASgJEhAKCHBsYXRmb3JtGAYgASgJEhMKC2RldmljZV9uYW1lGAcgASgJIlsKG0xpc3RTZWN1cml0eUhpc3RvcnlSZXNwb25zZRInCgZldmVudHMYASADKAsyFy5jbG91ZC52MS5TZWN1cml0eUV2ZW50EhMKC25leHRfY3Vyc29yGAIgASgJIiIKFFJldm9rZVNlc3Npb25SZXF1ZXN0EgoKAmlkGAEgASgJIhcKFVJldm9rZVNlc3Npb25SZXNwb25zZSISChBHZXRBUElLZXlSZXF1ZXN0IkkKEUdldEFQSUtleVJlc3BvbnNlEhEKCWxhc3RfZm91chgBIAEoCRISCgpjcmVhdGVkX2F0GAIgASgDEg0KBXRva2VuGAMgASgJIhUKE1JvdGF0ZUFQSUtleVJlcXVlc3QiOAoUUm90YXRlQVBJS2V5UmVzcG9uc2USDQoFdG9rZW4YASABKAkSEQoJbGFzdF9mb3VyGAIgASgJIrcBChNMaXN0QWNjb3VudHNSZXF1ZXN0Eg4KBnNlYXJjaBgBIAEoCRISCgVhZG1pbhgCIAEoCEgAiAEBEhQKB2VuYWJsZWQYAyABKAhIAYgBARIMCgRmcm9tGAQgASgDEg0KBXVudGlsGAUgASgDEhQKDG9sZGVzdF9maXJzdBgGIAEoCBIOCgZjdXJzb3IYByABKAkSDQoFbGltaXQYCCABKAVCCAoGX2FkbWluQgoKCF9lbmFibGVkIlAKFExpc3RBY2NvdW50c1Jlc3BvbnNlEiMKCGFjY291bnRzGAEgAygLMhEuY2xvdWQudjEuQWNjb3VudBITCgtuZXh0X2N1cnNvchgCIAEoCSI3ChRDcmVhdGVBY2NvdW50UmVxdWVzdBINCgVlbWFpbBgBIAEoCRIQCghwYXNzd29yZBgCIAEoCSI7ChVDcmVhdGVBY2NvdW50UmVzcG9uc2USIgoHYWNjb3VudBgBIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiIgoURGVsZXRlQWNjb3VudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQWNjb3VudFJlc3BvbnNlIhEKD0dldFVzYWdlUmVxdWVzdCJlChBHZXRVc2FnZVJlc3BvbnNlEg4KBnRva2VucxgBIAEoAxITCgt0b2tlbl9xdW90YRgCIAEoAxIVCg1zdG9yYWdlX2J5dGVzGAMgASgDEhUKDXN0b3JhZ2VfcXVvdGEYBCABKAMijQEKEkVkaXRBY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVlbWFpbBgCIAEoCRINCgVhZG1pbhgDIAEoCBIPCgdlbmFibGVkGAQgASgIEhAKCHBhc3N3b3JkGAUgASgJEhkKDGRpc3BsYXlfbmFtZRgGIAEoCUgAiAEBQg8KDV9kaXNwbGF5X25hbWUiOQoTRWRpdEFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xvdWQudjEuQWNjb3VudCIjChVJc3N1ZUxvZ2luTGlua1JlcXVlc3QSCgoCaWQYASABKAkiOwoWSXNzdWVMb2dpbkxpbmtSZXNwb25zZRINCgVncmFudBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDIicKFlJlZGVlbUxvZ2luTGlua1JlcXVlc3QSDQoFZ3JhbnQYASABKAkiTAoXUmVkZWVtTG9naW5MaW5rUmVzcG9uc2USDQoFdG9rZW4YASABKAkSIgoHYWNjb3VudBgCIAEoCzIRLmNsb3VkLnYxLkFjY291bnQiJAoWR2V0QWRtaW5BY2NvdW50UmVxdWVzdBIKCgJpZBgBIAEoCSI9ChdHZXRBZG1pbkFjY291bnRSZXNwb25zZRIiCgdhY2NvdW50GAEgASgLMhEuY2xvdWQudjEuQWNjb3VudCqdAQoRU2Vzc2lvbkNsaWVudFR5cGUSIwofU0VTU0lPTl9DTElFTlRfVFlQRV9VTlNQRUNJRklFRBAAEh8KG1NFU1NJT05fQ0xJRU5UX1RZUEVfQlJPV1NFUhABEh8KG1NFU1NJT05fQ0xJRU5UX1RZUEVfREVTS1RPUBACEiEKHVNFU1NJT05fQ0xJRU5UX1RZUEVfREVMRUdBVEVEEANCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw");
 
 /**
  * Profile of the current account or of an account an administrator looked up.
@@ -73,6 +73,13 @@ export type Account = Message<"cloud.v1.Account"> & {
    * @generated from field: string nostr_pubkey = 8;
    */
   nostrPubkey: string;
+
+  /**
+   * Saved display name or the name derived from the sign-in email address.
+   *
+   * @generated from field: string effective_display_name = 9;
+   */
+  effectiveDisplayName: string;
 };
 
 /**
@@ -206,6 +213,13 @@ export type LoginResponse = Message<"cloud.v1.LoginResponse"> & {
    * @generated from field: cloud.v1.Account account = 2;
    */
   account?: Account | undefined;
+
+  /**
+   * One-time challenge to complete when an authenticator is enabled. Token and account are then empty.
+   *
+   * @generated from field: string mfa_challenge = 3;
+   */
+  mfaChallenge: string;
 };
 
 /**
@@ -358,6 +372,68 @@ export const UpdateAccountResponseSchema: GenMessage<UpdateAccountResponse> = /*
   messageDesc(file_cloud_v1_accounts, 12);
 
 /**
+ * @generated from message cloud.v1.UpdateAccountNameRequest
+ */
+export type UpdateAccountNameRequest = Message<"cloud.v1.UpdateAccountNameRequest"> & {
+  /**
+   * Display name. An empty value restores the default.
+   *
+   * @generated from field: string display_name = 1;
+   */
+  displayName: string;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateAccountNameRequest.
+ * Use `create(UpdateAccountNameRequestSchema)` to create a new message.
+ */
+export const UpdateAccountNameRequestSchema: GenMessage<UpdateAccountNameRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 13);
+
+/**
+ * @generated from message cloud.v1.UpdateAccountNameResponse
+ */
+export type UpdateAccountNameResponse = Message<"cloud.v1.UpdateAccountNameResponse"> & {
+  /**
+   * @generated from field: cloud.v1.Account account = 1;
+   */
+  account?: Account | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateAccountNameResponse.
+ * Use `create(UpdateAccountNameResponseSchema)` to create a new message.
+ */
+export const UpdateAccountNameResponseSchema: GenMessage<UpdateAccountNameResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 14);
+
+/**
+ * @generated from message cloud.v1.DeleteOwnAccountRequest
+ */
+export type DeleteOwnAccountRequest = Message<"cloud.v1.DeleteOwnAccountRequest"> & {
+};
+
+/**
+ * Describes the message cloud.v1.DeleteOwnAccountRequest.
+ * Use `create(DeleteOwnAccountRequestSchema)` to create a new message.
+ */
+export const DeleteOwnAccountRequestSchema: GenMessage<DeleteOwnAccountRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 15);
+
+/**
+ * @generated from message cloud.v1.DeleteOwnAccountResponse
+ */
+export type DeleteOwnAccountResponse = Message<"cloud.v1.DeleteOwnAccountResponse"> & {
+};
+
+/**
+ * Describes the message cloud.v1.DeleteOwnAccountResponse.
+ * Use `create(DeleteOwnAccountResponseSchema)` to create a new message.
+ */
+export const DeleteOwnAccountResponseSchema: GenMessage<DeleteOwnAccountResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 16);
+
+/**
  * Lists the deployment's sign-in methods. No session is required.
  *
  * @generated from message cloud.v1.GetAuthMethodsRequest
@@ -370,7 +446,7 @@ export type GetAuthMethodsRequest = Message<"cloud.v1.GetAuthMethodsRequest"> & 
  * Use `create(GetAuthMethodsRequestSchema)` to create a new message.
  */
 export const GetAuthMethodsRequestSchema: GenMessage<GetAuthMethodsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 13);
+  messageDesc(file_cloud_v1_accounts, 17);
 
 /**
  * Deployment registration and third-party sign-in configuration.
@@ -419,16 +495,16 @@ export type GetAuthMethodsResponse = Message<"cloud.v1.GetAuthMethodsResponse"> 
  * Use `create(GetAuthMethodsResponseSchema)` to create a new message.
  */
 export const GetAuthMethodsResponseSchema: GenMessage<GetAuthMethodsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 14);
+  messageDesc(file_cloud_v1_accounts, 18);
 
 /**
- * Verifies identity with the current password and updates it.
+ * Sets the first password or updates the current password.
  *
  * @generated from message cloud.v1.ChangePasswordRequest
  */
 export type ChangePasswordRequest = Message<"cloud.v1.ChangePasswordRequest"> & {
   /**
-   * Current password.
+   * Current password. Omit when setting the first password for a verified session with a sign-in email.
    *
    * @generated from field: string old_password = 1;
    */
@@ -447,7 +523,7 @@ export type ChangePasswordRequest = Message<"cloud.v1.ChangePasswordRequest"> & 
  * Use `create(ChangePasswordRequestSchema)` to create a new message.
  */
 export const ChangePasswordRequestSchema: GenMessage<ChangePasswordRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 15);
+  messageDesc(file_cloud_v1_accounts, 19);
 
 /**
  * Confirms that the password was updated. The current session remains valid and other sign-in sessions are revoked.
@@ -462,7 +538,7 @@ export type ChangePasswordResponse = Message<"cloud.v1.ChangePasswordResponse"> 
  * Use `create(ChangePasswordResponseSchema)` to create a new message.
  */
 export const ChangePasswordResponseSchema: GenMessage<ChangePasswordResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 16);
+  messageDesc(file_cloud_v1_accounts, 20);
 
 /**
  * An active sign-in session for the current account.
@@ -525,6 +601,20 @@ export type Session = Message<"cloud.v1.Session"> & {
    * @generated from field: int64 signed_in_at = 8;
    */
   signedInAt: bigint;
+
+  /**
+   * Trusted device ID, when the session belongs to a trusted installation.
+   *
+   * @generated from field: string trusted_device_id = 9;
+   */
+  trustedDeviceId: string;
+
+  /**
+   * Whether the current session can be marked as trusted with an authenticator code.
+   *
+   * @generated from field: bool can_trust = 10;
+   */
+  canTrust: boolean;
 };
 
 /**
@@ -532,7 +622,7 @@ export type Session = Message<"cloud.v1.Session"> & {
  * Use `create(SessionSchema)` to create a new message.
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 17);
+  messageDesc(file_cloud_v1_accounts, 21);
 
 /**
  * Lists the current account's active sign-in sessions.
@@ -547,7 +637,7 @@ export type ListSessionsRequest = Message<"cloud.v1.ListSessionsRequest"> & {
  * Use `create(ListSessionsRequestSchema)` to create a new message.
  */
 export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 18);
+  messageDesc(file_cloud_v1_accounts, 22);
 
 /**
  * Current account's session list.
@@ -561,6 +651,13 @@ export type ListSessionsResponse = Message<"cloud.v1.ListSessionsResponse"> & {
    * @generated from field: repeated cloud.v1.Session sessions = 1;
    */
   sessions: Session[];
+
+  /**
+   * Trusted devices, including those without an active session.
+   *
+   * @generated from field: repeated cloud.v1.TrustedDevice trusted_devices = 2;
+   */
+  trustedDevices: TrustedDevice[];
 };
 
 /**
@@ -568,7 +665,240 @@ export type ListSessionsResponse = Message<"cloud.v1.ListSessionsResponse"> & {
  * Use `create(ListSessionsResponseSchema)` to create a new message.
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 19);
+  messageDesc(file_cloud_v1_accounts, 23);
+
+/**
+ * @generated from message cloud.v1.TrustedDevice
+ */
+export type TrustedDevice = Message<"cloud.v1.TrustedDevice"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: cloud.v1.SessionClientType client_type = 2;
+   */
+  clientType: SessionClientType;
+
+  /**
+   * @generated from field: string browser = 3;
+   */
+  browser: string;
+
+  /**
+   * @generated from field: string platform = 4;
+   */
+  platform: string;
+
+  /**
+   * @generated from field: string device_name = 5;
+   */
+  deviceName: string;
+
+  /**
+   * Time when the device was trusted, in Unix milliseconds.
+   *
+   * @generated from field: int64 trusted_at = 6;
+   */
+  trustedAt: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.TrustedDevice.
+ * Use `create(TrustedDeviceSchema)` to create a new message.
+ */
+export const TrustedDeviceSchema: GenMessage<TrustedDevice> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 24);
+
+/**
+ * @generated from message cloud.v1.TrustCurrentDeviceRequest
+ */
+export type TrustCurrentDeviceRequest = Message<"cloud.v1.TrustCurrentDeviceRequest"> & {
+  /**
+   * A current code from the enrolled authenticator application.
+   *
+   * @generated from field: string code = 1;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message cloud.v1.TrustCurrentDeviceRequest.
+ * Use `create(TrustCurrentDeviceRequestSchema)` to create a new message.
+ */
+export const TrustCurrentDeviceRequestSchema: GenMessage<TrustCurrentDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 25);
+
+/**
+ * @generated from message cloud.v1.TrustCurrentDeviceResponse
+ */
+export type TrustCurrentDeviceResponse = Message<"cloud.v1.TrustCurrentDeviceResponse"> & {
+};
+
+/**
+ * Describes the message cloud.v1.TrustCurrentDeviceResponse.
+ * Use `create(TrustCurrentDeviceResponseSchema)` to create a new message.
+ */
+export const TrustCurrentDeviceResponseSchema: GenMessage<TrustCurrentDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 26);
+
+/**
+ * @generated from message cloud.v1.RemoveTrustedDeviceRequest
+ */
+export type RemoveTrustedDeviceRequest = Message<"cloud.v1.RemoveTrustedDeviceRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message cloud.v1.RemoveTrustedDeviceRequest.
+ * Use `create(RemoveTrustedDeviceRequestSchema)` to create a new message.
+ */
+export const RemoveTrustedDeviceRequestSchema: GenMessage<RemoveTrustedDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 27);
+
+/**
+ * @generated from message cloud.v1.RemoveTrustedDeviceResponse
+ */
+export type RemoveTrustedDeviceResponse = Message<"cloud.v1.RemoveTrustedDeviceResponse"> & {
+};
+
+/**
+ * Describes the message cloud.v1.RemoveTrustedDeviceResponse.
+ * Use `create(RemoveTrustedDeviceResponseSchema)` to create a new message.
+ */
+export const RemoveTrustedDeviceResponseSchema: GenMessage<RemoveTrustedDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 28);
+
+/**
+ * @generated from message cloud.v1.RevokeAllSessionsRequest
+ */
+export type RevokeAllSessionsRequest = Message<"cloud.v1.RevokeAllSessionsRequest"> & {
+};
+
+/**
+ * Describes the message cloud.v1.RevokeAllSessionsRequest.
+ * Use `create(RevokeAllSessionsRequestSchema)` to create a new message.
+ */
+export const RevokeAllSessionsRequestSchema: GenMessage<RevokeAllSessionsRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 29);
+
+/**
+ * @generated from message cloud.v1.RevokeAllSessionsResponse
+ */
+export type RevokeAllSessionsResponse = Message<"cloud.v1.RevokeAllSessionsResponse"> & {
+};
+
+/**
+ * Describes the message cloud.v1.RevokeAllSessionsResponse.
+ * Use `create(RevokeAllSessionsResponseSchema)` to create a new message.
+ */
+export const RevokeAllSessionsResponseSchema: GenMessage<RevokeAllSessionsResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 30);
+
+/**
+ * @generated from message cloud.v1.ListSecurityHistoryRequest
+ */
+export type ListSecurityHistoryRequest = Message<"cloud.v1.ListSecurityHistoryRequest"> & {
+  /**
+   * Continuation cursor returned by the previous page.
+   *
+   * @generated from field: string cursor = 1;
+   */
+  cursor: string;
+
+  /**
+   * Page size. Nonpositive values use 50, and the maximum is 100.
+   *
+   * @generated from field: int32 limit = 2;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message cloud.v1.ListSecurityHistoryRequest.
+ * Use `create(ListSecurityHistoryRequestSchema)` to create a new message.
+ */
+export const ListSecurityHistoryRequestSchema: GenMessage<ListSecurityHistoryRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 31);
+
+/**
+ * @generated from message cloud.v1.SecurityEvent
+ */
+export type SecurityEvent = Message<"cloud.v1.SecurityEvent"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * Stable action identifier, such as account.login or account.password.change.
+   *
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * Event time in Unix milliseconds.
+   *
+   * @generated from field: int64 occurred_at = 3;
+   */
+  occurredAt: bigint;
+
+  /**
+   * @generated from field: cloud.v1.SessionClientType client_type = 4;
+   */
+  clientType: SessionClientType;
+
+  /**
+   * @generated from field: string browser = 5;
+   */
+  browser: string;
+
+  /**
+   * @generated from field: string platform = 6;
+   */
+  platform: string;
+
+  /**
+   * @generated from field: string device_name = 7;
+   */
+  deviceName: string;
+};
+
+/**
+ * Describes the message cloud.v1.SecurityEvent.
+ * Use `create(SecurityEventSchema)` to create a new message.
+ */
+export const SecurityEventSchema: GenMessage<SecurityEvent> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 32);
+
+/**
+ * @generated from message cloud.v1.ListSecurityHistoryResponse
+ */
+export type ListSecurityHistoryResponse = Message<"cloud.v1.ListSecurityHistoryResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.SecurityEvent events = 1;
+   */
+  events: SecurityEvent[];
+
+  /**
+   * Empty on the last page.
+   *
+   * @generated from field: string next_cursor = 2;
+   */
+  nextCursor: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListSecurityHistoryResponse.
+ * Use `create(ListSecurityHistoryResponseSchema)` to create a new message.
+ */
+export const ListSecurityHistoryResponseSchema: GenMessage<ListSecurityHistoryResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_accounts, 33);
 
 /**
  * Revokes a session on the current account.
@@ -589,7 +919,7 @@ export type RevokeSessionRequest = Message<"cloud.v1.RevokeSessionRequest"> & {
  * Use `create(RevokeSessionRequestSchema)` to create a new message.
  */
 export const RevokeSessionRequestSchema: GenMessage<RevokeSessionRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 20);
+  messageDesc(file_cloud_v1_accounts, 34);
 
 /**
  * Confirms that the session revocation was processed.
@@ -604,10 +934,10 @@ export type RevokeSessionResponse = Message<"cloud.v1.RevokeSessionResponse"> & 
  * Use `create(RevokeSessionResponseSchema)` to create a new message.
  */
 export const RevokeSessionResponseSchema: GenMessage<RevokeSessionResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 21);
+  messageDesc(file_cloud_v1_accounts, 35);
 
 /**
- * Gets the model relay API key summary for the current account.
+ * Gets the model relay API key for the current account, replacing an unreadable key if necessary.
  *
  * @generated from message cloud.v1.GetAPIKeyRequest
  */
@@ -619,27 +949,34 @@ export type GetAPIKeyRequest = Message<"cloud.v1.GetAPIKeyRequest"> & {
  * Use `create(GetAPIKeyRequestSchema)` to create a new message.
  */
 export const GetAPIKeyRequestSchema: GenMessage<GetAPIKeyRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 22);
+  messageDesc(file_cloud_v1_accounts, 36);
 
 /**
- * Model relay API key summary.
+ * Current model relay API key and its metadata.
  *
  * @generated from message cloud.v1.GetAPIKeyResponse
  */
 export type GetAPIKeyResponse = Message<"cloud.v1.GetAPIKeyResponse"> & {
   /**
-   * Last four characters of the configured key. Empty when there is no key.
+   * Last four characters of the current key.
    *
    * @generated from field: string last_four = 1;
    */
   lastFour: string;
 
   /**
-   * Key creation time in Unix milliseconds. Zero when there is no key.
+   * Key creation time in Unix milliseconds.
    *
    * @generated from field: int64 created_at = 2;
    */
   createdAt: bigint;
+
+  /**
+   * Full model relay API key.
+   *
+   * @generated from field: string token = 3;
+   */
+  token: string;
 };
 
 /**
@@ -647,7 +984,7 @@ export type GetAPIKeyResponse = Message<"cloud.v1.GetAPIKeyResponse"> & {
  * Use `create(GetAPIKeyResponseSchema)` to create a new message.
  */
 export const GetAPIKeyResponseSchema: GenMessage<GetAPIKeyResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 23);
+  messageDesc(file_cloud_v1_accounts, 37);
 
 /**
  * Creates a new model relay API key and invalidates the old key.
@@ -662,7 +999,7 @@ export type RotateAPIKeyRequest = Message<"cloud.v1.RotateAPIKeyRequest"> & {
  * Use `create(RotateAPIKeyRequestSchema)` to create a new message.
  */
 export const RotateAPIKeyRequestSchema: GenMessage<RotateAPIKeyRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 24);
+  messageDesc(file_cloud_v1_accounts, 38);
 
 /**
  * Newly issued model relay API key and its summary.
@@ -671,7 +1008,7 @@ export const RotateAPIKeyRequestSchema: GenMessage<RotateAPIKeyRequest> = /*@__P
  */
 export type RotateAPIKeyResponse = Message<"cloud.v1.RotateAPIKeyResponse"> & {
   /**
-   * Full new model relay API key, returned only in this response.
+   * Full new model relay API key.
    *
    * @generated from field: string token = 1;
    */
@@ -690,7 +1027,7 @@ export type RotateAPIKeyResponse = Message<"cloud.v1.RotateAPIKeyResponse"> & {
  * Use `create(RotateAPIKeyResponseSchema)` to create a new message.
  */
 export const RotateAPIKeyResponseSchema: GenMessage<RotateAPIKeyResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 25);
+  messageDesc(file_cloud_v1_accounts, 39);
 
 /**
  * Filters and paginates deployment accounts. Requires administrator privileges.
@@ -760,7 +1097,7 @@ export type ListAccountsRequest = Message<"cloud.v1.ListAccountsRequest"> & {
  * Use `create(ListAccountsRequestSchema)` to create a new message.
  */
 export const ListAccountsRequestSchema: GenMessage<ListAccountsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 26);
+  messageDesc(file_cloud_v1_accounts, 40);
 
 /**
  * One page of account profiles and a continuation cursor.
@@ -788,7 +1125,7 @@ export type ListAccountsResponse = Message<"cloud.v1.ListAccountsResponse"> & {
  * Use `create(ListAccountsResponseSchema)` to create a new message.
  */
 export const ListAccountsResponseSchema: GenMessage<ListAccountsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 27);
+  messageDesc(file_cloud_v1_accounts, 41);
 
 /**
  * Creates an account with the specified email address as an administrator.
@@ -816,7 +1153,7 @@ export type CreateAccountRequest = Message<"cloud.v1.CreateAccountRequest"> & {
  * Use `create(CreateAccountRequestSchema)` to create a new message.
  */
 export const CreateAccountRequestSchema: GenMessage<CreateAccountRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 28);
+  messageDesc(file_cloud_v1_accounts, 42);
 
 /**
  * Result of creating an account as an administrator.
@@ -837,7 +1174,7 @@ export type CreateAccountResponse = Message<"cloud.v1.CreateAccountResponse"> & 
  * Use `create(CreateAccountResponseSchema)` to create a new message.
  */
 export const CreateAccountResponseSchema: GenMessage<CreateAccountResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 29);
+  messageDesc(file_cloud_v1_accounts, 43);
 
 /**
  * Deletes an account as an administrator.
@@ -858,7 +1195,7 @@ export type DeleteAccountRequest = Message<"cloud.v1.DeleteAccountRequest"> & {
  * Use `create(DeleteAccountRequestSchema)` to create a new message.
  */
 export const DeleteAccountRequestSchema: GenMessage<DeleteAccountRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 30);
+  messageDesc(file_cloud_v1_accounts, 44);
 
 /**
  * Confirms that the account was deleted.
@@ -873,7 +1210,7 @@ export type DeleteAccountResponse = Message<"cloud.v1.DeleteAccountResponse"> & 
  * Use `create(DeleteAccountResponseSchema)` to create a new message.
  */
 export const DeleteAccountResponseSchema: GenMessage<DeleteAccountResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 31);
+  messageDesc(file_cloud_v1_accounts, 45);
 
 /**
  * Gets usage for the current account.
@@ -888,7 +1225,7 @@ export type GetUsageRequest = Message<"cloud.v1.GetUsageRequest"> & {
  * Use `create(GetUsageRequestSchema)` to create a new message.
  */
 export const GetUsageRequestSchema: GenMessage<GetUsageRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 32);
+  messageDesc(file_cloud_v1_accounts, 46);
 
 /**
  * Current account token and storage usage and quotas.
@@ -930,7 +1267,7 @@ export type GetUsageResponse = Message<"cloud.v1.GetUsageResponse"> & {
  * Use `create(GetUsageResponseSchema)` to create a new message.
  */
 export const GetUsageResponseSchema: GenMessage<GetUsageResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 33);
+  messageDesc(file_cloud_v1_accounts, 47);
 
 /**
  * Saves the specified account's profile and state as an administrator.
@@ -986,7 +1323,7 @@ export type EditAccountRequest = Message<"cloud.v1.EditAccountRequest"> & {
  * Use `create(EditAccountRequestSchema)` to create a new message.
  */
 export const EditAccountRequestSchema: GenMessage<EditAccountRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 34);
+  messageDesc(file_cloud_v1_accounts, 48);
 
 /**
  * Result of editing an account as an administrator.
@@ -1007,7 +1344,7 @@ export type EditAccountResponse = Message<"cloud.v1.EditAccountResponse"> & {
  * Use `create(EditAccountResponseSchema)` to create a new message.
  */
 export const EditAccountResponseSchema: GenMessage<EditAccountResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 35);
+  messageDesc(file_cloud_v1_accounts, 49);
 
 /**
  * Issues sign-in authorization for an active account as an administrator.
@@ -1028,7 +1365,7 @@ export type IssueLoginLinkRequest = Message<"cloud.v1.IssueLoginLinkRequest"> & 
  * Use `create(IssueLoginLinkRequestSchema)` to create a new message.
  */
 export const IssueLoginLinkRequestSchema: GenMessage<IssueLoginLinkRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 36);
+  messageDesc(file_cloud_v1_accounts, 50);
 
 /**
  * Single-use sign-in authorization and expiration.
@@ -1056,7 +1393,7 @@ export type IssueLoginLinkResponse = Message<"cloud.v1.IssueLoginLinkResponse"> 
  * Use `create(IssueLoginLinkResponseSchema)` to create a new message.
  */
 export const IssueLoginLinkResponseSchema: GenMessage<IssueLoginLinkResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 37);
+  messageDesc(file_cloud_v1_accounts, 51);
 
 /**
  * Starts a sign-in session using single-use authorization.
@@ -1077,7 +1414,7 @@ export type RedeemLoginLinkRequest = Message<"cloud.v1.RedeemLoginLinkRequest"> 
  * Use `create(RedeemLoginLinkRequestSchema)` to create a new message.
  */
 export const RedeemLoginLinkRequestSchema: GenMessage<RedeemLoginLinkRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 38);
+  messageDesc(file_cloud_v1_accounts, 52);
 
 /**
  * Session and account after redeeming the sign-in authorization.
@@ -1105,7 +1442,7 @@ export type RedeemLoginLinkResponse = Message<"cloud.v1.RedeemLoginLinkResponse"
  * Use `create(RedeemLoginLinkResponseSchema)` to create a new message.
  */
 export const RedeemLoginLinkResponseSchema: GenMessage<RedeemLoginLinkResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 39);
+  messageDesc(file_cloud_v1_accounts, 53);
 
 /**
  * Reads the specified account as an administrator.
@@ -1126,7 +1463,7 @@ export type GetAdminAccountRequest = Message<"cloud.v1.GetAdminAccountRequest"> 
  * Use `create(GetAdminAccountRequestSchema)` to create a new message.
  */
 export const GetAdminAccountRequestSchema: GenMessage<GetAdminAccountRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 40);
+  messageDesc(file_cloud_v1_accounts, 54);
 
 /**
  * Result of an administrator's single-account lookup.
@@ -1147,7 +1484,7 @@ export type GetAdminAccountResponse = Message<"cloud.v1.GetAdminAccountResponse"
  * Use `create(GetAdminAccountResponseSchema)` to create a new message.
  */
 export const GetAdminAccountResponseSchema: GenMessage<GetAdminAccountResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_accounts, 41);
+  messageDesc(file_cloud_v1_accounts, 55);
 
 /**
  * Client that created the sign-in session.

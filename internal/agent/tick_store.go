@@ -12,13 +12,18 @@ import (
 	"clara/internal/db/ent/agenttickobservation"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/agentticksubscription"
+	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/entstore"
 	"clara/internal/id"
 	"clara/internal/websearch"
 )
 
-const TickRunPageSize = 30
+const (
+	TickRunPageSize   = 30
+	tickRunRetention  = 7 * 24 * time.Hour
+	tickRunPruneBatch = 500
+)
 
 type TickStatus struct {
 	Interval           time.Duration
@@ -53,9 +58,31 @@ type TickFinding struct {
 }
 
 func (s *Service) ListAgentTicks(ctx context.Context, account string, before int64) (TickStatus, error) {
+	return s.ListFilteredAgentTicks(ctx, account, before, "", false)
+}
+
+func (s *Service) ListFilteredAgentTicks(ctx context.Context, account string, before int64, status string, hideScheduled bool) (TickStatus, error) {
 	result := TickStatus{Interval: s.agentTickInterval()}
 	if before < 0 {
 		return result, ErrInvalid
+	}
+	filters := []predicate.AgentTickRun{agenttickrun.Not(expiredTickRun(now() - tickRunRetention.Milliseconds()))}
+	switch status {
+	case "":
+	case "running":
+		filters = append(filters, agenttickrun.StateEQ(agenttickrun.StateRunning))
+	case "needs_attention":
+		filters = append(filters, agenttickrun.StateIn(agenttickrun.StateFailed, agenttickrun.StateInterrupted))
+	case "completed":
+		filters = append(filters, agenttickrun.StateIn(agenttickrun.StateCommitted, agenttickrun.StateDiscarded))
+	default:
+		return result, ErrInvalid
+	}
+	if hideScheduled {
+		filters = append(filters, agenttickrun.TriggerNEQ(agenttickrun.TriggerScheduled))
+	}
+	if before > 0 {
+		filters = append(filters, agenttickrun.IDLT(before))
 	}
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		agent, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Only(ctx)
@@ -73,10 +100,7 @@ func (s *Service) ListAgentTicks(ctx context.Context, account string, before int
 		if result.Running {
 			result.NextAt = 0
 		}
-		query := agent.QueryTickRuns()
-		if before > 0 {
-			query.Where(agenttickrun.IDLT(before))
-		}
+		query := agent.QueryTickRuns().Where(filters...)
 		rows, err := query.Order(ent.Desc(agenttickrun.FieldID)).Limit(TickRunPageSize + 1).All(ctx)
 		if err != nil {
 			return err
@@ -103,6 +127,32 @@ func (s *Service) ListAgentTicks(ctx context.Context, account string, before int
 		return nil
 	})
 	return result, err
+}
+
+func expiredTickRun(cutoff int64) predicate.AgentTickRun {
+	return agenttickrun.And(agenttickrun.StateNEQ(agenttickrun.StateRunning), agenttickrun.Or(
+		agenttickrun.And(agenttickrun.StartedAtGT(0), agenttickrun.StartedAtLT(cutoff)),
+		agenttickrun.And(agenttickrun.StartedAtLTE(0), agenttickrun.ScheduledAtLT(cutoff)),
+	))
+}
+
+func (s *Service) PruneAgentTickRuns(ctx context.Context, at time.Time) error {
+	expired := expiredTickRun(at.Add(-tickRunRetention).UnixMilli())
+	for {
+		var count int
+		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+			ids, err := tx.AgentTickRun.Query().Where(expired).Limit(tickRunPruneBatch).IDs(ctx)
+			count = len(ids)
+			if err != nil || count == 0 {
+				return err
+			}
+			_, err = tx.AgentTickRun.Delete().Where(expired, agenttickrun.IDIn(ids...)).Exec(ctx)
+			return err
+		})
+		if err != nil || count < tickRunPruneBatch {
+			return err
+		}
+	}
 }
 
 func tickSubscriptionValue(row *ent.AgentTickSubscription) TickSubscription {

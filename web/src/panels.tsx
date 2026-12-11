@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type AriaAttributes, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { accountLocalInput, parseAccountLocalTime } from './account-time'
+import { DateTimePicker } from './date-time-picker'
 import { Dialog } from './workspace'
 import { useErrorReporter } from './error-provider'
 import { errorMessage, isFormError } from './errors'
@@ -8,23 +9,25 @@ import { usePreferences } from './preferences'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import './settings-list.css'
 
-type NavigationIcon = ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
+export type NavigationIcon = ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
 
 export function NavSearch({value, change, label}: {value:string;change:(value:string)=>void;label:string}) {
   return <label className="sidebar-search"><SearchIcon /><input aria-label={label} placeholder="搜索" value={value} onChange={event=>change(event.target.value)} /></label>
 }
 
-export function NavList<Key extends string>({label, items, term, selected, choose}: {
+export function NavList<Key extends string>({label, items, term, selected, choose, showHeading}: {
   label: string
   items: readonly (readonly [Key, string, NavigationIcon])[]
   term: string
   selected?: Key
   choose: (key: Key) => void
+  showHeading?: boolean
 }) {
   const query = term.trim().toLowerCase()
   const visible = items.filter(([,name]) => name.toLowerCase().includes(query))
   if (!visible.length) return null
   return <nav aria-label={label}>
+    {showHeading && <h2 className="nav-caption">{label}</h2>}
     {visible.map(([key,label,Icon])=>
       <button type="button" key={key} className={'nav-row '+(selected===key?'selected':'')}
         aria-current={selected===key?'page':undefined} onClick={()=>choose(key)}><Icon aria-hidden="true" /><span className="nav-row-label">{label}</span></button>)}
@@ -168,7 +171,14 @@ export function Filters({children, apply, advanced, variant}: {
             <button type="submit" className="chip">筛选</button>
           </div>
         </div>
-        {advanced && <div className="workspace-filter-fields workspace-filter-extra" id={advancedId} hidden={!expanded}>{advanced}</div>}
+        {advanced && <div className="workspace-filter-fields workspace-filter-extra" id={advancedId} hidden={!expanded}
+          onInvalid={event => {
+            const field = event.target
+            if (expanded || !(field instanceof HTMLInputElement)) return
+            event.preventDefault()
+            setExpanded(true)
+            requestAnimationFrame(() => field.reportValidity())
+          }}>{advanced}</div>}
       </> : <>{children}<button type="submit" className="chip"><SettingsSliderIcon />筛选</button></>}
     </form>
     {error && <p className="error" role="alert">{error}</p>}
@@ -208,8 +218,12 @@ export function TimeRange({from,until,labelPrefix='',endLabel='结束时间（�
   from?:bigint;until?:bigint;labelPrefix?:string;endLabel?:string
 }) {
   const {timezone} = usePreferences()
-  return <><label>{labelPrefix}开始时间<input key={timezone} type="datetime-local" name="from" defaultValue={from ? accountLocalInput(from, timezone) : ''} /></label>
-    <label>{labelPrefix}{endLabel}<input key={timezone} type="datetime-local" name="until" defaultValue={until ? accountLocalInput(until, timezone) : ''} /></label></>
+  return <>
+    <DateTimePicker key={'from-' + timezone} mode="date-time" label={labelPrefix + '开始时间'} name="from" timezone={timezone}
+      defaultValue={from ? accountLocalInput(from, timezone) : ''} />
+    <DateTimePicker key={'until-' + timezone} mode="date-time" label={labelPrefix + endLabel} name="until" timezone={timezone}
+      defaultValue={until ? accountLocalInput(until, timezone) : ''} />
+  </>
 }
 
 export function field(data:FormData,name:string) {return String(data.get(name) ?? '').trim()}

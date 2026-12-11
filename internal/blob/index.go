@@ -17,14 +17,17 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/entstore"
-	"github.com/BurntSushi/toml"
-	"gopkg.in/yaml.v3"
 )
 
 const (
-	indexMaxFileBytes = 1 << 20
-	indexPageSize     = entstore.MaxIndexPageSize
-	indexRankedCursor = "v2:"
+	indexMaxFileBytes        = 1 << 20
+	documentFrontmatterLimit = 32 << 10
+	documentTitleLimit       = 200
+	documentDescriptionLimit = 600
+	documentTagLimit         = 80
+	documentTagsLimit        = 20
+	indexPageSize            = entstore.MaxIndexPageSize
+	indexRankedCursor        = "v2:"
 )
 
 type IndexDocument struct {
@@ -79,28 +82,6 @@ func putIndexDocument(ctx context.Context, tx *ent.Tx, digest string, body []byt
 		OnConflictColumns(indexdocument.FieldDigest).Ignore().Exec(ctx)
 }
 
-func ReadFrontmatter(body string, limit int, target any) bool {
-	header := strings.TrimPrefix(body[:min(len(body), limit)], "\uFEFF")
-	first, rest, hasLines := strings.Cut(header, "\n")
-	delimiter := strings.TrimSpace(first)
-	if !hasLines || delimiter != "---" && delimiter != "+++" {
-		return false
-	}
-	offset := 0
-	for line := range strings.SplitSeq(rest, "\n") {
-		closing := strings.TrimSpace(line)
-		if closing == delimiter || delimiter == "---" && closing == "..." {
-			decode := yaml.Unmarshal
-			if delimiter == "+++" {
-				decode = toml.Unmarshal
-			}
-			return decode([]byte(rest[:offset]), target) == nil
-		}
-		offset += len(line) + 1
-	}
-	return false
-}
-
 func indexMetadata(body string) (string, string, []string) {
 	_, title, description, tags := documentMetadata(body)
 	return title, description, tags
@@ -114,23 +95,23 @@ func documentMetadata(body string) (string, string, string, []string) {
 		Description string   `yaml:"description" toml:"description"`
 		Tags        []string `yaml:"tags" toml:"tags"`
 	}
-	if !ReadFrontmatter(body, 32<<10, &meta) {
+	if !ReadFrontmatter(body, documentFrontmatterLimit, &meta) {
 		return "", "", "", []string{}
 	}
 	name := strings.TrimSpace(meta.Title)
 	if name == "" {
 		name = strings.TrimSpace(meta.Name)
 	}
-	tags := make([]string, 0, min(len(meta.Tags), 20))
+	tags := make([]string, 0, min(len(meta.Tags), documentTagsLimit))
 	for _, raw := range meta.Tags {
-		if len(tags) == 20 {
+		if len(tags) == documentTagsLimit {
 			break
 		}
-		if tag := indexLabel(raw, 80); tag != "" {
+		if tag := indexLabel(raw, documentTagLimit); tag != "" {
 			tags = append(tags, tag)
 		}
 	}
-	return indexLabel(meta.Type, 120), indexLabel(name, 200), indexLabel(meta.Description, 600), tags
+	return indexLabel(meta.Type, 120), indexLabel(name, documentTitleLimit), indexLabel(meta.Description, documentDescriptionLimit), tags
 }
 
 func searchHeader(scope Scope, name, body string) string {
@@ -142,16 +123,20 @@ func searchHeader(scope Scope, name, body string) string {
 }
 
 func (s *ScopedStore) entryView(entry fileEntry) Entry {
-	result := entry.Entry
 	if !strings.EqualFold(path.Ext(entry.Path), ".md") || entry.Mode.IsDir() {
-		return result
+		return entry.Entry
 	}
-	concept, name, description, tags := documentMetadata(entry.text)
+	return documentEntryMeta(entry.Entry, entry.text)
+}
+
+func documentEntryMeta(result Entry, text string) Entry {
+	concept, name, description, tags := documentMetadata(text)
 	if concept == "" && name == "" && description == "" && len(tags) == 0 {
 		return result
 	}
-	result.Meta = make(map[string]any, len(entry.Meta)+4)
-	maps.Copy(result.Meta, entry.Meta)
+	meta := make(map[string]any, len(result.Meta)+4)
+	maps.Copy(meta, result.Meta)
+	result.Meta = meta
 	if concept != "" {
 		result.Meta["type"] = concept
 	}

@@ -27,13 +27,14 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	const name = "past-photo.png"
-	location := blob.ConversationFileRoot + "/older/" + name
-	writeInputImage(t, s, "/"+name, image.Pt(7, 9))
-	body, err := s.Blobs.Read(ctx, "one", "/"+name)
+	var location string
+	writeInputImage(t, s, "/fixture.png", image.Pt(7, 9))
+	body, err := s.Blobs.Read(ctx, "one", "/fixture.png")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Blobs.WriteConversationFile(ctx, "one", origin.ID, origin.Title, location, body, func(tx *ent.Tx) error {
+	if _, err := s.Blobs.CreateChatOutput(ctx, "one", origin.ID, name, body, func(tx *ent.Tx, ref blob.ChatFile) error {
+		location = ref.Path
 		row := tx.Message.Create().SetKey("historical-picture").SetConversationID(origin.ID).SetTurnID("").
 			SetCreatedAt(now()).SetRole("assistant")
 		_, err := createMessageBatch(ctx, tx, row, "", []MessageAttachment{{Path: location, Name: name}})
@@ -53,7 +54,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 	capture.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		switch step {
 		case 1:
-			return knowledgeFixtureCall(t, "search", map[string]any{"path": "/mnt/conversation", "query": name}), nil
+			return knowledgeFixtureCall(t, "search", map[string]any{"path": blob.LibraryFileRoot, "query": name}), nil
 		case 2:
 			result, ok := questionTestResults(call)["search-fixture"].(model.ToolResultOutputContentText)
 			var page struct{ Hits []struct{ Path string } }
@@ -81,7 +82,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 			if !ok || json.Unmarshal([]byte(result.Text), &sent) != nil || sent.Status != "delivered" {
 				t.Fatalf("historical picture send = %+v", result)
 			}
-			if err := s.Blobs.Scope(blob.ConversationFiles).Remove(ctx, "one", location, false); err != nil {
+			if err := s.Blobs.Rename(ctx, "one", "/past-photo.png", "/renamed.png"); err != nil {
 				t.Fatal(err)
 			}
 			canonical, err := s.DB.Message.Query().Where(message.ConversationIDEQ(resident.ID), messageReferenceFilter(sent.ID)).Only(ctx)
@@ -106,7 +107,7 @@ func TestResidentFindsViewsAndForwardsHistoricalImage(t *testing.T) {
 		t.Fatalf("mixed send = %+v, %v", rows, err)
 	}
 	file, err := MessageFile(rows[1])
-	if err != nil || file == nil || file.Path == location || file.Name != name ||
+	if err != nil || file == nil || file.Path != location || file.Name != name ||
 		rows[0].Body != response || len(rows[0].Attachment) != 0 || rows[1].Body != "" ||
 		rows[1].SendKey != rows[0].Key || rows[0].Key == rows[1].Key {
 		t.Fatalf("expected distinct text and forwarded attachment messages: %+v, %+v, %v", rows, file, err)
@@ -164,9 +165,11 @@ func TestTemporaryAgentCanForwardPublishedAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	location := blob.ConversationFileRoot + "/past/file.txt"
+
 	payload := []byte("original")
-	if err := s.Blobs.WriteConversationFile(ctx, "one", origin.ID, origin.Title, location, payload, nil); err != nil {
+	ref, err := s.Blobs.CreateChatOutput(ctx, "one", origin.ID, "file.txt", payload, nil)
+	location := ref.Path
+	if err != nil {
 		t.Fatal(err)
 	}
 	submitTest(t, s, destination.ID, "Forward the file", "steer")
@@ -187,14 +190,14 @@ func TestTemporaryAgentCanForwardPublishedAttachments(t *testing.T) {
 		t.Fatal(err)
 	}
 	file, err := MessageFile(row)
-	if err != nil || file == nil || file.Path == location {
+	if err != nil || file == nil || file.Path != location {
 		t.Fatalf("file_send attachment = %+v, %v", file, err)
 	}
 	if body, err := s.workspaceNamespace(j).Read(ctx, file.Path); err != nil || !bytes.Equal(body, payload) {
 		t.Fatalf("temporary snapshot = %q, %v", body, err)
 	}
 	originWorkspace := s.workspaceNamespace(job{account: "one", conversation: origin.ID})
-	if _, err := originWorkspace.Read(ctx, file.Path); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("temporary snapshot exposed to source chat: %v", err)
+	if body, err := originWorkspace.Read(ctx, file.Path); err != nil || !bytes.Equal(body, payload) {
+		t.Fatalf("shared original unavailable to source chat: %v", err)
 	}
 }

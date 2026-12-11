@@ -22,6 +22,8 @@ type AssetChange struct {
 	OwnerID string `json:"owner_id,omitempty"`
 	// ResourceID holds the value of the "resource_id" field.
 	ResourceID int64 `json:"resource_id,omitempty"`
+	// PublicID holds the value of the "public_id" field.
+	PublicID string `json:"public_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind string `json:"kind,omitempty"`
 	// ActorID holds the value of the "actor_id" field.
@@ -71,7 +73,7 @@ func (*AssetChange) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case assetchange.FieldID, assetchange.FieldResourceID, assetchange.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case assetchange.FieldOwnerID, assetchange.FieldKind, assetchange.FieldActorID, assetchange.FieldActorName, assetchange.FieldOperation:
+		case assetchange.FieldOwnerID, assetchange.FieldPublicID, assetchange.FieldKind, assetchange.FieldActorID, assetchange.FieldActorName, assetchange.FieldOperation:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -105,6 +107,12 @@ func (_m *AssetChange) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field resource_id", values[i])
 			} else if value.Valid {
 				_m.ResourceID = value.Int64
+			}
+		case assetchange.FieldPublicID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field public_id", values[i])
+			} else if value.Valid {
+				_m.PublicID = value.String
 			}
 		case assetchange.FieldKind:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -198,6 +206,9 @@ func (_m *AssetChange) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("resource_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ResourceID))
+	builder.WriteString(", ")
+	builder.WriteString("public_id=")
+	builder.WriteString(_m.PublicID)
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(_m.Kind)

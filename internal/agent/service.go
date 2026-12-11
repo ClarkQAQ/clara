@@ -500,11 +500,7 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 			return err
 		}
 		if s.Blobs != nil {
-			if value.Temporary {
-				err = s.Blobs.DiscardTemporaryConversationFiles(ctx, tx, account, conversation)
-			} else {
-				err = s.Blobs.DeleteConversationFiles(ctx, tx, account, conversation, value.Title, deleteFiles != nil && *deleteFiles)
-			}
+			err = s.Blobs.ReleaseChatFiles(ctx, tx, account, conversation, value.Temporary || deleteFiles != nil && *deleteFiles)
 			if err != nil {
 				return err
 			}
@@ -583,6 +579,7 @@ type MessageAttachment struct {
 	SourcePath string              `json:"source_path,omitempty"`
 	MIME       string              `json:"mime,omitempty"`
 	LegacyPath string              `json:"legacy_path,omitempty"`
+	Directory  bool                `json:"directory,omitempty"`
 	Quoted     bool                `json:"quoted,omitempty"`
 	SendType   wire.AttachmentType `json:"send_type,omitempty"`
 }
@@ -778,7 +775,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 				queueInput = role != "channel"
 			}
 		}
-		captured, err := s.captureInputFiles(ctx, tx, value, "", messageID, "", files)
+		captured, err := s.captureInputFiles(ctx, tx, value, "", "", files)
 		if err != nil {
 			return err
 		}

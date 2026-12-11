@@ -16,6 +16,8 @@ type Tx struct {
 	APIKey *APIKeyClient
 	// Account is the client for interacting with the Account builders.
 	Account *AccountClient
+	// AccountMFA is the client for interacting with the AccountMFA builders.
+	AccountMFA *AccountMFAClient
 	// AccountPreference is the client for interacting with the AccountPreference builders.
 	AccountPreference *AccountPreferenceClient
 	// AgentContext is the client for interacting with the AgentContext builders.
@@ -68,6 +70,8 @@ type Tx struct {
 	ChannelInput *ChannelInputClient
 	// ChannelPairing is the client for interacting with the ChannelPairing builders.
 	ChannelPairing *ChannelPairingClient
+	// ChatFileUpload is the client for interacting with the ChatFileUpload builders.
+	ChatFileUpload *ChatFileUploadClient
 	// ClaraMessageReaction is the client for interacting with the ClaraMessageReaction builders.
 	ClaraMessageReaction *ClaraMessageReactionClient
 	// ClaraMessageReactionCall is the client for interacting with the ClaraMessageReactionCall builders.
@@ -78,6 +82,8 @@ type Tx struct {
 	Conversation *ConversationClient
 	// ConversationCreateRequest is the client for interacting with the ConversationCreateRequest builders.
 	ConversationCreateRequest *ConversationCreateRequestClient
+	// ConversationFileReference is the client for interacting with the ConversationFileReference builders.
+	ConversationFileReference *ConversationFileReferenceClient
 	// ConversationPlan is the client for interacting with the ConversationPlan builders.
 	ConversationPlan *ConversationPlanClient
 	// ConversationTitleJob is the client for interacting with the ConversationTitleJob builders.
@@ -104,8 +110,12 @@ type Tx struct {
 	IndexDocument *IndexDocumentClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
+	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
+	LibraryBookmark *LibraryBookmarkClient
 	// LoginGrant is the client for interacting with the LoginGrant builders.
 	LoginGrant *LoginGrantClient
+	// MFAChallenge is the client for interacting with the MFAChallenge builders.
+	MFAChallenge *MFAChallengeClient
 	// ManagedModel is the client for interacting with the ManagedModel builders.
 	ManagedModel *ManagedModelClient
 	// Message is the client for interacting with the Message builders.
@@ -176,6 +186,8 @@ type Tx struct {
 	TrashFile *TrashFileClient
 	// TrashItem is the client for interacting with the TrashItem builders.
 	TrashItem *TrashItemClient
+	// TrustedDevice is the client for interacting with the TrustedDevice builders.
+	TrustedDevice *TrustedDeviceClient
 	// TurnInput is the client for interacting with the TurnInput builders.
 	TurnInput *TurnInputClient
 	// UsageMonth is the client for interacting with the UsageMonth builders.
@@ -331,6 +343,7 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.APIKey = NewAPIKeyClient(tx.config)
 	tx.Account = NewAccountClient(tx.config)
+	tx.AccountMFA = NewAccountMFAClient(tx.config)
 	tx.AccountPreference = NewAccountPreferenceClient(tx.config)
 	tx.AgentContext = NewAgentContextClient(tx.config)
 	tx.AgentContextRunUsage = NewAgentContextRunUsageClient(tx.config)
@@ -357,11 +370,13 @@ func (tx *Tx) init() {
 	tx.ChannelDelivery = NewChannelDeliveryClient(tx.config)
 	tx.ChannelInput = NewChannelInputClient(tx.config)
 	tx.ChannelPairing = NewChannelPairingClient(tx.config)
+	tx.ChatFileUpload = NewChatFileUploadClient(tx.config)
 	tx.ClaraMessageReaction = NewClaraMessageReactionClient(tx.config)
 	tx.ClaraMessageReactionCall = NewClaraMessageReactionCallClient(tx.config)
 	tx.ContextOperation = NewContextOperationClient(tx.config)
 	tx.Conversation = NewConversationClient(tx.config)
 	tx.ConversationCreateRequest = NewConversationCreateRequestClient(tx.config)
+	tx.ConversationFileReference = NewConversationFileReferenceClient(tx.config)
 	tx.ConversationPlan = NewConversationPlanClient(tx.config)
 	tx.ConversationTitleJob = NewConversationTitleJobClient(tx.config)
 	tx.Delegation = NewDelegationClient(tx.config)
@@ -375,7 +390,9 @@ func (tx *Tx) init() {
 	tx.Goal = NewGoalClient(tx.config)
 	tx.IndexDocument = NewIndexDocumentClient(tx.config)
 	tx.Installation = NewInstallationClient(tx.config)
+	tx.LibraryBookmark = NewLibraryBookmarkClient(tx.config)
 	tx.LoginGrant = NewLoginGrantClient(tx.config)
+	tx.MFAChallenge = NewMFAChallengeClient(tx.config)
 	tx.ManagedModel = NewManagedModelClient(tx.config)
 	tx.Message = NewMessageClient(tx.config)
 	tx.MessageFeedback = NewMessageFeedbackClient(tx.config)
@@ -411,6 +428,7 @@ func (tx *Tx) init() {
 	tx.Submission = NewSubmissionClient(tx.config)
 	tx.TrashFile = NewTrashFileClient(tx.config)
 	tx.TrashItem = NewTrashItemClient(tx.config)
+	tx.TrustedDevice = NewTrustedDeviceClient(tx.config)
 	tx.TurnInput = NewTurnInputClient(tx.config)
 	tx.UsageMonth = NewUsageMonthClient(tx.config)
 	tx.WikiAttachment = NewWikiAttachmentClient(tx.config)

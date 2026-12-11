@@ -1,0 +1,236 @@
+package blob
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"strings"
+	"testing"
+
+	"clara/internal/db/ent"
+	"clara/internal/db/ent/conversation"
+)
+
+func TestChatLibrarySharesCurrentContentAndRecyclesLastReference(t *testing.T) {
+	store, db := testLibrary(t, 0)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	createChat := func(id string, temporary bool) *ent.Conversation {
+		t.Helper()
+		row, err := db.Conversation.Create().SetID(id).SetAccountID("one").SetKind(conversation.KindOrdinary).SetTitle(id).SetTemporary(temporary).SetUpdatedAt(1).Save(ctx)
+		check(err)
+		return row
+	}
+	first, second := createChat("first", false), createChat("second", false)
+	check(store.Write(ctx, "one", "/note.txt", []byte("original"), 0600, false, false))
+	input, _, err := store.CreateChatUpload(ctx, "one", "request", "note.txt", strings.NewReader("upload"))
+	check(err)
+	if !ValidFileID(input.ID) || ChatFileID(input.Path) != input.ID {
+		t.Fatalf("upload identity = %+v", input)
+	}
+	internalID, err := ResolveFileID(ctx, db.Client, input.ID)
+	check(err)
+	legacyID := fmt.Sprint(internalID)
+	if _, err := store.ChatFileContent(ctx, "one", LibraryFileRoot+"/"+legacyID+"/"+input.Name); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("numeric attachment path = %v", err)
+	}
+	if _, err := store.LibraryEntry(ctx, "one", legacyID); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("numeric library ID = %v", err)
+	}
+	retry, _, err := store.CreateChatUpload(ctx, "one", "request", "note.txt", strings.NewReader("upload"))
+	check(err)
+	if input != retry || input.Name != "note (1).txt" {
+		t.Fatalf("allocation = %+v, retry = %+v", input, retry)
+	}
+	if _, err := store.Stat(ctx, "one", "/"+input.Name); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("draft visible: %v", err)
+	}
+	attach := func(chat *ent.Conversation, name string) ChatFile {
+		t.Helper()
+		var item ChatFile
+		check(db.Write(ctx, func(tx *ent.Tx) error {
+			var err error
+			item, err = store.ReferenceChatFile(ctx, tx, chat, Space, name, "")
+			return err
+		}))
+		return item
+	}
+	original := attach(first, "/note.txt")
+	if got := attach(first, input.Path); got.ID != input.ID {
+		t.Fatalf("attachment copied: %+v", got)
+	}
+	if got := attach(second, input.Path); got.ID != input.ID {
+		t.Fatalf("forward copied: %+v", got)
+	}
+	check(store.Rename(ctx, "one", "/"+input.Name, "/renamed.txt"))
+	check(store.Write(ctx, "one", "/renamed.txt", []byte("current"), 0600, false, true))
+	updated, _, err := store.CreateChatUpload(ctx, "one", "request", "note.txt", strings.NewReader("upload"))
+	check(err)
+	if updated.ID != input.ID || updated.Name != "renamed.txt" {
+		t.Fatalf("upload retry after edit: %+v", updated)
+	}
+	content, err := store.ChatFileContent(ctx, "one", input.Path)
+	check(err)
+	data, err := store.ReadDownload(ctx, content)
+	check(err)
+	if string(data) != "current" {
+		t.Fatalf("old handle returned %q", data)
+	}
+	refs, err := store.ChatFileConversations(ctx, "one", ChatFileID(input.Path))
+	check(err)
+	if len(refs) != 2 {
+		t.Fatalf("references = %+v", refs)
+	}
+	release := func(id string) {
+		t.Helper()
+		check(db.Write(ctx, func(tx *ent.Tx) error { return store.ReleaseChatFiles(ctx, tx, "one", id, true) }))
+	}
+	release(first.ID)
+	_, err = store.ChatFileContent(ctx, "one", input.Path)
+	check(err)
+	release(second.ID)
+	if _, err := store.ChatFileContent(ctx, "one", input.Path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("removed handle = %v", err)
+	}
+	_, err = store.ChatFileContent(ctx, "one", original.Path)
+	check(err)
+	trash, err := store.ListTrash(ctx, "one", "", 10)
+	check(err)
+	if len(trash) != 1 || trash[0].Path != "/renamed.txt" {
+		t.Fatalf("trash = %+v", trash)
+	}
+	check(store.RestoreTrash(ctx, "one", trash[0].ID))
+	_, err = store.ChatFileContent(ctx, "one", input.Path)
+	check(err)
+	temp := createChat("temporary", true)
+	hidden, _, err := store.CreateChatUpload(ctx, "one", "private", "draft.txt", strings.NewReader("private"))
+	check(err)
+	attach(temp, hidden.Path)
+	listing, err := store.LibraryList(ctx, "one", LibraryFilter{Query: "draft.txt"})
+	check(err)
+	if len(listing.Entries) != 0 {
+		t.Fatalf("temporary indexed: %+v", listing)
+	}
+	err = db.Write(ctx, func(tx *ent.Tx) error {
+		_, err := store.ReferenceChatFile(ctx, tx, first, Space, hidden.Path, "")
+		return err
+	})
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("temporary file forwarded into other chat: %v", err)
+	}
+	release(temp.ID)
+	if _, err := store.ChatFileContent(ctx, "one", hidden.Path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("temporary file retained: %v", err)
+	}
+}
+
+func TestConcurrentChatUploadRetriesReturnOneNode(t *testing.T) {
+	store, db := testLibrary(t, 0)
+	ctx := t.Context()
+	release := make(chan struct{})
+	type result struct {
+		key  string
+		file ChatFile
+		err  error
+	}
+	results := make(chan result, 12)
+	for i := range cap(results) {
+		go func() {
+			<-release
+			key := fmt.Sprintf("request-%d", i%3)
+			f, _, err := store.CreateChatUpload(ctx, "one", key, "report.md", strings.NewReader("body"))
+			results <- result{key, f, err}
+		}()
+	}
+	close(release)
+	ids := map[string]string{}
+	names := map[string]bool{}
+	for range cap(results) {
+		r := <-results
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		if id := ids[r.key]; id != "" && id != r.file.ID {
+			t.Fatalf("retry produced a new ID for %s", r.key)
+		}
+		ids[r.key] = r.file.ID
+		names[r.file.Name] = true
+	}
+	count, err := db.ChatFileUpload.Query().Count(ctx)
+	if err != nil || count != 3 || len(ids) != 3 || len(names) != 3 {
+		t.Fatalf("upload records = %d, ids = %v, names = %v, %v", count, ids, names, err)
+	}
+}
+
+func TestTemporaryAgentWorkspacePublishesGeneratedFiles(t *testing.T) {
+	store, db := testLibrary(t, 0)
+	ctx := t.Context()
+	chat, err := db.Conversation.Create().SetID("temp").SetAccountID("one").SetKind(conversation.KindOrdinary).SetTitle("Temporary").SetTemporary(true).SetUpdatedAt(1).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace := store.ChatWorkspace(chat.ID)
+	if err := workspace.Write(ctx, "one", "/generated.md", []byte("draft"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Read(ctx, "one", "/generated.md"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("draft published early: %v", err)
+	}
+	data, err := workspace.Read(ctx, "one", "/generated.md")
+	if err != nil || string(data) != "draft" {
+		t.Fatalf("agent draft read: %q, %v", data, err)
+	}
+	if err := workspace.Mkdir(ctx, "one", "/hidden-dir", 0755, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.Copy(ctx, "one", "/generated.md", "/hidden-dir/copy.md"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Stat(ctx, "one", "/hidden-dir"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("temporary directory published: %v", err)
+	}
+	if err := workspace.Remove(ctx, "one", "/hidden-dir", true); err != nil {
+		t.Fatal(err)
+	}
+	trash, err := store.ListTrash(ctx, "one", "", 10)
+	if err != nil || len(trash) != 0 {
+		t.Fatalf("temporary removal left trash: %+v, %v", trash, err)
+	}
+	if err := store.Mkdir(ctx, "one", "/folder", 0755, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspace.Write(ctx, "one", "/folder/report.md", []byte("draft"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Rename(ctx, "one", "/folder", "/moved"); err != nil {
+		t.Fatal(err)
+	}
+	var handle ChatFile
+	if err := db.Write(ctx, func(tx *ent.Tx) error {
+		ref, err := store.ReferenceChatFile(ctx, tx, chat, Space, "/generated.md", "")
+		handle = ref
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Write(ctx, func(tx *ent.Tx) error {
+		if err := store.PublishTemporaryChatFiles(ctx, tx, "one", chat.ID); err != nil {
+			return err
+		}
+		return tx.Conversation.UpdateOneID(chat.ID).SetTemporary(false).Exec(ctx)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.Read(ctx, "one", "/moved/report.md"); err != nil || string(body) != "draft" {
+		t.Fatalf("published file in renamed folder = %q, %v", body, err)
+	}
+	entry, err := store.LibraryEntry(ctx, "one", handle.ID)
+	if err != nil || entry.Source != "generated" || entry.Hidden {
+		t.Fatalf("published entry: %+v, %v", entry, err)
+	}
+}

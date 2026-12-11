@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"clara/internal/agentfs"
-	"clara/internal/blob"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/pkg/model"
@@ -44,7 +43,7 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 		if err != nil || file == nil || row.Body != "" {
 			t.Fatalf("invalid attachment message: %+v, %v", row, err)
 		}
-		body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
+		body, err := s.workspaceNamespace(job{account: "one", conversation: chat.ID}).Read(ctx, file.Path)
 		expected := wanted[len(links)]
 		if err != nil || file.Name != expected.name || string(body) != expected.text {
 			t.Fatalf("unexpected attachment %q: %q (%v)", file.Name, body, err)

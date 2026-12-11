@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { accountDate, accountLocalInput, clockTime, formatAccountTime, parseAccountLocalTime } from './src/account-time'
+import { accountDate, accountLocalInput, clockTime, formatAccountDateTime, formatAccountTime, parseAccountLocalTime } from './src/account-time'
 
 describe('account time', () => {
   test('uses the account zone for clock labels and date grouping at midnight', () => {
@@ -20,5 +20,12 @@ describe('account time', () => {
     for (const zone of ['Asia/Shanghai', 'America/Los_Angeles']) {
       expect(parseAccountLocalTime(accountLocalInput(timestamp, zone), zone)).toBe(timestamp)
     }
+  })
+
+  test('formats local date and time through seconds across midnight', () => {
+    const timestamp = Date.parse('2026-12-04T16:01:02.999Z')
+
+    expect(formatAccountDateTime(timestamp, 'Asia/Shanghai')).toBe('2026-12-05 00:01:02')
+    expect(formatAccountDateTime(timestamp, 'America/Los_Angeles')).toBe('2026-12-04 08:01:02')
   })
 })

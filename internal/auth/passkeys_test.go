@@ -15,6 +15,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
 	"clara/internal/secret"
+	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
@@ -38,7 +39,7 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	const password = "demo passkey password"
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour, Passkeys: true}
+	cfg := config.Env{Registration: true, SessionTTL: time.Hour, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey}
 	service := Service{DB: store, Config: cfg}
 	account, err := service.Register(ctx, "passkey@example.test", password)
 	if err != nil {
@@ -149,14 +150,14 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 		t.Fatalf("use login challenge from another port: %v", err)
 	}
 	keys = passkeys.ForOrigin(keys.Origin())
-	loggedIn, loginToken, err := keys.FinishLogin(ctx, login.ID, device.assertion(t, keys, login, keys.Origin(), 1, true), client)
+	loggedIn, signedIn, err := keys.FinishLogin(ctx, login.ID, device.assertion(t, keys, login, keys.Origin(), 1, true), client)
 	if err != nil || loggedIn.ID != account.ID || loggedIn.Email != "changed@example.test" {
 		t.Fatalf("finish login after email change: %v, %v", loggedIn, err)
 	}
 	if _, err := service.AuthenticateSession(ctx, authorization); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("browser session replaced by passkey login = %v", err)
 	}
-	loginHeader := "Bearer " + loginToken
+	loginHeader := "Bearer " + signedIn.Token
 	if _, err := service.Authenticate(ctx, loginHeader); err != nil {
 		t.Fatal(err)
 	}

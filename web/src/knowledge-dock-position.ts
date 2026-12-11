@@ -213,6 +213,7 @@ export function useKnowledgeDockPosition(accountId: string) {
 
   return {
     workspaceRef, dockRef, anchor, positions, selectPosition, dragging:!!position, positionStyle, consumeDragClick,
+    bottomSpace: (geometry?.dockHeight ?? 0) + (geometry?.bottom ?? 0),
     handleProps:{onPointerDown, onPointerMove, onPointerUp, onPointerCancel:cancelPointer, onLostPointerCapture:cancelPointer},
   }
 }

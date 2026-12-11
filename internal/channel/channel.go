@@ -7,9 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
+
 	"log/slog"
 	"net/url"
 	"path"
@@ -523,16 +522,15 @@ func (s *Service) storeInboundFiles(ctx context.Context, binding Binding, key [3
 			identity = fmt.Appendf(identity, "/quote/%x", sha256.Sum256(file.Body))
 		}
 		attachmentKey := sha256.Sum256(identity)
-		location := fmt.Sprintf("%s/%x/%s", blob.ConversationFileRoot, attachmentKey, name)
-		err := s.blobs.Scope(blob.ConversationFiles).Write(ctx, binding.Account, location, file.Body, 0600, true, false)
-		if err != nil && !errors.Is(err, fs.ErrExist) {
+		ref, _, err := s.blobs.CreateChatUpload(ctx, binding.Account, fmt.Sprintf("%x", attachmentKey), name, bytes.NewReader(file.Body))
+		if err != nil {
 			if !quoted || ctx.Err() != nil {
 				return nil, err
 			}
 			s.log.WarnContext(ctx, "channel quote attachment storage failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", err))
 			continue
 		}
-		attachment.Path = location
+		attachment.Path = ref.Path
 		attachments = append(attachments, attachment)
 	}
 	return attachments, nil

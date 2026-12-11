@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/apikey"
 	"clara/internal/db/ent/automation"
@@ -25,6 +26,7 @@ import (
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/messagefeedback"
+	"clara/internal/db/ent/mfachallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/residentagent"
@@ -34,6 +36,7 @@ import (
 	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/usagemonth"
 	"context"
 	"errors"
@@ -536,6 +539,40 @@ func (_c *AccountCreate) AddEmailChangeNotices(v ...*EmailChangeNotice) *Account
 	return _c.AddEmailChangeNoticeIDs(ids...)
 }
 
+// SetMfaID sets the "mfa" edge to the AccountMFA entity by ID.
+func (_c *AccountCreate) SetMfaID(id string) *AccountCreate {
+	_c.mutation.SetMfaID(id)
+	return _c
+}
+
+// SetNillableMfaID sets the "mfa" edge to the AccountMFA entity by ID if the given value is not nil.
+func (_c *AccountCreate) SetNillableMfaID(id *string) *AccountCreate {
+	if id != nil {
+		_c = _c.SetMfaID(*id)
+	}
+	return _c
+}
+
+// SetMfa sets the "mfa" edge to the AccountMFA entity.
+func (_c *AccountCreate) SetMfa(v *AccountMFA) *AccountCreate {
+	return _c.SetMfaID(v.ID)
+}
+
+// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by IDs.
+func (_c *AccountCreate) AddMfaChallengeIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddMfaChallengeIDs(ids...)
+	return _c
+}
+
+// AddMfaChallenges adds the "mfa_challenges" edges to the MFAChallenge entity.
+func (_c *AccountCreate) AddMfaChallenges(v ...*MFAChallenge) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddMfaChallengeIDs(ids...)
+}
+
 // SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
 func (_c *AccountCreate) SetResidentAgentsID(id int64) *AccountCreate {
 	_c.mutation.SetResidentAgentsID(id)
@@ -568,6 +605,21 @@ func (_c *AccountCreate) AddSessions(v ...*Session) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSessionIDs(ids...)
+}
+
+// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by IDs.
+func (_c *AccountCreate) AddTrustedDeviceIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddTrustedDeviceIDs(ids...)
+	return _c
+}
+
+// AddTrustedDevices adds the "trusted_devices" edges to the TrustedDevice entity.
+func (_c *AccountCreate) AddTrustedDevices(v ...*TrustedDevice) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTrustedDeviceIDs(ids...)
 }
 
 // AddSidebarGroupIDs adds the "sidebar_groups" edge to the SidebarGroup entity by IDs.
@@ -1200,6 +1252,38 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.MfaIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.MfaTable,
+			Columns: []string{account.MfaColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.MfaChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -1225,6 +1309,22 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TrustedDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

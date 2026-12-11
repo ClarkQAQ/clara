@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"strconv"
 	"strings"
 
 	"clara/internal/db/ent"
@@ -35,16 +34,6 @@ type shareAccess struct {
 	grant *ent.StorageGrant
 }
 
-func storageID(raw string) (int64, error) {
-	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != raw {
-		return 0, fs.ErrInvalid
-	}
-	return id, nil
-}
-
-func nodeIDString(id int64) string { return strconv.FormatInt(id, 10) }
-
 func activeStorageAccount(ctx context.Context, client *ent.Client, actor string) error {
 	active, err := client.Account.Query().Where(account.IDEQ(actor), account.DisabledEQ(false)).Exist(ctx)
 	if err == nil && !active {
@@ -70,6 +59,9 @@ func FilePathShareable(name string) bool {
 }
 
 func shareableNode(node *ent.File, allowWiki bool) bool {
+	if node.LibraryHidden {
+		return false
+	}
 	switch Scope(node.Kind) {
 	case Space:
 		return FilePathShareable(string(node.Path))
@@ -115,13 +107,17 @@ func resolveShare(ctx context.Context, client *ent.Client, actor string, id int6
 	return shareAccess{node: node, grant: grant}, nil
 }
 
-func (s *Store) withShareOwner(ctx context.Context, actor, rawID string, run func(*ent.Tx, *ent.File) error) error {
-	id, err := storageID(rawID)
+func resolveShareFile(ctx context.Context, client *ent.Client, actor, rawID string, edit bool) (shareAccess, error) {
+	id, err := ResolveFileID(ctx, client, rawID)
 	if err != nil {
-		return err
+		return shareAccess{}, err
 	}
+	return resolveShare(ctx, client, actor, id, edit)
+}
+
+func (s *Store) withShareOwner(ctx context.Context, actor, rawID string, run func(*ent.Tx, *ent.File) error) error {
 	return s.writeAccount(ctx, actor, true, func(tx *ent.Tx) error {
-		node, err := ownedShareNode(ctx, tx.Client(), actor, id)
+		node, err := ownedShareNode(ctx, tx.Client(), actor, rawID)
 		if err != nil {
 			return err
 		}
@@ -129,11 +125,14 @@ func (s *Store) withShareOwner(ctx context.Context, actor, rawID string, run fun
 	})
 }
 
-func ownedShareNode(ctx context.Context, client *ent.Client, actor string, id int64) (*ent.File, error) {
+func ownedShareNode(ctx context.Context, client *ent.Client, actor, id string) (*ent.File, error) {
+	if !ValidFileID(id) {
+		return nil, fs.ErrInvalid
+	}
 	if err := activeStorageAccount(ctx, client, actor); err != nil {
 		return nil, err
 	}
-	node, err := client.File.Query().Where(file.IDEQ(id), file.AccountIDEQ(actor)).Only(ctx)
+	node, err := client.File.Query().Where(file.PublicIDEQ(id), file.AccountIDEQ(actor)).Only(ctx)
 	if err != nil {
 		return nil, fileError(err)
 	}
@@ -153,16 +152,13 @@ func grantRole(role string) bool {
 }
 
 func (s *Store) ListMembers(ctx context.Context, actor, rawID string) ([]ShareGrant, error) {
-	id, err := storageID(rawID)
-	if err != nil {
-		return nil, err
-	}
 	var result []ShareGrant
-	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		if _, err := ownedShareNode(ctx, tx.Client(), actor, id); err != nil {
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		node, err := ownedShareNode(ctx, tx.Client(), actor, rawID)
+		if err != nil {
 			return err
 		}
-		rows, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(id), storagegrant.OwnerIDEQ(actor), storagegrant.JoinedAtGT(0)).
+		rows, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(node.ID), storagegrant.OwnerIDEQ(actor), storagegrant.JoinedAtGT(0)).
 			WithRecipient().Order(ent.Asc(storagegrant.FieldID)).All(ctx)
 		if err != nil {
 			return err
@@ -191,23 +187,22 @@ func (s *Store) UpdateMember(ctx context.Context, actor, rawID, recipient, role 
 		}
 		row.Role = role
 		result = shareGrantView(row, row.Edges.Recipient)
-		return s.recordShareActivity(ctx, tx, node.ID, recipient)
+		return s.recordShareActivity(ctx, tx, node.ID, node.PublicID, recipient)
 	})
 	return result, err
 }
 
 func (s *Store) RemoveMember(ctx context.Context, actor, rawID, recipient string) error {
 	if actor == recipient {
-		id, err := storageID(rawID)
-		if err != nil {
-			return err
+		if !ValidFileID(rawID) {
+			return fs.ErrInvalid
 		}
-		owner, err := s.db.File.Query().Where(file.IDEQ(id)).Select(file.FieldAccountID).String(ctx)
+		node, err := s.db.File.Query().Where(file.PublicIDEQ(rawID)).Select(file.FieldID, file.FieldAccountID).Only(ctx)
 		if err != nil {
 			return fileError(err)
 		}
-		return s.writeAccount(ctx, owner, true, func(tx *ent.Tx) error {
-			access, err := resolveShare(ctx, tx.Client(), actor, id, false)
+		return s.writeAccount(ctx, node.AccountID, true, func(tx *ent.Tx) error {
+			access, err := resolveShare(ctx, tx.Client(), actor, node.ID, false)
 			if err != nil {
 				return err
 			}
@@ -236,7 +231,7 @@ func (s *Store) deleteGrant(ctx context.Context, tx *ent.Tx, node *ent.File, rec
 			return err
 		}
 	}
-	return s.recordShareActivity(ctx, tx, node.ID, recipient)
+	return s.recordShareActivity(ctx, tx, node.ID, node.PublicID, recipient)
 }
 
 func (s *Store) recipientShares(ctx context.Context, client *ent.Client, actor string) ([]*ent.StorageGrant, error) {
@@ -247,14 +242,24 @@ func (s *Store) recipientShares(ctx context.Context, client *ent.Client, actor s
 		WithOwner().Order(ent.Asc(storagegrant.FieldNodeID)).All(ctx)
 }
 
+func sharedFileOwnerName(owner *ent.Account) string {
+	if name := strings.TrimSpace(owner.DisplayName); name != "" {
+		return name
+	}
+	return strings.TrimSpace(owner.Email)
+}
+
 func shareEntry(grant *ent.StorageGrant, node *ent.File) ShareEntry {
 	kind := Scope(node.Kind)
 	owner := grant.Edges.Owner
 	ownerName := owner.DisplayName
-	if kind.isPack() {
+	switch {
+	case kind == Space:
+		ownerName = sharedFileOwnerName(owner)
+	case kind.isPack():
 		ownerName = packOwnerName(owner)
 	}
-	return ShareEntry{ID: nodeIDString(node.ID), Name: strings.ToValidUTF8(path.Base(string(node.Path)), "\uFFFD"), Scope: kind,
+	return ShareEntry{ID: node.PublicID, Name: strings.ToValidUTF8(path.Base(string(node.Path)), "\uFFFD"), Scope: kind,
 		OwnerID: node.AccountID, OwnerName: ownerName, Directory: fs.FileMode(node.Mode).IsDir(),
 		Role: grant.Role}
 }

@@ -58,7 +58,7 @@ func writePDFRelayFixture(w http.ResponseWriter, name string, args map[string]an
 	fmt.Fprintf(w, `data: {"type":"response.completed","response":{"id":"resp_fixture","status":"completed","output":[%s]}}`+"\n\n", raw)
 }
 
-func TestPDFTaskSendsSnapshotPageOnlyToChildModel(t *testing.T) {
+func TestPDFTaskSendsLatestPageOnlyToChildModel(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	chat := ordinaryTest(t, s)
@@ -66,17 +66,17 @@ func TestPDFTaskSendsSnapshotPageOnlyToChildModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	const filename = "scan.pdf"
-	if err := s.Blobs.Write(ctx, "one", "/"+filename, pdfTaskFixture(t), 0600, false, false); err != nil {
+	if err := s.Blobs.Write(ctx, "one", "/"+filename, []byte("draft before attachment"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Inspect the second page", Paths: []string{"/" + filename}, Mode: "steer"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Blobs.Write(ctx, "one", "/"+filename, []byte("replaced after attachment"), 0600, false, true); err != nil {
+	if err := s.Blobs.Write(ctx, "one", "/"+filename, pdfTaskFixture(t), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	attachment := (agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(sent.MessageID, 0, filename)}).String()
+	attachment := (agentfs.Target{Scheme: "local", Path: submittedFilePath(t, s, sent.MessageID, 0)}).String()
 	var steps atomic.Int32
 	requests := make(chan []byte, 5)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -61,10 +61,18 @@ test('respects the remaining Desktop attachment limit and selection order', () =
 test('adds all new library files in selection order regardless of the attachment count', () => {
   const attachments = Array.from({length: 10}, (_, index) => ({path: `/existing/${index}.txt`}))
   const extraFiles = Array.from({length: 11}, (_, index) => ({path: `/extra/${index}.txt`, name: `${index}.txt`}))
-  const paths = ['/existing/0.txt', '/second/report.txt', '/first/report.txt', '/second/report.txt', ...extraFiles.map(file => file.path)]
-  expect(composerLibraryBatch(paths, attachments)).toEqual([
+  const files = ['/existing/0.txt', '/second/report.txt', '/first/report.txt', '/second/report.txt']
+    .map(path => ({path, name: path.slice(path.lastIndexOf('/') + 1)}))
+  expect(composerLibraryBatch([...files, ...extraFiles], attachments)).toEqual([
     {path: '/second/report.txt', name: 'report.txt'},
     {path: '/first/report.txt', name: 'report.txt'},
     ...extraFiles,
   ])
+})
+
+test('preserves folder attachments by library ID in a mixed selection', () => {
+  const folder = {path: '/mnt/files/libfile_6r4gzcb060hjssvs1vyak7f3q5/photos.png', name: 'photos.png', directory: true}
+  const image = {path: '/mnt/files/libfile_01h2xcejqtf2nbrexx3vqjhp41/photos.png', name: 'photos.png'}
+  expect(composerLibraryBatch([folder, image, folder], [])).toEqual([folder, image])
+  expect(composerLibraryBatch([folder, image], [folder])).toEqual([image])
 })

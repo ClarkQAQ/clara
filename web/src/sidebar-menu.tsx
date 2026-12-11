@@ -7,6 +7,7 @@ export type SidebarMenuItem = {
   label: string
   description?: string
   icon?: ReactNode
+  trailingIcon?: ReactNode
   disabled?: boolean
   danger?: boolean
   separated?: boolean
@@ -25,15 +26,18 @@ function fit(position: number, lower: number, upper: number) {
   return Math.max(lower, Math.min(position, upper))
 }
 
-export function SidebarMenu({ anchor, close, id, label, items, groups, compact, preferAbove, className, align = 'start', clipWithin, portal, open = true }: {
+export function SidebarMenu({ anchor, close, id, label, items, groups, footerItems, afterItems, compact, preferAbove, preferSide, className, align = 'start', clipWithin, portal, open = true }: {
   anchor: HTMLButtonElement
   close: () => void
   id?: string
   label: string
   items: SidebarMenuItem[]
   groups?: {label: string; items: SidebarMenuItem[]}[]
+  footerItems?: SidebarMenuItem[]
+  afterItems?: ReactNode
   compact?: boolean
   preferAbove?: boolean
+  preferSide?: boolean
   className?: string
   align?: 'start' | 'end'
   clipWithin?: string
@@ -52,7 +56,7 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
   const [stacked, setStacked] = useState(() => window.innerWidth < 640)
   const leave = useRef<number | undefined>(undefined)
   const branchItem = (item: SidebarMenuItem) => item.id === branch && item.items
-  const current = branch ? items.find(branchItem) ?? groups?.flatMap(group => group.items).find(branchItem) : undefined
+  const current = branch ? items.find(branchItem) ?? groups?.flatMap(group => group.items).find(branchItem) ?? footerItems?.find(branchItem) : undefined
   const stackOpen = stacked && !!current
 
   function closeBranch() {
@@ -105,16 +109,18 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
         return
       }
       setStacked(width < 640)
+      const sideLeft = box.right + gap
+      const showBeside = preferSide && width > 760 && sideLeft + panel.offsetWidth <= right
       const above = Math.max(0, box.top - gap - (y + margin))
       const below = Math.max(0, bottom - (box.bottom + gap))
       const showAbove = preferAbove ? above >= 240 || above >= below : !!clipWithin && below < 200 && above > below
-      const available = preferAbove || clipWithin ? (showAbove ? above : below) : Math.max(0, height - margin * 2)
+      const available = !showBeside && (preferAbove || clipWithin) ? (showAbove ? above : below) : Math.max(0, height - margin * 2)
       panel.style.setProperty('--sidebar-popup-available-height', available + 'px')
-      if (preferAbove || clipWithin) panel.style.maxWidth = Math.max(0, width - margin * 2) + 'px'
+      if (preferAbove || preferSide || clipWithin) panel.style.maxWidth = Math.max(0, width - margin * 2) + 'px'
       const anchorEdge = align === 'end' ? box.right - panel.offsetWidth : box.left
-      const left = fit(anchorEdge, x + margin, right - panel.offsetWidth)
+      const left = showBeside ? sideLeft : fit(anchorEdge, x + margin, right - panel.offsetWidth)
       panel.style.left = left + 'px'
-      const menuTop = showAbove ? box.top - gap - panel.offsetHeight : box.bottom + gap
+      const menuTop = showBeside ? box.top : showAbove ? box.top - gap - panel.offsetHeight : box.bottom + gap
       panel.style.top = fit(menuTop, y + margin, bottom - panel.offsetHeight) + 'px'
       const child = submenu.current
       const trigger = parent.current
@@ -142,7 +148,7 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
       viewport?.removeEventListener('resize', place)
       viewport?.removeEventListener('scroll', place)
     }
-  }, [anchor, branch, stacked, preferAbove, align, clipWithin, open])
+  }, [anchor, branch, stacked, preferAbove, preferSide, align, clipWithin, open])
 
   useLayoutEffect(() => {
     if (!open) return
@@ -164,7 +170,7 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
       return
     }
     if (moveFocus.current === 'submenu') itemsOf(stacked ? main.current : submenu.current)[stacked ? 1 : 0]?.focus()
-    if (moveFocus.current === 'main') itemsOf(main.current)[0]?.focus()
+    if (moveFocus.current === 'main') (itemsOf(main.current)[0] ?? main.current)?.focus()
     if (moveFocus.current === 'parent') {
       const trigger = itemsOf(main.current).find(button => button.dataset.returnFocus === 'true')
       ;(trigger ?? itemsOf(main.current)[0])?.focus({ preventScroll: true })
@@ -183,8 +189,9 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
       case 'End': {
         event.preventDefault()
         if (!length) return
+        const down = event.key === 'ArrowDown'
         const next = event.key === 'Home' ? 0 : event.key === 'End' ? length - 1 :
-          (index + (event.key === 'ArrowDown' ? 1 : -1) + length) % length
+          index < 0 ? (down ? 0 : length - 1) : (index + (down ? 1 : -1) + length) % length
         buttons[next]?.focus()
         if (!inSubmenu && branch) setBranch('')
         break
@@ -246,6 +253,7 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
         </span> : <span>{item.label}</span>}
         {item.items && <ChevronRight className="sidebar-menu-trailing" aria-hidden="true" />}
         {item.checked && <Check className="sidebar-menu-trailing" aria-hidden="true" />}
+        {item.trailingIcon}
       </button>
     })
   }
@@ -265,6 +273,7 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
         data-compact={compact}
         data-open={open}
         role="menu"
+        tabIndex={-1}
         aria-label={stackOpen ? current.label : label}
         onKeyDown={event => keyDown(event, stackOpen)}
       >
@@ -282,8 +291,12 @@ export function SidebarMenu({ anchor, close, id, label, items, groups, compact, 
                 {actions(group.items, false)}
               </div>
             ))}
+            {afterItems}
           </>}
         </div>
+        {!stackOpen && !!footerItems?.length && <div className="sidebar-popup-group sidebar-popup-footer">
+          {actions(footerItems, false)}
+        </div>}
       </div>
       {!stacked && current && <div
         ref={submenu}

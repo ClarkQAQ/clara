@@ -176,6 +176,27 @@ func (_u *AccountPreferenceUpdate) SetNillableDeleteConversationFiles(v *bool) *
 	return _u
 }
 
+// SetLibraryNotificationsRead sets the "library_notifications_read" field.
+func (_u *AccountPreferenceUpdate) SetLibraryNotificationsRead(v int64) *AccountPreferenceUpdate {
+	_u.mutation.ResetLibraryNotificationsRead()
+	_u.mutation.SetLibraryNotificationsRead(v)
+	return _u
+}
+
+// SetNillableLibraryNotificationsRead sets the "library_notifications_read" field if the given value is not nil.
+func (_u *AccountPreferenceUpdate) SetNillableLibraryNotificationsRead(v *int64) *AccountPreferenceUpdate {
+	if v != nil {
+		_u.SetLibraryNotificationsRead(*v)
+	}
+	return _u
+}
+
+// AddLibraryNotificationsRead adds value to the "library_notifications_read" field.
+func (_u *AccountPreferenceUpdate) AddLibraryNotificationsRead(v int64) *AccountPreferenceUpdate {
+	_u.mutation.AddLibraryNotificationsRead(v)
+	return _u
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (_u *AccountPreferenceUpdate) SetCalendarTimezone(v string) *AccountPreferenceUpdate {
 	_u.mutation.SetCalendarTimezone(v)
@@ -347,6 +368,12 @@ func (_u *AccountPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.LibraryNotificationsRead(); ok {
+		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLibraryNotificationsRead(); ok {
+		_spec.AddField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.CalendarTimezone(); ok {
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
@@ -556,6 +583,27 @@ func (_u *AccountPreferenceUpdateOne) SetNillableDeleteConversationFiles(v *bool
 	return _u
 }
 
+// SetLibraryNotificationsRead sets the "library_notifications_read" field.
+func (_u *AccountPreferenceUpdateOne) SetLibraryNotificationsRead(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.ResetLibraryNotificationsRead()
+	_u.mutation.SetLibraryNotificationsRead(v)
+	return _u
+}
+
+// SetNillableLibraryNotificationsRead sets the "library_notifications_read" field if the given value is not nil.
+func (_u *AccountPreferenceUpdateOne) SetNillableLibraryNotificationsRead(v *int64) *AccountPreferenceUpdateOne {
+	if v != nil {
+		_u.SetLibraryNotificationsRead(*v)
+	}
+	return _u
+}
+
+// AddLibraryNotificationsRead adds value to the "library_notifications_read" field.
+func (_u *AccountPreferenceUpdateOne) AddLibraryNotificationsRead(v int64) *AccountPreferenceUpdateOne {
+	_u.mutation.AddLibraryNotificationsRead(v)
+	return _u
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (_u *AccountPreferenceUpdateOne) SetCalendarTimezone(v string) *AccountPreferenceUpdateOne {
 	_u.mutation.SetCalendarTimezone(v)
@@ -757,6 +805,12 @@ func (_u *AccountPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *Accou
 	}
 	if value, ok := _u.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.LibraryNotificationsRead(); ok {
+		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLibraryNotificationsRead(); ok {
+		_spec.AddField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.CalendarTimezone(); ok {
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)

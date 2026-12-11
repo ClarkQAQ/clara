@@ -19,17 +19,21 @@ import (
 	"clara/internal/db/ent/requestsetting"
 	_ "clara/internal/db/ent/runtime"
 	"clara/internal/db/ent/storagegrant"
+
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/schema"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 )
 
-const SQLiteFilename = "clara-ent.sqlite3"
+const SQLiteFilename = "db.sqlite3"
 
-const installationID = "clara"
-const serverLockKey int64 = 0x436c617261436c64
+const (
+	installationID       = "clara"
+	serverLockKey  int64 = 0x436c617261436c64
+)
 
 var ErrDatabaseInUse = errors.New("another workspace server owns this PostgreSQL database")
 
@@ -121,11 +125,18 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		}
 	}
 	if initialize {
-		if err := store.Client.Schema.Create(ctx); err != nil {
+		var options []schema.MigrateOption
+		if backend == dialect.SQLite {
+			options = append(options, schema.WithApplyHook(preserveSQLiteFileSequences))
+		}
+		if err := store.Client.Schema.Create(ctx, options...); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
 		if err := dropLegacyHeartbeatMemory(ctx, pool, backend); err != nil {
 			return nil, fmt.Errorf("remove legacy heartbeat memory: %w", err)
+		}
+		if err := backfillAgentTickBaseline(ctx, pool); err != nil {
+			return nil, fmt.Errorf("initialize Agent heartbeat baseline: %w", err)
 		}
 		if _, err := store.StorageGrant.Delete().Where(storagegrant.JoinedAtEQ(0)).Exec(ctx); err != nil {
 			return nil, fmt.Errorf("remove pending email invitations: %w", err)
@@ -133,11 +144,27 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		if err := store.seed(ctx); err != nil {
 			return nil, fmt.Errorf("initialize database defaults: %w", err)
 		}
+		if err := store.migrateFilePublicIDs(ctx); err != nil {
+			return nil, fmt.Errorf("migrate file public IDs: %w", err)
+		}
 	} else if initialized, err := store.Installation.Query().Where(installation.IDEQ(installationID)).Exist(ctx); err != nil || !initialized {
 		return nil, errors.New("database not initialized; start the workspace server with this database configuration first")
 	}
 	ready = true
 	return store, nil
+}
+
+func backfillAgentTickBaseline(ctx context.Context, pool *sql.DB) error {
+	_, err := pool.ExecContext(ctx, `UPDATE resident_agents
+		SET tick_last_finished_at = (
+			SELECT finished_at FROM agent_tick_runs
+			WHERE agent_id = resident_agents.id AND finished_at > 0
+			ORDER BY sequence DESC LIMIT 1
+		)
+		WHERE tick_last_finished_at = 0 AND EXISTS (
+			SELECT 1 FROM agent_tick_runs WHERE agent_id = resident_agents.id AND finished_at > 0
+		)`)
+	return err
 }
 
 func dropLegacyHeartbeatMemory(ctx context.Context, pool *sql.DB, backend string) error {
@@ -231,10 +258,10 @@ func connect(root, databaseURL string, initialize bool) (string, *sql.DB, error)
 	}
 	path := filepath.Join(root, SQLiteFilename)
 	if initialize {
-		if err := os.MkdirAll(root, 0700); err != nil {
+		if err := os.MkdirAll(root, 0o700); err != nil {
 			return "", nil, err
 		}
-		file, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, 0600)
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_RDONLY, 0o600)
 		if err != nil {
 			return "", nil, err
 		}

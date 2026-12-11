@@ -1,6 +1,7 @@
 import { useId, useState, type ComponentType, type FormEvent } from 'react'
 import { Sparkles, Sticker } from 'lucide-react'
 import { accountLocalInput, formatAccountTime, parseAccountLocalTime, shortDateTime } from './account-time'
+import { DateTimePicker } from './date-time-picker'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { DisplayError } from './errors'
@@ -219,8 +220,8 @@ function ShareLinkEditor({link, save, close}: {
       </select></label>
       <label>人数上限<input name="maxAccounts" type="number" min="1" step="1" placeholder="不限人数"
         defaultValue={initialLimit ? String(initialLimit) : ''} disabled={busy} /></label>
-      <label>到期时间（可选）<input name="expiresAt" type="datetime-local"
-        defaultValue={initialExpiry} disabled={busy} /></label>
+      <DateTimePicker mode="date-time" label="到期时间（可选）" name="expiresAt" timezone={timezone}
+        defaultValue={initialExpiry} disabled={busy} />
       <div className="dialog-actions">
         <button type="button" className="chip" onClick={close} disabled={busy}>取消</button>
         <button className="primary" disabled={busy}>{busy ? '正在保存…' : link ? '保存' : '创建链接'}</button>

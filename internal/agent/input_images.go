@@ -209,6 +209,9 @@ func appendInputImages(message model.Message, parts []model.MessagePart, note st
 }
 
 func (s *Service) loadInputImage(ctx context.Context, namespace agentfs.Namespace, file MessageAttachment, budget *inputImageBudget) (model.FilePart, string) {
+	if file.Directory {
+		return model.FilePart{}, ""
+	}
 	const unavailable = "The file is unavailable."
 	knownImage := strings.HasPrefix(file.MIME, "image/") ||
 		strings.HasPrefix(mime.TypeByExtension(strings.ToLower(path.Ext(file.Name))), "image/")

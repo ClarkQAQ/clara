@@ -44,8 +44,11 @@ func (s *ScopedStore) requirePackRoot(ctx context.Context, client *ent.Client, o
 	return s.isDirectory(ctx, client, owner, packRoot(name))
 }
 
-func resolvePack(ctx context.Context, client *ent.Client, actor string, id int64, edit bool) (shareAccess, error) {
-	node, err := client.File.Get(ctx, id)
+func resolvePack(ctx context.Context, client *ent.Client, actor, id string, edit bool) (shareAccess, error) {
+	if !ValidFileID(id) {
+		return shareAccess{}, fs.ErrInvalid
+	}
+	node, err := client.File.Query().Where(file.PublicIDEQ(id)).Only(ctx)
 	if err != nil {
 		return shareAccess{}, fileError(err)
 	}
@@ -53,7 +56,7 @@ func resolvePack(ctx context.Context, client *ent.Client, actor string, id int64
 		return shareAccess{}, fs.ErrNotExist
 	}
 	if node.AccountID != actor {
-		return resolveShare(ctx, client, actor, id, edit)
+		return resolveShare(ctx, client, actor, node.ID, edit)
 	}
 	return shareAccess{node: node}, activeStorageAccount(ctx, client, actor)
 }
@@ -70,7 +73,7 @@ func packView(ctx context.Context, client *ent.Client, access shareAccess) (Pack
 		role = access.grant.Role
 		ownerName = packOwnerName(owner)
 	}
-	return Pack{ID: nodeIDString(node.ID), Name: path.Base(string(node.Path)), Owner: ownerName, Role: role, Kind: Scope(node.Kind)}, nil
+	return Pack{ID: node.PublicID, Name: path.Base(string(node.Path)), Owner: ownerName, Role: role, Kind: Scope(node.Kind)}, nil
 }
 
 func packOwnerName(owner *ent.Account) string {
@@ -140,13 +143,9 @@ func (s *Store) CreatePack(ctx context.Context, actor string, kind Scope, name s
 }
 
 func (s *Store) GetPack(ctx context.Context, actor, rawID string) (Pack, error) {
-	id, err := storageID(rawID)
-	if err != nil {
-		return Pack{}, err
-	}
 	var result Pack
-	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		access, err := resolvePack(ctx, tx.Client(), actor, id, false)
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		access, err := resolvePack(ctx, tx.Client(), actor, rawID, false)
 		if err != nil {
 			return err
 		}
@@ -173,12 +172,8 @@ func (s *Store) DeletePack(ctx context.Context, actor, rawID string) error {
 }
 
 func (s *Store) withPackRead(ctx context.Context, actor, rawID, name string, run func(*ent.Client, *ScopedStore, string, string, string) error) error {
-	id, err := storageID(rawID)
-	if err != nil {
-		return err
-	}
 	return s.db.Read(ctx, func(tx *ent.Tx) error {
-		access, err := resolvePack(ctx, tx.Client(), actor, id, false)
+		access, err := resolvePack(ctx, tx.Client(), actor, rawID, false)
 		if err != nil {
 			return err
 		}
@@ -215,20 +210,17 @@ func (s *Store) withPackWriteRoot(ctx context.Context, actor, rawID string, run 
 }
 
 func (s *Store) withPackEditor(ctx context.Context, actor, rawID string, run func(context.Context, *ScopedStore, shareAccess) error) error {
-	id, err := storageID(rawID)
-	if err != nil {
-		return err
-	}
 	var access shareAccess
-	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		access, err = resolvePack(ctx, tx.Client(), actor, id, true)
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		var err error
+		access, err = resolvePack(ctx, tx.Client(), actor, rawID, true)
 		return err
 	})
 	if err != nil {
 		return err
 	}
 	root := string(access.node.Path)
-	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: id, pack: true})
+	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: access.node.PublicID, pack: true})
 	return run(ctx, s.Scope(Scope(access.node.Kind)), access)
 }
 

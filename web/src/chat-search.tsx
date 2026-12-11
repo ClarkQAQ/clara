@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { File, Image, MessageCircle, X } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Image, MessageCircle, X } from 'lucide-react'
 import { checkHttpResponse } from './errors'
-import { api, downloadResource, workspaceFileRequest } from './api'
+import { api, libraryRequest } from './api'
 import { accountDate, formatAccountTime } from './account-time'
 import { messageDisplayText } from './agent-turn-groups'
-import { useErrorDialogTarget, useErrorReporter } from './error-provider'
-import { BlobMediaPreview } from './file-preview'
+import { useErrorDialogTarget } from './error-provider'
+import { isPackKind } from './library-api'
+import { NodeIcon } from './library-node-icon'
+import { useKnowledgeCursor } from './knowledge-data'
+import type { KnowledgeRoute } from './knowledge-route'
+import { libraryJSON, libraryNodeTitle, nodeLabels, openLibraryFile, type LibraryNode } from './library-nodes'
 import { ProjectIcon } from './project-settings'
 import { usePreferences } from './preferences'
 import type { Conversation, SearchHit } from './rpc/cloud/v1/conversations_pb'
 import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
-import type { File as CloudFile } from './rpc/cloud/v1/workspace_pb'
 import './chat-search.css'
 
 const filters = [
@@ -22,11 +25,6 @@ const filters = [
 ] as const
 type Filter = typeof filters[number][0]
 
-const imageTypes: Readonly<Record<string, string>> = {
-  avif: 'image/avif', bmp: 'image/bmp', gif: 'image/gif', heic: 'image/heic',
-  jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp',
-}
-
 type Result = {
   id: string
   title: string
@@ -36,11 +34,9 @@ type Result = {
 } & (
   { kind: 'chat'; conversationId: string } |
   { kind: 'project'; project: SidebarGroup } |
-  { kind: 'file'; path: string } |
-  { kind: 'image'; path: string; mime: string }
+  { kind: 'file' | 'image'; node: LibraryNode }
 )
 
-type ImageResult = Extract<Result, { kind: 'image' }>
 type Remote<T> = { term: string; values: T[]; failed?: boolean }
 
 function compareResults(a: Result, b: Result) {
@@ -72,14 +68,7 @@ function resultDate(timestamp: bigint, timezone: string, today: ReturnType<typeo
   return formatAccountTime(timestamp, timezone, { year: 'numeric', month: 'numeric', day: 'numeric' })
 }
 
-async function readSearchImage(path: string, mime: string, signal: AbortSignal) {
-  const response = await workspaceFileRequest(path, {signal})
-  checkHttpResponse(response)
-  const body = await response.blob()
-  return body.slice(0, body.size, mime)
-}
-
-function SearchImage({ path, mime }: { path: string; mime: string }) {
+function SearchImage({ node }: { node: LibraryNode }) {
   const container = useRef<HTMLSpanElement>(null)
   const [url, setUrl] = useState('')
   const [failed, setFailed] = useState(false)
@@ -88,9 +77,12 @@ function SearchImage({ path, mime }: { path: string; mime: string }) {
     if (!element) return
     const request = new AbortController()
     let preview = ''
+    setUrl('')
+    setFailed(false)
     const load = async () => {
       try {
-        const body = await readSearchImage(path, mime, request.signal)
+        const response = checkHttpResponse(await libraryRequest('content', { id: node.id }, { signal: request.signal }))
+        const body = await response.blob()
         if (request.signal.aborted) return
         preview = URL.createObjectURL(body)
         setUrl(preview)
@@ -109,53 +101,51 @@ function SearchImage({ path, mime }: { path: string; mime: string }) {
       request.abort()
       if (preview) URL.revokeObjectURL(preview)
     }
-  }, [path, mime])
+  }, [node.id, node.modifiedAt])
 
   return <span className="chat-search-image" ref={container}>
     {url && !failed ? <img src={url} alt="" onError={() => setFailed(true)} /> : <Image aria-hidden="true" />}
   </span>
 }
 
-function SearchImagePreview({file, close, report}: {file: ImageResult; close: () => void; report: (error: unknown) => void}) {
-  const {path, mime, title} = file
-  const load = useCallback((signal: AbortSignal) => readSearchImage(path, mime, signal), [path, mime])
-  return <BlobMediaPreview name={title} kind="image" load={load} close={close} report={report}
-    download={() => downloadResource({kind: 'file', path, name: title})} />
-}
-
-export function ChatSearch({ conversations, projects, close, openConversation, openProject }: {
+export function ChatSearch({ conversations, projects, close, openConversation, openProject, openSpace, openFolder }: {
   conversations: Conversation[]
   projects: SidebarGroup[]
   close: () => void
   openConversation: (id: string) => void
   openProject: (project: SidebarGroup) => void
+  openSpace: (route: KnowledgeRoute) => void
+  openFolder: (id: string) => void
 }) {
   const {timezone} = usePreferences()
   const today = accountDate(Date.now(), timezone)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [selected, setSelected] = useState('')
-  const [preview, setPreview] = useState<ImageResult>()
   const [messages, setMessages] = useState<Remote<SearchHit>>()
-  const [files, setFiles] = useState<Remote<CloudFile>>()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const pane = useRef<HTMLDivElement>(null)
   const listId = useId()
-  const report = useErrorReporter()
   const registerErrors = useErrorDialogTarget()
   const term = query.trim()
   const needle = term.toLowerCase()
   const valid = new TextEncoder().encode(term).length <= 512
   const chatResults = messages?.term === term ? messages : undefined
-  const fileResults = files?.term === term ? files : undefined
+  const searchFiles = !!term && valid && (filter === 'all' || filter === 'image' || filter === 'file')
+  const imagesOnly = filter === 'image'
+  const files = useKnowledgeCursor<LibraryNode>(JSON.stringify([searchFiles, term, imagesOnly]), async (cursor, signal) => {
+    if (!searchFiles) return {items: [], cursor: ''}
+    const query: Record<string, string> = {q: term}
+    if (imagesOnly) query.kind = 'image'
+    if (cursor) query.cursor = cursor
+    const page = await libraryJSON<{entries: LibraryNode[]; nextCursor: string}>('entries', query, {signal})
+    return {items: page.entries, cursor: page.nextCursor}
+  }, searchFiles ? 180 : 0)
   const pending = !!term && valid && (
-    ((filter === 'all' || filter === 'chat') && !chatResults) ||
-    ((filter === 'all' || filter === 'image' || filter === 'file') && !fileResults)
+    ((filter === 'all' || filter === 'chat') && !chatResults) || (searchFiles && files.busy)
   )
-  const failed =
-    ((filter === 'all' || filter === 'chat') && chatResults?.failed) ||
-    ((filter === 'all' || filter === 'image' || filter === 'file') && fileResults?.failed)
+  const failed = ((filter === 'all' || filter === 'chat') && chatResults?.failed) || (searchFiles && !!files.error)
 
   useLayoutEffect(() => {
     const element = dialog.current
@@ -169,8 +159,8 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   }, [registerErrors])
 
   useLayoutEffect(() => {
-    if (!preview) input.current?.focus({preventScroll: true})
-  }, [preview])
+    input.current?.focus({preventScroll: true})
+  }, [])
 
   useEffect(() => {
     if (!term || !valid) return
@@ -181,11 +171,6 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
         if (!signal.aborted) setMessages({ term, values: value.hits })
       }).catch(() => {
         if (!signal.aborted) setMessages({ term, values: [], failed: true })
-      })
-      void api.listFiles({ path: '/', term }, { signal }).then(value => {
-        if (!signal.aborted) setFiles({ term, values: value.files })
-      }).catch(() => {
-        if (!signal.aborted) setFiles({ term, values: [], failed: true })
       })
     }, 180)
     return () => {
@@ -238,19 +223,19 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
         id: 'project:' + project.id, kind: 'project', project, title: project.title, subtitle: '项目', rank,
       })
     }
-    for (const file of fileResults?.values ?? []) {
-      if (file.directory) continue
-      const title = file.path.split('/').at(-1) || file.path
-      const extension = title.match(/\.([^.]+)$/)?.[1].toLowerCase() ?? ''
-      const mime = Object.hasOwn(imageTypes, extension) ? imageTypes[extension] : undefined
-      const details = {
-        id: 'file:' + file.path, title, path: file.path, subtitle: file.path,
-        date: file.modifiedAt, rank: titleRank(title, needle),
-      }
-      results.push(mime ? { ...details, kind: 'image', mime } : { ...details, kind: 'file' })
+    for (const node of files.items) {
+      const image = node.kind === 'image' || node.kind === 'sticker' || node.mime.startsWith('image/')
+      const location = node.role === 'owner' ? node.path : node.relativePath
+      const folder = node.scope !== 'knowledge' && location?.slice(0, location.lastIndexOf('/'))
+      const title = libraryNodeTitle(node)
+      results.push({
+        id: 'file:' + node.id, kind: image ? 'image' : 'file', node, title,
+        subtitle: [nodeLabels[node.kind] || '文件', node.role !== 'owner' && node.ownerName, folder].filter(Boolean).join(' · '),
+        date: BigInt(node.modifiedAt), rank: titleRank(title, needle),
+      })
     }
     return results.sort(compareResults)
-  }, [conversations, projects, needle, valid, chatResults, fileResults])
+  }, [conversations, projects, needle, valid, chatResults, files.items])
 
   const results = !term || filter === 'all' ? matches : matches.filter(item => item.kind === filter)
   const current = results.findIndex(item => item.id === selected)
@@ -259,10 +244,14 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   function activate(item: Result) {
     if (item.kind === 'chat') openConversation(item.conversationId)
     else if (item.kind === 'project') openProject(item.project)
-    else if (item.kind === 'image') {
-      setSelected(item.id)
-      setPreview(item)
-    } else void downloadResource({kind: 'file', path: item.path, name: item.title}).catch(report)
+    else if (item.node.kind === 'space' || item.node.kind === 'page') {
+      openSpace({spaceId: item.node.spaceId, pageId: item.node.pageId})
+    } else if (item.node.kind === 'folder' || isPackKind(item.node.kind)) {
+      openFolder(item.node.id)
+    } else {
+      close()
+      openLibraryFile(item.node.id)
+    }
   }
 
   function updateQuery(value: string) {
@@ -288,12 +277,12 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   }
 
   return <>
-    <dialog className="chat-search-dialog" aria-label="搜索" ref={dialog} data-previewing={preview ? '' : undefined}
+    <dialog className="chat-search-dialog" aria-label="搜索" ref={dialog}
       onCancel={event => {
         event.preventDefault()
-        if (!preview) close()
+        close()
       }}
-      onClick={event => { if (!preview && event.target === event.currentTarget) close() }}>
+      onClick={event => { if (event.target === event.currentTarget) close() }}>
       <div className="chat-search-content">
         <header className="chat-search-toolbar">
           <input ref={input} type="text" role="combobox" aria-label="搜索词" aria-autocomplete="list"
@@ -319,12 +308,12 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
               aria-label={term && filter === 'image' ? item.title : undefined}
               key={item.id} className="chat-search-result" onClick={() => activate(item)}>
               {term && filter === 'image' && item.kind === 'image' ? <>
-                <SearchImage path={item.path} mime={item.mime} />
+                <SearchImage node={item.node} />
                 <span className="chat-search-image-name">{item.title}</span>
               </> : <>
                 {item.kind === 'project' ? <ProjectIcon project={item.project} /> :
                   item.kind === 'chat' ? <MessageCircle aria-hidden="true" /> :
-                  item.kind === 'image' ? <Image aria-hidden="true" /> : <File aria-hidden="true" />}
+                  <NodeIcon kind={item.node.kind} />}
                 <span className="chat-search-result-text">
                   <strong>{item.title}</strong>
                   {item.subtitle && <small>{item.subtitle}</small>}
@@ -333,6 +322,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
               </>}
             </div>)}
           </div>
+          {searchFiles && files.cursor && <button type="button" className="chip" disabled={files.busy} onClick={files.more}>加载更多</button>}
           {(!results.length || failed) && <p className="chat-search-status" role="status">
             {!term ? '还没有聊天' : !valid ? '搜索词过长' : pending ? '正在搜索…'
               : failed ? (results.length ? '部分结果加载失败' : '搜索结果加载失败') : '没有匹配结果'}
@@ -340,6 +330,5 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
         </div>
       </div>
     </dialog>
-    {preview && <SearchImagePreview key={preview.path} file={preview} close={() => setPreview(undefined)} report={report} />}
   </>
 }

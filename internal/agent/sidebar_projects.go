@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -84,7 +83,10 @@ func ReadProjectSidebar(ctx context.Context, client *ent.Client, account string)
 				return ProjectSidebar{}, err
 			}
 			if folder != "" {
-				project.FolderEntryID = strconv.FormatInt(row.WorkspaceFolderID, 10)
+				project.FolderEntryID, err = blob.PublicFileID(ctx, client, row.WorkspaceFolderID)
+				if err != nil {
+					return ProjectSidebar{}, err
+				}
 				project.FolderPath = folder
 			}
 		}
@@ -251,7 +253,7 @@ func (s *Service) applyProjectPatch(ctx context.Context, tx *ent.Tx, project *en
 		project.KnowledgeReferences = encodeKnowledgeReferences(refs)
 	}
 	if patch.FolderEntryID != nil {
-		folderID, err := blob.ParseProjectFolderID(*patch.FolderEntryID)
+		folderID, err := blob.ParseProjectFolderID(ctx, tx.Client(), *patch.FolderEntryID)
 		if err != nil {
 			return err
 		}

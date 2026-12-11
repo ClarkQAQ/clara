@@ -31,6 +31,9 @@ func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id str
 	}
 	var saved *ent.Conversation
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
 		value, err := lockOwnedConversation(ctx, s.DB, tx, account, id)
 		if err != nil {
 			return err
@@ -53,6 +56,9 @@ func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id str
 				))))
 			}).Order(message.ByID(entsql.OrderDesc())).FirstID(ctx)
 		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if err := s.Blobs.PublishTemporaryChatFiles(ctx, tx, account, id); err != nil {
 			return err
 		}
 		saved, err = tx.Conversation.UpdateOneID(id).SetTemporary(false).
@@ -124,7 +130,7 @@ func (s *Service) deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, v
 	if err := entstore.DeleteConversationDeliveries(ctx, tx, value.ID); err != nil {
 		return err
 	}
-	if err := s.Blobs.DiscardTemporaryConversationFiles(ctx, tx, value.AccountID, value.ID); err != nil {
+	if err := s.Blobs.ReleaseChatFiles(ctx, tx, value.AccountID, value.ID, true); err != nil {
 		return err
 	}
 	return tx.Conversation.DeleteOneID(value.ID).Exec(ctx)

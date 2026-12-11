@@ -18,6 +18,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/speech"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -29,7 +30,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", SpeechHTTPURL: "http://127.0.0.1:8137"}
+		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", SecretsConfigKey: testutil.SecretsConfigKey, SpeechHTTPURL: "http://127.0.0.1:8137"}
 		objects, err := blob.New(ctx, database, cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -150,7 +151,7 @@ func TestRuntimeSettingsNostrAdmission(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		app := &Server{Auth: auth.Service{DB: database, Settings: settings}}
+		app := &Server{Auth: auth.Service{DB: database, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}}
 		admin, err := app.Auth.Register(ctx, "first@nostr-settings.test", "fixture-password")
 		if err != nil {
 			t.Fatal(err)
@@ -207,7 +208,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, nil)
 		agents.Settings = settings
-		app := &Server{Auth: auth.Service{DB: database, Settings: settings}, Agents: agents}
+		app := &Server{Auth: auth.Service{DB: database, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, Agents: agents}
 		admin, err := app.Auth.Register(ctx, "admin@settings.test", "fixture-password")
 		if err != nil {
 			t.Fatal(err)

@@ -7,7 +7,7 @@ import { Decoration, DecorationSet, EditorView, type NodeView } from 'prosemirro
 import { DisplayError } from './errors'
 import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
-import { downloadKnowledgeAttachment, isKnowledgeAttachmentHref, knowledgeAttachmentHref, readKnowledgeAttachment } from './knowledge-api'
+import { isKnowledgeAttachmentHref, knowledgeAttachmentHref, previewKnowledgeAttachment, readKnowledgeAttachment } from './knowledge-api'
 import { KnowledgePicker } from './knowledge-picker'
 import { knowledgePath, type KnowledgeRoute } from './knowledge-route'
 import type { KnowledgeAttachment, KnowledgePage, KnowledgePagePresence, KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
@@ -204,7 +204,7 @@ export default function KnowledgeEditor(props: EditorProps & {
         const href = target?.getAttribute('href')
         if (!href || (!event.metaKey && !event.ctrlKey && view.editable)) return false
         if (isKnowledgeAttachmentHref(href)) {
-          void downloadKnowledgeAttachment(href,target?.textContent || '附件').catch(report)
+          void previewKnowledgeAttachment(href).catch(report)
           return true
         }
         return options.current.onLink(href)

@@ -32,6 +32,20 @@ func (_u *TrashFileUpdate) Where(ps ...predicate.TrashFile) *TrashFileUpdate {
 	return _u
 }
 
+// SetPublicID sets the "public_id" field.
+func (_u *TrashFileUpdate) SetPublicID(v string) *TrashFileUpdate {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillablePublicID(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
+}
+
 // SetItemID sets the "item_id" field.
 func (_u *TrashFileUpdate) SetItemID(v string) *TrashFileUpdate {
 	_u.mutation.SetItemID(v)
@@ -42,6 +56,76 @@ func (_u *TrashFileUpdate) SetItemID(v string) *TrashFileUpdate {
 func (_u *TrashFileUpdate) SetNillableItemID(v *string) *TrashFileUpdate {
 	if v != nil {
 		_u.SetItemID(*v)
+	}
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *TrashFileUpdate) SetKind(v string) *TrashFileUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableKind(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (_u *TrashFileUpdate) SetLibraryParentID(v int64) *TrashFileUpdate {
+	_u.mutation.ResetLibraryParentID()
+	_u.mutation.SetLibraryParentID(v)
+	return _u
+}
+
+// SetNillableLibraryParentID sets the "library_parent_id" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableLibraryParentID(v *int64) *TrashFileUpdate {
+	if v != nil {
+		_u.SetLibraryParentID(*v)
+	}
+	return _u
+}
+
+// AddLibraryParentID adds value to the "library_parent_id" field.
+func (_u *TrashFileUpdate) AddLibraryParentID(v int64) *TrashFileUpdate {
+	_u.mutation.AddLibraryParentID(v)
+	return _u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_u *TrashFileUpdate) SetCreatedAt(v int64) *TrashFileUpdate {
+	_u.mutation.ResetCreatedAt()
+	_u.mutation.SetCreatedAt(v)
+	return _u
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableCreatedAt(v *int64) *TrashFileUpdate {
+	if v != nil {
+		_u.SetCreatedAt(*v)
+	}
+	return _u
+}
+
+// AddCreatedAt adds value to the "created_at" field.
+func (_u *TrashFileUpdate) AddCreatedAt(v int64) *TrashFileUpdate {
+	_u.mutation.AddCreatedAt(v)
+	return _u
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (_u *TrashFileUpdate) SetLibrarySource(v string) *TrashFileUpdate {
+	_u.mutation.SetLibrarySource(v)
+	return _u
+}
+
+// SetNillableLibrarySource sets the "library_source" field if the given value is not nil.
+func (_u *TrashFileUpdate) SetNillableLibrarySource(v *string) *TrashFileUpdate {
+	if v != nil {
+		_u.SetLibrarySource(*v)
 	}
 	return _u
 }
@@ -326,6 +410,27 @@ func (_u *TrashFileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(trashfile.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryParentID(); ok {
+		_spec.SetField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLibraryParentID(); ok {
+		_spec.AddField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CreatedAt(); ok {
+		_spec.SetField(trashfile.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCreatedAt(); ok {
+		_spec.AddField(trashfile.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LibrarySource(); ok {
+		_spec.SetField(trashfile.FieldLibrarySource, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(trashfile.FieldPath, field.TypeBytes, value)
 	}
@@ -456,6 +561,20 @@ type TrashFileUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// SetPublicID sets the "public_id" field.
+func (_u *TrashFileUpdateOne) SetPublicID(v string) *TrashFileUpdateOne {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillablePublicID(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
+}
+
 // SetItemID sets the "item_id" field.
 func (_u *TrashFileUpdateOne) SetItemID(v string) *TrashFileUpdateOne {
 	_u.mutation.SetItemID(v)
@@ -466,6 +585,76 @@ func (_u *TrashFileUpdateOne) SetItemID(v string) *TrashFileUpdateOne {
 func (_u *TrashFileUpdateOne) SetNillableItemID(v *string) *TrashFileUpdateOne {
 	if v != nil {
 		_u.SetItemID(*v)
+	}
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *TrashFileUpdateOne) SetKind(v string) *TrashFileUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableKind(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (_u *TrashFileUpdateOne) SetLibraryParentID(v int64) *TrashFileUpdateOne {
+	_u.mutation.ResetLibraryParentID()
+	_u.mutation.SetLibraryParentID(v)
+	return _u
+}
+
+// SetNillableLibraryParentID sets the "library_parent_id" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableLibraryParentID(v *int64) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetLibraryParentID(*v)
+	}
+	return _u
+}
+
+// AddLibraryParentID adds value to the "library_parent_id" field.
+func (_u *TrashFileUpdateOne) AddLibraryParentID(v int64) *TrashFileUpdateOne {
+	_u.mutation.AddLibraryParentID(v)
+	return _u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_u *TrashFileUpdateOne) SetCreatedAt(v int64) *TrashFileUpdateOne {
+	_u.mutation.ResetCreatedAt()
+	_u.mutation.SetCreatedAt(v)
+	return _u
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableCreatedAt(v *int64) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetCreatedAt(*v)
+	}
+	return _u
+}
+
+// AddCreatedAt adds value to the "created_at" field.
+func (_u *TrashFileUpdateOne) AddCreatedAt(v int64) *TrashFileUpdateOne {
+	_u.mutation.AddCreatedAt(v)
+	return _u
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (_u *TrashFileUpdateOne) SetLibrarySource(v string) *TrashFileUpdateOne {
+	_u.mutation.SetLibrarySource(v)
+	return _u
+}
+
+// SetNillableLibrarySource sets the "library_source" field if the given value is not nil.
+func (_u *TrashFileUpdateOne) SetNillableLibrarySource(v *string) *TrashFileUpdateOne {
+	if v != nil {
+		_u.SetLibrarySource(*v)
 	}
 	return _u
 }
@@ -779,6 +968,27 @@ func (_u *TrashFileUpdateOne) sqlSave(ctx context.Context) (_node *TrashFile, er
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(trashfile.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryParentID(); ok {
+		_spec.SetField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLibraryParentID(); ok {
+		_spec.AddField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CreatedAt(); ok {
+		_spec.SetField(trashfile.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCreatedAt(); ok {
+		_spec.AddField(trashfile.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LibrarySource(); ok {
+		_spec.SetField(trashfile.FieldLibrarySource, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(trashfile.FieldPath, field.TypeBytes, value)

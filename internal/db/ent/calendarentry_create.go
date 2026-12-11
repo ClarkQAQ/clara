@@ -55,20 +55,6 @@ func (_c *CalendarEntryCreate) SetNillableNotes(v *string) *CalendarEntryCreate 
 	return _c
 }
 
-// SetLocation sets the "location" field.
-func (_c *CalendarEntryCreate) SetLocation(v string) *CalendarEntryCreate {
-	_c.mutation.SetLocation(v)
-	return _c
-}
-
-// SetNillableLocation sets the "location" field if the given value is not nil.
-func (_c *CalendarEntryCreate) SetNillableLocation(v *string) *CalendarEntryCreate {
-	if v != nil {
-		_c.SetLocation(*v)
-	}
-	return _c
-}
-
 // SetSearchText sets the "search_text" field.
 func (_c *CalendarEntryCreate) SetSearchText(v string) *CalendarEntryCreate {
 	_c.mutation.SetSearchText(v)
@@ -83,34 +69,6 @@ func (_c *CalendarEntryCreate) SetNillableSearchText(v *string) *CalendarEntryCr
 	return _c
 }
 
-// SetStartDate sets the "start_date" field.
-func (_c *CalendarEntryCreate) SetStartDate(v string) *CalendarEntryCreate {
-	_c.mutation.SetStartDate(v)
-	return _c
-}
-
-// SetNillableStartDate sets the "start_date" field if the given value is not nil.
-func (_c *CalendarEntryCreate) SetNillableStartDate(v *string) *CalendarEntryCreate {
-	if v != nil {
-		_c.SetStartDate(*v)
-	}
-	return _c
-}
-
-// SetEndDate sets the "end_date" field.
-func (_c *CalendarEntryCreate) SetEndDate(v string) *CalendarEntryCreate {
-	_c.mutation.SetEndDate(v)
-	return _c
-}
-
-// SetNillableEndDate sets the "end_date" field if the given value is not nil.
-func (_c *CalendarEntryCreate) SetNillableEndDate(v *string) *CalendarEntryCreate {
-	if v != nil {
-		_c.SetEndDate(*v)
-	}
-	return _c
-}
-
 // SetDueDate sets the "due_date" field.
 func (_c *CalendarEntryCreate) SetDueDate(v string) *CalendarEntryCreate {
 	_c.mutation.SetDueDate(v)
@@ -121,34 +79,6 @@ func (_c *CalendarEntryCreate) SetDueDate(v string) *CalendarEntryCreate {
 func (_c *CalendarEntryCreate) SetNillableDueDate(v *string) *CalendarEntryCreate {
 	if v != nil {
 		_c.SetDueDate(*v)
-	}
-	return _c
-}
-
-// SetStartAt sets the "start_at" field.
-func (_c *CalendarEntryCreate) SetStartAt(v int64) *CalendarEntryCreate {
-	_c.mutation.SetStartAt(v)
-	return _c
-}
-
-// SetNillableStartAt sets the "start_at" field if the given value is not nil.
-func (_c *CalendarEntryCreate) SetNillableStartAt(v *int64) *CalendarEntryCreate {
-	if v != nil {
-		_c.SetStartAt(*v)
-	}
-	return _c
-}
-
-// SetEndAt sets the "end_at" field.
-func (_c *CalendarEntryCreate) SetEndAt(v int64) *CalendarEntryCreate {
-	_c.mutation.SetEndAt(v)
-	return _c
-}
-
-// SetNillableEndAt sets the "end_at" field if the given value is not nil.
-func (_c *CalendarEntryCreate) SetNillableEndAt(v *int64) *CalendarEntryCreate {
-	if v != nil {
-		_c.SetEndAt(*v)
 	}
 	return _c
 }
@@ -257,21 +187,9 @@ func (_c *CalendarEntryCreate) defaults() {
 		v := calendarentry.DefaultNotes
 		_c.mutation.SetNotes(v)
 	}
-	if _, ok := _c.mutation.Location(); !ok {
-		v := calendarentry.DefaultLocation
-		_c.mutation.SetLocation(v)
-	}
 	if _, ok := _c.mutation.SearchText(); !ok {
 		v := calendarentry.DefaultSearchText
 		_c.mutation.SetSearchText(v)
-	}
-	if _, ok := _c.mutation.StartDate(); !ok {
-		v := calendarentry.DefaultStartDate
-		_c.mutation.SetStartDate(v)
-	}
-	if _, ok := _c.mutation.EndDate(); !ok {
-		v := calendarentry.DefaultEndDate
-		_c.mutation.SetEndDate(v)
 	}
 	if _, ok := _c.mutation.DueDate(); !ok {
 		v := calendarentry.DefaultDueDate
@@ -302,27 +220,8 @@ func (_c *CalendarEntryCreate) check() error {
 	if _, ok := _c.mutation.Notes(); !ok {
 		return &ValidationError{Name: "notes", err: errors.New(`ent: missing required field "CalendarEntry.notes"`)}
 	}
-	if _, ok := _c.mutation.Location(); !ok {
-		return &ValidationError{Name: "location", err: errors.New(`ent: missing required field "CalendarEntry.location"`)}
-	}
 	if _, ok := _c.mutation.SearchText(); !ok {
 		return &ValidationError{Name: "search_text", err: errors.New(`ent: missing required field "CalendarEntry.search_text"`)}
-	}
-	if _, ok := _c.mutation.StartDate(); !ok {
-		return &ValidationError{Name: "start_date", err: errors.New(`ent: missing required field "CalendarEntry.start_date"`)}
-	}
-	if v, ok := _c.mutation.StartDate(); ok {
-		if err := calendarentry.StartDateValidator(v); err != nil {
-			return &ValidationError{Name: "start_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.start_date": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.EndDate(); !ok {
-		return &ValidationError{Name: "end_date", err: errors.New(`ent: missing required field "CalendarEntry.end_date"`)}
-	}
-	if v, ok := _c.mutation.EndDate(); ok {
-		if err := calendarentry.EndDateValidator(v); err != nil {
-			return &ValidationError{Name: "end_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.end_date": %w`, err)}
-		}
 	}
 	if _, ok := _c.mutation.DueDate(); !ok {
 		return &ValidationError{Name: "due_date", err: errors.New(`ent: missing required field "CalendarEntry.due_date"`)}
@@ -397,33 +296,13 @@ func (_c *CalendarEntryCreate) createSpec() (*CalendarEntry, *sqlgraph.CreateSpe
 		_spec.SetField(calendarentry.FieldNotes, field.TypeString, value)
 		_node.Notes = value
 	}
-	if value, ok := _c.mutation.Location(); ok {
-		_spec.SetField(calendarentry.FieldLocation, field.TypeString, value)
-		_node.Location = value
-	}
 	if value, ok := _c.mutation.SearchText(); ok {
 		_spec.SetField(calendarentry.FieldSearchText, field.TypeString, value)
 		_node.SearchText = value
 	}
-	if value, ok := _c.mutation.StartDate(); ok {
-		_spec.SetField(calendarentry.FieldStartDate, field.TypeString, value)
-		_node.StartDate = value
-	}
-	if value, ok := _c.mutation.EndDate(); ok {
-		_spec.SetField(calendarentry.FieldEndDate, field.TypeString, value)
-		_node.EndDate = value
-	}
 	if value, ok := _c.mutation.DueDate(); ok {
 		_spec.SetField(calendarentry.FieldDueDate, field.TypeString, value)
 		_node.DueDate = value
-	}
-	if value, ok := _c.mutation.StartAt(); ok {
-		_spec.SetField(calendarentry.FieldStartAt, field.TypeInt64, value)
-		_node.StartAt = &value
-	}
-	if value, ok := _c.mutation.EndAt(); ok {
-		_spec.SetField(calendarentry.FieldEndAt, field.TypeInt64, value)
-		_node.EndAt = &value
 	}
 	if value, ok := _c.mutation.DueAt(); ok {
 		_spec.SetField(calendarentry.FieldDueAt, field.TypeInt64, value)
@@ -538,18 +417,6 @@ func (u *CalendarEntryUpsert) UpdateNotes() *CalendarEntryUpsert {
 	return u
 }
 
-// SetLocation sets the "location" field.
-func (u *CalendarEntryUpsert) SetLocation(v string) *CalendarEntryUpsert {
-	u.Set(calendarentry.FieldLocation, v)
-	return u
-}
-
-// UpdateLocation sets the "location" field to the value that was provided on create.
-func (u *CalendarEntryUpsert) UpdateLocation() *CalendarEntryUpsert {
-	u.SetExcluded(calendarentry.FieldLocation)
-	return u
-}
-
 // SetSearchText sets the "search_text" field.
 func (u *CalendarEntryUpsert) SetSearchText(v string) *CalendarEntryUpsert {
 	u.Set(calendarentry.FieldSearchText, v)
@@ -562,30 +429,6 @@ func (u *CalendarEntryUpsert) UpdateSearchText() *CalendarEntryUpsert {
 	return u
 }
 
-// SetStartDate sets the "start_date" field.
-func (u *CalendarEntryUpsert) SetStartDate(v string) *CalendarEntryUpsert {
-	u.Set(calendarentry.FieldStartDate, v)
-	return u
-}
-
-// UpdateStartDate sets the "start_date" field to the value that was provided on create.
-func (u *CalendarEntryUpsert) UpdateStartDate() *CalendarEntryUpsert {
-	u.SetExcluded(calendarentry.FieldStartDate)
-	return u
-}
-
-// SetEndDate sets the "end_date" field.
-func (u *CalendarEntryUpsert) SetEndDate(v string) *CalendarEntryUpsert {
-	u.Set(calendarentry.FieldEndDate, v)
-	return u
-}
-
-// UpdateEndDate sets the "end_date" field to the value that was provided on create.
-func (u *CalendarEntryUpsert) UpdateEndDate() *CalendarEntryUpsert {
-	u.SetExcluded(calendarentry.FieldEndDate)
-	return u
-}
-
 // SetDueDate sets the "due_date" field.
 func (u *CalendarEntryUpsert) SetDueDate(v string) *CalendarEntryUpsert {
 	u.Set(calendarentry.FieldDueDate, v)
@@ -595,54 +438,6 @@ func (u *CalendarEntryUpsert) SetDueDate(v string) *CalendarEntryUpsert {
 // UpdateDueDate sets the "due_date" field to the value that was provided on create.
 func (u *CalendarEntryUpsert) UpdateDueDate() *CalendarEntryUpsert {
 	u.SetExcluded(calendarentry.FieldDueDate)
-	return u
-}
-
-// SetStartAt sets the "start_at" field.
-func (u *CalendarEntryUpsert) SetStartAt(v int64) *CalendarEntryUpsert {
-	u.Set(calendarentry.FieldStartAt, v)
-	return u
-}
-
-// UpdateStartAt sets the "start_at" field to the value that was provided on create.
-func (u *CalendarEntryUpsert) UpdateStartAt() *CalendarEntryUpsert {
-	u.SetExcluded(calendarentry.FieldStartAt)
-	return u
-}
-
-// AddStartAt adds v to the "start_at" field.
-func (u *CalendarEntryUpsert) AddStartAt(v int64) *CalendarEntryUpsert {
-	u.Add(calendarentry.FieldStartAt, v)
-	return u
-}
-
-// ClearStartAt clears the value of the "start_at" field.
-func (u *CalendarEntryUpsert) ClearStartAt() *CalendarEntryUpsert {
-	u.SetNull(calendarentry.FieldStartAt)
-	return u
-}
-
-// SetEndAt sets the "end_at" field.
-func (u *CalendarEntryUpsert) SetEndAt(v int64) *CalendarEntryUpsert {
-	u.Set(calendarentry.FieldEndAt, v)
-	return u
-}
-
-// UpdateEndAt sets the "end_at" field to the value that was provided on create.
-func (u *CalendarEntryUpsert) UpdateEndAt() *CalendarEntryUpsert {
-	u.SetExcluded(calendarentry.FieldEndAt)
-	return u
-}
-
-// AddEndAt adds v to the "end_at" field.
-func (u *CalendarEntryUpsert) AddEndAt(v int64) *CalendarEntryUpsert {
-	u.Add(calendarentry.FieldEndAt, v)
-	return u
-}
-
-// ClearEndAt clears the value of the "end_at" field.
-func (u *CalendarEntryUpsert) ClearEndAt() *CalendarEntryUpsert {
-	u.SetNull(calendarentry.FieldEndAt)
 	return u
 }
 
@@ -815,20 +610,6 @@ func (u *CalendarEntryUpsertOne) UpdateNotes() *CalendarEntryUpsertOne {
 	})
 }
 
-// SetLocation sets the "location" field.
-func (u *CalendarEntryUpsertOne) SetLocation(v string) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetLocation(v)
-	})
-}
-
-// UpdateLocation sets the "location" field to the value that was provided on create.
-func (u *CalendarEntryUpsertOne) UpdateLocation() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateLocation()
-	})
-}
-
 // SetSearchText sets the "search_text" field.
 func (u *CalendarEntryUpsertOne) SetSearchText(v string) *CalendarEntryUpsertOne {
 	return u.Update(func(s *CalendarEntryUpsert) {
@@ -843,34 +624,6 @@ func (u *CalendarEntryUpsertOne) UpdateSearchText() *CalendarEntryUpsertOne {
 	})
 }
 
-// SetStartDate sets the "start_date" field.
-func (u *CalendarEntryUpsertOne) SetStartDate(v string) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetStartDate(v)
-	})
-}
-
-// UpdateStartDate sets the "start_date" field to the value that was provided on create.
-func (u *CalendarEntryUpsertOne) UpdateStartDate() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateStartDate()
-	})
-}
-
-// SetEndDate sets the "end_date" field.
-func (u *CalendarEntryUpsertOne) SetEndDate(v string) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetEndDate(v)
-	})
-}
-
-// UpdateEndDate sets the "end_date" field to the value that was provided on create.
-func (u *CalendarEntryUpsertOne) UpdateEndDate() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateEndDate()
-	})
-}
-
 // SetDueDate sets the "due_date" field.
 func (u *CalendarEntryUpsertOne) SetDueDate(v string) *CalendarEntryUpsertOne {
 	return u.Update(func(s *CalendarEntryUpsert) {
@@ -882,62 +635,6 @@ func (u *CalendarEntryUpsertOne) SetDueDate(v string) *CalendarEntryUpsertOne {
 func (u *CalendarEntryUpsertOne) UpdateDueDate() *CalendarEntryUpsertOne {
 	return u.Update(func(s *CalendarEntryUpsert) {
 		s.UpdateDueDate()
-	})
-}
-
-// SetStartAt sets the "start_at" field.
-func (u *CalendarEntryUpsertOne) SetStartAt(v int64) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetStartAt(v)
-	})
-}
-
-// AddStartAt adds v to the "start_at" field.
-func (u *CalendarEntryUpsertOne) AddStartAt(v int64) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.AddStartAt(v)
-	})
-}
-
-// UpdateStartAt sets the "start_at" field to the value that was provided on create.
-func (u *CalendarEntryUpsertOne) UpdateStartAt() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateStartAt()
-	})
-}
-
-// ClearStartAt clears the value of the "start_at" field.
-func (u *CalendarEntryUpsertOne) ClearStartAt() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.ClearStartAt()
-	})
-}
-
-// SetEndAt sets the "end_at" field.
-func (u *CalendarEntryUpsertOne) SetEndAt(v int64) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetEndAt(v)
-	})
-}
-
-// AddEndAt adds v to the "end_at" field.
-func (u *CalendarEntryUpsertOne) AddEndAt(v int64) *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.AddEndAt(v)
-	})
-}
-
-// UpdateEndAt sets the "end_at" field to the value that was provided on create.
-func (u *CalendarEntryUpsertOne) UpdateEndAt() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateEndAt()
-	})
-}
-
-// ClearEndAt clears the value of the "end_at" field.
-func (u *CalendarEntryUpsertOne) ClearEndAt() *CalendarEntryUpsertOne {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.ClearEndAt()
 	})
 }
 
@@ -1291,20 +988,6 @@ func (u *CalendarEntryUpsertBulk) UpdateNotes() *CalendarEntryUpsertBulk {
 	})
 }
 
-// SetLocation sets the "location" field.
-func (u *CalendarEntryUpsertBulk) SetLocation(v string) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetLocation(v)
-	})
-}
-
-// UpdateLocation sets the "location" field to the value that was provided on create.
-func (u *CalendarEntryUpsertBulk) UpdateLocation() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateLocation()
-	})
-}
-
 // SetSearchText sets the "search_text" field.
 func (u *CalendarEntryUpsertBulk) SetSearchText(v string) *CalendarEntryUpsertBulk {
 	return u.Update(func(s *CalendarEntryUpsert) {
@@ -1319,34 +1002,6 @@ func (u *CalendarEntryUpsertBulk) UpdateSearchText() *CalendarEntryUpsertBulk {
 	})
 }
 
-// SetStartDate sets the "start_date" field.
-func (u *CalendarEntryUpsertBulk) SetStartDate(v string) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetStartDate(v)
-	})
-}
-
-// UpdateStartDate sets the "start_date" field to the value that was provided on create.
-func (u *CalendarEntryUpsertBulk) UpdateStartDate() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateStartDate()
-	})
-}
-
-// SetEndDate sets the "end_date" field.
-func (u *CalendarEntryUpsertBulk) SetEndDate(v string) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetEndDate(v)
-	})
-}
-
-// UpdateEndDate sets the "end_date" field to the value that was provided on create.
-func (u *CalendarEntryUpsertBulk) UpdateEndDate() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateEndDate()
-	})
-}
-
 // SetDueDate sets the "due_date" field.
 func (u *CalendarEntryUpsertBulk) SetDueDate(v string) *CalendarEntryUpsertBulk {
 	return u.Update(func(s *CalendarEntryUpsert) {
@@ -1358,62 +1013,6 @@ func (u *CalendarEntryUpsertBulk) SetDueDate(v string) *CalendarEntryUpsertBulk 
 func (u *CalendarEntryUpsertBulk) UpdateDueDate() *CalendarEntryUpsertBulk {
 	return u.Update(func(s *CalendarEntryUpsert) {
 		s.UpdateDueDate()
-	})
-}
-
-// SetStartAt sets the "start_at" field.
-func (u *CalendarEntryUpsertBulk) SetStartAt(v int64) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetStartAt(v)
-	})
-}
-
-// AddStartAt adds v to the "start_at" field.
-func (u *CalendarEntryUpsertBulk) AddStartAt(v int64) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.AddStartAt(v)
-	})
-}
-
-// UpdateStartAt sets the "start_at" field to the value that was provided on create.
-func (u *CalendarEntryUpsertBulk) UpdateStartAt() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateStartAt()
-	})
-}
-
-// ClearStartAt clears the value of the "start_at" field.
-func (u *CalendarEntryUpsertBulk) ClearStartAt() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.ClearStartAt()
-	})
-}
-
-// SetEndAt sets the "end_at" field.
-func (u *CalendarEntryUpsertBulk) SetEndAt(v int64) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.SetEndAt(v)
-	})
-}
-
-// AddEndAt adds v to the "end_at" field.
-func (u *CalendarEntryUpsertBulk) AddEndAt(v int64) *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.AddEndAt(v)
-	})
-}
-
-// UpdateEndAt sets the "end_at" field to the value that was provided on create.
-func (u *CalendarEntryUpsertBulk) UpdateEndAt() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.UpdateEndAt()
-	})
-}
-
-// ClearEndAt clears the value of the "end_at" field.
-func (u *CalendarEntryUpsertBulk) ClearEndAt() *CalendarEntryUpsertBulk {
-	return u.Update(func(s *CalendarEntryUpsert) {
-		s.ClearEndAt()
 	})
 }
 

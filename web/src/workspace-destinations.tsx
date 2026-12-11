@@ -1,0 +1,198 @@
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Bell,
+  CalendarCheck,
+  Folder,
+  GripVertical,
+  Grid2X2,
+  Settings2,
+  type LucideIcon,
+} from 'lucide-react'
+import { Checkbox } from './checkbox'
+import { usePreferences } from './preferences'
+import { SidebarMenu } from './sidebar-menu'
+import { sidebarDestinations, type Destination } from './sidebar-destination-preferences'
+import { useErrorReporter } from './error-provider'
+import './workspace-destinations.css'
+
+const destinations = {
+  files: ['资料空间', Folder],
+  reminders: ['提醒事项', Bell],
+  schedule: ['自动化', CalendarCheck],
+} as const satisfies Record<Destination, readonly [string, LucideIcon]>
+
+export function WorkspaceDestinations({ active, choose, visible }: {
+  active?: string
+  choose: (id: Destination) => void
+  visible: boolean
+}) {
+  const { sidebar, setSidebar, ready } = usePreferences()
+  const report = useErrorReporter()
+  const headingId = useId()
+  const nav = useRef<HTMLElement>(null)
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const firstCheckbox = useRef<HTMLInputElement>(null)
+  const [anchor, setAnchor] = useState<HTMLButtonElement>()
+  const [draft, setDraft] = useState<ReturnType<typeof sidebarDestinations>>()
+  const [reorder, setReorder] = useState<{ id: Destination; anchor: HTMLButtonElement }>()
+  const [drag, setDrag] = useState<Destination>()
+  const [busy, setBusy] = useState(false)
+  const { order, hidden } = sidebarDestinations(sidebar.destinationOrder, sidebar.hiddenDestinations)
+  const editing = !!draft
+
+  function closeCustomization(restoreFocus: boolean) {
+    setDraft(undefined)
+    setReorder(undefined)
+    setDrag(undefined)
+    if (restoreFocus) requestAnimationFrame(() => moreButton.current?.focus({ preventScroll: true }))
+  }
+
+  useLayoutEffect(() => {
+    if (!visible) {
+      setAnchor(undefined)
+      if (!busy) closeCustomization(false)
+      return
+    }
+    if (!editing) return
+    function outside(event: MouseEvent) {
+      if (!busy && !nav.current?.contains(event.target as Node)) closeCustomization(false)
+    }
+    document.addEventListener('click', outside, true)
+    return () => document.removeEventListener('click', outside, true)
+  }, [busy, editing, visible])
+
+  useLayoutEffect(() => {
+    if (editing && visible) firstCheckbox.current?.focus({ preventScroll: true })
+  }, [editing, visible])
+
+  function move(id: Destination, to: number) {
+    setDraft(previous => {
+      if (!previous) return previous
+      const order = previous.order.filter(key => key !== id)
+      order.splice(to, 0, id)
+      return { ...previous, order }
+    })
+  }
+
+  async function save() {
+    if (!draft || busy) return
+    setBusy(true)
+    try {
+      await setSidebar({ ...sidebar, destinationOrder: draft.order, hiddenDestinations: draft.hidden })
+      closeCustomization(true)
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function moveFromMenu(to: number) {
+    if (!reorder) return
+    move(reorder.id, to)
+    setReorder(undefined)
+    requestAnimationFrame(() => reorder.anchor.focus({ preventScroll: true }))
+  }
+
+  const reorderIndex = reorder && draft ? draft.order.indexOf(reorder.id) : -1
+  return <nav ref={nav} className="workspace-destinations" aria-label="工作区">
+    {draft ? (
+      <section className="workspace-destinations-editor" aria-labelledby={headingId} aria-busy={busy}
+        onKeyDown={event => {
+          if (!busy && event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            closeCustomization(true)
+          }
+        }}>
+        <header>
+          <h2 id={headingId}>自定义侧栏</h2>
+          <button type="button" className="destination-save" disabled={busy} onClick={() => void save()}>
+            {busy ? '保存中…' : '完成'}
+          </button>
+        </header>
+        <ul className="destination-order">
+          {draft.order.map((id, index) => {
+            const [label, Icon] = destinations[id]
+            return <li key={id} data-dragging={drag === id || undefined}
+              onDragOver={event => {
+                if (!busy && drag && drag !== id) {
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = 'move'
+                }
+              }}
+              onDrop={event => {
+                if (busy || !drag || drag === id) return
+                event.preventDefault()
+                move(drag, index)
+                setDrag(undefined)
+              }}>
+              <label>
+                <Checkbox round className="destination-check" ref={index === 0 ? firstCheckbox : undefined} disabled={busy}
+                  checked={!draft.hidden.includes(id)} onChange={event => {
+                    const checked = event.currentTarget.checked
+                    setDraft(previous => previous && ({
+                      ...previous,
+                      hidden: checked ? previous.hidden.filter(key => key !== id) : [...previous.hidden, id],
+                    }))
+                  }} />
+                <Icon className="destination-icon" aria-hidden="true" />
+                <span className="destination-label">{label}</span>
+              </label>
+              <button type="button" className="icon destination-drag-handle" aria-label={'调整' + label + '顺序'}
+                aria-haspopup="menu" aria-expanded={reorder?.id === id} disabled={busy} draggable={!busy}
+                onClick={event => setReorder(reorder?.id === id ? undefined : { id, anchor: event.currentTarget })}
+                onDragStart={event => {
+                  event.dataTransfer.setData('text/plain', id)
+                  event.dataTransfer.effectAllowed = 'move'
+                  setReorder(undefined)
+                  setDrag(id)
+                }} onDragEnd={() => setDrag(undefined)}>
+                <GripVertical aria-hidden="true" />
+              </button>
+            </li>
+          })}
+        </ul>
+        {reorder && reorderIndex !== -1 && (
+          <SidebarMenu anchor={reorder.anchor} label={'调整' + destinations[reorder.id][0] + '顺序'}
+            align="end" compact clipWithin=".conversation-navigation" portal={nav.current ?? undefined}
+            close={() => setReorder(undefined)}
+            items={[
+              { id: 'up', label: '上移', icon: <ArrowUp />, disabled: reorderIndex === 0,
+                action: () => moveFromMenu(reorderIndex - 1) },
+              { id: 'down', label: '下移', icon: <ArrowDown />, disabled: reorderIndex === draft.order.length - 1,
+                action: () => moveFromMenu(reorderIndex + 1) },
+            ]} />
+        )}
+      </section>
+    ) : <>
+      {order.filter(id => !hidden.includes(id)).map(id => {
+        const [label, Icon] = destinations[id]
+        return <button key={id} type="button" className={'nav-row' + (active === id ? ' selected' : '')}
+          aria-current={active === id ? 'page' : undefined} onClick={() => choose(id)}>
+          <Icon aria-hidden="true" />
+          {label}
+        </button>
+      })}
+      <button ref={moreButton} type="button" className={'nav-row' + (anchor ? ' selected' : '')}
+        aria-haspopup="menu" aria-expanded={!!anchor} onClick={event => setAnchor(anchor ? undefined : event.currentTarget)}>
+        <Grid2X2 aria-hidden="true" />
+        更多
+      </button>
+      {anchor && (
+        <SidebarMenu anchor={anchor} label="更多" preferSide clipWithin=".conversation-navigation"
+          close={() => setAnchor(undefined)}
+          items={[
+            ...order.filter(id => hidden.includes(id)).map(id => {
+              const [label, Icon] = destinations[id]
+              return { id, label, icon: <Icon aria-hidden="true" />, action: () => { setAnchor(undefined); choose(id) } }
+            }),
+            { id: 'customize', label: '自定义侧栏', icon: <Settings2 aria-hidden="true" />, disabled: !ready,
+              separated: hidden.length > 0, action: () => { setDraft({ order, hidden }); setAnchor(undefined) } },
+          ]} />
+      )}
+    </>}
+  </nav>
+}

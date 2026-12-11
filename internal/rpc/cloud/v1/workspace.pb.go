@@ -2184,7 +2184,7 @@ func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{40}
 }
 
-// DeleteFileTarget identifies a file or directory to delete by ID and path.
+// DeleteFileTarget identifies a file or directory by ID. An optional workspace path must still match.
 type DeleteFileTarget struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2351,8 +2351,10 @@ type TrashItem struct {
 	ExpiresAt int64 `protobuf:"varint,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Whether this item is an attachment from a conversation.
 	ConversationFile bool `protobuf:"varint,7,opt,name=conversation_file,json=conversationFile,proto3" json:"conversation_file,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Renderable library type, such as image, folder, or document.
+	LibraryKind   string `protobuf:"bytes,8,opt,name=library_kind,json=libraryKind,proto3" json:"library_kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TrashItem) Reset() {
@@ -2434,11 +2436,20 @@ func (x *TrashItem) GetConversationFile() bool {
 	return false
 }
 
+func (x *TrashItem) GetLibraryKind() string {
+	if x != nil {
+		return x.LibraryKind
+	}
+	return ""
+}
+
 // ListTrashRequest lists the current account's trashed entries with pagination.
 type ListTrashRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// nextPageToken returned by the previous page. Empty reads the first page.
-	PageToken     string `protobuf:"bytes,1,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	PageToken string `protobuf:"bytes,1,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Case-insensitive substring of the original path. Empty lists all entries.
+	Query         string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2476,6 +2487,13 @@ func (*ListTrashRequest) Descriptor() ([]byte, []int) {
 func (x *ListTrashRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListTrashRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
 	}
 	return ""
 }
@@ -3036,7 +3054,7 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\x11conversation_file\x18\x04 \x01(\bR\x10conversationFile\"F\n" +
 	"\x12DeleteFilesRequest\x120\n" +
 	"\x05files\x18\x01 \x03(\v2\x1a.cloud.v1.DeleteFileTargetR\x05files\"\x15\n" +
-	"\x13DeleteFilesResponse\"\xcc\x01\n" +
+	"\x13DeleteFilesResponse\"\xef\x01\n" +
 	"\tTrashItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1c\n" +
@@ -3046,10 +3064,12 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"deleted_at\x18\x05 \x01(\x03R\tdeletedAt\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x06 \x01(\x03R\texpiresAt\x12+\n" +
-	"\x11conversation_file\x18\a \x01(\bR\x10conversationFile\"1\n" +
+	"\x11conversation_file\x18\a \x01(\bR\x10conversationFile\x12!\n" +
+	"\flibrary_kind\x18\b \x01(\tR\vlibraryKind\"G\n" +
 	"\x10ListTrashRequest\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x01 \x01(\tR\tpageToken\"\x91\x01\n" +
+	"page_token\x18\x01 \x01(\tR\tpageToken\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\"\x91\x01\n" +
 	"\x11ListTrashResponse\x12)\n" +
 	"\x05items\x18\x01 \x03(\v2\x13.cloud.v1.TrashItemR\x05items\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12)\n" +

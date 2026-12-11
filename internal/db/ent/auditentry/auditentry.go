@@ -33,6 +33,14 @@ const (
 	FieldIdentityName = "identity_name"
 	// FieldTargetName holds the string denoting the target_name field in the database.
 	FieldTargetName = "target_name"
+	// FieldClientType holds the string denoting the client_type field in the database.
+	FieldClientType = "client_type"
+	// FieldBrowser holds the string denoting the browser field in the database.
+	FieldBrowser = "browser"
+	// FieldPlatform holds the string denoting the platform field in the database.
+	FieldPlatform = "platform"
+	// FieldDeviceName holds the string denoting the device_name field in the database.
+	FieldDeviceName = "device_name"
 	// Table holds the table name of the auditentry in the database.
 	Table = "audit_entries"
 )
@@ -51,6 +59,10 @@ var Columns = []string{
 	FieldActorName,
 	FieldIdentityName,
 	FieldTargetName,
+	FieldClientType,
+	FieldBrowser,
+	FieldPlatform,
+	FieldDeviceName,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -70,6 +82,14 @@ var (
 	DefaultIdentityName string
 	// DefaultTargetName holds the default value on creation for the "target_name" field.
 	DefaultTargetName string
+	// DefaultClientType holds the default value on creation for the "client_type" field.
+	DefaultClientType string
+	// DefaultBrowser holds the default value on creation for the "browser" field.
+	DefaultBrowser string
+	// DefaultPlatform holds the default value on creation for the "platform" field.
+	DefaultPlatform string
+	// DefaultDeviceName holds the default value on creation for the "device_name" field.
+	DefaultDeviceName string
 )
 
 // OrderOption defines the ordering options for the AuditEntry queries.
@@ -118,4 +138,24 @@ func ByIdentityName(opts ...sql.OrderTermOption) OrderOption {
 // ByTargetName orders the results by the target_name field.
 func ByTargetName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTargetName, opts...).ToFunc()
+}
+
+// ByClientType orders the results by the client_type field.
+func ByClientType(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldClientType, opts...).ToFunc()
+}
+
+// ByBrowser orders the results by the browser field.
+func ByBrowser(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBrowser, opts...).ToFunc()
+}
+
+// ByPlatform orders the results by the platform field.
+func ByPlatform(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPlatform, opts...).ToFunc()
+}
+
+// ByDeviceName orders the results by the device_name field.
+func ByDeviceName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeviceName, opts...).ToFunc()
 }

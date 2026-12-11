@@ -337,12 +337,12 @@ func (_q *FileQuery) WithAccount(opts ...func(*AccountQuery)) *FileQuery {
 // Example:
 //
 //	var v []struct {
-//		AccountID string `json:"account_id,omitempty"`
+//		PublicID string `json:"public_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.File.Query().
-//		GroupBy(file.FieldAccountID).
+//		GroupBy(file.FieldPublicID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *FileQuery) GroupBy(field string, fields ...string) *FileGroupBy {
@@ -360,11 +360,11 @@ func (_q *FileQuery) GroupBy(field string, fields ...string) *FileGroupBy {
 // Example:
 //
 //	var v []struct {
-//		AccountID string `json:"account_id,omitempty"`
+//		PublicID string `json:"public_id,omitempty"`
 //	}
 //
 //	client.File.Query().
-//		Select(file.FieldAccountID).
+//		Select(file.FieldPublicID).
 //		Scan(ctx, &v)
 func (_q *FileQuery) Select(fields ...string) *FileSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

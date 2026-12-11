@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -19,7 +18,7 @@ import (
 	"clara/pkg/model"
 )
 
-func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
+func TestResidentSpecialAttachmentSharesLibraryNodeAndIdempotent(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	resident, err := s.Clara.Ensure(ctx, "one")
@@ -72,9 +71,8 @@ func TestResidentSpecialAttachmentIsSnapshottedAndIdempotent(t *testing.T) {
 	if err != nil || retry != result {
 		t.Fatalf("retry after deletion: %+v %v", retry, err)
 	}
-	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", files[0].Path)
-	if err != nil || !bytes.Equal(body, image) {
-		t.Fatalf("snapshot after source deletion: %q %v", body, err)
+	if _, err := s.Blobs.ChatFileContent(ctx, "one", files[0].Path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("source deletion = %v", err)
 	}
 	// Model the attachment metadata of a send saved before the standalone mount was removed.
 	files[0].SourcePath = "stickers:/fun.png"
@@ -145,7 +143,7 @@ func TestSharedStickerPackAttachments(t *testing.T) {
 	other := SendOutput{Channel: "web", Attachments: []SendAttachment{{
 		Path: agentfs.SharedRoot + "/" + ordinary.ID + "/hello.png", Type: wire.AttachmentFile,
 	}}}
-	if _, err := service.Clara.SendOutput(ctx, "two", resident.ID, residentJob.turn, "ordinary-share", other); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := service.Clara.SendOutput(ctx, "two", resident.ID, residentJob.turn, "ordinary-share", other); err != nil {
 		t.Fatalf("ordinary shared file sent as sticker source: %v", err)
 	}
 	sent, err := send("sticker")
@@ -204,8 +202,8 @@ func TestSharedStickerPackAttachments(t *testing.T) {
 		t.Fatalf("sticker remained attachable after revoke: %v", err)
 	}
 	for _, attachment := range []*MessageAttachment{residentFile, chatFile} {
-		body, err := service.Blobs.Scope(blob.ConversationFiles).Read(ctx, "two", attachment.Path)
-		if err != nil || !bytes.Equal(body, image) {
+		_, err := service.Blobs.ChatFileContent(ctx, "two", attachment.Path)
+		if !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("published sticker %q changed after revoke: %v", attachment.Path, err)
 		}
 	}
@@ -236,6 +234,28 @@ func TestSkillPackPromptPath(t *testing.T) {
 	expected := "local:///mnt/shared/" + pack.ID + "/brief/SKILL.md"
 	if err != nil || owned.Text != "" || !strings.Contains(shared.Text, expected) || strings.Contains(shared.Text, "lazy-loaded inline marker") {
 		t.Fatalf("recipient catalog = %q, %q, %v", owned.Text, shared.Text, err)
+	}
+	skill, err := skills.Stat(ctx, "one", "/writing/brief")
+	if err != nil {
+		t.Fatal(err)
+	}
+	alias := blob.LibraryFileRoot + "/" + skill.ID + "/brief"
+	if err := skills.Write(ctx, "one", "/writing/brief/SKILL.md", []byte("updated manifest"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	content, err := service.Blobs.ChatFileContent(ctx, "two", alias)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := service.Blobs.ReadDownload(ctx, content)
+	if err != nil || string(body) != "updated manifest" {
+		t.Fatalf("shared skill content: %q, %v", body, err)
+	}
+	if err := service.Blobs.RemoveMember(ctx, "one", pack.ID, "two"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Blobs.ChatFileContent(ctx, "two", alias); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("revoked shared skill still readable: %v", err)
 	}
 }
 
@@ -279,7 +299,7 @@ func TestClaraInstructionAttachmentUsesResidentFile(t *testing.T) {
 	if err := s.Clara.checkReply(ctx, j, state); err != nil || !state.Complete {
 		t.Fatalf("attachment-only reply was not recognized: %+v, %v", row, err)
 	}
-	body, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
+	body, err := s.workspaceNamespace(j).Read(ctx, file.Path)
 	if err != nil || string(body) != "Clara rules" {
 		t.Fatalf("instruction attachment body: %q, %v", body, err)
 	}

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/apikey"
 	"clara/internal/db/ent/automation"
@@ -25,6 +26,7 @@ import (
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/messagefeedback"
+	"clara/internal/db/ent/mfachallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/predicate"
@@ -35,6 +37,7 @@ import (
 	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/usagemonth"
 	"context"
 	"database/sql/driver"
@@ -78,8 +81,11 @@ type AccountQuery struct {
 	withPasskeys                   *PasskeyQuery
 	withEmailChanges               *EmailChangeQuery
 	withEmailChangeNotices         *EmailChangeNoticeQuery
+	withMfa                        *AccountMFAQuery
+	withMfaChallenges              *MFAChallengeQuery
 	withResidentAgents             *ResidentAgentQuery
 	withSessions                   *SessionQuery
+	withTrustedDevices             *TrustedDeviceQuery
 	withSidebarGroups              *SidebarGroupQuery
 	withSidebarVersions            *SidebarVersionQuery
 	withSpecialFiles               *SpecialFileQuery
@@ -629,6 +635,50 @@ func (_q *AccountQuery) QueryEmailChangeNotices() *EmailChangeNoticeQuery {
 	return query
 }
 
+// QueryMfa chains the current query on the "mfa" edge.
+func (_q *AccountQuery) QueryMfa() *AccountMFAQuery {
+	query := (&AccountMFAClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(accountmfa.Table, accountmfa.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, account.MfaTable, account.MfaColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryMfaChallenges chains the current query on the "mfa_challenges" edge.
+func (_q *AccountQuery) QueryMfaChallenges() *MFAChallengeQuery {
+	query := (&MFAChallengeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(mfachallenge.Table, mfachallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.MfaChallengesTable, account.MfaChallengesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryResidentAgents chains the current query on the "resident_agents" edge.
 func (_q *AccountQuery) QueryResidentAgents() *ResidentAgentQuery {
 	query := (&ResidentAgentClient{config: _q.config}).Query()
@@ -666,6 +716,28 @@ func (_q *AccountQuery) QuerySessions() *SessionQuery {
 			sqlgraph.From(account.Table, account.FieldID, selector),
 			sqlgraph.To(session.Table, session.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.SessionsTable, account.SessionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTrustedDevices chains the current query on the "trusted_devices" edge.
+func (_q *AccountQuery) QueryTrustedDevices() *TrustedDeviceQuery {
+	query := (&TrustedDeviceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(trusteddevice.Table, trusteddevice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.TrustedDevicesTable, account.TrustedDevicesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1020,8 +1092,11 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withPasskeys:                   _q.withPasskeys.Clone(),
 		withEmailChanges:               _q.withEmailChanges.Clone(),
 		withEmailChangeNotices:         _q.withEmailChangeNotices.Clone(),
+		withMfa:                        _q.withMfa.Clone(),
+		withMfaChallenges:              _q.withMfaChallenges.Clone(),
 		withResidentAgents:             _q.withResidentAgents.Clone(),
 		withSessions:                   _q.withSessions.Clone(),
+		withTrustedDevices:             _q.withTrustedDevices.Clone(),
 		withSidebarGroups:              _q.withSidebarGroups.Clone(),
 		withSidebarVersions:            _q.withSidebarVersions.Clone(),
 		withSpecialFiles:               _q.withSpecialFiles.Clone(),
@@ -1288,6 +1363,28 @@ func (_q *AccountQuery) WithEmailChangeNotices(opts ...func(*EmailChangeNoticeQu
 	return _q
 }
 
+// WithMfa tells the query-builder to eager-load the nodes that are connected to
+// the "mfa" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithMfa(opts ...func(*AccountMFAQuery)) *AccountQuery {
+	query := (&AccountMFAClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withMfa = query
+	return _q
+}
+
+// WithMfaChallenges tells the query-builder to eager-load the nodes that are connected to
+// the "mfa_challenges" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithMfaChallenges(opts ...func(*MFAChallengeQuery)) *AccountQuery {
+	query := (&MFAChallengeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withMfaChallenges = query
+	return _q
+}
+
 // WithResidentAgents tells the query-builder to eager-load the nodes that are connected to
 // the "resident_agents" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *AccountQuery) WithResidentAgents(opts ...func(*ResidentAgentQuery)) *AccountQuery {
@@ -1307,6 +1404,17 @@ func (_q *AccountQuery) WithSessions(opts ...func(*SessionQuery)) *AccountQuery 
 		opt(query)
 	}
 	_q.withSessions = query
+	return _q
+}
+
+// WithTrustedDevices tells the query-builder to eager-load the nodes that are connected to
+// the "trusted_devices" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithTrustedDevices(opts ...func(*TrustedDeviceQuery)) *AccountQuery {
+	query := (&TrustedDeviceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTrustedDevices = query
 	return _q
 }
 
@@ -1454,7 +1562,7 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	var (
 		nodes       = []*Account{}
 		_spec       = _q.querySpec()
-		loadedTypes = [31]bool{
+		loadedTypes = [34]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
 			_q.withAutomationRuns != nil,
@@ -1478,8 +1586,11 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			_q.withPasskeys != nil,
 			_q.withEmailChanges != nil,
 			_q.withEmailChangeNotices != nil,
+			_q.withMfa != nil,
+			_q.withMfaChallenges != nil,
 			_q.withResidentAgents != nil,
 			_q.withSessions != nil,
+			_q.withTrustedDevices != nil,
 			_q.withSidebarGroups != nil,
 			_q.withSidebarVersions != nil,
 			_q.withSpecialFiles != nil,
@@ -1680,6 +1791,19 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
+	if query := _q.withMfa; query != nil {
+		if err := _q.loadMfa(ctx, query, nodes, nil,
+			func(n *Account, e *AccountMFA) { n.Edges.Mfa = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withMfaChallenges; query != nil {
+		if err := _q.loadMfaChallenges(ctx, query, nodes,
+			func(n *Account) { n.Edges.MfaChallenges = []*MFAChallenge{} },
+			func(n *Account, e *MFAChallenge) { n.Edges.MfaChallenges = append(n.Edges.MfaChallenges, e) }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withResidentAgents; query != nil {
 		if err := _q.loadResidentAgents(ctx, query, nodes, nil,
 			func(n *Account, e *ResidentAgent) { n.Edges.ResidentAgents = e }); err != nil {
@@ -1690,6 +1814,13 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 		if err := _q.loadSessions(ctx, query, nodes,
 			func(n *Account) { n.Edges.Sessions = []*Session{} },
 			func(n *Account, e *Session) { n.Edges.Sessions = append(n.Edges.Sessions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTrustedDevices; query != nil {
+		if err := _q.loadTrustedDevices(ctx, query, nodes,
+			func(n *Account) { n.Edges.TrustedDevices = []*TrustedDevice{} },
+			func(n *Account, e *TrustedDevice) { n.Edges.TrustedDevices = append(n.Edges.TrustedDevices, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -2421,6 +2552,63 @@ func (_q *AccountQuery) loadEmailChangeNotices(ctx context.Context, query *Email
 	}
 	return nil
 }
+func (_q *AccountQuery) loadMfa(ctx context.Context, query *AccountMFAQuery, nodes []*Account, init func(*Account), assign func(*Account, *AccountMFA)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(accountmfa.FieldAccountID)
+	}
+	query.Where(predicate.AccountMFA(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.MfaColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadMfaChallenges(ctx context.Context, query *MFAChallengeQuery, nodes []*Account, init func(*Account), assign func(*Account, *MFAChallenge)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(mfachallenge.FieldAccountID)
+	}
+	query.Where(predicate.MFAChallenge(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.MfaChallengesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 func (_q *AccountQuery) loadResidentAgents(ctx context.Context, query *ResidentAgentQuery, nodes []*Account, init func(*Account), assign func(*Account, *ResidentAgent)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[string]*Account)
@@ -2463,6 +2651,36 @@ func (_q *AccountQuery) loadSessions(ctx context.Context, query *SessionQuery, n
 	}
 	query.Where(predicate.Session(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.SessionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadTrustedDevices(ctx context.Context, query *TrustedDeviceQuery, nodes []*Account, init func(*Account), assign func(*Account, *TrustedDevice)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(trusteddevice.FieldAccountID)
+	}
+	query.Where(predicate.TrustedDevice(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.TrustedDevicesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

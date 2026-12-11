@@ -1,16 +1,11 @@
 package agent
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"slices"
 	"strings"
-	"time"
 
-	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agentcontext"
@@ -205,8 +200,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 			return err
 		}
 		messageRefs := branchHistoryReferences(history.history)
-		refs, err := s.copyBranchMessages(ctx, tx, out, conversation, through, messageRefs)
-		if err != nil {
+		if err := s.copyBranchMessages(ctx, tx, out, conversation, through, messageRefs); err != nil {
 			return err
 		}
 		changed := rewriteBranchHistory(history.history, messageRefs)
@@ -215,9 +209,6 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 			if err != nil {
 				return err
 			}
-		}
-		if rewritten := rewriteAttachmentJSON(raw, refs); rewritten != nil {
-			raw, changed = rewritten, true
 		}
 		if changed {
 			if err := tx.Conversation.UpdateOneID(key).SetSeed(raw).Exec(ctx); err != nil {
@@ -294,15 +285,15 @@ func branchMessages(client *ent.Client, conversation string, through int64) *ent
 	return query.Order(ent.Asc(message.FieldID))
 }
 
-func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64, messageRefs map[string]string) (map[string]string, error) {
+func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, source string, through int64, messageRefs map[string]string) error {
 	const pageSize = 100
 	query := branchMessages(tx.Client(), source, through).Limit(pageSize)
 	page := query.Clone()
-	refs := make(map[string]string)
+
 	for {
 		rows, err := page.All(ctx)
 		if err != nil || len(rows) == 0 {
-			return refs, err
+			return err
 		}
 		batch := make([]*ent.MessageCreate, 0, len(rows))
 		for _, row := range rows {
@@ -326,13 +317,12 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 			if reply != "" {
 				reply = branchMessageKey(branch.ID, reply)
 			}
-			body, files, file, err := s.copyBranchFiles(ctx, tx, branch, row, refs)
-			if err != nil {
-				return nil, err
+			if err := s.referenceBranchFiles(ctx, tx, branch, row); err != nil {
+				return err
 			}
 			create := tx.Message.Create().SetKey(key).SetConversationID(branch.ID).SetTurnID("").
-				SetRole(row.Role).SetBody(body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
-				SetAttachments(files).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
+				SetRole(row.Role).SetBody(row.Body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
+				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel)
 			if row.ChannelSource != nil {
@@ -341,13 +331,13 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 			if row.SendKey != "" {
 				create.SetSendKey(branchMessageKey(branch.ID, row.SendKey))
 			}
-			if len(file) != 0 {
-				create.SetAttachment(file)
+			if len(row.Attachment) != 0 {
+				create.SetAttachment(row.Attachment)
 			}
 			batch = append(batch, create)
 		}
 		if err := tx.Message.CreateBulk(batch...).Exec(ctx); err != nil || len(rows) < pageSize {
-			return refs, err
+			return err
 		}
 		page = query.Clone().Where(message.IDGT(rows[len(rows)-1].ID))
 	}
@@ -379,121 +369,34 @@ func rewriteBranchHistory(history []model.Message, references map[string]string)
 	return changed
 }
 
-func (s *Service) copyBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, row *ent.Message, refs map[string]string) (string, []byte, []byte, error) {
-	copyFile := func(name, label string) error {
-		if !blob.IsConversationFilePath(name) || refs[name] != "" {
-			return nil
+func (s *Service) referenceBranchFiles(ctx context.Context, tx *ent.Tx, branch *ent.Conversation, row *ent.Message) error {
+	var files []MessageAttachment
+	if len(row.Attachments) != 0 {
+		if err := json.Unmarshal(row.Attachments, &files); err != nil {
+			return err
 		}
-		target := conversationAttachmentPath(branch.ID+":"+name, 0, label)
-		err := s.Blobs.BackfillConversationFile(ctx, tx, branch.AccountID, branch.ID, branch.Title, name, target,
-			blob.ConversationFiles, time.UnixMilli(row.CreatedAt), blob.ConversationBranchAttachmentKey)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err == nil {
-			refs[name] = target
-			refs[localURI(name)] = localURI(target)
-		}
+	}
+	item, err := MessageFile(row)
+	if err != nil {
 		return err
 	}
-	file, err := MessageFile(row)
-	if err != nil {
-		return "", nil, nil, err
+	if item != nil {
+		files = append(files, *item)
 	}
-	if file != nil {
-		if err := copyFile(file.Path, file.Name); err != nil {
-			return "", nil, nil, err
-		}
-		data := row.Attachment
-		if rewritten := rewriteAttachmentJSON(data, refs); rewritten != nil {
-			data = rewritten
-		}
-		return row.Body, row.Attachments, data, nil
-	}
-	body, attachments := row.Body, row.Attachments
 	if row.Role == "attachment" {
-		var item attachment
-		if json.Unmarshal([]byte(body), &item) == nil && item.Name != "" {
-			if err := copyFile(item.Path, item.Name); err != nil {
-				return "", nil, nil, err
-			}
-			if raw := rewriteAttachmentJSON([]byte(body), refs); raw != nil {
-				body = string(raw)
-			}
+		var a attachment
+		if json.Unmarshal([]byte(row.Body), &a) == nil {
+			files = append(files, MessageAttachment{Path: a.Path})
 		}
 	}
-	var files []MessageAttachment
-	if json.Unmarshal(attachments, &files) == nil {
-		for _, file := range files {
-			if err := copyFile(file.Path, file.Name); err != nil {
-				return "", nil, nil, err
-			}
-		}
-		if raw := rewriteAttachmentJSON(attachments, refs); raw != nil {
-			attachments = raw
-		}
-	}
-	return body, attachments, nil, nil
-}
-
-func localURI(name string) string {
-	return (agentfs.Target{Scheme: "local", Path: name}).String()
-}
-
-// rewriteAttachmentJSON changes structured paths and the attachment lines we
-// added to saved model input. It leaves user and assistant chat messages intact.
-func rewriteAttachmentJSON(raw []byte, refs map[string]string) []byte {
-	if len(raw) == 0 || len(refs) == 0 {
-		return nil
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	var value any
-	if decoder.Decode(&value) != nil || !rewriteAttachmentValue(value, refs) {
-		return nil
-	}
-	encoded, _ := json.Marshal(value)
-	return encoded
-}
-
-func rewriteAttachmentValue(value any, refs map[string]string) bool {
-	changed := false
-	switch value := value.(type) {
-	case []any:
-		for _, item := range value {
-			changed = rewriteAttachmentValue(item, refs) || changed
-		}
-	case map[string]any:
-		for key, item := range value {
-			if text, ok := item.(string); ok {
-				switch key {
-				case "path", "from", "to", "cwd", "workdir", "text", "detail":
-					if replacement := refs[text]; replacement != "" {
-						value[key] = replacement
-						changed = true
-					} else if key == "text" {
-						lines := strings.Split(text, "\n")
-						for index, line := range lines {
-							name, attachment := strings.CutPrefix(line, "Attachment: ")
-							if replacement := refs[name]; attachment && replacement != "" {
-								lines[index] = "Attachment: " + replacement
-								value[key] = strings.Join(lines, "\n")
-								changed = true
-							}
-						}
-					}
-				case "input":
-					if replacement := rewriteAttachmentJSON([]byte(text), refs); replacement != nil {
-						value[key] = string(replacement)
-						changed = true
-					}
-				}
-			} else {
-				changed = rewriteAttachmentValue(item, refs) || changed
+	for _, f := range files {
+		if id := blob.ChatFileID(f.Path); id != "" {
+			if err := s.Blobs.InheritChatFile(ctx, tx, branch.ID, row.ConversationID, id); err != nil {
+				return err
 			}
 		}
 	}
-	return changed
+	return nil
 }
 
 func withoutUndeliveredSubmission() predicate.Message {

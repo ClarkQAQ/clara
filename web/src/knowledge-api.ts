@@ -1,6 +1,7 @@
 import { createClient } from '@connectrpc/connect'
 import { apiURL, authorizedRequest, authorizedUploadRequest, rpcTransport, type UploadProgress } from './api'
 import { DisplayError, checkHttpResponse } from './errors'
+import { libraryJSON, openLibraryFile, type LibraryNode } from './library-nodes'
 import { KnowledgeSpacesService, type KnowledgeAttachment } from './rpc/cloud/v1/knowledge_spaces_pb'
 
 export const knowledgeApi = createClient(KnowledgeSpacesService, rpcTransport)
@@ -17,8 +18,18 @@ export function knowledgeAttachmentHref(page: PageKey, id: string) {
   return apiURL(knowledgeAttachmentPath(page, id)).pathname
 }
 
+const attachmentHref = /^\/api\/knowledge\/spaces\/(\w[\w.-]*)\/pages\/(\w[\w.-]*)\/attachments\/(\w[\w.-]*)$/
+
 export function isKnowledgeAttachmentHref(href: string) {
-  return /^\/api\/knowledge\/spaces\/\w[\w.-]*\/pages\/\w[\w.-]*\/attachments\/\w[\w.-]*$/.test(href)
+  return attachmentHref.test(href)
+}
+
+export async function previewKnowledgeAttachment(href: string) {
+  const match = attachmentHref.exec(href)
+  if (!match) throw new DisplayError('附件地址无效')
+  const [, spaceId, pageId, attachmentId] = match
+  const node = await libraryJSON<Pick<LibraryNode, 'id'>>('entry', {spaceId, pageId, attachmentId})
+  openLibraryFile(node.id)
 }
 
 export async function uploadKnowledgeAttachment(page: PageKey, file: File, {signal, onProgress, idempotencyKey}: {

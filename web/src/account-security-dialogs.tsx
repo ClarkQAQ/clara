@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
+import { AuthenticatorCodeDialog, AuthenticatorSetupDialog, RecoveryCodesDialog } from './account-mfa'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { Dialog } from './dialog'
-import { nativeDesktop } from './desktop-api'
 import { DisplayError, errorMessage, errorReason } from './errors'
 import { assertPasskey, openOIDC, passkeyError, registerPasskey, supportsPasskeys, type SecurityTask } from './account-security-auth'
 import { NostrDialog, nostrSecurity, unlinkNostr } from './nostr-auth'
@@ -58,17 +58,24 @@ function SecurityForm({title, description, initialFocus, close, submit, primary,
   </Dialog>
 }
 
-export function ChangePasswordDialog({close, complete}: {close: () => void; complete: () => void}) {
-  const currentPassword = useRef<HTMLInputElement>(null)
-  const request = useSecurityRequest()
-  return <SecurityForm title="更改密码" description="更新后，其他登录会话将退出。" initialFocus={currentPassword} close={close}
-    primary="更改密码" request={request} submit={async data => {
-      await api.changePassword({oldPassword: String(data.get('old')), newPassword: String(data.get('new'))})
+function PasswordForm({adding, close, complete, request}: {
+  adding?: boolean; close: () => void; complete: () => void; request: ReturnType<typeof useSecurityRequest>
+}) {
+  const firstField = useRef<HTMLInputElement>(null)
+  const title = adding ? '添加密码' : '更改密码'
+  return <SecurityForm title={title} description="保存后，其他登录会话将退出。" initialFocus={firstField} close={close}
+    primary={title} request={request} submit={async data => {
+      await api.changePassword({oldPassword: adding ? '' : String(data.get('old')), newPassword: String(data.get('new'))})
       complete()
     }}>
-    <label>当前密码<input ref={currentPassword} name="old" type="password" autoComplete="current-password" disabled={request.busy} required /></label>
-    <label>新密码<input name="new" type="password" autoComplete="new-password" minLength={10} disabled={request.busy} required /></label>
+    {!adding && <label>当前密码<input ref={firstField} name="old" type="password" autoComplete="current-password" disabled={request.busy} required /></label>}
+    <label>新密码<input ref={adding ? firstField : undefined} name="new" type="password" autoComplete="new-password" minLength={10} disabled={request.busy} required /></label>
   </SecurityForm>
+}
+
+export function ChangePasswordDialog({close, complete}: {close: () => void; complete: () => void}) {
+  const request = useSecurityRequest()
+  return <PasswordForm close={close} complete={complete} request={request} />
 }
 
 function VerifyIdentity({accountID, security, task, close, complete}: {
@@ -78,7 +85,7 @@ function VerifyIdentity({accountID, security, task, close, complete}: {
   const password = useRef<HTMLInputElement>(null)
   const [nostr, setNostr] = useState(false)
   const canUsePasskey = security.passkeysEnabled && security.passkeys.length > 0 && supportsPasskeys(security.passkeyOrigin)
-  const canUseNostr = !nativeDesktop && security.nostrEnabled && !!security.nostrPubkey
+  const canUseNostr = security.nostrEnabled && !!security.nostrPubkey
   const linkedIssuers = new Set(security.oidcIdentities.filter(item => item.available).map(item => item.issuer))
   const providers = security.oidcProviders.filter(item => linkedIssuers.has(item.issuer))
   if (nostr) return <NostrDialog title="使用 Nostr 验证" primary="验证" close={() => setNostr(false)} action={async request => {
@@ -118,7 +125,7 @@ function VerifyIdentity({accountID, security, task, close, complete}: {
 
 export function SecurityTaskDialog({account, security, task, close, complete, refreshVerification, sessionEnded}: {
   account: Account; security: GetAccountSecurityResponse; task: SecurityTask; close: () => void
-  complete: (message: string, account?: Account) => void; refreshVerification: () => void; sessionEnded: () => Promise<void>
+  complete: (message: string, account?: Account) => void; refreshVerification: () => void; sessionEnded: (revoked?: boolean) => Promise<void>
 }) {
   const {timezone} = usePreferences()
   const [verified, setVerified] = useState(security.recentlyVerified)
@@ -130,6 +137,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
   const cancel = useRef<HTMLButtonElement>(null)
   const [address, setAddress] = useState('')
   const [verification, setVerification] = useState<BeginEmailChangeResponse>()
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>()
   const [now, setNow] = useState(() => Date.now())
   const code = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -145,6 +153,49 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
     setVerified(true)
     refreshVerification()
   }} />
+
+  if (task.kind === 'password-add') return <PasswordForm adding close={close} request={request}
+    complete={() => complete('密码已添加')} />
+
+  if (recoveryCodes) return <RecoveryCodesDialog codes={recoveryCodes}
+    close={() => complete(task.kind === 'authenticator-setup' ? '身份验证器 App 已启用' : '恢复码已更新')} />
+
+  if (task.kind === 'authenticator-setup') return <AuthenticatorSetupDialog close={close} confirmed={setRecoveryCodes}
+    reverify={() => setVerified(false)} />
+
+  if (task.kind === 'authenticator-disable' || task.kind === 'authenticator-recovery-codes') {
+    const disabling = task.kind === 'authenticator-disable'
+    return <AuthenticatorCodeDialog title={disabling ? '关闭身份验证器 App' : '重新生成恢复码'} close={close}
+      description={disabling ? '关闭后，原有恢复码和可信设备将失效。' : '新恢复码生成后，原有恢复码将失效。'}
+      primary={disabling ? '关闭验证器' : '重新生成'} submit={async code => {
+        try {
+          if (disabling) {
+            await api.disableAuthenticator({code})
+            complete('身份验证器 App 已关闭')
+          } else {
+            const result = await api.regenerateAuthenticatorRecoveryCodes({code})
+            setRecoveryCodes(result.recoveryCodes)
+          }
+        } catch (reason) {
+          if (errorReason(reason) === 'security_verification_required') setVerified(false)
+          else throw reason
+        }
+      }} />
+  }
+
+  if (task.kind === 'delete-account') {
+    return <Dialog title="删除账号" description="账号和相关数据将被永久删除。" className="account-security-dialog confirmation-dialog"
+      initialFocus={cancel} close={close} closeDisabled={request.busy}>
+      {request.error && <p className="error dialog-confirmation-content" role="alert">{request.error}</p>}
+      <div className="dialog-actions">
+        <button ref={cancel} type="button" className="chip" onClick={close} disabled={request.busy}>取消</button>
+        <button type="button" className="chip danger" disabled={request.busy} onClick={() => void request.run(async () => {
+          await api.deleteOwnAccount({})
+          await sessionEnded(true)
+        })}>{request.busy ? '正在删除…' : '删除账号'}</button>
+      </div>
+    </Dialog>
+  }
 
   if (task.kind === 'email') {
     const changing = !!account.email

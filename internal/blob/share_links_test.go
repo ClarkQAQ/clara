@@ -2,6 +2,7 @@ package blob
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -67,7 +68,7 @@ func TestStorageShareLinkTrashAndExpiration(t *testing.T) {
 		t.Fatalf("shared file names = %+v, %v", shared, err)
 	}
 	check(store.RemoveMember(ctx, "one", entry.ID, "two"))
-	linkID, err := storageID(link.ID)
+	linkID, err := strconv.ParseInt(link.ID, 10, 64)
 	check(err)
 	check(db.ShareLink.UpdateOneID(linkID).SetExpiresAt(time.Now().Add(-time.Minute).UnixMilli()).Exec(ctx))
 	preview(ShareLinkExpired)

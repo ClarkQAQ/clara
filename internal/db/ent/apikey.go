@@ -19,6 +19,8 @@ type APIKey struct {
 	ID string `json:"id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
+	// Ciphertext holds the value of the "ciphertext" field.
+	Ciphertext []byte `json:"-"`
 	// LastFour holds the value of the "last_four" field.
 	LastFour string `json:"last_four,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -54,6 +56,8 @@ func (*APIKey) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case apikey.FieldCiphertext:
+			values[i] = new([]byte)
 		case apikey.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
 		case apikey.FieldID, apikey.FieldAccountID, apikey.FieldLastFour:
@@ -84,6 +88,12 @@ func (_m *APIKey) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field account_id", values[i])
 			} else if value.Valid {
 				_m.AccountID = value.String
+			}
+		case apikey.FieldCiphertext:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field ciphertext", values[i])
+			} else if value != nil {
+				_m.Ciphertext = *value
 			}
 		case apikey.FieldLastFour:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -140,6 +150,8 @@ func (_m *APIKey) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
+	builder.WriteString(", ")
+	builder.WriteString("ciphertext=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("last_four=")
 	builder.WriteString(_m.LastFour)

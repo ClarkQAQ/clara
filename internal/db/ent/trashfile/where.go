@@ -54,9 +54,34 @@ func IDLTE(id int64) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldLTE(FieldID, id))
 }
 
+// PublicID applies equality check predicate on the "public_id" field. It's identical to PublicIDEQ.
+func PublicID(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldPublicID, v))
+}
+
 // ItemID applies equality check predicate on the "item_id" field. It's identical to ItemIDEQ.
 func ItemID(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldItemID, v))
+}
+
+// Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
+func Kind(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldKind, v))
+}
+
+// LibraryParentID applies equality check predicate on the "library_parent_id" field. It's identical to LibraryParentIDEQ.
+func LibraryParentID(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldLibraryParentID, v))
+}
+
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// LibrarySource applies equality check predicate on the "library_source" field. It's identical to LibrarySourceEQ.
+func LibrarySource(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldLibrarySource, v))
 }
 
 // Path applies equality check predicate on the "path" field. It's identical to PathEQ.
@@ -107,6 +132,71 @@ func OriginConversationID(v string) predicate.TrashFile {
 // OriginConversationTitle applies equality check predicate on the "origin_conversation_title" field. It's identical to OriginConversationTitleEQ.
 func OriginConversationTitle(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldEQ(FieldOriginConversationTitle, v))
+}
+
+// PublicIDEQ applies the EQ predicate on the "public_id" field.
+func PublicIDEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldPublicID, v))
+}
+
+// PublicIDNEQ applies the NEQ predicate on the "public_id" field.
+func PublicIDNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldPublicID, v))
+}
+
+// PublicIDIn applies the In predicate on the "public_id" field.
+func PublicIDIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldPublicID, vs...))
+}
+
+// PublicIDNotIn applies the NotIn predicate on the "public_id" field.
+func PublicIDNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldPublicID, vs...))
+}
+
+// PublicIDGT applies the GT predicate on the "public_id" field.
+func PublicIDGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldPublicID, v))
+}
+
+// PublicIDGTE applies the GTE predicate on the "public_id" field.
+func PublicIDGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldPublicID, v))
+}
+
+// PublicIDLT applies the LT predicate on the "public_id" field.
+func PublicIDLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldPublicID, v))
+}
+
+// PublicIDLTE applies the LTE predicate on the "public_id" field.
+func PublicIDLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldPublicID, v))
+}
+
+// PublicIDContains applies the Contains predicate on the "public_id" field.
+func PublicIDContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldPublicID, v))
+}
+
+// PublicIDHasPrefix applies the HasPrefix predicate on the "public_id" field.
+func PublicIDHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldPublicID, v))
+}
+
+// PublicIDHasSuffix applies the HasSuffix predicate on the "public_id" field.
+func PublicIDHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldPublicID, v))
+}
+
+// PublicIDEqualFold applies the EqualFold predicate on the "public_id" field.
+func PublicIDEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldPublicID, v))
+}
+
+// PublicIDContainsFold applies the ContainsFold predicate on the "public_id" field.
+func PublicIDContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldPublicID, v))
 }
 
 // ItemIDEQ applies the EQ predicate on the "item_id" field.
@@ -172,6 +262,216 @@ func ItemIDEqualFold(v string) predicate.TrashFile {
 // ItemIDContainsFold applies the ContainsFold predicate on the "item_id" field.
 func ItemIDContainsFold(v string) predicate.TrashFile {
 	return predicate.TrashFile(sql.FieldContainsFold(FieldItemID, v))
+}
+
+// KindEQ applies the EQ predicate on the "kind" field.
+func KindEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldKind, v))
+}
+
+// KindNEQ applies the NEQ predicate on the "kind" field.
+func KindNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldKind, v))
+}
+
+// KindIn applies the In predicate on the "kind" field.
+func KindIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldKind, vs...))
+}
+
+// KindNotIn applies the NotIn predicate on the "kind" field.
+func KindNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// KindGT applies the GT predicate on the "kind" field.
+func KindGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldKind, v))
+}
+
+// KindGTE applies the GTE predicate on the "kind" field.
+func KindGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldKind, v))
+}
+
+// KindLT applies the LT predicate on the "kind" field.
+func KindLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldKind, v))
+}
+
+// KindLTE applies the LTE predicate on the "kind" field.
+func KindLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldKind, v))
+}
+
+// KindContains applies the Contains predicate on the "kind" field.
+func KindContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldKind, v))
+}
+
+// KindHasPrefix applies the HasPrefix predicate on the "kind" field.
+func KindHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldKind, v))
+}
+
+// KindHasSuffix applies the HasSuffix predicate on the "kind" field.
+func KindHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldKind, v))
+}
+
+// KindEqualFold applies the EqualFold predicate on the "kind" field.
+func KindEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldKind, v))
+}
+
+// KindContainsFold applies the ContainsFold predicate on the "kind" field.
+func KindContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldKind, v))
+}
+
+// LibraryParentIDEQ applies the EQ predicate on the "library_parent_id" field.
+func LibraryParentIDEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDNEQ applies the NEQ predicate on the "library_parent_id" field.
+func LibraryParentIDNEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDIn applies the In predicate on the "library_parent_id" field.
+func LibraryParentIDIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldLibraryParentID, vs...))
+}
+
+// LibraryParentIDNotIn applies the NotIn predicate on the "library_parent_id" field.
+func LibraryParentIDNotIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldLibraryParentID, vs...))
+}
+
+// LibraryParentIDGT applies the GT predicate on the "library_parent_id" field.
+func LibraryParentIDGT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDGTE applies the GTE predicate on the "library_parent_id" field.
+func LibraryParentIDGTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDLT applies the LT predicate on the "library_parent_id" field.
+func LibraryParentIDLT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDLTE applies the LTE predicate on the "library_parent_id" field.
+func LibraryParentIDLTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldLibraryParentID, v))
+}
+
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v int64) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// LibrarySourceEQ applies the EQ predicate on the "library_source" field.
+func LibrarySourceEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEQ(FieldLibrarySource, v))
+}
+
+// LibrarySourceNEQ applies the NEQ predicate on the "library_source" field.
+func LibrarySourceNEQ(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNEQ(FieldLibrarySource, v))
+}
+
+// LibrarySourceIn applies the In predicate on the "library_source" field.
+func LibrarySourceIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldIn(FieldLibrarySource, vs...))
+}
+
+// LibrarySourceNotIn applies the NotIn predicate on the "library_source" field.
+func LibrarySourceNotIn(vs ...string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldNotIn(FieldLibrarySource, vs...))
+}
+
+// LibrarySourceGT applies the GT predicate on the "library_source" field.
+func LibrarySourceGT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGT(FieldLibrarySource, v))
+}
+
+// LibrarySourceGTE applies the GTE predicate on the "library_source" field.
+func LibrarySourceGTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldGTE(FieldLibrarySource, v))
+}
+
+// LibrarySourceLT applies the LT predicate on the "library_source" field.
+func LibrarySourceLT(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLT(FieldLibrarySource, v))
+}
+
+// LibrarySourceLTE applies the LTE predicate on the "library_source" field.
+func LibrarySourceLTE(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldLTE(FieldLibrarySource, v))
+}
+
+// LibrarySourceContains applies the Contains predicate on the "library_source" field.
+func LibrarySourceContains(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContains(FieldLibrarySource, v))
+}
+
+// LibrarySourceHasPrefix applies the HasPrefix predicate on the "library_source" field.
+func LibrarySourceHasPrefix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasPrefix(FieldLibrarySource, v))
+}
+
+// LibrarySourceHasSuffix applies the HasSuffix predicate on the "library_source" field.
+func LibrarySourceHasSuffix(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldHasSuffix(FieldLibrarySource, v))
+}
+
+// LibrarySourceEqualFold applies the EqualFold predicate on the "library_source" field.
+func LibrarySourceEqualFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldEqualFold(FieldLibrarySource, v))
+}
+
+// LibrarySourceContainsFold applies the ContainsFold predicate on the "library_source" field.
+func LibrarySourceContainsFold(v string) predicate.TrashFile {
+	return predicate.TrashFile(sql.FieldContainsFold(FieldLibrarySource, v))
 }
 
 // PathEQ applies the EQ predicate on the "path" field.

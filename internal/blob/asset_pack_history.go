@@ -11,6 +11,7 @@ import (
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/assetchange"
+	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/storagegrant"
 )
 
@@ -25,17 +26,18 @@ type packHistoryKey struct{}
 
 type packHistory struct {
 	operation string
-	roots     map[string]int64
+	roots     map[string]*ent.File
 	changes   map[int64]*packDelta
 }
 
 type packDelta struct {
 	kind            Scope
+	publicID        string
 	paths, previous map[string]struct{}
 }
 
 func newPackHistory(operation string) *packHistory {
-	return &packHistory{operation: operation, roots: make(map[string]int64), changes: make(map[int64]*packDelta)}
+	return &packHistory{operation: operation, roots: make(map[string]*ent.File), changes: make(map[int64]*packDelta)}
 }
 
 func capturePackHistory(ctx context.Context, scope Scope, operation string) context.Context {
@@ -48,11 +50,11 @@ func capturePackHistory(ctx context.Context, scope Scope, operation string) cont
 	return context.WithValue(ctx, packHistoryKey{}, newPackHistory(operation))
 }
 
-func (h *packHistory) add(id int64, kind Scope, name, old string) {
-	item := h.changes[id]
+func (h *packHistory) add(root *ent.File, kind Scope, name, old string) {
+	item := h.changes[root.ID]
 	if item == nil {
-		item = &packDelta{kind: kind, paths: make(map[string]struct{}), previous: make(map[string]struct{})}
-		h.changes[id] = item
+		item = &packDelta{kind: kind, publicID: root.PublicID, paths: make(map[string]struct{}), previous: make(map[string]struct{})}
+		h.changes[root.ID] = item
 	}
 	if name != "" {
 		item.paths[name] = struct{}{}
@@ -62,13 +64,13 @@ func (h *packHistory) add(id int64, kind Scope, name, old string) {
 	}
 }
 
-func (h *packHistory) rootID(ctx context.Context, tx *ent.Tx, store *ScopedStore, owner, root string) (int64, error) {
-	if id := h.roots[root]; id != 0 {
-		return id, nil
+func (h *packHistory) rootNode(ctx context.Context, tx *ent.Tx, store *ScopedStore, owner, root string) (*ent.File, error) {
+	if node := h.roots[root]; node != nil {
+		return node, nil
 	}
-	node, err := store.nodes(tx.Client(), owner).Where(filePath(root)).OnlyID(ctx)
+	node, err := store.nodes(tx.Client(), owner).Where(filePath(root)).Select(file.FieldID, file.FieldPublicID).Only(ctx)
 	if err != nil {
-		return 0, fileError(err)
+		return nil, fileError(err)
 	}
 	h.roots[root] = node
 	return node, nil
@@ -85,16 +87,16 @@ func (s *ScopedStore) recordPackChange(ctx context.Context, tx *ent.Tx, owner, o
 	name := string(item.Path)
 	root := packRoot(name)
 	if name == root {
-		history.roots[root] = item.ID
+		history.roots[root] = item
 		if old != "" {
-			history.roots[old] = item.ID
-			if err := s.recordPackRenameActivity(ctx, tx, owner, item.ID); err != nil {
+			history.roots[old] = item
+			if err := s.recordPackRenameActivity(ctx, tx, owner, item); err != nil {
 				return err
 			}
 		}
-		history.add(item.ID, s.kind, name, old)
+		history.add(item, s.kind, name, old)
 	} else {
-		id, err := history.rootID(ctx, tx, s, owner, root)
+		node, err := history.rootNode(ctx, tx, s, owner, root)
 		if err != nil {
 			return err
 		}
@@ -103,12 +105,12 @@ func (s *ScopedStore) recordPackChange(ctx context.Context, tx *ent.Tx, owner, o
 			previousRoot := packRoot(old)
 			previous = viewPath("/", previousRoot, old)
 			if previousRoot != root {
-				previousID, err := history.rootID(ctx, tx, s, owner, previousRoot)
+				previousNode, err := history.rootNode(ctx, tx, s, owner, previousRoot)
 				if err != nil {
 					return err
 				}
-				if previousID != id {
-					history.add(previousID, s.kind, "", previous)
+				if previousNode.ID != node.ID {
+					history.add(previousNode, s.kind, "", previous)
 					previous = ""
 				}
 			}
@@ -117,7 +119,7 @@ func (s *ScopedStore) recordPackChange(ctx context.Context, tx *ent.Tx, owner, o
 		if history.operation == "import" && s.kind == SkillPacks {
 			relative = packRoot(relative)
 		}
-		history.add(id, s.kind, relative, previous)
+		history.add(node, s.kind, relative, previous)
 	}
 	if captured {
 		return nil
@@ -125,15 +127,15 @@ func (s *ScopedStore) recordPackChange(ctx context.Context, tx *ent.Tx, owner, o
 	return history.save(ctx, tx, owner)
 }
 
-func (s *ScopedStore) recordPackRenameActivity(ctx context.Context, tx *ent.Tx, owner string, id int64) error {
-	recipients, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(id), storagegrant.OwnerIDEQ(owner)).
+func (s *ScopedStore) recordPackRenameActivity(ctx context.Context, tx *ent.Tx, owner string, node *ent.File) error {
+	recipients, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDEQ(node.ID), storagegrant.OwnerIDEQ(owner)).
 		Select(storagegrant.FieldAccountID).Strings(ctx)
 	if err != nil {
 		return err
 	}
 	store := &Store{ScopedStore: s}
 	for _, recipient := range recipients {
-		if err := store.recordShareActivity(ctx, tx, id, recipient); err != nil {
+		if err := store.recordShareActivity(ctx, tx, node.ID, node.PublicID, recipient); err != nil {
 			return err
 		}
 	}
@@ -161,7 +163,7 @@ func (h *packHistory) save(ctx context.Context, tx *ent.Tx, owner string) error 
 		change := h.changes[id]
 		paths := append([]string{}, slices.Sorted(maps.Keys(change.paths))...)
 		previous := append([]string{}, slices.Sorted(maps.Keys(change.previous))...)
-		if err := tx.AssetChange.Create().SetOwnerID(owner).SetResourceID(id).SetKind(string(change.kind)).
+		if err := tx.AssetChange.Create().SetOwnerID(owner).SetResourceID(id).SetPublicID(change.publicID).SetKind(string(change.kind)).
 			SetActorID(actor).SetActorName(name).SetOperation(h.operation).SetCreatedAt(now).
 			SetPaths(paths).SetPreviousPaths(previous).Exec(ctx); err != nil {
 			return err
@@ -171,14 +173,13 @@ func (h *packHistory) save(ctx context.Context, tx *ent.Tx, owner string) error 
 }
 
 func (s *Store) PackHistory(ctx context.Context, actor, rawID string, before int64, limit int) ([]PackChange, error) {
-	id, err := storageID(rawID)
-	if err != nil || before < 0 || limit < 1 || limit > 100 {
+	if !ValidFileID(rawID) || before < 0 || limit < 1 || limit > 100 {
 		return nil, fs.ErrInvalid
 	}
 	result := []PackChange{}
-	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		query := tx.AssetChange.Query().Where(assetchange.ResourceIDEQ(id), assetchange.KindIn(string(SkillPacks), string(StickerPacks)))
-		if _, err := resolvePack(ctx, tx.Client(), actor, id, false); err != nil {
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		query := tx.AssetChange.Query().Where(assetchange.PublicIDEQ(rawID), assetchange.KindIn(string(SkillPacks), string(StickerPacks)))
+		if _, err := resolvePack(ctx, tx.Client(), actor, rawID, false); err != nil {
 			if !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}

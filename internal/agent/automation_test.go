@@ -16,6 +16,7 @@ import (
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/ent/residentevent"
+	"clara/internal/db/ent/run"
 	"clara/internal/id"
 	"clara/internal/secret"
 )
@@ -122,6 +123,41 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 	older, err = s.ListAutomationMessages(ctx, "one", rule.ID, page[AutomationMessagePageSize-1].Cursor)
 	if err != nil || len(older) != 2 || older[1].ID != firstID || !older[1].ReadByClara {
 		t.Fatalf("legacy Clara receipt after reading the input: %+v, %v", older, err)
+	}
+
+	if _, _, err := s.ListAutomationRuns(ctx, "two", rule.ID, ""); !ent.IsNotFound(err) {
+		t.Fatalf("cross-account run history: %v", err)
+	}
+	first, before, err := s.ListAutomationRuns(ctx, "one", rule.ID, "")
+	if err != nil || len(first) != AutomationMessagePageSize || before != first[len(first)-1].ID {
+		t.Fatalf("first run history page: %v, cursor %q, %v", first, before, err)
+	}
+	last, next, err := s.ListAutomationRuns(ctx, "one", rule.ID, before)
+	if err != nil || next != "" || len(last) != 2 {
+		t.Fatalf("second run history page: %v, cursor %q, %v", last, next, err)
+	}
+	if err := s.DB.Run.UpdateOneID(j.turn).SetState(run.StateCompleted).SetFinishedAt(12345).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	records, _, err := s.ListAutomationRuns(ctx, "one", rule.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tail, _, err := s.ListAutomationRuns(ctx, "one", rule.ID, before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, entry := range append(records, tail...) {
+		if entry.ID == firstID {
+			found = true
+			if entry.State != "completed" || entry.FinishedAt != 12345 {
+				t.Fatalf("completed occurrence: %+v", entry)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("missing completed occurrence")
 	}
 
 	ordinary := ordinaryTest(t, s)

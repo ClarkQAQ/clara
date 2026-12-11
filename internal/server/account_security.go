@@ -37,6 +37,7 @@ func (s *Server) GetAccountSecurity(ctx context.Context, req *connect.Request[v1
 		HasPassword: state.HasPassword, AllowChanges: state.AllowChanges, RecentlyVerified: state.RecentlyVerified,
 		PasskeysEnabled: rp != nil, PasskeyOrigin: rp.Origin(), EmailChangeEnabled: s.EmailChanges != nil,
 		NostrEnabled: s.Auth.NostrEnabled() && requestWebOrigin(ctx) != "", NostrPubkey: state.NostrPubkey,
+		AuthenticatorEnabled: state.AuthenticatorEnabled,
 	}
 	if rp != nil {
 		keys, err := s.Auth.DB.Passkey.Query().Where(passkey.AccountIDEQ(state.AccountID), passkey.RpIDEQ(rp.RPID())).
@@ -100,8 +101,8 @@ func (s *Server) BeginPasskeyLogin(ctx context.Context, _ *connect.Request[v1.Be
 func (s *Server) FinishPasskeyLogin(ctx context.Context, req *connect.Request[v1.FinishPasskeyLoginRequest]) (*connect.Response[v1.LoginResponse], error) {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	client := auth.BrowserSessionClient(req.Msg.BrowserId, req.Header().Get("User-Agent"))
-	value, token, err := s.requestPasskeys(ctx).FinishLogin(ctx, req.Msg.Id, req.Msg.CredentialJson, client)
-	return securityResponse(&v1.LoginResponse{Account: asAccount(value), Token: token}, s.rpcError(ctx, err))
+	value, result, err := s.requestPasskeys(ctx).FinishLogin(ctx, req.Msg.Id, req.Msg.CredentialJson, client)
+	return securityResponse(loginResponse(value, result), s.rpcError(ctx, err))
 }
 
 func (s *Server) BeginPasskeyReauth(ctx context.Context, req *connect.Request[v1.BeginPasskeyReauthRequest]) (*connect.Response[v1.PasskeyOptions], error) {

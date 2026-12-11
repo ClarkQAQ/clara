@@ -20,6 +20,8 @@ const (
 	FieldOperation = "operation"
 	// FieldNodeID holds the string denoting the node_id field in the database.
 	FieldNodeID = "node_id"
+	// FieldPublicID holds the string denoting the public_id field in the database.
+	FieldPublicID = "public_id"
 	// FieldPath holds the string denoting the path field in the database.
 	FieldPath = "path"
 	// FieldPreviousPath holds the string denoting the previous_path field in the database.
@@ -50,6 +52,7 @@ var Columns = []string{
 	FieldScope,
 	FieldOperation,
 	FieldNodeID,
+	FieldPublicID,
 	FieldPath,
 	FieldPreviousPath,
 	FieldRevision,
@@ -68,6 +71,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultPublicID holds the default value on creation for the "public_id" field.
+	DefaultPublicID string
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision string
 	// DefaultMetaRevision holds the default value on creation for the "meta_revision" field.
@@ -100,6 +105,11 @@ func ByOperation(opts ...sql.OrderTermOption) OrderOption {
 // ByNodeID orders the results by the node_id field.
 func ByNodeID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNodeID, opts...).ToFunc()
+}
+
+// ByPublicID orders the results by the public_id field.
+func ByPublicID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicID, opts...).ToFunc()
 }
 
 // ByRevision orders the results by the revision field.

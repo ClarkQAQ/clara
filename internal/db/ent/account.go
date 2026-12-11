@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/apikey"
 	"clara/internal/db/ent/residentagent"
@@ -94,10 +95,16 @@ type AccountEdges struct {
 	EmailChanges []*EmailChange `json:"email_changes,omitempty"`
 	// EmailChangeNotices holds the value of the email_change_notices edge.
 	EmailChangeNotices []*EmailChangeNotice `json:"email_change_notices,omitempty"`
+	// Mfa holds the value of the mfa edge.
+	Mfa *AccountMFA `json:"mfa,omitempty"`
+	// MfaChallenges holds the value of the mfa_challenges edge.
+	MfaChallenges []*MFAChallenge `json:"mfa_challenges,omitempty"`
 	// ResidentAgents holds the value of the resident_agents edge.
 	ResidentAgents *ResidentAgent `json:"resident_agents,omitempty"`
 	// Sessions holds the value of the sessions edge.
 	Sessions []*Session `json:"sessions,omitempty"`
+	// TrustedDevices holds the value of the trusted_devices edge.
+	TrustedDevices []*TrustedDevice `json:"trusted_devices,omitempty"`
 	// SidebarGroups holds the value of the sidebar_groups edge.
 	SidebarGroups []*SidebarGroup `json:"sidebar_groups,omitempty"`
 	// SidebarVersions holds the value of the sidebar_versions edge.
@@ -112,7 +119,7 @@ type AccountEdges struct {
 	UsageMonths []*UsageMonth `json:"usage_months,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [31]bool
+	loadedTypes [34]bool
 }
 
 // AccountPreferencesOrErr returns the AccountPreferences value or an error if the edge
@@ -326,12 +333,32 @@ func (e AccountEdges) EmailChangeNoticesOrErr() ([]*EmailChangeNotice, error) {
 	return nil, &NotLoadedError{edge: "email_change_notices"}
 }
 
+// MfaOrErr returns the Mfa value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e AccountEdges) MfaOrErr() (*AccountMFA, error) {
+	if e.Mfa != nil {
+		return e.Mfa, nil
+	} else if e.loadedTypes[23] {
+		return nil, &NotFoundError{label: accountmfa.Label}
+	}
+	return nil, &NotLoadedError{edge: "mfa"}
+}
+
+// MfaChallengesOrErr returns the MfaChallenges value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) MfaChallengesOrErr() ([]*MFAChallenge, error) {
+	if e.loadedTypes[24] {
+		return e.MfaChallenges, nil
+	}
+	return nil, &NotLoadedError{edge: "mfa_challenges"}
+}
+
 // ResidentAgentsOrErr returns the ResidentAgents value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
 func (e AccountEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 	if e.ResidentAgents != nil {
 		return e.ResidentAgents, nil
-	} else if e.loadedTypes[23] {
+	} else if e.loadedTypes[25] {
 		return nil, &NotFoundError{label: residentagent.Label}
 	}
 	return nil, &NotLoadedError{edge: "resident_agents"}
@@ -340,16 +367,25 @@ func (e AccountEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
 // SessionsOrErr returns the Sessions value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SessionsOrErr() ([]*Session, error) {
-	if e.loadedTypes[24] {
+	if e.loadedTypes[26] {
 		return e.Sessions, nil
 	}
 	return nil, &NotLoadedError{edge: "sessions"}
 }
 
+// TrustedDevicesOrErr returns the TrustedDevices value or an error if the edge
+// was not loaded in eager-loading.
+func (e AccountEdges) TrustedDevicesOrErr() ([]*TrustedDevice, error) {
+	if e.loadedTypes[27] {
+		return e.TrustedDevices, nil
+	}
+	return nil, &NotLoadedError{edge: "trusted_devices"}
+}
+
 // SidebarGroupsOrErr returns the SidebarGroups value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SidebarGroupsOrErr() ([]*SidebarGroup, error) {
-	if e.loadedTypes[25] {
+	if e.loadedTypes[28] {
 		return e.SidebarGroups, nil
 	}
 	return nil, &NotLoadedError{edge: "sidebar_groups"}
@@ -360,7 +396,7 @@ func (e AccountEdges) SidebarGroupsOrErr() ([]*SidebarGroup, error) {
 func (e AccountEdges) SidebarVersionsOrErr() (*SidebarVersion, error) {
 	if e.SidebarVersions != nil {
 		return e.SidebarVersions, nil
-	} else if e.loadedTypes[26] {
+	} else if e.loadedTypes[29] {
 		return nil, &NotFoundError{label: sidebarversion.Label}
 	}
 	return nil, &NotLoadedError{edge: "sidebar_versions"}
@@ -369,7 +405,7 @@ func (e AccountEdges) SidebarVersionsOrErr() (*SidebarVersion, error) {
 // SpecialFilesOrErr returns the SpecialFiles value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
-	if e.loadedTypes[27] {
+	if e.loadedTypes[30] {
 		return e.SpecialFiles, nil
 	}
 	return nil, &NotLoadedError{edge: "special_files"}
@@ -378,7 +414,7 @@ func (e AccountEdges) SpecialFilesOrErr() ([]*SpecialFile, error) {
 // SSHKeysOrErr returns the SSHKeys value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) SSHKeysOrErr() ([]*SSHKey, error) {
-	if e.loadedTypes[28] {
+	if e.loadedTypes[31] {
 		return e.SSHKeys, nil
 	}
 	return nil, &NotLoadedError{edge: "ssh_keys"}
@@ -387,7 +423,7 @@ func (e AccountEdges) SSHKeysOrErr() ([]*SSHKey, error) {
 // TrashItemsOrErr returns the TrashItems value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
-	if e.loadedTypes[29] {
+	if e.loadedTypes[32] {
 		return e.TrashItems, nil
 	}
 	return nil, &NotLoadedError{edge: "trash_items"}
@@ -396,7 +432,7 @@ func (e AccountEdges) TrashItemsOrErr() ([]*TrashItem, error) {
 // UsageMonthsOrErr returns the UsageMonths value or an error if the edge
 // was not loaded in eager-loading.
 func (e AccountEdges) UsageMonthsOrErr() ([]*UsageMonth, error) {
-	if e.loadedTypes[30] {
+	if e.loadedTypes[33] {
 		return e.UsageMonths, nil
 	}
 	return nil, &NotLoadedError{edge: "usage_months"}
@@ -622,6 +658,16 @@ func (_m *Account) QueryEmailChangeNotices() *EmailChangeNoticeQuery {
 	return NewAccountClient(_m.config).QueryEmailChangeNotices(_m)
 }
 
+// QueryMfa queries the "mfa" edge of the Account entity.
+func (_m *Account) QueryMfa() *AccountMFAQuery {
+	return NewAccountClient(_m.config).QueryMfa(_m)
+}
+
+// QueryMfaChallenges queries the "mfa_challenges" edge of the Account entity.
+func (_m *Account) QueryMfaChallenges() *MFAChallengeQuery {
+	return NewAccountClient(_m.config).QueryMfaChallenges(_m)
+}
+
 // QueryResidentAgents queries the "resident_agents" edge of the Account entity.
 func (_m *Account) QueryResidentAgents() *ResidentAgentQuery {
 	return NewAccountClient(_m.config).QueryResidentAgents(_m)
@@ -630,6 +676,11 @@ func (_m *Account) QueryResidentAgents() *ResidentAgentQuery {
 // QuerySessions queries the "sessions" edge of the Account entity.
 func (_m *Account) QuerySessions() *SessionQuery {
 	return NewAccountClient(_m.config).QuerySessions(_m)
+}
+
+// QueryTrustedDevices queries the "trusted_devices" edge of the Account entity.
+func (_m *Account) QueryTrustedDevices() *TrustedDeviceQuery {
+	return NewAccountClient(_m.config).QueryTrustedDevices(_m)
 }
 
 // QuerySidebarGroups queries the "sidebar_groups" edge of the Account entity.

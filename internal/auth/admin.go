@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"clara/internal/apperror"
 	"clara/internal/audit"
@@ -31,9 +29,9 @@ func (s Service) Edit(ctx context.Context, actor audit.Actor, input Edit) (*ent.
 	}
 	var displayName *string
 	if input.DisplayName != nil {
-		name := strings.TrimSpace(*input.DisplayName)
-		if utf8.RuneCountInString(name) > 80 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-			return nil, ErrDisplayName
+		name, err := normalizeDisplayName(*input.DisplayName)
+		if err != nil {
+			return nil, err
 		}
 		displayName = &name
 	}
@@ -91,10 +89,17 @@ func (s Service) Edit(ctx context.Context, actor audit.Actor, input Edit) (*ent.
 }
 
 func protectEnt(ctx context.Context, tx *ent.Tx, actor audit.Actor, value *ent.Account, admin, enabled bool) error {
-	if value.ID == actor.Identity && (!admin || !enabled) {
+	if admin && enabled {
+		return nil
+	}
+	if value.ID == actor.Identity {
 		return ErrProtected
 	}
-	if !value.Admin || value.Disabled || (admin && enabled) {
+	return protectLastAdministrator(ctx, tx, value)
+}
+
+func protectLastAdministrator(ctx context.Context, tx *ent.Tx, value *ent.Account) error {
+	if !value.Admin || value.Disabled {
 		return nil
 	}
 	otherAdmin, err := tx.Account.Query().Where(entaccount.AdminEQ(true), entaccount.DisabledEQ(false), entaccount.IDNEQ(value.ID)).Exist(ctx)
@@ -116,47 +121,55 @@ func (s Service) Delete(ctx context.Context, actor audit.Actor, accountID string
 		if err := protectEnt(ctx, tx, actor, value, false, false); err != nil {
 			return err
 		}
-		busy, err := tx.Run.Query().Where(run.StateIn(run.StateQueued, run.StateRunning),
-			run.HasConversationWith(conversation.AccountIDEQ(accountID))).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if busy {
-			return ErrBusy
-		}
-		pendingBilling, err := tx.BillingReservation.Query().Where(billingreservation.AccountIDEQ(accountID)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if pendingBilling {
-			return ErrBusy
-		}
-		hasSpaces, err := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(accountID), wikispace.DeletedAtEQ(0)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if hasSpaces {
-			return ErrOwnsKnowledgeSpace
-		}
-		if err := audit.Record(ctx, tx, actor, "account.delete", accountID, entSnapshot(value), nil, nil); err != nil {
-			return err
-		}
-		ids, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(accountID)).IDs(ctx)
-		if err != nil {
-			return err
-		}
-		if err := entstore.DeleteConversationDeliveries(ctx, tx, ids...); err != nil {
-			return err
-		}
-		if err := tx.Account.DeleteOneID(accountID).Exec(ctx); err != nil {
-			return err
-		}
-		for _, conversationID := range ids {
-			s.DB.NotifyTimelineAfterCommit(tx, conversationID)
-		}
-		s.DB.NotifyAccountActivityAfterCommit(tx, accountID)
-		return nil
+		return s.deleteAccount(ctx, tx, actor, value)
 	})
+}
+
+func (s Service) deleteAccount(ctx context.Context, tx *ent.Tx, actor audit.Actor, value *ent.Account) error {
+	accountID := value.ID
+	busy, err := tx.Run.Query().Where(run.StateIn(run.StateQueued, run.StateRunning),
+		run.HasConversationWith(conversation.AccountIDEQ(accountID))).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if busy {
+		return ErrBusy
+	}
+	pendingBilling, err := tx.BillingReservation.Query().Where(billingreservation.AccountIDEQ(accountID)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if pendingBilling {
+		return ErrBusy
+	}
+	hasSpaces, err := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(accountID), wikispace.DeletedAtEQ(0)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if hasSpaces {
+		return ErrOwnsKnowledgeSpace
+	}
+	if err := audit.Record(ctx, tx, actor, "account.delete", accountID, entSnapshot(value), nil, nil); err != nil {
+		return err
+	}
+	ids, err := tx.Conversation.Query().Where(conversation.AccountIDEQ(accountID)).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	if err := entstore.DeleteConversationDeliveries(ctx, tx, ids...); err != nil {
+		return err
+	}
+	if err := revokeAccountSessions(ctx, tx, accountID); err != nil {
+		return err
+	}
+	if err := tx.Account.DeleteOneID(accountID).Exec(ctx); err != nil {
+		return err
+	}
+	for _, conversationID := range ids {
+		s.DB.NotifyTimelineAfterCommit(tx, conversationID)
+	}
+	s.DB.NotifyAccountActivityAfterCommit(tx, accountID)
+	return nil
 }
 
 func (s Service) Grant(ctx context.Context, authorization, targetID string) (string, int64, error) {

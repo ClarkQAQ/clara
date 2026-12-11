@@ -55,6 +55,9 @@ func wikiPageTerms(page *Page) map[string]int {
 // The index and its projection are derived from the committed page revision.
 func (s *Service) indexPage(ctx context.Context, tx *ent.Tx, page *Page) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
+	if err := s.Blobs.RefreshKnowledgeNode(ctx, tx, pageDocumentPath(page.SpaceID, page.ID)); err != nil {
+		return err
+	}
 	terms := wikiPageTerms(page)
 	previous, err := tx.WikiSearchTerm.Query().Where(wikisearchterm.PageIDEQ(page.ID)).
 		Select(wikisearchterm.FieldTerm, wikisearchterm.FieldWeight).All(ctx)
@@ -235,7 +238,7 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 			ids = append(ids, hit.PageID)
 		}
 		pages, err := tx.WikiPage.Query().Where(wikipage.IDIn(ids...)).
-			Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldParentID, wikipage.FieldTitle, wikipage.FieldDescription,
+			Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDescription,
 				wikipage.FieldTags, wikipage.FieldRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldMetadataRevision).All(ctx)
 		if err != nil {
 			return err

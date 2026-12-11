@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createRuleDraft, createTimeRangeDraft, defaultPricingTimezone, type PriceDraft, type RuleDraft, type TimeRangeDraft, type TokenPrices } from './admin-model-pricing-values'
+import { DateTimePicker } from './date-time-picker'
 import { AsyncSelect } from './dropdown'
 import { ChipSelect, Switch } from './form-controls'
 import { PlusIcon, TrashIcon } from './openai-icons'
@@ -57,12 +58,10 @@ function RuleTimeRanges({ ranges, ruleIndex, change }: {
   }
   return <>
     {ranges.map((range, index) => <div className="model-price-time-range" key={range.id} role="group" aria-label={`时间段 ${index + 1}`}>
-      <label>开始时间
-        <input type="time" required value={range.startTime} onChange={event => editRange(range.id, { startTime: event.target.value })} />
-      </label>
-      <label>{range.endTime && range.startTime && range.endTime < range.startTime ? '结束时间（次日）' : '结束时间'}
-        <input type="time" required value={range.endTime} onChange={event => editRange(range.id, { endTime: event.target.value })} />
-      </label>
+      <DateTimePicker mode="time" label="开始时间" required value={range.startTime}
+        onChange={startTime => editRange(range.id, { startTime })} />
+      <DateTimePicker mode="time" label={range.endTime && range.startTime && range.endTime < range.startTime ? '结束时间（次日）' : '结束时间'}
+        required value={range.endTime} onChange={endTime => editRange(range.id, { endTime })} />
       {ranges.length > 1 && <TooltipButton className="icon danger" tooltip="移除时间段" label={`移除计价区间 ${ruleIndex + 1} 的时间段 ${index + 1}`}
         onClick={() => change(ranges.filter(item => item.id !== range.id))}><TrashIcon aria-hidden="true" /></TooltipButton>}
     </div>)}

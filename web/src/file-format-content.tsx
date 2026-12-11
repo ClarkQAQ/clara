@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { MarkdownCheckbox } from './checkbox'
 import type { OfficeFormat } from './file-format-office-guard'
 import { readDelimitedFile, readTextFile, sheetColumnLabel, tableCellKey, type DelimitedFile } from './file-format-text'
 import './file-format-content.css'
@@ -54,14 +55,16 @@ function MarkdownPreview({text}: {text: string}) {
   if (!text) return <p className="subtle" role="status">空文件</p>
   return <article className="file-format-markdown markdown">
     <ReactMarkdown skipHtml remarkPlugins={[remarkGfm]} components={{
+      input: MarkdownCheckbox,
       img: ({alt}) => alt ? <span>{alt}</span> : null,
       a: ({href, children}) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span>{children}</span>,
     }}>{text}</ReactMarkdown>
   </article>
 }
 
-function TextContent({file, markdown, editable, onDraft, toolbar}: {
+function TextContent({file, markdown, editable, onDraft, toolbar, focusOnMount}: {
   file: ReturnType<typeof readTextFile>; markdown: boolean; editable: boolean; onDraft: OnDraft; toolbar?: HTMLElement | null
+  focusOnMount?: boolean
 }) {
   const [draft, setDraft] = useState(file.text)
   function change(text: string) {
@@ -77,7 +80,7 @@ function TextContent({file, markdown, editable, onDraft, toolbar}: {
   }
   if (editable) return markdown ?
     <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
-      <MarkdownEditor source={draft} change={change} changeRendered={changeRendered} toolbar={toolbar}
+      <MarkdownEditor source={draft} change={change} changeRendered={changeRendered} toolbar={toolbar} focusOnMount={focusOnMount}
         preview={text => <MarkdownPreview text={text} />} />
     </Suspense> :
     <div className="file-text-editor-surface">
@@ -158,8 +161,9 @@ export function FileFormatContent(props: OfficeContentProps & {
   kind: FileFormatKind
   rawText?: boolean
   toolbar?: HTMLElement | null
+  focusOnMount?: boolean
 }) {
-  const {kind, data, name, editable, onDraft, onEditableData, rawText = false, toolbar} = props
+  const {kind, data, name, editable, onDraft, onEditableData, rawText = false, toolbar, focusOnMount} = props
   const delimited = kind === 'csv' || kind === 'tsv'
   const value = useMemo(() => {
     if (kind === 'pdf' || isOfficeFormat(kind)) return undefined
@@ -188,7 +192,7 @@ export function FileFormatContent(props: OfficeContentProps & {
   switch (value.kind) {
     case 'text':
     case 'markdown': return <TextContent key={value.kind} file={value.file} markdown={value.kind === 'markdown'}
-      editable={editable} onDraft={onDraft} toolbar={toolbar} />
+      editable={editable} onDraft={onDraft} toolbar={toolbar} focusOnMount={focusOnMount} />
     case 'csv':
     case 'tsv': return <DelimitedContent key={value.kind} file={value.file} editable={editable} onDraft={onDraft} />
   }

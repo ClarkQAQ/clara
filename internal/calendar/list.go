@@ -81,7 +81,7 @@ func (s *Service) List(ctx context.Context, account string, input ListQuery) (Pa
 
 func normalizeQuery(query ListQuery) (ListQuery, time.Time, time.Time, error) {
 	if query.Scope == "" {
-		query.Scope = ScopeRange
+		query.Scope = ScopeTasks
 	}
 	query.Query = strings.ToLower(strings.TrimSpace(query.Query))
 	if query.Limit == 0 {
@@ -99,7 +99,7 @@ func normalizeQuery(query ListQuery) (ListQuery, time.Time, time.Time, error) {
 	default:
 		return ListQuery{}, time.Time{}, time.Time{}, invalid("calendar_query_range_invalid", "Specify a valid calendar query range")
 	}
-	if query.Kind != "" && query.Kind != KindEvent && query.Kind != KindTask ||
+	if query.Kind != "" && query.Kind != KindTask ||
 		query.TaskState != "" && query.TaskState != TaskOpen && query.TaskState != TaskCompleted && query.TaskState != TaskOverdue {
 		return ListQuery{}, time.Time{}, time.Time{}, invalid("calendar_filter_invalid", "Invalid calendar entry type or task status")
 	}
@@ -115,22 +115,18 @@ func normalizeQuery(query ListQuery) (ListQuery, time.Time, time.Time, error) {
 }
 
 func filterEntries(entries *ent.CalendarEntryQuery, query ListQuery) *ent.CalendarEntryQuery {
-	if query.Kind != "" {
-		entries.Where(calendarentry.KindEQ(calendarentry.Kind(query.Kind)))
-	}
+	entries.Where(calendarentry.KindEQ(calendarentry.KindTask))
 	switch query.Scope {
 	case ScopeUnscheduled:
-		entries.Where(calendarentry.KindEQ(calendarentry.KindTask), calendarentry.DueDateEQ(""), calendarentry.DueAtIsNil())
+		entries.Where(calendarentry.DueDateEQ(""), calendarentry.DueAtIsNil())
 	case ScopeCompleted:
-		entries.Where(calendarentry.KindEQ(calendarentry.KindTask), calendarentry.CompletedAtNotNil())
-	case ScopeTasks:
-		entries.Where(calendarentry.KindEQ(calendarentry.KindTask))
+		entries.Where(calendarentry.CompletedAtNotNil())
 	}
 	switch query.TaskState {
 	case TaskOpen:
 		entries.Where(calendarentry.CompletedAtIsNil())
 	case TaskCompleted:
-		entries.Where(calendarentry.Or(calendarentry.KindEQ(calendarentry.KindEvent), calendarentry.CompletedAtNotNil()))
+		entries.Where(calendarentry.CompletedAtNotNil())
 	}
 	if query.Query != "" {
 		entries.Where(calendarentry.SearchTextContains(query.Query))
@@ -147,13 +143,11 @@ func overdueBefore(cutoff int64, location *time.Location) predicate.CalendarEntr
 
 func dateRange(fromDate, untilDate string, from, until time.Time, location *time.Location) predicate.CalendarEntry {
 	parts := []predicate.CalendarEntry{
-		calendarentry.And(calendarentry.StartDateLT(untilDate), calendarentry.EndDateGT(fromDate)),
 		calendarentry.And(calendarentry.DueDateGTE(fromDate), calendarentry.DueDateLT(untilDate)),
 	}
 	for _, span := range dateWindows(from, until, location) {
 		fromAt, untilAt := span.from.UnixMilli(), span.until.UnixMilli()
 		parts = append(parts,
-			calendarentry.And(calendarentry.StartAtLT(untilAt), calendarentry.EndAtGT(fromAt)),
 			calendarentry.And(calendarentry.DueAtGTE(fromAt), calendarentry.DueAtLT(untilAt)),
 		)
 	}

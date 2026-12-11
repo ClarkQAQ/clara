@@ -273,11 +273,15 @@ func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerCon
 	if err != nil {
 		return err
 	}
-	_, session, err := o.auth.oidcLogin(ctx, item.issuer, claims, flow.timezone, flow.client)
+	_, result, err := o.auth.oidcLogin(ctx, item.issuer, claims, flow.timezone, flow.client)
 	if err != nil {
 		return err
 	}
-	http.Redirect(w, r, "/#auth="+session, http.StatusFound)
+	if result.Challenge != "" {
+		http.Redirect(w, r, "/#mfa="+result.Challenge, http.StatusFound)
+		return nil
+	}
+	http.Redirect(w, r, "/#auth="+result.Token, http.StatusFound)
 	return nil
 }
 

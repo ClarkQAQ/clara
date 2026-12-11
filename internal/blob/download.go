@@ -17,9 +17,10 @@ import (
 
 type DownloadContent struct {
 	Entry
-	Revision string
-	checksum uint32
-	empty    bool
+	Revision  string
+	Sensitive bool
+	checksum  uint32
+	empty     bool
 }
 
 func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string) (DownloadContent, error) {

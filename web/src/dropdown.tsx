@@ -60,8 +60,9 @@ export function useDropdownOptions(open:boolean,query:string,sourceKey:string,lo
   }
 }
 
-export function FloatingOptions({anchor,root,close,id,label,children,minWidth=176}: {
-  anchor:RefObject<HTMLElement|null>;root:RefObject<HTMLElement|null>;close:()=>void;id:string;label:string;children:ReactNode;minWidth?:number
+export function FloatingOptions({anchor,root,close,id,label,children,minWidth=176,fitContent=false,className,role}: {
+  anchor:RefObject<HTMLElement|null>;root:RefObject<HTMLElement|null>;close:()=>void;id:string;label:string;children:ReactNode;minWidth?:number;
+  fitContent?:boolean;className?:string;role?:'dialog'
 }) {
   const popup=useRef<HTMLDivElement>(null)
   const closeRef=useRef(close)
@@ -80,23 +81,29 @@ export function FloatingOptions({anchor,root,close,id,label,children,minWidth=17
       const top=viewport?.offsetTop??0
       const width=viewport?.width??window.innerWidth
       const height=viewport?.height??window.innerHeight
+      const style=fitContent ? getComputedStyle(menu) : undefined
+      const inset=(edge: 'top' | 'right' | 'bottom' | 'left')=>Math.max(8, Number.parseFloat(style?.getPropertyValue('--popup-safe-'+edge) || '0'))
+      const leftInset=inset('left')
+      const rightInset=inset('right')
       const dialog=trigger.closest('.model-editor')
       const footer=dialog?.querySelector('.panel-edit > .panel-actions')?.getBoundingClientRect()
       const header=dialog?.querySelector('.dialog-content > header')?.getBoundingClientRect()
-      const lower=Math.min(top+height,footer?.top??Infinity)
-      const upper=Math.max(top,header?.bottom??-Infinity)
-      if(rect.bottom<=upper || rect.top>=lower){closeRef.current();return}
-      const menuWidth=Math.min(width-16,Math.max(minWidth,rect.width))
+      const lower=Math.min(top+height-(fitContent ? inset('bottom') : 0),footer?.top??Infinity)
+      const upper=Math.max(top+(fitContent ? inset('top') : 0),header?.bottom??-Infinity)
+      if(!trigger.getClientRects().length || rect.bottom<=upper || rect.top>=lower){closeRef.current();return}
+      const menuWidth=Math.min(width-leftInset-rightInset,Math.max(minWidth,rect.width))
+      menu.style.width=menuWidth+'px'
       const below=lower-rect.bottom-6
       const above=rect.top-upper-6
       const items=menu.querySelector('.dropdown-items')
       const search=menu.querySelector('.dropdown-search')
-      const naturalHeight=(items?.scrollHeight??0)+(search?.getBoundingClientRect().height??0)+18
-      const flip=below<Math.min(160,naturalHeight) && above>below
-      menu.style.width=menuWidth+'px'
-      menu.style.maxHeight=Math.max(0,Math.min(270,flip?above:below))+'px'
-      menu.style.left=Math.min(Math.max(left+8,rect.left),left+width-menuWidth-8)+'px'
+      const naturalHeight=fitContent ? (menu.firstElementChild?.scrollHeight??0)+10
+        : (items?.scrollHeight??0)+(search?.getBoundingClientRect().height??0)+18
+      const flip=below<(fitContent ? naturalHeight : Math.min(160,naturalHeight)) && above>below
+      menu.style.maxHeight=Math.max(0,Math.min(fitContent ? Infinity : 270,flip?above:below))+'px'
+      menu.style.left=Math.min(Math.max(left+leftInset,rect.left),left+width-menuWidth-rightInset)+'px'
       menu.style.top=(flip?rect.top-menu.offsetHeight-5:rect.bottom+5)+'px'
+      if(fitContent)menu.dataset.side=flip?'above':'below'
 
     }
     function outside(event:PointerEvent) {
@@ -106,6 +113,10 @@ export function FloatingOptions({anchor,root,close,id,label,children,minWidth=17
     const resize=new ResizeObserver(position)
     resize.observe(trigger)
     resize.observe(menu)
+    const intersection=fitContent ? new IntersectionObserver(([entry])=>{
+      if(!entry.isIntersecting)closeRef.current()
+    }) : undefined
+    intersection?.observe(trigger)
     reposition.current=position
     position()
     document.addEventListener('pointerdown',outside,true)
@@ -116,6 +127,7 @@ export function FloatingOptions({anchor,root,close,id,label,children,minWidth=17
     return ()=>{
       reposition.current=null
       resize.disconnect()
+      intersection?.disconnect()
       menu.hidePopover()
       document.removeEventListener('pointerdown',outside,true)
       window.removeEventListener('scroll',position,true)
@@ -123,9 +135,10 @@ export function FloatingOptions({anchor,root,close,id,label,children,minWidth=17
       window.visualViewport?.removeEventListener('resize',position)
       window.visualViewport?.removeEventListener('scroll',position)
     }
-  },[anchor,root,minWidth])
+  },[anchor,root,minWidth,fitContent])
   useLayoutEffect(()=>{reposition.current?.()})
-  return <div ref={popup} id={id} aria-label={label} className="dropdown-float" popover="manual">{children}</div>
+  return <div ref={popup} id={id} aria-label={label} role={role} tabIndex={role === 'dialog' ? -1 : undefined}
+    className={className ? 'dropdown-float '+className : 'dropdown-float'} popover="manual">{children}</div>
 }
 
 export function DropdownItems({id,options,index,select,selected,multiple=false,loading,error,more}: {

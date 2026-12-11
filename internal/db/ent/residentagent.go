@@ -30,6 +30,8 @@ type ResidentAgent struct {
 	TickNextAt int64 `json:"tick_next_at,omitempty"`
 	// TickScheduleBase holds the value of the "tick_schedule_base" field.
 	TickScheduleBase int64 `json:"tick_schedule_base,omitempty"`
+	// TickLastFinishedAt holds the value of the "tick_last_finished_at" field.
+	TickLastFinishedAt int64 `json:"tick_last_finished_at,omitempty"`
 	// TickFindings holds the value of the "tick_findings" field.
 	TickFindings jsontext.Value `json:"tick_findings,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -124,7 +126,7 @@ func (*ResidentAgent) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case residentagent.FieldPaused:
 			values[i] = new(sql.NullBool)
-		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase:
+		case residentagent.FieldID, residentagent.FieldTickNextAt, residentagent.FieldTickScheduleBase, residentagent.FieldTickLastFinishedAt:
 			values[i] = new(sql.NullInt64)
 		case residentagent.FieldConversationID, residentagent.FieldAccountID:
 			values[i] = new(sql.NullString)
@@ -178,6 +180,12 @@ func (_m *ResidentAgent) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field tick_schedule_base", values[i])
 			} else if value.Valid {
 				_m.TickScheduleBase = value.Int64
+			}
+		case residentagent.FieldTickLastFinishedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_last_finished_at", values[i])
+			} else if value.Valid {
+				_m.TickLastFinishedAt = value.Int64
 			}
 		case residentagent.FieldTickFindings:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -267,6 +275,9 @@ func (_m *ResidentAgent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("tick_schedule_base=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TickScheduleBase))
+	builder.WriteString(", ")
+	builder.WriteString("tick_last_finished_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickLastFinishedAt))
 	builder.WriteString(", ")
 	builder.WriteString("tick_findings=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TickFindings))

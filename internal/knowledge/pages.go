@@ -41,10 +41,11 @@ func (s *Service) ListPages(ctx context.Context, actor, spaceID string, input Li
 	if limit == 0 {
 		limit = pageSize
 	}
-	if limit < 1 || limit > pageSize {
+	if limit < 1 || limit > pageSize || input.ParentID != "" {
 		return PageList{}, fs.ErrInvalid
 	}
-	key := cursorKey("pages", actor, spaceID, input.ParentID, strconv.FormatBool(input.Trash))
+	// Keep existing cursors issued for the space's page list valid.
+	key := cursorKey("pages", actor, spaceID, "", strconv.FormatBool(input.Trash))
 	after, err := decodeCursor(key, input.Cursor)
 	if err != nil {
 		return PageList{}, err
@@ -58,14 +59,9 @@ func (s *Service) ListPages(ctx context.Context, actor, spaceID string, input Li
 		if input.Trash {
 			query.Where(wikipage.DeletedAtGT(s.trashCutoff(time.Now())))
 		} else {
-			if input.ParentID != "" {
-				if _, err := loadPage(ctx, tx.Client(), spaceID, input.ParentID, false); err != nil {
-					return err
-				}
-			}
-			query.Where(wikipage.DeletedAtEQ(0), wikipage.ParentIDEQ(input.ParentID))
+			query.Where(wikipage.DeletedAtEQ(0))
 		}
-		pages, err := query.Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldParentID,
+		pages, err := query.Select(wikipage.FieldID, wikipage.FieldSpaceID,
 			wikipage.FieldTitle, wikipage.FieldDescription, wikipage.FieldTags, wikipage.FieldRevision,
 			wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldDeletedAt, wikipage.FieldMetadataRevision).
 			Order(ent.Asc(wikipage.FieldID)).Limit(limit + 1).All(ctx)
@@ -86,6 +82,9 @@ func (s *Service) ListPages(ctx context.Context, actor, spaceID string, input Li
 }
 
 func (s *Service) CreatePage(ctx context.Context, actor, spaceID string, input CreatePageInput) (Page, error) {
+	if input.ParentID != "" {
+		return Page{}, fs.ErrInvalid
+	}
 	ctx = entstore.WithoutDebugLogging(ctx)
 	var result Page
 	err := s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
@@ -113,9 +112,6 @@ func (s *Service) createPage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if _, _, err := authorizedSpace(ctx, tx.Client(), actor, spaceID, true, false); err != nil {
 		return Page{}, err
 	}
-	if err := validateParent(ctx, tx.Client(), spaceID, "", input.ParentID); err != nil {
-		return Page{}, err
-	}
 	document, err := ParseEditorMarkdown(input.Markdown)
 	if err != nil {
 		return Page{}, err
@@ -125,7 +121,7 @@ func (s *Service) createPage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if pageID == "" {
 		pageID = id.New("wiki_page")
 	}
-	row, err := tx.WikiPage.Create().SetID(pageID).SetSpaceID(spaceID).SetParentID(input.ParentID).
+	row, err := tx.WikiPage.Create().SetID(pageID).SetSpaceID(spaceID).
 		SetTitle(title).SetDescription(description).SetTags(tags).SetDocument(document).SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
 	if err != nil {
 		return Page{}, err
@@ -188,6 +184,9 @@ func (s *Service) readContent(ctx context.Context, content blob.DownloadContent)
 }
 
 func (s *Service) UpdatePage(ctx context.Context, actor, spaceID, pageID string, input UpdatePageInput) (Page, error) {
+	if input.ParentID != "" {
+		return Page{}, fs.ErrInvalid
+	}
 	ctx = entstore.WithoutDebugLogging(ctx)
 	var result Page
 	err := s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
@@ -216,11 +215,6 @@ func (s *Service) updatePage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if page.Revision != input.BaseRevision || input.BaseMetadataRevision != nil && page.MetadataRevision != *input.BaseMetadataRevision {
 		return Page{}, ErrConflict
 	}
-	if page.ParentID != input.ParentID {
-		if err := validateParent(ctx, tx.Client(), spaceID, pageID, input.ParentID); err != nil {
-			return Page{}, err
-		}
-	}
 	current, err := readPageDocument(writer, spaceID, pageID)
 	if err != nil {
 		return Page{}, err
@@ -236,7 +230,7 @@ func (s *Service) updatePage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if err := syncDocumentMeta(writer, pageDocumentPath(spaceID, pageID), &current); err != nil {
 		return Page{}, err
 	}
-	page, err = tx.WikiPage.UpdateOneID(page.ID).SetParentID(input.ParentID).SetTitle(title).
+	page, err = tx.WikiPage.UpdateOneID(page.ID).SetTitle(title).
 		SetDescription(description).SetTags(tags).AddMetadataRevision(1).SetUpdatedAt(time.Now().UnixMilli()).Save(ctx)
 	if err != nil {
 		return Page{}, err
@@ -247,21 +241,6 @@ func (s *Service) updatePage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 		return Page{}, err
 	}
 	return result, nil
-}
-
-func validateParent(ctx context.Context, client *ent.Client, spaceID, pageID, parentID string) error {
-	const maxDepth = 64
-	for depth := 0; parentID != ""; depth++ {
-		if parentID == pageID || depth == maxDepth {
-			return fs.ErrInvalid
-		}
-		parent, err := loadPage(ctx, client, spaceID, parentID, false)
-		if err != nil {
-			return err
-		}
-		parentID = parent.ParentID
-	}
-	return nil
 }
 
 func pageDocumentPath(spaceID, pageID string) string {
@@ -305,24 +284,17 @@ func (s *Service) setDeletedPageTx(ctx context.Context, tx *ent.Tx, actor, space
 	now := time.Now()
 	var deletedAt int64
 	if deleting {
-		hasChildren, err := tx.WikiPage.Query().Where(wikipage.SpaceIDEQ(spaceID), wikipage.ParentIDEQ(pageID),
-			wikipage.DeletedAtEQ(0)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if hasChildren {
-			return ErrNotEmpty
-		}
 		deletedAt = now.UnixMilli()
-	} else {
-		if page.DeletedAt <= s.trashCutoff(now) {
-			return fs.ErrNotExist
-		}
-		if err := validateParent(ctx, tx.Client(), spaceID, pageID, page.ParentID); err != nil {
-			return err
-		}
+	} else if page.DeletedAt <= s.trashCutoff(now) {
+		return fs.ErrNotExist
 	}
-	return tx.WikiPage.UpdateOneID(pageID).SetDeletedAt(deletedAt).AddMetadataRevision(1).SetUpdatedAt(now.UnixMilli()).Exec(ctx)
+	if err := tx.WikiPage.UpdateOneID(pageID).SetDeletedAt(deletedAt).AddMetadataRevision(1).SetUpdatedAt(now.UnixMilli()).Exec(ctx); err != nil {
+		return err
+	}
+	if deleting {
+		return nil
+	}
+	return s.Blobs.RefreshKnowledgeNode(ctx, tx, pageDocumentPath(spaceID, pageID))
 }
 
 // PurgeExpired removes a bounded batch of trashed metadata and owner Blob

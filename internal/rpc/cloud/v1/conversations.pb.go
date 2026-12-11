@@ -481,13 +481,17 @@ func (x *Conversation) GetTemporaryPersonalization() bool {
 	return false
 }
 
-// A workspace file associated with a message.
+// A workspace file or folder associated with a message.
 type FileAttachment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Workspace path of the file.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// File name shown to the user.
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// True for a live folder reference.
+	Directory bool `protobuf:"varint,4,opt,name=directory,proto3" json:"directory,omitempty"`
+	// Stable libfile_ ID in the account library.
+	FileId        string `protobuf:"bytes,5,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -532,6 +536,20 @@ func (x *FileAttachment) GetPath() string {
 func (x *FileAttachment) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *FileAttachment) GetDirectory() bool {
+	if x != nil {
+		return x.Directory
+	}
+	return false
+}
+
+func (x *FileAttachment) GetFileId() string {
+	if x != nil {
+		return x.FileId
 	}
 	return ""
 }
@@ -3557,7 +3575,7 @@ type SendMessageRequest struct {
 	ReplyTo string `protobuf:"bytes,3,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
 	// Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
 	RequestId string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// Paths of files to send with the message.
+	// Paths of files and library folders to send with the message.
 	AttachmentPaths []string `protobuf:"bytes,5,rep,name=attachment_paths,json=attachmentPaths,proto3" json:"attachment_paths,omitempty"`
 	// Model and reasoning settings for this submission. Omit to use the conversation settings.
 	ModelSelection *ModelSelection `protobuf:"bytes,6,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
@@ -7538,10 +7556,12 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x1dbranch_after_message_sequence\x18\x15 \x01(\x03R\x1abranchAfterMessageSequence\x12+\n" +
 	"\x04meta\x18\x16 \x01(\v2\x17.google.protobuf.StructR\x04meta\x12@\n" +
 	"\x19temporary_personalization\x18\x17 \x01(\bH\x00R\x18temporaryPersonalization\x88\x01\x01B\x1c\n" +
-	"\x1a_temporary_personalization\"8\n" +
+	"\x1a_temporary_personalization\"u\n" +
 	"\x0eFileAttachment\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\">\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
+	"\tdirectory\x18\x04 \x01(\bR\tdirectory\x12\x17\n" +
+	"\afile_id\x18\x05 \x01(\tR\x06fileIdJ\x04\b\x03\x10\x04\">\n" +
 	"\rMessageSource\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\xf7\x03\n" +

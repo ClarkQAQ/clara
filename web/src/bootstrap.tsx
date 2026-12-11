@@ -1,16 +1,15 @@
 import { createRoot } from 'react-dom/client'
 import { readSecurityReturn } from './account-security-auth'
-import { adminSection, pendingAdminLogin } from './admin-route'
+import { pendingManagementLogin } from './admin-route'
 import { tokenKey } from './api'
-import { appPages, canonicalPagePath } from './app-routes'
-import { pendingOIDCTokenKey } from './browser-session'
-import { nativeDesktop } from './desktop-api'
+import { isMfaChallenge, pendingOIDCTokenKey } from './browser-session'
 import { restoreDesktopAuthorization } from './desktop-auth'
 import { ErrorProvider } from './error-provider'
 import { reasonMessage } from './errors'
 import { Application } from './main'
 import { ServerStatusProvider } from './server-status'
 import { shareInvitePath, takeShareLoginReturn } from './share-route'
+import { isManagementPath } from './settings-route'
 
 document.documentElement.dataset.theme = localStorage.getItem('clara.theme') || 'dark'
 document.documentElement.dataset.accent = localStorage.getItem('clara.accent') || 'pink'
@@ -36,31 +35,33 @@ const authFailure = loginHash.get('auth-error')
 const initialAuthError = authFailure === 'oidc_sign_in_failed' ? reasonMessage(authFailure) ?? '' : ''
 const auth = loginHash.get('auth')
 const oidcReturn = !loginGrant && !initialAuthError && auth && /^[0-9a-f]{64}$/.test(auth) ? auth : null
+const challenge = loginHash.get('mfa')
+const initialMfaChallenge = !loginGrant && !initialAuthError && !oidcReturn && isMfaChallenge(challenge) ? challenge : null
 if (oidcReturn) sessionStorage.setItem(pendingOIDCTokenKey, oidcReturn)
-else if (loginGrant || initialAuthError) sessionStorage.removeItem(pendingOIDCTokenKey)
+else if (loginGrant || initialAuthError || initialMfaChallenge) sessionStorage.removeItem(pendingOIDCTokenKey)
 const oidcToken = sessionStorage.getItem(pendingOIDCTokenKey)
 if (shareReturn) {
   if (!initialAuthError) sessionStorage.removeItem(tokenKey)
-  sessionStorage.removeItem(pendingAdminLogin)
+  sessionStorage.removeItem(pendingManagementLogin)
   history.replaceState(history.state, '', shareInvitePath(shareReturn))
 } else if (loginGrant) {
   history.replaceState(null, '', location.pathname + location.search)
-} else if (oidcReturn) {
-  const adminPath = sessionStorage.getItem(pendingAdminLogin)
-  sessionStorage.removeItem(pendingAdminLogin)
-  const returnToAdmin = adminPath && (canonicalPagePath(adminPath) === appPages.admin || adminSection(adminPath))
-  history.replaceState(null, '', returnToAdmin ? adminPath : location.pathname + location.search)
+} else if (oidcReturn || initialMfaChallenge) {
+  const managementPath = sessionStorage.getItem(pendingManagementLogin)
+  sessionStorage.removeItem(pendingManagementLogin)
+  history.replaceState(null, '', managementPath && isManagementPath(managementPath) ? managementPath : location.pathname + location.search)
 } else if (initialAuthError) {
   loginHash.delete('auth-error')
   const remainingHash = loginHash.toString()
   history.replaceState(history.state, '', location.pathname + location.search + (remainingHash ? '#' + remainingHash : ''))
-  sessionStorage.removeItem(pendingAdminLogin)
+  sessionStorage.removeItem(pendingManagementLogin)
 }
 
 createRoot(document.getElementById('root')!).render(
   <ErrorProvider>
-    <ServerStatusProvider credentials={nativeDesktop ? 'same-origin' : 'omit'}>
-      <Application loginGrant={loginGrant} oidcToken={oidcToken} initialAuthError={initialAuthError} initialSecurityReturn={readSecurityReturn()} />
+    <ServerStatusProvider>
+      <Application loginGrant={loginGrant} oidcToken={oidcToken} initialAuthError={initialAuthError}
+        initialSecurityReturn={readSecurityReturn()} initialMfaChallenge={initialMfaChallenge} />
     </ServerStatusProvider>
   </ErrorProvider>,
 )

@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -79,7 +80,6 @@ func TestTransferPreviewEmptyText(t *testing.T) {
 func TestTransferPreviewStagedText(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	const stageRoot = "/mnt/conversation/4115adc6-4d3f-489a-a3fd-38de653774a0/"
 	for _, item := range []struct{ name, body string }{
 		{"page.html", "<!doctype html><h1>Draft</h1>\r\n"},
 		{"data.json", "\ufeff{\r\n  \"id\": 9007199254740993\r\n}\r\n"},
@@ -87,7 +87,7 @@ func TestTransferPreviewStagedText(t *testing.T) {
 		{"empty.json", ""},
 	} {
 		t.Run(item.name, func(t *testing.T) {
-			name := stageRoot + item.name
+			name := "/mnt/files/" + uuid.NewString() + "/" + item.name
 			intent := fmt.Sprintf(`{"target":{"kind":"conversation_upload","path":%q},"size":%d}`, name, len(item.body))
 			prepared := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
 			var plan transferUploadPlan
@@ -97,7 +97,12 @@ func TestTransferPreviewStagedText(t *testing.T) {
 			if plan.Mode != "relay" || plan.Method != http.MethodPut {
 				t.Fatalf("unexpected conversation upload plan: %+v", plan)
 			}
-			fixture.request(t, "one", plan.Method, plan.URL, []byte(item.body), http.StatusNoContent)
+			uploaded := fixture.request(t, "one", plan.Method, plan.URL, []byte(item.body), http.StatusOK)
+			var ref struct{ Path string }
+			if err := json.Unmarshal(uploaded.Body.Bytes(), &ref); err != nil {
+				t.Fatal(err)
+			}
+			name = ref.Path
 
 			preview := fmt.Sprintf(`{"target":{"kind":"conversation_file","path":%q},"purpose":"preview"}`, name)
 			fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(preview), http.StatusNotFound)

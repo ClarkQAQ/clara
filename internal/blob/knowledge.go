@@ -44,26 +44,32 @@ func (w *KnowledgeWriter) Replace(name string, content []byte) error {
 	if err != nil {
 		return err
 	}
+	_, err = w.store.replaceFileBytes(w.ctx, w.tx, w.account, entry, content, w.uploads)
+	return err
+}
+
+// replaceFileBytes updates the existing node in place and releases the former blob reference.
+func (s *ScopedStore) replaceFileBytes(ctx context.Context, tx *ent.Tx, owner string, entry fileEntry, content []byte, uploads *[]string) (string, error) {
 	if entry.digest == nil {
-		return fs.ErrInvalid
+		return "", fs.ErrInvalid
 	}
-	if int64(len(content)) > w.store.MaxFileBytes() {
-		return ErrTreeLimit
+	if int64(len(content)) > s.MaxFileBytes() {
+		return "", ErrTreeLimit
 	}
 	now := time.Now().UnixMilli()
-	if err := w.store.checkQuota(w.ctx, w.tx.Client(), w.account, int64(len(content))-entry.Size, now); err != nil {
-		return err
+	if err := s.checkQuota(ctx, tx.Client(), owner, int64(len(content))-entry.Size, now); err != nil {
+		return "", err
 	}
-	key, err := w.store.putBlob(w.ctx, w.tx, content, now, w.uploads)
+	key, err := s.putBlob(ctx, tx, content, now, uploads)
 	if err != nil || key == *entry.digest {
-		return err
+		return key, err
 	}
 	old := *entry.digest
 	entry.digest, entry.text, entry.Modified = &key, searchableBytes(content), time.UnixMilli(now)
-	if err := w.store.overwriteFile(w.ctx, w.tx, entry, true); err != nil {
-		return err
+	if err := s.overwriteFile(ctx, tx, entry, true); err != nil {
+		return "", err
 	}
-	return w.store.releaseBlobs(w.ctx, w.tx, []string{old}, now)
+	return key, s.releaseBlobs(ctx, tx, []string{old}, now)
 }
 
 func (w *KnowledgeWriter) WriteStaged(name string, staged *StagedContent) error {

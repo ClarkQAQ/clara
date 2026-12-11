@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentPropsWithRef, type CompositionEvent, type FocusEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
@@ -21,9 +21,9 @@ type SaveError = {message: string; retry?: boolean}
 const labels: Record<Field, string> = {title:'标题', description:'描述', tags:'标签'}
 const encoder = new TextEncoder()
 
-function tagsWithInput(draft: Draft) {
-  const tag = draft.text.trim()
-  return tag && !draft.tags.includes(tag) ? [...draft.tags, tag] : draft.tags
+export function wikiTagsWithInput(tags: string[], input: string) {
+  const tag = input.trim()
+  return tag && !tags.includes(tag) ? [...tags, tag] : tags
 }
 
 function equalTags(left: string[], right: string[]) {
@@ -36,18 +36,18 @@ function fieldChanged(field: Field, first: Metadata, second: Metadata) {
 
 function changes(draft: Draft): Metadata {
   const {title, description, tags} = draft.base
-  if (draft.field === 'tags') return {title, description, tags:tagsWithInput(draft)}
+  if (draft.field === 'tags') return {title, description, tags:wikiTagsWithInput(draft.tags, draft.text)}
   return {title, description, tags, [draft.field]:draft.text.trim()}
 }
 
-function validateTags(tags: string[]) {
+export function validateWikiTags(tags: string[]) {
   if (tags.length > 20) return '最多可添加 20 个标签'
   if (tags.some(tag => encoder.encode(tag).length > 120 || /\p{Cc}/u.test(tag))) return '标签过长或包含无效字符'
   return ''
 }
 
 function validate(draft: Draft, value: Metadata) {
-  if (draft.field === 'tags') return validateTags(value.tags)
+  if (draft.field === 'tags') return validateWikiTags(value.tags)
   if (draft.field === 'title') {
     if (!value.title) return '请输入页面标题'
     if (encoder.encode(value.title).length > 600 || /\p{Cc}/u.test(value.title)) return '标题过长或包含无效字符'
@@ -152,8 +152,8 @@ export function usePageMetadata({page, writable, revision, update, accessError}:
   function addTag() {
     const current = activeDraft.current
     if (current?.field !== 'tags' || !current.text.trim() || request.current) return
-    const tags = tagsWithInput(current)
-    const validation = validateTags(tags)
+    const tags = wikiTagsWithInput(current.tags, current.text)
+    const validation = validateWikiTags(tags)
     if (validation) {
       setError({message:validation})
       return
@@ -237,10 +237,10 @@ export function usePageMetadata({page, writable, revision, update, accessError}:
           stopTransfer()
           return
         }
-        const {title, description, tags, parentId, metadataRevision} = snapshot
+        const {title, description, tags, metadataRevision} = snapshot
         try {
           const updated = await knowledgeApi.updatePage({
-            ...key, title, description, tags, parentId, baseRevision, baseMetadataRevision:metadataRevision,
+            ...key, title, description, tags, baseRevision, baseMetadataRevision:metadataRevision,
             [submitted.field]:value[submitted.field],
           }, {signal})
           if (signal.aborted) return
@@ -273,6 +273,18 @@ export function usePageMetadata({page, writable, revision, update, accessError}:
 }
 
 type Editor = ReturnType<typeof usePageMetadata>
+
+export function WikiTagInput({tags, removeTag, tagListLabel = '待保存的页面标签', ...input}: ComponentPropsWithRef<'input'> & {
+  tags: string[]; removeTag: (tag: string) => void; tagListLabel?: string
+}) {
+  return <div className="wiki-metadata-tags">
+    {!!tags.length && <ul className="wiki-tags" aria-label={tagListLabel}>{tags.map((tag, index) => <li key={`${index}:${tag}`}>
+      <span>{tag}</span><button type="button" className="wiki-tag-remove" aria-label={'移除标签 ' + tag}
+        disabled={input.disabled || input.readOnly} onClick={() => removeTag(tag)}><CloseIcon /></button>
+    </li>)}</ul>}
+    <div className="wiki-tag-entry"><input autoComplete="off" {...input} /></div>
+  </div>
+}
 
 function MetadataForm({editor}: {editor: Editor}) {
   const {draft, busy, conflict, error, inputRef} = editor
@@ -324,15 +336,7 @@ function MetadataForm({editor}: {editor: Editor}) {
   return <form className="wiki-metadata-form" data-field={field} onSubmit={submit} onKeyDown={keyDown} onBlur={blur} aria-label={'编辑页面' + label}>
     {field === 'title' && <textarea {...input} rows={1} />}
     {field === 'description' && <textarea {...input} className="wiki-metadata-value" rows={1} placeholder="添加描述" />}
-    {field === 'tags' && <div className="wiki-metadata-tags">
-      {!!tags.length && <ul className="wiki-tags" aria-label="待保存的页面标签">{tags.map(tag => <li key={tag}>
-        <span>{tag}</span><button type="button" className="wiki-tag-remove" aria-label={'移除标签 ' + tag} disabled={busy}
-          onClick={() => editor.removeTag(tag)}><CloseIcon /></button>
-      </li>)}</ul>}
-      <div className="wiki-tag-entry">
-        <input {...input} aria-label="新标签" placeholder="添加标签" />
-      </div>
-    </div>}
+    {field === 'tags' && <WikiTagInput {...input} tags={tags} removeTag={editor.removeTag} aria-label="新标签" placeholder="添加标签" />}
     {error && <div className="wiki-metadata-status">
       <p className="wiki-metadata-error" role="alert">{error.message}</p>
       {error.retry && <button type="submit" className="chip" disabled={busy}>重试</button>}
@@ -347,11 +351,10 @@ function MetadataForm({editor}: {editor: Editor}) {
   </form>
 }
 
-export function WikiPageMetadata({page, writable, editor, children}: {
+export function WikiPageMetadata({page, writable, editor}: {
   page: KnowledgePage
   writable: boolean
   editor: Editor
-  children: ReactNode
 }) {
   const title = useRef<HTMLButtonElement>(null)
   const description = useRef<HTMLButtonElement>(null)
@@ -383,6 +386,5 @@ export function WikiPageMetadata({page, writable, editor, children}: {
           onClick={() => editTags()}>添加标签</button>}
       </div>}
     </div>}
-    {children}
   </>
 }

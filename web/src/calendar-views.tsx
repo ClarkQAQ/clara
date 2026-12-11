@@ -1,11 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react'
-import { CalendarDays, Check, ListTodo } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import {
   calendarAllDay, calendarDateLabel, calendarDays, calendarEntriesByDay, calendarEntryTime, calendarHours,
   calendarMonthTiles, calendarMonthWeeks, calendarRange, calendarTimedTiles, calendarWallMinute, calendarWeekdays,
   type CalendarDate, type CalendarTile, type CalendarView,
 } from './calendar-date'
-import type { CalendarSection } from './calendar-route'
 import type { CalendarEntry } from './rpc/cloud/v1/calendar_pb'
 import { TooltipButton } from './tooltip'
 import './calendar.css'
@@ -35,38 +34,10 @@ function CalendarWeekdays() {
   </span>
 }
 
-export function CalendarSidebar({ date, today, select, section, choose }: DateSelection & {
-  section: CalendarSection
-  choose: (section: CalendarSection) => void
-}) {
-  const current = date.toString()
-  return <div className="nav-content calendar-sidebar">
-    <nav aria-label="日历导航">
-      <button type="button" className="nav-row" aria-current={section === 'calendar' ? 'page' : undefined}
-        onClick={() => choose('calendar')}><CalendarDays aria-hidden="true" /><span>日历</span></button>
-      <button type="button" className="nav-row" aria-current={section === 'reminders' ? 'page' : undefined}
-        onClick={() => choose('reminders')}><ListTodo aria-hidden="true" /><span>提醒事项</span></button>
-    </nav>
-    {section === 'calendar' && <div className="calendar-mini-picker" data-calendar-grid>
-      <h2>{date.year}年{date.month}月</h2>
-      <CalendarWeekdays />
-      <div className="calendar-mini-days">
-        {calendarMonthWeeks(date).flat().map(day => {
-          const key = day.toString()
-          return <button key={key} type="button" data-calendar-date={key}
-            aria-label={calendarDateLabel(day, true)} aria-pressed={key === current} aria-current={key === today ? 'date' : undefined}
-            tabIndex={key === current ? 0 : -1} data-outside={day.month !== date.month || undefined}
-            onKeyDown={event => navigateDate(event, day, select)} onClick={() => select(day)}>{day.day}</button>
-        })}
-      </div>
-    </div>}
-  </div>
-}
-
 function CalendarPill({ entry, timezone, open, tile }: Omit<CalendarEntries, 'entries'> & { entry: CalendarEntry; tile: CalendarTile }) {
-  const timed = tile.right - tile.left === 1 && !calendarAllDay(entry)
+  const timed = !calendarAllDay(entry)
   const time = timed ? calendarEntryTime(entry, timezone)?.split(' ').at(-1) : undefined
-  return <button type="button" className="calendar-pill" style={{ gridColumn: `${tile.left + 1} / ${tile.right + 1}`, gridRow: tile.row + 1 }}
+  return <button type="button" className="calendar-pill" style={{ gridColumn: tile.day + 1, gridRow: tile.row + 1 }}
     onClick={event => open(entry, event.currentTarget)}>
     <span>{entry.data?.title}</span>{time && <time>{time}</time>}
   </button>
@@ -101,7 +72,7 @@ export function CalendarMonth({ date, today, select, entries, timezone, open, lu
             </div>
           })}
           <div className="calendar-month-entries">
-            {tiles.map(tile => <CalendarPill key={tile.entry.id + ':' + tile.left} entry={tile.entry} tile={tile} timezone={timezone} open={open} />)}
+            {tiles.map(tile => <CalendarPill key={tile.entry.id} entry={tile.entry} tile={tile} timezone={timezone} open={open} />)}
           </div>
         </div>
       })}
@@ -170,7 +141,7 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
         {allDay.tiles.length > 0 && <div className="calendar-timeline-all-day">
           <span>全天</span>
           <div className="calendar-timeline-all-day-grid">
-            {allDay.tiles.map(tile => <CalendarPill key={tile.entry.id + ':' + tile.left} entry={tile.entry} tile={tile} timezone={timezone} open={open} />)}
+            {allDay.tiles.map(tile => <CalendarPill key={tile.entry.id} entry={tile.entry} tile={tile} timezone={timezone} open={open} />)}
             {allDay.overflow.some(Boolean) && <div className="calendar-timeline-overflow">
               {allDay.overflow.map((count, index) => count > 0
                 ? <button key={index} type="button" aria-label={calendarDateLabel(days[index]) + '的另外 ' + count + ' 项'}
@@ -188,7 +159,7 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
           const key = day.toString()
           return <div key={key} className="calendar-hour-column">
             {calendarTimedTiles(day, byDay.get(key) ?? [], timezone).map(tile => (
-              <button key={tile.entry.id + ':' + tile.occurrence} className="calendar-time-tile" type="button"
+              <button key={tile.entry.id} className="calendar-time-tile" type="button"
                 style={{ top: Math.min(99, tile.start / 14.4) + '%', height: (tile.end - tile.start) / 14.4 + '%',
                   left: (tile.column * 100 / tile.columns) + '%', width: (100 / tile.columns) + '%' }}
                 onClick={event => open(tile.entry, event.currentTarget)}>
@@ -203,27 +174,61 @@ export function CalendarTimeline({ view, date, today, select, entries, timezone,
   </div>
 }
 
-export function CalendarEntryList({ entries, timezone, open, day, empty, taskControls }: CalendarEntries & {
+export function CalendarTaskCheck({ entry, busy, onClick }: {
+  entry: CalendarEntry
+  busy: boolean
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void
+}) {
+  const completed = entry.completedAt !== undefined
+  return <TooltipButton type="button" className="icon calendar-task-check" aria-pressed={completed} disabled={busy}
+    label={(completed ? '标记为未完成 ' : '完成 ') + entry.data?.title} onClick={onClick}><Check aria-hidden="true" /></TooltipButton>
+}
+
+export function CalendarEntryList({ entries, timezone, open, day, empty, taskControls, inline }: CalendarEntries & {
   day?: CalendarDate
   empty?: string
+  inline?: {
+    active?: string
+    drafts: ReadonlyMap<string, { entry?: CalendarEntry; index: number; saving?: boolean; editor: ReactNode }>
+  }
   taskControls?: {
     pending: ReadonlySet<string>
     toggle: (entry: CalendarEntry, trigger: HTMLButtonElement) => void
   }
 }) {
-  if (!entries.length) return empty ? <p className="calendar-empty">{empty}</p> : null
-  return <ul className="calendar-entry-list">
-    {entries.map(entry => {
-      const completed = entry.completedAt !== undefined
-      const time = calendarEntryTime(entry, timezone, day)
-      return <li key={entry.id} className="calendar-entry-row" data-task={!!taskControls || undefined} data-completed={completed || undefined}>
-        {taskControls && <TooltipButton type="button" className="icon calendar-task-check" aria-pressed={completed} disabled={taskControls.pending.has(entry.id)}
-          label={(completed ? '标记为未完成 ' : '完成 ') + entry.data?.title} onClick={event => taskControls.toggle(entry, event.currentTarget)}><Check aria-hidden="true" /></TooltipButton>}
-        <button type="button" className="calendar-entry-open" onClick={event => open(entry, event.currentTarget)}>
-          <strong className="calendar-entry-title">{entry.data?.title}</strong>
-          {time && <span className="calendar-entry-time">{time}</span>}
-        </button>
-      </li>
-    })}
-  </ul>
+  const listed = new Set(entries.map(entry => entry.id))
+  const rows = entries.slice()
+  if (inline) {
+    for (const [id, { entry, index }] of inline.drafts) {
+      if (!entry || listed.has(id)) continue
+      if (inline.active === id) rows.splice(index, 0, entry)
+      else rows.push(entry)
+    }
+  }
+  const newDraft = inline?.drafts.get('')
+  return <>
+    {!entries.length && inline?.active === undefined && empty && <p className="calendar-empty">{empty}</p>}
+    {(rows.length > 0 || !!newDraft) && <ul className="calendar-entry-list">
+      {rows.map(entry => {
+        const editing = inline?.active === entry.id
+        const hidden = !editing && !listed.has(entry.id)
+        const draft = inline?.drafts.get(entry.id)
+        const time = calendarEntryTime(entry, timezone, day)
+        return <li key={entry.id} className="calendar-entry-row" hidden={hidden} data-editing={editing || undefined}
+          data-task={(!!taskControls && !editing) || undefined} data-completed={entry.completedAt !== undefined || undefined}>
+          {!editing && !hidden && <>
+            {taskControls && <CalendarTaskCheck entry={entry} busy={!!draft?.saving || taskControls.pending.has(entry.id)}
+              onClick={event => taskControls.toggle(entry, event.currentTarget)} />}
+            <button type="button" className="calendar-entry-open" data-entry-id={entry.id}
+              onClick={event => open(entry, event.currentTarget)}>
+              <strong className="calendar-entry-title">{entry.data?.title}</strong>
+              {time && <span className="calendar-entry-time">{time}</span>}
+            </button>
+          </>}
+          {draft?.editor}
+        </li>
+      })}
+      {newDraft && <li className="calendar-entry-row" hidden={inline?.active !== ''} data-editing data-new>{newDraft.editor}</li>}
+    </ul>}
+  </>
 }

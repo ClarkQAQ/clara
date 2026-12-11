@@ -160,6 +160,9 @@ func (s Service) createAccountInTx(ctx context.Context, tx *ent.Tx, timezone str
 	if err := billing.AssignDefault(ctx, tx, settings, created.ID, created.CreatedAt); err != nil {
 		return nil, err
 	}
+	if _, err := s.createAPIKey(ctx, tx, created.ID); err != nil {
+		return nil, err
+	}
 	return created, nil
 }
 
@@ -202,6 +205,13 @@ func (s Service) Issue(ctx context.Context, accountID string, clients ...Session
 		if value.Disabled {
 			return ErrCredentials
 		}
+		enabled, err := authenticatorEnabled(ctx, tx.Client(), accountID)
+		if err != nil {
+			return err
+		}
+		if enabled {
+			return ErrMFAReauthRequired
+		}
 		return s.issueSession(ctx, tx, accountID, token, firstSessionClient(clients), false, "")
 	})
 	if err != nil {
@@ -210,12 +220,9 @@ func (s Service) Issue(ctx context.Context, accountID string, clients ...Session
 	return token, nil
 }
 
-func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account, clients ...SessionClient) (string, error) {
-	token, err := randomToken()
-	if err != nil {
-		return "", err
-	}
-	err = s.write(ctx, func(tx *ent.Tx) error {
+func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account, clients ...SessionClient) (SignInResult, error) {
+	var result SignInResult
+	err := s.write(ctx, func(tx *ent.Tx) error {
 		current, err := s.DB.LockAccount(ctx, tx, verified.ID)
 		if ent.IsNotFound(err) {
 			return ErrCredentials
@@ -226,12 +233,13 @@ func (s Service) IssuePasswordSession(ctx context.Context, verified *ent.Account
 		if current.Disabled || current.PasswordHash != verified.PasswordHash || current.Email != verified.Email {
 			return ErrCredentials
 		}
-		return s.issueSession(ctx, tx, current.ID, token, firstSessionClient(clients), false, "")
+		result, err = s.signIn(ctx, tx, current.ID, firstSessionClient(clients), passwordFactor, passwordProof(current))
+		return err
 	})
 	if err != nil {
-		return "", err
+		return SignInResult{}, err
 	}
-	return token, nil
+	return result, nil
 }
 
 func (s Service) Authenticate(ctx context.Context, header string) (*ent.Account, error) {
@@ -296,11 +304,21 @@ func (s Service) Revoke(ctx context.Context, header string) error {
 		return ErrCredentials
 	}
 	return s.write(ctx, func(tx *ent.Tx) error {
-		err := tx.Session.DeleteOneID(digest(token)).Exec(ctx)
+		row, err := tx.Session.Get(ctx, digest(token))
 		if ent.IsNotFound(err) {
 			return nil
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		if err := tx.Session.DeleteOneID(row.ID).Exec(ctx); err != nil {
+			return err
+		}
+		if row.ExpiresAt <= time.Now().UnixMilli() {
+			return nil
+		}
+		ctx = audit.WithSessionClient(ctx, audit.ClientForSession(row))
+		return audit.Record(ctx, tx, audit.Actor{Origin: row.OriginID, Identity: row.AccountID}, "account.logout", row.AccountID, nil, nil, nil)
 	})
 }
 

@@ -302,6 +302,12 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 		}
 		paths[index] = name
 	}
+	folder, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "queued-folder", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	folderPath := blob.LibraryFileRoot + "/" + folder.ID + "/" + folder.Name
+	paths = append(paths, folderPath)
 	in := SubmitInput{Text: "skill instruction\n\nedit me", Draft: &draft, Skills: []ComposerSkill{{Name: "Testing", Path: "/mnt/skill-packs/examples/testing/SKILL.md"}}, Mode: "queue", RequestID: "edit", ReplyTo: first.MessageID, Paths: paths}
 	queued, err := s.Submit(ctx, "one", c.ID, in)
 	if err != nil {
@@ -327,7 +333,7 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	}
 	restoredPaths := make([]string, len(paths))
 	for index, file := range result.Withdrawn.Attachments {
-		if file.SourcePath != paths[index] || !blob.IsConversationFilePath(file.Path) {
+		if file.SourcePath != paths[index] || !blob.IsConversationFilePath(file.Path) || file.Directory != (paths[index] == folderPath) {
 			t.Fatalf("withdrawn attachment %d = %+v", index, file)
 		}
 		restoredPaths[index] = file.Path
@@ -343,7 +349,7 @@ func TestQueueWithdrawPayloadAndMutationRace(t *testing.T) {
 	}
 	for index, row := range rows {
 		file, err := MessageFile(row)
-		if err != nil || file == nil || file.Path != restoredPaths[index] {
+		if err != nil || file == nil || file.Path != restoredPaths[index] || file.Directory != (restoredPaths[index] == folderPath) {
 			t.Fatalf("resent attachment %d = %+v, %v", index, file, err)
 		}
 	}

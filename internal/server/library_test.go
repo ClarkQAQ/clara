@@ -18,6 +18,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
+	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
@@ -262,4 +263,134 @@ func TestLibrarySpecialVisibilityAndStickerPreview(t *testing.T) {
 	if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/AGENTS.md", nil, 200).Body.String(); got != "ordinary file" {
 		t.Fatalf("ordinary restore: %q", got)
 	}
+}
+
+func TestLibraryEntryHTTPWikiPagesStayInTheirSpace(t *testing.T) {
+	f := testLibrary(t, 0)
+	service := knowledge.New(f.app.Auth.DB, f.app.Blobs)
+	f.app.Knowledge = service
+	ctx := t.Context()
+	space, err := service.CreateSpace(ctx, "one", "Engineering", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := service.CreateSpace(ctx, "one", "Operations", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := service.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{
+		Title: "Report", Description: "Overview", Tags: []string{"weekly"}, Markdown: "# Report\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sibling, err := service.CreatePage(ctx, "one", space.ID, knowledge.CreatePageInput{Title: "Outline"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	locate := func(spaceID, pageID string) blob.LibraryEntry {
+		t.Helper()
+		entry, err := f.app.Blobs.LocateLibraryEntry(ctx, "one", blob.LibraryLocator{SpaceID: spaceID, PageID: pageID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry
+	}
+	item := locate(space.ID, page.ID)
+	spaceEntry := locate(space.ID, "")
+	route := "/api/library/entry?id=" + item.ID
+	response := f.request(t, "one", http.MethodGet, route+"&actions=1", nil, http.StatusOK)
+	var actions blob.LibraryEntry
+	if err := json.Unmarshal(response.Body.Bytes(), &actions); err != nil || !actions.CanRename || !actions.CanDelete || actions.CanMove {
+		t.Fatalf("page actions: %+v, %v", actions, err)
+	}
+	patchEntry := func(id string, input libraryNodeInput, status int) {
+		t.Helper()
+		body, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.request(t, "one", http.MethodPatch, "/api/library/entry?id="+id, body, status)
+	}
+	for _, parent := range []string{locate(space.ID, sibling.ID).ID, locate(other.ID, "").ID, "root"} {
+		name := "Should not be saved"
+		patchEntry(item.ID, libraryNodeInput{Name: &name, ParentID: &parent}, http.StatusBadRequest)
+	}
+	unchanged, err := service.GetPage(ctx, "one", space.ID, page.ID)
+	if err != nil || unchanged.Title != page.Title || unchanged.MetadataRevision != page.MetadataRevision {
+		t.Fatalf("rejected move changed the page: %+v, %v", unchanged, err)
+	}
+	name := "Weekly report"
+	patchEntry(item.ID, libraryNodeInput{Name: &name, ParentID: &spaceEntry.ID}, http.StatusOK)
+	renamed, err := service.GetPage(ctx, "one", space.ID, page.ID)
+	if err != nil || renamed.Title != name || renamed.Markdown != page.Markdown || renamed.Description != page.Description ||
+		len(renamed.Tags) != 1 || renamed.Tags[0] != "weekly" || locate(space.ID, page.ID).ParentID != spaceEntry.ID {
+		t.Fatalf("renamed page: %+v, %v", renamed, err)
+	}
+	folder, err := f.app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Project", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := f.app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Archive", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	patchEntry(spaceEntry.ID, libraryNodeInput{ParentID: &folder.ID}, http.StatusOK)
+	patchEntry(folder.ID, libraryNodeInput{ParentID: &archive.ID}, http.StatusOK)
+	movedFolder, err := f.app.Blobs.LibraryEntry(ctx, "one", folder.ID)
+	if err != nil || movedFolder.ParentID != archive.ID || locate(space.ID, "").ParentID != folder.ID {
+		t.Fatalf("moved folder and its space: %+v, %v", movedFolder, err)
+	}
+}
+
+func TestLibraryEntryHTTPContentPreconditionsAndRanges(t *testing.T) {
+	f := testLibrary(t, 0)
+	ctx := t.Context()
+	if err := f.app.Blobs.Write(ctx, "one", "/notes.txt", []byte("first"), 0644, false, false); err != nil {
+		t.Fatal(err)
+	}
+	response := f.request(t, "one", "GET", "/api/library/entry?path=%2Fnotes.txt", nil, 200)
+	var item blob.LibraryEntry
+	if err := json.Unmarshal(response.Body.Bytes(), &item); err != nil || item.ID == "" || !item.CanEditContent || item.ShareTargetID != item.ID {
+		t.Fatalf("%+v %v", item, err)
+	}
+	url := "/api/library/content?id=" + item.ID
+	head := f.request(t, "one", "HEAD", url, nil, 200)
+	rev := head.Header().Get("ETag")
+	if rev == "" {
+		t.Fatal("missing ETag")
+	}
+	if err := f.app.Blobs.Rename(ctx, "one", "/notes.txt", "/current.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.Blobs.Write(ctx, "one", "/notes.txt", []byte("first"), 0644, false, false); err != nil {
+		t.Fatal(err)
+	}
+	request := func(method, data, match, byteRange string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, url, strings.NewReader(data)).WithContext(ctx)
+		req.Header.Set("Authorization", "Bearer "+f.token["one"])
+		if match != "" {
+			req.Header.Set("If-Match", match)
+		}
+		if byteRange != "" {
+			req.Header.Set("Range", byteRange)
+		}
+		out := httptest.NewRecorder()
+		f.app.Handler(f.app.Auth.Config).ServeHTTP(out, req)
+		return out
+	}
+	if out := request("PUT", "updated", rev, ""); out.Code != 204 || out.Header().Get("ETag") == rev {
+		t.Fatalf("%d %s", out.Code, out.Body.String())
+	}
+	if out := request("PUT", "stale", rev, ""); out.Code != 412 {
+		t.Fatalf("%d %s", out.Code, out.Body.String())
+	}
+	if out := request("GET", "", "", "bytes=1-3"); out.Code != 206 || out.Body.String() != "pda" {
+		t.Fatalf("%d %q", out.Code, out.Body.String())
+	}
+	old, _, err := f.app.Blobs.ReadVersion(ctx, "one", "/notes.txt")
+	if err != nil || string(old) != "first" {
+		t.Fatalf("%q %v", old, err)
+	}
+	f.request(t, "two", "GET", url, nil, 404)
 }

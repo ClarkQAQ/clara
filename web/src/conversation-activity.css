@@ -1,19 +1,9 @@
-.rail-home {
-  position: relative;
-}
-
-.rail-home-unread,
 .clara-shortcut-unread {
   width: 8px;
   height: 8px;
   flex: none;
   border-radius: 50%;
   background: var(--accent);
-}
-
-.rail-home-unread {
-  position: absolute;
-  inset: 4px 4px auto auto;
 }
 
 .clara-shortcut-unread {

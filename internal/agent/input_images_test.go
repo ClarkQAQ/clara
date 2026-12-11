@@ -17,7 +17,6 @@ import (
 	"testing"
 
 	"clara/internal/agentfs"
-	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/db/ent/message"
 	logrow "clara/internal/db/ent/requestlog"
@@ -174,7 +173,7 @@ func TestConversationImageAttachmentsReachRelayAndRetry(t *testing.T) {
 	checkRequest(wantSizes)
 	requireNoPersistedInputImages(t, s, regenerated)
 
-	old := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(first.MessageID, 0, "\u622a\u56fe.png")}
+	old := agentfs.Target{Scheme: "local", Path: submittedFilePath(t, s, first.MessageID, 0)}
 	followup, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "\u4e0a\u4e00\u8f6e\u8bf4\u4e86\u4ec0\u4e48\uff1f\nAttachment: " + old.String(), Mode: "steer"})
 	if err != nil {
 		t.Fatal(err)
@@ -414,8 +413,8 @@ func TestInputImageFallbackPreservesAttachmentPaths(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			removed := conversationAttachmentPath(sent.MessageID, 3, "removed.png")
-			if err := s.Blobs.Scope(blob.ConversationFiles).Remove(ctx, "one", removed, false); err != nil {
+
+			if err := s.Blobs.Remove(ctx, "one", "/removed.png", false); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
@@ -429,8 +428,8 @@ func TestInputImageFallbackPreservesAttachmentPaths(t *testing.T) {
 				t.Fatalf("expected %d valid image parts, got %d", test.wantImages, len(files))
 			}
 			user := promptLayerText(call, model.MessageRoleUser)
-			for i, name := range []string{"valid.png", "broken.png", "notes.txt", "removed.png"} {
-				uri := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(sent.MessageID, i, name)}
+			for i := range 4 {
+				uri := agentfs.Target{Scheme: "local", Path: submittedFilePath(t, s, sent.MessageID, i)}
 				requirePromptText(t, user, "Attachment: "+uri.String())
 			}
 			requirePromptText(t, user, "The file is unavailable.")
@@ -466,7 +465,7 @@ func TestInputImageOverContextBudgetKeepsItsPath(t *testing.T) {
 	if err != nil || sentImages || len(imageParts(messages)) != 0 {
 		t.Fatalf("sent image despite model context budget: %t, %v", sentImages, err)
 	}
-	uri := agentfs.Target{Scheme: "local", Path: conversationAttachmentPath(sent.MessageID, 0, "over-budget.png")}
+	uri := agentfs.Target{Scheme: "local", Path: submittedFilePath(t, s, sent.MessageID, 0)}
 	requirePromptText(t, promptLayerText(model.Call{Prompt: messages}, model.MessageRoleUser),
 		"Attachment: "+uri.String(), "The image exceeds the remaining model request budget.")
 }

@@ -10,6 +10,7 @@ import (
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -144,7 +145,7 @@ func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		app := &Server{Auth: auth.Service{DB: store, Settings: settings, Config: config.Env{BillingCurrency: "CNY"}}}
+		app := &Server{Auth: auth.Service{DB: store, Settings: settings, Config: config.Env{BillingCurrency: "CNY", SecretsConfigKey: testutil.SecretsConfigKey}}}
 		admin, err := app.Register(ctx, connect.NewRequest(&v1.RegisterRequest{Email: "admin@default-billing.test", Password: "fixture-password"}))
 		if err != nil {
 			t.Fatal(err)

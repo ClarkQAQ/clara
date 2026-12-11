@@ -61,15 +61,15 @@ const (
 
 // CalendarServiceClient is a client for the cloud.v1.CalendarService service.
 type CalendarServiceClient interface {
-	// ListCalendarEntries queries calendar entries by date range, task state, or search terms.
+	// ListCalendarEntries queries reminders by date range, task state, or search terms.
 	ListCalendarEntries(context.Context, *connect.Request[v1.ListCalendarEntriesRequest]) (*connect.Response[v1.ListCalendarEntriesResponse], error)
-	// GetCalendarEntry reads a single event or task.
+	// GetCalendarEntry reads a single reminder.
 	GetCalendarEntry(context.Context, *connect.Request[v1.GetCalendarEntryRequest]) (*connect.Response[v1.CalendarEntry], error)
-	// CreateCalendarEntry creates an event or task idempotently using an operation ID.
+	// CreateCalendarEntry creates a reminder idempotently using an operation ID.
 	CreateCalendarEntry(context.Context, *connect.Request[v1.CreateCalendarEntryRequest]) (*connect.Response[v1.CalendarMutation], error)
-	// UpdateCalendarEntry updates an event or task using its current version.
+	// UpdateCalendarEntry updates a reminder using its current version.
 	UpdateCalendarEntry(context.Context, *connect.Request[v1.UpdateCalendarEntryRequest]) (*connect.Response[v1.CalendarMutation], error)
-	// DeleteCalendarEntry deletes an event or task using its current version.
+	// DeleteCalendarEntry deletes a reminder using its current version.
 	DeleteCalendarEntry(context.Context, *connect.Request[v1.DeleteCalendarEntryRequest]) (*connect.Response[v1.CalendarMutation], error)
 	// SetCalendarTaskCompleted completes or reopens a task using its current version.
 	SetCalendarTaskCompleted(context.Context, *connect.Request[v1.SetCalendarTaskCompletedRequest]) (*connect.Response[v1.CalendarMutation], error)
@@ -195,15 +195,15 @@ func (c *calendarServiceClient) UpdateCalendarSettings(ctx context.Context, req 
 
 // CalendarServiceHandler is an implementation of the cloud.v1.CalendarService service.
 type CalendarServiceHandler interface {
-	// ListCalendarEntries queries calendar entries by date range, task state, or search terms.
+	// ListCalendarEntries queries reminders by date range, task state, or search terms.
 	ListCalendarEntries(context.Context, *connect.Request[v1.ListCalendarEntriesRequest]) (*connect.Response[v1.ListCalendarEntriesResponse], error)
-	// GetCalendarEntry reads a single event or task.
+	// GetCalendarEntry reads a single reminder.
 	GetCalendarEntry(context.Context, *connect.Request[v1.GetCalendarEntryRequest]) (*connect.Response[v1.CalendarEntry], error)
-	// CreateCalendarEntry creates an event or task idempotently using an operation ID.
+	// CreateCalendarEntry creates a reminder idempotently using an operation ID.
 	CreateCalendarEntry(context.Context, *connect.Request[v1.CreateCalendarEntryRequest]) (*connect.Response[v1.CalendarMutation], error)
-	// UpdateCalendarEntry updates an event or task using its current version.
+	// UpdateCalendarEntry updates a reminder using its current version.
 	UpdateCalendarEntry(context.Context, *connect.Request[v1.UpdateCalendarEntryRequest]) (*connect.Response[v1.CalendarMutation], error)
-	// DeleteCalendarEntry deletes an event or task using its current version.
+	// DeleteCalendarEntry deletes a reminder using its current version.
 	DeleteCalendarEntry(context.Context, *connect.Request[v1.DeleteCalendarEntryRequest]) (*connect.Response[v1.CalendarMutation], error)
 	// SetCalendarTaskCompleted completes or reopens a task using its current version.
 	SetCalendarTaskCompleted(context.Context, *connect.Request[v1.SetCalendarTaskCompletedRequest]) (*connect.Response[v1.CalendarMutation], error)

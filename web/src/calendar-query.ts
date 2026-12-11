@@ -12,11 +12,11 @@ export const reminderFilters = {
 
 export type ReminderFilter = keyof typeof reminderFilters
 
-export function calendarEventQuery(date: CalendarDate, view: CalendarView, query: string): CalendarListQuery {
-  const kind = CalendarEntryKind.EVENT
-  if (query) return { scope: CalendarListScope.SEARCH, kind, query }
+export function reminderCalendarQuery(date: CalendarDate, view: CalendarView, query: string): CalendarListQuery {
+  const kind = CalendarEntryKind.TASK
+  if (query) return { scope: CalendarListScope.TASKS, kind, query }
   const { from, until } = calendarRange(date, view)
-  return { scope: CalendarListScope.RANGE, kind, fromDate: from.toString(), untilDate: until.toString() }
+  return { scope: CalendarListScope.TASKS, kind, fromDate: from.toString(), untilDate: until.toString() }
 }
 
 export function reminderListQuery(filter: ReminderFilter, today: CalendarDate, query: string): CalendarListQuery {

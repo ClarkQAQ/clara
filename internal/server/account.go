@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"clara/internal/agent"
@@ -11,6 +12,7 @@ import (
 	"clara/internal/auth"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
+	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"fiatjaf.com/nostr"
@@ -45,7 +47,10 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.Auth.Sessions(ctx, account.ID, req.Header().Get("Authorization"))
+	items, devices, err := s.Auth.SessionOverview(ctx, account.ID, req.Header().Get("Authorization"))
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
 	msg := &v1.ListSessionsResponse{}
 	for _, item := range items {
 		kind := v1.SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED
@@ -60,34 +65,108 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 		msg.Sessions = append(msg.Sessions, &v1.Session{
 			Id: item.ID, ExpiresAt: item.Expires, Current: item.Current, ClientType: kind,
 			Browser: item.Browser, Platform: item.Platform, DeviceName: item.DeviceName, SignedInAt: item.SignedInAt,
+			TrustedDeviceId: item.TrustedDeviceID, CanTrust: item.CanTrust,
 		})
 	}
-	return response(msg, s.rpcError(ctx, err))
+	for _, row := range devices {
+		kind := v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER
+		if row.Desktop {
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_DESKTOP
+		}
+		msg.TrustedDevices = append(msg.TrustedDevices, &v1.TrustedDevice{
+			Id: row.ID, ClientType: kind, Browser: row.Browser, Platform: row.Platform, DeviceName: row.DeviceName, TrustedAt: row.TrustedAt,
+		})
+	}
+	return securityResponse(msg, nil)
 }
 
 func (s *Server) RevokeSession(ctx context.Context, req *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
-	account, err := s.liveAccount(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	actor, err := s.Auth.Actor(ctx, req.Header().Get("Authorization"), account.ID)
-	if err != nil {
-		return nil, s.rpcError(ctx, err)
-	}
-	err = s.Auth.RevokeSession(ctx, actor, req.Msg.Id)
+	err := s.Auth.RevokeSignInSession(ctx, req.Header().Get("Authorization"), req.Msg.Id)
 	return response(&v1.RevokeSessionResponse{}, s.rpcError(ctx, err))
 }
 
+func (s *Server) RevokeAllSessions(ctx context.Context, req *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error) {
+	err := s.Auth.RevokeAllSessions(ctx, req.Header().Get("Authorization"))
+	return securityResponse(&v1.RevokeAllSessionsResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) TrustCurrentDevice(ctx context.Context, req *connect.Request[v1.TrustCurrentDeviceRequest]) (*connect.Response[v1.TrustCurrentDeviceResponse], error) {
+	err := s.Auth.TrustCurrentDevice(ctx, req.Header().Get("Authorization"), req.Msg.Code)
+	if errors.Is(err, auth.ErrDeviceTrustUnavailable) {
+		return nil, connectError(connect.CodeFailedPrecondition, err)
+	}
+	return securityResponse(&v1.TrustCurrentDeviceResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) RemoveTrustedDevice(ctx context.Context, req *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error) {
+	err := s.Auth.RemoveTrustedDevice(ctx, req.Header().Get("Authorization"), req.Msg.Id)
+	return securityResponse(&v1.RemoveTrustedDeviceResponse{}, s.rpcError(ctx, err))
+}
+
+func (s *Server) ListSecurityHistory(ctx context.Context, req *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error) {
+	owner, err := s.liveAccount(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	var cursor audit.SecurityCursor
+	if value := req.Msg.Cursor; value != "" {
+		if len(value) > 128 {
+			return nil, s.rpcError(ctx, agent.ErrInvalid)
+		}
+		data, err := base64.RawURLEncoding.DecodeString(value)
+		if err != nil || json.Unmarshal(data, &cursor) != nil || cursor.ID <= 0 || cursor.At <= 0 {
+			return nil, s.rpcError(ctx, agent.ErrInvalid)
+		}
+	}
+	limit := int(req.Msg.Limit)
+	if limit <= 0 {
+		limit = 50
+	}
+	limit = min(limit, 100)
+	rows, err := audit.SecurityHistory(ctx, s.Auth.DB.Client, owner.ID, cursor, limit+1)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	msg := &v1.ListSecurityHistoryResponse{}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[limit-1]
+		data, err := json.Marshal(audit.SecurityCursor{At: last.CreatedAt, ID: last.ID})
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		msg.NextCursor = base64.RawURLEncoding.EncodeToString(data)
+	}
+	for _, row := range rows {
+		kind := v1.SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED
+		switch {
+		case row.ClientType == audit.DesktopClient:
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_DESKTOP
+		case row.ClientType == audit.DelegatedClient || row.Action == "account.login_link.redeem":
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_DELEGATED
+		case row.ClientType == audit.BrowserClient:
+			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER
+		}
+		msg.Events = append(msg.Events, &v1.SecurityEvent{
+			Id: row.ID, Action: row.Action, OccurredAt: row.CreatedAt, ClientType: kind,
+			Browser: row.Browser, Platform: row.Platform, DeviceName: row.DeviceName,
+		})
+	}
+	return securityResponse(msg, nil)
+}
+
 func (s *Server) GetAPIKey(ctx context.Context, req *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error) {
+	ctx = entstore.WithoutDebugLogging(ctx)
 	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
 	value, err := s.Auth.APIKey(ctx, account.ID)
-	return response(&v1.GetAPIKeyResponse{LastFour: value.LastFour, CreatedAt: value.CreatedAt}, s.rpcError(ctx, err))
+	return securityResponse(&v1.GetAPIKeyResponse{LastFour: value.LastFour, CreatedAt: value.CreatedAt, Token: value.Token}, s.rpcError(ctx, err))
 }
 
 func (s *Server) RotateAPIKey(ctx context.Context, req *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error) {
+	ctx = entstore.WithoutDebugLogging(ctx)
 	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
@@ -97,7 +176,7 @@ func (s *Server) RotateAPIKey(ctx context.Context, req *connect.Request[v1.Rotat
 		return nil, s.rpcError(ctx, err)
 	}
 	token, value, err := s.Auth.RotateKey(ctx, actor)
-	return response(&v1.RotateAPIKeyResponse{Token: token, LastFour: value.LastFour}, s.rpcError(ctx, err))
+	return securityResponse(&v1.RotateAPIKeyResponse{Token: token, LastFour: value.LastFour}, s.rpcError(ctx, err))
 }
 
 func (s *Server) admin(ctx context.Context, header interface{ Get(string) string }) (*ent.Account, error) {

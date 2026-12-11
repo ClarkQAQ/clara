@@ -1,12 +1,19 @@
 import { adminPages, canonicalPagePath } from './app-routes'
 import { ApiKeysIcon, ArchiveIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
-export const adminNav=[
-  ['accounts','账号管理',UsersIcon],['channels','模型渠道',ApiKeysIcon],['models','模型',RobotIcon],
-  ['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],
-  ['audit','审计记录',NotebookCheckIcon],['settings','运行设置',SettingsIcon],
-  ['backup','备份与恢复',ArchiveIcon],['diagnostics','部署诊断',TerminalIcon],
+export const adminNavGroups=[
+  {title:'账号与模型', items:[
+    ['accounts','账号管理',UsersIcon],['channels','模型渠道',ApiKeysIcon],['models','模型',RobotIcon],
+  ]},
+  {title:'日志与反馈', items:[
+    ['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],['audit','审计记录',NotebookCheckIcon],
+  ]},
+  {title:'系统', items:[
+    ['settings','运行设置',SettingsIcon],['backup','备份与恢复',ArchiveIcon],['diagnostics','部署诊断',TerminalIcon],
+  ]},
 ] as const
+type AdminNavItem = typeof adminNavGroups[number]['items'][number]
+export const adminNav = adminNavGroups.flatMap<AdminNavItem>(group => group.items)
 
 export type AdminSection = keyof typeof adminPages
 export const adminSections = Object.keys(adminPages) as AdminSection[]
@@ -25,4 +32,4 @@ export function rememberedAdminSection(): AdminSection {
   return adminSections.find(section => section === saved) ?? 'accounts'
 }
 
-export const pendingAdminLogin = 'clara.admin.login'
+export const pendingManagementLogin = 'clara.admin.login'

@@ -103,6 +103,20 @@ func (_c *AccountPreferenceCreate) SetNillableDeleteConversationFiles(v *bool) *
 	return _c
 }
 
+// SetLibraryNotificationsRead sets the "library_notifications_read" field.
+func (_c *AccountPreferenceCreate) SetLibraryNotificationsRead(v int64) *AccountPreferenceCreate {
+	_c.mutation.SetLibraryNotificationsRead(v)
+	return _c
+}
+
+// SetNillableLibraryNotificationsRead sets the "library_notifications_read" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableLibraryNotificationsRead(v *int64) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetLibraryNotificationsRead(*v)
+	}
+	return _c
+}
+
 // SetCalendarTimezone sets the "calendar_timezone" field.
 func (_c *AccountPreferenceCreate) SetCalendarTimezone(v string) *AccountPreferenceCreate {
 	_c.mutation.SetCalendarTimezone(v)
@@ -207,6 +221,10 @@ func (_c *AccountPreferenceCreate) defaults() {
 		v := accountpreference.DefaultDeleteConversationFiles
 		_c.mutation.SetDeleteConversationFiles(v)
 	}
+	if _, ok := _c.mutation.LibraryNotificationsRead(); !ok {
+		v := accountpreference.DefaultLibraryNotificationsRead
+		_c.mutation.SetLibraryNotificationsRead(v)
+	}
 	if _, ok := _c.mutation.CalendarTimezone(); !ok {
 		v := accountpreference.DefaultCalendarTimezone
 		_c.mutation.SetCalendarTimezone(v)
@@ -237,6 +255,9 @@ func (_c *AccountPreferenceCreate) check() error {
 	}
 	if _, ok := _c.mutation.DeleteConversationFiles(); !ok {
 		return &ValidationError{Name: "delete_conversation_files", err: errors.New(`ent: missing required field "AccountPreference.delete_conversation_files"`)}
+	}
+	if _, ok := _c.mutation.LibraryNotificationsRead(); !ok {
+		return &ValidationError{Name: "library_notifications_read", err: errors.New(`ent: missing required field "AccountPreference.library_notifications_read"`)}
 	}
 	if _, ok := _c.mutation.CalendarTimezone(); !ok {
 		return &ValidationError{Name: "calendar_timezone", err: errors.New(`ent: missing required field "AccountPreference.calendar_timezone"`)}
@@ -310,6 +331,10 @@ func (_c *AccountPreferenceCreate) createSpec() (*AccountPreference, *sqlgraph.C
 	if value, ok := _c.mutation.DeleteConversationFiles(); ok {
 		_spec.SetField(accountpreference.FieldDeleteConversationFiles, field.TypeBool, value)
 		_node.DeleteConversationFiles = value
+	}
+	if value, ok := _c.mutation.LibraryNotificationsRead(); ok {
+		_spec.SetField(accountpreference.FieldLibraryNotificationsRead, field.TypeInt64, value)
+		_node.LibraryNotificationsRead = value
 	}
 	if value, ok := _c.mutation.CalendarTimezone(); ok {
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
@@ -521,6 +546,24 @@ func (u *AccountPreferenceUpsert) SetDeleteConversationFiles(v bool) *AccountPre
 // UpdateDeleteConversationFiles sets the "delete_conversation_files" field to the value that was provided on create.
 func (u *AccountPreferenceUpsert) UpdateDeleteConversationFiles() *AccountPreferenceUpsert {
 	u.SetExcluded(accountpreference.FieldDeleteConversationFiles)
+	return u
+}
+
+// SetLibraryNotificationsRead sets the "library_notifications_read" field.
+func (u *AccountPreferenceUpsert) SetLibraryNotificationsRead(v int64) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldLibraryNotificationsRead, v)
+	return u
+}
+
+// UpdateLibraryNotificationsRead sets the "library_notifications_read" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateLibraryNotificationsRead() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldLibraryNotificationsRead)
+	return u
+}
+
+// AddLibraryNotificationsRead adds v to the "library_notifications_read" field.
+func (u *AccountPreferenceUpsert) AddLibraryNotificationsRead(v int64) *AccountPreferenceUpsert {
+	u.Add(accountpreference.FieldLibraryNotificationsRead, v)
 	return u
 }
 
@@ -765,6 +808,27 @@ func (u *AccountPreferenceUpsertOne) SetDeleteConversationFiles(v bool) *Account
 func (u *AccountPreferenceUpsertOne) UpdateDeleteConversationFiles() *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateDeleteConversationFiles()
+	})
+}
+
+// SetLibraryNotificationsRead sets the "library_notifications_read" field.
+func (u *AccountPreferenceUpsertOne) SetLibraryNotificationsRead(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetLibraryNotificationsRead(v)
+	})
+}
+
+// AddLibraryNotificationsRead adds v to the "library_notifications_read" field.
+func (u *AccountPreferenceUpsertOne) AddLibraryNotificationsRead(v int64) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddLibraryNotificationsRead(v)
+	})
+}
+
+// UpdateLibraryNotificationsRead sets the "library_notifications_read" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateLibraryNotificationsRead() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateLibraryNotificationsRead()
 	})
 }
 
@@ -1182,6 +1246,27 @@ func (u *AccountPreferenceUpsertBulk) SetDeleteConversationFiles(v bool) *Accoun
 func (u *AccountPreferenceUpsertBulk) UpdateDeleteConversationFiles() *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateDeleteConversationFiles()
+	})
+}
+
+// SetLibraryNotificationsRead sets the "library_notifications_read" field.
+func (u *AccountPreferenceUpsertBulk) SetLibraryNotificationsRead(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetLibraryNotificationsRead(v)
+	})
+}
+
+// AddLibraryNotificationsRead adds v to the "library_notifications_read" field.
+func (u *AccountPreferenceUpsertBulk) AddLibraryNotificationsRead(v int64) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.AddLibraryNotificationsRead(v)
+	})
+}
+
+// UpdateLibraryNotificationsRead sets the "library_notifications_read" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateLibraryNotificationsRead() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateLibraryNotificationsRead()
 	})
 }
 

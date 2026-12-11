@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -23,38 +24,55 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const name = "/mnt/conversation/fc3c6394-59f6-46b9-9f6e-053f156cbe8e/test.txt"
-	const downloadRequest = `{"target":{"kind":"conversation_file","path":"` + name + `"},"purpose":"download"}`
+	const requestPath = "/mnt/files/fc3c6394-59f6-46b9-9f6e-053f156cbe8e/test.txt"
+
 	prepare := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads",
-		[]byte(`{"target":{"kind":"conversation_upload","path":"`+name+`"},"size":5}`), http.StatusOK)
+		[]byte(`{"target":{"kind":"conversation_upload","path":"`+requestPath+`"},"size":5}`), http.StatusOK)
 	var plan transferUploadPlan
 	if err := json.Unmarshal(prepare.Body.Bytes(), &plan); err != nil || plan.Mode != "relay" || plan.Method != http.MethodPut {
 		t.Fatalf("upload preparation = %+v, %v", plan, err)
 	}
-	fixture.request(t, "one", plan.Method, plan.URL, []byte("hello"), http.StatusNoContent)
-	fixture.request(t, "one", plan.Method, plan.URL, []byte("other"), http.StatusConflict)
+	uploaded := fixture.request(t, "one", plan.Method, plan.URL, []byte("hello"), http.StatusOK)
+	var node blob.ChatFile
+	if err := json.Unmarshal(uploaded.Body.Bytes(), &node); err != nil || !blob.ValidFileID(node.ID) || blob.ChatFileID(node.Path) != node.ID {
+		t.Fatalf("invalid upload: %v %v", node, err)
+	}
+	oldID, err := blob.ResolveFileID(ctx, app.Auth.DB.Client, node.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPath := fmt.Sprintf("/mnt/files/%d/%s", oldID, node.Name)
+	fixture.request(t, "one", http.MethodGet, fmt.Sprintf("/api/library/references?id=%d", oldID), nil, http.StatusBadRequest)
+	fixture.request(t, "one", http.MethodGet, fmt.Sprintf("/api/library/entry?id=%d", oldID), nil, http.StatusBadRequest)
+	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads",
+		fmt.Appendf(nil, `{"target":{"kind":"conversation_file","path":%q},"purpose":"download"}`, oldPath), http.StatusBadRequest)
+	if attachment := asFileAttachment(&agent.MessageAttachment{Path: node.Path, Name: node.Name}); attachment.GetFileId() != node.ID {
+		t.Fatalf("RPC file ID = %q, want %q", attachment.GetFileId(), node.ID)
+	}
+	downloadRequest := fmt.Sprintf(`{"target":{"kind":"conversation_file","path":%q},"purpose":"download"}`, node.Path)
+	fixture.request(t, "one", plan.Method, plan.URL, []byte("other"), http.StatusPreconditionFailed)
 	fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", []byte(downloadRequest), http.StatusNotFound)
-	list := func(count int) {
+	references := func(count int) {
 		t.Helper()
-		result, err := app.ListConversationFiles(ctx, wikiRequest(fixture, "one", &v1.ListConversationFilesRequest{}))
-		if err != nil || len(result.Msg.Files) != count {
-			t.Fatalf("conversation files = %v, %v", result, err)
+		rows, err := app.Blobs.ChatFileConversations(ctx, "one", blob.ChatFileID(node.Path))
+		if err != nil || len(rows) != count {
+			t.Fatalf("file references = %v, %v", rows, err)
 		}
 	}
-	list(0)
 	db := app.Auth.DB
 	if err := db.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := db.LockAccount(ctx, tx, "one"); err != nil {
 			return err
 		}
-		return app.Blobs.AttachConversationFile(ctx, tx, "one", chat.ID, chat.Title, name, name, blob.ConversationFiles)
+		_, err := app.Blobs.ReferenceChatFile(ctx, tx, chat, blob.Space, node.Path, "submission")
+		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fixture.request(t, "one", http.MethodDelete, plan.URL, nil, http.StatusForbidden)
-	// The workspace transfer endpoint addresses a separate namespace.
-	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(name), nil, http.StatusNotFound)
-	list(1)
+	fixture.request(t, "one", http.MethodDelete, "/api/transfers/conversation-upload?path="+url.QueryEscape(node.Path), nil, http.StatusNoContent)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/test.txt", nil, http.StatusOK)
+	references(1)
+	fixture.request(t, "one", http.MethodGet, "/api/library/references?id="+node.ID, nil, http.StatusOK)
 	transfer := prepareTestDownload(t, fixture, "one", downloadRequest)
 	if response := fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK); response.Body.String() != "hello" {
 		t.Fatalf("download body = %q", response.Body.String())
@@ -70,34 +88,31 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	list(0)
 	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)
 	prefs, err := app.GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("delete preference = %v, %v", prefs, err)
 	}
 	trash, err := app.ListTrash(ctx, wikiRequest(fixture, "one", &v1.ListTrashRequest{}))
-	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/Conversations/test.txt" || !trash.Msg.Items[0].ConversationFile {
+	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/test.txt" || trash.Msg.Items[0].ConversationFile {
 		t.Fatalf("conversation recycle bin = %v, %v", trash, err)
 	}
 	if _, err := app.RestoreTrash(ctx, wikiRequest(fixture, "one", &v1.RestoreTrashRequest{Id: trash.Msg.Items[0].Id})); err != nil {
 		t.Fatal(err)
 	}
-	list(1)
-	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusOK)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/test.txt", nil, http.StatusOK)
 
 	retained, err := app.Agents.Create(ctx, "one", "\u4fdd\u7559\u6587\u4ef6", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := app.Blobs.WriteConversationFile(ctx, "one", retained.ID, retained.Title,
-		"/mnt/conversation/retained/note.txt", []byte("keep"), nil); err != nil {
+	if _, err := app.Blobs.CreateChatOutput(ctx, "one", retained.ID, "note.txt", []byte("keep"), nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := app.DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{Id: retained.ID})); err != nil {
 		t.Fatal(err)
 	}
-	list(2)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/note.txt", nil, http.StatusOK)
 	prefs, err = app.GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("legacy delete changed the remembered choice: %v, %v", prefs, err)

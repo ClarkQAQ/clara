@@ -179,7 +179,7 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 		}
 		var managed map[string]any
 		if err := toml.Unmarshal(body, &managed); err != nil {
-			return Config{}, errors.New("invalid Desktop model catalog")
+			return Config{}, errors.New("invalid managed model catalog")
 		}
 		for _, key := range []string{"model", "model_provider", "model_providers", "model_reasoning_effort", "plan_mode_reasoning_effort"} {
 			delete(merged, key)

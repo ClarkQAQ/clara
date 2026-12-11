@@ -11,7 +11,6 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/auth"
 	"clara/internal/authzen"
-	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/weborigin"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -30,12 +29,12 @@ func (s *Server) nostrLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	client := auth.BrowserSessionClient(input.BrowserID, r.UserAgent())
-	account, token, err := s.Auth.LoginNostr(r.Context(), proof.Pubkey, proof.EventID, proof.ExpiresAt, input.Timezone, client)
+	account, result, err := s.Auth.LoginNostr(r.Context(), proof.Pubkey, proof.EventID, proof.ExpiresAt, input.Timezone, client)
 	if err != nil {
 		s.nostrError(w, r, err)
 		return
 	}
-	data, err := protojson.Marshal(&v1.LoginResponse{Token: token, Account: asAccount(account)})
+	data, err := protojson.Marshal(loginResponse(account, result))
 	if err != nil {
 		s.nostrError(w, r, err)
 		return

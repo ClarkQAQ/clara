@@ -19,7 +19,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 		result.Source = &v1.MessageSource{AgentId: item.SourceAgentID, Name: item.SourceName}
 	}
 	for _, file := range item.Attachments {
-		result.Attachments = append(result.Attachments, &v1.FileAttachment{Path: file.Path, Name: file.Name})
+		result.Attachments = append(result.Attachments, asFileAttachment(&file))
 	}
 	for _, skill := range item.Skills {
 		result.Skills = append(result.Skills, &v1.ComposerSkill{Name: skill.Name, Path: skill.Path})

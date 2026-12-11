@@ -1,7 +1,10 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
+	"io/fs"
 	"net/http"
 
 	"clara/internal/apperror"
@@ -11,6 +14,61 @@ import (
 
 func (s *Server) importantMemory(w http.ResponseWriter, r *http.Request, account string) {
 	s.editLibraryText(w, r, account, s.Blobs.Scope(blob.Memory), blob.MemoryPath)
+}
+
+func (s *Server) libraryMemoryEntry(w http.ResponseWriter, r *http.Request, account string) {
+	ctx := r.Context()
+	id := r.URL.Query().Get("id")
+	var document blob.LibraryMemoryDocument
+	var err error
+	status := http.StatusOK
+	switch r.Method {
+	case http.MethodGet:
+		document, err = s.Blobs.GetLibraryMemory(ctx, account, id)
+	case http.MethodPost, http.MethodPut:
+		var input struct {
+			ParentID string `json:"parentId"`
+			blob.LibraryMemoryFields
+		}
+		limit := 6*s.Blobs.Scope(blob.Index).MaxIndexDocumentBytes() + 4096
+		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&input); err != nil {
+			var large *http.MaxBytesError
+			if errors.As(err, &large) {
+				s.libraryError(w, r, blob.ErrTreeLimit)
+			} else {
+				s.libraryError(w, r, fs.ErrInvalid)
+			}
+			return
+		}
+		if decoder.Decode(new(any)) != io.EOF {
+			s.libraryError(w, r, fs.ErrInvalid)
+			return
+		}
+		if r.Method == http.MethodPost {
+			document, err = s.Blobs.CreateLibraryMemory(ctx, account, input.ParentID, input.LibraryMemoryFields)
+			status = http.StatusCreated
+		} else {
+			match := r.Header.Get("If-Match")
+			if match == "" {
+				apperror.WriteHTTP(w, http.StatusPreconditionRequired, "document_revision_required", "Reload the document before saving")
+				return
+			}
+			revision, parseErr := parseLibraryRevision(match)
+			if parseErr != nil {
+				s.libraryError(w, r, parseErr)
+				return
+			}
+			document, err = s.Blobs.SaveLibraryMemory(ctx, account, id, revision, input.LibraryMemoryFields)
+		}
+	}
+	if err != nil {
+		s.libraryError(w, r, err)
+		return
+	}
+	w.Header().Set("ETag", `"`+document.Revision+`"`)
+	libraryJSON(w, status, document)
 }
 
 func (s *Server) projectInstructionsFile(w http.ResponseWriter, r *http.Request, account string) {

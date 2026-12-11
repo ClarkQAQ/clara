@@ -445,7 +445,11 @@ func (s *Service) save(ctx context.Context, j job, state *checkpoint) error {
 func withAttachments(body string, files []MessageAttachment, root string) string {
 	var quoted strings.Builder
 	for _, file := range visibleAttachments(files, root) {
-		line := "\nAttachment: " + inputAttachmentURI(file)
+		label := "Attachment: "
+		if file.Directory {
+			label = "Folder attachment: "
+		}
+		line := "\n" + label + inputAttachmentURI(file)
 		if file.Quoted {
 			quoted.WriteString(line)
 		} else {

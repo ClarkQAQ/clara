@@ -11,11 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/config"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agenttickrun"
 	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/model"
 )
 
@@ -307,6 +310,109 @@ func TestAgentTickRecoveryAndHistory(t *testing.T) {
 	older, err := s.ListAgentTicks(ctx, "one", page.NextBefore)
 	if err != nil || older.NextBefore != 0 || len(older.Runs) != 2 || older.Runs[1].State != "interrupted" {
 		t.Fatalf("second Tick history page: %+v, %v", older, err)
+	}
+	attention, err := s.ListFilteredAgentTicks(ctx, "one", 0, "needs_attention", false)
+	if err != nil || len(attention.Runs) != 1 || attention.Runs[0].State != "interrupted" || attention.NextBefore != 0 {
+		t.Fatalf("filtered history missed older interruption: %+v, %v", attention, err)
+	}
+	hidden, err := s.ListFilteredAgentTicks(ctx, "one", 0, "completed", true)
+	if err != nil || len(hidden.Runs) != 0 || hidden.NextBefore != 0 {
+		t.Fatalf("scheduled heartbeats were not hidden: %+v, %v", hidden, err)
+	}
+
+}
+
+func TestAgentTickHistoryRetention(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkAgentTickHistoryRetention(t, testService(t)) })
+	t.Run("PostgreSQL", func(t *testing.T) {
+		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
+		database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkAgentTickHistoryRetention(t, testServiceWithDatabase(t, database, cfg))
+	})
+}
+
+func checkAgentTickHistoryRetention(t *testing.T, s *Service) {
+	t.Helper()
+	ctx := t.Context()
+	chat, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	timestamp := now()
+	at := time.UnixMilli(timestamp)
+	cutoff := at.Add(-tickRunRetention).UnixMilli()
+	owner, err := s.DB.ResidentAgent.Query().Where(residentagent.AccountIDEQ("one")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Update().SetTickNextAt(cutoff - 100).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	old := requireTickClaim(t, s, "expired", cutoff-100)
+	finishedAt := cutoff + 100
+	if err := s.finishAgentTick(ctx, old, tickResidentResult{}, nil, finishedAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Message.Create().SetKey("heartbeat-message").SetConversationID(chat.ID).SetCreatedAt(finishedAt).
+		SetTurnID(old.input.ID).SetRole("assistant").SetBody("Kept in chat").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Clara.Ensure(ctx, "two"); err != nil {
+		t.Fatal(err)
+	}
+	otherID, err := s.DB.ResidentAgent.Query().Where(residentagent.AccountIDEQ("two")).OnlyID(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fixture := range []struct {
+		key                              string
+		owner, scheduled, started, ended int64
+		state                            agenttickrun.State
+	}{
+		{"boundary", owner.ID, cutoff, cutoff, cutoff + 100, agenttickrun.StateFailed},
+		{"recent", owner.ID, timestamp - 200, timestamp - 100, timestamp, agenttickrun.StateDiscarded},
+		{"legacy-expired", otherID, cutoff - 10, 0, cutoff - 1, agenttickrun.StateCommitted},
+		{"running", otherID, cutoff - 200, cutoff - 100, 0, agenttickrun.StateRunning},
+	} {
+		if err := s.DB.AgentTickRun.Create().SetKey(fixture.key).SetAgentID(fixture.owner).
+			SetTrigger(agenttickrun.TriggerScheduled).SetState(fixture.state).SetScheduledAt(fixture.scheduled).
+			SetStartedAt(fixture.started).SetFinishedAt(fixture.ended).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bulk := make([]*ent.AgentTickRunCreate, 0, tickRunPruneBatch)
+	for index := range tickRunPruneBatch {
+		bulk = append(bulk, s.DB.AgentTickRun.Create().SetKey(fmt.Sprintf("expired-%d", index)).SetAgentID(owner.ID).
+			SetTrigger(agenttickrun.TriggerScheduled).SetState(agenttickrun.StateDiscarded).SetScheduledAt(cutoff-200).
+			SetStartedAt(cutoff-100).SetFinishedAt(finishedAt))
+	}
+	if err := s.DB.AgentTickRun.CreateBulk(bulk...).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	status, err := s.ListAgentTicks(ctx, "one", 0)
+	if err != nil || len(status.Runs) == 0 || status.Runs[0].ID != "recent" ||
+		slices.ContainsFunc(status.Runs, func(row TickRun) bool { return row.ID == "expired" }) {
+		t.Fatalf("history before physical cleanup: %+v, %v", status, err)
+	}
+	status, err = s.ListAgentTicks(ctx, "two", 0)
+	if err != nil || !status.Running || len(status.Runs) != 1 || status.Runs[0].ID != "running" {
+		t.Fatalf("unfinished run absent from history: %+v, %v", status, err)
+	}
+	for range 2 {
+		if err := s.PruneAgentTickRuns(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := s.DB.AgentTickRun.Query().Order(agenttickrun.ByKey()).All(ctx)
+	if err != nil || len(rows) != 3 || rows[0].Key != "boundary" || rows[1].Key != "recent" || rows[2].Key != "running" {
+		t.Fatalf("history after physical cleanup: %+v, %v", rows, err)
+	}
+	countTest(t, 1, s.DB.Message.Query().Where(message.KeyEQ("heartbeat-message")))
+	if next := requireTickClaim(t, s, "next-after-cleanup", timestamp); next.input.BaselineAt != finishedAt {
+		t.Fatalf("heartbeat baseline after cleanup: %d, want %d", next.input.BaselineAt, finishedAt)
 	}
 }
 

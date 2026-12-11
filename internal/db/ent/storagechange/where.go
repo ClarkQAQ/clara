@@ -74,6 +74,11 @@ func NodeID(v int64) predicate.StorageChange {
 	return predicate.StorageChange(sql.FieldEQ(FieldNodeID, v))
 }
 
+// PublicID applies equality check predicate on the "public_id" field. It's identical to PublicIDEQ.
+func PublicID(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldEQ(FieldPublicID, v))
+}
+
 // Path applies equality check predicate on the "path" field. It's identical to PathEQ.
 func Path(v []byte) predicate.StorageChange {
 	return predicate.StorageChange(sql.FieldEQ(FieldPath, v))
@@ -332,6 +337,71 @@ func NodeIDLT(v int64) predicate.StorageChange {
 // NodeIDLTE applies the LTE predicate on the "node_id" field.
 func NodeIDLTE(v int64) predicate.StorageChange {
 	return predicate.StorageChange(sql.FieldLTE(FieldNodeID, v))
+}
+
+// PublicIDEQ applies the EQ predicate on the "public_id" field.
+func PublicIDEQ(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldEQ(FieldPublicID, v))
+}
+
+// PublicIDNEQ applies the NEQ predicate on the "public_id" field.
+func PublicIDNEQ(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldNEQ(FieldPublicID, v))
+}
+
+// PublicIDIn applies the In predicate on the "public_id" field.
+func PublicIDIn(vs ...string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldIn(FieldPublicID, vs...))
+}
+
+// PublicIDNotIn applies the NotIn predicate on the "public_id" field.
+func PublicIDNotIn(vs ...string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldNotIn(FieldPublicID, vs...))
+}
+
+// PublicIDGT applies the GT predicate on the "public_id" field.
+func PublicIDGT(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldGT(FieldPublicID, v))
+}
+
+// PublicIDGTE applies the GTE predicate on the "public_id" field.
+func PublicIDGTE(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldGTE(FieldPublicID, v))
+}
+
+// PublicIDLT applies the LT predicate on the "public_id" field.
+func PublicIDLT(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldLT(FieldPublicID, v))
+}
+
+// PublicIDLTE applies the LTE predicate on the "public_id" field.
+func PublicIDLTE(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldLTE(FieldPublicID, v))
+}
+
+// PublicIDContains applies the Contains predicate on the "public_id" field.
+func PublicIDContains(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldContains(FieldPublicID, v))
+}
+
+// PublicIDHasPrefix applies the HasPrefix predicate on the "public_id" field.
+func PublicIDHasPrefix(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldHasPrefix(FieldPublicID, v))
+}
+
+// PublicIDHasSuffix applies the HasSuffix predicate on the "public_id" field.
+func PublicIDHasSuffix(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldHasSuffix(FieldPublicID, v))
+}
+
+// PublicIDEqualFold applies the EqualFold predicate on the "public_id" field.
+func PublicIDEqualFold(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldEqualFold(FieldPublicID, v))
+}
+
+// PublicIDContainsFold applies the ContainsFold predicate on the "public_id" field.
+func PublicIDContainsFold(v string) predicate.StorageChange {
+	return predicate.StorageChange(sql.FieldContainsFold(FieldPublicID, v))
 }
 
 // PathEQ applies the EQ predicate on the "path" field.

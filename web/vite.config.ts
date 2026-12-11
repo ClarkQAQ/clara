@@ -5,14 +5,19 @@ import { isAppPage } from './src/app-routes.ts'
 import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
 
-const serveAppPage: Connect.NextHandleFunction = (request, _response, next) => {
+const serveAppPage: Connect.NextHandleFunction = (request, response, next) => {
   if (request.method === 'GET' || request.method === 'HEAD') {
     const target = request.url ?? '/'
     const queryStart = target.indexOf('?')
     const pathname = queryStart === -1 ? target : target.slice(0, queryStart)
     const query = queryStart === -1 ? '' : target.slice(queryStart)
     if (pathname === '/debug/clara-face' || pathname === '/debug/clara-face/') request.url = '/face-preview.html' + query
-    else if (isAppPage(pathname)) request.url = '/index.html' + query
+    else if (isAppPage(pathname, query)) request.url = '/index.html' + query
+    else if (query && isAppPage(pathname)) {
+      response.statusCode = 404
+      response.end()
+      return
+    }
   }
   next()
 }

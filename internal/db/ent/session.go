@@ -27,6 +27,8 @@ type Session struct {
 	NostrPubkey string `json:"nostr_pubkey,omitempty"`
 	// SecurityVerifiedAt holds the value of the "security_verified_at" field.
 	SecurityVerifiedAt int64 `json:"security_verified_at,omitempty"`
+	// AuthenticatorID holds the value of the "authenticator_id" field.
+	AuthenticatorID string `json:"authenticator_id,omitempty"`
 	// Desktop holds the value of the "desktop" field.
 	Desktop bool `json:"desktop,omitempty"`
 	// ClientID holds the value of the "client_id" field.
@@ -107,7 +109,7 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt, session.FieldSignedInAt:
 			values[i] = new(sql.NullInt64)
-		case session.FieldID, session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey, session.FieldClientID, session.FieldBrowser, session.FieldPlatform, session.FieldDeviceName:
+		case session.FieldID, session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey, session.FieldAuthenticatorID, session.FieldClientID, session.FieldBrowser, session.FieldPlatform, session.FieldDeviceName:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -159,6 +161,12 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field security_verified_at", values[i])
 			} else if value.Valid {
 				_m.SecurityVerifiedAt = value.Int64
+			}
+		case session.FieldAuthenticatorID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field authenticator_id", values[i])
+			} else if value.Valid {
+				_m.AuthenticatorID = value.String
 			}
 		case session.FieldDesktop:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -266,6 +274,9 @@ func (_m *Session) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("security_verified_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SecurityVerifiedAt))
+	builder.WriteString(", ")
+	builder.WriteString("authenticator_id=")
+	builder.WriteString(_m.AuthenticatorID)
 	builder.WriteString(", ")
 	builder.WriteString("desktop=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Desktop))

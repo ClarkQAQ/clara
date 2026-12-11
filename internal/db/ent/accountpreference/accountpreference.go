@@ -28,6 +28,8 @@ const (
 	FieldComposerVersion = "composer_version"
 	// FieldDeleteConversationFiles holds the string denoting the delete_conversation_files field in the database.
 	FieldDeleteConversationFiles = "delete_conversation_files"
+	// FieldLibraryNotificationsRead holds the string denoting the library_notifications_read field in the database.
+	FieldLibraryNotificationsRead = "library_notifications_read"
 	// FieldCalendarTimezone holds the string denoting the calendar_timezone field in the database.
 	FieldCalendarTimezone = "calendar_timezone"
 	// FieldCalendarShowLunar holds the string denoting the calendar_show_lunar field in the database.
@@ -58,6 +60,7 @@ var Columns = []string{
 	FieldComposer,
 	FieldComposerVersion,
 	FieldDeleteConversationFiles,
+	FieldLibraryNotificationsRead,
 	FieldCalendarTimezone,
 	FieldCalendarShowLunar,
 	FieldCalendarVersion,
@@ -82,6 +85,8 @@ var (
 	DefaultComposerVersion int64
 	// DefaultDeleteConversationFiles holds the default value on creation for the "delete_conversation_files" field.
 	DefaultDeleteConversationFiles bool
+	// DefaultLibraryNotificationsRead holds the default value on creation for the "library_notifications_read" field.
+	DefaultLibraryNotificationsRead int64
 	// DefaultCalendarTimezone holds the default value on creation for the "calendar_timezone" field.
 	DefaultCalendarTimezone string
 	// DefaultCalendarShowLunar holds the default value on creation for the "calendar_show_lunar" field.
@@ -121,6 +126,11 @@ func ByComposerVersion(opts ...sql.OrderTermOption) OrderOption {
 // ByDeleteConversationFiles orders the results by the delete_conversation_files field.
 func ByDeleteConversationFiles(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeleteConversationFiles, opts...).ToFunc()
+}
+
+// ByLibraryNotificationsRead orders the results by the library_notifications_read field.
+func ByLibraryNotificationsRead(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryNotificationsRead, opts...).ToFunc()
 }
 
 // ByCalendarTimezone orders the results by the calendar_timezone field.

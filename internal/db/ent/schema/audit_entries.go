@@ -32,11 +32,17 @@ func (AuditEntry) Fields() []ent.Field {
 		field.String("actor_name").Default(""),
 		field.String("identity_name").Default(""),
 		field.String("target_name").Default(""),
+		field.String("client_type").Default(""),
+		field.String("browser").Default(""),
+		field.String("platform").Default(""),
+		field.String("device_name").Default(""),
 	}
 }
 
 func (AuditEntry) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("created_at", "id").StorageKey("audit_time").Annotations(entsql.DescColumns("created_at", "sequence")),
+		index.Fields("target_id", "created_at", "id").StorageKey("audit_target_time").
+			Annotations(entsql.DescColumns("created_at", "sequence")),
 	}
 }

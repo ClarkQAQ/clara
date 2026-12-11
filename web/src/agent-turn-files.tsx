@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { FileText, Image, Volume2 } from 'lucide-react'
-import { download } from './api'
+import { FileText, Folder, Image, Volume2 } from 'lucide-react'
+import { openLibraryFilePath, openLibraryFolderPath } from './library-nodes'
 import type { PreviewFile } from './file-preview-types'
 import type { ChatMessage } from './rpc/cloud/v1/conversations_pb'
 import './agent-turn-files.css'
@@ -30,9 +30,10 @@ function fileIcon(mime?: string) {
 }
 
 export function TurnFileLink({ file, children, report }: { file: TurnFile; children: ReactNode; report: Report }) {
-  const Icon = fileIcon(file.mime)
-  return <button type="button" className="turn-file-link" aria-label={'下载 ' + file.name}
-    onClick={() => void download(file.path, file.name).catch(report)}>
+  const Icon = file.directory ? Folder : fileIcon(file.mime)
+  const open = file.directory ? openLibraryFolderPath : openLibraryFilePath
+  return <button type="button" className="turn-file-link" aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name}
+    onClick={() => void open(file.path).catch(report)}>
     <Icon aria-hidden="true" />{children}
   </button>
 }

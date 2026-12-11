@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, ty
 import { ArrowRight, Brain, FaceSlightlySmilingPlus, ListEnd, Wrench } from 'lucide-react'
 import { DisplayError } from './errors'
 import { api } from './api'
-import { accountInstant } from './account-time'
+import { formatAccountDateTime } from './account-time'
 import { isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
@@ -542,7 +542,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   const more = <MessageActionMenu label="消息更多操作" tooltip="更多" menuLabel="消息操作" icon={<DotsIcon />} alignEnd={mine}
     triggerRef={moreTrigger} onOpen={() => {if (reaction?.open) reaction.onOpenChange(false)}} focusFirst={side || !!attachment}>
     {close => <>
-      <time dateTime={sent.toISOString()}>{accountInstant(sent, timezone).toPlainDateTime().toString({ smallestUnit: 'second' }).replace('T', ' ')}</time>
+      <time dateTime={sent.toISOString()}>{formatAccountDateTime(sent, timezone)}</time>
       {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
       {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />引用回复</button>}
       {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}

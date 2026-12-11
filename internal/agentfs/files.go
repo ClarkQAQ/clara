@@ -127,7 +127,7 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 	if target.Scheme == "sftp" {
 		return corefs.InstructionsFrom(ctx, f, remotePath(target.Alias, "/"), name)
 	}
-	if pathIn(target.Path, blob.ConversationFileRoot) || pathIn(target.Path, AccountLibraryRoot) ||
+	if pathIn(target.Path, blob.LibraryFileRoot) || pathIn(target.Path, blob.ConversationFileRoot) || pathIn(target.Path, AccountLibraryRoot) ||
 		pathIn(target.Path, WikiRoot) || pathIn(target.Path, SharedRoot) {
 		return "", nil
 	}

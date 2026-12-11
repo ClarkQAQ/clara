@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
@@ -13,6 +14,50 @@ import (
 	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
 )
+
+func TestLibraryMemoryEditor(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	const root = "/api/library/memory/entry"
+	body := []byte(`{"parentId":"root","title":"Title","description":"Summary","tags":["topic"],"markdown":"# Memory"}`)
+	created := fixture.request(t, "one", http.MethodPost, root, body, http.StatusCreated)
+	var document blob.LibraryMemoryDocument
+	if err := json.Unmarshal(created.Body.Bytes(), &document); err != nil {
+		t.Fatal(err)
+	}
+	if document.Title != "Title" || document.Description != "Summary" || len(document.Tags) != 1 ||
+		document.Tags[0] != "topic" || document.Markdown != "# Memory" || document.Entry.ID == "" {
+		t.Fatalf("unexpected memory document: %+v", document)
+	}
+	route := root + "?id=" + document.Entry.ID
+	etag := created.Header().Get("ETag")
+	read := fixture.request(t, "one", http.MethodGet, route, nil, http.StatusOK)
+	if etag == "" || read.Header().Get("ETag") != etag || read.Body.String() != created.Body.String() {
+		t.Fatalf("unexpected read: %v %q", read.Header(), read.Body)
+	}
+	fixture.request(t, "two", http.MethodGet, route, nil, http.StatusNotFound)
+	fixture.request(t, "", http.MethodGet, route, nil, http.StatusUnauthorized)
+
+	put := func(token, match string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		body := bytes.NewBufferString(`{"title":"Edited title","description":"","tags":[],"markdown":"Edited body"}`)
+		request := httptest.NewRequest(http.MethodPut, route, body).WithContext(t.Context())
+		request.Header.Set("Authorization", "Bearer "+fixture.token[token])
+		request.Header.Set("If-Match", match)
+		response := httptest.NewRecorder()
+		fixture.app.Handler(fixture.app.Auth.Config).ServeHTTP(response, request)
+		if response.Code != status {
+			t.Fatalf("PUT %s: %d, want %d (%q)", route, response.Code, status, response.Body.String())
+		}
+		return response
+	}
+	put("one", "", http.StatusPreconditionRequired)
+	put("two", etag, http.StatusNotFound)
+	saved := put("one", etag, http.StatusOK)
+	if saved.Header().Get("ETag") == etag || saved.Header().Get("ETag") == "" {
+		t.Fatal("missing changed revision")
+	}
+	put("one", etag, http.StatusPreconditionFailed)
+}
 
 func TestMemoryAndProjectRulesEditors(t *testing.T) {
 	fixture := testLibrary(t, 1<<20)

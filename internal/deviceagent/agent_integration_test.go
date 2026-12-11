@@ -1,0 +1,543 @@
+package deviceagent
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"clara/internal/apperror"
+	"clara/internal/audit"
+	"clara/internal/auth"
+	"clara/internal/config"
+	"clara/internal/db/ent/session"
+	"clara/internal/filelock"
+	"clara/internal/relay"
+	"clara/internal/server"
+	"clara/internal/testutil"
+	"clara/pkg/appwire"
+)
+
+const (
+	fixtureModel        = "device-fixture"
+	fixtureReply        = "Created the local marker."
+	fixtureFilename     = "marker.txt"
+	fixtureContents     = "written by the device agent"
+	fixturePlanPrompt   = "plan the device marker"
+	fixturePlanProgress = "The plan still needs verification."
+	fixturePlanSummary  = "Verified the device marker workflow."
+)
+
+type memoryCredentials struct {
+	mu    sync.Mutex
+	token string
+}
+
+func (c *memoryCredentials) Load(string) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.token, nil
+}
+
+func (c *memoryCredentials) Save(_, token string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.token = token
+	return nil
+}
+
+func (c *memoryCredentials) Delete(instance string) error { return c.Save(instance, "") }
+
+func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires a real Clara Code subprocess")
+	}
+	binary := filepath.Join(t.TempDir(), "clara-code.exe")
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "../../cmd/clara-code")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build real Clara Code: %v\n%s", err, output)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	cfg := config.Env{DataRoot: t.TempDir(), SessionTTL: time.Hour}
+	database, err := testutil.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	const accountID = "device-fixture"
+	if err := testutil.Account(ctx, database, accountID, "device-fixture@test.local"); err != nil {
+		t.Fatal(err)
+	}
+	authentication := auth.Service{DB: database, Config: cfg}
+	browserToken, err := authentication.Issue(ctx, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	models, err := relay.New(database, authentication, cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer models.Close()
+	continuing, resume := make(chan struct{}), make(chan struct{})
+	var signalContinuation, releaseContinuation sync.Once
+	releasePlan := func() { releaseContinuation.Do(func() { close(resume) }) }
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		deviceTestModel(w, r, func() {
+			signalContinuation.Do(func() { close(continuing) })
+			select {
+			case <-resume:
+			case <-r.Context().Done():
+			}
+		})
+	}))
+	defer upstream.Close()
+	defer releasePlan()
+	channel, err := models.PutChannel(ctx, audit.Actor{}, relay.Channel{
+		Name: "Device fixture", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"responses"}, Models: []string{fixtureModel},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := models.PutModel(ctx, audit.Actor{}, relay.Model{
+		ID: fixtureModel, InternalEnabled: true, ContextWindow: 128_000, MaxOutput: 8192,
+		Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: fixtureModel}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	handler := (&server.Server{Auth: authentication, Relay: models}).Handler(cfg)
+	firstConnection := make(chan context.CancelFunc, 1)
+	var first sync.Once
+	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/desktop/connect" {
+			connectionCtx, disconnect := context.WithCancel(r.Context())
+			defer disconnect()
+			first.Do(func() { firstConnection <- disconnect })
+			r = r.WithContext(connectionCtx)
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	defer cloud.Close()
+
+	folder, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Home: t.TempDir(), Code: binary, Credentials: &memoryCredentials{}}
+	openAgent := func() *Agent {
+		t.Helper()
+		agent, err := Open(options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := agent.Close(); err != nil {
+				t.Errorf("close device agent: %v", err)
+			}
+		})
+		return agent
+	}
+	agent := openAgent()
+	err = agent.Login(ctx, cloud.URL, func(target string) error {
+		authorization, err := url.Parse(target)
+		if err != nil || authorization.Path != "/desktop/authorize" || authorization.Host != strings.TrimPrefix(cloud.URL, "http://") {
+			return errors.New("invalid browser authorization URL")
+		}
+		query := authorization.Query()
+		if query.Get("state") == "" {
+			return errors.New("missing authorization state")
+		}
+		var grant struct{ Code string }
+		deviceTestRequest(t, ctx, cloud.Client(), http.MethodPost, cloud.URL+"/api/desktop/authorize", browserToken, map[string]string{
+			"redirect_uri": query.Get("redirect_uri"), "code_challenge": query.Get("code_challenge"),
+		}, &grant)
+		callback := query.Get("redirect_uri") + "?" + url.Values{"code": {grant.Code}, "state": {query.Get("state")}}.Encode()
+		deviceTestRequest(t, ctx, http.DefaultClient, http.MethodGet, callback, "", nil, nil)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	login, err := database.Session.Query().Where(session.AccountIDEQ(accountID), session.DesktopEQ(true)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	platform := map[string]string{"darwin": "macos", "linux": "linux", "windows": "windows"}[runtime.GOOS]
+	if login.ClientID == "" || login.Platform != platform || login.DeviceName == "" || login.SignedInAt <= 0 {
+		t.Fatal("device session has unexpected client metadata")
+	}
+	waitOnline := func(online bool) {
+		t.Helper()
+		deviceTestWait(t, ctx, fmt.Sprintf("device online=%t", online), func() bool {
+			var list appwire.DesktopDevices
+			deviceTestRequest(t, ctx, cloud.Client(), http.MethodPost, cloud.URL+"/api/desktop/devices", browserToken, struct{}{}, &list)
+			return len(list.Devices) == 1 && list.Devices[0].ID == login.ClientID && list.Devices[0].Online == online
+		})
+	}
+	serve := func(agent *Agent) func() {
+		t.Helper()
+		runCtx, stop := context.WithCancel(ctx)
+		done := make(chan struct{})
+		var runErr error
+		go func() {
+			defer close(done)
+			runErr = agent.Run(runCtx)
+		}()
+		return func() {
+			t.Helper()
+			stop()
+			select {
+			case <-done:
+				if runErr != nil && !errors.Is(runErr, context.Canceled) {
+					t.Errorf("device agent: %v", runErr)
+				}
+			case <-time.After(10 * time.Second):
+				t.Error("device agent did not stop")
+			}
+		}
+	}
+	stop := serve(agent)
+	defer stop()
+	waitOnline(true)
+
+	callURL := cloud.URL + "/api/desktop/call"
+	request := func(id, method string, params any) map[string]any {
+		return map[string]any{"device_id": login.ClientID, "request_id": id, "method": method, "params": params}
+	}
+	remote := func(id, method string, params, result any) {
+		t.Helper()
+		deviceTestRequest(t, ctx, cloud.Client(), http.MethodPost, callURL, browserToken, request(id, method, params), result)
+	}
+	denied := func(method string, params any, reason string) {
+		t.Helper()
+		headers, _ := deviceTestResponse(t, ctx, cloud.Client(), http.MethodPost, callURL, browserToken, request("reject-"+method, method, params), http.StatusUnprocessableEntity)
+		if code := headers.Get(apperror.HTTPCodeHeader); code != reason {
+			t.Fatalf("%s error = %q, want %q", method, code, reason)
+		}
+	}
+	listFolders := func() []workspace {
+		t.Helper()
+		var result struct{ Workspaces []workspace }
+		remote("folders", "workspaces", struct{}{}, &result)
+		return result.Workspaces
+	}
+	if got := listFolders(); len(got) != 0 {
+		t.Fatalf("initial shared folders = %+v", got)
+	}
+	denied("create", map[string]string{"workspace_id": "ungrouped"}, "workspace_unavailable")
+	if err := agent.ShareFolder(folder, true); err != nil {
+		t.Fatal(err)
+	}
+	folders := listFolders()
+	if len(folders) != 1 || folders[0].ID == "" || folders[0].Name != filepath.Base(folder) || folders[0].Path != "" {
+		t.Fatalf("shared folders = %+v", folders)
+	}
+	project := folders[0].ID
+	projectParams := map[string]string{"workspace_id": project}
+	var created struct{ Session sessionSnapshot }
+	remote("new-session", "create", map[string]any{"workspace_id": project, "plan": false}, &created)
+	sid := created.Session.ID
+	if sid == "" || created.Session.WorkspaceID != project || created.Session.Cwd != "" || created.Session.Root != "" || created.Session.Selection.Model != fixtureModel {
+		t.Fatalf("device session = %+v", created.Session)
+	}
+	readHistory := func(sessionID string) historySnapshot {
+		t.Helper()
+		var history historySnapshot
+		remote("history", "history", map[string]string{"session_id": sessionID}, &history)
+		return history
+	}
+	const prompt = "write the device marker"
+	send := map[string]string{"session_id": sid, "model": fixtureModel, "text": prompt}
+	remote("write-marker", "send", send, nil)
+	deviceTestWait(t, ctx, "device model response", func() bool {
+		history := readHistory(sid)
+		if len(history.Turns) == 0 || history.Active != nil {
+			return false
+		}
+		turn := history.Turns[0]
+		if turn.Prompt != prompt || turn.Status != "completed" || !slices.ContainsFunc(turn.Cells, func(cell appwire.Cell) bool { return cell.Text == fixtureReply }) {
+			t.Fatalf("device agent turn = %+v", turn)
+		}
+		return true
+	})
+	if marker, err := os.ReadFile(filepath.Join(folder, fixtureFilename)); err != nil || string(marker) != fixtureContents {
+		t.Fatalf("workspace marker = %q, %v", marker, err)
+	}
+
+	disconnect := <-firstConnection
+	disconnect()
+	waitOnline(false)
+	waitOnline(true)
+	if history := readHistory(sid); len(history.Turns) != 1 || history.Turns[0].Prompt != prompt {
+		t.Fatalf("history after transport reconnect = %+v", history)
+	}
+	stop()
+	waitOnline(false)
+	if other, err := Open(options); !errors.Is(err, filelock.ErrBusy) {
+		if other != nil {
+			_ = other.Close()
+		}
+		t.Fatalf("open device home before Close: %v", err)
+	}
+	if err := agent.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened := openAgent()
+	stopReopened := serve(reopened)
+	defer stopReopened()
+	waitOnline(true)
+	if folders := listFolders(); len(folders) != 1 || folders[0].ID != project {
+		t.Fatalf("shared folders after restart = %+v", folders)
+	}
+	var sessions struct{ Sessions []sessionSnapshot }
+	remote("sessions", "sessions", projectParams, &sessions)
+	if len(sessions.Sessions) != 1 || sessions.Sessions[0].ID != sid || sessions.Sessions[0].Cwd != "" {
+		t.Fatalf("restored sessions = %+v", sessions.Sessions)
+	}
+	remote("write-marker", "send", send, nil)
+	history := readHistory(sid)
+	if history.Session.ID != sid || history.Session.Cwd != "" || history.Session.Root != "" || len(history.Turns) != 1 || history.Active != nil {
+		t.Fatalf("retried send after reconnect = %+v", history)
+	}
+
+	remote("new-plan", "create", map[string]any{"workspace_id": project, "plan": true}, &created)
+	planSession := created.Session.ID
+	if planSession == "" || planSession == sid || created.Session.PlanMode == nil || !*created.Session.PlanMode {
+		t.Fatalf("new plan session = %+v", created.Session)
+	}
+	remote("propose", "send", map[string]string{"session_id": planSession, "text": fixturePlanPrompt}, nil)
+	var pendingID string
+	deviceTestWait(t, ctx, "plan proposal", func() bool {
+		current := readHistory(planSession)
+		if current.Active != nil || current.PendingPlan == nil {
+			return false
+		}
+		if len(current.Turns) != 1 || !current.Turns[0].Planning {
+			t.Fatalf("planning history = %+v", current)
+		}
+		pendingID = current.PendingPlan.ProposalTurnID
+		return pendingID != ""
+	})
+	approve := map[string]string{"session_id": planSession, "approve_plan": pendingID}
+	remote("approve", "send", approve, nil)
+	select {
+	case <-continuing:
+	case <-ctx.Done():
+		t.Fatal("approved plan did not continue after the first model response")
+	}
+	remote("pause", "plan_mode", map[string]any{"session_id": planSession, "plan": false}, nil)
+	releasePlan()
+	deviceTestWait(t, ctx, "plan pause", func() bool {
+		current := readHistory(planSession)
+		return current.Active == nil && current.Plan != nil && current.Plan.Status == "paused" &&
+			current.Session.PlanMode != nil && !*current.Session.PlanMode
+	})
+	remote("plan-mode", "plan_mode", map[string]any{"session_id": planSession, "plan": true}, nil)
+	remote("resume", "send", map[string]string{"session_id": planSession, "resume_plan": pendingID}, nil)
+	deviceTestWait(t, ctx, "approved plan completion", func() bool {
+		current := readHistory(planSession)
+		if current.Active != nil || current.Plan == nil || current.Plan.Status != "completed" {
+			return false
+		}
+		if len(current.Turns) != 3 || current.Turns[2].Planning || current.PendingPlan != nil ||
+			current.Session.PlanMode == nil || !*current.Session.PlanMode || current.Plan.Summary != fixturePlanSummary {
+			t.Fatalf("approved plan history = %+v", current)
+		}
+		return true
+	})
+	remote("approve", "send", approve, nil)
+	if current := readHistory(planSession); len(current.Turns) != 3 || current.Active != nil {
+		t.Fatalf("retried plan approval = %+v", current)
+	}
+	remote("another-proposal", "send", map[string]string{"session_id": planSession, "text": fixturePlanPrompt}, nil)
+	var discardID string
+	deviceTestWait(t, ctx, "new plan proposal", func() bool {
+		current := readHistory(planSession)
+		if current.Active != nil || current.PendingPlan == nil {
+			return false
+		}
+		discardID = current.PendingPlan.ProposalTurnID
+		return discardID != "" && discardID != pendingID
+	})
+	remote("discard", "discard_plan", map[string]string{"session_id": planSession, "plan_id": discardID}, nil)
+	if current := readHistory(planSession); current.PendingPlan != nil || current.Plan == nil || current.Plan.Status != "completed" {
+		t.Fatalf("discarding a new proposal changed the completed plan: %+v", current)
+	}
+
+	if err := reopened.ShareFolder(folder, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := listFolders(); len(got) != 0 {
+		t.Fatalf("unshared folder still visible: %+v", got)
+	}
+	denied("create", projectParams, "workspace_unavailable")
+	denied("sessions", projectParams, "workspace_unavailable")
+	denied("history", map[string]string{"session_id": sid}, "session_not_found")
+	denied("send", send, "session_not_found")
+	stopReopened()
+	waitOnline(false)
+	if err := reopened.Logout(ctx); err != nil {
+		t.Fatal(err)
+	}
+	credentials, err := options.Credentials.Load(cloud.URL)
+	if err != nil || credentials != "" {
+		t.Fatalf("credentials after logout: present=%t, %v", credentials != "", err)
+	}
+	remaining, err := database.Session.Query().Where(session.IDEQ(login.ID)).Exist(ctx)
+	if err != nil || remaining {
+		t.Fatalf("revoked device session exists=%t, %v", remaining, err)
+	}
+
+	for name, count := range map[string]func(context.Context) (int, error){
+		"conversations": database.Conversation.Query().Count,
+		"messages":      database.Message.Query().Count,
+		"files":         database.File.Query().Count,
+	} {
+		if total, err := count(ctx); err != nil || total != 0 {
+			t.Fatalf("Cloud %s count = %d, %v", name, total, err)
+		}
+	}
+}
+
+func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func()) {
+	var request struct {
+		Input []struct {
+			Type    string          `json:"type"`
+			CallID  string          `json:"call_id"`
+			Content json.RawMessage `json:"content"`
+		} `json:"input"`
+		Tools []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, "Invalid fixture model request", http.StatusBadRequest)
+		return
+	}
+	const callID = "call_fixture_write"
+	item := map[string]any{"id": "fc_fixture_write", "type": "function_call", "call_id": callID, "name": "write", "status": "completed"}
+	arguments, _ := json.Marshal(map[string]string{"path": fixtureFilename, "content": fixtureContents})
+	item["arguments"] = string(arguments)
+	var plan, continued, marked, wrote, canWrite bool
+	for _, tool := range request.Tools {
+		canWrite = canWrite || tool.Name == "write"
+	}
+	for _, input := range request.Input {
+		plan = plan || bytes.Contains(input.Content, []byte(fixturePlanPrompt))
+		continued = continued || bytes.Contains(input.Content, []byte(fixturePlanProgress))
+		marked = marked || input.Type == "function_call_output" && input.CallID == "call_fixture_plan"
+		wrote = wrote || input.Type == "function_call_output" && input.CallID == callID
+	}
+	var reply string
+	if plan {
+		switch {
+		case !canWrite:
+			reply = "<proposed_plan>\n# Verify the device marker\nInspect the working directory and confirm the marker can be written.\n</proposed_plan>"
+		case marked:
+			reply = fixturePlanSummary
+		case !continued:
+			reply = fixturePlanProgress
+		default:
+			onContinuation()
+			item = map[string]any{"id": "fc_fixture_plan", "type": "function_call", "call_id": "call_fixture_plan", "name": "update_plan", "status": "completed",
+				"arguments": `{"plan":[{"step":"Verify the device marker workflow","status":"completed"}],"status":"completed","summary":"` + fixturePlanSummary + `"}`}
+		}
+	} else if wrote {
+		reply = fixtureReply
+	}
+	started := map[string]any{"id": item["id"], "type": item["type"], "call_id": item["call_id"], "status": "in_progress", "arguments": ""}
+	var delta map[string]any
+	if reply != "" {
+		item = map[string]any{"id": "msg_fixture", "type": "message", "role": "assistant", "status": "completed",
+			"content": []any{map[string]any{"type": "output_text", "text": reply, "annotations": []any{}}}}
+		started = map[string]any{"id": item["id"], "type": item["type"], "role": "assistant", "status": "in_progress", "content": []any{}}
+		delta = map[string]any{"type": "response.output_text.delta", "item_id": item["id"], "output_index": 0, "content_index": 0, "delta": reply}
+	}
+	resource := map[string]any{"id": "resp_fixture", "object": "response", "created_at": 1, "completed_at": 2, "status": "completed",
+		"model": fixtureModel, "output": []any{item}, "usage": map[string]int{"input_tokens": 2, "output_tokens": 2, "total_tokens": 4}}
+	w.Header().Set("Content-Type", "text/event-stream")
+	for _, event := range []map[string]any{
+		{"type": "response.created", "response": resource},
+		{"type": "response.output_item.added", "output_index": 0, "item": started},
+		delta,
+		{"type": "response.output_item.done", "output_index": 0, "item": item},
+		{"type": "response.completed", "response": resource},
+	} {
+		if event != nil {
+			raw, _ := json.Marshal(event)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", raw)
+		}
+	}
+}
+
+func deviceTestRequest(t *testing.T, ctx context.Context, client *http.Client, method, target, token string, input, output any) {
+	t.Helper()
+	_, data := deviceTestResponse(t, ctx, client, method, target, token, input, http.StatusOK)
+	if output != nil {
+		if err := json.Unmarshal(data, output); err != nil {
+			t.Fatalf("decode %s: %v", target, err)
+		}
+	}
+}
+
+func deviceTestResponse(t *testing.T, ctx context.Context, client *http.Client, method, target, token string, input any, status int) (http.Header, []byte) {
+	t.Helper()
+	var body []byte
+	if input != nil {
+		var err error
+		body, err = json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	request, err := http.NewRequestWithContext(ctx, method, target, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode != status {
+		t.Fatalf("%s %s: %d %s, %v", method, request.URL.Path, response.StatusCode, data, err)
+	}
+	return response.Header, data
+}
+
+func deviceTestWait(t *testing.T, ctx context.Context, description string, check func() bool) {
+	t.Helper()
+	ticker := time.NewTicker(15 * time.Millisecond)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		if check() {
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
+	}
+	t.Fatalf("timed out waiting for %s", description)
+}

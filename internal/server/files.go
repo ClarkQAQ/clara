@@ -100,7 +100,7 @@ func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTras
 		return nil, s.rpcError(ctx, fs.ErrInvalid)
 	}
 	const pageSize = 50
-	items, err := s.Blobs.ListTrash(ctx, account.ID, string(cursor), pageSize+1)
+	items, err := s.Blobs.SearchTrash(ctx, account.ID, req.Msg.Query, string(cursor), pageSize+1)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -113,6 +113,7 @@ func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTras
 		msg.Items = append(msg.Items, &v1.TrashItem{
 			Id: item.ID, Path: item.Path, Directory: item.Directory, Size: item.Size,
 			DeletedAt: item.DeletedAt.UnixMilli(), ExpiresAt: item.ExpiresAt.UnixMilli(), ConversationFile: item.Scope == blob.ConversationFiles,
+			LibraryKind: item.LibraryKind(),
 		})
 	}
 	return connect.NewResponse(msg), nil

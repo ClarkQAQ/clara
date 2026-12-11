@@ -34,6 +34,20 @@ func (_c *AssetChangeCreate) SetResourceID(v int64) *AssetChangeCreate {
 	return _c
 }
 
+// SetPublicID sets the "public_id" field.
+func (_c *AssetChangeCreate) SetPublicID(v string) *AssetChangeCreate {
+	_c.mutation.SetPublicID(v)
+	return _c
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_c *AssetChangeCreate) SetNillablePublicID(v *string) *AssetChangeCreate {
+	if v != nil {
+		_c.SetPublicID(*v)
+	}
+	return _c
+}
+
 // SetKind sets the "kind" field.
 func (_c *AssetChangeCreate) SetKind(v string) *AssetChangeCreate {
 	_c.mutation.SetKind(v)
@@ -94,6 +108,7 @@ func (_c *AssetChangeCreate) Mutation() *AssetChangeMutation {
 
 // Save creates the AssetChange in the database.
 func (_c *AssetChangeCreate) Save(ctx context.Context) (*AssetChange, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -119,6 +134,14 @@ func (_c *AssetChangeCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *AssetChangeCreate) defaults() {
+	if _, ok := _c.mutation.PublicID(); !ok {
+		v := assetchange.DefaultPublicID
+		_c.mutation.SetPublicID(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *AssetChangeCreate) check() error {
 	if _, ok := _c.mutation.OwnerID(); !ok {
@@ -131,6 +154,9 @@ func (_c *AssetChangeCreate) check() error {
 		if err := assetchange.ResourceIDValidator(v); err != nil {
 			return &ValidationError{Name: "resource_id", err: fmt.Errorf(`ent: validator failed for field "AssetChange.resource_id": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.PublicID(); !ok {
+		return &ValidationError{Name: "public_id", err: errors.New(`ent: missing required field "AssetChange.public_id"`)}
 	}
 	if _, ok := _c.mutation.Kind(); !ok {
 		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "AssetChange.kind"`)}
@@ -192,6 +218,10 @@ func (_c *AssetChangeCreate) createSpec() (*AssetChange, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ResourceID(); ok {
 		_spec.SetField(assetchange.FieldResourceID, field.TypeInt64, value)
 		_node.ResourceID = value
+	}
+	if value, ok := _c.mutation.PublicID(); ok {
+		_spec.SetField(assetchange.FieldPublicID, field.TypeString, value)
+		_node.PublicID = value
 	}
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(assetchange.FieldKind, field.TypeString, value)
@@ -290,6 +320,18 @@ type (
 	}
 )
 
+// SetPublicID sets the "public_id" field.
+func (u *AssetChangeUpsert) SetPublicID(v string) *AssetChangeUpsert {
+	u.Set(assetchange.FieldPublicID, v)
+	return u
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *AssetChangeUpsert) UpdatePublicID() *AssetChangeUpsert {
+	u.SetExcluded(assetchange.FieldPublicID)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -365,6 +407,20 @@ func (u *AssetChangeUpsertOne) Update(set func(*AssetChangeUpsert)) *AssetChange
 	return u
 }
 
+// SetPublicID sets the "public_id" field.
+func (u *AssetChangeUpsertOne) SetPublicID(v string) *AssetChangeUpsertOne {
+	return u.Update(func(s *AssetChangeUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *AssetChangeUpsertOne) UpdatePublicID() *AssetChangeUpsertOne {
+	return u.Update(func(s *AssetChangeUpsert) {
+		s.UpdatePublicID()
+	})
+}
+
 // Exec executes the query.
 func (u *AssetChangeUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -417,6 +473,7 @@ func (_c *AssetChangeCreateBulk) Save(ctx context.Context) ([]*AssetChange, erro
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*AssetChangeMutation)
 				if !ok {
@@ -603,6 +660,20 @@ func (u *AssetChangeUpsertBulk) Update(set func(*AssetChangeUpsert)) *AssetChang
 		set(&AssetChangeUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetPublicID sets the "public_id" field.
+func (u *AssetChangeUpsertBulk) SetPublicID(v string) *AssetChangeUpsertBulk {
+	return u.Update(func(s *AssetChangeUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *AssetChangeUpsertBulk) UpdatePublicID() *AssetChangeUpsertBulk {
+	return u.Update(func(s *AssetChangeUpsert) {
+		s.UpdatePublicID()
+	})
 }
 
 // Exec executes the query.

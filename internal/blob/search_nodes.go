@@ -13,6 +13,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"clara/internal/db/ent"
@@ -21,6 +22,7 @@ import (
 	"clara/internal/db/ent/storageterm"
 	"clara/internal/db/entstore"
 	"clara/internal/searchtext"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -32,11 +34,14 @@ type SearchRoot struct {
 	Path    string
 	Virtual string
 	Name    string
+	Kind    string `json:",omitempty"`
 }
 
 type SearchHit struct {
 	Entry
-	Snippet string
+	EntryKind string
+	Name      string
+	Snippet   string
 }
 
 type SearchPage struct {
@@ -83,12 +88,33 @@ func searchableBytes(body []byte) string {
 
 func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent.File) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
+	if err := s.syncLibraryNode(ctx, tx.Client(), item); err != nil {
+		return err
+	}
 	if s.kind == ConversationFiles {
 		return nil
 	}
 	if s.kind == Index && (item.Digest == nil || !fs.FileMode(item.Mode).IsRegular() || !entstore.IsIndexDocumentPath(string(item.Path))) {
 		return nil
 	}
+	if s.kind == SkillPacks && path.Base(string(item.Path)) == "SKILL.md" && strings.Count(string(item.Path), "/") == 3 {
+		skill, err := s.nodes(tx.Client(), item.AccountID).Where(filePath(path.Dir(string(item.Path)))).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if skill != nil {
+			skill, err = tx.File.UpdateOneID(skill.ID).SetSearchText(item.SearchText).SetModifiedAt(item.ModifiedAt).Save(ctx)
+			if err != nil {
+				return err
+			}
+			if err = s.indexNodeTerms(ctx, tx, skill); err != nil {
+				return err
+			}
+		}
+	}
+	return s.indexNodeTerms(ctx, tx, item)
+}
+func (s *ScopedStore) indexNodeTerms(ctx context.Context, tx *ent.Tx, item *ent.File) error {
 	if _, err := tx.StorageTerm.Delete().Where(storageterm.NodeIDEQ(item.ID)).Exec(ctx); err != nil {
 		return err
 	}
@@ -96,7 +122,7 @@ func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent
 	for _, field := range []struct {
 		text   string
 		weight int
-	}{{item.SearchPath, 8}, {string(item.Meta), 5}, {searchHeader(s.kind, item.SearchPath, item.SearchText), 5}, {item.SearchText, 1}} {
+	}{{item.LibraryName, 9}, {item.SearchPath, 8}, {string(item.Meta), 5}, {searchHeader(s.kind, item.SearchPath, item.SearchText), 5}, {item.SearchText, 1}} {
 		searchtext.Visit(searchtext.Normalize(field.text), searchtext.CJKAll, func(term string) {
 			if len(term) <= 128 && (len(terms) < 4096 || terms[term] != 0) {
 				terms[term] = max(terms[term], field.weight)
@@ -121,20 +147,47 @@ type nodeSearchCursor struct {
 	ID    int64  `json:"i"`
 }
 
+func stickerLiteralMatch(query string) predicate.File {
+	return file.Or(file.LibraryNameContains(query), file.SearchPathContains(query), func(sel *sql.Selector) {
+		sel.Where(sql.P(func(b *sql.Builder) {
+			column := sel.C(file.FieldMeta)
+			if b.Dialect() == dialect.Postgres {
+				b.WriteString("EXISTS (SELECT 1 FROM jsonb_path_query(CAST(").Ident(column).
+					WriteString(" AS jsonb), '$.** ? (@.type() == \"string\")') AS metadata(value) WHERE strpos(metadata.value #>> '{}', ").Arg(query).WriteString(") > 0)")
+				return
+			}
+			b.WriteString("EXISTS (SELECT 1 FROM json_tree(").Ident(column).
+				WriteString(") WHERE type = 'text' AND instr(atom, ").Arg(query).WriteString(") > 0)")
+		}))
+	})
+}
+
 func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoot, query, cursor string, limit int) (SearchPage, error) {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	var page SearchPage
-	query = searchtext.Normalize(query)
+	literal := strings.TrimSpace(query)
+	literalSearch := literal != "" && !strings.ContainsRune(literal, 0) && !strings.ContainsFunc(literal, func(char rune) bool {
+		return unicode.IsLetter(char) || unicode.IsNumber(char)
+	}) && !slices.ContainsFunc(roots, func(root SearchRoot) bool {
+		return root.Scope != StickerPacks || root.Kind != "sticker" && root.Kind != "sticker_pack"
+	})
+	if !literalSearch {
+		query = searchtext.Normalize(query)
+	} else {
+		query = literal
+	}
 	if len(query) > 512 || len(roots) > 1024 || len(cursor) > 256 || limit < 1 || limit > 100 {
 		return page, fs.ErrInvalid
 	}
 	var terms []string
-	searchtext.Visit(query, searchtext.CJKIsolated, func(term string) {
-		if len(term) <= 128 && !slices.Contains(terms, term) {
-			terms = append(terms, term)
-		}
-	})
-	if len(terms) == 0 || len(roots) == 0 {
+	if !literalSearch {
+		searchtext.Visit(query, searchtext.CJKIsolated, func(term string) {
+			if len(term) <= 128 && !slices.Contains(terms, term) {
+				terms = append(terms, term)
+			}
+		})
+	}
+	if len(roots) == 0 || len(terms) == 0 && !literalSearch {
 		return page, nil
 	}
 	if len(terms) > 32 {
@@ -177,17 +230,28 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 			if root.Scope == Index {
 				filters[i] = file.And(filters[i], entstore.IndexDocumentFile)
 			}
+			if root.Kind != "" {
+				filters[i] = file.And(filters[i], file.LibraryKindEQ(root.Kind))
+			}
 			if root.Scope == Space && root.Account != actor {
 				filters[i] = file.And(filters[i], func(selector *sql.Selector) {
 					selector.Where(shareableFilePathCondition(selector.C(file.FieldPath)))
 				})
 			}
 		}
-		if err := tx.StorageTerm.Query().Select(storageterm.FieldNodeID).Modify(func(sel *sql.Selector) {
+		if literalSearch {
+			query := tx.File.Query().Where(file.LibraryHiddenEQ(false), file.Or(filters...), file.IDGT(position.ID), stickerLiteralMatch(literal))
+			if err := query.Order(ent.Asc(file.FieldID)).Limit(limit+1).Select(file.FieldID).Modify(func(sel *sql.Selector) {
+				sel.AppendSelectExprAs(sql.Expr("1"), "score")
+			}).Scan(ctx, &hits); err != nil {
+				return err
+			}
+		} else if err := tx.StorageTerm.Query().Select(storageterm.FieldNodeID).Modify(func(sel *sql.Selector) {
 			dialect := sql.Dialect(sel.Dialect())
 			nodes := dialect.Table(file.Table)
 			scope := dialect.Select(nodes.C(file.FieldID)).From(nodes)
 			file.Or(filters...)(scope)
+			scope.Where(sql.EQ(nodes.C(file.FieldLibraryHidden), false))
 			idColumn := sel.C(storageterm.FieldNodeID)
 			scoreColumn := sql.Sum(sel.C(storageterm.FieldWeight))
 			values := make([]any, 0, len(terms))
@@ -228,13 +292,22 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 		for _, hit := range hits {
 			node := byID[hit.ID]
 			entry := s.Scope(Scope(node.Kind)).entryView(nodeEntry(node))
+			kind := node.LibraryKind
+			if kind == "skill" {
+				entry = documentEntryMeta(entry, node.SearchText)
+			}
+			if Scope(node.Kind) == Memory {
+				kind = ""
+			}
 			for _, root := range permitted {
 				if node.AccountID == root.Account && Scope(node.Kind) == root.Scope && underPath(entry.Path, root.Path) {
 					entry.Path = viewPath(root.Virtual, root.Path, entry.Path)
 					break
 				}
 			}
-			page.Hits = append(page.Hits, SearchHit{Entry: entry, Snippet: searchExcerpt(node.SearchText, query, terms)})
+			page.Hits = append(page.Hits, SearchHit{
+				Entry: entry, EntryKind: kind, Name: node.LibraryName, Snippet: searchExcerpt(node.SearchText, query, terms),
+			})
 		}
 		return nil
 	})

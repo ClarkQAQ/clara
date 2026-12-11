@@ -46,7 +46,7 @@ func asKnowledgeMember(member knowledge.Member) *v1.KnowledgeMember {
 
 func asKnowledgePage(page knowledge.Page) *v1.KnowledgePage {
 	return &v1.KnowledgePage{
-		Id: page.ID, SpaceId: page.SpaceID, ParentId: page.ParentID, Title: page.Title, Description: page.Description,
+		Id: page.ID, SpaceId: page.SpaceID, Title: page.Title, Description: page.Description,
 		Tags: page.Tags, Revision: page.Revision, CreatedAt: page.CreatedAt, UpdatedAt: page.UpdatedAt,
 		DeletedAt: page.DeletedAt, MetadataRevision: page.MetadataRevision, Markdown: page.Markdown, DocumentJson: string(page.Document),
 	}

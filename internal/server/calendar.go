@@ -39,8 +39,6 @@ func calendarKind(kind v1.CalendarEntryKind) (calendar.Kind, error) {
 	switch kind {
 	case v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_UNSPECIFIED:
 		return "", nil
-	case v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_EVENT:
-		return calendar.KindEvent, nil
 	case v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_TASK:
 		return calendar.KindTask, nil
 	default:
@@ -59,7 +57,7 @@ func calendarListQuery(msg *v1.ListCalendarEntriesRequest) (calendar.ListQuery, 
 	}
 	query.Kind = kind
 	switch msg.Scope {
-	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_UNSPECIFIED, v1.CalendarListScope_CALENDAR_LIST_SCOPE_RANGE:
+	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_RANGE:
 		query.Scope = calendar.ScopeRange
 	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_UNSCHEDULED:
 		query.Scope = calendar.ScopeUnscheduled
@@ -67,7 +65,7 @@ func calendarListQuery(msg *v1.ListCalendarEntriesRequest) (calendar.ListQuery, 
 		query.Scope = calendar.ScopeCompleted
 	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_SEARCH:
 		query.Scope = calendar.ScopeSearch
-	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_TASKS:
+	case v1.CalendarListScope_CALENDAR_LIST_SCOPE_UNSPECIFIED, v1.CalendarListScope_CALENDAR_LIST_SCOPE_TASKS:
 		query.Scope = calendar.ScopeTasks
 	default:
 		return query, calendar.ErrInvalid
@@ -94,21 +92,11 @@ func calendarEntryInput(data *v1.CalendarEntryData) (calendar.EntryData, error) 
 	if err != nil {
 		return calendar.EntryData{}, err
 	}
-	input := calendar.EntryData{Kind: kind, Title: data.Title, Notes: data.Notes, Location: data.Location}
+	input := calendar.EntryData{Kind: kind, Title: data.Title, Notes: data.Notes}
 	if data.Timing == nil {
 		return input, nil
 	}
 	switch value := data.Timing.Value.(type) {
-	case *v1.CalendarTiming_TimedEvent:
-		if value.TimedEvent == nil || value.TimedEvent.StartAt == nil || value.TimedEvent.EndAt == nil {
-			return input, calendar.ErrInvalid
-		}
-		input.StartAt, input.EndAt = value.TimedEvent.StartAt, value.TimedEvent.EndAt
-	case *v1.CalendarTiming_AllDayEvent:
-		if value.AllDayEvent == nil || value.AllDayEvent.StartDate == "" || value.AllDayEvent.EndDate == "" {
-			return input, calendar.ErrInvalid
-		}
-		input.StartDate, input.EndDate = value.AllDayEvent.StartDate, value.AllDayEvent.EndDate
 	case *v1.CalendarTiming_DueAt:
 		input.DueAt = &value.DueAt
 	case *v1.CalendarTiming_DueDate:
@@ -125,21 +113,8 @@ func calendarEntryInput(data *v1.CalendarEntryData) (calendar.EntryData, error) 
 func asCalendarEntry(value calendar.Entry) *v1.CalendarEntry {
 	data := value.Data
 	out := &v1.CalendarEntryData{Title: data.Title, Notes: data.Notes}
-	switch data.Kind {
-	case calendar.KindEvent:
-		out.Kind = v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_EVENT
-	case calendar.KindTask:
-		out.Kind = v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_TASK
-	}
+	out.Kind = v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_TASK
 	switch {
-	case data.StartAt != nil:
-		out.Timing = &v1.CalendarTiming{Value: &v1.CalendarTiming_TimedEvent{
-			TimedEvent: &v1.CalendarTimedEvent{StartAt: data.StartAt, EndAt: data.EndAt},
-		}}
-	case data.StartDate != "":
-		out.Timing = &v1.CalendarTiming{Value: &v1.CalendarTiming_AllDayEvent{
-			AllDayEvent: &v1.CalendarAllDayEvent{StartDate: data.StartDate, EndDate: data.EndDate},
-		}}
 	case data.DueAt != nil:
 		out.Timing = &v1.CalendarTiming{Value: &v1.CalendarTiming_DueAt{DueAt: *data.DueAt}}
 	case data.DueDate != "":

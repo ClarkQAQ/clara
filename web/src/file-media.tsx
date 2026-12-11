@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { Pause, Play } from 'lucide-react'
-import { prepareFilePreview, type FilePreviewGrant } from './api'
+import { prepareDownload, prepareFilePreview, type FilePreviewGrant } from './api'
 import type { MediaPreviewKind, PreviewFile } from './file-preview-types'
 import { mediaTime, waveformPeaks } from './file-waveform'
 import { formatBytes } from './workspace'
@@ -111,8 +111,8 @@ export function FileMediaContent({name, kind, source, onError, onMetadata = igno
   return <img className="file-image" src={source.url} alt={name} decoding="async" onError={() => onError()} />
 }
 
-export function FileMedia({ file, kind, grant, onError, preventResume = false }: {
-  file: PreviewFile; kind: MediaPreviewKind; grant: FilePreviewGrant; onError: () => void; preventResume?: boolean
+export function FileMedia({ nodeId, file, kind, grant, onError, preventResume = false }: {
+  nodeId?:string; file: PreviewFile; kind: MediaPreviewKind; grant: FilePreviewGrant; onError: () => void; preventResume?: boolean
 }) {
   const [renewed, setRenewed] = useState<{original: FilePreviewGrant; replacement: FilePreviewGrant}>()
   const active = renewed?.original === grant ? renewed.replacement : grant
@@ -132,7 +132,7 @@ export function FileMedia({ file, kind, grant, onError, preventResume = false }:
     if (renewal.current || resume.current?.replacingSource) return true
     const request = new AbortController()
     renewal.current = request
-    void prepareFilePreview(file.path, request.signal).then(next => {
+    void (nodeId ? prepareDownload({kind:'library',entryId:nodeId},'preview',request.signal) : prepareFilePreview(file.path, request.signal)).then(next => {
       if (request.signal.aborted) return
       if (next.revision !== active.revision || next.url === active.url || next.expiresAt <= Date.now() + grantRefreshLead) onError()
       else {

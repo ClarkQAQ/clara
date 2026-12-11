@@ -78,10 +78,16 @@ const (
 	EdgeEmailChanges = "email_changes"
 	// EdgeEmailChangeNotices holds the string denoting the email_change_notices edge name in mutations.
 	EdgeEmailChangeNotices = "email_change_notices"
+	// EdgeMfa holds the string denoting the mfa edge name in mutations.
+	EdgeMfa = "mfa"
+	// EdgeMfaChallenges holds the string denoting the mfa_challenges edge name in mutations.
+	EdgeMfaChallenges = "mfa_challenges"
 	// EdgeResidentAgents holds the string denoting the resident_agents edge name in mutations.
 	EdgeResidentAgents = "resident_agents"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
+	// EdgeTrustedDevices holds the string denoting the trusted_devices edge name in mutations.
+	EdgeTrustedDevices = "trusted_devices"
 	// EdgeSidebarGroups holds the string denoting the sidebar_groups edge name in mutations.
 	EdgeSidebarGroups = "sidebar_groups"
 	// EdgeSidebarVersions holds the string denoting the sidebar_versions edge name in mutations.
@@ -267,6 +273,20 @@ const (
 	EmailChangeNoticesInverseTable = "email_change_notices"
 	// EmailChangeNoticesColumn is the table column denoting the email_change_notices relation/edge.
 	EmailChangeNoticesColumn = "account_id"
+	// MfaTable is the table that holds the mfa relation/edge.
+	MfaTable = "account_mfa"
+	// MfaInverseTable is the table name for the AccountMFA entity.
+	// It exists in this package in order to avoid circular dependency with the "accountmfa" package.
+	MfaInverseTable = "account_mfa"
+	// MfaColumn is the table column denoting the mfa relation/edge.
+	MfaColumn = "account_id"
+	// MfaChallengesTable is the table that holds the mfa_challenges relation/edge.
+	MfaChallengesTable = "mfa_challenges"
+	// MfaChallengesInverseTable is the table name for the MFAChallenge entity.
+	// It exists in this package in order to avoid circular dependency with the "mfachallenge" package.
+	MfaChallengesInverseTable = "mfa_challenges"
+	// MfaChallengesColumn is the table column denoting the mfa_challenges relation/edge.
+	MfaChallengesColumn = "account_id"
 	// ResidentAgentsTable is the table that holds the resident_agents relation/edge.
 	ResidentAgentsTable = "resident_agents"
 	// ResidentAgentsInverseTable is the table name for the ResidentAgent entity.
@@ -281,6 +301,13 @@ const (
 	SessionsInverseTable = "sessions"
 	// SessionsColumn is the table column denoting the sessions relation/edge.
 	SessionsColumn = "account_id"
+	// TrustedDevicesTable is the table that holds the trusted_devices relation/edge.
+	TrustedDevicesTable = "trusted_devices"
+	// TrustedDevicesInverseTable is the table name for the TrustedDevice entity.
+	// It exists in this package in order to avoid circular dependency with the "trusteddevice" package.
+	TrustedDevicesInverseTable = "trusted_devices"
+	// TrustedDevicesColumn is the table column denoting the trusted_devices relation/edge.
+	TrustedDevicesColumn = "account_id"
 	// SidebarGroupsTable is the table that holds the sidebar_groups relation/edge.
 	SidebarGroupsTable = "sidebar_groups"
 	// SidebarGroupsInverseTable is the table name for the SidebarGroup entity.
@@ -733,6 +760,27 @@ func ByEmailChangeNotices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOptio
 	}
 }
 
+// ByMfaField orders the results by mfa field.
+func ByMfaField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMfaStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByMfaChallengesCount orders the results by mfa_challenges count.
+func ByMfaChallengesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newMfaChallengesStep(), opts...)
+	}
+}
+
+// ByMfaChallenges orders the results by mfa_challenges terms.
+func ByMfaChallenges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMfaChallengesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByResidentAgentsField orders the results by resident_agents field.
 func ByResidentAgentsField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -751,6 +799,20 @@ func BySessionsCount(opts ...sql.OrderTermOption) OrderOption {
 func BySessions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newSessionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTrustedDevicesCount orders the results by trusted_devices count.
+func ByTrustedDevicesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTrustedDevicesStep(), opts...)
+	}
+}
+
+// ByTrustedDevices orders the results by trusted_devices terms.
+func ByTrustedDevices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTrustedDevicesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -991,6 +1053,20 @@ func newEmailChangeNoticesStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangeNoticesTable, EmailChangeNoticesColumn),
 	)
 }
+func newMfaStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MfaInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, MfaTable, MfaColumn),
+	)
+}
+func newMfaChallengesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MfaChallengesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, MfaChallengesTable, MfaChallengesColumn),
+	)
+}
 func newResidentAgentsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1003,6 +1079,13 @@ func newSessionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SessionsInverseTable, SessionFieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
+	)
+}
+func newTrustedDevicesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TrustedDevicesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TrustedDevicesTable, TrustedDevicesColumn),
 	)
 }
 func newSidebarGroupsStep() *sqlgraph.Step {

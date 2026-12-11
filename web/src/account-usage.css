@@ -35,17 +35,28 @@
 }
 
 .rail-usage .usage-popover {
-  inset-inline-start: calc(100% + (var(--rail) - var(--action-height)) / 2 + 6px);
-  inset-block-end: 0;
   display: flex;
   flex-direction: column;
-  width: min(260px, calc(100dvw - var(--rail) - 14px));
+  width: min(260px, calc(100dvw - 14px));
   min-width: 0;
   max-height: calc(var(--visible-height, 100dvh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)) - var(--action-height) - 16px);
   visibility: hidden;
   opacity: 0;
   translate: -4px;
   transition: opacity 100ms ease-in, visibility 0s 100ms, translate 0s 100ms;
+}
+
+.shell .workspace-account .rail-usage .usage-popover {
+  position: fixed;
+  inset: auto auto max(8px, env(safe-area-inset-bottom)) calc(var(--side) + 5px);
+  max-width: calc(100vw - 16px);
+  z-index: 15;
+}
+
+@media (max-width: 760px) {
+  .shell .workspace-account .rail-usage .usage-popover {
+    inset: auto auto calc(max(8px, env(safe-area-inset-bottom)) + 54px) 8px;
+  }
 }
 
 .rail-usage .usage-popover[data-open='true'] {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -19,19 +20,23 @@ import (
 type searchInput struct {
 	Path   string `json:"path,omitempty" description:"An account search root. Omit to search all available account roots."`
 	Query  string `json:"query" description:"A short keyword or phrase for path, metadata, and indexed text search."`
-	Cursor string `json:"cursor,omitempty" description:"The next_cursor from a result with the same root and query."`
+	Kind   string `json:"kind,omitempty" enum:"memory,skill,skill_pack,sticker,sticker_pack,space,page" description:"Restrict results to a library entry type. Memory selects long-term documents from the account index."`
+	Cursor string `json:"cursor,omitempty" description:"The next_cursor from a result with the same root, query, and kind."`
 }
 
 type searchResultHit struct {
-	Path    string `json:"path"`
-	Kind    string `json:"kind"`
-	Title   string `json:"title,omitempty"`
-	Snippet string `json:"snippet,omitempty"`
+	Path        string   `json:"path"`
+	Kind        string   `json:"kind"`
+	EntryKind   string   `json:"entry_kind,omitempty"`
+	Title       string   `json:"title,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	Snippet     string   `json:"snippet,omitempty"`
 }
 
 func (f *fileTools) Search() tool.Tool {
 	return f.describePaths(tool.Func(tool.Definition{Name: "search",
-		Description: "Search paths, metadata, and indexed text across account storage. Use read or stat on matching paths. Continue with next_cursor.",
+		Description: "Search paths, metadata, and indexed text across account storage. Use kind to find a specific library entry type. Results include entry_kind when available. Use read or stat on matching paths. A skill directory contains its SKILL.md. Continue with next_cursor.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true}, f.storage.indexedSearch))
 }
 
@@ -46,7 +51,7 @@ func (f Files) indexedSearch(ctx context.Context, in searchInput) (tool.Result, 
 	if target.Scheme != "local" {
 		return tool.ErrorResult("Search requires an account storage path. Use grep or glob for a device."), nil
 	}
-	page, err := f.namespace().search(ctx, target.Path, in.Query, in.Cursor, 12)
+	page, err := f.namespace().search(ctx, target.Path, in.Query, in.Kind, in.Cursor, 12)
 	if err != nil {
 		return tool.ErrorResult(err.Error()), nil
 	}
@@ -60,8 +65,15 @@ func (f Files) indexedSearch(ctx context.Context, in searchInput) (tool.Result, 
 		if title == "" {
 			title, _ = hit.Entry.Meta["name"].(string)
 		}
-		hits = append(hits, searchResultHit{Path: (Target{Scheme: "local", Path: hit.Entry.Path}).String(),
-			Kind: kind, Title: searchTextLimit(title, 240), Snippet: searchTextLimit(hit.Snippet, 480)})
+		if title == "" {
+			title = hit.Name
+		}
+		description, _ := hit.Entry.Meta["description"].(string)
+		hits = append(hits, searchResultHit{
+			Path: (Target{Scheme: "local", Path: hit.Entry.Path}).String(), Kind: kind, EntryKind: hit.EntryKind,
+			Title: searchTextLimit(title, 240), Description: searchTextLimit(description, 600),
+			Tags: searchTags(hit.Entry.Meta["tags"]), Snippet: searchTextLimit(hit.Snippet, 480),
+		})
 	}
 	encoded, err := json.Marshal(struct {
 		Hits       []searchResultHit `json:"hits"`
@@ -83,15 +95,44 @@ func searchTextLimit(text string, limit int) string {
 	return text[:limit] + "…"
 }
 
+func searchTags(value any) []string {
+	var tags []string
+	switch items := value.(type) {
+	case []string:
+		for _, tag := range items[:min(len(items), 20)] {
+			tags = append(tags, searchTextLimit(tag, 320))
+		}
+	case []any:
+		for _, item := range items[:min(len(items), 20)] {
+			if tag, ok := item.(string); ok {
+				tags = append(tags, searchTextLimit(tag, 320))
+			}
+		}
+	}
+	return tags
+}
+
 type searchCursor struct {
 	Key    string `json:"key"`
 	Cursor string `json:"cursor"`
 	Source int    `json:"source"`
 }
 
-func (n Namespace) search(ctx context.Context, name, query, cursor string, limit int) (blob.SearchPage, error) {
+func (n Namespace) search(ctx context.Context, name, query, kind, cursor string, limit int) (blob.SearchPage, error) {
 	query = strings.TrimSpace(query)
 	if query == "" || len(query) > 512 || !utf8.ValidString(query) {
+		return blob.SearchPage{}, fs.ErrInvalid
+	}
+	var scope blob.Scope
+	switch kind {
+	case "", "space", "page":
+	case "memory":
+		scope = blob.Index
+	case "skill", "skill_pack":
+		scope = blob.SkillPacks
+	case "sticker", "sticker_pack":
+		scope = blob.StickerPacks
+	default:
 		return blob.SearchPage{}, fs.ErrInvalid
 	}
 	entry, err := n.lookup(name)
@@ -110,7 +151,13 @@ func (n Namespace) search(ctx context.Context, name, query, cursor string, limit
 			return blob.SearchPage{}, err
 		}
 		if n.ConversationFiles != nil && (entry.virtual == "/" || entry.virtual == MountRoot) {
-			conversationPath = blob.ConversationFileRoot
+			conversationPath = blob.LibraryFileRoot
+		}
+	}
+	if kind != "" {
+		roots = slices.DeleteFunc(roots, func(root blob.SearchRoot) bool { return scope == "" || root.Scope != scope })
+		for i := range roots {
+			roots[i].Kind = kind
 		}
 	}
 	if len(roots) > 0 {
@@ -118,22 +165,34 @@ func (n Namespace) search(ctx context.Context, name, query, cursor string, limit
 			return n.Store.SearchNodes(ctx, n.Account, roots, query, cursor, limit)
 		})
 	}
-	if conversationPath != "" && n.ConversationFiles != nil && n.ConversationFiles.Search != nil {
+	if kind == "" && conversationPath != "" && n.ConversationFiles != nil && n.ConversationFiles.Search != nil {
 		conversationID = n.ConversationFiles.ConversationID
 		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {
 			return n.ConversationFiles.Search(ctx, conversationPath, query, cursor, limit)
 		})
 	}
-	if wikiPath != "" {
+	addWiki := func(wikiKind string, search func(context.Context, string, string, string, string, int) (blob.SearchPage, error)) {
+		if wikiPath == "" || kind != "" && kind != wikiKind {
+			return
+		}
 		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {
-			result, err := n.Wiki.StorageSearch(ctx, n.Account, wikiPath, query, cursor, limit)
+			result, err := search(ctx, n.Account, wikiPath, query, cursor, limit)
 			for i := range result.Hits {
 				result.Hits[i].Entry.Path = path.Join(WikiRoot, result.Hits[i].Entry.Path)
+				result.Hits[i].EntryKind = wikiKind
 			}
 			return result, err
 		})
 	}
-	key := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join([]string{n.Account, n.Root, entry.virtual, conversationID, query}, "\x00"))))
+	if n.Wiki != nil {
+		addWiki("page", n.Wiki.StorageSearch)
+		addWiki("space", n.Wiki.StorageSearchSpaces)
+	}
+	keys := []string{n.Account, n.Root, entry.virtual, conversationID, query}
+	if kind != "" {
+		keys = append(keys, kind)
+	}
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(keys, "\x00"))))
 	position := searchCursor{Key: key}
 	if cursor != "" {
 		if len(cursor) > 32<<10 {

@@ -704,4 +704,3 @@
 .project-knowledge-sources p { margin:3px 0 8px; font-size:.88em; }
 .project-knowledge-options { display:grid; gap:6px; max-height:145px; overflow:auto; }
 .project-knowledge-options label { display:flex; gap:8px; align-items:center; }
-.project-knowledge-options input { accent-color:var(--accent); }

@@ -38,10 +38,18 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 	}
 	parent, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{Title: "\u7236\u9875\u9762", Markdown: "# \u7236\u9875\u9762\n"})
 	must(err)
-	child, err := service.CreatePage(ctx, "editor", space.ID, CreatePageInput{ParentID: parent.ID, Title: "\u5b50\u9875\u9762", Markdown: "# \u5b50\u9875\u9762\n"})
+	child, err := service.CreatePage(ctx, "editor", space.ID, CreatePageInput{Title: "\u5b50\u9875\u9762", Markdown: "# \u5b50\u9875\u9762\n"})
 	must(err)
-	must(service.DeletePage(ctx, "editor", space.ID, child.ID))
+	must(service.DB.WikiPage.UpdateOneID(child.ID).SetParentID(parent.ID).Exec(ctx))
+	child, err = service.UpdatePage(ctx, "editor", space.ID, child.ID, UpdatePageInput{
+		Title: child.Title, BaseRevision: child.Revision, BaseMetadataRevision: &child.MetadataRevision,
+	})
+	must(err)
 	must(service.DeletePage(ctx, "editor", space.ID, parent.ID))
+	if active, err := service.GetPage(ctx, "editor", space.ID, child.ID); err != nil || active.ParentID != "" || active.Markdown != child.Markdown {
+		t.Fatalf("legacy page after former parent is trashed = %+v, %v", active, err)
+	}
+	must(service.DeletePage(ctx, "editor", space.ID, child.ID))
 	archived, err := service.CreateSpace(ctx, "owner", "\u5f85\u5220\u9664\u7684\u8d44\u6599\u7a7a\u95f4", "")
 	must(err)
 	archivedPage, err := service.CreatePage(ctx, "owner", archived.ID, CreatePageInput{
@@ -78,6 +86,9 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 	}
 	assertTrash("viewer")
 	assertTrash("other")
+	if list, err := service.SearchTrash(ctx, "viewer", "页面", ""); err != nil || len(list.Items) != 0 {
+		t.Fatalf("viewer search = %+v, %v", list, err)
+	}
 	if err := service.RestorePage(ctx, "viewer", space.ID, parent.ID); !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("viewer restore = %v", err)
 	}
@@ -100,6 +111,9 @@ func verifyKnowledgeTrashPermissions(t *testing.T, databaseURL string) {
 	must(service.RestorePage(ctx, "editor", space.ID, child.ID))
 	if page, err := service.GetPage(ctx, "editor", space.ID, child.ID); err != nil || page.ParentID != "" || page.Markdown != child.Markdown {
 		t.Fatalf("restored child = %+v, %v", page, err)
+	}
+	if stored, err := service.DB.WikiPage.Get(ctx, child.ID); err != nil || stored.ParentID != parent.ID {
+		t.Fatalf("stored legacy relationship = %+v, %v", stored, err)
 	}
 
 	private, err := service.CreateSpace(ctx, "editor", "\u7f16\u8f91\u8005\u81ea\u6709\u7a7a\u95f4", "")
@@ -132,7 +146,7 @@ func verifyKnowledgeTrashPagination(t *testing.T, databaseURL string) {
 	deletedAt := time.Now().Add(-time.Minute).UnixMilli()
 	createPage := func(pageID string, deletedAt int64) {
 		t.Helper()
-		if err := service.DB.WikiPage.Create().SetID(pageID).SetSpaceID(space.ID).SetTitle(pageID).
+		if err := service.DB.WikiPage.Create().SetID(pageID).SetSpaceID(space.ID).SetTitle("搜索 " + pageID).
 			SetDescription("").SetTags([]string{}).SetDocument(json.RawMessage(`{}`)).
 			SetCreatedAt(deletedAt).SetUpdatedAt(deletedAt).SetDeletedAt(deletedAt).Exec(ctx); err != nil {
 			t.Fatal(err)
@@ -186,6 +200,17 @@ func verifyKnowledgeTrashPagination(t *testing.T, databaseURL string) {
 	}
 	if cursor != "" || !slices.Equal(got, wanted) {
 		t.Fatalf("trash pages = %v, next cursor %q, want %v", got, cursor, wanted)
+	}
+	firstSearch, err := service.SearchTrash(ctx, "owner", " 搜索 PAGE- ", "")
+	if err != nil || len(firstSearch.Items) != pageSize || firstSearch.NextCursor == "" {
+		t.Fatalf("first search page size = %d, cursor %q, %v", len(firstSearch.Items), firstSearch.NextCursor, err)
+	}
+	lastSearch, err := service.SearchTrash(ctx, "owner", "搜索 PAGE-", firstSearch.NextCursor)
+	if err != nil || len(lastSearch.Items) != extraPerType || lastSearch.NextCursor != "" || lastSearch.Items[0].PageID != wanted[pageSize] {
+		t.Fatalf("last search page = %+v, %v", lastSearch, err)
+	}
+	if _, err := service.SearchTrash(ctx, "owner", "空间", firstSearch.NextCursor); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("search cursor from a different query = %v", err)
 	}
 	if err := service.RestorePage(ctx, "owner", space.ID, "expired-page"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("restore expired page = %v", err)

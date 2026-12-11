@@ -280,7 +280,7 @@ message DeleteFileRequest {
 // DeleteFileResponse confirms that deletion succeeded.
 message DeleteFileResponse {}
 
-// DeleteFileTarget identifies a file or directory to delete by ID and path.
+// DeleteFileTarget identifies a file or directory by ID. An optional workspace path must still match.
 message DeleteFileTarget {
   string id = 1;
   string path = 2;
@@ -311,12 +311,16 @@ message TrashItem {
   int64 expires_at = 6;
   // Whether this item is an attachment from a conversation.
   bool conversation_file = 7;
+  // Renderable library type, such as image, folder, or document.
+  string library_kind = 8;
 }
 
 // ListTrashRequest lists the current account's trashed entries with pagination.
 message ListTrashRequest {
   // nextPageToken returned by the previous page. Empty reads the first page.
   string page_token = 1;
+  // Case-insensitive substring of the original path. Empty lists all entries.
+  string query = 2;
 }
 
 // ListTrashResponse returns restorable trash entries and pagination data.

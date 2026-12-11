@@ -30,6 +30,15 @@ func (s *Service) workspaceOptions(j job) agentfs.WorkspaceOptions {
 				})
 				return content, err
 			},
+			ListFolder: func(ctx context.Context, name string) ([]blob.Entry, error) {
+				var entries []blob.Entry
+				err := s.DB.Read(ctx, func(tx *ent.Tx) error {
+					var err error
+					entries, err = s.Blobs.ListChatFolder(ctx, tx, j.account, j.conversation, name)
+					return err
+				})
+				return entries, err
+			},
 			Search: func(ctx context.Context, name, query, cursor string, limit int) (blob.SearchPage, error) {
 				return s.Blobs.SearchConversationWorkspaceFiles(ctx, j.account, j.conversation, name, query, cursor, limit)
 			},

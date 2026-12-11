@@ -27,29 +27,47 @@ func (s *Store) DeleteFiles(ctx context.Context, account string, targets []Delet
 		client := tx.Client()
 		conversation := s.Scope(ConversationFiles)
 		selected := make([]selection, 0, len(targets))
-		seen := make(map[int64]DeleteFileTarget, len(targets))
+		seen := make(map[string]DeleteFileTarget, len(targets))
 		recursiveDirectories := make(map[string]bool)
 		for _, target := range targets {
-			id, err := storageID(target.ID)
-			if err != nil {
-				return err
+			if !ValidFileID(target.ID) {
+				return fs.ErrInvalid
 			}
-			if previous, duplicate := seen[id]; duplicate {
+			if previous, duplicate := seen[target.ID]; duplicate {
 				if previous != target {
 					return fs.ErrInvalid
 				}
 				continue
 			}
-			seen[id] = target
+			seen[target.ID] = target
 			scope := s.ScopedStore
+			physical := target.Path
 			if target.ConversationFile {
-				scope = conversation
+				if node := ChatFileID(target.Path); node != "" {
+					if node != target.ID {
+						return fs.ErrInvalid
+					}
+					row, err := scope.nodes(client, account).Where(file.PublicIDEQ(target.ID), file.OriginConversationIDNEQ("")).Only(ctx)
+					if err != nil {
+						return fileError(err)
+					}
+					physical = string(row.Path)
+				} else {
+					scope = conversation
+				}
 			}
-			name, err := scope.mutableTree(target.Path)
-			if err != nil || name != target.Path {
+			if !target.ConversationFile && physical == "" {
+				row, err := scope.nodes(client, account).Where(file.PublicIDEQ(target.ID)).Only(ctx)
+				if err != nil {
+					return fileError(err)
+				}
+				physical = string(row.Path)
+			}
+			name, err := scope.mutableTree(physical)
+			if err != nil || name != physical {
 				return fs.ErrInvalid
 			}
-			query := scope.nodes(client, account).Where(file.IDEQ(id), filePath(name)).WithBlob()
+			query := scope.nodes(client, account).Where(file.PublicIDEQ(target.ID), filePath(name)).WithBlob()
 			if target.ConversationFile {
 				if target.Recursive {
 					return fs.ErrInvalid

@@ -1,69 +1,54 @@
 .account-settings {
   display: grid;
   min-width: 0;
-  gap: 16px;
+  gap: 24px;
 }
 
-.account-overview {
-  display: flex;
-  align-items: center;
-  gap: 12px 16px;
-  padding-block: 4px 8px;
-}
-
-.account-overview .account-overview-avatar {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  font-size: calc(20rem / 14);
-}
-
-.account-overview-identity {
-  display: grid;
-  flex: 1 1 10rem;
-  min-width: 0;
-  gap: 2px;
-  overflow-wrap: anywhere;
-}
-
-.account-overview-identity > strong,
-.account-overview-email {
-  font-size: calc(18rem / 14);
-  font-weight: 600;
-}
-
-.account-overview-identity > span {
-  word-break: break-all;
-}
-
+.account-details .settings-row-controls,
 .account-nostr-pubkey {
   overflow-wrap: anywhere;
 }
 
-.account-overview-actions:not(:empty) {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
+.account-details .settings-row-controls {
+  max-inline-size: 66%;
+  text-align: end;
+  color: var(--text-secondary);
 }
 
-.account-settings > .settings-tabs,
-.account-tab-panel > .settings-group + .settings-group {
+.account-settings > .settings-group + .settings-group {
   margin-block: 0;
 }
 
-.account-tab-panel:not([hidden]) {
-  display: grid;
-  min-width: 0;
-  gap: var(--settings-group-gap);
+.account-page-description {
+  color: var(--text-secondary);
 }
 
-.account-tab-panel .settings-row-text svg {
-  display: inline-block;
+.account-security-link {
+  width: 100%;
+  text-align: start;
+}
+
+.account-security-link:hover .settings-row-text {
+  color: var(--foreground);
+}
+
+.account-security-link > svg,
+.account-session-label > svg,
+.account-settings .settings-row-text > span > svg {
+  flex: none;
   width: 16px;
   height: 16px;
-  margin-inline-end: 8px;
   color: var(--muted);
+}
+
+.account-settings .settings-row-text > span:not(.account-session-label) > svg {
+  display: inline-block;
+  margin-inline-end: 8px;
   vertical-align: -3px;
+}
+
+.account-passkeys .settings-group-actions {
+  margin-inline-start: auto;
 }
 
 .account-list-status {
@@ -77,11 +62,6 @@
   gap: 4px 8px;
 }
 
-.account-tab-panel .account-session-label > svg {
-  flex: none;
-  margin-inline-end: 0;
-}
-
 .account-session-current {
   color: var(--text-secondary);
   font-size: 0.875rem;
@@ -89,13 +69,67 @@
 
 .account-session-row > .settings-row-controls {
   flex: none;
+  max-inline-size: 100%;
 }
 
-.account-api-key {
-  width: min(100%, 52ch);
+.account-history-continuation {
+  justify-self: center;
+}
+
+.account-session-footer {
+  justify-self: end;
+}
+
+.account-authenticator-alternate {
+  justify-self: start;
+  text-align: start;
+}
+
+.account-authenticator-qr {
+  display: grid;
+  justify-self: center;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.account-authenticator-secret {
+  display: grid;
+  gap: 6px;
+}
+
+.account-authenticator-copy {
+  display: flex;
+  gap: 8px;
+}
+
+.account-authenticator-copy input {
+  flex: 1;
+}
+
+.account-recovery-codes {
+  width: 100%;
+  resize: none;
+  font-family: ui-monospace, monospace;
+}
+
+.setting-row.account-api-key-row {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.account-api-key-row > .account-api-key {
+  flex: 1 1 28ch;
+  width: 100%;
   min-width: 0;
-  font-family: monospace;
+  min-height: var(--action-height);
+  font-family: ui-monospace, monospace;
   font-size: var(--code-size);
+}
+
+.account-api-key-row > .settings-row-controls {
+  margin-inline-start: auto;
 }
 
 .account-security-description {
@@ -166,31 +200,7 @@
 }
 
 @media (max-width: 760px) {
-  .account-overview {
-    flex-wrap: wrap;
-  }
-
-  .account-overview .account-overview-avatar {
-    width: 48px;
-    height: 48px;
-  }
-
   .account-security-dialog .dialog-content {
     padding: 16px;
-  }
-}
-
-@media (max-width: 520px) {
-  .account-overview {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .account-overview-actions {
-    grid-column: 2;
-  }
-
-  .account-overview-actions:empty {
-    display: none;
   }
 }

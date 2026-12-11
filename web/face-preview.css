@@ -182,13 +182,16 @@ h2 {
   align-items: center;
   gap: 10px;
 }
+.checkboxes {
+  --accent: #9d527a;
+  --foreground: #493c49;
+  --control: #fff;
+  --checkbox-border: #a995a5;
+}
 .checkboxes label {
   gap: 5px;
   min-height: 36px;
   cursor: pointer;
-}
-.checkboxes input {
-  accent-color: #c57da7;
 }
 .reset {
   margin-top: 20px;

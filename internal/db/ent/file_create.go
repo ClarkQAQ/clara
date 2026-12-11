@@ -24,6 +24,20 @@ type FileCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetPublicID sets the "public_id" field.
+func (_c *FileCreate) SetPublicID(v string) *FileCreate {
+	_c.mutation.SetPublicID(v)
+	return _c
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_c *FileCreate) SetNillablePublicID(v *string) *FileCreate {
+	if v != nil {
+		_c.SetPublicID(*v)
+	}
+	return _c
+}
+
 // SetAccountID sets the "account_id" field.
 func (_c *FileCreate) SetAccountID(v string) *FileCreate {
 	_c.mutation.SetAccountID(v)
@@ -40,6 +54,118 @@ func (_c *FileCreate) SetKind(v string) *FileCreate {
 func (_c *FileCreate) SetNillableKind(v *string) *FileCreate {
 	if v != nil {
 		_c.SetKind(*v)
+	}
+	return _c
+}
+
+// SetLibraryKind sets the "library_kind" field.
+func (_c *FileCreate) SetLibraryKind(v string) *FileCreate {
+	_c.mutation.SetLibraryKind(v)
+	return _c
+}
+
+// SetNillableLibraryKind sets the "library_kind" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibraryKind(v *string) *FileCreate {
+	if v != nil {
+		_c.SetLibraryKind(*v)
+	}
+	return _c
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (_c *FileCreate) SetLibrarySource(v string) *FileCreate {
+	_c.mutation.SetLibrarySource(v)
+	return _c
+}
+
+// SetNillableLibrarySource sets the "library_source" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibrarySource(v *string) *FileCreate {
+	if v != nil {
+		_c.SetLibrarySource(*v)
+	}
+	return _c
+}
+
+// SetLibraryName sets the "library_name" field.
+func (_c *FileCreate) SetLibraryName(v string) *FileCreate {
+	_c.mutation.SetLibraryName(v)
+	return _c
+}
+
+// SetNillableLibraryName sets the "library_name" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibraryName(v *string) *FileCreate {
+	if v != nil {
+		_c.SetLibraryName(*v)
+	}
+	return _c
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (_c *FileCreate) SetLibraryParentID(v int64) *FileCreate {
+	_c.mutation.SetLibraryParentID(v)
+	return _c
+}
+
+// SetNillableLibraryParentID sets the "library_parent_id" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibraryParentID(v *int64) *FileCreate {
+	if v != nil {
+		_c.SetLibraryParentID(*v)
+	}
+	return _c
+}
+
+// SetLibrarySpaceID sets the "library_space_id" field.
+func (_c *FileCreate) SetLibrarySpaceID(v string) *FileCreate {
+	_c.mutation.SetLibrarySpaceID(v)
+	return _c
+}
+
+// SetNillableLibrarySpaceID sets the "library_space_id" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibrarySpaceID(v *string) *FileCreate {
+	if v != nil {
+		_c.SetLibrarySpaceID(*v)
+	}
+	return _c
+}
+
+// SetLibraryPageID sets the "library_page_id" field.
+func (_c *FileCreate) SetLibraryPageID(v string) *FileCreate {
+	_c.mutation.SetLibraryPageID(v)
+	return _c
+}
+
+// SetNillableLibraryPageID sets the "library_page_id" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibraryPageID(v *string) *FileCreate {
+	if v != nil {
+		_c.SetLibraryPageID(*v)
+	}
+	return _c
+}
+
+// SetLibraryHidden sets the "library_hidden" field.
+func (_c *FileCreate) SetLibraryHidden(v bool) *FileCreate {
+	_c.mutation.SetLibraryHidden(v)
+	return _c
+}
+
+// SetNillableLibraryHidden sets the "library_hidden" field if the given value is not nil.
+func (_c *FileCreate) SetNillableLibraryHidden(v *bool) *FileCreate {
+	if v != nil {
+		_c.SetLibraryHidden(*v)
+	}
+	return _c
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *FileCreate) SetCreatedAt(v int64) *FileCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *FileCreate) SetNillableCreatedAt(v *int64) *FileCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
 	}
 	return _c
 }
@@ -253,9 +379,48 @@ func (_c *FileCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *FileCreate) defaults() error {
+	if _, ok := _c.mutation.PublicID(); !ok {
+		if file.DefaultPublicID == nil {
+			return fmt.Errorf("ent: uninitialized file.DefaultPublicID (forgotten import ent/runtime?)")
+		}
+		v := file.DefaultPublicID()
+		_c.mutation.SetPublicID(v)
+	}
 	if _, ok := _c.mutation.Kind(); !ok {
 		v := file.DefaultKind
 		_c.mutation.SetKind(v)
+	}
+	if _, ok := _c.mutation.LibraryKind(); !ok {
+		v := file.DefaultLibraryKind
+		_c.mutation.SetLibraryKind(v)
+	}
+	if _, ok := _c.mutation.LibrarySource(); !ok {
+		v := file.DefaultLibrarySource
+		_c.mutation.SetLibrarySource(v)
+	}
+	if _, ok := _c.mutation.LibraryName(); !ok {
+		v := file.DefaultLibraryName
+		_c.mutation.SetLibraryName(v)
+	}
+	if _, ok := _c.mutation.LibraryParentID(); !ok {
+		v := file.DefaultLibraryParentID
+		_c.mutation.SetLibraryParentID(v)
+	}
+	if _, ok := _c.mutation.LibrarySpaceID(); !ok {
+		v := file.DefaultLibrarySpaceID
+		_c.mutation.SetLibrarySpaceID(v)
+	}
+	if _, ok := _c.mutation.LibraryPageID(); !ok {
+		v := file.DefaultLibraryPageID
+		_c.mutation.SetLibraryPageID(v)
+	}
+	if _, ok := _c.mutation.LibraryHidden(); !ok {
+		v := file.DefaultLibraryHidden
+		_c.mutation.SetLibraryHidden(v)
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := file.DefaultCreatedAt
+		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.SearchPath(); !ok {
 		v := file.DefaultSearchPath
@@ -295,6 +460,30 @@ func (_c *FileCreate) check() error {
 	}
 	if _, ok := _c.mutation.Kind(); !ok {
 		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "File.kind"`)}
+	}
+	if _, ok := _c.mutation.LibraryKind(); !ok {
+		return &ValidationError{Name: "library_kind", err: errors.New(`ent: missing required field "File.library_kind"`)}
+	}
+	if _, ok := _c.mutation.LibrarySource(); !ok {
+		return &ValidationError{Name: "library_source", err: errors.New(`ent: missing required field "File.library_source"`)}
+	}
+	if _, ok := _c.mutation.LibraryName(); !ok {
+		return &ValidationError{Name: "library_name", err: errors.New(`ent: missing required field "File.library_name"`)}
+	}
+	if _, ok := _c.mutation.LibraryParentID(); !ok {
+		return &ValidationError{Name: "library_parent_id", err: errors.New(`ent: missing required field "File.library_parent_id"`)}
+	}
+	if _, ok := _c.mutation.LibrarySpaceID(); !ok {
+		return &ValidationError{Name: "library_space_id", err: errors.New(`ent: missing required field "File.library_space_id"`)}
+	}
+	if _, ok := _c.mutation.LibraryPageID(); !ok {
+		return &ValidationError{Name: "library_page_id", err: errors.New(`ent: missing required field "File.library_page_id"`)}
+	}
+	if _, ok := _c.mutation.LibraryHidden(); !ok {
+		return &ValidationError{Name: "library_hidden", err: errors.New(`ent: missing required field "File.library_hidden"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "File.created_at"`)}
 	}
 	if _, ok := _c.mutation.Path(); !ok {
 		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "File.path"`)}
@@ -375,9 +564,45 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.PublicID(); ok {
+		_spec.SetField(file.FieldPublicID, field.TypeString, value)
+		_node.PublicID = value
+	}
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(file.FieldKind, field.TypeString, value)
 		_node.Kind = value
+	}
+	if value, ok := _c.mutation.LibraryKind(); ok {
+		_spec.SetField(file.FieldLibraryKind, field.TypeString, value)
+		_node.LibraryKind = value
+	}
+	if value, ok := _c.mutation.LibrarySource(); ok {
+		_spec.SetField(file.FieldLibrarySource, field.TypeString, value)
+		_node.LibrarySource = value
+	}
+	if value, ok := _c.mutation.LibraryName(); ok {
+		_spec.SetField(file.FieldLibraryName, field.TypeString, value)
+		_node.LibraryName = value
+	}
+	if value, ok := _c.mutation.LibraryParentID(); ok {
+		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
+		_node.LibraryParentID = value
+	}
+	if value, ok := _c.mutation.LibrarySpaceID(); ok {
+		_spec.SetField(file.FieldLibrarySpaceID, field.TypeString, value)
+		_node.LibrarySpaceID = value
+	}
+	if value, ok := _c.mutation.LibraryPageID(); ok {
+		_spec.SetField(file.FieldLibraryPageID, field.TypeString, value)
+		_node.LibraryPageID = value
+	}
+	if value, ok := _c.mutation.LibraryHidden(); ok {
+		_spec.SetField(file.FieldLibraryHidden, field.TypeBool, value)
+		_node.LibraryHidden = value
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(file.FieldCreatedAt, field.TypeInt64, value)
+		_node.CreatedAt = value
 	}
 	if value, ok := _c.mutation.Path(); ok {
 		_spec.SetField(file.FieldPath, field.TypeBytes, value)
@@ -468,7 +693,7 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.File.Create().
-//		SetAccountID(v).
+//		SetPublicID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -477,7 +702,7 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.FileUpsert) {
-//			SetAccountID(v+v).
+//			SetPublicID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *FileCreate) OnConflict(opts ...sql.ConflictOption) *FileUpsertOne {
@@ -513,6 +738,24 @@ type (
 	}
 )
 
+// SetPublicID sets the "public_id" field.
+func (u *FileUpsert) SetPublicID(v string) *FileUpsert {
+	u.Set(file.FieldPublicID, v)
+	return u
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *FileUpsert) UpdatePublicID() *FileUpsert {
+	u.SetExcluded(file.FieldPublicID)
+	return u
+}
+
+// ClearPublicID clears the value of the "public_id" field.
+func (u *FileUpsert) ClearPublicID() *FileUpsert {
+	u.SetNull(file.FieldPublicID)
+	return u
+}
+
 // SetAccountID sets the "account_id" field.
 func (u *FileUpsert) SetAccountID(v string) *FileUpsert {
 	u.Set(file.FieldAccountID, v)
@@ -534,6 +777,114 @@ func (u *FileUpsert) SetKind(v string) *FileUpsert {
 // UpdateKind sets the "kind" field to the value that was provided on create.
 func (u *FileUpsert) UpdateKind() *FileUpsert {
 	u.SetExcluded(file.FieldKind)
+	return u
+}
+
+// SetLibraryKind sets the "library_kind" field.
+func (u *FileUpsert) SetLibraryKind(v string) *FileUpsert {
+	u.Set(file.FieldLibraryKind, v)
+	return u
+}
+
+// UpdateLibraryKind sets the "library_kind" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibraryKind() *FileUpsert {
+	u.SetExcluded(file.FieldLibraryKind)
+	return u
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (u *FileUpsert) SetLibrarySource(v string) *FileUpsert {
+	u.Set(file.FieldLibrarySource, v)
+	return u
+}
+
+// UpdateLibrarySource sets the "library_source" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibrarySource() *FileUpsert {
+	u.SetExcluded(file.FieldLibrarySource)
+	return u
+}
+
+// SetLibraryName sets the "library_name" field.
+func (u *FileUpsert) SetLibraryName(v string) *FileUpsert {
+	u.Set(file.FieldLibraryName, v)
+	return u
+}
+
+// UpdateLibraryName sets the "library_name" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibraryName() *FileUpsert {
+	u.SetExcluded(file.FieldLibraryName)
+	return u
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (u *FileUpsert) SetLibraryParentID(v int64) *FileUpsert {
+	u.Set(file.FieldLibraryParentID, v)
+	return u
+}
+
+// UpdateLibraryParentID sets the "library_parent_id" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibraryParentID() *FileUpsert {
+	u.SetExcluded(file.FieldLibraryParentID)
+	return u
+}
+
+// AddLibraryParentID adds v to the "library_parent_id" field.
+func (u *FileUpsert) AddLibraryParentID(v int64) *FileUpsert {
+	u.Add(file.FieldLibraryParentID, v)
+	return u
+}
+
+// SetLibrarySpaceID sets the "library_space_id" field.
+func (u *FileUpsert) SetLibrarySpaceID(v string) *FileUpsert {
+	u.Set(file.FieldLibrarySpaceID, v)
+	return u
+}
+
+// UpdateLibrarySpaceID sets the "library_space_id" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibrarySpaceID() *FileUpsert {
+	u.SetExcluded(file.FieldLibrarySpaceID)
+	return u
+}
+
+// SetLibraryPageID sets the "library_page_id" field.
+func (u *FileUpsert) SetLibraryPageID(v string) *FileUpsert {
+	u.Set(file.FieldLibraryPageID, v)
+	return u
+}
+
+// UpdateLibraryPageID sets the "library_page_id" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibraryPageID() *FileUpsert {
+	u.SetExcluded(file.FieldLibraryPageID)
+	return u
+}
+
+// SetLibraryHidden sets the "library_hidden" field.
+func (u *FileUpsert) SetLibraryHidden(v bool) *FileUpsert {
+	u.Set(file.FieldLibraryHidden, v)
+	return u
+}
+
+// UpdateLibraryHidden sets the "library_hidden" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibraryHidden() *FileUpsert {
+	u.SetExcluded(file.FieldLibraryHidden)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *FileUpsert) SetCreatedAt(v int64) *FileUpsert {
+	u.Set(file.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *FileUpsert) UpdateCreatedAt() *FileUpsert {
+	u.SetExcluded(file.FieldCreatedAt)
+	return u
+}
+
+// AddCreatedAt adds v to the "created_at" field.
+func (u *FileUpsert) AddCreatedAt(v int64) *FileUpsert {
+	u.Add(file.FieldCreatedAt, v)
 	return u
 }
 
@@ -771,6 +1122,27 @@ func (u *FileUpsertOne) Update(set func(*FileUpsert)) *FileUpsertOne {
 	return u
 }
 
+// SetPublicID sets the "public_id" field.
+func (u *FileUpsertOne) SetPublicID(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdatePublicID() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdatePublicID()
+	})
+}
+
+// ClearPublicID clears the value of the "public_id" field.
+func (u *FileUpsertOne) ClearPublicID() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.ClearPublicID()
+	})
+}
+
 // SetAccountID sets the "account_id" field.
 func (u *FileUpsertOne) SetAccountID(v string) *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
@@ -796,6 +1168,132 @@ func (u *FileUpsertOne) SetKind(v string) *FileUpsertOne {
 func (u *FileUpsertOne) UpdateKind() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateKind()
+	})
+}
+
+// SetLibraryKind sets the "library_kind" field.
+func (u *FileUpsertOne) SetLibraryKind(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryKind(v)
+	})
+}
+
+// UpdateLibraryKind sets the "library_kind" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibraryKind() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryKind()
+	})
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (u *FileUpsertOne) SetLibrarySource(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibrarySource(v)
+	})
+}
+
+// UpdateLibrarySource sets the "library_source" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibrarySource() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibrarySource()
+	})
+}
+
+// SetLibraryName sets the "library_name" field.
+func (u *FileUpsertOne) SetLibraryName(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryName(v)
+	})
+}
+
+// UpdateLibraryName sets the "library_name" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibraryName() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryName()
+	})
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (u *FileUpsertOne) SetLibraryParentID(v int64) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryParentID(v)
+	})
+}
+
+// AddLibraryParentID adds v to the "library_parent_id" field.
+func (u *FileUpsertOne) AddLibraryParentID(v int64) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.AddLibraryParentID(v)
+	})
+}
+
+// UpdateLibraryParentID sets the "library_parent_id" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibraryParentID() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryParentID()
+	})
+}
+
+// SetLibrarySpaceID sets the "library_space_id" field.
+func (u *FileUpsertOne) SetLibrarySpaceID(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibrarySpaceID(v)
+	})
+}
+
+// UpdateLibrarySpaceID sets the "library_space_id" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibrarySpaceID() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibrarySpaceID()
+	})
+}
+
+// SetLibraryPageID sets the "library_page_id" field.
+func (u *FileUpsertOne) SetLibraryPageID(v string) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryPageID(v)
+	})
+}
+
+// UpdateLibraryPageID sets the "library_page_id" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibraryPageID() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryPageID()
+	})
+}
+
+// SetLibraryHidden sets the "library_hidden" field.
+func (u *FileUpsertOne) SetLibraryHidden(v bool) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryHidden(v)
+	})
+}
+
+// UpdateLibraryHidden sets the "library_hidden" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibraryHidden() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryHidden()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *FileUpsertOne) SetCreatedAt(v int64) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// AddCreatedAt adds v to the "created_at" field.
+func (u *FileUpsertOne) AddCreatedAt(v int64) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.AddCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateCreatedAt() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateCreatedAt()
 	})
 }
 
@@ -1151,7 +1649,7 @@ func (_c *FileCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.FileUpsert) {
-//			SetAccountID(v+v).
+//			SetPublicID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *FileCreateBulk) OnConflict(opts ...sql.ConflictOption) *FileUpsertBulk {
@@ -1230,6 +1728,27 @@ func (u *FileUpsertBulk) Update(set func(*FileUpsert)) *FileUpsertBulk {
 	return u
 }
 
+// SetPublicID sets the "public_id" field.
+func (u *FileUpsertBulk) SetPublicID(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdatePublicID() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdatePublicID()
+	})
+}
+
+// ClearPublicID clears the value of the "public_id" field.
+func (u *FileUpsertBulk) ClearPublicID() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.ClearPublicID()
+	})
+}
+
 // SetAccountID sets the "account_id" field.
 func (u *FileUpsertBulk) SetAccountID(v string) *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
@@ -1255,6 +1774,132 @@ func (u *FileUpsertBulk) SetKind(v string) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdateKind() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateKind()
+	})
+}
+
+// SetLibraryKind sets the "library_kind" field.
+func (u *FileUpsertBulk) SetLibraryKind(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryKind(v)
+	})
+}
+
+// UpdateLibraryKind sets the "library_kind" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibraryKind() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryKind()
+	})
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (u *FileUpsertBulk) SetLibrarySource(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibrarySource(v)
+	})
+}
+
+// UpdateLibrarySource sets the "library_source" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibrarySource() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibrarySource()
+	})
+}
+
+// SetLibraryName sets the "library_name" field.
+func (u *FileUpsertBulk) SetLibraryName(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryName(v)
+	})
+}
+
+// UpdateLibraryName sets the "library_name" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibraryName() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryName()
+	})
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (u *FileUpsertBulk) SetLibraryParentID(v int64) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryParentID(v)
+	})
+}
+
+// AddLibraryParentID adds v to the "library_parent_id" field.
+func (u *FileUpsertBulk) AddLibraryParentID(v int64) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.AddLibraryParentID(v)
+	})
+}
+
+// UpdateLibraryParentID sets the "library_parent_id" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibraryParentID() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryParentID()
+	})
+}
+
+// SetLibrarySpaceID sets the "library_space_id" field.
+func (u *FileUpsertBulk) SetLibrarySpaceID(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibrarySpaceID(v)
+	})
+}
+
+// UpdateLibrarySpaceID sets the "library_space_id" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibrarySpaceID() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibrarySpaceID()
+	})
+}
+
+// SetLibraryPageID sets the "library_page_id" field.
+func (u *FileUpsertBulk) SetLibraryPageID(v string) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryPageID(v)
+	})
+}
+
+// UpdateLibraryPageID sets the "library_page_id" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibraryPageID() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryPageID()
+	})
+}
+
+// SetLibraryHidden sets the "library_hidden" field.
+func (u *FileUpsertBulk) SetLibraryHidden(v bool) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibraryHidden(v)
+	})
+}
+
+// UpdateLibraryHidden sets the "library_hidden" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibraryHidden() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibraryHidden()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *FileUpsertBulk) SetCreatedAt(v int64) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// AddCreatedAt adds v to the "created_at" field.
+func (u *FileUpsertBulk) AddCreatedAt(v int64) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.AddCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateCreatedAt() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateCreatedAt()
 	})
 }
 

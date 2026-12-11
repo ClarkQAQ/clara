@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -119,12 +118,12 @@ func resolveStorage(ctx context.Context, client *ent.Client, actor string, parts
 			}
 			return target, nil
 		}
+		if target.page != nil {
+			return target, fs.ErrNotExist
+		}
 		page, err := loadPage(ctx, client, space.ID, name, false)
 		if err != nil {
 			return target, err
-		}
-		if target.page == nil && page.ParentID != "" || target.page != nil && page.ParentID != target.page.ID {
-			return target, fs.ErrNotExist
 		}
 		target.page, target.physical = page, pageRootPath(space.ID, page.ID)
 	}
@@ -239,8 +238,20 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 			if err != nil {
 				return nil, err
 			}
+			nodeIDs := make([]int64, 0, len(result.Spaces))
 			for _, space := range result.Spaces {
-				entries = append(entries, blob.Entry{ID: strconv.FormatInt(space.storageNodeID, 10), Path: path.Join("/", space.ID), Mode: fs.ModeDir | 0755,
+				nodeIDs = append(nodeIDs, space.storageNodeID)
+			}
+			nodes, err := s.DB.File.Query().Where(file.IDIn(nodeIDs...)).Select(file.FieldID, file.FieldPublicID).All(ctx)
+			if err != nil {
+				return nil, err
+			}
+			publicIDs := make(map[int64]string, len(nodes))
+			for _, node := range nodes {
+				publicIDs[node.ID] = node.PublicID
+			}
+			for _, space := range result.Spaces {
+				entries = append(entries, blob.Entry{ID: publicIDs[space.storageNodeID], Path: path.Join("/", space.ID), Mode: fs.ModeDir | 0755,
 					Modified: time.UnixMilli(space.UpdatedAt), Meta: map[string]any{"type": spaceDocumentType, "title": space.Name,
 						"description": space.Description, "url": wikiPageURL(space.ID, "")}})
 			}
@@ -275,7 +286,6 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 			}
 			return nil
 		}
-		parent := ""
 		if !target.pagesDir {
 			document := target
 			document.document, document.physical = spaceDocumentType, spaceDocumentPath(target.space.ID)
@@ -284,7 +294,7 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 			directory.pagesDir = true
 			if target.page != nil {
 				document.document, document.physical = pageDocumentType, pageDocumentPath(target.space.ID, target.page.ID)
-				basename, subdirectory, parent = pageDocumentName, attachmentDirectory, target.page.ID
+				basename, subdirectory = pageDocumentName, attachmentDirectory
 				directory.pagesDir, directory.assetDir = false, true
 			}
 			directory.physical = path.Join(target.physical, subdirectory)
@@ -298,11 +308,9 @@ func (s *Service) StorageList(ctx context.Context, actor, name string) ([]blob.E
 				}
 				entries = append(entries, entry)
 			}
-			if target.page == nil {
-				return nil
-			}
+			return nil
 		}
-		rows, err := client.WikiPage.Query().Where(wikipage.SpaceIDEQ(target.space.ID), wikipage.ParentIDEQ(parent), wikipage.DeletedAtEQ(0)).
+		rows, err := client.WikiPage.Query().Where(wikipage.SpaceIDEQ(target.space.ID), wikipage.DeletedAtEQ(0)).
 			Select(wikipage.FieldID, wikipage.FieldTitle, wikipage.FieldDescription, wikipage.FieldTags, wikipage.FieldUpdatedAt).
 			Order(ent.Asc(wikipage.FieldID)).Limit(blob.MaxTreeEntries + 1).All(ctx)
 		if err != nil {
@@ -335,44 +343,34 @@ func storageNodeIDs[T any](ctx context.Context, client *ent.Client, owner string
 			paths = append(paths, []byte(name(row)))
 		}
 		files, err := client.File.Query().Where(file.AccountIDEQ(owner), file.KindEQ(string(blob.Knowledge)), file.PathIn(paths...)).
-			Select(file.FieldID, file.FieldPath).All(ctx)
+			Select(file.FieldPublicID, file.FieldPath).All(ctx)
 		if err != nil {
 			return nil, err
 		}
 		for _, item := range files {
-			ids[string(item.Path)] = strconv.FormatInt(item.ID, 10)
+			ids[string(item.Path)] = item.PublicID
 		}
 	}
 	return ids, nil
 }
 
 func (s *Service) StoragePath(ctx context.Context, actor, spaceID, pageID string) (string, error) {
-	parts := []string{spaceID}
+	location := path.Join("/", spaceID)
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()
 		if _, _, err := authorizedSpace(ctx, client, actor, spaceID, false, false); err != nil {
 			return err
 		}
-		var pages []string
-		for pageID != "" && len(pages) < 65 {
-			page, err := loadPage(ctx, client, spaceID, pageID, false)
-			if err != nil {
-				return err
-			}
-			pages = append(pages, page.ID)
-			pageID = page.ParentID
+		if pageID == "" {
+			return nil
 		}
-		if pageID != "" {
-			return fs.ErrInvalid
+		if _, err := loadPage(ctx, client, spaceID, pageID, false); err != nil {
+			return err
 		}
-		slices.Reverse(pages)
-		if len(pages) != 0 {
-			parts = append(parts, pagesDirectory)
-			parts = append(parts, pages...)
-		}
+		location = pageRootPath(spaceID, pageID)
 		return nil
 	})
-	return path.Join("/", path.Join(parts...)), err
+	return location, err
 }
 
 func (s *Service) StorageMkdir(ctx context.Context, actor, name string, parents bool) error {
@@ -442,14 +440,10 @@ func (s *Service) makeStorageDirectory(ctx context.Context, tx *ent.Tx, writer *
 		if err != nil {
 			return false, err
 		}
-		if !parent.directory() || parent.assetDir {
+		if !parent.directory() || parent.page != nil {
 			return false, fs.ErrInvalid
 		}
-		parentID := ""
-		if parent.page != nil {
-			parentID = parent.page.ID
-		}
-		if _, err := s.createPage(ctx, tx, writer, actor, parent.space.ID, CreatePageInput{ParentID: parentID, Title: segment, entryID: segment}); err != nil {
+		if _, err := s.createPage(ctx, tx, writer, actor, parent.space.ID, CreatePageInput{Title: segment, entryID: segment}); err != nil {
 			return false, err
 		}
 		created = true
@@ -550,6 +544,9 @@ func (s *Service) storageWriteDocument(ctx context.Context, tx *ent.Tx, writer *
 			return err
 		}
 		result.MetadataRevision = updated.MetadataRevision
+		if err := s.Blobs.RefreshKnowledgeNode(ctx, tx, path.Join("/", target.space.ID)); err != nil {
+			return err
+		}
 	} else {
 		page := target.page
 		previous, err := parseOKF(old, pageDocumentType)
@@ -661,6 +658,9 @@ func (s *Service) storageWriteAttachment(ctx context.Context, tx *ent.Tx, writer
 			SetMediaType(mediaType(http.DetectContentType(raw))).SetSize(int64(len(raw))).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 			return err
 		}
+		if err := s.Blobs.RefreshKnowledgeNode(ctx, tx, attachmentPath(target.space.ID, target.page.ID, key)); err != nil {
+			return err
+		}
 	}
 	return saveStorageReceipt(ctx, tx, actor, operationID, hash, result, time.Now().UnixMilli())
 }
@@ -691,8 +691,11 @@ func (s *Service) StorageRemove(ctx context.Context, actor, name string, recursi
 		default:
 			if !recursive {
 				exists, err := tx.WikiPage.Query().Where(wikipage.SpaceIDEQ(target.space.ID), wikipage.DeletedAtEQ(0)).Exist(ctx)
-				if err != nil || exists {
-					return errors.Join(err, ErrNotEmpty)
+				if err != nil {
+					return err
+				}
+				if exists {
+					return blob.ErrDirectoryNotEmpty
 				}
 			}
 			return s.setDeletedSpaceTx(ctx, tx, actor, target.space.ID, true)
@@ -706,27 +709,16 @@ func (s *Service) StorageRename(ctx context.Context, actor, from, to string) err
 	if fromErr != nil || toErr != nil || len(source) < 2 || len(destination) < 2 || source[0] != destination[0] || path.Base(from) != path.Base(to) {
 		return fs.ErrPermission
 	}
-	return s.pageWrite(ctx, source[0], func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+	return s.DB.Read(ctx, func(tx *ent.Tx) error {
 		target, err := resolveStorage(ctx, tx.Client(), actor, source, true)
 		if err != nil || target.page == nil || !target.directory() || target.assetDir || target.pagesDir {
 			return errors.Join(err, fs.ErrPermission)
 		}
 		parent, err := resolveStorage(ctx, tx.Client(), actor, destination[:len(destination)-1], true)
-		if err != nil || !parent.directory() || parent.assetDir {
+		if err != nil || !parent.directory() || parent.page != nil {
 			return errors.Join(err, fs.ErrPermission)
 		}
-		parentID := ""
-		if parent.page != nil {
-			parentID = parent.page.ID
-		}
-		if target.page.ParentID == parentID {
-			return nil
-		}
-		if err := validateParent(ctx, tx.Client(), target.space.ID, target.page.ID, parentID); err != nil {
-			return err
-		}
-		return tx.WikiPage.UpdateOneID(target.page.ID).SetParentID(parentID).
-			AddMetadataRevision(1).SetUpdatedAt(time.Now().UnixMilli()).Exec(ctx)
+		return nil
 	})
 }
 
@@ -863,5 +855,51 @@ func (s *Service) StorageSearch(ctx context.Context, actor, name, query, cursor 
 		}
 	}
 	result.NextCursor = encodeCursor(key, current)
+	return result, nil
+}
+
+func (s *Service) StorageSearchSpaces(ctx context.Context, actor, name, query, cursor string, limit int) (blob.SearchPage, error) {
+	var root storageTarget
+	err := s.storageRead(ctx, actor, name, func(_ *ent.Client, target storageTarget) error {
+		root = target
+		return nil
+	})
+	if err != nil {
+		return blob.SearchPage{}, err
+	}
+	if root.pagesDir || root.page != nil {
+		return blob.SearchPage{}, nil
+	}
+	var spaceID string
+	if root.space != nil {
+		spaceID = root.space.ID
+	}
+	key := cursorKey("wiki-storage-space-search", actor, name, query)
+	var position string
+	if cursor != "" {
+		var ok bool
+		position, ok = strings.CutPrefix(cursor, key)
+		if !ok || position == "" {
+			return blob.SearchPage{}, fs.ErrInvalid
+		}
+	}
+	page, err := s.Blobs.SearchLibrarySpaces(ctx, actor, spaceID, query, position, limit)
+	if err != nil {
+		return blob.SearchPage{}, err
+	}
+	var result blob.SearchPage
+	for _, hit := range page.Entries {
+		entry, err := s.StorageStat(ctx, actor, spaceDocumentPath(hit.SpaceID))
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
+			continue
+		}
+		if err != nil {
+			return blob.SearchPage{}, err
+		}
+		result.Hits = append(result.Hits, blob.SearchHit{Entry: entry, EntryKind: "space"})
+	}
+	if page.NextCursor != "" {
+		result.NextCursor = key + page.NextCursor
+	}
 	return result, nil
 }

@@ -146,7 +146,7 @@ func readBackupAccountRows(ctx context.Context, tx *ent.Tx) ([]*storedBackupAcco
 		row := byID[key.AccountID]
 		row.passkeys = append(row.passkeys, key)
 	}
-	keys, err := tx.APIKey.Query().All(ctx)
+	keys, err := tx.APIKey.Query().Select(apikey.FieldID, apikey.FieldAccountID, apikey.FieldLastFour, apikey.FieldCreatedAt).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -480,7 +480,7 @@ func (s Service) ApplyBackupAccounts(ctx context.Context, tx *ent.Tx, box *secre
 				}
 			}
 		}
-		if err := restoreBackupCredentials(ctx, tx, box, previous, value); err != nil {
+		if err := s.restoreBackupCredentials(ctx, tx, box, previous, value); err != nil {
 			return err
 		}
 	}
@@ -512,7 +512,7 @@ func revokeBackupAccountSessions(ctx context.Context, tx *ent.Tx, id string) err
 	return err
 }
 
-func restoreBackupCredentials(ctx context.Context, tx *ent.Tx, box *secret.Box, previous, value BackupAccount) error {
+func (s Service) restoreBackupCredentials(ctx context.Context, tx *ent.Tx, box *secret.Box, previous, value BackupAccount) error {
 	if !slices.Equal(previous.OIDC, value.OIDC) {
 		if _, err := tx.OIDCIdentity.Delete().Where(oidcidentity.AccountIDEQ(value.ID)).Exec(ctx); err != nil {
 			return err
@@ -539,13 +539,21 @@ func restoreBackupCredentials(ctx context.Context, tx *ent.Tx, box *secret.Box, 
 			}
 		}
 	}
-	if !reflect.DeepEqual(previous.APIKey, value.APIKey) {
+	key := value.APIKey
+	if key != nil && previous.APIKey != nil && key.Digest == previous.APIKey.Digest {
+		if *key == *previous.APIKey {
+			return nil
+		}
+		return tx.APIKey.UpdateOneID(key.Digest).SetLastFour(key.LastFour).SetCreatedAt(key.CreatedAt).Exec(ctx)
+	}
+	if previous.APIKey != nil {
 		if _, err := tx.APIKey.Delete().Where(apikey.AccountIDEQ(value.ID)).Exec(ctx); err != nil {
 			return err
 		}
-		if key := value.APIKey; key != nil {
-			return tx.APIKey.Create().SetAccountID(value.ID).SetID(key.Digest).SetLastFour(key.LastFour).SetCreatedAt(key.CreatedAt).Exec(ctx)
-		}
 	}
-	return nil
+	if key != nil {
+		return tx.APIKey.Create().SetAccountID(value.ID).SetID(key.Digest).SetLastFour(key.LastFour).SetCreatedAt(key.CreatedAt).Exec(ctx)
+	}
+	_, err := s.createAPIKey(ctx, tx, value.ID)
+	return err
 }

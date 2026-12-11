@@ -10,7 +10,7 @@ export function accountIdentity(account: Account) {
 }
 
 export function accountName(account: Account) {
-  return account.displayName.trim() || accountIdentity(account)
+  return account.effectiveDisplayName || account.displayName.trim() || accountIdentity(account)
 }
 
 export function accountInitials(account: Account) {

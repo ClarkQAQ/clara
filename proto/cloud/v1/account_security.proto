@@ -21,6 +21,7 @@ message GetAccountSecurityResponse {
   repeated OIDCIdentity oidc_identities = 9;
   bool nostr_enabled = 10;
   string nostr_pubkey = 11;
+  bool authenticator_enabled = 12;
 }
 
 message Passkey {

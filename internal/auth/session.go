@@ -6,16 +6,18 @@ import (
 	"time"
 	"uuid"
 
+	"clara/internal/audit"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/session"
 )
 
 // SessionClient identifies a browser profile or a Desktop installation.
 type SessionClient struct {
-	ID         string
-	Browser    string
-	Platform   string
-	DeviceName string
+	ID              string
+	Browser         string
+	Platform        string
+	DeviceName      string
+	authenticatorID string
 }
 
 func BrowserSessionClient(browserID, userAgent string) SessionClient {
@@ -64,6 +66,10 @@ func firstSessionClient(clients []SessionClient) SessionClient {
 	return clients[0]
 }
 
+func AuditSession(ctx context.Context, authorization string) context.Context {
+	return audit.WithSession(ctx, sessionDigest(authorization))
+}
+
 func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token string, client SessionClient, desktop bool, nostrPubkey string) error {
 	if client.ID != "" {
 		previous, err := tx.Session.Query().Where(session.AccountIDEQ(accountID), session.DesktopEQ(desktop),
@@ -79,8 +85,14 @@ func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token 
 		}
 	}
 	now := time.Now()
-	return tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
+	row, err := tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
 		SetExpiresAt(now.Add(s.accountSettings().SessionTTL).UnixMilli()).SetSignedInAt(now.UnixMilli()).
 		SetClientID(client.ID).SetDesktop(desktop).SetNostrPubkey(nostrPubkey).
-		SetBrowser(client.Browser).SetPlatform(client.Platform).SetDeviceName(client.DeviceName).Exec(ctx)
+		SetAuthenticatorID(client.authenticatorID).
+		SetBrowser(client.Browser).SetPlatform(client.Platform).SetDeviceName(client.DeviceName).Save(ctx)
+	if err != nil {
+		return err
+	}
+	ctx = audit.WithSessionClient(ctx, audit.ClientForSession(row))
+	return audit.Record(ctx, tx, audit.Actor{Identity: accountID}, "account.login", accountID, nil, nil, nil)
 }

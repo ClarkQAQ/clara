@@ -24,9 +24,79 @@ type TrashFileCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetPublicID sets the "public_id" field.
+func (_c *TrashFileCreate) SetPublicID(v string) *TrashFileCreate {
+	_c.mutation.SetPublicID(v)
+	return _c
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillablePublicID(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetPublicID(*v)
+	}
+	return _c
+}
+
 // SetItemID sets the "item_id" field.
 func (_c *TrashFileCreate) SetItemID(v string) *TrashFileCreate {
 	_c.mutation.SetItemID(v)
+	return _c
+}
+
+// SetKind sets the "kind" field.
+func (_c *TrashFileCreate) SetKind(v string) *TrashFileCreate {
+	_c.mutation.SetKind(v)
+	return _c
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableKind(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetKind(*v)
+	}
+	return _c
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (_c *TrashFileCreate) SetLibraryParentID(v int64) *TrashFileCreate {
+	_c.mutation.SetLibraryParentID(v)
+	return _c
+}
+
+// SetNillableLibraryParentID sets the "library_parent_id" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableLibraryParentID(v *int64) *TrashFileCreate {
+	if v != nil {
+		_c.SetLibraryParentID(*v)
+	}
+	return _c
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *TrashFileCreate) SetCreatedAt(v int64) *TrashFileCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableCreatedAt(v *int64) *TrashFileCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (_c *TrashFileCreate) SetLibrarySource(v string) *TrashFileCreate {
+	_c.mutation.SetLibrarySource(v)
+	return _c
+}
+
+// SetNillableLibrarySource sets the "library_source" field if the given value is not nil.
+func (_c *TrashFileCreate) SetNillableLibrarySource(v *string) *TrashFileCreate {
+	if v != nil {
+		_c.SetLibrarySource(*v)
+	}
 	return _c
 }
 
@@ -211,6 +281,26 @@ func (_c *TrashFileCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *TrashFileCreate) defaults() error {
+	if _, ok := _c.mutation.PublicID(); !ok {
+		v := trashfile.DefaultPublicID
+		_c.mutation.SetPublicID(v)
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		v := trashfile.DefaultKind
+		_c.mutation.SetKind(v)
+	}
+	if _, ok := _c.mutation.LibraryParentID(); !ok {
+		v := trashfile.DefaultLibraryParentID
+		_c.mutation.SetLibraryParentID(v)
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := trashfile.DefaultCreatedAt
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.LibrarySource(); !ok {
+		v := trashfile.DefaultLibrarySource
+		_c.mutation.SetLibrarySource(v)
+	}
 	if _, ok := _c.mutation.NodeID(); !ok {
 		v := trashfile.DefaultNodeID
 		_c.mutation.SetNodeID(v)
@@ -236,8 +326,23 @@ func (_c *TrashFileCreate) defaults() error {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *TrashFileCreate) check() error {
+	if _, ok := _c.mutation.PublicID(); !ok {
+		return &ValidationError{Name: "public_id", err: errors.New(`ent: missing required field "TrashFile.public_id"`)}
+	}
 	if _, ok := _c.mutation.ItemID(); !ok {
 		return &ValidationError{Name: "item_id", err: errors.New(`ent: missing required field "TrashFile.item_id"`)}
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "TrashFile.kind"`)}
+	}
+	if _, ok := _c.mutation.LibraryParentID(); !ok {
+		return &ValidationError{Name: "library_parent_id", err: errors.New(`ent: missing required field "TrashFile.library_parent_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "TrashFile.created_at"`)}
+	}
+	if _, ok := _c.mutation.LibrarySource(); !ok {
+		return &ValidationError{Name: "library_source", err: errors.New(`ent: missing required field "TrashFile.library_source"`)}
 	}
 	if _, ok := _c.mutation.Path(); !ok {
 		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "TrashFile.path"`)}
@@ -311,6 +416,26 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
+	}
+	if value, ok := _c.mutation.PublicID(); ok {
+		_spec.SetField(trashfile.FieldPublicID, field.TypeString, value)
+		_node.PublicID = value
+	}
+	if value, ok := _c.mutation.Kind(); ok {
+		_spec.SetField(trashfile.FieldKind, field.TypeString, value)
+		_node.Kind = value
+	}
+	if value, ok := _c.mutation.LibraryParentID(); ok {
+		_spec.SetField(trashfile.FieldLibraryParentID, field.TypeInt64, value)
+		_node.LibraryParentID = value
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(trashfile.FieldCreatedAt, field.TypeInt64, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.LibrarySource(); ok {
+		_spec.SetField(trashfile.FieldLibrarySource, field.TypeString, value)
+		_node.LibrarySource = value
 	}
 	if value, ok := _c.mutation.Path(); ok {
 		_spec.SetField(trashfile.FieldPath, field.TypeBytes, value)
@@ -393,7 +518,7 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.TrashFile.Create().
-//		SetItemID(v).
+//		SetPublicID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -402,7 +527,7 @@ func (_c *TrashFileCreate) createSpec() (*TrashFile, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.TrashFileUpsert) {
-//			SetItemID(v+v).
+//			SetPublicID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *TrashFileCreate) OnConflict(opts ...sql.ConflictOption) *TrashFileUpsertOne {
@@ -438,6 +563,18 @@ type (
 	}
 )
 
+// SetPublicID sets the "public_id" field.
+func (u *TrashFileUpsert) SetPublicID(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldPublicID, v)
+	return u
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdatePublicID() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldPublicID)
+	return u
+}
+
 // SetItemID sets the "item_id" field.
 func (u *TrashFileUpsert) SetItemID(v string) *TrashFileUpsert {
 	u.Set(trashfile.FieldItemID, v)
@@ -447,6 +584,66 @@ func (u *TrashFileUpsert) SetItemID(v string) *TrashFileUpsert {
 // UpdateItemID sets the "item_id" field to the value that was provided on create.
 func (u *TrashFileUpsert) UpdateItemID() *TrashFileUpsert {
 	u.SetExcluded(trashfile.FieldItemID)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *TrashFileUpsert) SetKind(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateKind() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldKind)
+	return u
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (u *TrashFileUpsert) SetLibraryParentID(v int64) *TrashFileUpsert {
+	u.Set(trashfile.FieldLibraryParentID, v)
+	return u
+}
+
+// UpdateLibraryParentID sets the "library_parent_id" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateLibraryParentID() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldLibraryParentID)
+	return u
+}
+
+// AddLibraryParentID adds v to the "library_parent_id" field.
+func (u *TrashFileUpsert) AddLibraryParentID(v int64) *TrashFileUpsert {
+	u.Add(trashfile.FieldLibraryParentID, v)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *TrashFileUpsert) SetCreatedAt(v int64) *TrashFileUpsert {
+	u.Set(trashfile.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateCreatedAt() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldCreatedAt)
+	return u
+}
+
+// AddCreatedAt adds v to the "created_at" field.
+func (u *TrashFileUpsert) AddCreatedAt(v int64) *TrashFileUpsert {
+	u.Add(trashfile.FieldCreatedAt, v)
+	return u
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (u *TrashFileUpsert) SetLibrarySource(v string) *TrashFileUpsert {
+	u.Set(trashfile.FieldLibrarySource, v)
+	return u
+}
+
+// UpdateLibrarySource sets the "library_source" field to the value that was provided on create.
+func (u *TrashFileUpsert) UpdateLibrarySource() *TrashFileUpsert {
+	u.SetExcluded(trashfile.FieldLibrarySource)
 	return u
 }
 
@@ -666,6 +863,20 @@ func (u *TrashFileUpsertOne) Update(set func(*TrashFileUpsert)) *TrashFileUpsert
 	return u
 }
 
+// SetPublicID sets the "public_id" field.
+func (u *TrashFileUpsertOne) SetPublicID(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdatePublicID() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdatePublicID()
+	})
+}
+
 // SetItemID sets the "item_id" field.
 func (u *TrashFileUpsertOne) SetItemID(v string) *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
@@ -677,6 +888,76 @@ func (u *TrashFileUpsertOne) SetItemID(v string) *TrashFileUpsertOne {
 func (u *TrashFileUpsertOne) UpdateItemID() *TrashFileUpsertOne {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdateItemID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *TrashFileUpsertOne) SetKind(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateKind() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (u *TrashFileUpsertOne) SetLibraryParentID(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetLibraryParentID(v)
+	})
+}
+
+// AddLibraryParentID adds v to the "library_parent_id" field.
+func (u *TrashFileUpsertOne) AddLibraryParentID(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddLibraryParentID(v)
+	})
+}
+
+// UpdateLibraryParentID sets the "library_parent_id" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateLibraryParentID() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateLibraryParentID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *TrashFileUpsertOne) SetCreatedAt(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// AddCreatedAt adds v to the "created_at" field.
+func (u *TrashFileUpsertOne) AddCreatedAt(v int64) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateCreatedAt() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (u *TrashFileUpsertOne) SetLibrarySource(v string) *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetLibrarySource(v)
+	})
+}
+
+// UpdateLibrarySource sets the "library_source" field to the value that was provided on create.
+func (u *TrashFileUpsertOne) UpdateLibrarySource() *TrashFileUpsertOne {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateLibrarySource()
 	})
 }
 
@@ -1011,7 +1292,7 @@ func (_c *TrashFileCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.TrashFileUpsert) {
-//			SetItemID(v+v).
+//			SetPublicID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *TrashFileCreateBulk) OnConflict(opts ...sql.ConflictOption) *TrashFileUpsertBulk {
@@ -1090,6 +1371,20 @@ func (u *TrashFileUpsertBulk) Update(set func(*TrashFileUpsert)) *TrashFileUpser
 	return u
 }
 
+// SetPublicID sets the "public_id" field.
+func (u *TrashFileUpsertBulk) SetPublicID(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdatePublicID() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdatePublicID()
+	})
+}
+
 // SetItemID sets the "item_id" field.
 func (u *TrashFileUpsertBulk) SetItemID(v string) *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
@@ -1101,6 +1396,76 @@ func (u *TrashFileUpsertBulk) SetItemID(v string) *TrashFileUpsertBulk {
 func (u *TrashFileUpsertBulk) UpdateItemID() *TrashFileUpsertBulk {
 	return u.Update(func(s *TrashFileUpsert) {
 		s.UpdateItemID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *TrashFileUpsertBulk) SetKind(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateKind() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (u *TrashFileUpsertBulk) SetLibraryParentID(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetLibraryParentID(v)
+	})
+}
+
+// AddLibraryParentID adds v to the "library_parent_id" field.
+func (u *TrashFileUpsertBulk) AddLibraryParentID(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddLibraryParentID(v)
+	})
+}
+
+// UpdateLibraryParentID sets the "library_parent_id" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateLibraryParentID() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateLibraryParentID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *TrashFileUpsertBulk) SetCreatedAt(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// AddCreatedAt adds v to the "created_at" field.
+func (u *TrashFileUpsertBulk) AddCreatedAt(v int64) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.AddCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateCreatedAt() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (u *TrashFileUpsertBulk) SetLibrarySource(v string) *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.SetLibrarySource(v)
+	})
+}
+
+// UpdateLibrarySource sets the "library_source" field to the value that was provided on create.
+func (u *TrashFileUpsertBulk) UpdateLibrarySource() *TrashFileUpsertBulk {
+	return u.Update(func(s *TrashFileUpsert) {
+		s.UpdateLibrarySource()
 	})
 }
 

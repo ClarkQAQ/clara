@@ -43,6 +43,18 @@ func (_u *APIKeyUpdate) SetNillableAccountID(v *string) *APIKeyUpdate {
 	return _u
 }
 
+// SetCiphertext sets the "ciphertext" field.
+func (_u *APIKeyUpdate) SetCiphertext(v []byte) *APIKeyUpdate {
+	_u.mutation.SetCiphertext(v)
+	return _u
+}
+
+// ClearCiphertext clears the value of the "ciphertext" field.
+func (_u *APIKeyUpdate) ClearCiphertext() *APIKeyUpdate {
+	_u.mutation.ClearCiphertext()
+	return _u
+}
+
 // SetLastFour sets the "last_four" field.
 func (_u *APIKeyUpdate) SetLastFour(v string) *APIKeyUpdate {
 	_u.mutation.SetLastFour(v)
@@ -147,6 +159,12 @@ func (_u *APIKeyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.Ciphertext(); ok {
+		_spec.SetField(apikey.FieldCiphertext, field.TypeBytes, value)
+	}
+	if _u.mutation.CiphertextCleared() {
+		_spec.ClearField(apikey.FieldCiphertext, field.TypeBytes)
+	}
 	if value, ok := _u.mutation.LastFour(); ok {
 		_spec.SetField(apikey.FieldLastFour, field.TypeString, value)
 	}
@@ -218,6 +236,18 @@ func (_u *APIKeyUpdateOne) SetNillableAccountID(v *string) *APIKeyUpdateOne {
 	if v != nil {
 		_u.SetAccountID(*v)
 	}
+	return _u
+}
+
+// SetCiphertext sets the "ciphertext" field.
+func (_u *APIKeyUpdateOne) SetCiphertext(v []byte) *APIKeyUpdateOne {
+	_u.mutation.SetCiphertext(v)
+	return _u
+}
+
+// ClearCiphertext clears the value of the "ciphertext" field.
+func (_u *APIKeyUpdateOne) ClearCiphertext() *APIKeyUpdateOne {
+	_u.mutation.ClearCiphertext()
 	return _u
 }
 
@@ -354,6 +384,12 @@ func (_u *APIKeyUpdateOne) sqlSave(ctx context.Context) (_node *APIKey, err erro
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.Ciphertext(); ok {
+		_spec.SetField(apikey.FieldCiphertext, field.TypeBytes, value)
+	}
+	if _u.mutation.CiphertextCleared() {
+		_spec.ClearField(apikey.FieldCiphertext, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.LastFour(); ok {
 		_spec.SetField(apikey.FieldLastFour, field.TypeString, value)

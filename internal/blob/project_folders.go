@@ -23,12 +23,12 @@ var (
 	ErrProjectFolderInUse    = apperror.New("project_folder_in_use", "Active project chats are using this folder. Wait for them to finish and try again.")
 )
 
-func ParseProjectFolderID(raw string) (int64, error) {
-	id, err := storageID(raw)
-	if err != nil {
+func ParseProjectFolderID(ctx context.Context, client *ent.Client, raw string) (int64, error) {
+	id, err := ResolveFileID(ctx, client, raw)
+	if errors.Is(err, fs.ErrInvalid) || errors.Is(err, fs.ErrNotExist) {
 		return 0, ErrProjectFolderRequired
 	}
-	return id, nil
+	return id, err
 }
 
 func ProjectFolder(ctx context.Context, client *ent.Client, account string, id int64) (string, error) {

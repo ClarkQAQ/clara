@@ -25,6 +25,8 @@ type StorageChange struct {
 	Operation string `json:"operation,omitempty"`
 	// NodeID holds the value of the "node_id" field.
 	NodeID int64 `json:"node_id,omitempty"`
+	// PublicID holds the value of the "public_id" field.
+	PublicID string `json:"public_id,omitempty"`
 	// Path holds the value of the "path" field.
 	Path []byte `json:"path,omitempty"`
 	// PreviousPath holds the value of the "previous_path" field.
@@ -70,7 +72,7 @@ func (*StorageChange) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case storagechange.FieldID, storagechange.FieldNodeID, storagechange.FieldMetaRevision, storagechange.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case storagechange.FieldAccountID, storagechange.FieldScope, storagechange.FieldOperation, storagechange.FieldRevision:
+		case storagechange.FieldAccountID, storagechange.FieldScope, storagechange.FieldOperation, storagechange.FieldPublicID, storagechange.FieldRevision:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -116,6 +118,12 @@ func (_m *StorageChange) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field node_id", values[i])
 			} else if value.Valid {
 				_m.NodeID = value.Int64
+			}
+		case storagechange.FieldPublicID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field public_id", values[i])
+			} else if value.Valid {
+				_m.PublicID = value.String
 			}
 		case storagechange.FieldPath:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -199,6 +207,9 @@ func (_m *StorageChange) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("node_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.NodeID))
+	builder.WriteString(", ")
+	builder.WriteString("public_id=")
+	builder.WriteString(_m.PublicID)
 	builder.WriteString(", ")
 	builder.WriteString("path=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Path))

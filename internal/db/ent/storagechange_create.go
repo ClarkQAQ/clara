@@ -46,6 +46,20 @@ func (_c *StorageChangeCreate) SetNodeID(v int64) *StorageChangeCreate {
 	return _c
 }
 
+// SetPublicID sets the "public_id" field.
+func (_c *StorageChangeCreate) SetPublicID(v string) *StorageChangeCreate {
+	_c.mutation.SetPublicID(v)
+	return _c
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_c *StorageChangeCreate) SetNillablePublicID(v *string) *StorageChangeCreate {
+	if v != nil {
+		_c.SetPublicID(*v)
+	}
+	return _c
+}
+
 // SetPath sets the "path" field.
 func (_c *StorageChangeCreate) SetPath(v []byte) *StorageChangeCreate {
 	_c.mutation.SetPath(v)
@@ -138,6 +152,10 @@ func (_c *StorageChangeCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *StorageChangeCreate) defaults() {
+	if _, ok := _c.mutation.PublicID(); !ok {
+		v := storagechange.DefaultPublicID
+		_c.mutation.SetPublicID(v)
+	}
 	if _, ok := _c.mutation.Revision(); !ok {
 		v := storagechange.DefaultRevision
 		_c.mutation.SetRevision(v)
@@ -161,6 +179,9 @@ func (_c *StorageChangeCreate) check() error {
 	}
 	if _, ok := _c.mutation.NodeID(); !ok {
 		return &ValidationError{Name: "node_id", err: errors.New(`ent: missing required field "StorageChange.node_id"`)}
+	}
+	if _, ok := _c.mutation.PublicID(); !ok {
+		return &ValidationError{Name: "public_id", err: errors.New(`ent: missing required field "StorageChange.public_id"`)}
 	}
 	if _, ok := _c.mutation.Path(); !ok {
 		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "StorageChange.path"`)}
@@ -221,6 +242,10 @@ func (_c *StorageChangeCreate) createSpec() (*StorageChange, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.NodeID(); ok {
 		_spec.SetField(storagechange.FieldNodeID, field.TypeInt64, value)
 		_node.NodeID = value
+	}
+	if value, ok := _c.mutation.PublicID(); ok {
+		_spec.SetField(storagechange.FieldPublicID, field.TypeString, value)
+		_node.PublicID = value
 	}
 	if value, ok := _c.mutation.Path(); ok {
 		_spec.SetField(storagechange.FieldPath, field.TypeBytes, value)
@@ -311,6 +336,18 @@ type (
 	}
 )
 
+// SetPublicID sets the "public_id" field.
+func (u *StorageChangeUpsert) SetPublicID(v string) *StorageChangeUpsert {
+	u.Set(storagechange.FieldPublicID, v)
+	return u
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *StorageChangeUpsert) UpdatePublicID() *StorageChangeUpsert {
+	u.SetExcluded(storagechange.FieldPublicID)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -384,6 +421,20 @@ func (u *StorageChangeUpsertOne) Update(set func(*StorageChangeUpsert)) *Storage
 		set(&StorageChangeUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetPublicID sets the "public_id" field.
+func (u *StorageChangeUpsertOne) SetPublicID(v string) *StorageChangeUpsertOne {
+	return u.Update(func(s *StorageChangeUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *StorageChangeUpsertOne) UpdatePublicID() *StorageChangeUpsertOne {
+	return u.Update(func(s *StorageChangeUpsert) {
+		s.UpdatePublicID()
+	})
 }
 
 // Exec executes the query.
@@ -625,6 +676,20 @@ func (u *StorageChangeUpsertBulk) Update(set func(*StorageChangeUpsert)) *Storag
 		set(&StorageChangeUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetPublicID sets the "public_id" field.
+func (u *StorageChangeUpsertBulk) SetPublicID(v string) *StorageChangeUpsertBulk {
+	return u.Update(func(s *StorageChangeUpsert) {
+		s.SetPublicID(v)
+	})
+}
+
+// UpdatePublicID sets the "public_id" field to the value that was provided on create.
+func (u *StorageChangeUpsertBulk) UpdatePublicID() *StorageChangeUpsertBulk {
+	return u.Update(func(s *StorageChangeUpsert) {
+		s.UpdatePublicID()
+	})
 }
 
 // Exec executes the query.

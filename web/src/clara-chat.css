@@ -211,27 +211,27 @@
   .clara-topbar-slot .floating-actions { position: relative; inset: auto; justify-self: end; }
 }
 
-.clara-chat .chat-center { position: relative; }
-.clara-chat .clara-panel {
+.clara-panel {
+  --clara-panel-gap: 6px;
   position: absolute;
   z-index: 8;
-  top: 7px;
-  right: 14px;
-  width: 352px;
-  max-width: calc(100% - 28px);
-  max-height: calc(100% - 22px);
-  margin: 0;
+  inset-block-start: calc(100% + var(--clara-panel-gap));
+  inset-inline-end: 0;
+  inline-size: min(var(--clara-panel-width, 352px), calc(100vw - max(9px, env(safe-area-inset-left)) - max(9px, env(safe-area-inset-right))));
+  max-block-size: min(var(--clara-panel-height, 100dvh), calc(var(--visible-height, 100dvh) - var(--action-height) - var(--clara-panel-gap) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: clip;
   border: 1px solid var(--edge);
   border-radius: 22px;
   background: var(--panel);
   box-shadow: 0 16px 50px #0003;
 }
-.clara-chat .clara-panel-content { padding: 24px 20px; }
-.clara-chat:has(.clara-panel) .clara-identity { visibility: visible; }
-.clara-panel .profile-close { position: absolute; z-index: 1; right: 7px; top: 7px; width: 26px; height: 26px; color: var(--muted); }
-.clara-panel .clara-profile { gap: 16px; margin: 0 8px 22px 0; }
+.clara-panel-content { overflow: auto; overscroll-behavior: contain; padding: 24px 20px; }
+.clara-profile { display: flex; align-items: center; gap: 16px; margin: 0 8px 22px 0; }
 .clara-profile strong { display: block; font-size: 21px; font-weight: 600; margin-bottom: 3px; overflow-wrap: anywhere; }
 .clara-profile > div {
+  flex: 1;
   min-width: 0;
 }
 .clara-profile .subtle { font-size: 13px; }
@@ -247,11 +247,11 @@
 .profile-channels button:hover { background: color-mix(in srgb,var(--foreground) 12%,var(--panel)); }
 .profile-channels svg { width: 17px; height: 17px; }
 .profile-channels i { position: absolute; top: 7px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: #58b977; }
-.clara-panel .device-local { padding: 12px; border: 1px solid var(--edge); border-radius: 12px; gap: 12px; }
+.clara-panel .device-local { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; }
 .workspace-symbol { display: grid; place-items: center; flex: none; width: 43px; height: 43px; border-radius: 10px; background: color-mix(in srgb,var(--accent) 22%,var(--panel)); color: var(--accent); }
 .workspace-symbol svg { width: 26px; height: 26px; }
-.clara-panel section { margin-top: 22px; }
-.clara-panel h3 { font-size: 14px; font-weight: 400; color: var(--muted); margin: 0 0 12px; }
+.clara-panel-content > section { margin-block-start: 22px; }
+.clara-panel-content h3 { font-size: 14px; font-weight: 400; color: var(--muted); margin: 0 0 12px; }
 .profile-device { display: flex; align-items: center; gap: 14px; margin: 12px 0; }
 .profile-device > span { position: relative; color: var(--muted); }
 .profile-device > span[data-connected="true"]::after { content: ''; position: absolute; right: -3px; bottom: 1px; width: 6px; height: 6px; border: 2px solid var(--panel); border-radius: 50%; background: #58b977; }
@@ -282,8 +282,7 @@
 }
 @media (max-width: 600px) {
   .clara-chat .bubble { border-radius: 21px; }
-  .clara-chat .clara-panel { right: 10px; max-width: calc(100% - 20px); }
-  .clara-chat .clara-panel-content { padding: 22px 18px; }
+  .clara-panel-content { padding: 22px 18px; }
   .contact-dialog .dialog-content { padding: 28px 18px 18px; }
   .contact-dialog header h2 { font-size: 22px; }
   .contact-binding { padding: 16px; }

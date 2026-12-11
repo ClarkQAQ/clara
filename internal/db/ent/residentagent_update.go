@@ -120,6 +120,27 @@ func (_u *ResidentAgentUpdate) AddTickScheduleBase(v int64) *ResidentAgentUpdate
 	return _u
 }
 
+// SetTickLastFinishedAt sets the "tick_last_finished_at" field.
+func (_u *ResidentAgentUpdate) SetTickLastFinishedAt(v int64) *ResidentAgentUpdate {
+	_u.mutation.ResetTickLastFinishedAt()
+	_u.mutation.SetTickLastFinishedAt(v)
+	return _u
+}
+
+// SetNillableTickLastFinishedAt sets the "tick_last_finished_at" field if the given value is not nil.
+func (_u *ResidentAgentUpdate) SetNillableTickLastFinishedAt(v *int64) *ResidentAgentUpdate {
+	if v != nil {
+		_u.SetTickLastFinishedAt(*v)
+	}
+	return _u
+}
+
+// AddTickLastFinishedAt adds value to the "tick_last_finished_at" field.
+func (_u *ResidentAgentUpdate) AddTickLastFinishedAt(v int64) *ResidentAgentUpdate {
+	_u.mutation.AddTickLastFinishedAt(v)
+	return _u
+}
+
 // SetTickFindings sets the "tick_findings" field.
 func (_u *ResidentAgentUpdate) SetTickFindings(v jsontext.Value) *ResidentAgentUpdate {
 	_u.mutation.SetTickFindings(v)
@@ -379,6 +400,12 @@ func (_u *ResidentAgentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.AddedTickScheduleBase(); ok {
 		_spec.AddField(residentagent.FieldTickScheduleBase, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.TickLastFinishedAt(); ok {
+		_spec.SetField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickLastFinishedAt(); ok {
+		_spec.AddField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.TickFindings(); ok {
 		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
@@ -735,6 +762,27 @@ func (_u *ResidentAgentUpdateOne) AddTickScheduleBase(v int64) *ResidentAgentUpd
 	return _u
 }
 
+// SetTickLastFinishedAt sets the "tick_last_finished_at" field.
+func (_u *ResidentAgentUpdateOne) SetTickLastFinishedAt(v int64) *ResidentAgentUpdateOne {
+	_u.mutation.ResetTickLastFinishedAt()
+	_u.mutation.SetTickLastFinishedAt(v)
+	return _u
+}
+
+// SetNillableTickLastFinishedAt sets the "tick_last_finished_at" field if the given value is not nil.
+func (_u *ResidentAgentUpdateOne) SetNillableTickLastFinishedAt(v *int64) *ResidentAgentUpdateOne {
+	if v != nil {
+		_u.SetTickLastFinishedAt(*v)
+	}
+	return _u
+}
+
+// AddTickLastFinishedAt adds value to the "tick_last_finished_at" field.
+func (_u *ResidentAgentUpdateOne) AddTickLastFinishedAt(v int64) *ResidentAgentUpdateOne {
+	_u.mutation.AddTickLastFinishedAt(v)
+	return _u
+}
+
 // SetTickFindings sets the "tick_findings" field.
 func (_u *ResidentAgentUpdateOne) SetTickFindings(v jsontext.Value) *ResidentAgentUpdateOne {
 	_u.mutation.SetTickFindings(v)
@@ -1024,6 +1072,12 @@ func (_u *ResidentAgentUpdateOne) sqlSave(ctx context.Context) (_node *ResidentA
 	}
 	if value, ok := _u.mutation.AddedTickScheduleBase(); ok {
 		_spec.AddField(residentagent.FieldTickScheduleBase, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.TickLastFinishedAt(); ok {
+		_spec.SetField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickLastFinishedAt(); ok {
+		_spec.AddField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.TickFindings(); ok {
 		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)

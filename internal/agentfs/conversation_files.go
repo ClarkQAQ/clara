@@ -12,9 +12,17 @@ import (
 
 // ConversationFile resolves authorized content for one active attachment.
 func (n Namespace) ConversationFile(ctx context.Context, name string) (blob.DownloadContent, error) {
-	if n.ConversationFiles == nil || !blob.IsConversationFilePath(name) {
+	if n.ConversationFiles == nil || (!blob.IsConversationFilePath(name) && !blob.IsLibraryAttachmentPath(name)) {
 		return blob.DownloadContent{}, fs.ErrNotExist
 	}
+	content, err := n.conversationEntry(ctx, name)
+	if err == nil && content.Mode.IsDir() {
+		return blob.DownloadContent{}, fs.ErrInvalid
+	}
+	return content, err
+}
+
+func (n Namespace) conversationEntry(ctx context.Context, name string) (blob.DownloadContent, error) {
 	files, err := n.ConversationFiles.Resolve(ctx, name)
 	if err != nil {
 		return blob.DownloadContent{}, err
@@ -31,10 +39,10 @@ func conversationDirectory(name string) blob.Entry {
 
 func (n Namespace) statConversationFile(ctx context.Context, entry mountEntry) (blob.Entry, error) {
 	if !entry.synthetic {
-		content, err := n.ConversationFile(ctx, entry.virtual)
+		content, err := n.conversationEntry(ctx, entry.virtual)
 		return content.Entry, err
 	}
-	if entry.virtual != blob.ConversationFileRoot {
+	if entry.virtual != blob.LibraryFileRoot && entry.virtual != blob.ConversationFileRoot {
 		files, err := n.ConversationFiles.Resolve(ctx, entry.virtual)
 		if err != nil {
 			return blob.Entry{}, err
@@ -48,6 +56,9 @@ func (n Namespace) statConversationFile(ctx context.Context, entry mountEntry) (
 
 func (n Namespace) listConversationFiles(ctx context.Context, entry mountEntry) ([]blob.Entry, error) {
 	if !entry.synthetic {
+		if n.ConversationFiles.ListFolder != nil && blob.IsLibraryAttachmentPath(entry.virtual) {
+			return n.ConversationFiles.ListFolder(ctx, entry.virtual)
+		}
 		if _, err := n.ConversationFile(ctx, entry.virtual); err != nil {
 			return nil, err
 		}
@@ -57,7 +68,7 @@ func (n Namespace) listConversationFiles(ctx context.Context, entry mountEntry) 
 	if err != nil {
 		return nil, err
 	}
-	root := entry.virtual == blob.ConversationFileRoot
+	root := entry.virtual == blob.LibraryFileRoot || entry.virtual == blob.ConversationFileRoot
 	if !root && len(files) == 0 {
 		return nil, fs.ErrNotExist
 	}

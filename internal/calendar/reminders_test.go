@@ -21,7 +21,6 @@ func exerciseTaskScopes(t *testing.T, svc *Service) {
 		{Kind: KindTask, Title: "no-date-finished"},
 		{Kind: KindTask, Title: "overdue-finished", DueDate: "2026-03-06"},
 		{Kind: KindTask, Title: "past-clock", DueAt: at(t, "2026-03-08T00:59:59.999Z")},
-		{Kind: KindEvent, Title: "due-event", StartDate: "2026-03-07", EndDate: "2026-03-09"},
 	}
 	byTitle := make(map[string]Mutation, len(fixtures))
 	for _, data := range fixtures {
@@ -42,7 +41,7 @@ func exerciseTaskScopes(t *testing.T, svc *Service) {
 	assertTitles(t, svc, owner, ListQuery{Scope: ScopeTasks, TaskState: TaskCompleted}, "no-date-finished", "overdue-finished")
 	assertTitles(t, svc, owner, ListQuery{Scope: ScopeTasks, FromDate: "2026-03-08", UntilDate: "2026-03-09"},
 		"due-clock", "due-today", "later-clock", "past-clock")
-	assertTitles(t, svc, owner, ListQuery{Scope: ScopeSearch, Query: "due", TaskState: TaskCompleted}, "due-event", "overdue-finished")
+	assertTitles(t, svc, owner, ListQuery{Scope: ScopeSearch, Query: "due", TaskState: TaskCompleted}, "overdue-finished")
 	assertTitles(t, svc, owner, ListQuery{Scope: ScopeSearch, Query: "due", TaskState: TaskOverdue}, "due-earlier", "due-yesterday")
 	assertTitles(t, svc, owner, ListQuery{Scope: ScopeTasks, Query: "no-date", TaskState: TaskOpen}, "no-date")
 

@@ -8,37 +8,39 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/message"
+	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
 	"clara/internal/speech"
 	"clara/internal/testutil/postgresfixture"
 )
 
-func TestBranchCopiesLegacyConversationAttachments(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { checkBranchCopiesLegacyConversationAttachments(t, testService(t)) })
+func TestBranchSharesConversationAttachments(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkBranchSharesConversationAttachments(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
 		database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkBranchCopiesLegacyConversationAttachments(t, testServiceWithDatabase(t, database, cfg))
+		checkBranchSharesConversationAttachments(t, testServiceWithDatabase(t, database, cfg))
 	})
 }
 
-func checkBranchCopiesLegacyConversationAttachments(t *testing.T, s *Service) {
+func checkBranchSharesConversationAttachments(t *testing.T, s *Service) {
 	t.Helper()
 	ctx := t.Context()
 	chat, err := s.Create(ctx, "one", "\u65e7\u5bf9\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const output = blob.ConversationFileRoot + "/old/notes.txt"
+
 	const contents = "source attachment"
-	if err := s.Blobs.WriteConversationFile(ctx, "one", chat.ID, chat.Title, output, []byte(contents), nil); err != nil {
+	ref, err := s.Blobs.CreateChatOutput(ctx, "one", chat.ID, "notes.txt", []byte(contents), nil)
+	output := ref.Path
+	if err != nil {
 		t.Fatal(err)
 	}
 	attached, err := json.Marshal(attachment{Path: output, Name: "notes.txt", Mime: "text/plain"})
@@ -67,7 +69,7 @@ func checkBranchCopiesLegacyConversationAttachments(t *testing.T, s *Service) {
 	}
 	namespace := s.workspaceNamespace(job{account: "one", conversation: branch.ID})
 	body, err := namespace.Read(ctx, item.Path)
-	if err != nil || item.Path == output || string(body) != contents {
+	if err != nil || item.Path != output || string(body) != contents {
 		t.Fatalf("branch attachment disappeared: %q, %v", body, err)
 	}
 	entries, err := namespace.List(ctx, path.Dir(item.Path))
@@ -83,8 +85,7 @@ func TestTemporaryConversationFilesStayPrivateOnDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := blob.ConversationFileRoot + "/temporary/private.txt"
-	if err := s.Blobs.WriteConversationFile(ctx, "one", chat.ID, chat.Title, path, []byte("private"), nil); err != nil {
+	if _, err := s.Blobs.CreateChatOutput(ctx, "one", chat.ID, "private.txt", []byte("private"), nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteConversation(ctx, "one", chat.ID, nil); err != nil {
@@ -153,4 +154,17 @@ func TestConversationSpeechDoesNotOutliveDeletion(t *testing.T) {
 	if err != nil || len(files) != 0 {
 		t.Fatalf("orphaned speech file: %+v, %v", files, err)
 	}
+}
+
+func submittedFilePath(t *testing.T, s *Service, key string, index int) string {
+	t.Helper()
+	row, err := s.DB.Submission.Query().Where(submission.KeyEQ(key)).Only(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []MessageAttachment
+	if err = json.Unmarshal(row.Attachments, &files); err != nil || index >= len(files) {
+		t.Fatalf("attachments = %s, %v", row.Attachments, err)
+	}
+	return files[index].Path
 }

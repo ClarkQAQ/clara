@@ -85,6 +85,51 @@ func requireDeveloperPrefix(t *testing.T, call model.Call) string {
 
 const memoryReviewInstruction = "Before finishing a substantial task"
 
+func TestAgentAccountIdentityUsesLatestProfile(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	j := job{account: "one", conversation: chat.ID, kind: "ordinary"}
+	history := []model.Message{model.NewUserMessage("Hello")}
+	initial, err := s.modelPrompt(ctx, j, codingRole, agentfs.DefaultCwd, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, window, err := initial.prepareWindow(history, prompt.Window{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = `林 "<one>"`
+	if err := s.DB.Account.UpdateOneID("one").SetDisplayName(name).SetEmail("updated@test.local").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.modelPrompt(ctx, j, codingRole, agentfs.DefaultCwd, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages, window, err := current.prepareWindow(history, window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := requireDeveloperPrefix(t, model.Call{Prompt: messages})
+	requirePromptText(t, policy, `{"name":"林 \"\u003cone\u003e\"","email":"updated@test.local"}`)
+	if strings.Count(policy, "## Identity\n") != 1 || strings.Contains(policy, "one@test.local") || strings.Contains(policy, "two@test.local") {
+		t.Fatal("current prompt includes stale, duplicated or foreign identity")
+	}
+	data, err := window.Marshal()
+	if err != nil || strings.Contains(string(data), "updated@test.local") {
+		t.Fatalf("identity persisted in the prompt window: %v", err)
+	}
+	j.temporary, j.temporaryPersonalization = true, new(false)
+	temporary, err := s.modelPrompt(ctx, j, codingRole, agentfs.DefaultCwd, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(temporary.base, "updated@test.local") {
+		t.Fatal("identity included with temporary personalization disabled")
+	}
+}
+
 func TestAgentAccountTimezone(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
@@ -213,6 +258,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			policy := requireDeveloperPrefix(t, call)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
+			requirePromptText(t, policy, `{"name":"one","email":"one@test.local"}`)
 			if test.resident {
 				requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
 				if !promptTool(call, faceExpressionToolName) {
@@ -237,6 +283,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			child, err := service.modelPrompt(ctx, j, researcherRole, agentfs.DefaultCwd, nil, nil)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if strings.Contains(child.base, "one@test.local") {
+				t.Fatal("read-only child received account identity")
 			}
 			if !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+ownRules }) ||
 				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+otherRules }) {
@@ -364,7 +413,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					}
 				}
 			} else {
-				if strings.Contains(policy, "## Your configured name") {
+				if strings.Contains(policy, "Your current name as the personal Agent") {
 					t.Fatal("conversation Agent received personal Agent identity")
 				}
 				if !strings.HasPrefix(policy, prompt.Default("base")) {

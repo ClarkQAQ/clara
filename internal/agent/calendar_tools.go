@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -30,39 +29,22 @@ var calendarToolNames = []string{
 }
 
 type calendarToolEntryData struct {
-	Kind      string `json:"kind"`
-	Title     string `json:"title"`
-	Notes     string `json:"notes,omitempty"`
-	StartDate string `json:"start_date,omitempty"`
-	EndDate   string `json:"end_date,omitempty"`
-	StartAt   string `json:"start_at,omitempty"`
-	EndAt     string `json:"end_at,omitempty"`
-	DueDate   string `json:"due_date,omitempty"`
-	DueAt     string `json:"due_at,omitempty"`
+	Kind    string `json:"kind"`
+	Title   string `json:"title"`
+	Notes   string `json:"notes,omitempty"`
+	DueDate string `json:"due_date,omitempty"`
+	DueAt   string `json:"due_at,omitempty"`
 }
 
-func (in calendarToolEntryData) entryData(legacyLocation string) (calendar.EntryData, error) {
-	data := calendar.EntryData{
-		Kind: calendar.Kind(in.Kind), Title: in.Title, Notes: in.Notes, Location: legacyLocation,
-		StartDate: in.StartDate, EndDate: in.EndDate, DueDate: in.DueDate,
-	}
-	for _, field := range []struct {
-		name, value string
-		target      **int64
-	}{
-		{"start_at", in.StartAt, &data.StartAt},
-		{"end_at", in.EndAt, &data.EndAt},
-		{"due_at", in.DueAt, &data.DueAt},
-	} {
-		if field.value == "" {
-			continue
-		}
-		at, err := time.Parse(time.RFC3339Nano, field.value)
+func (in calendarToolEntryData) entryData() (calendar.EntryData, error) {
+	data := calendar.EntryData{Kind: calendar.Kind(in.Kind), Title: in.Title, Notes: in.Notes, DueDate: in.DueDate}
+	if in.DueAt != "" {
+		at, err := time.Parse(time.RFC3339Nano, in.DueAt)
 		if err != nil {
-			return calendar.EntryData{}, fmt.Errorf("%w. %s must be an RFC 3339 date-time with a UTC offset", calendar.ErrInvalid, field.name)
+			return data, fmt.Errorf("%w: due_at requires an RFC 3339 date-time", calendar.ErrInvalid)
 		}
-		value := at.UnixMilli()
-		*field.target = &value
+		due := at.UnixMilli()
+		data.DueAt = &due
 	}
 	return data, nil
 }
@@ -86,8 +68,8 @@ func calendarEntryForTool(entry calendar.Entry, zone *time.Location, includeNote
 		ID: entry.ID, Version: entry.Version, CompletedAt: format(entry.CompletedAt),
 		calendarToolEntryData: calendarToolEntryData{
 			Kind: string(data.Kind), Title: data.Title,
-			StartDate: data.StartDate, EndDate: data.EndDate, DueDate: data.DueDate,
-			StartAt: format(data.StartAt), EndAt: format(data.EndAt), DueAt: format(data.DueAt),
+			DueDate: data.DueDate,
+			DueAt:   format(data.DueAt),
 		},
 	}
 	if includeNotes {
@@ -205,7 +187,7 @@ func (s *Service) calendarReadTools(account string) []tool.Tool {
 type calendarOperationKey struct{}
 
 type calendarMutationCall struct {
-	operationID, legacyLocation string
+	operationID string
 }
 
 func calendarMutationOperation(turn, callID string) string {
@@ -227,48 +209,14 @@ func calendarMutationTool[Input any](j job, name, description string, effect too
 			return tool.ErrorResult("Calendar mutations require a live tool call."), nil
 		}
 		operation := calendarMutationCall{operationID: calendarMutationOperation(j.turn, call.ID)}
-		if name == calendarCreateToolName || name == calendarUpdateToolName {
-			call.Input, operation.legacyLocation = splitLegacyCalendarLocation(call.Input, name == calendarUpdateToolName)
-		}
 		return base.Run(context.WithValue(ctx, calendarOperationKey{}, operation), call)
 	}}
-}
-
-// Remove location before schema validation, keeping its string value for legacy receipts.
-func splitLegacyCalendarLocation(input string, nested bool) (string, string) {
-	// Preserve the tool framework's 8 MiB input limit.
-	if len(input) > 8<<20 {
-		return input, ""
-	}
-	var payload map[string]json.RawMessage
-	if json.Unmarshal([]byte(input), &payload) != nil {
-		return input, ""
-	}
-	fields := payload
-	if nested {
-		fields = nil
-		if json.Unmarshal(payload["entry"], &fields) != nil {
-			return input, ""
-		}
-	}
-	location, found := fields["location"]
-	if !found {
-		return input, ""
-	}
-	var legacyLocation string
-	_ = json.Unmarshal(location, &legacyLocation)
-	delete(fields, "location")
-	if nested {
-		payload["entry"], _ = json.Marshal(fields)
-	}
-	updated, _ := json.Marshal(payload)
-	return string(updated), legacyLocation
 }
 
 func (s *Service) calendarWriteTools(j job) []tool.Tool {
 	create := calendarMutationTool(j, calendarCreateToolName, prompts.MustRender("calendar-create-tool", nil), tool.EffectWrite,
 		func(ctx context.Context, operation calendarMutationCall, in calendarToolEntryData) (calendar.Mutation, error) {
-			data, err := in.entryData(operation.legacyLocation)
+			data, err := in.entryData()
 			if err != nil {
 				return calendar.Mutation{}, err
 			}
@@ -276,7 +224,7 @@ func (s *Service) calendarWriteTools(j job) []tool.Tool {
 		})
 	update := calendarMutationTool(j, calendarUpdateToolName, prompts.MustRender("calendar-update-tool", nil), tool.EffectWrite,
 		func(ctx context.Context, operation calendarMutationCall, in calendarToolUpdate) (calendar.Mutation, error) {
-			data, err := in.Entry.entryData(operation.legacyLocation)
+			data, err := in.Entry.entryData()
 			if err != nil {
 				return calendar.Mutation{}, err
 			}

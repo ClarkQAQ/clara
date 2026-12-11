@@ -4,7 +4,6 @@ import (
 	"context"
 	"io/fs"
 	"log/slog"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -33,7 +33,7 @@ func projectFolderFixture(t *testing.T, db *entstore.Store, account, path string
 	if err != nil {
 		t.Fatal(err)
 	}
-	return proto.String(strconv.FormatInt(folder.ID, 10))
+	return proto.String(folder.PublicID)
 }
 
 func appearanceFixture() *v1.AppearanceSettings {
@@ -44,7 +44,7 @@ func appearanceFixture() *v1.AppearanceSettings {
 func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
-		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 		app := Server{Auth: accounts, Calendar: calendar.New(database), Log: slog.Default()}
 		register := func(email, timezone string) *v1.RegisterResponse {
 			t.Helper()

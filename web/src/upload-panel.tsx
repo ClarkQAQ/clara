@@ -6,8 +6,8 @@ import { TooltipButton } from './tooltip'
 import type { UploadTask } from './upload-tasks'
 import './upload-panel.css'
 
-const composerSelector = '.chat-input, .home-compose, .knowledge-chat-workspace[data-docked="true"] > .knowledge-chat-window'
-const chatSelector = '.chat-workspace, .knowledge-chat-window, .chat-input, .home-compose'
+const bottomControlsSelector = '.chat-input, .home-compose, .knowledge-chat-workspace[data-docked="true"] > .knowledge-chat-window, .library-file-selection'
+const controlsChangeSelector = bottomControlsSelector + ', .chat-workspace, .knowledge-chat-window'
 const panelHeightLimit = 320
 const panelGap = 8
 
@@ -16,7 +16,7 @@ function positionPanel(panel: HTMLElement, dialog: HTMLDialogElement | null) {
   const errorTarget = dialog ?? document.body
   const errorRegion = errorTarget.querySelector(':scope > .global-errors')
   const viewport = window.visualViewport
-  let composers: Element[] = []
+  let bottomControls: Element[] = []
   let animation = 0
 
   function position() {
@@ -37,7 +37,7 @@ function positionPanel(panel: HTMLElement, dialog: HTMLDialogElement | null) {
     const height = Math.min(panelHeightLimit, headerHeight + listHeight + 2)
 
     const errors = errorTarget.querySelector(':scope > .global-errors')
-    const obstacles = [...composers, ...(errors ? [errors] : [])]
+    const obstacles = [...bottomControls, ...(errors ? [errors] : [])]
       .map(element => element.getBoundingClientRect())
       .filter(rect => rect.width > 0 && rect.height > 0 && rect.left < right && rect.right > left)
       .sort((a, b) => b.bottom - a.bottom)
@@ -66,22 +66,22 @@ function positionPanel(panel: HTMLElement, dialog: HTMLDialogElement | null) {
   if (!dialog) resize.observe(frame)
   if (errorRegion) resize.observe(errorRegion)
 
-  function watchComposers() {
-    const next = [...frame.querySelectorAll(composerSelector)]
-    composers.filter(element => !next.includes(element)).forEach(element => resize.unobserve(element))
-    next.filter(element => !composers.includes(element)).forEach(element => resize.observe(element))
-    composers = next
+  function watchBottomControls() {
+    const next = [...frame.querySelectorAll(bottomControlsSelector)]
+    bottomControls.filter(element => !next.includes(element)).forEach(element => resize.unobserve(element))
+    next.filter(element => !bottomControls.includes(element)).forEach(element => resize.observe(element))
+    bottomControls = next
     schedulePosition()
   }
 
   const mutations = !dialog ? new MutationObserver(records => {
-    if (records.some(record => record.type === 'attributes' ? (record.target as Element).matches(chatSelector) :
+    if (records.some(record => record.type === 'attributes' ? (record.target as Element).matches(controlsChangeSelector) :
       [...record.addedNodes, ...record.removedNodes].some(node =>
-        node instanceof Element && (node.matches(chatSelector) || node.querySelector(chatSelector))))) watchComposers()
+        node instanceof Element && (node.matches(controlsChangeSelector) || node.querySelector(controlsChangeSelector))))) watchBottomControls()
   }) : undefined
   if (mutations) {
     mutations.observe(frame, {childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'style', 'data-docked']})
-    watchComposers()
+    watchBottomControls()
   }
   position()
   errorTarget.addEventListener('toggle', onErrorVisibilityChange, true)

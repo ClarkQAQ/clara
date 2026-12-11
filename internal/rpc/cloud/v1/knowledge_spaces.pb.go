@@ -378,8 +378,10 @@ func (x *KnowledgeSpace) GetMarkdown() string {
 }
 
 type ListKnowledgeTrashRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cursor        string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Cursor string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// Case-insensitive substring of a deleted page or space name. Empty lists all entries.
+	Query         string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -417,6 +419,13 @@ func (*ListKnowledgeTrashRequest) Descriptor() ([]byte, []int) {
 func (x *ListKnowledgeTrashRequest) GetCursor() string {
 	if x != nil {
 		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListKnowledgeTrashRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
 	}
 	return ""
 }
@@ -1024,17 +1033,20 @@ func (x *UpdateKnowledgeMemberRequest) GetRole() string {
 }
 
 type KnowledgePage struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	SpaceId     string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	ParentId    string                 `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Title       string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	Description string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	Tags        []string               `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
-	Revision    int64                  `protobuf:"varint,7,opt,name=revision,proto3" json:"revision,omitempty"`
-	CreatedAt   int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt   int64                  `protobuf:"varint,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	DeletedAt   int64                  `protobuf:"varint,10,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	SpaceId string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	// Deprecated. Pages belong directly to a space. This field is always empty.
+	//
+	// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
+	ParentId    string   `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Title       string   `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Description string   `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Tags        []string `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	Revision    int64    `protobuf:"varint,7,opt,name=revision,proto3" json:"revision,omitempty"`
+	CreatedAt   int64    `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt   int64    `protobuf:"varint,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	DeletedAt   int64    `protobuf:"varint,10,opt,name=deleted_at,json=deletedAt,proto3" json:"deleted_at,omitempty"`
 	// List and search responses include only summary fields.
 	Markdown         string `protobuf:"bytes,11,opt,name=markdown,proto3" json:"markdown,omitempty"`
 	DocumentJson     string `protobuf:"bytes,12,opt,name=document_json,json=documentJson,proto3" json:"document_json,omitempty"`
@@ -1087,6 +1099,7 @@ func (x *KnowledgePage) GetSpaceId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
 func (x *KnowledgePage) GetParentId() string {
 	if x != nil {
 		return x.ParentId
@@ -1165,11 +1178,14 @@ func (x *KnowledgePage) GetMetadataRevision() int64 {
 }
 
 type ListKnowledgePagesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	ParentId      string                 `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Cursor        string                 `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Trash         bool                   `protobuf:"varint,4,opt,name=trash,proto3" json:"trash,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	// Deprecated. Leave empty to list the space's pages.
+	//
+	// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
+	ParentId      string `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Cursor        string `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Trash         bool   `protobuf:"varint,4,opt,name=trash,proto3" json:"trash,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1211,6 +1227,7 @@ func (x *ListKnowledgePagesRequest) GetSpaceId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
 func (x *ListKnowledgePagesRequest) GetParentId() string {
 	if x != nil {
 		return x.ParentId
@@ -1465,13 +1482,16 @@ func (x *SearchKnowledgePagesResponse) GetNextCursor() string {
 }
 
 type CreateKnowledgePageRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	ParentId      string                 `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	Description   string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	Tags          []string               `protobuf:"bytes,5,rep,name=tags,proto3" json:"tags,omitempty"`
-	Markdown      string                 `protobuf:"bytes,6,opt,name=markdown,proto3" json:"markdown,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	// Deprecated. Leave empty to create the page in the space.
+	//
+	// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
+	ParentId      string   `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Title         string   `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string   `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	Tags          []string `protobuf:"bytes,5,rep,name=tags,proto3" json:"tags,omitempty"`
+	Markdown      string   `protobuf:"bytes,6,opt,name=markdown,proto3" json:"markdown,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1513,6 +1533,7 @@ func (x *CreateKnowledgePageRequest) GetSpaceId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
 func (x *CreateKnowledgePageRequest) GetParentId() string {
 	if x != nil {
 		return x.ParentId
@@ -1549,15 +1570,18 @@ func (x *CreateKnowledgePageRequest) GetMarkdown() string {
 }
 
 type UpdateKnowledgePageRequest struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId              string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	PageId               string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
-	ParentId             string                 `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	Title                string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	Description          string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	Tags                 []string               `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
-	BaseRevision         int64                  `protobuf:"varint,7,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
-	BaseMetadataRevision *int64                 `protobuf:"varint,8,opt,name=base_metadata_revision,json=baseMetadataRevision,proto3,oneof" json:"base_metadata_revision,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	PageId  string                 `protobuf:"bytes,2,opt,name=page_id,json=pageId,proto3" json:"page_id,omitempty"`
+	// Deprecated. Leave empty. A page belongs directly to its space.
+	//
+	// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
+	ParentId             string   `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	Title                string   `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	Description          string   `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	Tags                 []string `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	BaseRevision         int64    `protobuf:"varint,7,opt,name=base_revision,json=baseRevision,proto3" json:"base_revision,omitempty"`
+	BaseMetadataRevision *int64   `protobuf:"varint,8,opt,name=base_metadata_revision,json=baseMetadataRevision,proto3,oneof" json:"base_metadata_revision,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -1606,6 +1630,7 @@ func (x *UpdateKnowledgePageRequest) GetPageId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in cloud/v1/knowledge_spaces.proto.
 func (x *UpdateKnowledgePageRequest) GetParentId() string {
 	if x != nil {
 		return x.ParentId
@@ -2487,9 +2512,10 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x11metadata_revision\x18\n" +
 	" \x01(\x03R\x10metadataRevision\x12\x1f\n" +
 	"\bmarkdown\x18\v \x01(\tH\x00R\bmarkdown\x88\x01\x01B\v\n" +
-	"\t_markdown\"3\n" +
+	"\t_markdown\"I\n" +
 	"\x19ListKnowledgeTrashRequest\x12\x16\n" +
-	"\x06cursor\x18\x01 \x01(\tR\x06cursor\"q\n" +
+	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\"q\n" +
 	"\x1aListKnowledgeTrashResponse\x122\n" +
 	"\x05items\x18\x01 \x03(\v2\x1c.cloud.v1.KnowledgeTrashItemR\x05items\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
@@ -2538,11 +2564,11 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tR\taccountId\x12\x12\n" +
-	"\x04role\x18\x03 \x01(\tR\x04role\"\x8a\x03\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\"\x8e\x03\n" +
 	"\rKnowledgePage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
-	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1b\n" +
-	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x14\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1f\n" +
+	"\tparent_id\x18\x03 \x01(\tB\x02\x18\x01R\bparentId\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04tags\x18\x06 \x03(\tR\x04tags\x12\x1a\n" +
@@ -2556,10 +2582,10 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	" \x01(\x03R\tdeletedAt\x12\x1a\n" +
 	"\bmarkdown\x18\v \x01(\tR\bmarkdown\x12#\n" +
 	"\rdocument_json\x18\f \x01(\tR\fdocumentJson\x12+\n" +
-	"\x11metadata_revision\x18\r \x01(\x03R\x10metadataRevision\"\x81\x01\n" +
+	"\x11metadata_revision\x18\r \x01(\x03R\x10metadataRevision\"\x85\x01\n" +
 	"\x19ListKnowledgePagesRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1b\n" +
-	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x16\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1f\n" +
+	"\tparent_id\x18\x02 \x01(\tB\x02\x18\x01R\bparentId\x12\x16\n" +
 	"\x06cursor\x18\x03 \x01(\tR\x06cursor\x12\x14\n" +
 	"\x05trash\x18\x04 \x01(\bR\x05trash\"l\n" +
 	"\x1aListKnowledgePagesResponse\x12-\n" +
@@ -2579,18 +2605,18 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"\x1cSearchKnowledgePagesResponse\x120\n" +
 	"\x04hits\x18\x01 \x03(\v2\x1c.cloud.v1.KnowledgeSearchHitR\x04hits\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\"\xbc\x01\n" +
+	"nextCursor\"\xc0\x01\n" +
 	"\x1aCreateKnowledgePageRequest\x12\x19\n" +
-	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1b\n" +
-	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x14\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1f\n" +
+	"\tparent_id\x18\x02 \x01(\tB\x02\x18\x01R\bparentId\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04tags\x18\x05 \x03(\tR\x04tags\x12\x1a\n" +
-	"\bmarkdown\x18\x06 \x01(\tR\bmarkdown\"\xb4\x02\n" +
+	"\bmarkdown\x18\x06 \x01(\tR\bmarkdown\"\xb8\x02\n" +
 	"\x1aUpdateKnowledgePageRequest\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
-	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x1b\n" +
-	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x14\n" +
+	"\apage_id\x18\x02 \x01(\tR\x06pageId\x12\x1f\n" +
+	"\tparent_id\x18\x03 \x01(\tB\x02\x18\x01R\bparentId\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x05 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04tags\x18\x06 \x03(\tR\x04tags\x12#\n" +

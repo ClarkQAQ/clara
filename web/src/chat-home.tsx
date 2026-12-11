@@ -27,7 +27,6 @@ export type ComposerWorkspaceProps = {
   projects: readonly SidebarMenuItem[]
   selectedProject?: {label: string; icon?: ReactNode}
   clearProject: () => void
-  projectAction?: SidebarMenuItem
   projectLoading?: boolean
   busy?: boolean
   onOpen: () => void
@@ -42,7 +41,7 @@ function closeOnSelect(items: readonly SidebarMenuItem[], close: () => void): Si
   }})
 }
 
-export function ComposerWorkspace({location, projects, selectedProject, clearProject, projectAction, projectLoading,
+export function ComposerWorkspace({location, projects, selectedProject, clearProject, projectLoading,
   busy, onOpen}: ComposerWorkspaceProps) {
   const [menu, setMenu] = useState<WorkspaceMenu>()
   const locationButton = useRef<HTMLButtonElement>(null)
@@ -52,10 +51,9 @@ export function ComposerWorkspace({location, projects, selectedProject, clearPro
   const projectLabel = selectedProject ? `选择项目 · ${selectedProject.label}` : '选择项目'
   const LocationIcon = location.cloud ? Cloud : DesktopIcon
   const anchor = activeMenu === 'location' ? locationButton.current : projectButton.current
-  const projectItems = projectAction ? [...projects, projectAction] : projects
   const projectStatus = projectLoading ? '正在读取项目…' : '暂无项目'
   const items = activeMenu === 'location' ? location.items ?? []
-    : projectItems.length ? projectItems
+    : projects.length ? projects
     : [{id: 'status', label: projectStatus, disabled: true, action: () => {}}]
 
   useEffect(() => {
@@ -102,7 +100,7 @@ export function ComposerWorkspace({location, projects, selectedProject, clearPro
         projectButton.current?.focus({preventScroll: true})
       }}><CloseIcon /></TooltipButton>}
     </div>
-    {activeMenu && anchor && <SidebarMenu key={activeMenu === 'project' && !projectItems.length ? projectStatus : activeMenu}
+    {activeMenu && anchor && <SidebarMenu key={activeMenu === 'project' && !projects.length ? projectStatus : activeMenu}
       anchor={anchor} label={activeMenu === 'location' ? '工作位置' : '选择项目'}
       items={closeOnSelect(items, closeAndFocus)} preferAbove close={() => setMenu(undefined)} />}
   </div>

@@ -16,6 +16,8 @@ const (
 	FieldOwnerID = "owner_id"
 	// FieldResourceID holds the string denoting the resource_id field in the database.
 	FieldResourceID = "resource_id"
+	// FieldPublicID holds the string denoting the public_id field in the database.
+	FieldPublicID = "public_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
 	// FieldActorID holds the string denoting the actor_id field in the database.
@@ -48,6 +50,7 @@ var Columns = []string{
 	FieldID,
 	FieldOwnerID,
 	FieldResourceID,
+	FieldPublicID,
 	FieldKind,
 	FieldActorID,
 	FieldActorName,
@@ -70,6 +73,8 @@ func ValidColumn(column string) bool {
 var (
 	// ResourceIDValidator is a validator for the "resource_id" field. It is called by the builders before save.
 	ResourceIDValidator func(int64) error
+	// DefaultPublicID holds the default value on creation for the "public_id" field.
+	DefaultPublicID string
 )
 
 // OrderOption defines the ordering options for the AssetChange queries.
@@ -88,6 +93,11 @@ func ByOwnerID(opts ...sql.OrderTermOption) OrderOption {
 // ByResourceID orders the results by the resource_id field.
 func ByResourceID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldResourceID, opts...).ToFunc()
+}
+
+// ByPublicID orders the results by the public_id field.
+func ByPublicID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicID, opts...).ToFunc()
 }
 
 // ByKind orders the results by the kind field.

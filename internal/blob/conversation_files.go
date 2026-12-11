@@ -36,6 +36,9 @@ type ConversationFile struct {
 }
 
 func IsConversationFilePath(name string) bool {
+	if ChatFileID(name) != "" {
+		return true
+	}
 	if !strings.HasPrefix(name, ConversationFileRoot+"/") || !utf8.ValidString(name) {
 		return false
 	}
@@ -48,6 +51,9 @@ func IsConversationFilePath(name string) bool {
 }
 
 func IsConversationUploadPath(name string) bool {
+	if strings.HasPrefix(name, LibraryFileRoot+"/") {
+		name = ConversationFileRoot + strings.TrimPrefix(name, LibraryFileRoot)
+	}
 	if !IsConversationFilePath(name) {
 		return false
 	}
@@ -60,11 +66,14 @@ func IsConversationUploadPath(name string) bool {
 }
 
 func IsConversationFileDirectory(name string) bool {
-	return name == ConversationFileRoot || IsConversationFilePath(name+"/file")
+	return name == LibraryFileRoot || name == ConversationFileRoot || IsConversationFilePath(name+"/file")
 }
 
 // ConversationWorkspaceFiles resolves readable attachment records for a file or virtual directory.
 func (s *Store) ConversationWorkspaceFiles(ctx context.Context, tx *ent.Tx, account, conversation, name string) ([]DownloadContent, error) {
+	if name == LibraryFileRoot || strings.HasPrefix(name, LibraryFileRoot+"/") {
+		return s.chatWorkspaceNodes(ctx, tx, account, conversation, name)
+	}
 	query, err := s.conversationWorkspaceQuery(ctx, tx, account, conversation, name)
 	if err != nil {
 		return nil, err
@@ -308,11 +317,10 @@ func (s *Store) ListConversationFiles(ctx context.Context, account, term, cursor
 	if err != nil {
 		return nil, "", err
 	}
-	scope := s.Scope(ConversationFiles)
 	var files []ConversationFile
 	next := ""
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		query := scope.nodes(tx.Client(), account).Where(file.OriginConversationIDNEQ(""), visibleConversationFile, temporaryConversationFile)
+		query := tx.File.Query().Where(file.AccountIDEQ(account), file.OriginConversationIDNEQ(""), file.Or(file.And(file.KindEQ(string(Space)), file.LibraryHiddenEQ(false)), file.And(file.KindEQ(string(ConversationFiles)), visibleConversationFile, temporaryConversationFile)))
 		var err error
 		files, next, err = scanConversationFiles(ctx, tx, query, account, term, modified, after, limit)
 		return err
@@ -326,6 +334,40 @@ func (s *Store) SearchConversationWorkspaceFiles(ctx context.Context, account, c
 	term = strings.ToLower(strings.TrimSpace(term))
 	if term == "" || len(term) > 512 || !utf8.ValidString(term) || len(cursor) > 64 || limit < 1 || limit > 100 {
 		return page, fs.ErrInvalid
+	}
+	if IsLibraryAttachmentPath(name) {
+		folderPage, folderPath, err := s.searchChatFolder(ctx, account, conversation, name, term, cursor, limit)
+		if folderPath || err != nil {
+			return folderPage, err
+		}
+	}
+	if name == LibraryFileRoot || strings.HasPrefix(name, LibraryFileRoot+"/") {
+		offset := 0
+		if cursor != "" {
+			var err error
+			offset, err = strconv.Atoi(cursor)
+			if err != nil || offset < 0 {
+				return page, fs.ErrInvalid
+			}
+		}
+		err := s.db.Read(ctx, func(tx *ent.Tx) error {
+			files, err := s.chatWorkspaceNodes(ctx, tx, account, conversation, name)
+			if err != nil {
+				return err
+			}
+			for i := offset; i < len(files); i++ {
+				if !strings.Contains(strings.ToLower(path.Base(files[i].Path)), term) {
+					continue
+				}
+				if len(page.Hits) >= limit {
+					page.NextCursor = strconv.Itoa(i)
+					break
+				}
+				page.Hits = append(page.Hits, SearchHit{Entry: files[i].Entry})
+			}
+			return nil
+		})
+		return page, err
 	}
 	modified, after, err := parseConversationFileCursor(cursor)
 	if err != nil {
@@ -406,7 +448,11 @@ func scanConversationFiles(ctx context.Context, tx *ent.Tx, query *ent.FileQuery
 			if origin == LegacyConversationFileSource {
 				origin = ""
 			}
-			files = append(files, ConversationFile{Entry: nodeEntry(row).Entry, Name: name,
+			entry := nodeEntry(row).Entry
+			if row.LibraryKind != "" {
+				entry.Path = chatFile(row).Path
+			}
+			files = append(files, ConversationFile{Entry: entry, Name: name,
 				ConversationID: origin, ConversationTitle: title, ConversationDeleted: origin != "" && !exists})
 			next = strconv.FormatInt(row.ModifiedAt, 10) + ":" + strconv.FormatInt(row.ID, 10)
 		}

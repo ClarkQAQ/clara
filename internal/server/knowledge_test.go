@@ -19,6 +19,43 @@ import (
 	"connectrpc.com/connect"
 )
 
+func TestKnowledgeRPCUsesFlatPages(t *testing.T) {
+	fixture := testLibrary(t, 0)
+	fixture.app.Knowledge = knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)
+	host := httptest.NewServer(fixture.app.Handler(fixture.app.Auth.Config))
+	defer host.Close()
+	client := cloudv1connect.NewKnowledgeSpacesServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
+	ctx := t.Context()
+
+	space, err := client.CreateSpace(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgeSpaceRequest{Name: "Handbook"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaceID := space.Msg.Id
+	page, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{SpaceId: spaceID, Title: "Overview"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pageID := page.Msg.Id
+	if _, err := client.ListPages(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgePagesRequest{SpaceId: spaceID, ParentId: pageID})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("list child pages: %v", err)
+	}
+	if _, err := client.CreatePage(ctx, wikiRequest(fixture, "one", &v1.CreateKnowledgePageRequest{SpaceId: spaceID, ParentId: pageID, Title: "Nested"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("create child page: %v", err)
+	}
+	if _, err := client.UpdatePage(ctx, wikiRequest(fixture, "one", &v1.UpdateKnowledgePageRequest{SpaceId: spaceID, PageId: pageID, ParentId: "parent", Title: "Nested"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("move page under a parent: %v", err)
+	}
+
+	if err := fixture.app.Auth.DB.WikiPage.UpdateOneID(pageID).SetParentID("former-parent").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pages, err := client.ListPages(ctx, wikiRequest(fixture, "one", &v1.ListKnowledgePagesRequest{SpaceId: spaceID}))
+	if err != nil || len(pages.Msg.Pages) != 1 || pages.Msg.Pages[0].Id != pageID || pages.Msg.Pages[0].GetParentId() != "" {
+		t.Fatalf("flat page list: %v, %v", pages, err)
+	}
+}
+
 func TestKnowledgeRPCSpaceMarkdown(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	service := knowledge.New(fixture.app.Auth.DB, fixture.app.Blobs)

@@ -54,6 +54,42 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	}
 }
 
+func TestTransferUploadRelayChineseMP3LibraryCategory(t *testing.T) {
+	body := []byte("\xff\xfb\x90\x00" + strings.Repeat("a", 420))
+	fixture := testLibrary(t, int64(len(body)))
+	const filename = "在梦里-在虚无中永存.mp3"
+	prepare := func(name string) string {
+		t.Helper()
+		intent := fmt.Sprintf(`{"target":{"kind":"file","path":%q},"size":%d}`, "/"+name, len(body))
+		resp := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
+		var plan transferUploadPlan
+		if err := json.Unmarshal(resp.Body.Bytes(), &plan); err != nil {
+			t.Fatal(err)
+		}
+		return plan.URL
+	}
+	endpoint := prepare(filename)
+	fixture.request(t, "one", http.MethodPut, endpoint, body, http.StatusNoContent)
+	listed := fixture.request(t, "one", http.MethodGet, "/api/library/entries?category=media", nil, http.StatusOK)
+	var items blob.LibraryPage
+	if err := json.Unmarshal(listed.Body.Bytes(), &items); err != nil || len(items.Entries) != 1 ||
+		items.Entries[0].Name != filename || items.Entries[0].Kind != "audio" {
+		t.Fatalf("media category = %+v, %v", items, err)
+	}
+	preview := fixture.request(t, "one", http.MethodGet, "/api/library/content?id="+items.Entries[0].ID, nil, http.StatusOK)
+	if actual := preview.Header().Get("Content-Type"); actual != "audio/mpeg" || preview.Body.String() != string(body) {
+		t.Fatalf("MP3 preview: got type %q and %d bytes", actual, preview.Body.Len())
+	}
+	duplicate := fixture.request(t, "one", http.MethodPut, endpoint, body, http.StatusConflict)
+	if reason := duplicate.Header().Get(apperror.HTTPCodeHeader); reason != "resource_exists" {
+		t.Fatalf("duplicate reason = %q", reason)
+	}
+	full := fixture.request(t, "one", http.MethodPut, prepare("第二个.mp3"), body, http.StatusInsufficientStorage)
+	if reason := full.Header().Get(apperror.HTTPCodeHeader); reason != "storage_quota_exceeded" {
+		t.Fatalf("storage quota reason = %q", reason)
+	}
+}
+
 func TestTransferUploadRelayInstructions(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
@@ -385,17 +421,25 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	})
 
 	t.Run("conversation upload", func(t *testing.T) {
-		const name = "/mnt/conversation/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"
+		const name = "/mnt/files/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"
 		const body = "report attachment"
 		plan := prepare(t, `{"kind":"conversation_upload","path":"`+name+`"}`, len(body), "")
 		stage(t, plan, body, http.StatusOK)
 		complete := route + "/" + plan.UploadID + "/complete"
-		first := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusNoContent)
-		retry := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusNoContent)
+		first := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusOK)
+		retry := fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusOK)
 		if first.Header().Get("ETag") != retry.Header().Get("ETag") || first.Header().Get("ETag") == "" {
 			t.Fatalf("conversation upload revision changed: %v, %v", first.Header(), retry.Header())
 		}
-		content, err := fixture.app.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", name)
+		var node blob.ChatFile
+		if err := json.Unmarshal(first.Body.Bytes(), &node); err != nil || node.ID == "" || first.Body.String() != retry.Body.String() {
+			t.Fatalf("unstable node: %v, %v", node, err)
+		}
+		object, err := fixture.app.Blobs.ChatFileContent(ctx, "one", node.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := fixture.app.Blobs.ReadDownload(ctx, object)
 		if err != nil || string(content) != body {
 			t.Fatalf("conversation upload content = %q, %v", content, err)
 		}

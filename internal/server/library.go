@@ -21,6 +21,23 @@ func (s *Server) libraryRoutes(api *echo.Group) {
 	api.Any("/library/project-instructions", echo.WrapHandler(s.libraryAuth(s.projectInstructionsFile)))
 	api.Any("/library/index", echo.WrapHandler(s.libraryAuth(s.manageIndex)))
 	api.Any("/library/index/file", echo.WrapHandler(s.libraryAuth(s.indexFile)))
+	for _, route := range []struct {
+		path    string
+		methods []string
+		handler func(http.ResponseWriter, *http.Request, string)
+	}{
+		{"entries", []string{"GET"}, s.libraryEntries},
+		{"entry", []string{"GET", "POST", "PATCH", "DELETE"}, s.libraryEntry},
+		{"move", []string{"POST"}, s.libraryMove},
+		{"content", []string{"GET", "HEAD", "PUT"}, s.libraryBytes},
+		{"skill/file", []string{"GET", "HEAD"}, s.libraryBytes},
+		{"skill", []string{"GET", "PUT", "POST"}, s.librarySkill},
+		{"memory/entry", []string{"GET", "PUT", "POST"}, s.libraryMemoryEntry},
+		{"favorite", []string{"PUT"}, s.libraryFavorite},
+		{"notifications", []string{"GET", "POST"}, s.libraryNotifications},
+	} {
+		api.Match(route.methods, "/library/"+route.path, echo.WrapHandler(s.libraryAuth(route.handler)))
+	}
 	s.packRoutes(api)
 }
 
@@ -42,6 +59,8 @@ func (s *Server) libraryError(w http.ResponseWriter, r *http.Request, err error)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		apperror.WriteHTTP(w, http.StatusNotFound, "resource_not_found", "The resource was not found")
+	case errors.Is(err, blob.ErrVersionConflict):
+		apperror.WriteHTTP(w, http.StatusPreconditionFailed, "version_conflict", "The resource has changed")
 	case errors.Is(err, fs.ErrExist):
 		apperror.WriteHTTP(w, http.StatusConflict, "resource_exists", "A resource with this name already exists")
 	case errors.Is(err, blob.ErrDirectoryNotEmpty):

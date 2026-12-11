@@ -30,19 +30,19 @@ service KnowledgeSpacesService {
   rpc RemoveMember(KnowledgeMemberKey) returns (KnowledgeEmpty);
   // UpdateMember changes a member's edit or read access.
   rpc UpdateMember(UpdateKnowledgeMemberRequest) returns (KnowledgeMember);
-  // ListPages lists entries under a parent page with cursor pagination.
+  // ListPages lists a space's pages with cursor pagination.
   rpc ListPages(ListKnowledgePagesRequest) returns (ListKnowledgePagesResponse);
   // SearchPages searches pages the account can access.
   rpc SearchPages(SearchKnowledgePagesRequest) returns (SearchKnowledgePagesResponse);
-  // CreatePage creates a collaborative Markdown page.
+  // CreatePage creates a collaborative Markdown page in the space.
   rpc CreatePage(CreateKnowledgePageRequest) returns (KnowledgePage);
   // GetPage reads an accessible Markdown page and its editing state.
   rpc GetPage(KnowledgePageKey) returns (KnowledgePage);
-  // UpdatePage changes a page's title, location in the page tree, and search metadata.
+  // UpdatePage changes a page's title and search metadata.
   rpc UpdatePage(UpdateKnowledgePageRequest) returns (KnowledgePage);
-  // DeletePage moves a leaf page to the trash.
+  // DeletePage moves a page to the trash.
   rpc DeletePage(KnowledgePageKey) returns (KnowledgeEmpty);
-  // RestorePage restores a deleted page to the page tree.
+  // RestorePage restores a deleted page to its space.
   rpc RestorePage(KnowledgePageKey) returns (KnowledgeEmpty);
   // ListAttachments reads the page attachment list.
   rpc ListAttachments(KnowledgePageKey) returns (ListKnowledgeAttachmentsResponse);
@@ -102,6 +102,8 @@ message KnowledgeSpace {
 
 message ListKnowledgeTrashRequest {
   string cursor = 1;
+  // Case-insensitive substring of a deleted page or space name. Empty lists all entries.
+  string query = 2;
 }
 
 message ListKnowledgeTrashResponse {
@@ -169,7 +171,8 @@ message UpdateKnowledgeMemberRequest {
 message KnowledgePage {
   string id = 1;
   string space_id = 2;
-  string parent_id = 3;
+  // Deprecated. Pages belong directly to a space. This field is always empty.
+  string parent_id = 3 [deprecated = true];
   string title = 4;
   string description = 5;
   repeated string tags = 6;
@@ -185,7 +188,8 @@ message KnowledgePage {
 
 message ListKnowledgePagesRequest {
   string space_id = 1;
-  string parent_id = 2;
+  // Deprecated. Leave empty to list the space's pages.
+  string parent_id = 2 [deprecated = true];
   string cursor = 3;
   bool trash = 4;
 }
@@ -215,7 +219,8 @@ message SearchKnowledgePagesResponse {
 
 message CreateKnowledgePageRequest {
   string space_id = 1;
-  string parent_id = 2;
+  // Deprecated. Leave empty to create the page in the space.
+  string parent_id = 2 [deprecated = true];
   string title = 3;
   string description = 4;
   repeated string tags = 5;
@@ -225,7 +230,8 @@ message CreateKnowledgePageRequest {
 message UpdateKnowledgePageRequest {
   string space_id = 1;
   string page_id = 2;
-  string parent_id = 3;
+  // Deprecated. Leave empty. A page belongs directly to its space.
+  string parent_id = 3 [deprecated = true];
   string title = 4;
   string description = 5;
   repeated string tags = 6;

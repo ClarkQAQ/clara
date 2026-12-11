@@ -195,11 +195,10 @@ func (s *Store) SharedStickerDownloadMetadata(ctx context.Context, actor, id, na
 func (s *Store) SharedStickerOwners(ctx context.Context, tx *ent.Tx, ids []string) ([]string, error) {
 	var owners []string
 	for _, rawID := range ids {
-		id, err := storageID(rawID)
-		if err != nil {
-			return nil, err
+		if !ValidFileID(rawID) {
+			return nil, fs.ErrInvalid
 		}
-		node, err := tx.File.Get(ctx, id)
+		node, err := tx.File.Query().Where(file.PublicIDEQ(rawID)).Only(ctx)
 		if ent.IsNotFound(err) {
 			continue
 		}
@@ -220,7 +219,7 @@ func (s *Store) AttachSharedSticker(ctx context.Context, tx *ent.Tx, actor, conv
 	if conversation == "" || !IsConversationFilePath(targetPath) {
 		return fs.ErrInvalid
 	}
-	id, err := storageID(rawID)
+	id, err := ResolveFileID(ctx, tx.Client(), rawID)
 	if err != nil {
 		return err
 	}

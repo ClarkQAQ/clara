@@ -116,6 +116,20 @@ func (_u *SessionUpdate) AddSecurityVerifiedAt(v int64) *SessionUpdate {
 	return _u
 }
 
+// SetAuthenticatorID sets the "authenticator_id" field.
+func (_u *SessionUpdate) SetAuthenticatorID(v string) *SessionUpdate {
+	_u.mutation.SetAuthenticatorID(v)
+	return _u
+}
+
+// SetNillableAuthenticatorID sets the "authenticator_id" field if the given value is not nil.
+func (_u *SessionUpdate) SetNillableAuthenticatorID(v *string) *SessionUpdate {
+	if v != nil {
+		_u.SetAuthenticatorID(*v)
+	}
+	return _u
+}
+
 // SetDesktop sets the "desktop" field.
 func (_u *SessionUpdate) SetDesktop(v bool) *SessionUpdate {
 	_u.mutation.SetDesktop(v)
@@ -401,6 +415,9 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedSecurityVerifiedAt(); ok {
 		_spec.AddField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AuthenticatorID(); ok {
+		_spec.SetField(session.FieldAuthenticatorID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Desktop(); ok {
 		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
@@ -690,6 +707,20 @@ func (_u *SessionUpdateOne) SetNillableSecurityVerifiedAt(v *int64) *SessionUpda
 // AddSecurityVerifiedAt adds value to the "security_verified_at" field.
 func (_u *SessionUpdateOne) AddSecurityVerifiedAt(v int64) *SessionUpdateOne {
 	_u.mutation.AddSecurityVerifiedAt(v)
+	return _u
+}
+
+// SetAuthenticatorID sets the "authenticator_id" field.
+func (_u *SessionUpdateOne) SetAuthenticatorID(v string) *SessionUpdateOne {
+	_u.mutation.SetAuthenticatorID(v)
+	return _u
+}
+
+// SetNillableAuthenticatorID sets the "authenticator_id" field if the given value is not nil.
+func (_u *SessionUpdateOne) SetNillableAuthenticatorID(v *string) *SessionUpdateOne {
+	if v != nil {
+		_u.SetAuthenticatorID(*v)
+	}
 	return _u
 }
 
@@ -1008,6 +1039,9 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 	}
 	if value, ok := _u.mutation.AddedSecurityVerifiedAt(); ok {
 		_spec.AddField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AuthenticatorID(); ok {
+		_spec.SetField(session.FieldAuthenticatorID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Desktop(); ok {
 		_spec.SetField(session.FieldDesktop, field.TypeBool, value)

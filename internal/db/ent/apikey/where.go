@@ -69,6 +69,11 @@ func AccountID(v string) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldAccountID, v))
 }
 
+// Ciphertext applies equality check predicate on the "ciphertext" field. It's identical to CiphertextEQ.
+func Ciphertext(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldCiphertext, v))
+}
+
 // LastFour applies equality check predicate on the "last_four" field. It's identical to LastFourEQ.
 func LastFour(v string) predicate.APIKey {
 	return predicate.APIKey(sql.FieldEQ(FieldLastFour, v))
@@ -142,6 +147,56 @@ func AccountIDEqualFold(v string) predicate.APIKey {
 // AccountIDContainsFold applies the ContainsFold predicate on the "account_id" field.
 func AccountIDContainsFold(v string) predicate.APIKey {
 	return predicate.APIKey(sql.FieldContainsFold(FieldAccountID, v))
+}
+
+// CiphertextEQ applies the EQ predicate on the "ciphertext" field.
+func CiphertextEQ(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldEQ(FieldCiphertext, v))
+}
+
+// CiphertextNEQ applies the NEQ predicate on the "ciphertext" field.
+func CiphertextNEQ(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNEQ(FieldCiphertext, v))
+}
+
+// CiphertextIn applies the In predicate on the "ciphertext" field.
+func CiphertextIn(vs ...[]byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldIn(FieldCiphertext, vs...))
+}
+
+// CiphertextNotIn applies the NotIn predicate on the "ciphertext" field.
+func CiphertextNotIn(vs ...[]byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldNotIn(FieldCiphertext, vs...))
+}
+
+// CiphertextGT applies the GT predicate on the "ciphertext" field.
+func CiphertextGT(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGT(FieldCiphertext, v))
+}
+
+// CiphertextGTE applies the GTE predicate on the "ciphertext" field.
+func CiphertextGTE(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldGTE(FieldCiphertext, v))
+}
+
+// CiphertextLT applies the LT predicate on the "ciphertext" field.
+func CiphertextLT(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLT(FieldCiphertext, v))
+}
+
+// CiphertextLTE applies the LTE predicate on the "ciphertext" field.
+func CiphertextLTE(v []byte) predicate.APIKey {
+	return predicate.APIKey(sql.FieldLTE(FieldCiphertext, v))
+}
+
+// CiphertextIsNil applies the IsNil predicate on the "ciphertext" field.
+func CiphertextIsNil() predicate.APIKey {
+	return predicate.APIKey(sql.FieldIsNull(FieldCiphertext))
+}
+
+// CiphertextNotNil applies the NotNil predicate on the "ciphertext" field.
+func CiphertextNotNil() predicate.APIKey {
+	return predicate.APIKey(sql.FieldNotNull(FieldCiphertext))
 }
 
 // LastFourEQ applies the EQ predicate on the "last_four" field.

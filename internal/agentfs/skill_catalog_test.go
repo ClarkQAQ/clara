@@ -68,7 +68,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	}) {
 		t.Fatalf("shared skill catalog = %+v", got)
 	}
-	matches, err := recipient.search(ctx, SharedRoot, "brief", "", 12)
+	matches, err := recipient.search(ctx, SharedRoot, "brief", "", "", 12)
 	if err != nil || !slices.ContainsFunc(matches.Hits, func(hit blob.SearchHit) bool {
 		return hit.Entry.Path == sharedManifest
 	}) {
@@ -98,7 +98,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	if _, err := recipient.Read(ctx, sharedManifest); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("revoked share read = %v", err)
 	}
-	if matches, err := recipient.search(ctx, SharedRoot, "brief", "", 12); err != nil || len(matches.Hits) != 0 {
+	if matches, err := recipient.search(ctx, SharedRoot, "brief", "", "", 12); err != nil || len(matches.Hits) != 0 {
 		t.Fatalf("revoked skill search = %+v, %v", matches, err)
 	}
 }

@@ -47,7 +47,7 @@ func checkPurgeRetiredStandaloneAssets(t *testing.T) {
 	const body = "shared contents"
 	pack, err := store.CreatePack(ctx, "one", SkillPacks, "Writing")
 	check(err)
-	packID, err := storageID(pack.ID)
+	packID, err := ResolveFileID(ctx, db.Client, pack.ID)
 	check(err)
 	const manifest = "/guide/SKILL.md"
 	check(store.Scope(SkillPacks).Write(ctx, "one", "/Writing"+manifest, []byte(body), 0600, true, false))

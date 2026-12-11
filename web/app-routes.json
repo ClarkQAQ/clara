@@ -3,14 +3,30 @@
     "home": "/",
     "desktopAuthorize": "/desktop/authorize",
     "shareInvite": "/share",
-    "calendar": "/calendar",
-    "reminders": "/calendar/reminders",
+    "calendar": "/reminders/calendar",
+    "reminders": "/reminders",
     "spaces": "/spaces",
     "sharedStorage": "/spaces/shared",
     "sharedStorageEntry": "/spaces/shared/:entryId",
     "space": "/spaces/:spaceId",
     "spacePage": "/spaces/:spaceId/pages/:pageId",
-    "admin": "/admin"
+    "admin": "/admin",
+    "settings": "/settings"
+  },
+  "settings": {
+    "account": "/settings/account",
+    "security": "/settings/security",
+    "securityPasskeys": "/settings/security/passkeys",
+    "securitySessions": "/settings/security/sessions",
+    "securityHistory": "/settings/security/history",
+    "securityApiKey": "/settings/security/api-key",
+    "usage": "/settings/usage",
+    "general": "/settings/general",
+    "appearance": "/settings/appearance",
+    "personalization": "/settings/personalization",
+    "devices": "/settings/devices",
+    "archive": "/settings/archive",
+    "storage": "/settings/storage"
   },
   "admin": {
     "accounts": "/admin/accounts",

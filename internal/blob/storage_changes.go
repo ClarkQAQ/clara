@@ -12,9 +12,9 @@ import (
 
 const shareActivity = "share_activity"
 
-func (s *Store) recordShareActivity(ctx context.Context, tx *ent.Tx, nodeID int64, recipient string) error {
+func (s *Store) recordShareActivity(ctx context.Context, tx *ent.Tx, nodeID int64, publicID, recipient string) error {
 	if err := tx.StorageChange.Create().SetAccountID(recipient).SetScope(shareActivity).SetOperation("share").
-		SetNodeID(nodeID).SetPath([]byte("/")).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+		SetNodeID(nodeID).SetPublicID(publicID).SetPath([]byte("/")).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 		return err
 	}
 	s.db.NotifyStorageAfterCommit(tx, recipient)
@@ -79,9 +79,12 @@ type StorageChanges struct {
 }
 
 func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64, validate func() error, deliver func(StorageChanges) error) error {
-	id, err := storageID(rawID)
-	if err != nil || after < 0 {
+	if after < 0 {
 		return fs.ErrInvalid
+	}
+	id, err := ResolveFileID(ctx, s.db.Client, rawID)
+	if err != nil {
+		return err
 	}
 	node, err := s.db.File.Get(ctx, id)
 	if err != nil {
@@ -181,7 +184,7 @@ func (s *Store) readNodeChanges(ctx context.Context, actor string, id, after int
 			return err
 		}
 		for _, row := range rows {
-			change := StorageChange{Sequence: row.ID, Operation: row.Operation, NodeID: nodeIDString(row.NodeID)}
+			change := StorageChange{Sequence: row.ID, Operation: row.Operation, NodeID: row.PublicID}
 			if !filterPrivate || pathVisible(string(row.Path)) {
 				change.MetaRevision, change.Revision = row.MetaRevision, row.Revision
 			}
