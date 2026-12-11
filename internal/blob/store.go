@@ -53,7 +53,8 @@ type Store struct {
 
 type ScopedStore struct {
 	*storage
-	kind Scope
+	kind         Scope
+	conversation string
 }
 
 type storage struct {
@@ -787,29 +788,34 @@ func (s *ScopedStore) Copy(ctx context.Context, account, from, to string) error 
 		return fs.ErrPermission
 	}
 	ctx = capturePackHistory(ctx, s.kind, "copy")
-	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
-		client := tx.Client()
-		if err := s.isDirectory(ctx, client, account, path.Dir(to)); err != nil {
-			return err
+	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error { return s.copyTree(ctx, tx, account, from, to) })
+}
+func (s *ScopedStore) copyTree(ctx context.Context, tx *ent.Tx, account, from, to string) error {
+	client := tx.Client()
+	if err := s.isDirectory(ctx, client, account, path.Dir(to)); err != nil {
+		return err
+	}
+	if err := s.checkMissing(ctx, client, account, to); err != nil {
+		return err
+	}
+	entries, err := s.moveEntries(ctx, client, account, from, to)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	var size int64
+	for i := range entries {
+		size += entries[i].Size
+		entries[i].Modified = now
+		if s.kind == Space {
+			entries[i].originConversationID, entries[i].originConversationTitle = "", ""
+			entries[i].librarySource, entries[i].createdAt = "created", now.UnixMilli()
 		}
-		if err := s.checkMissing(ctx, client, account, to); err != nil {
-			return err
-		}
-		entries, err := s.moveEntries(ctx, client, account, from, to)
-		if err != nil {
-			return err
-		}
-		now := time.Now()
-		var size int64
-		for i := range entries {
-			size += entries[i].Size
-			entries[i].Modified = now
-		}
-		if err := s.checkQuota(ctx, client, account, size, now.UnixMilli()); err != nil {
-			return err
-		}
-		return s.createFiles(ctx, tx, account, entries)
-	})
+	}
+	if err := s.checkQuota(ctx, client, account, size, now.UnixMilli()); err != nil {
+		return err
+	}
+	return s.createFiles(ctx, tx, account, entries)
 }
 
 func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, account, from, to string) ([]fileEntry, error) {

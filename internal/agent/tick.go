@@ -188,14 +188,8 @@ func (s *Service) claimAgentTick(ctx context.Context, accountID, key string, at 
 			return err
 		}
 		input := tickResidentInput{ID: key, AccountID: accountID, ConversationID: conversation.ID, ModelAlias: conversation.ModelAlias,
-			ReasoningEffort: conversation.ReasoningEffort, Interval: s.agentTickInterval(), StartedAt: at, Trigger: agenttickrun.TriggerScheduled}
-		previous, err := agent.QueryTickRuns().Where(agenttickrun.FinishedAtGT(0)).Order(ent.Desc(agenttickrun.FieldID)).
-			Select(agenttickrun.FieldFinishedAt).First(ctx)
-		if err == nil {
-			input.BaselineAt = previous.FinishedAt
-		} else if !ent.IsNotFound(err) {
-			return err
-		}
+			ReasoningEffort: conversation.ReasoningEffort, Interval: s.agentTickInterval(), StartedAt: at,
+			Trigger: agenttickrun.TriggerScheduled, BaselineAt: agent.TickLastFinishedAt}
 		for _, sub := range subscriptions {
 			if sub.Requested {
 				input.Trigger = agenttickrun.TriggerSubscription
@@ -316,7 +310,7 @@ func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result 
 			return err
 		}
 
-		updateAgent := agent.Update().SetTickScheduleBase(at)
+		updateAgent := agent.Update().SetTickScheduleBase(at).SetTickLastFinishedAt(at)
 		updateRun := run.Update().SetFinishedAt(at).SetChecked(checked)
 		state, residentState := agenttickrun.StateDiscarded, runrow.StateCompleted
 		reason, organizationState := "no_update", "unchanged"
@@ -448,7 +442,8 @@ func (s *Service) interruptAgentTick(ctx context.Context, claim *tickClaim, at i
 			return err
 		}
 		if err := tx.ResidentAgent.UpdateOneID(claim.agentID).
-			SetTickScheduleBase(at).SetTickNextAt(agentTickNextAt(at, claim.input.Interval, 0, pending)).Exec(ctx); err != nil {
+			SetTickScheduleBase(at).SetTickLastFinishedAt(at).
+			SetTickNextAt(agentTickNextAt(at, claim.input.Interval, 0, pending)).Exec(ctx); err != nil {
 			return err
 		}
 		return insertEvent(ctx, s.DB, tx, claim.input.ConversationID, "", "state", "")

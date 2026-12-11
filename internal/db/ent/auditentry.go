@@ -39,7 +39,15 @@ type AuditEntry struct {
 	// IdentityName holds the value of the "identity_name" field.
 	IdentityName string `json:"identity_name,omitempty"`
 	// TargetName holds the value of the "target_name" field.
-	TargetName   string `json:"target_name,omitempty"`
+	TargetName string `json:"target_name,omitempty"`
+	// ClientType holds the value of the "client_type" field.
+	ClientType string `json:"client_type,omitempty"`
+	// Browser holds the value of the "browser" field.
+	Browser string `json:"browser,omitempty"`
+	// Platform holds the value of the "platform" field.
+	Platform string `json:"platform,omitempty"`
+	// DeviceName holds the value of the "device_name" field.
+	DeviceName   string `json:"device_name,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -52,7 +60,7 @@ func (*AuditEntry) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case auditentry.FieldID, auditentry.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case auditentry.FieldActorID, auditentry.FieldIdentityID, auditentry.FieldAction, auditentry.FieldTargetID, auditentry.FieldActorName, auditentry.FieldIdentityName, auditentry.FieldTargetName:
+		case auditentry.FieldActorID, auditentry.FieldIdentityID, auditentry.FieldAction, auditentry.FieldTargetID, auditentry.FieldActorName, auditentry.FieldIdentityName, auditentry.FieldTargetName, auditentry.FieldClientType, auditentry.FieldBrowser, auditentry.FieldPlatform, auditentry.FieldDeviceName:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -147,6 +155,30 @@ func (_m *AuditEntry) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TargetName = value.String
 			}
+		case auditentry.FieldClientType:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field client_type", values[i])
+			} else if value.Valid {
+				_m.ClientType = value.String
+			}
+		case auditentry.FieldBrowser:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field browser", values[i])
+			} else if value.Valid {
+				_m.Browser = value.String
+			}
+		case auditentry.FieldPlatform:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field platform", values[i])
+			} else if value.Valid {
+				_m.Platform = value.String
+			}
+		case auditentry.FieldDeviceName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field device_name", values[i])
+			} else if value.Valid {
+				_m.DeviceName = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -215,6 +247,18 @@ func (_m *AuditEntry) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("target_name=")
 	builder.WriteString(_m.TargetName)
+	builder.WriteString(", ")
+	builder.WriteString("client_type=")
+	builder.WriteString(_m.ClientType)
+	builder.WriteString(", ")
+	builder.WriteString("browser=")
+	builder.WriteString(_m.Browser)
+	builder.WriteString(", ")
+	builder.WriteString("platform=")
+	builder.WriteString(_m.Platform)
+	builder.WriteString(", ")
+	builder.WriteString("device_name=")
+	builder.WriteString(_m.DeviceName)
 	builder.WriteByte(')')
 	return builder.String()
 }

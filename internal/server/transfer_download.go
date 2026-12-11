@@ -54,7 +54,7 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 	if purpose != "download" && purpose != "read" && purpose != "preview" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
-	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" && target.Kind != "pack_sticker" {
+	if purpose == "preview" && target.Kind != "file" && target.Kind != "conversation_file" && target.Kind != "shared" && target.Kind != "pack_sticker" && target.Kind != "library" {
 		return transferDownloadResponse{}, fs.ErrInvalid
 	}
 	expiresAt := time.Now().Add(downloadLifetime).Unix()
@@ -101,6 +101,12 @@ func (s *Server) issueTransferDownload(ctx context.Context, account string, targ
 }
 
 func (s *Server) resolveDownloadContent(ctx context.Context, account string, target transferTarget) (blob.DownloadContent, error) {
+	if target.Kind == "library" {
+		return s.Blobs.LibraryContent(ctx, account, target.EntryID)
+	}
+	if target.Kind == "conversation_file" && blob.ChatFileID(target.Path) != "" {
+		return s.Blobs.ChatFileContent(ctx, account, target.Path)
+	}
 	if target.Kind == "conversation_upload" {
 		return blob.DownloadContent{}, fs.ErrInvalid
 	}
@@ -148,7 +154,7 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 		}
 		disposition = attachmentDisposition(ticket.Target.Name, name)
 	}
-	if ticket.Target.Kind != "shared" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
+	if ticket.Target.Kind != "shared" && ticket.Target.Kind != "library" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
 		public := ticket.Purpose == "download" && ticket.Target.Kind == "file"
 		location, err := s.Blobs.DownloadRedirect(r.Context(), content, contentType, disposition, expiresAt, public)
 		if err != nil {

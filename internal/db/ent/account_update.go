@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/apikey"
 	"clara/internal/db/ent/automation"
@@ -25,6 +26,7 @@ import (
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/messagefeedback"
+	"clara/internal/db/ent/mfachallenge"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/predicate"
@@ -35,6 +37,7 @@ import (
 	"clara/internal/db/ent/specialfile"
 	"clara/internal/db/ent/sshkey"
 	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/usagemonth"
 	"context"
 	"errors"
@@ -571,6 +574,40 @@ func (_u *AccountUpdate) AddEmailChangeNotices(v ...*EmailChangeNotice) *Account
 	return _u.AddEmailChangeNoticeIDs(ids...)
 }
 
+// SetMfaID sets the "mfa" edge to the AccountMFA entity by ID.
+func (_u *AccountUpdate) SetMfaID(id string) *AccountUpdate {
+	_u.mutation.SetMfaID(id)
+	return _u
+}
+
+// SetNillableMfaID sets the "mfa" edge to the AccountMFA entity by ID if the given value is not nil.
+func (_u *AccountUpdate) SetNillableMfaID(id *string) *AccountUpdate {
+	if id != nil {
+		_u = _u.SetMfaID(*id)
+	}
+	return _u
+}
+
+// SetMfa sets the "mfa" edge to the AccountMFA entity.
+func (_u *AccountUpdate) SetMfa(v *AccountMFA) *AccountUpdate {
+	return _u.SetMfaID(v.ID)
+}
+
+// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by IDs.
+func (_u *AccountUpdate) AddMfaChallengeIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddMfaChallengeIDs(ids...)
+	return _u
+}
+
+// AddMfaChallenges adds the "mfa_challenges" edges to the MFAChallenge entity.
+func (_u *AccountUpdate) AddMfaChallenges(v ...*MFAChallenge) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMfaChallengeIDs(ids...)
+}
+
 // SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
 func (_u *AccountUpdate) SetResidentAgentsID(id int64) *AccountUpdate {
 	_u.mutation.SetResidentAgentsID(id)
@@ -603,6 +640,21 @@ func (_u *AccountUpdate) AddSessions(v ...*Session) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddSessionIDs(ids...)
+}
+
+// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by IDs.
+func (_u *AccountUpdate) AddTrustedDeviceIDs(ids ...string) *AccountUpdate {
+	_u.mutation.AddTrustedDeviceIDs(ids...)
+	return _u
+}
+
+// AddTrustedDevices adds the "trusted_devices" edges to the TrustedDevice entity.
+func (_u *AccountUpdate) AddTrustedDevices(v ...*TrustedDevice) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTrustedDeviceIDs(ids...)
 }
 
 // AddSidebarGroupIDs adds the "sidebar_groups" edge to the SidebarGroup entity by IDs.
@@ -1157,6 +1209,33 @@ func (_u *AccountUpdate) RemoveEmailChangeNotices(v ...*EmailChangeNotice) *Acco
 	return _u.RemoveEmailChangeNoticeIDs(ids...)
 }
 
+// ClearMfa clears the "mfa" edge to the AccountMFA entity.
+func (_u *AccountUpdate) ClearMfa() *AccountUpdate {
+	_u.mutation.ClearMfa()
+	return _u
+}
+
+// ClearMfaChallenges clears all "mfa_challenges" edges to the MFAChallenge entity.
+func (_u *AccountUpdate) ClearMfaChallenges() *AccountUpdate {
+	_u.mutation.ClearMfaChallenges()
+	return _u
+}
+
+// RemoveMfaChallengeIDs removes the "mfa_challenges" edge to MFAChallenge entities by IDs.
+func (_u *AccountUpdate) RemoveMfaChallengeIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveMfaChallengeIDs(ids...)
+	return _u
+}
+
+// RemoveMfaChallenges removes "mfa_challenges" edges to MFAChallenge entities.
+func (_u *AccountUpdate) RemoveMfaChallenges(v ...*MFAChallenge) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMfaChallengeIDs(ids...)
+}
+
 // ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
 func (_u *AccountUpdate) ClearResidentAgents() *AccountUpdate {
 	_u.mutation.ClearResidentAgents()
@@ -1182,6 +1261,27 @@ func (_u *AccountUpdate) RemoveSessions(v ...*Session) *AccountUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSessionIDs(ids...)
+}
+
+// ClearTrustedDevices clears all "trusted_devices" edges to the TrustedDevice entity.
+func (_u *AccountUpdate) ClearTrustedDevices() *AccountUpdate {
+	_u.mutation.ClearTrustedDevices()
+	return _u
+}
+
+// RemoveTrustedDeviceIDs removes the "trusted_devices" edge to TrustedDevice entities by IDs.
+func (_u *AccountUpdate) RemoveTrustedDeviceIDs(ids ...string) *AccountUpdate {
+	_u.mutation.RemoveTrustedDeviceIDs(ids...)
+	return _u
+}
+
+// RemoveTrustedDevices removes "trusted_devices" edges to TrustedDevice entities.
+func (_u *AccountUpdate) RemoveTrustedDevices(v ...*TrustedDevice) *AccountUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTrustedDeviceIDs(ids...)
 }
 
 // ClearSidebarGroups clears all "sidebar_groups" edges to the SidebarGroup entity.
@@ -2379,6 +2479,80 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.MfaCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.MfaTable,
+			Columns: []string{account.MfaColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.MfaIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.MfaTable,
+			Columns: []string{account.MfaColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.MfaChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedMfaChallengesIDs(); len(nodes) > 0 && !_u.mutation.MfaChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.MfaChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.ResidentAgentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -2446,6 +2620,51 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TrustedDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTrustedDevicesIDs(); len(nodes) > 0 && !_u.mutation.TrustedDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TrustedDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -3241,6 +3460,40 @@ func (_u *AccountUpdateOne) AddEmailChangeNotices(v ...*EmailChangeNotice) *Acco
 	return _u.AddEmailChangeNoticeIDs(ids...)
 }
 
+// SetMfaID sets the "mfa" edge to the AccountMFA entity by ID.
+func (_u *AccountUpdateOne) SetMfaID(id string) *AccountUpdateOne {
+	_u.mutation.SetMfaID(id)
+	return _u
+}
+
+// SetNillableMfaID sets the "mfa" edge to the AccountMFA entity by ID if the given value is not nil.
+func (_u *AccountUpdateOne) SetNillableMfaID(id *string) *AccountUpdateOne {
+	if id != nil {
+		_u = _u.SetMfaID(*id)
+	}
+	return _u
+}
+
+// SetMfa sets the "mfa" edge to the AccountMFA entity.
+func (_u *AccountUpdateOne) SetMfa(v *AccountMFA) *AccountUpdateOne {
+	return _u.SetMfaID(v.ID)
+}
+
+// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by IDs.
+func (_u *AccountUpdateOne) AddMfaChallengeIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddMfaChallengeIDs(ids...)
+	return _u
+}
+
+// AddMfaChallenges adds the "mfa_challenges" edges to the MFAChallenge entity.
+func (_u *AccountUpdateOne) AddMfaChallenges(v ...*MFAChallenge) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMfaChallengeIDs(ids...)
+}
+
 // SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
 func (_u *AccountUpdateOne) SetResidentAgentsID(id int64) *AccountUpdateOne {
 	_u.mutation.SetResidentAgentsID(id)
@@ -3273,6 +3526,21 @@ func (_u *AccountUpdateOne) AddSessions(v ...*Session) *AccountUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddSessionIDs(ids...)
+}
+
+// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by IDs.
+func (_u *AccountUpdateOne) AddTrustedDeviceIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.AddTrustedDeviceIDs(ids...)
+	return _u
+}
+
+// AddTrustedDevices adds the "trusted_devices" edges to the TrustedDevice entity.
+func (_u *AccountUpdateOne) AddTrustedDevices(v ...*TrustedDevice) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTrustedDeviceIDs(ids...)
 }
 
 // AddSidebarGroupIDs adds the "sidebar_groups" edge to the SidebarGroup entity by IDs.
@@ -3827,6 +4095,33 @@ func (_u *AccountUpdateOne) RemoveEmailChangeNotices(v ...*EmailChangeNotice) *A
 	return _u.RemoveEmailChangeNoticeIDs(ids...)
 }
 
+// ClearMfa clears the "mfa" edge to the AccountMFA entity.
+func (_u *AccountUpdateOne) ClearMfa() *AccountUpdateOne {
+	_u.mutation.ClearMfa()
+	return _u
+}
+
+// ClearMfaChallenges clears all "mfa_challenges" edges to the MFAChallenge entity.
+func (_u *AccountUpdateOne) ClearMfaChallenges() *AccountUpdateOne {
+	_u.mutation.ClearMfaChallenges()
+	return _u
+}
+
+// RemoveMfaChallengeIDs removes the "mfa_challenges" edge to MFAChallenge entities by IDs.
+func (_u *AccountUpdateOne) RemoveMfaChallengeIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveMfaChallengeIDs(ids...)
+	return _u
+}
+
+// RemoveMfaChallenges removes "mfa_challenges" edges to MFAChallenge entities.
+func (_u *AccountUpdateOne) RemoveMfaChallenges(v ...*MFAChallenge) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMfaChallengeIDs(ids...)
+}
+
 // ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
 func (_u *AccountUpdateOne) ClearResidentAgents() *AccountUpdateOne {
 	_u.mutation.ClearResidentAgents()
@@ -3852,6 +4147,27 @@ func (_u *AccountUpdateOne) RemoveSessions(v ...*Session) *AccountUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSessionIDs(ids...)
+}
+
+// ClearTrustedDevices clears all "trusted_devices" edges to the TrustedDevice entity.
+func (_u *AccountUpdateOne) ClearTrustedDevices() *AccountUpdateOne {
+	_u.mutation.ClearTrustedDevices()
+	return _u
+}
+
+// RemoveTrustedDeviceIDs removes the "trusted_devices" edge to TrustedDevice entities by IDs.
+func (_u *AccountUpdateOne) RemoveTrustedDeviceIDs(ids ...string) *AccountUpdateOne {
+	_u.mutation.RemoveTrustedDeviceIDs(ids...)
+	return _u
+}
+
+// RemoveTrustedDevices removes "trusted_devices" edges to TrustedDevice entities.
+func (_u *AccountUpdateOne) RemoveTrustedDevices(v ...*TrustedDevice) *AccountUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTrustedDeviceIDs(ids...)
 }
 
 // ClearSidebarGroups clears all "sidebar_groups" edges to the SidebarGroup entity.
@@ -5079,6 +5395,80 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.MfaCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.MfaTable,
+			Columns: []string{account.MfaColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.MfaIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.MfaTable,
+			Columns: []string{account.MfaColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.MfaChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedMfaChallengesIDs(); len(nodes) > 0 && !_u.mutation.MfaChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.MfaChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.ResidentAgentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
@@ -5146,6 +5536,51 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TrustedDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTrustedDevicesIDs(); len(nodes) > 0 && !_u.mutation.TrustedDevicesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TrustedDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

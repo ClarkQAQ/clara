@@ -14,6 +14,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/desktoplogincode"
 	"clara/internal/db/ent/session"
 )
@@ -111,6 +112,7 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 		if err := tx.DesktopLoginCode.DeleteOneID(grant.ID).Exec(ctx); err != nil {
 			return err
 		}
+		client.authenticatorID = browser.AuthenticatorID
 		return s.issueSession(ctx, tx, browser.AccountID, token, client, true, browser.NostrPubkey)
 	})
 	if err != nil {
@@ -143,7 +145,17 @@ func desktopBrowserSession(ctx context.Context, tx *ent.Tx, id string, now int64
 	if ent.IsNotFound(err) {
 		return nil, ErrCredentials
 	}
-	return row, err
+	if err != nil {
+		return nil, err
+	}
+	authenticator, err := tx.AccountMFA.Query().Where(accountmfa.AccountIDEQ(row.AccountID)).OnlyID(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if authenticator != "" && authenticator != row.AuthenticatorID {
+		return nil, ErrMFAReauthRequired
+	}
+	return row, nil
 }
 
 func validDesktopRedirect(value string) bool {

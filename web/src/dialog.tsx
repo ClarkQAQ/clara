@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { X } from 'lucide-react'
+import { Checkbox } from './checkbox'
 import { useErrorDialogTarget, useErrorReporter } from './error-provider'
 import './dialog.css'
 
@@ -103,7 +104,7 @@ export function ConfirmAction({ action, close }: {action: ConfirmActionOptions; 
     <div className="dialog-confirmation-content">
       <div id={descriptionId}>{action.description}</div>
       {action.checkbox && <label className="dialog-confirmation-checkbox">
-        <input type="checkbox" checked={checked} disabled={busy} onChange={event => setChecked(event.target.checked)} />
+        <Checkbox checked={checked} disabled={busy} onChange={event => setChecked(event.target.checked)} />
         {action.checkbox.label}
       </label>}
       <div className="dialog-actions">

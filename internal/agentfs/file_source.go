@@ -76,7 +76,7 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 	}
 	source := FileSource{
 		Canonical: (Target{Scheme: "local", Path: entry.virtual}).String(), Name: path.Base(entry.virtual),
-		Revision: content.Revision, Sensitive: entry.sensitive(),
+		Revision: content.Revision, Sensitive: entry.sensitive() || content.Sensitive,
 	}
 	if entry.wiki {
 		if title, ok := content.Meta["title"].(string); ok && title != "" {

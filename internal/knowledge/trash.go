@@ -90,10 +90,22 @@ func (s *Service) ListTrash(ctx context.Context, actor, cursor string) (TrashLis
 }
 
 func (s *Service) BrowseTrash(ctx context.Context, actor, cursor string, limit int) (TrashList, error) {
+	return s.searchTrash(ctx, actor, "", cursor, limit)
+}
+
+func (s *Service) SearchTrash(ctx context.Context, actor, term, cursor string) (TrashList, error) {
+	return s.searchTrash(ctx, actor, term, cursor, pageSize)
+}
+
+func (s *Service) searchTrash(ctx context.Context, actor, term, cursor string, limit int) (TrashList, error) {
 	if limit < 1 || limit > pageSize {
 		return TrashList{}, fs.ErrInvalid
 	}
+	term = strings.TrimSpace(term)
 	key := cursorKey("wiki_trash", actor)
+	if term != "" {
+		key = cursorKey("wiki_trash", actor, term)
+	}
 	after, err := decodeTrashPosition(key, cursor)
 	if err != nil {
 		return TrashList{}, err
@@ -107,6 +119,10 @@ func (s *Service) BrowseTrash(ctx context.Context, actor, cursor string, limit i
 		spaces := tx.WikiSpace.Query().Where(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtGT(cutoff))
 		pages := tx.WikiPage.Query().Where(wikipage.DeletedAtGT(cutoff),
 			wikipage.HasSpaceWith(wikispace.DeletedAtEQ(0), wikiSpaceWritableBy(actor)))
+		if term != "" {
+			spaces.Where(wikispace.NameContainsFold(term))
+			pages.Where(wikipage.TitleContainsFold(term))
+		}
 		if after.deletedAt != 0 {
 			if after.kind == "space" {
 				spaces.Where(wikispace.Or(wikispace.DeletedAtLT(after.deletedAt),
@@ -202,18 +218,12 @@ func (s *Service) ClearTrash(ctx context.Context, actor string) error {
 			}
 			pages, err := tx.WikiPage.Query().Where(wikipage.DeletedAtGT(0), wikipage.DeletedAtLTE(cutoff),
 				wikipage.HasSpaceWith(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtEQ(0))).
-				Limit(pageSize - removed).IDs(ctx)
+				Select(wikipage.FieldID, wikipage.FieldSpaceID).Limit(pageSize - removed).All(ctx)
 			if err != nil {
 				return err
 			}
-			for _, pageID := range pages {
-				// A parent purged earlier in this batch can change this page's parent.
-				current, err := tx.WikiPage.Query().Where(wikipage.IDEQ(pageID)).
-					Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldParentID).Only(ctx)
-				if err != nil {
-					return err
-				}
-				if err := removeTrashedPage(ctx, tx, writer, current); err != nil {
+			for _, page := range pages {
+				if err := removeTrashedPage(ctx, tx, writer, page); err != nil {
 					return err
 				}
 			}
@@ -246,11 +256,6 @@ func removeTrashedSpace(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeW
 }
 
 func removeTrashedPage(ctx context.Context, tx *ent.Tx, writer *blob.KnowledgeWriter, page *ent.WikiPage) error {
-	// Deleted children remain in the recycle bin and can still be restored.
-	if _, err := tx.WikiPage.Update().Where(wikipage.SpaceIDEQ(page.SpaceID), wikipage.ParentIDEQ(page.ID),
-		wikipage.DeletedAtGT(0)).SetParentID(page.ParentID).Save(ctx); err != nil {
-		return err
-	}
 	if err := writer.Remove(pageRootPath(page.SpaceID, page.ID)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

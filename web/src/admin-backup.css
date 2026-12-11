@@ -1,8 +1,5 @@
 .admin-backup-checkbox {
-  width: 18px;
-  height: 18px;
   margin: 8px;
-  accent-color: var(--accent);
 }
 
 .admin-backup-actions,

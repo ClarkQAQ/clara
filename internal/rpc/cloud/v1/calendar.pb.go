@@ -25,7 +25,6 @@ type CalendarEntryKind int32
 
 const (
 	CalendarEntryKind_CALENDAR_ENTRY_KIND_UNSPECIFIED CalendarEntryKind = 0
-	CalendarEntryKind_CALENDAR_ENTRY_KIND_EVENT       CalendarEntryKind = 1
 	CalendarEntryKind_CALENDAR_ENTRY_KIND_TASK        CalendarEntryKind = 2
 )
 
@@ -33,12 +32,10 @@ const (
 var (
 	CalendarEntryKind_name = map[int32]string{
 		0: "CALENDAR_ENTRY_KIND_UNSPECIFIED",
-		1: "CALENDAR_ENTRY_KIND_EVENT",
 		2: "CALENDAR_ENTRY_KIND_TASK",
 	}
 	CalendarEntryKind_value = map[string]int32{
 		"CALENDAR_ENTRY_KIND_UNSPECIFIED": 0,
-		"CALENDAR_ENTRY_KIND_EVENT":       1,
 		"CALENDAR_ENTRY_KIND_TASK":        2,
 	}
 )
@@ -182,118 +179,10 @@ func (CalendarTaskState) EnumDescriptor() ([]byte, []int) {
 	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{2}
 }
 
-// Time interval for a timed event, in Unix milliseconds, with an exclusive end time.
-type CalendarTimedEvent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StartAt       *int64                 `protobuf:"varint,1,opt,name=start_at,json=startAt,proto3,oneof" json:"start_at,omitempty"`
-	EndAt         *int64                 `protobuf:"varint,2,opt,name=end_at,json=endAt,proto3,oneof" json:"end_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CalendarTimedEvent) Reset() {
-	*x = CalendarTimedEvent{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CalendarTimedEvent) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CalendarTimedEvent) ProtoMessage() {}
-
-func (x *CalendarTimedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CalendarTimedEvent.ProtoReflect.Descriptor instead.
-func (*CalendarTimedEvent) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *CalendarTimedEvent) GetStartAt() int64 {
-	if x != nil && x.StartAt != nil {
-		return *x.StartAt
-	}
-	return 0
-}
-
-func (x *CalendarTimedEvent) GetEndAt() int64 {
-	if x != nil && x.EndAt != nil {
-		return *x.EndAt
-	}
-	return 0
-}
-
-// Date interval for an all-day event in YYYY-MM-DD format, with an exclusive end date.
-type CalendarAllDayEvent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StartDate     string                 `protobuf:"bytes,1,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate       string                 `protobuf:"bytes,2,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CalendarAllDayEvent) Reset() {
-	*x = CalendarAllDayEvent{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CalendarAllDayEvent) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CalendarAllDayEvent) ProtoMessage() {}
-
-func (x *CalendarAllDayEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CalendarAllDayEvent.ProtoReflect.Descriptor instead.
-func (*CalendarAllDayEvent) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *CalendarAllDayEvent) GetStartDate() string {
-	if x != nil {
-		return x.StartDate
-	}
-	return ""
-}
-
-func (x *CalendarAllDayEvent) GetEndDate() string {
-	if x != nil {
-		return x.EndDate
-	}
-	return ""
-}
-
 type CalendarTiming struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Value:
 	//
-	//	*CalendarTiming_TimedEvent
-	//	*CalendarTiming_AllDayEvent
 	//	*CalendarTiming_DueAt
 	//	*CalendarTiming_DueDate
 	Value         isCalendarTiming_Value `protobuf_oneof:"value"`
@@ -303,7 +192,7 @@ type CalendarTiming struct {
 
 func (x *CalendarTiming) Reset() {
 	*x = CalendarTiming{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[2]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -315,7 +204,7 @@ func (x *CalendarTiming) String() string {
 func (*CalendarTiming) ProtoMessage() {}
 
 func (x *CalendarTiming) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[2]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -328,30 +217,12 @@ func (x *CalendarTiming) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarTiming.ProtoReflect.Descriptor instead.
 func (*CalendarTiming) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{2}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *CalendarTiming) GetValue() isCalendarTiming_Value {
 	if x != nil {
 		return x.Value
-	}
-	return nil
-}
-
-func (x *CalendarTiming) GetTimedEvent() *CalendarTimedEvent {
-	if x != nil {
-		if x, ok := x.Value.(*CalendarTiming_TimedEvent); ok {
-			return x.TimedEvent
-		}
-	}
-	return nil
-}
-
-func (x *CalendarTiming) GetAllDayEvent() *CalendarAllDayEvent {
-	if x != nil {
-		if x, ok := x.Value.(*CalendarTiming_AllDayEvent); ok {
-			return x.AllDayEvent
-		}
 	}
 	return nil
 }
@@ -378,14 +249,6 @@ type isCalendarTiming_Value interface {
 	isCalendarTiming_Value()
 }
 
-type CalendarTiming_TimedEvent struct {
-	TimedEvent *CalendarTimedEvent `protobuf:"bytes,1,opt,name=timed_event,json=timedEvent,proto3,oneof"`
-}
-
-type CalendarTiming_AllDayEvent struct {
-	AllDayEvent *CalendarAllDayEvent `protobuf:"bytes,2,opt,name=all_day_event,json=allDayEvent,proto3,oneof"`
-}
-
 type CalendarTiming_DueAt struct {
 	// Timed deadline in Unix milliseconds.
 	DueAt int64 `protobuf:"varint,3,opt,name=due_at,json=dueAt,proto3,oneof"`
@@ -396,10 +259,6 @@ type CalendarTiming_DueDate struct {
 	DueDate string `protobuf:"bytes,4,opt,name=due_date,json=dueDate,proto3,oneof"`
 }
 
-func (*CalendarTiming_TimedEvent) isCalendarTiming_Value() {}
-
-func (*CalendarTiming_AllDayEvent) isCalendarTiming_Value() {}
-
 func (*CalendarTiming_DueAt) isCalendarTiming_Value() {}
 
 func (*CalendarTiming_DueDate) isCalendarTiming_Value() {}
@@ -409,11 +268,7 @@ type CalendarEntryData struct {
 	Kind  CalendarEntryKind      `protobuf:"varint,1,opt,name=kind,proto3,enum=cloud.v1.CalendarEntryKind" json:"kind,omitempty"`
 	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Notes string                 `protobuf:"bytes,3,opt,name=notes,proto3" json:"notes,omitempty"`
-	// Legacy event location. Accepted in write requests for compatibility and omitted from responses.
-	//
-	// Deprecated: Marked as deprecated in cloud/v1/calendar.proto.
-	Location string `protobuf:"bytes,4,opt,name=location,proto3" json:"location,omitempty"`
-	// Event interval or task deadline. Omitted for unscheduled tasks.
+	// Reminder deadline. Omitted for unscheduled tasks.
 	Timing        *CalendarTiming `protobuf:"bytes,5,opt,name=timing,proto3" json:"timing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -421,7 +276,7 @@ type CalendarEntryData struct {
 
 func (x *CalendarEntryData) Reset() {
 	*x = CalendarEntryData{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[3]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -433,7 +288,7 @@ func (x *CalendarEntryData) String() string {
 func (*CalendarEntryData) ProtoMessage() {}
 
 func (x *CalendarEntryData) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[3]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -446,7 +301,7 @@ func (x *CalendarEntryData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarEntryData.ProtoReflect.Descriptor instead.
 func (*CalendarEntryData) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{3}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *CalendarEntryData) GetKind() CalendarEntryKind {
@@ -466,14 +321,6 @@ func (x *CalendarEntryData) GetTitle() string {
 func (x *CalendarEntryData) GetNotes() string {
 	if x != nil {
 		return x.Notes
-	}
-	return ""
-}
-
-// Deprecated: Marked as deprecated in cloud/v1/calendar.proto.
-func (x *CalendarEntryData) GetLocation() string {
-	if x != nil {
-		return x.Location
 	}
 	return ""
 }
@@ -500,7 +347,7 @@ type CalendarEntry struct {
 
 func (x *CalendarEntry) Reset() {
 	*x = CalendarEntry{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[4]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -512,7 +359,7 @@ func (x *CalendarEntry) String() string {
 func (*CalendarEntry) ProtoMessage() {}
 
 func (x *CalendarEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[4]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -525,7 +372,7 @@ func (x *CalendarEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarEntry.ProtoReflect.Descriptor instead.
 func (*CalendarEntry) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{4}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CalendarEntry) GetId() string {
@@ -584,7 +431,7 @@ type CalendarSettings struct {
 
 func (x *CalendarSettings) Reset() {
 	*x = CalendarSettings{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[5]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +443,7 @@ func (x *CalendarSettings) String() string {
 func (*CalendarSettings) ProtoMessage() {}
 
 func (x *CalendarSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[5]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +456,7 @@ func (x *CalendarSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarSettings.ProtoReflect.Descriptor instead.
 func (*CalendarSettings) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{5}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CalendarSettings) GetTimezone() string {
@@ -642,15 +489,15 @@ func (x *CalendarSettings) GetVersion() int64 {
 
 type ListCalendarEntriesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Defaults to filtering by date range.
+	// Defaults to tasks, optionally filtered by a date range.
 	Scope CalendarListScope `protobuf:"varint,1,opt,name=scope,proto3,enum=cloud.v1.CalendarListScope" json:"scope,omitempty"`
 	// Inclusive range start date in YYYY-MM-DD format.
 	FromDate string `protobuf:"bytes,2,opt,name=from_date,json=fromDate,proto3" json:"from_date,omitempty"`
 	// Exclusive range end date in YYYY-MM-DD format.
 	UntilDate string `protobuf:"bytes,3,opt,name=until_date,json=untilDate,proto3" json:"until_date,omitempty"`
-	// Includes all entry types when unspecified.
+	// Omit or set to TASK.
 	Kind CalendarEntryKind `protobuf:"varint,4,opt,name=kind,proto3,enum=cloud.v1.CalendarEntryKind" json:"kind,omitempty"`
-	// OPEN and COMPLETED filter tasks by completion status and leave events unaffected.
+	// OPEN and COMPLETED filter reminders by completion status.
 	// OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
 	TaskState     CalendarTaskState `protobuf:"varint,5,opt,name=task_state,json=taskState,proto3,enum=cloud.v1.CalendarTaskState" json:"task_state,omitempty"`
 	Query         string            `protobuf:"bytes,6,opt,name=query,proto3" json:"query,omitempty"`
@@ -662,7 +509,7 @@ type ListCalendarEntriesRequest struct {
 
 func (x *ListCalendarEntriesRequest) Reset() {
 	*x = ListCalendarEntriesRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[6]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -674,7 +521,7 @@ func (x *ListCalendarEntriesRequest) String() string {
 func (*ListCalendarEntriesRequest) ProtoMessage() {}
 
 func (x *ListCalendarEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[6]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -687,7 +534,7 @@ func (x *ListCalendarEntriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCalendarEntriesRequest.ProtoReflect.Descriptor instead.
 func (*ListCalendarEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{6}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListCalendarEntriesRequest) GetScope() CalendarListScope {
@@ -757,7 +604,7 @@ type ListCalendarEntriesResponse struct {
 
 func (x *ListCalendarEntriesResponse) Reset() {
 	*x = ListCalendarEntriesResponse{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[7]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -769,7 +616,7 @@ func (x *ListCalendarEntriesResponse) String() string {
 func (*ListCalendarEntriesResponse) ProtoMessage() {}
 
 func (x *ListCalendarEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[7]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -782,7 +629,7 @@ func (x *ListCalendarEntriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCalendarEntriesResponse.ProtoReflect.Descriptor instead.
 func (*ListCalendarEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{7}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListCalendarEntriesResponse) GetEntries() []*CalendarEntry {
@@ -815,7 +662,7 @@ type GetCalendarEntryRequest struct {
 
 func (x *GetCalendarEntryRequest) Reset() {
 	*x = GetCalendarEntryRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[8]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -827,7 +674,7 @@ func (x *GetCalendarEntryRequest) String() string {
 func (*GetCalendarEntryRequest) ProtoMessage() {}
 
 func (x *GetCalendarEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[8]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -840,7 +687,7 @@ func (x *GetCalendarEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCalendarEntryRequest.ProtoReflect.Descriptor instead.
 func (*GetCalendarEntryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetCalendarEntryRequest) GetId() string {
@@ -860,7 +707,7 @@ type CalendarMutation struct {
 
 func (x *CalendarMutation) Reset() {
 	*x = CalendarMutation{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[9]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +719,7 @@ func (x *CalendarMutation) String() string {
 func (*CalendarMutation) ProtoMessage() {}
 
 func (x *CalendarMutation) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[9]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +732,7 @@ func (x *CalendarMutation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarMutation.ProtoReflect.Descriptor instead.
 func (*CalendarMutation) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CalendarMutation) GetId() string {
@@ -913,7 +760,7 @@ type CreateCalendarEntryRequest struct {
 
 func (x *CreateCalendarEntryRequest) Reset() {
 	*x = CreateCalendarEntryRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[10]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -925,7 +772,7 @@ func (x *CreateCalendarEntryRequest) String() string {
 func (*CreateCalendarEntryRequest) ProtoMessage() {}
 
 func (x *CreateCalendarEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[10]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -938,7 +785,7 @@ func (x *CreateCalendarEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCalendarEntryRequest.ProtoReflect.Descriptor instead.
 func (*CreateCalendarEntryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateCalendarEntryRequest) GetOperationId() string {
@@ -968,7 +815,7 @@ type UpdateCalendarEntryRequest struct {
 
 func (x *UpdateCalendarEntryRequest) Reset() {
 	*x = UpdateCalendarEntryRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[11]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +827,7 @@ func (x *UpdateCalendarEntryRequest) String() string {
 func (*UpdateCalendarEntryRequest) ProtoMessage() {}
 
 func (x *UpdateCalendarEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[11]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +840,7 @@ func (x *UpdateCalendarEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCalendarEntryRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCalendarEntryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateCalendarEntryRequest) GetOperationId() string {
@@ -1035,7 +882,7 @@ type DeleteCalendarEntryRequest struct {
 
 func (x *DeleteCalendarEntryRequest) Reset() {
 	*x = DeleteCalendarEntryRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[12]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +894,7 @@ func (x *DeleteCalendarEntryRequest) String() string {
 func (*DeleteCalendarEntryRequest) ProtoMessage() {}
 
 func (x *DeleteCalendarEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[12]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +907,7 @@ func (x *DeleteCalendarEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCalendarEntryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCalendarEntryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteCalendarEntryRequest) GetOperationId() string {
@@ -1096,7 +943,7 @@ type SetCalendarTaskCompletedRequest struct {
 
 func (x *SetCalendarTaskCompletedRequest) Reset() {
 	*x = SetCalendarTaskCompletedRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[13]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1108,7 +955,7 @@ func (x *SetCalendarTaskCompletedRequest) String() string {
 func (*SetCalendarTaskCompletedRequest) ProtoMessage() {}
 
 func (x *SetCalendarTaskCompletedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[13]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1121,7 +968,7 @@ func (x *SetCalendarTaskCompletedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCalendarTaskCompletedRequest.ProtoReflect.Descriptor instead.
 func (*SetCalendarTaskCompletedRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetCalendarTaskCompletedRequest) GetOperationId() string {
@@ -1160,7 +1007,7 @@ type GetCalendarSettingsRequest struct {
 
 func (x *GetCalendarSettingsRequest) Reset() {
 	*x = GetCalendarSettingsRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[14]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +1019,7 @@ func (x *GetCalendarSettingsRequest) String() string {
 func (*GetCalendarSettingsRequest) ProtoMessage() {}
 
 func (x *GetCalendarSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[14]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +1032,7 @@ func (x *GetCalendarSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCalendarSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetCalendarSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{12}
 }
 
 type UpdateCalendarSettingsRequest struct {
@@ -1200,7 +1047,7 @@ type UpdateCalendarSettingsRequest struct {
 
 func (x *UpdateCalendarSettingsRequest) Reset() {
 	*x = UpdateCalendarSettingsRequest{}
-	mi := &file_cloud_v1_calendar_proto_msgTypes[15]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1212,7 +1059,7 @@ func (x *UpdateCalendarSettingsRequest) String() string {
 func (*UpdateCalendarSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateCalendarSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_calendar_proto_msgTypes[15]
+	mi := &file_cloud_v1_calendar_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1225,7 +1072,7 @@ func (x *UpdateCalendarSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCalendarSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCalendarSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_calendar_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateCalendarSettingsRequest) GetVersion() int64 {
@@ -1253,29 +1100,16 @@ var File_cloud_v1_calendar_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_calendar_proto_rawDesc = "" +
 	"\n" +
-	"\x17cloud/v1/calendar.proto\x12\bcloud.v1\"h\n" +
-	"\x12CalendarTimedEvent\x12\x1e\n" +
-	"\bstart_at\x18\x01 \x01(\x03H\x00R\astartAt\x88\x01\x01\x12\x1a\n" +
-	"\x06end_at\x18\x02 \x01(\x03H\x01R\x05endAt\x88\x01\x01B\v\n" +
-	"\t_start_atB\t\n" +
-	"\a_end_at\"O\n" +
-	"\x13CalendarAllDayEvent\x12\x1d\n" +
-	"\n" +
-	"start_date\x18\x01 \x01(\tR\tstartDate\x12\x19\n" +
-	"\bend_date\x18\x02 \x01(\tR\aendDate\"\xd5\x01\n" +
-	"\x0eCalendarTiming\x12?\n" +
-	"\vtimed_event\x18\x01 \x01(\v2\x1c.cloud.v1.CalendarTimedEventH\x00R\n" +
-	"timedEvent\x12C\n" +
-	"\rall_day_event\x18\x02 \x01(\v2\x1d.cloud.v1.CalendarAllDayEventH\x00R\vallDayEvent\x12\x17\n" +
+	"\x17cloud/v1/calendar.proto\x12\bcloud.v1\"w\n" +
+	"\x0eCalendarTiming\x12\x17\n" +
 	"\x06due_at\x18\x03 \x01(\x03H\x00R\x05dueAt\x12\x1b\n" +
 	"\bdue_date\x18\x04 \x01(\tH\x00R\adueDateB\a\n" +
-	"\x05value\"\xc2\x01\n" +
+	"\x05valueJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\vtimed_eventR\rall_day_event\"\xb2\x01\n" +
 	"\x11CalendarEntryData\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.cloud.v1.CalendarEntryKindR\x04kind\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
-	"\x05notes\x18\x03 \x01(\tR\x05notes\x12\x1e\n" +
-	"\blocation\x18\x04 \x01(\tB\x02\x18\x01R\blocation\x120\n" +
-	"\x06timing\x18\x05 \x01(\v2\x18.cloud.v1.CalendarTimingR\x06timing\"\xe1\x01\n" +
+	"\x05notes\x18\x03 \x01(\tR\x05notes\x120\n" +
+	"\x06timing\x18\x05 \x01(\v2\x18.cloud.v1.CalendarTimingR\x06timingJ\x04\b\x04\x10\x05R\blocation\"\xe1\x01\n" +
 	"\rCalendarEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\x12/\n" +
@@ -1335,11 +1169,10 @@ const file_cloud_v1_calendar_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\x03R\aversion\x12\x1a\n" +
 	"\btimezone\x18\x02 \x01(\tR\btimezone\x12\x1d\n" +
 	"\n" +
-	"show_lunar\x18\x03 \x01(\bR\tshowLunar*u\n" +
+	"show_lunar\x18\x03 \x01(\bR\tshowLunar*w\n" +
 	"\x11CalendarEntryKind\x12#\n" +
-	"\x1fCALENDAR_ENTRY_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
-	"\x19CALENDAR_ENTRY_KIND_EVENT\x10\x01\x12\x1c\n" +
-	"\x18CALENDAR_ENTRY_KIND_TASK\x10\x02*\xde\x01\n" +
+	"\x1fCALENDAR_ENTRY_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18CALENDAR_ENTRY_KIND_TASK\x10\x02\"\x04\b\x01\x10\x01*\x19CALENDAR_ENTRY_KIND_EVENT*\xde\x01\n" +
 	"\x11CalendarListScope\x12#\n" +
 	"\x1fCALENDAR_LIST_SCOPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CALENDAR_LIST_SCOPE_RANGE\x10\x01\x12#\n" +
@@ -1375,62 +1208,58 @@ func file_cloud_v1_calendar_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_calendar_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_cloud_v1_calendar_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_cloud_v1_calendar_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_cloud_v1_calendar_proto_goTypes = []any{
 	(CalendarEntryKind)(0),                  // 0: cloud.v1.CalendarEntryKind
 	(CalendarListScope)(0),                  // 1: cloud.v1.CalendarListScope
 	(CalendarTaskState)(0),                  // 2: cloud.v1.CalendarTaskState
-	(*CalendarTimedEvent)(nil),              // 3: cloud.v1.CalendarTimedEvent
-	(*CalendarAllDayEvent)(nil),             // 4: cloud.v1.CalendarAllDayEvent
-	(*CalendarTiming)(nil),                  // 5: cloud.v1.CalendarTiming
-	(*CalendarEntryData)(nil),               // 6: cloud.v1.CalendarEntryData
-	(*CalendarEntry)(nil),                   // 7: cloud.v1.CalendarEntry
-	(*CalendarSettings)(nil),                // 8: cloud.v1.CalendarSettings
-	(*ListCalendarEntriesRequest)(nil),      // 9: cloud.v1.ListCalendarEntriesRequest
-	(*ListCalendarEntriesResponse)(nil),     // 10: cloud.v1.ListCalendarEntriesResponse
-	(*GetCalendarEntryRequest)(nil),         // 11: cloud.v1.GetCalendarEntryRequest
-	(*CalendarMutation)(nil),                // 12: cloud.v1.CalendarMutation
-	(*CreateCalendarEntryRequest)(nil),      // 13: cloud.v1.CreateCalendarEntryRequest
-	(*UpdateCalendarEntryRequest)(nil),      // 14: cloud.v1.UpdateCalendarEntryRequest
-	(*DeleteCalendarEntryRequest)(nil),      // 15: cloud.v1.DeleteCalendarEntryRequest
-	(*SetCalendarTaskCompletedRequest)(nil), // 16: cloud.v1.SetCalendarTaskCompletedRequest
-	(*GetCalendarSettingsRequest)(nil),      // 17: cloud.v1.GetCalendarSettingsRequest
-	(*UpdateCalendarSettingsRequest)(nil),   // 18: cloud.v1.UpdateCalendarSettingsRequest
+	(*CalendarTiming)(nil),                  // 3: cloud.v1.CalendarTiming
+	(*CalendarEntryData)(nil),               // 4: cloud.v1.CalendarEntryData
+	(*CalendarEntry)(nil),                   // 5: cloud.v1.CalendarEntry
+	(*CalendarSettings)(nil),                // 6: cloud.v1.CalendarSettings
+	(*ListCalendarEntriesRequest)(nil),      // 7: cloud.v1.ListCalendarEntriesRequest
+	(*ListCalendarEntriesResponse)(nil),     // 8: cloud.v1.ListCalendarEntriesResponse
+	(*GetCalendarEntryRequest)(nil),         // 9: cloud.v1.GetCalendarEntryRequest
+	(*CalendarMutation)(nil),                // 10: cloud.v1.CalendarMutation
+	(*CreateCalendarEntryRequest)(nil),      // 11: cloud.v1.CreateCalendarEntryRequest
+	(*UpdateCalendarEntryRequest)(nil),      // 12: cloud.v1.UpdateCalendarEntryRequest
+	(*DeleteCalendarEntryRequest)(nil),      // 13: cloud.v1.DeleteCalendarEntryRequest
+	(*SetCalendarTaskCompletedRequest)(nil), // 14: cloud.v1.SetCalendarTaskCompletedRequest
+	(*GetCalendarSettingsRequest)(nil),      // 15: cloud.v1.GetCalendarSettingsRequest
+	(*UpdateCalendarSettingsRequest)(nil),   // 16: cloud.v1.UpdateCalendarSettingsRequest
 }
 var file_cloud_v1_calendar_proto_depIdxs = []int32{
-	3,  // 0: cloud.v1.CalendarTiming.timed_event:type_name -> cloud.v1.CalendarTimedEvent
-	4,  // 1: cloud.v1.CalendarTiming.all_day_event:type_name -> cloud.v1.CalendarAllDayEvent
-	0,  // 2: cloud.v1.CalendarEntryData.kind:type_name -> cloud.v1.CalendarEntryKind
-	5,  // 3: cloud.v1.CalendarEntryData.timing:type_name -> cloud.v1.CalendarTiming
-	6,  // 4: cloud.v1.CalendarEntry.data:type_name -> cloud.v1.CalendarEntryData
-	1,  // 5: cloud.v1.ListCalendarEntriesRequest.scope:type_name -> cloud.v1.CalendarListScope
-	0,  // 6: cloud.v1.ListCalendarEntriesRequest.kind:type_name -> cloud.v1.CalendarEntryKind
-	2,  // 7: cloud.v1.ListCalendarEntriesRequest.task_state:type_name -> cloud.v1.CalendarTaskState
-	7,  // 8: cloud.v1.ListCalendarEntriesResponse.entries:type_name -> cloud.v1.CalendarEntry
-	8,  // 9: cloud.v1.ListCalendarEntriesResponse.settings:type_name -> cloud.v1.CalendarSettings
-	6,  // 10: cloud.v1.CreateCalendarEntryRequest.data:type_name -> cloud.v1.CalendarEntryData
-	6,  // 11: cloud.v1.UpdateCalendarEntryRequest.data:type_name -> cloud.v1.CalendarEntryData
-	9,  // 12: cloud.v1.CalendarService.ListCalendarEntries:input_type -> cloud.v1.ListCalendarEntriesRequest
-	11, // 13: cloud.v1.CalendarService.GetCalendarEntry:input_type -> cloud.v1.GetCalendarEntryRequest
-	13, // 14: cloud.v1.CalendarService.CreateCalendarEntry:input_type -> cloud.v1.CreateCalendarEntryRequest
-	14, // 15: cloud.v1.CalendarService.UpdateCalendarEntry:input_type -> cloud.v1.UpdateCalendarEntryRequest
-	15, // 16: cloud.v1.CalendarService.DeleteCalendarEntry:input_type -> cloud.v1.DeleteCalendarEntryRequest
-	16, // 17: cloud.v1.CalendarService.SetCalendarTaskCompleted:input_type -> cloud.v1.SetCalendarTaskCompletedRequest
-	17, // 18: cloud.v1.CalendarService.GetCalendarSettings:input_type -> cloud.v1.GetCalendarSettingsRequest
-	18, // 19: cloud.v1.CalendarService.UpdateCalendarSettings:input_type -> cloud.v1.UpdateCalendarSettingsRequest
-	10, // 20: cloud.v1.CalendarService.ListCalendarEntries:output_type -> cloud.v1.ListCalendarEntriesResponse
-	7,  // 21: cloud.v1.CalendarService.GetCalendarEntry:output_type -> cloud.v1.CalendarEntry
-	12, // 22: cloud.v1.CalendarService.CreateCalendarEntry:output_type -> cloud.v1.CalendarMutation
-	12, // 23: cloud.v1.CalendarService.UpdateCalendarEntry:output_type -> cloud.v1.CalendarMutation
-	12, // 24: cloud.v1.CalendarService.DeleteCalendarEntry:output_type -> cloud.v1.CalendarMutation
-	12, // 25: cloud.v1.CalendarService.SetCalendarTaskCompleted:output_type -> cloud.v1.CalendarMutation
-	8,  // 26: cloud.v1.CalendarService.GetCalendarSettings:output_type -> cloud.v1.CalendarSettings
-	8,  // 27: cloud.v1.CalendarService.UpdateCalendarSettings:output_type -> cloud.v1.CalendarSettings
-	20, // [20:28] is the sub-list for method output_type
-	12, // [12:20] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	0,  // 0: cloud.v1.CalendarEntryData.kind:type_name -> cloud.v1.CalendarEntryKind
+	3,  // 1: cloud.v1.CalendarEntryData.timing:type_name -> cloud.v1.CalendarTiming
+	4,  // 2: cloud.v1.CalendarEntry.data:type_name -> cloud.v1.CalendarEntryData
+	1,  // 3: cloud.v1.ListCalendarEntriesRequest.scope:type_name -> cloud.v1.CalendarListScope
+	0,  // 4: cloud.v1.ListCalendarEntriesRequest.kind:type_name -> cloud.v1.CalendarEntryKind
+	2,  // 5: cloud.v1.ListCalendarEntriesRequest.task_state:type_name -> cloud.v1.CalendarTaskState
+	5,  // 6: cloud.v1.ListCalendarEntriesResponse.entries:type_name -> cloud.v1.CalendarEntry
+	6,  // 7: cloud.v1.ListCalendarEntriesResponse.settings:type_name -> cloud.v1.CalendarSettings
+	4,  // 8: cloud.v1.CreateCalendarEntryRequest.data:type_name -> cloud.v1.CalendarEntryData
+	4,  // 9: cloud.v1.UpdateCalendarEntryRequest.data:type_name -> cloud.v1.CalendarEntryData
+	7,  // 10: cloud.v1.CalendarService.ListCalendarEntries:input_type -> cloud.v1.ListCalendarEntriesRequest
+	9,  // 11: cloud.v1.CalendarService.GetCalendarEntry:input_type -> cloud.v1.GetCalendarEntryRequest
+	11, // 12: cloud.v1.CalendarService.CreateCalendarEntry:input_type -> cloud.v1.CreateCalendarEntryRequest
+	12, // 13: cloud.v1.CalendarService.UpdateCalendarEntry:input_type -> cloud.v1.UpdateCalendarEntryRequest
+	13, // 14: cloud.v1.CalendarService.DeleteCalendarEntry:input_type -> cloud.v1.DeleteCalendarEntryRequest
+	14, // 15: cloud.v1.CalendarService.SetCalendarTaskCompleted:input_type -> cloud.v1.SetCalendarTaskCompletedRequest
+	15, // 16: cloud.v1.CalendarService.GetCalendarSettings:input_type -> cloud.v1.GetCalendarSettingsRequest
+	16, // 17: cloud.v1.CalendarService.UpdateCalendarSettings:input_type -> cloud.v1.UpdateCalendarSettingsRequest
+	8,  // 18: cloud.v1.CalendarService.ListCalendarEntries:output_type -> cloud.v1.ListCalendarEntriesResponse
+	5,  // 19: cloud.v1.CalendarService.GetCalendarEntry:output_type -> cloud.v1.CalendarEntry
+	10, // 20: cloud.v1.CalendarService.CreateCalendarEntry:output_type -> cloud.v1.CalendarMutation
+	10, // 21: cloud.v1.CalendarService.UpdateCalendarEntry:output_type -> cloud.v1.CalendarMutation
+	10, // 22: cloud.v1.CalendarService.DeleteCalendarEntry:output_type -> cloud.v1.CalendarMutation
+	10, // 23: cloud.v1.CalendarService.SetCalendarTaskCompleted:output_type -> cloud.v1.CalendarMutation
+	6,  // 24: cloud.v1.CalendarService.GetCalendarSettings:output_type -> cloud.v1.CalendarSettings
+	6,  // 25: cloud.v1.CalendarService.UpdateCalendarSettings:output_type -> cloud.v1.CalendarSettings
+	18, // [18:26] is the sub-list for method output_type
+	10, // [10:18] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_calendar_proto_init() }
@@ -1438,21 +1267,18 @@ func file_cloud_v1_calendar_proto_init() {
 	if File_cloud_v1_calendar_proto != nil {
 		return
 	}
-	file_cloud_v1_calendar_proto_msgTypes[0].OneofWrappers = []any{}
-	file_cloud_v1_calendar_proto_msgTypes[2].OneofWrappers = []any{
-		(*CalendarTiming_TimedEvent)(nil),
-		(*CalendarTiming_AllDayEvent)(nil),
+	file_cloud_v1_calendar_proto_msgTypes[0].OneofWrappers = []any{
 		(*CalendarTiming_DueAt)(nil),
 		(*CalendarTiming_DueDate)(nil),
 	}
-	file_cloud_v1_calendar_proto_msgTypes[4].OneofWrappers = []any{}
+	file_cloud_v1_calendar_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_calendar_proto_rawDesc), len(file_cloud_v1_calendar_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   16,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

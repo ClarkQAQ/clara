@@ -17,8 +17,7 @@ var (
 type Kind string
 
 const (
-	KindEvent Kind = "event"
-	KindTask  Kind = "task"
+	KindTask Kind = "task"
 )
 
 type Scope string
@@ -41,14 +40,12 @@ const (
 )
 
 // EntryData uses Unix milliseconds for instants and YYYY-MM-DD for civil dates.
-// A civil event ends before EndDate. Only tasks can omit their schedule.
+// Reminders may omit their deadline.
 type EntryData struct {
 	Kind         Kind
 	Title, Notes string
-	// Deprecated: Location is accepted only for checking legacy mutation receipts.
-	Location                    string
-	StartDate, EndDate, DueDate string
-	StartAt, EndAt, DueAt       *int64
+	DueDate      string
+	DueAt        *int64
 }
 
 type Entry struct {

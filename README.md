@@ -2,7 +2,7 @@
 
 <img src="docs/images/clara-logo.png" alt="Clara logo with the pink-haired mascot" width="300">
 
-Clara brings together a self-hosted workspace for conversation and personal Agents, a macOS desktop app, and a terminal coding assistant. The products share Go packages for model providers, Agent execution, and tools.
+Clara Cloud provides a self-hosted workspace for conversations and personal Agents. Clara Code brings coding assistance to the terminal. Both share Go packages for model providers, Agent execution, and tools.
 
 ## Clara Cloud
 
@@ -17,12 +17,6 @@ go run ./cmd/clara-cloud server --demo
 ```
 
 ![Clara Cloud showing a conversation plan and the approval controls](docs/cloud/images/demo.png)
-
-## Clara Desktop
-
-Open Clara Cloud on macOS, sign in through the system browser, and run Agents in Cloud or in directories on a connected device. Local Agents use Clara Code and the model catalog from your Cloud account.
-
-[Build and use Desktop](docs/desktop/README.md)
 
 ## Clara Code
 
@@ -39,6 +33,6 @@ go run ./cmd/clara-code --cwd /path/to/project
 
 ## Development
 
-The service, desktop app, and CLI entry points live in `cmd/clara-cloud`, `cmd/clara-desktop`, and `cmd/clara-code`. Application packages live under `internal`, grouped by responsibility. The shared Go packages live under `pkg`, and the React application lives in `web`.
+The service and CLI entry points live in `cmd/clara-cloud` and `cmd/clara-code`. Application packages live under `internal`, grouped by responsibility. The shared Go packages live under `pkg`, and the React application lives in `web`.
 
 [Cloud development](docs/cloud/development.md) · [Code development](docs/code/development.md) · [Shared Go packages](docs/code/core.md) · [Repository guidelines](AGENTS.md)

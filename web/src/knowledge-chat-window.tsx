@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { GripVertical, Minus } from 'lucide-react'
 import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 import type { KnowledgeChatTarget } from './knowledge-chat-context'
@@ -8,10 +8,11 @@ import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
 import './knowledge-chat-window.css'
 
-export function KnowledgeChatWindow({accountId, dock, visible, target, conversation, chats, expanded, expand, create, select, openFull, children}: {
+export function KnowledgeChatWindow({accountId, dock, visible, target, fileId, conversation, chats, expanded, expand, create, select, openFull, children}: {
   accountId: string
   dock: boolean
   visible: boolean
+  fileId?: string
   target?: KnowledgeChatTarget
   conversation?: Conversation
   chats: {related: readonly Conversation[]; recent: readonly Conversation[]}
@@ -24,12 +25,18 @@ export function KnowledgeChatWindow({accountId, dock, visible, target, conversat
 }) {
   const [menu, setMenu] = useState<{kind: 'chats' | 'position'; anchor: HTMLButtonElement}>()
   const toggle = useRef<HTMLButtonElement>(null)
-  const {workspaceRef, dockRef, anchor, positions, selectPosition, dragging, positionStyle, handleProps, consumeDragClick} = useKnowledgeDockPosition(accountId)
+  const {workspaceRef, dockRef, anchor, positions, selectPosition, dragging, positionStyle, handleProps, consumeDragClick, bottomSpace} = useKnowledgeDockPosition(accountId)
   const canMove = positions.length > 1
+  useLayoutEffect(() => {
+    const main = workspaceRef.current?.parentElement
+    if (!fileId || !dock || !main) return
+    main.style.setProperty('--file-dock-height', bottomSpace + 'px')
+    return () => { main.style.removeProperty('--file-dock-height') }
+  }, [fileId, dock, bottomSpace, workspaceRef])
 
   useEffect(() => {
     setMenu(undefined)
-  }, [dock, target?.spaceId, target?.pageId])
+  }, [dock, target?.spaceId, target?.pageId,fileId])
 
   useEffect(() => {
     if (dragging || !canMove) setMenu(current => current?.kind === 'position' ? undefined : current)
@@ -75,7 +82,7 @@ export function KnowledgeChatWindow({accountId, dock, visible, target, conversat
       <header className="knowledge-chat-header" hidden={!dock}>
         <TooltipButton ref={toggle} className="icon" label={expanded ? '折叠聊天' : '展开聊天'} aria-expanded={expanded}
           onClick={() => expand(!expanded)}>{expanded ? <Minus aria-hidden="true" /> : <PlusIcon />}</TooltipButton>
-        <button type="button" className="knowledge-chat-title" aria-label="切换空间聊天" aria-haspopup="menu" title={conversation?.title}
+        <button type="button" className="knowledge-chat-title" aria-label={fileId?'切换文件聊天':'切换空间聊天'} aria-haspopup="menu" title={conversation?.title}
           aria-expanded={menu?.kind === 'chats'} onClick={event => setMenu(menu?.kind === 'chats' ? undefined : {kind: 'chats', anchor: event.currentTarget})}>
           <span>{conversation?.title ?? '新聊天'}</span><ChevronDownIcon />
         </button>
@@ -87,7 +94,7 @@ export function KnowledgeChatWindow({accountId, dock, visible, target, conversat
       </header>
       <div className="knowledge-chat-body">{children}</div>
     </section>
-    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label="切换空间聊天" close={closeMenu}
+    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId?'切换文件聊天':'切换空间聊天'} close={closeMenu}
       preferAbove className="knowledge-chat-switcher"
       items={[{id: 'new', label: '新聊天', icon: <ComposeIcon />, action: () => {closeMenu();create()}}]}
       groups={[

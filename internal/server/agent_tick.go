@@ -15,7 +15,7 @@ func (s *Server) ListAgentTicks(ctx context.Context, req *connect.Request[v1.Lis
 	if err != nil {
 		return nil, err
 	}
-	status, err := s.Agents.ListAgentTicks(ctx, account.ID, req.Msg.Before)
+	status, err := s.Agents.ListFilteredAgentTicks(ctx, account.ID, req.Msg.Before, req.Msg.Status, req.Msg.HideScheduled)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}

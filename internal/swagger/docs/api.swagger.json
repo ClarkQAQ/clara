@@ -20,7 +20,7 @@
     },
     {
       "name": "CalendarService",
-      "description": "CalendarService manages the signed-in account's personal calendar."
+      "description": "CalendarService manages the signed-in account's reminders."
     },
     {
       "name": "SharingService",
@@ -246,7 +246,7 @@
     },
     "/cloud.v1.CalendarService/CreateCalendarEntry": {
       "post": {
-        "summary": "CreateCalendarEntry creates an event or task idempotently using an operation ID.",
+        "summary": "CreateCalendarEntry creates a reminder idempotently using an operation ID.",
         "operationId": "CalendarService_CreateCalendarEntry",
         "responses": {
           "200": {
@@ -273,7 +273,7 @@
     },
     "/cloud.v1.CalendarService/DeleteCalendarEntry": {
       "post": {
-        "summary": "DeleteCalendarEntry deletes an event or task using its current version.",
+        "summary": "DeleteCalendarEntry deletes a reminder using its current version.",
         "operationId": "CalendarService_DeleteCalendarEntry",
         "responses": {
           "200": {
@@ -300,7 +300,7 @@
     },
     "/cloud.v1.CalendarService/GetCalendarEntry": {
       "post": {
-        "summary": "GetCalendarEntry reads a single event or task.",
+        "summary": "GetCalendarEntry reads a single reminder.",
         "operationId": "CalendarService_GetCalendarEntry",
         "responses": {
           "200": {
@@ -354,7 +354,7 @@
     },
     "/cloud.v1.CalendarService/ListCalendarEntries": {
       "post": {
-        "summary": "ListCalendarEntries queries calendar entries by date range, task state, or search terms.",
+        "summary": "ListCalendarEntries queries reminders by date range, task state, or search terms.",
         "operationId": "CalendarService_ListCalendarEntries",
         "responses": {
           "200": {
@@ -408,7 +408,7 @@
     },
     "/cloud.v1.CalendarService/UpdateCalendarEntry": {
       "post": {
-        "summary": "UpdateCalendarEntry updates an event or task using its current version.",
+        "summary": "UpdateCalendarEntry updates a reminder using its current version.",
         "operationId": "CalendarService_UpdateCalendarEntry",
         "responses": {
           "200": {
@@ -536,6 +536,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ApprovePlanRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/BeginAuthenticatorSetup": {
+      "post": {
+        "summary": "BeginAuthenticatorSetup starts setting up an authenticator app for the current account.",
+        "operationId": "CloudService_BeginAuthenticatorSetup",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1BeginAuthenticatorSetupResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1BeginAuthenticatorSetupRequest"
             }
           }
         ],
@@ -737,7 +764,7 @@
     },
     "/cloud.v1.CloudService/ChangePassword": {
       "post": {
-        "summary": "ChangePassword verifies the old password and sets the new password.",
+        "summary": "ChangePassword verifies the old password or uses a recently verified session to set the first password.",
         "operationId": "CloudService_ChangePassword",
         "responses": {
           "200": {
@@ -750,7 +777,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Verifies identity with the current password and updates it.",
+            "description": "Sets the first password or updates the current password.",
             "in": "body",
             "required": true,
             "schema": {
@@ -876,6 +903,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/CompleteMFALogin": {
+      "post": {
+        "summary": "CompleteMFALogin verifies an authenticator or recovery code and issues a session.",
+        "operationId": "CloudService_CompleteMFALogin",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1LoginResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CompleteMFALoginRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/CompressConversation": {
       "post": {
         "summary": "CompressConversation uses a model to compress a conversation's working context.",
@@ -896,6 +950,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1CompressConversationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/ConfirmAuthenticatorSetup": {
+      "post": {
+        "summary": "ConfirmAuthenticatorSetup verifies the first authenticator code and enables two-factor sign-in.",
+        "operationId": "CloudService_ConfirmAuthenticatorSetup",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthenticatorRecoveryCodesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ConfirmAuthenticatorSetupRequest"
             }
           }
         ],
@@ -1522,6 +1603,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/DeleteOwnAccount": {
+      "post": {
+        "summary": "DeleteOwnAccount permanently deletes the currently verified account.",
+        "operationId": "CloudService_DeleteOwnAccount",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteOwnAccountResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteOwnAccountRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/DeleteSSHKey": {
       "post": {
         "summary": "DeleteSSHKey deletes a current-account SSH key that no SSH connection references.",
@@ -1596,6 +1704,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1DeleteTickSubscriptionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/DisableAuthenticator": {
+      "post": {
+        "summary": "DisableAuthenticator disables two-factor sign-in after verifying a code.",
+        "operationId": "CloudService_DisableAuthenticator",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DisableAuthenticatorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DisableAuthenticatorRequest"
             }
           }
         ],
@@ -1768,7 +1903,7 @@
     },
     "/cloud.v1.CloudService/FinishPasskeyLogin": {
       "post": {
-        "summary": "FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.",
+        "summary": "FinishPasskeyLogin verifies the passkey and returns a session or an authenticator challenge.",
         "operationId": "CloudService_FinishPasskeyLogin",
         "responses": {
           "200": {
@@ -1878,7 +2013,7 @@
     },
     "/cloud.v1.CloudService/GetAPIKey": {
       "post": {
-        "summary": "GetAPIKey reads the current account's model relay API key summary.",
+        "summary": "GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.",
         "operationId": "CloudService_GetAPIKey",
         "responses": {
           "200": {
@@ -1891,7 +2026,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Gets the model relay API key summary for the current account.",
+            "description": "Gets the model relay API key for the current account, replacing an unreadable key if necessary.",
             "in": "body",
             "required": true,
             "schema": {
@@ -2752,6 +2887,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ListAutomationRuns": {
+      "post": {
+        "summary": "ListAutomationRuns reads the run history of a single automation.",
+        "operationId": "CloudService_ListAutomationRuns",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListAutomationRunsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListAutomationRunsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ListAutomations": {
       "post": {
         "summary": "ListAutomations lists the current account's automation rules.",
@@ -3118,9 +3280,36 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ListSecurityHistory": {
+      "post": {
+        "summary": "ListSecurityHistory paginates recent sign-in and security changes for the current account.",
+        "operationId": "CloudService_ListSecurityHistory",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListSecurityHistoryResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListSecurityHistoryRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ListSessions": {
       "post": {
-        "summary": "ListSessions lists the current account's unexpired sessions.",
+        "summary": "ListSessions lists the current account's unexpired sessions and trusted devices.",
         "operationId": "CloudService_ListSessions",
         "responses": {
           "200": {
@@ -3241,7 +3430,7 @@
     },
     "/cloud.v1.CloudService/Login": {
       "post": {
-        "summary": "Login signs in with an email address and password and returns a session.",
+        "summary": "Login verifies an email address and password and returns a session or an authenticator challenge.",
         "description": "This method requires no session token.",
         "operationId": "CloudService_Login",
         "responses": {
@@ -3722,6 +3911,33 @@
         "security": []
       }
     },
+    "/cloud.v1.CloudService/RegenerateAuthenticatorRecoveryCodes": {
+      "post": {
+        "summary": "RegenerateAuthenticatorRecoveryCodes creates a replacement set of single-use recovery codes.",
+        "operationId": "CloudService_RegenerateAuthenticatorRecoveryCodes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AuthenticatorRecoveryCodesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RegenerateAuthenticatorRecoveryCodesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/RegenerateReply": {
       "post": {
         "summary": "RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.",
@@ -3826,6 +4042,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1RemovePasskeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/RemoveTrustedDevice": {
+      "post": {
+        "summary": "RemoveTrustedDevice removes trust in a device without signing out its active session.",
+        "operationId": "CloudService_RemoveTrustedDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemoveTrustedDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RemoveTrustedDeviceRequest"
             }
           }
         ],
@@ -3974,9 +4217,36 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/RevokeAllSessions": {
+      "post": {
+        "summary": "RevokeAllSessions signs out all sessions on the current account and removes trust in all its devices.",
+        "operationId": "CloudService_RevokeAllSessions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeAllSessionsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RevokeAllSessionsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/RevokeSession": {
       "post": {
-        "summary": "RevokeSession revokes the specified sign-in session on the current account.",
+        "summary": "RevokeSession revokes the specified sign-in session and removes trust in its device.",
         "operationId": "CloudService_RevokeSession",
         "responses": {
           "200": {
@@ -4658,6 +4928,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/TrustCurrentDevice": {
+      "post": {
+        "summary": "TrustCurrentDevice verifies an authenticator code and trusts the current device.",
+        "operationId": "CloudService_TrustCurrentDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1TrustCurrentDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1TrustCurrentDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/UpdateAccount": {
       "post": {
         "summary": "UpdateAccount updates whether the current account shows execution details in real time.",
@@ -4706,6 +5003,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateAccountBillingRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/UpdateAccountName": {
+      "post": {
+        "summary": "UpdateAccountName sets the current account's display name.",
+        "operationId": "CloudService_UpdateAccountName",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateAccountNameResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateAccountNameRequest"
             }
           }
         ],
@@ -4929,6 +5253,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1VerifySecurityPasswordRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/VerifySessionAuthenticator": {
+      "post": {
+        "summary": "VerifySessionAuthenticator verifies the current session for Desktop authorization.",
+        "operationId": "CloudService_VerifySessionAuthenticator",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1VerifySessionAuthenticatorResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1VerifySessionAuthenticatorRequest"
             }
           }
         ],
@@ -5172,7 +5523,7 @@
     },
     "/cloud.v1.KnowledgeSpacesService/CreatePage": {
       "post": {
-        "summary": "CreatePage creates a collaborative Markdown page.",
+        "summary": "CreatePage creates a collaborative Markdown page in the space.",
         "operationId": "KnowledgeSpacesService_CreatePage",
         "responses": {
           "200": {
@@ -5226,7 +5577,7 @@
     },
     "/cloud.v1.KnowledgeSpacesService/DeletePage": {
       "post": {
-        "summary": "DeletePage moves a leaf page to the trash.",
+        "summary": "DeletePage moves a page to the trash.",
         "operationId": "KnowledgeSpacesService_DeletePage",
         "responses": {
           "200": {
@@ -5415,7 +5766,7 @@
     },
     "/cloud.v1.KnowledgeSpacesService/ListPages": {
       "post": {
-        "summary": "ListPages lists entries under a parent page with cursor pagination.",
+        "summary": "ListPages lists a space's pages with cursor pagination.",
         "operationId": "KnowledgeSpacesService_ListPages",
         "responses": {
           "200": {
@@ -5551,7 +5902,7 @@
     },
     "/cloud.v1.KnowledgeSpacesService/RestorePage": {
       "post": {
-        "summary": "RestorePage restores a deleted page to the page tree.",
+        "summary": "RestorePage restores a deleted page to its space.",
         "operationId": "KnowledgeSpacesService_RestorePage",
         "responses": {
           "200": {
@@ -5659,7 +6010,7 @@
     },
     "/cloud.v1.KnowledgeSpacesService/UpdatePage": {
       "post": {
-        "summary": "UpdatePage changes a page's title, location in the page tree, and search metadata.",
+        "summary": "UpdatePage changes a page's title and search metadata.",
         "operationId": "KnowledgeSpacesService_UpdatePage",
         "responses": {
           "200": {
@@ -5994,6 +6345,10 @@
         "nostrPubkey": {
           "type": "string",
           "description": "Linked Nostr public key as lowercase hexadecimal, empty when unset."
+        },
+        "effectiveDisplayName": {
+          "type": "string",
+          "description": "Saved display name or the name derived from the sign-in email address."
         }
       },
       "description": "Profile of the current account or of an account an administrator looked up."
@@ -6568,6 +6923,18 @@
       },
       "description": "AuditEntry records an auditable operation."
     },
+    "v1AuthenticatorRecoveryCodesResponse": {
+      "type": "object",
+      "properties": {
+        "recoveryCodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Each code can be used once. These codes are only returned on issuance."
+        }
+      }
+    },
     "v1Automation": {
       "type": "object",
       "properties": {
@@ -6728,6 +7095,50 @@
       },
       "description": "AutomationMessage contains a message in an automation inbox and its delivery state."
     },
+    "v1AutomationRunSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "state": {
+          "type": "string"
+        },
+        "finishedAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      },
+      "description": "A single trigger of a rule and the corresponding Agent execution status."
+    },
+    "v1BeginAuthenticatorSetupRequest": {
+      "type": "object"
+    },
+    "v1BeginAuthenticatorSetupResponse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "string",
+          "description": "Base32 key for manual setup."
+        },
+        "provisioningUri": {
+          "type": "string",
+          "description": "OTPAuth URI for local QR generation."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Setup expiration in Unix milliseconds."
+        }
+      }
+    },
     "v1BeginEmailChangeRequest": {
       "type": "object",
       "properties": {
@@ -6880,18 +7291,6 @@
       },
       "description": "The newly created branch conversation."
     },
-    "v1CalendarAllDayEvent": {
-      "type": "object",
-      "properties": {
-        "startDate": {
-          "type": "string"
-        },
-        "endDate": {
-          "type": "string"
-        }
-      },
-      "description": "Date interval for an all-day event in YYYY-MM-DD format, with an exclusive end date."
-    },
     "v1CalendarEntry": {
       "type": "object",
       "properties": {
@@ -6932,12 +7331,8 @@
         "notes": {
           "type": "string"
         },
-        "location": {
-          "type": "string",
-          "description": "Legacy event location. Accepted in write requests for compatibility and omitted from responses."
-        },
         "timing": {
-          "description": "Event interval or task deadline. Omitted for unscheduled tasks.",
+          "description": "Reminder deadline. Omitted for unscheduled tasks.",
           "allOf": [
             {
               "$ref": "#/definitions/v1CalendarTiming"
@@ -6950,7 +7345,6 @@
       "type": "string",
       "enum": [
         "CALENDAR_ENTRY_KIND_UNSPECIFIED",
-        "CALENDAR_ENTRY_KIND_EVENT",
         "CALENDAR_ENTRY_KIND_TASK"
       ],
       "default": "CALENDAR_ENTRY_KIND_UNSPECIFIED"
@@ -7011,29 +7405,9 @@
       "default": "CALENDAR_TASK_STATE_UNSPECIFIED",
       "description": " - CALENDAR_TASK_STATE_OVERDUE: Matches only incomplete reminders whose deadline has passed."
     },
-    "v1CalendarTimedEvent": {
-      "type": "object",
-      "properties": {
-        "startAt": {
-          "type": "string",
-          "format": "int64"
-        },
-        "endAt": {
-          "type": "string",
-          "format": "int64"
-        }
-      },
-      "description": "Time interval for a timed event, in Unix milliseconds, with an exclusive end time."
-    },
     "v1CalendarTiming": {
       "type": "object",
       "properties": {
-        "timedEvent": {
-          "$ref": "#/definitions/v1CalendarTimedEvent"
-        },
-        "allDayEvent": {
-          "$ref": "#/definitions/v1CalendarAllDayEvent"
-        },
         "dueAt": {
           "type": "string",
           "format": "int64",
@@ -7050,14 +7424,14 @@
       "properties": {
         "oldPassword": {
           "type": "string",
-          "description": "Current password."
+          "description": "Current password. Omit when setting the first password for a verified session with a sign-in email."
         },
         "newPassword": {
           "type": "string",
           "description": "New password, 10 to 1024 bytes."
         }
       },
-      "description": "Verifies identity with the current password and updates it."
+      "description": "Sets the first password or updates the current password."
     },
     "v1ChangePasswordResponse": {
       "type": "object",
@@ -7337,6 +7711,17 @@
       "type": "object",
       "description": "ClearTrashResponse confirms that the trash was emptied."
     },
+    "v1CompleteMFALoginRequest": {
+      "type": "object",
+      "properties": {
+        "challenge": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      }
+    },
     "v1ComposerSettings": {
       "type": "object",
       "properties": {
@@ -7382,6 +7767,17 @@
     "v1CompressConversationResponse": {
       "type": "object",
       "description": "Confirms manual compression completed. Visible conversation history remains readable."
+    },
+    "v1ConfirmAuthenticatorSetupRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      }
     },
     "v1ConfirmEmailChangeRequest": {
       "type": "object",
@@ -8297,7 +8693,8 @@
           "type": "string"
         },
         "parentId": {
-          "type": "string"
+          "type": "string",
+          "description": "Deprecated. Leave empty to create the page in the space."
         },
         "title": {
           "type": "string"
@@ -8592,7 +8989,7 @@
           "type": "boolean"
         }
       },
-      "description": "DeleteFileTarget identifies a file or directory to delete by ID and path."
+      "description": "DeleteFileTarget identifies a file or directory by ID. An optional workspace path must still match."
     },
     "v1DeleteFilesRequest": {
       "type": "object",
@@ -8637,6 +9034,12 @@
     "v1DeleteModelChannelResponse": {
       "type": "object",
       "description": "DeleteModelChannelResponse confirms that the channel was deleted."
+    },
+    "v1DeleteOwnAccountRequest": {
+      "type": "object"
+    },
+    "v1DeleteOwnAccountResponse": {
+      "type": "object"
     },
     "v1DeleteSSHKeyRequest": {
       "type": "object",
@@ -8739,6 +9142,17 @@
         }
       },
       "description": "Device describes an account SSH connection and its latest probe result."
+    },
+    "v1DisableAuthenticatorRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "v1DisableAuthenticatorResponse": {
+      "type": "object"
     },
     "v1DiscardTemporaryConversationRequest": {
       "type": "object",
@@ -9112,9 +9526,17 @@
         "name": {
           "type": "string",
           "description": "File name shown to the user."
+        },
+        "directory": {
+          "type": "boolean",
+          "description": "True for a live folder reference."
+        },
+        "fileId": {
+          "type": "string",
+          "description": "Stable libfile_ ID in the account library."
         }
       },
-      "description": "A workspace file associated with a message."
+      "description": "A workspace file or folder associated with a message."
     },
     "v1FinishPasskeyLoginRequest": {
       "type": "object",
@@ -9184,22 +9606,26 @@
     },
     "v1GetAPIKeyRequest": {
       "type": "object",
-      "description": "Gets the model relay API key summary for the current account."
+      "description": "Gets the model relay API key for the current account, replacing an unreadable key if necessary."
     },
     "v1GetAPIKeyResponse": {
       "type": "object",
       "properties": {
         "lastFour": {
           "type": "string",
-          "description": "Last four characters of the configured key. Empty when there is no key."
+          "description": "Last four characters of the current key."
         },
         "createdAt": {
           "type": "string",
           "format": "int64",
-          "description": "Key creation time in Unix milliseconds. Zero when there is no key."
+          "description": "Key creation time in Unix milliseconds."
+        },
+        "token": {
+          "type": "string",
+          "description": "Full model relay API key."
         }
       },
-      "description": "Model relay API key summary."
+      "description": "Current model relay API key and its metadata."
     },
     "v1GetAccountBillingRequest": {
       "type": "object",
@@ -9286,6 +9712,9 @@
         },
         "nostrPubkey": {
           "type": "string"
+        },
+        "authenticatorEnabled": {
+          "type": "boolean"
         }
       }
     },
@@ -10260,7 +10689,8 @@
           "type": "string"
         },
         "parentId": {
-          "type": "string"
+          "type": "string",
+          "description": "Deprecated. Pages belong directly to a space. This field is always empty."
         },
         "title": {
           "type": "string"
@@ -10587,6 +11017,13 @@
     "v1ListAgentTicksRequest": {
       "type": "object",
       "properties": {
+        "status": {
+          "type": "string",
+          "description": "Accepted filters are running, needs_attention, completed, and empty for all."
+        },
+        "hideScheduled": {
+          "type": "boolean"
+        },
         "before": {
           "type": "string",
           "format": "int64",
@@ -10698,6 +11135,33 @@
       },
       "description": "ListAutomationMessagesResponse returns messages from newest to oldest by receipt order."
     },
+    "v1ListAutomationRunsRequest": {
+      "type": "object",
+      "properties": {
+        "automationId": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string",
+          "description": "Last run ID returned by the preceding page."
+        }
+      }
+    },
+    "v1ListAutomationRunsResponse": {
+      "type": "object",
+      "properties": {
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AutomationRunSummary"
+          }
+        },
+        "nextBefore": {
+          "type": "string"
+        }
+      }
+    },
     "v1ListAutomationsRequest": {
       "type": "object",
       "description": "ListAutomationsRequest lists the current account's automation rules."
@@ -10720,7 +11184,7 @@
       "type": "object",
       "properties": {
         "scope": {
-          "description": "Defaults to filtering by date range.",
+          "description": "Defaults to tasks, optionally filtered by a date range.",
           "allOf": [
             {
               "$ref": "#/definitions/v1CalendarListScope"
@@ -10736,7 +11200,7 @@
           "description": "Exclusive range end date in YYYY-MM-DD format."
         },
         "kind": {
-          "description": "Includes all entry types when unspecified.",
+          "description": "Omit or set to TASK.",
           "allOf": [
             {
               "$ref": "#/definitions/v1CalendarEntryKind"
@@ -10744,7 +11208,7 @@
           ]
         },
         "taskState": {
-          "description": "OPEN and COMPLETED filter tasks by completion status and leave events unaffected.\nOVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.",
+          "description": "OPEN and COMPLETED filter reminders by completion status.\nOVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.",
           "allOf": [
             {
               "$ref": "#/definitions/v1CalendarTaskState"
@@ -10960,7 +11424,8 @@
           "type": "string"
         },
         "parentId": {
-          "type": "string"
+          "type": "string",
+          "description": "Deprecated. Leave empty to list the space's pages."
         },
         "cursor": {
           "type": "string"
@@ -11016,6 +11481,10 @@
       "properties": {
         "cursor": {
           "type": "string"
+        },
+        "query": {
+          "type": "string",
+          "description": "Case-insensitive substring of a deleted page or space name. Empty lists all entries."
         }
       }
     },
@@ -11266,6 +11735,36 @@
       },
       "description": "ListRoutingOptionsResponse returns a page of matching options."
     },
+    "v1ListSecurityHistoryRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": "string",
+          "description": "Continuation cursor returned by the previous page."
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Page size. Nonpositive values use 50, and the maximum is 100."
+        }
+      }
+    },
+    "v1ListSecurityHistoryResponse": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SecurityEvent"
+          }
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Empty on the last page."
+        }
+      }
+    },
     "v1ListSessionsRequest": {
       "type": "object",
       "description": "Lists the current account's active sign-in sessions."
@@ -11280,6 +11779,14 @@
             "$ref": "#/definitions/v1Session"
           },
           "description": "Unexpired sessions, latest expiration first."
+        },
+        "trustedDevices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1TrustedDevice"
+          },
+          "description": "Trusted devices, including those without an active session."
         }
       },
       "description": "Current account's session list."
@@ -11371,6 +11878,10 @@
         "pageToken": {
           "type": "string",
           "description": "nextPageToken returned by the previous page. Empty reads the first page."
+        },
+        "query": {
+          "type": "string",
+          "description": "Case-insensitive substring of the original path. Empty lists all entries."
         }
       },
       "description": "ListTrashRequest lists the current account's trashed entries with pagination."
@@ -11466,6 +11977,10 @@
               "$ref": "#/definitions/v1Account"
             }
           ]
+        },
+        "mfaChallenge": {
+          "type": "string",
+          "description": "One-time challenge to complete when an authenticator is enabled. Token and account are then empty."
         }
       },
       "description": "Result of signing in with a password."
@@ -12572,6 +13087,14 @@
       },
       "description": "Session and account after redeeming the sign-in authorization."
     },
+    "v1RegenerateAuthenticatorRecoveryCodesRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        }
+      }
+    },
     "v1RegenerateReplyRequest": {
       "type": "object",
       "properties": {
@@ -12680,6 +13203,17 @@
       }
     },
     "v1RemovePasskeyResponse": {
+      "type": "object"
+    },
+    "v1RemoveTrustedDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RemoveTrustedDeviceResponse": {
       "type": "object"
     },
     "v1RenamePasskeyRequest": {
@@ -12993,6 +13527,12 @@
       },
       "description": "RevealModelChannelValueResponse returns the requested credential in plaintext."
     },
+    "v1RevokeAllSessionsRequest": {
+      "type": "object"
+    },
+    "v1RevokeAllSessionsResponse": {
+      "type": "object"
+    },
     "v1RevokeSessionRequest": {
       "type": "object",
       "properties": {
@@ -13034,7 +13574,7 @@
       "properties": {
         "token": {
           "type": "string",
-          "description": "Full new model relay API key, returned only in this response."
+          "description": "Full new model relay API key."
         },
         "lastFour": {
           "type": "string",
@@ -13434,6 +13974,36 @@
       },
       "description": "Messages matching the search terms."
     },
+    "v1SecurityEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "int64"
+        },
+        "action": {
+          "type": "string",
+          "description": "Stable action identifier, such as account.login or account.password.change."
+        },
+        "occurredAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Event time in Unix milliseconds."
+        },
+        "clientType": {
+          "$ref": "#/definitions/v1SessionClientType"
+        },
+        "browser": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "deviceName": {
+          "type": "string"
+        }
+      }
+    },
     "v1SendClaraMessageRequest": {
       "type": "object",
       "properties": {
@@ -13554,7 +14124,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Paths of files to send with the message."
+          "description": "Paths of files and library folders to send with the message."
         },
         "modelSelection": {
           "description": "Model and reasoning settings for this submission. Omit to use the conversation settings.",
@@ -13674,6 +14244,14 @@
           "type": "string",
           "format": "int64",
           "description": "Most recent sign-in time in Unix milliseconds."
+        },
+        "trustedDeviceId": {
+          "type": "string",
+          "description": "Trusted device ID, when the session belongs to a trusted installation."
+        },
+        "canTrust": {
+          "type": "boolean",
+          "description": "Whether the current session can be marked as trusted with an authenticator code."
         }
       },
       "description": "An active sign-in session for the current account."
@@ -14204,6 +14782,20 @@
         "chatType": {
           "type": "string",
           "description": "Conversation type filter, one of all, ordinary, or project. Empty leaves it unset."
+        },
+        "destinationOrder": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ordered workspace destination identifiers."
+        },
+        "hiddenDestinations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Destinations displayed in the More menu."
         }
       },
       "description": "Sidebar display and ordering preferences for the current account."
@@ -14681,9 +15273,50 @@
         "conversationFile": {
           "type": "boolean",
           "description": "Whether this item is an attachment from a conversation."
+        },
+        "libraryKind": {
+          "type": "string",
+          "description": "Renderable library type, such as image, folder, or document."
         }
       },
       "description": "TrashItem describes a restorable entry in the current account's trash."
+    },
+    "v1TrustCurrentDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "A current code from the enrolled authenticator application."
+        }
+      }
+    },
+    "v1TrustCurrentDeviceResponse": {
+      "type": "object"
+    },
+    "v1TrustedDevice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "clientType": {
+          "$ref": "#/definitions/v1SessionClientType"
+        },
+        "browser": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "deviceName": {
+          "type": "string"
+        },
+        "trustedAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Time when the device was trusted, in Unix milliseconds."
+        }
+      }
     },
     "v1Turn": {
       "type": "object",
@@ -14817,6 +15450,23 @@
       "properties": {
         "overview": {
           "$ref": "#/definitions/v1AdminBillingOverview"
+        }
+      }
+    },
+    "v1UpdateAccountNameRequest": {
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "Display name. An empty value restores the default."
+        }
+      }
+    },
+    "v1UpdateAccountNameResponse": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "$ref": "#/definitions/v1Account"
         }
       }
     },
@@ -15035,7 +15685,8 @@
           "type": "string"
         },
         "parentId": {
-          "type": "string"
+          "type": "string",
+          "description": "Deprecated. Leave empty. A page belongs directly to its space."
         },
         "title": {
           "type": "string"
@@ -15298,6 +15949,17 @@
       }
     },
     "v1VerifySecurityPasswordResponse": {
+      "type": "object"
+    },
+    "v1VerifySessionAuthenticatorRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "v1VerifySessionAuthenticatorResponse": {
       "type": "object"
     },
     "v1WatchClaraRequest": {

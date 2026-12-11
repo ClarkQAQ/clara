@@ -20,28 +20,35 @@ function remainingLabel(value: number) {
   return `${value.toLocaleString('zh-CN', {maximumFractionDigits: 1})}%`
 }
 
-export function UsagePopover({ref, open, manage}: {ref: Ref<HTMLDivElement>; open: boolean; manage: () => void}) {
+export function useSidebarBilling(open: boolean) {
   const [overview, setOverview] = useState<BillingOverview>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-
   useEffect(() => {
-    if (!open) return
     const request = new AbortController()
     setError('')
-    void loadOverview(request.signal).then(value => {
-      if (!request.signal.aborted) setOverview(value)
-    }, () => {
-      if (!request.signal.aborted) setError('读取失败，请重试')
-    })
-    return () => request.abort()
+    async function refresh() {
+      try {
+        const value = await loadOverview(request.signal)
+        if (!request.signal.aborted) {setOverview(value);setError('')}
+      } catch {
+        if (!request.signal.aborted) setError('读取失败，请重试')
+      }
+    }
+    void refresh()
+    window.addEventListener('focus',refresh)
+    return () => {request.abort();window.removeEventListener('focus',refresh)}
   }, [open, attempt])
+  return {overview,error,retry:()=>setAttempt(value=>value+1)}
+}
 
+export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: () => void; billing:ReturnType<typeof useSidebarBilling>}) {
+  const {overview,error,retry}=billing
   const subscription = overview?.subscription?.active ? overview.subscription : undefined
   return <div ref={ref} id="usage-menu" className="usage-popover" role="group" aria-label="额度"
     data-open={open} inert={!open}>
     <div className="usage-popover-details">
-      <PanelStatus busy={!overview && !error} error={error} refresh={() => setAttempt(value => value + 1)} />
+      <PanelStatus busy={!overview && !error} error={error} refresh={retry} />
       {overview && <>
         <div className="usage-line usage-popover-source">
           <span>额度来源</span><span>{subscription?.name ?? '账户余额'}</span>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type DragEvent, type MouseEvent } from 'react'
 import {
   Archive, ArrowDown, ArrowDownUp, ArrowUp, Eye, GripVertical, HelpCircle, List,
   LoaderCircle, Lock, MessageCircle, PinOff, Settings, Trash2, Unlock,
@@ -58,8 +58,9 @@ function shift(ids: string[], item: string, target: string) {
 
 export function SidebarConversations({
   conversations, active, choose, newChat, rename, report, projects,
-  activeProject, newProjectChat, activity, titlePending, visible,
+  activeProject, newProjectChat, activity, titlePending, visible, children,
 }: {
+  children?: ReactNode
   conversations: Conversation[]
   active: string
   choose: (id: string) => void
@@ -456,6 +457,7 @@ export function SidebarConversations({
     : menu?.kind === 'settings' ? menu.kind + ':' + menu.section : menu?.item
 
   return <SidebarScroll busy={busy}>
+    {children}
     {(pinnedItems.length > 0 || pinnedProjects.length > 0) && <section aria-label="置顶会话" className="sidebar-section">
       {heading('pinned', '置顶')}
       <div id="sidebar-section-pinned" hidden={!sections.pinned}>

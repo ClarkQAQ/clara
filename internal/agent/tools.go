@@ -107,7 +107,7 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			if shared || blob.IsConversationFilePath(target.Path) {
 				var content blob.DownloadContent
 				if shared {
-					content, err = s.Blobs.SharedStickerDownloadMetadata(ctx, j.account, share, sharedFile)
+					content, err = s.Blobs.SharedDownloadMetadata(ctx, j.account, share, sharedFile)
 				} else {
 					content, err = namespace.ConversationFile(ctx, target.Path)
 				}
@@ -131,8 +131,7 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 			}
 			key := id.New("file")
 			name := path.Base(target.Path)
-			destination := blob.ConversationFileRoot + "/" + key + "/" + name
-			file := MessageAttachment{Path: destination, Name: name, MIME: http.DetectContentType(body)}
+			file := MessageAttachment{Name: name, MIME: http.DetectContentType(body)}
 			publish := func(tx *ent.Tx) error {
 				if _, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation); err != nil {
 					return err
@@ -147,30 +146,41 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 				}
 				return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "message", "")
 			}
-			if revision != "" {
-				err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-					if shared {
-						if err := s.lockAttachmentAccounts(ctx, tx, j.account, []string{share}); err != nil {
-							return err
-						}
-						if err := s.Blobs.AttachSharedSticker(ctx, tx, j.account, j.conversation, j.title, share, sharedFile, destination, revision); err != nil {
-							return err
-						}
-						return publish(tx)
-					}
-					if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
-						return err
-					}
-					location, err := s.forwardConversationFile(ctx, tx, j, j.title, target.Path, destination, revision)
+			err = s.DB.Write(ctx, func(tx *ent.Tx) error {
+				if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
+					return err
+				}
+				chat, err := lockOwnedConversation(ctx, s.DB, tx, j.account, j.conversation)
+				if err != nil {
+					return err
+				}
+				scope, source, ok := namespace.AccountPath(target.Path)
+				if shared {
+					source, err = s.Blobs.SharedChatPath(ctx, tx, j.account, share, sharedFile)
 					if err != nil {
 						return err
 					}
-					file.Path = location
-					return publish(tx)
-				})
-			} else {
-				err = s.Blobs.WriteConversationFile(ctx, j.account, j.conversation, j.title, destination, body, publish)
-			}
+				} else if blob.ChatFileID(target.Path) != "" {
+					source = target.Path
+				} else if !ok {
+					return ErrInvalid
+				}
+				ref, err := s.Blobs.ReferenceChatFile(ctx, tx, chat, scope, source, "")
+				if err != nil {
+					return err
+				}
+				if revision != "" {
+					current, err := s.Blobs.ChatFileContentTx(ctx, tx, j.account, j.conversation, ref.Path)
+					if err != nil {
+						return err
+					}
+					if current.Revision != revision {
+						return blob.ErrVersionConflict
+					}
+				}
+				file.Path = ref.Path
+				return publish(tx)
+			})
 			if err != nil {
 				return tool.Result{}, err
 			}

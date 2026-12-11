@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+message BeginAuthenticatorSetupRequest {}
+
+message BeginAuthenticatorSetupResponse {
+  string id = 1;
+  // Base32 key for manual setup.
+  string secret = 2;
+  // OTPAuth URI for local QR generation.
+  string provisioning_uri = 3;
+  // Setup expiration in Unix milliseconds.
+  int64 expires_at = 4;
+}
+
+message ConfirmAuthenticatorSetupRequest {
+  string id = 1;
+  string code = 2;
+}
+
+message AuthenticatorRecoveryCodesResponse {
+  // Each code can be used once. These codes are only returned on issuance.
+  repeated string recovery_codes = 1;
+}
+
+message DisableAuthenticatorRequest {
+  string code = 1;
+}
+
+message DisableAuthenticatorResponse {}
+
+message RegenerateAuthenticatorRecoveryCodesRequest {
+  string code = 1;
+}
+
+message CompleteMFALoginRequest {
+  string challenge = 1;
+  string code = 2;
+}
+
+message VerifySessionAuthenticatorRequest {
+  string code = 1;
+}
+
+message VerifySessionAuthenticatorResponse {}

@@ -80,7 +80,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	nostr.POST("/unlink", echo.WrapHandler(http.HandlerFunc(s.unlinkNostr)))
 	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
-	registerRPC(api, prefix, withWebOrigin(handler), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
+	registerRPC(api, prefix, withWebOrigin(withSecurityAudit(handler)), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
 	prefix, handler = cloudv1connect.NewKnowledgeSpacesServiceHandler(s, options...)
 	registerRPC(api, prefix, handler, v1.File_cloud_v1_knowledge_spaces_proto.Services().ByName("KnowledgeSpacesService"))
 	prefix, handler = cloudv1connect.NewAccountStorageServiceHandler(s, options...)
@@ -93,6 +93,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	registerGet(api, "/rpc/swagger/*", http.StripPrefix(apipath.Prefix+"/rpc/swagger", swagger.Handler()))
 	api.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
 	api.POST("/transfers/uploads", echo.WrapHandler(s.libraryAuth(s.prepareTransferUpload)))
+	api.GET("/library/references", echo.WrapHandler(s.libraryAuth(s.chatFileReferences)))
 	api.Match([]string{http.MethodPut, http.MethodDelete}, "/transfers/conversation-upload", echo.WrapHandler(s.libraryAuth(s.conversationUpload)))
 	api.POST("/transfers/uploads/:id/complete", echo.WrapHandler(s.libraryAuth(s.completeTransferUpload)))
 	api.POST("/transfers/downloads", echo.WrapHandler(s.libraryAuth(s.prepareTransferDownload)))
@@ -159,12 +160,19 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	})
 	registerGet(app, "/debug/clara-face", serveFacePreview)
 	registerGet(app, "/debug/clara-face/", serveFacePreview)
-	serveApp := func(w http.ResponseWriter, r *http.Request) {
+	serveApp := func(c *echo.Context) error {
+		w, r := c.Response(), c.Request()
+		query := r.URL.Query()
+		for _, id := range []string{c.Param("entryId"), query.Get("file"), query.Get("folder")} {
+			if id != "" && !blob.ValidFileID(id) {
+				return echo.ErrNotFound
+			}
+		}
 		content, err := fs.ReadFile(root, "index.html")
 		if err != nil {
 			w.Header().Set("Cache-Control", "no-cache")
 			apperror.WriteHTTP(w, http.StatusServiceUnavailable, "web_build_missing", "Run bun run build first")
-			return
+			return nil
 		}
 		policy := officePreviewPolicy(w.Header().Get("Content-Security-Policy")) + "; worker-src 'self' blob:"
 		if s.Auth.NostrEnabled() {
@@ -172,11 +180,12 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		}
 		w.Header().Set("Content-Security-Policy", policy)
 		serveWebContent(w, r, "text/html; charset=utf-8", content)
+		return nil
 	}
 	for _, route := range web.PageRoutes() {
-		registerGet(app, route, http.HandlerFunc(serveApp))
+		app.Match([]string{http.MethodGet, http.MethodHead}, route, serveApp)
 		if route != "/" {
-			registerGet(app, route+"/", http.HandlerFunc(serveApp))
+			app.Match([]string{http.MethodGet, http.MethodHead}, route+"/", serveApp)
 		}
 	}
 	return app
@@ -209,6 +218,13 @@ func nostrSignerPolicy(policy string) string {
 }
 
 type webOriginKey struct{}
+
+func withSecurityAudit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := auth.AuditSession(r.Context(), r.Header.Get("Authorization"))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func withWebOrigin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -329,7 +345,8 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		result, err := s.Blobs.WriteStream(r.Context(), account.ID, name, r.Body, 0600, true, revision != "" || r.URL.Query().Get("overwrite") == "1", revision)
-		if errors.Is(err, blob.ErrVersionConflict) {
+		if errors.Is(err, blob.ErrVersionConflict) || errors.Is(err, fs.ErrExist) || errors.Is(err, blob.ErrQuota) ||
+			errors.Is(err, fs.ErrInvalid) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 			s.transferUploadError(w, r, err)
 			return
 		}

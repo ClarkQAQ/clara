@@ -10,8 +10,6 @@ export type CalendarDate = Temporal.PlainDate
 
 export const calendarWeekdays = ['一', '二', '三', '四', '五', '六', '日']
 export const calendarHours = Array.from({ length: 24 }, (_, hour) => hour)
-const minuteMs = 60_000
-const dayMs = 1440 * minuteMs
 
 export function calendarToday(timezone: string) {
   return Temporal.Now.plainDateISO(timezone).toString()
@@ -32,6 +30,16 @@ export function calendarShift(date: CalendarDate, view: CalendarView, direction:
 
 function firstOfWeek(date: CalendarDate) {
   return date.subtract({ days: date.dayOfWeek - 1 })
+}
+
+export function calendarReminderDateOptions(today: CalendarDate) {
+  const nextWeek = firstOfWeek(today).add({ weeks: 1 })
+  return [
+    { id: 'today', label: '今天', date: today },
+    { id: 'tomorrow', label: '明天', date: today.add({ days: 1 }) },
+    { id: 'next-weekend', label: '下周末', date: nextWeek.add({ days: 5 }) },
+    { id: 'next-week', label: '下周', date: nextWeek },
+  ]
 }
 
 export function calendarRange(date: CalendarDate, view: CalendarView) {
@@ -82,135 +90,47 @@ export function calendarTimeLabel(value: bigint, timezone: string) {
 export function calendarEntryTime(entry: CalendarEntry, timezone: string, day?: CalendarDate) {
   const timing = entry.data?.timing?.value
   switch (timing?.case) {
-    case 'allDayEvent': return day || timing.value.startDate === calendarDate(timing.value.endDate).subtract({ days: 1 }).toString()
-      ? '全天'
-      : '全天 · ' + calendarDateLabel(calendarDate(timing.value.startDate)) + ' – ' + calendarDateLabel(calendarDate(timing.value.endDate).subtract({ days: 1 }))
     case 'dueDate': return day ? '当天到期' : calendarDateLabel(calendarDate(timing.value)) + '到期'
     case 'dueAt': {
       const time = calendarTimeLabel(timing.value, timezone)
       return day ? time : calendarDateLabel(calendarInstant(timing.value, timezone).toPlainDate()) + ' ' + time
     }
-    case 'timedEvent': {
-      const { startAt, endAt } = timing.value
-      if (startAt === undefined || endAt === undefined) return
-      const start = calendarInstant(startAt, timezone)
-      if (!day) return calendarDateLabel(start.toPlainDate()) + ' ' + calendarTimeLabel(startAt, timezone)
-      const windows = calendarDayWindows([day], timezone).get(day.toString()) ?? []
-      return calendarClippedIntervals(Number(startAt), Number(endAt), windows).map(interval => {
-        const first = calendarTimeLabel(BigInt(interval.from), timezone)
-        const end = calendarInstant(interval.until, timezone)
-        const last = end.toPlainDate().equals(day) ? end.toPlainTime().toString({ smallestUnit: 'minute' }) : '24:00'
-        return first + ' – ' + last
-      }).join('，')
-    }
   }
-}
-
-type CalendarWindow = { from: number; until: number }
-
-function calendarDayWindows(days: CalendarDate[], timezone: string) {
-  if (!days.length) return new Map<string, CalendarWindow[]>()
-  const civilStarts = days.map(day => day.toZonedDateTime('UTC').epochMilliseconds)
-  const stop = civilStarts.at(-1)! + dayMs * 3
-  const zones: Array<CalendarWindow & { offset: number }> = []
-  for (let from = civilStarts[0] - dayMs * 2; from < stop;) {
-    const local = calendarInstant(from, timezone)
-    const change = local.getTimeZoneTransition('next')
-    const until = Math.min(change?.epochMilliseconds ?? stop, stop)
-    zones.push({ from, until, offset: local.offsetNanoseconds / 1_000_000 })
-    from = until
-  }
-  return new Map(days.map((day, index) => {
-    const windows: CalendarWindow[] = []
-    const civil = civilStarts[index]
-    for (const zone of zones) {
-      const from = Math.max(zone.from, civil - zone.offset)
-      const until = Math.min(zone.until, civil + dayMs - zone.offset)
-      if (until <= from) continue
-      const previous = windows.at(-1)
-      if (previous?.until === from) previous.until = until
-      else windows.push({ from, until })
-    }
-    return [day.toString(), windows]
-  }))
-}
-
-function calendarClippedIntervals(start: number, end: number, windows: CalendarWindow[]) {
-  return windows.flatMap(window => {
-    const from = Math.max(start, window.from)
-    const until = Math.min(end, window.until)
-    return from < until ? [{ from, until }] : []
-  })
 }
 
 export function calendarEntriesByDay(entries: CalendarEntry[], days: CalendarDate[], timezone: string) {
-  const windows = calendarDayWindows(days, timezone)
-  const normalized = entries.map(entry => {
+  const byDay = new Map(days.map(day => [day.toString(), [] as CalendarEntry[]]))
+  for (const entry of entries) {
     const timing = entry.data?.timing?.value
-    const start = timing?.case === 'timedEvent' ? timing.value.startAt : undefined
-    return { entry, timing, start }
-  }).sort((a, b) => {
-    if (a.start === undefined) return b.start === undefined ? 0 : -1
-    if (b.start === undefined) return 1
-    return Number(a.start - b.start)
+    if (timing?.case === 'dueDate') byDay.get(timing.value)?.push(entry)
+    if (timing?.case === 'dueAt') byDay.get(calendarInstant(timing.value, timezone).toPlainDate().toString())?.push(entry)
+  }
+  for (const items of byDay.values()) items.sort((a, b) => {
+    const first = a.data?.timing?.value
+    const second = b.data?.timing?.value
+    if (first?.case === 'dueAt' && second?.case === 'dueAt') return Number(first.value - second.value)
+    return Number(first?.case === 'dueAt') - Number(second?.case === 'dueAt')
   })
-  return new Map(days.map(day => {
-    const key = day.toString()
-    const dayWindows = windows.get(key) ?? []
-    const visible = normalized.filter(({ timing }) => {
-      switch (timing?.case) {
-        case 'allDayEvent': return timing.value.startDate <= key && key < timing.value.endDate
-        case 'timedEvent': {
-          const { startAt, endAt } = timing.value
-          return startAt !== undefined && endAt !== undefined && endAt > startAt &&
-            dayWindows.some(window => Number(startAt) < window.until && Number(endAt) > window.from)
-        }
-        default: return false
-      }
-    }).map(({ entry }) => entry)
-    return [key, visible]
-  }))
+  return byDay
 }
 
 export function calendarAllDay(entry: CalendarEntry) {
-  return entry.data?.timing?.value.case === 'allDayEvent'
+  return entry.data?.timing?.value.case === 'dueDate'
 }
 
-export type CalendarTile = { entry: CalendarEntry; left: number; right: number; row: number }
+export type CalendarTile = { entry: CalendarEntry; day: number; row: number }
 
 export function calendarMonthTiles(days: CalendarDate[], byDay: Map<string, CalendarEntry[]>, rows: number) {
-  const spans: Array<Omit<CalendarTile, 'row'>> = []
-  const seen = new Map<string, Omit<CalendarTile, 'row'>>()
-  days.forEach((day, index) => {
-    for (const entry of byDay.get(day.toString()) ?? []) {
-      const previous = seen.get(entry.id)
-      if (previous?.right === index) previous.right++
-      else {
-        const span = { entry, left: index, right: index + 1 }
-        spans.push(span)
-        seen.set(entry.id, span)
-      }
-    }
-  })
-  spans.sort((a, b) =>
-    Number(calendarAllDay(b.entry)) - Number(calendarAllDay(a.entry)) ||
-    a.left - b.left || (b.right - b.left) - (a.right - a.left))
-  const taken = Array.from({ length: rows }, () => Array.from({ length: days.length }, () => false))
-  const overflow = days.map(() => 0)
   const tiles: CalendarTile[] = []
-  for (const span of spans) {
-    const row = taken.findIndex(slots => !slots.slice(span.left, span.right).some(Boolean))
-    if (row >= 0) {
-      taken[row].fill(true, span.left, span.right)
-      tiles.push({ ...span, row })
-    } else {
-      for (let day = span.left; day < span.right; day++) overflow[day]++
-    }
-  }
+  const overflow = days.map((day, index) => {
+    const entries = byDay.get(day.toString()) ?? []
+    entries.slice(0, rows).forEach((entry, row) => tiles.push({ entry, day: index, row }))
+    return Math.max(0, entries.length - rows)
+  })
   return { tiles, overflow }
 }
 
-export type CalendarTimedTile = { entry: CalendarEntry; occurrence: number; start: number; end: number; column: number; columns: number }
+export type CalendarTimedTile = { entry: CalendarEntry; start: number; end: number; column: number; columns: number }
 
 export function calendarWallMinute(value: bigint | number, timezone: string) {
   const time = calendarInstant(value, timezone)
@@ -218,23 +138,12 @@ export function calendarWallMinute(value: bigint | number, timezone: string) {
 }
 
 export function calendarTimedTiles(day: CalendarDate, entries: CalendarEntry[], timezone: string) {
-  const windows = calendarDayWindows([day], timezone).get(day.toString()) ?? []
   const intervals = entries.flatMap(entry => {
     const timing = entry.data?.timing?.value
-    if (timing?.case !== 'timedEvent') return []
-    const { startAt, endAt } = timing.value
-    if (startAt === undefined || endAt === undefined) return []
-    return calendarClippedIntervals(Number(startAt), Number(endAt), windows).map(interval => {
-      const start = calendarWallMinute(interval.from, timezone)
-      const last = calendarInstant(interval.until, timezone)
-      const end = last.toPlainDate().equals(day) ? calendarWallMinute(interval.until, timezone) : 1440
-      const duration = (interval.until - interval.from) / minuteMs
-      return { entry, occurrence: interval.from, start, end: Math.min(1440, end <= start ? start + duration : end) }
-    })
-  }).map(interval => {
-    const start = Math.min(1410, interval.start)
-    return { ...interval, start, end: Math.max(interval.end, start + 30) }
-  }).sort((a, b) => a.start - b.start || b.end - a.end)
+    if (timing?.case !== 'dueAt' || !calendarInstant(timing.value, timezone).toPlainDate().equals(day)) return []
+    const start = Math.min(1410, calendarWallMinute(timing.value, timezone))
+    return [{ entry, start, end: start + 30 }]
+  }).sort((a, b) => a.start - b.start)
   const tiles: CalendarTimedTile[] = []
   let columns: number[] = []
   let cluster: CalendarTimedTile[] = []

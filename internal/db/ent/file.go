@@ -20,10 +20,28 @@ type File struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID int64 `json:"id,omitempty"`
+	// PublicID holds the value of the "public_id" field.
+	PublicID string `json:"public_id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind string `json:"kind,omitempty"`
+	// LibraryKind holds the value of the "library_kind" field.
+	LibraryKind string `json:"library_kind,omitempty"`
+	// LibrarySource holds the value of the "library_source" field.
+	LibrarySource string `json:"library_source,omitempty"`
+	// LibraryName holds the value of the "library_name" field.
+	LibraryName string `json:"library_name,omitempty"`
+	// LibraryParentID holds the value of the "library_parent_id" field.
+	LibraryParentID int64 `json:"library_parent_id,omitempty"`
+	// LibrarySpaceID holds the value of the "library_space_id" field.
+	LibrarySpaceID string `json:"library_space_id,omitempty"`
+	// LibraryPageID holds the value of the "library_page_id" field.
+	LibraryPageID string `json:"library_page_id,omitempty"`
+	// LibraryHidden holds the value of the "library_hidden" field.
+	LibraryHidden bool `json:"library_hidden,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt int64 `json:"created_at,omitempty"`
 	// Path holds the value of the "path" field.
 	Path []byte `json:"path,omitempty"`
 	// SearchPath holds the value of the "search_path" field.
@@ -96,11 +114,11 @@ func (*File) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case file.FieldPath, file.FieldMeta, file.FieldPathHash:
 			values[i] = new([]byte)
-		case file.FieldSearchIndexed:
+		case file.FieldLibraryHidden, file.FieldSearchIndexed:
 			values[i] = new(sql.NullBool)
-		case file.FieldID, file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision:
+		case file.FieldID, file.FieldLibraryParentID, file.FieldCreatedAt, file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case file.FieldAccountID, file.FieldKind, file.FieldSearchPath, file.FieldDigest, file.FieldSearchText, file.FieldOriginConversationID, file.FieldOriginConversationTitle, file.FieldAttachmentSubmissionKey:
+		case file.FieldPublicID, file.FieldAccountID, file.FieldKind, file.FieldLibraryKind, file.FieldLibrarySource, file.FieldLibraryName, file.FieldLibrarySpaceID, file.FieldLibraryPageID, file.FieldSearchPath, file.FieldDigest, file.FieldSearchText, file.FieldOriginConversationID, file.FieldOriginConversationTitle, file.FieldAttachmentSubmissionKey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -123,6 +141,12 @@ func (_m *File) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
 			_m.ID = int64(value.Int64)
+		case file.FieldPublicID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field public_id", values[i])
+			} else if value.Valid {
+				_m.PublicID = value.String
+			}
 		case file.FieldAccountID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field account_id", values[i])
@@ -134,6 +158,54 @@ func (_m *File) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field kind", values[i])
 			} else if value.Valid {
 				_m.Kind = value.String
+			}
+		case file.FieldLibraryKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_kind", values[i])
+			} else if value.Valid {
+				_m.LibraryKind = value.String
+			}
+		case file.FieldLibrarySource:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_source", values[i])
+			} else if value.Valid {
+				_m.LibrarySource = value.String
+			}
+		case file.FieldLibraryName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_name", values[i])
+			} else if value.Valid {
+				_m.LibraryName = value.String
+			}
+		case file.FieldLibraryParentID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field library_parent_id", values[i])
+			} else if value.Valid {
+				_m.LibraryParentID = value.Int64
+			}
+		case file.FieldLibrarySpaceID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_space_id", values[i])
+			} else if value.Valid {
+				_m.LibrarySpaceID = value.String
+			}
+		case file.FieldLibraryPageID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_page_id", values[i])
+			} else if value.Valid {
+				_m.LibraryPageID = value.String
+			}
+		case file.FieldLibraryHidden:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field library_hidden", values[i])
+			} else if value.Valid {
+				_m.LibraryHidden = value.Bool
+			}
+		case file.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Int64
 			}
 		case file.FieldPath:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -262,11 +334,38 @@ func (_m *File) String() string {
 	var builder strings.Builder
 	builder.WriteString("File(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("public_id=")
+	builder.WriteString(_m.PublicID)
+	builder.WriteString(", ")
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(_m.Kind)
+	builder.WriteString(", ")
+	builder.WriteString("library_kind=")
+	builder.WriteString(_m.LibraryKind)
+	builder.WriteString(", ")
+	builder.WriteString("library_source=")
+	builder.WriteString(_m.LibrarySource)
+	builder.WriteString(", ")
+	builder.WriteString("library_name=")
+	builder.WriteString(_m.LibraryName)
+	builder.WriteString(", ")
+	builder.WriteString("library_parent_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LibraryParentID))
+	builder.WriteString(", ")
+	builder.WriteString("library_space_id=")
+	builder.WriteString(_m.LibrarySpaceID)
+	builder.WriteString(", ")
+	builder.WriteString("library_page_id=")
+	builder.WriteString(_m.LibraryPageID)
+	builder.WriteString(", ")
+	builder.WriteString("library_hidden=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LibraryHidden))
+	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))
 	builder.WriteString(", ")
 	builder.WriteString("path=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Path))

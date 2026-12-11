@@ -15,7 +15,7 @@ import (
 
 func TestRegisterFirstAdministratorAndPromoteExisting(t *testing.T) {
 	ctx := context.Background()
-	cfg := config.Env{DataRoot: t.TempDir()}
+	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: testutil.SecretsConfigKey}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)

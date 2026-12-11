@@ -8,11 +8,13 @@ import (
 
 	"clara/internal/audit"
 	"clara/internal/billing"
+	"clara/internal/config"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	"clara/internal/testutil"
 )
 
 func TestNewAccountDefaultSubscription(t *testing.T) {
@@ -27,7 +29,7 @@ func TestNewAccountDefaultSubscription(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		service := Service{DB: db, Settings: settings}
+		service := Service{DB: db, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}
 		owner, err := service.Register(ctx, "owner@billing.test", oidcFixturePassword)
 		if err != nil {
 			t.Fatal(err)
@@ -73,11 +75,11 @@ func TestNewAccountDefaultSubscription(t *testing.T) {
 			t.Fatal(err)
 		}
 		claims := oidcClaims{Subject: "new-user", Email: "oidc@billing.test", Verified: true}
-		oidcID, token, err := service.oidcLogin(ctx, "issuer", claims, "UTC")
+		oidcID, signedIn, err := service.oidcLogin(ctx, "issuer", claims, "UTC")
 		if err != nil {
 			t.Fatal(err)
 		}
-		oidcAccount, err := service.Authenticate(ctx, "Bearer "+token)
+		oidcAccount, err := service.Authenticate(ctx, "Bearer "+signedIn.Token)
 		if err != nil || oidcAccount.ID != oidcID {
 			t.Fatalf("new OIDC session: %v, %v", oidcAccount, err)
 		}

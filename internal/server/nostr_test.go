@@ -54,7 +54,7 @@ func TestNostrLoginAndDerivedSessionAdmission(t *testing.T) {
 		}
 	}))
 	t.Cleanup(pdp.Close)
-	cfg := config.Env{Nostr: true, NostrAuthZENEvaluationURL: pdp.URL + "/access/v1/evaluation", NostrAuthZENToken: "test-token"}
+	cfg := config.Env{Nostr: true, SecretsConfigKey: testutil.SecretsConfigKey, NostrAuthZENEvaluationURL: pdp.URL + "/access/v1/evaluation", NostrAuthZENToken: "test-token"}
 	admission, err := authzen.New(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)

@@ -3,7 +3,12 @@ import { adminPath, adminSection } from './src/admin-route'
 import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
+import { libraryFilePathID } from './src/library-id'
+import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPath, settingsSection, workspaceReturnPath } from './src/settings-route'
 import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
+
+const fileID = 'libfile_01h2xcejqtf2nbrexx3vqjhp41'
+const folderID = 'libfile_6r4gzcb060hjssvs1vyak7f3q5'
 
 describe('direct page routes', () => {
   test('home, calendar, admin, and knowledge spaces share route definitions', () => {
@@ -14,24 +19,58 @@ describe('direct page routes', () => {
     expect(adminSection(adminPath('diagnostics') + '/')).toBe('diagnostics')
     expect(adminSection(adminPath('backup') + '/')).toBe('backup')
 
-    for (const path of ['/', '/calendar', '/calendar/', '/admin', '/admin/diagnostics', '/admin/backup', '/spaces', page]) {
+    for (const path of ['/', '/reminders/calendar', '/reminders/calendar/', '/admin', '/admin/diagnostics', '/admin/backup', '/spaces', page]) {
       expect(isAppPage(path)).toBe(true)
     }
-    expect(appPages.calendar).toBe('/calendar')
+    expect(appPages.calendar).toBe('/reminders/calendar')
   })
 
   test('resolves separate calendar and reminder destinations from the shared manifest', () => {
     expect(calendarSectionAt(calendarPath('calendar'))).toBe('calendar')
-    expect(calendarPath('reminders')).toBe('/calendar/reminders')
-    expect(calendarSectionAt('/calendar/reminders/')).toBe('reminders')
-    expect(isAppPage('/calendar/reminders')).toBe(true)
-    expect(isAppPage('/calendar/reminders/')).toBe(true)
+    expect(calendarPath('reminders')).toBe('/reminders')
+    expect(calendarSectionAt('/reminders/')).toBe('reminders')
+    expect(isAppPage('/reminders')).toBe(true)
+    expect(isAppPage('/reminders/')).toBe(true)
   })
 
   test('serves the desktop browser authorization page separately from its API', () => {
     expect(appPages.desktopAuthorize).toBe('/desktop/authorize')
     expect(isAppPage('/desktop/authorize')).toBe(true)
     expect(isAppPage('/api/desktop/authorize')).toBe(false)
+  })
+
+  test('serves settings pages and restores workspace links from management', () => {
+    expect(settingsSection('/settings')).toBe('general')
+    expect(settingsSection('/settings/account/')).toBe('account')
+    expect(settingsPath('security')).toBe('/settings/security')
+    for (const path of ['/settings', settingsPath('account'), settingsPath('security'), settingsPath('archive')]) {
+      expect(isAppPage(path)).toBe(true)
+      expect(isManagementPath(path)).toBe(true)
+    }
+    const origin = 'https://clara.example'
+    for (const path of ['/#chat=chat_01', `/spaces?folder=${folderID}&file=${fileID}`, `/spaces/team/pages/notes.2?file=${fileID}`, '/reminders/calendar']) {
+      expect(workspaceReturnPath(path, origin)).toBe(path)
+    }
+    for (const path of ['/admin/accounts', '/settings/security', '/share#invite=a', '/desktop/authorize', '//example.org', '/not-a-page']) {
+      expect(workspaceReturnPath(path, origin)).toBeUndefined()
+    }
+  })
+
+  test('serves each account security subpage as a settings destination', () => {
+    for (const [section, path] of [
+      ['securityPasskeys', '/settings/security/passkeys'],
+      ['securitySessions', '/settings/security/sessions'],
+      ['securityHistory', '/settings/security/history'],
+      ['securityApiKey', '/settings/security/api-key'],
+    ] as const) {
+      expect(settingsSection(path + '/')).toBe(section)
+      expect(settingsPath(section)).toBe(path)
+      expect(isAppPage(path)).toBe(true)
+      expect(isManagementPath(path)).toBe(true)
+      expect(isSecuritySubpage(section)).toBe(true)
+      expect(securityPageTitles[section]).toBeTruthy()
+    }
+    expect(isSecuritySubpage('security')).toBe(false)
   })
 
   test('serves the invitation and its shared storage destinations as app pages', () => {
@@ -42,24 +81,40 @@ describe('direct page routes', () => {
     expect(shareInviteToken('/', invite.hash)).toBeUndefined()
     expect(shareInviteToken('/share', '#invite=short')).toBeUndefined()
     expect(sharedStorageRoute(sharedStoragePath())).toEqual({})
-    expect(isAppPage(sharedStoragePath('102') + '/')).toBe(true)
-    expect(sharedStorageRoute(sharedStoragePath('102') + '/')).toEqual({entryId: '102'})
+    expect(isAppPage(sharedStoragePath(fileID) + '/')).toBe(true)
+    expect(sharedStorageRoute(sharedStoragePath(fileID) + '/')).toEqual({entryId: fileID})
     expect(sharedStorageRoute('/spaces/shared/%2F')).toBeUndefined()
+  })
+
+  test('uses libfile IDs in links to files and folders and rejects numeric IDs', () => {
+    expect(isAppPage('/spaces', `?file=${fileID}&folder=${folderID}`)).toBe(true)
+    expect(isAppPage('/spaces', '?file=102')).toBe(false)
+    expect(isAppPage('/spaces', `?file=${fileID}&folder=29`)).toBe(false)
+    expect(workspaceReturnPath('/spaces?file=102', 'https://clara.example')).toBeUndefined()
+    expect(isAppPage('/spaces/shared/102')).toBe(false)
+    expect(sharedStorageRoute('/spaces/shared/102')).toBeUndefined()
+    expect(libraryFilePathID(`/mnt/files/${fileID}/report.txt`)).toBe(fileID)
+    expect(libraryFilePathID(`/mnt/files/${folderID}/reports/2026.txt`)).toBe(folderID)
+    expect(libraryFilePathID('/mnt/files/102/report.txt')).toBeUndefined()
+    expect(libraryFilePathID(`/mnt/files/${fileID}0/report.txt`)).toBeUndefined()
   })
 
   test('restores an invitation only after a valid OIDC callback on the home page', () => {
     const token = 'A'.repeat(43)
     const auth = '#auth=' + '0'.repeat(64)
+    const mfa = '#mfa=mfa_' + '0'.repeat(64)
     expect(shareLoginReturnToken('/', auth, token)).toBe(token)
     expect(shareLoginReturnToken('/', '#auth-error=oidc_sign_in_failed', token)).toBe(token)
+    expect(shareLoginReturnToken('/', mfa, token)).toBe(token)
+    expect(shareLoginReturnToken('/', '#mfa=invalid', token)).toBeUndefined()
     expect(shareLoginReturnToken('/desktop/authorize', auth, token)).toBeUndefined()
     expect(shareLoginReturnToken('/', '#auth=invalid', token)).toBeUndefined()
     expect(shareLoginReturnToken('/', auth, 'https://other.example')).toBeUndefined()
   })
 
   test('unknown paths, API requests, and assets bypass the app entry', () => {
-    expect(calendarSectionAt('/calendar/reminders/extra')).toBeUndefined()
-    for (const path of ['/calendar/extra', '/calendar/reminders/extra', '/admin/unknown', '/spaces/team/notes', '/api/calendar', '/assets/missing.js']) {
+    expect(calendarSectionAt('/reminders/extra')).toBeUndefined()
+    for (const path of ['/calendar', '/calendar/reminders', '/reminders/calendar/extra', '/reminders/extra', '/admin/unknown', '/settings/unknown', '/spaces/team/notes', '/api/calendar', '/assets/missing.js']) {
       expect(isAppPage(path)).toBe(false)
     }
   })

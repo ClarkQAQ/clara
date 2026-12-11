@@ -20,8 +20,18 @@ type TrashFile struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID int64 `json:"id,omitempty"`
+	// PublicID holds the value of the "public_id" field.
+	PublicID string `json:"public_id,omitempty"`
 	// ItemID holds the value of the "item_id" field.
 	ItemID string `json:"item_id,omitempty"`
+	// Kind holds the value of the "kind" field.
+	Kind string `json:"kind,omitempty"`
+	// LibraryParentID holds the value of the "library_parent_id" field.
+	LibraryParentID int64 `json:"library_parent_id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt int64 `json:"created_at,omitempty"`
+	// LibrarySource holds the value of the "library_source" field.
+	LibrarySource string `json:"library_source,omitempty"`
 	// Path holds the value of the "path" field.
 	Path []byte `json:"path,omitempty"`
 	// Digest holds the value of the "digest" field.
@@ -90,9 +100,9 @@ func (*TrashFile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case trashfile.FieldPath, trashfile.FieldMeta, trashfile.FieldPathHash:
 			values[i] = new([]byte)
-		case trashfile.FieldID, trashfile.FieldMode, trashfile.FieldModifiedAt, trashfile.FieldNodeID, trashfile.FieldMetaRevision:
+		case trashfile.FieldID, trashfile.FieldLibraryParentID, trashfile.FieldCreatedAt, trashfile.FieldMode, trashfile.FieldModifiedAt, trashfile.FieldNodeID, trashfile.FieldMetaRevision:
 			values[i] = new(sql.NullInt64)
-		case trashfile.FieldItemID, trashfile.FieldDigest, trashfile.FieldSearchText, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
+		case trashfile.FieldPublicID, trashfile.FieldItemID, trashfile.FieldKind, trashfile.FieldLibrarySource, trashfile.FieldDigest, trashfile.FieldSearchText, trashfile.FieldOriginConversationID, trashfile.FieldOriginConversationTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -115,11 +125,41 @@ func (_m *TrashFile) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", value)
 			}
 			_m.ID = int64(value.Int64)
+		case trashfile.FieldPublicID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field public_id", values[i])
+			} else if value.Valid {
+				_m.PublicID = value.String
+			}
 		case trashfile.FieldItemID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field item_id", values[i])
 			} else if value.Valid {
 				_m.ItemID = value.String
+			}
+		case trashfile.FieldKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field kind", values[i])
+			} else if value.Valid {
+				_m.Kind = value.String
+			}
+		case trashfile.FieldLibraryParentID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field library_parent_id", values[i])
+			} else if value.Valid {
+				_m.LibraryParentID = value.Int64
+			}
+		case trashfile.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Int64
+			}
+		case trashfile.FieldLibrarySource:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field library_source", values[i])
+			} else if value.Valid {
+				_m.LibrarySource = value.String
 			}
 		case trashfile.FieldPath:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -236,8 +276,23 @@ func (_m *TrashFile) String() string {
 	var builder strings.Builder
 	builder.WriteString("TrashFile(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("public_id=")
+	builder.WriteString(_m.PublicID)
+	builder.WriteString(", ")
 	builder.WriteString("item_id=")
 	builder.WriteString(_m.ItemID)
+	builder.WriteString(", ")
+	builder.WriteString("kind=")
+	builder.WriteString(_m.Kind)
+	builder.WriteString(", ")
+	builder.WriteString("library_parent_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LibraryParentID))
+	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))
+	builder.WriteString(", ")
+	builder.WriteString("library_source=")
+	builder.WriteString(_m.LibrarySource)
 	builder.WriteString(", ")
 	builder.WriteString("path=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Path))

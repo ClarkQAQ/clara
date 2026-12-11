@@ -32,6 +32,26 @@ func (_u *FileUpdate) Where(ps ...predicate.File) *FileUpdate {
 	return _u
 }
 
+// SetPublicID sets the "public_id" field.
+func (_u *FileUpdate) SetPublicID(v string) *FileUpdate {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *FileUpdate) SetNillablePublicID(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
+}
+
+// ClearPublicID clears the value of the "public_id" field.
+func (_u *FileUpdate) ClearPublicID() *FileUpdate {
+	_u.mutation.ClearPublicID()
+	return _u
+}
+
 // SetAccountID sets the "account_id" field.
 func (_u *FileUpdate) SetAccountID(v string) *FileUpdate {
 	_u.mutation.SetAccountID(v)
@@ -57,6 +77,132 @@ func (_u *FileUpdate) SetNillableKind(v *string) *FileUpdate {
 	if v != nil {
 		_u.SetKind(*v)
 	}
+	return _u
+}
+
+// SetLibraryKind sets the "library_kind" field.
+func (_u *FileUpdate) SetLibraryKind(v string) *FileUpdate {
+	_u.mutation.SetLibraryKind(v)
+	return _u
+}
+
+// SetNillableLibraryKind sets the "library_kind" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibraryKind(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetLibraryKind(*v)
+	}
+	return _u
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (_u *FileUpdate) SetLibrarySource(v string) *FileUpdate {
+	_u.mutation.SetLibrarySource(v)
+	return _u
+}
+
+// SetNillableLibrarySource sets the "library_source" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibrarySource(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetLibrarySource(*v)
+	}
+	return _u
+}
+
+// SetLibraryName sets the "library_name" field.
+func (_u *FileUpdate) SetLibraryName(v string) *FileUpdate {
+	_u.mutation.SetLibraryName(v)
+	return _u
+}
+
+// SetNillableLibraryName sets the "library_name" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibraryName(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetLibraryName(*v)
+	}
+	return _u
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (_u *FileUpdate) SetLibraryParentID(v int64) *FileUpdate {
+	_u.mutation.ResetLibraryParentID()
+	_u.mutation.SetLibraryParentID(v)
+	return _u
+}
+
+// SetNillableLibraryParentID sets the "library_parent_id" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibraryParentID(v *int64) *FileUpdate {
+	if v != nil {
+		_u.SetLibraryParentID(*v)
+	}
+	return _u
+}
+
+// AddLibraryParentID adds value to the "library_parent_id" field.
+func (_u *FileUpdate) AddLibraryParentID(v int64) *FileUpdate {
+	_u.mutation.AddLibraryParentID(v)
+	return _u
+}
+
+// SetLibrarySpaceID sets the "library_space_id" field.
+func (_u *FileUpdate) SetLibrarySpaceID(v string) *FileUpdate {
+	_u.mutation.SetLibrarySpaceID(v)
+	return _u
+}
+
+// SetNillableLibrarySpaceID sets the "library_space_id" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibrarySpaceID(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetLibrarySpaceID(*v)
+	}
+	return _u
+}
+
+// SetLibraryPageID sets the "library_page_id" field.
+func (_u *FileUpdate) SetLibraryPageID(v string) *FileUpdate {
+	_u.mutation.SetLibraryPageID(v)
+	return _u
+}
+
+// SetNillableLibraryPageID sets the "library_page_id" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibraryPageID(v *string) *FileUpdate {
+	if v != nil {
+		_u.SetLibraryPageID(*v)
+	}
+	return _u
+}
+
+// SetLibraryHidden sets the "library_hidden" field.
+func (_u *FileUpdate) SetLibraryHidden(v bool) *FileUpdate {
+	_u.mutation.SetLibraryHidden(v)
+	return _u
+}
+
+// SetNillableLibraryHidden sets the "library_hidden" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableLibraryHidden(v *bool) *FileUpdate {
+	if v != nil {
+		_u.SetLibraryHidden(*v)
+	}
+	return _u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_u *FileUpdate) SetCreatedAt(v int64) *FileUpdate {
+	_u.mutation.ResetCreatedAt()
+	_u.mutation.SetCreatedAt(v)
+	return _u
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_u *FileUpdate) SetNillableCreatedAt(v *int64) *FileUpdate {
+	if v != nil {
+		_u.SetCreatedAt(*v)
+	}
+	return _u
+}
+
+// AddCreatedAt adds value to the "created_at" field.
+func (_u *FileUpdate) AddCreatedAt(v int64) *FileUpdate {
+	_u.mutation.AddCreatedAt(v)
 	return _u
 }
 
@@ -361,8 +507,44 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(file.FieldPublicID, field.TypeString, value)
+	}
+	if _u.mutation.PublicIDCleared() {
+		_spec.ClearField(file.FieldPublicID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(file.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryKind(); ok {
+		_spec.SetField(file.FieldLibraryKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibrarySource(); ok {
+		_spec.SetField(file.FieldLibrarySource, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryName(); ok {
+		_spec.SetField(file.FieldLibraryName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryParentID(); ok {
+		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLibraryParentID(); ok {
+		_spec.AddField(file.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LibrarySpaceID(); ok {
+		_spec.SetField(file.FieldLibrarySpaceID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryPageID(); ok {
+		_spec.SetField(file.FieldLibraryPageID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryHidden(); ok {
+		_spec.SetField(file.FieldLibraryHidden, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CreatedAt(); ok {
+		_spec.SetField(file.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCreatedAt(); ok {
+		_spec.AddField(file.FieldCreatedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(file.FieldPath, field.TypeBytes, value)
@@ -497,6 +679,26 @@ type FileUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// SetPublicID sets the "public_id" field.
+func (_u *FileUpdateOne) SetPublicID(v string) *FileUpdateOne {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillablePublicID(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
+}
+
+// ClearPublicID clears the value of the "public_id" field.
+func (_u *FileUpdateOne) ClearPublicID() *FileUpdateOne {
+	_u.mutation.ClearPublicID()
+	return _u
+}
+
 // SetAccountID sets the "account_id" field.
 func (_u *FileUpdateOne) SetAccountID(v string) *FileUpdateOne {
 	_u.mutation.SetAccountID(v)
@@ -522,6 +724,132 @@ func (_u *FileUpdateOne) SetNillableKind(v *string) *FileUpdateOne {
 	if v != nil {
 		_u.SetKind(*v)
 	}
+	return _u
+}
+
+// SetLibraryKind sets the "library_kind" field.
+func (_u *FileUpdateOne) SetLibraryKind(v string) *FileUpdateOne {
+	_u.mutation.SetLibraryKind(v)
+	return _u
+}
+
+// SetNillableLibraryKind sets the "library_kind" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibraryKind(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibraryKind(*v)
+	}
+	return _u
+}
+
+// SetLibrarySource sets the "library_source" field.
+func (_u *FileUpdateOne) SetLibrarySource(v string) *FileUpdateOne {
+	_u.mutation.SetLibrarySource(v)
+	return _u
+}
+
+// SetNillableLibrarySource sets the "library_source" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibrarySource(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibrarySource(*v)
+	}
+	return _u
+}
+
+// SetLibraryName sets the "library_name" field.
+func (_u *FileUpdateOne) SetLibraryName(v string) *FileUpdateOne {
+	_u.mutation.SetLibraryName(v)
+	return _u
+}
+
+// SetNillableLibraryName sets the "library_name" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibraryName(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibraryName(*v)
+	}
+	return _u
+}
+
+// SetLibraryParentID sets the "library_parent_id" field.
+func (_u *FileUpdateOne) SetLibraryParentID(v int64) *FileUpdateOne {
+	_u.mutation.ResetLibraryParentID()
+	_u.mutation.SetLibraryParentID(v)
+	return _u
+}
+
+// SetNillableLibraryParentID sets the "library_parent_id" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibraryParentID(v *int64) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibraryParentID(*v)
+	}
+	return _u
+}
+
+// AddLibraryParentID adds value to the "library_parent_id" field.
+func (_u *FileUpdateOne) AddLibraryParentID(v int64) *FileUpdateOne {
+	_u.mutation.AddLibraryParentID(v)
+	return _u
+}
+
+// SetLibrarySpaceID sets the "library_space_id" field.
+func (_u *FileUpdateOne) SetLibrarySpaceID(v string) *FileUpdateOne {
+	_u.mutation.SetLibrarySpaceID(v)
+	return _u
+}
+
+// SetNillableLibrarySpaceID sets the "library_space_id" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibrarySpaceID(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibrarySpaceID(*v)
+	}
+	return _u
+}
+
+// SetLibraryPageID sets the "library_page_id" field.
+func (_u *FileUpdateOne) SetLibraryPageID(v string) *FileUpdateOne {
+	_u.mutation.SetLibraryPageID(v)
+	return _u
+}
+
+// SetNillableLibraryPageID sets the "library_page_id" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibraryPageID(v *string) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibraryPageID(*v)
+	}
+	return _u
+}
+
+// SetLibraryHidden sets the "library_hidden" field.
+func (_u *FileUpdateOne) SetLibraryHidden(v bool) *FileUpdateOne {
+	_u.mutation.SetLibraryHidden(v)
+	return _u
+}
+
+// SetNillableLibraryHidden sets the "library_hidden" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableLibraryHidden(v *bool) *FileUpdateOne {
+	if v != nil {
+		_u.SetLibraryHidden(*v)
+	}
+	return _u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_u *FileUpdateOne) SetCreatedAt(v int64) *FileUpdateOne {
+	_u.mutation.ResetCreatedAt()
+	_u.mutation.SetCreatedAt(v)
+	return _u
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_u *FileUpdateOne) SetNillableCreatedAt(v *int64) *FileUpdateOne {
+	if v != nil {
+		_u.SetCreatedAt(*v)
+	}
+	return _u
+}
+
+// AddCreatedAt adds value to the "created_at" field.
+func (_u *FileUpdateOne) AddCreatedAt(v int64) *FileUpdateOne {
+	_u.mutation.AddCreatedAt(v)
 	return _u
 }
 
@@ -856,8 +1184,44 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(file.FieldPublicID, field.TypeString, value)
+	}
+	if _u.mutation.PublicIDCleared() {
+		_spec.ClearField(file.FieldPublicID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(file.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryKind(); ok {
+		_spec.SetField(file.FieldLibraryKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibrarySource(); ok {
+		_spec.SetField(file.FieldLibrarySource, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryName(); ok {
+		_spec.SetField(file.FieldLibraryName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryParentID(); ok {
+		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLibraryParentID(); ok {
+		_spec.AddField(file.FieldLibraryParentID, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LibrarySpaceID(); ok {
+		_spec.SetField(file.FieldLibrarySpaceID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryPageID(); ok {
+		_spec.SetField(file.FieldLibraryPageID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibraryHidden(); ok {
+		_spec.SetField(file.FieldLibraryHidden, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CreatedAt(); ok {
+		_spec.SetField(file.FieldCreatedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCreatedAt(); ok {
+		_spec.AddField(file.FieldCreatedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(file.FieldPath, field.TypeBytes, value)

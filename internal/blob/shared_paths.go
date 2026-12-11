@@ -18,13 +18,12 @@ const sharedMount = "/mnt/shared"
 type shareWriteKey struct{}
 
 type shareWriteCheck struct {
-	actor, root string
-	id          int64
-	pack        bool
+	actor, root, id string
+	pack            bool
 }
 
 func (c shareWriteCheck) verify(ctx context.Context, client *ent.Client, owner string) error {
-	resolve := resolveShare
+	resolve := resolveShareFile
 	if c.pack {
 		resolve = resolvePack
 	}
@@ -62,12 +61,8 @@ func shareableFilePathCondition(column string) *sql.Predicate {
 }
 
 func (s *Store) withSharedRead(ctx context.Context, actor, rawID, name string, run sharedReader) error {
-	id, err := storageID(rawID)
-	if err != nil {
-		return err
-	}
 	return s.db.Read(ctx, func(tx *ent.Tx) error {
-		access, err := resolveShare(ctx, tx.Client(), actor, id, false)
+		access, err := resolveShareFile(ctx, tx.Client(), actor, rawID, false)
 		if err != nil {
 			return err
 		}
@@ -185,13 +180,10 @@ func downloadSharedEntry(ctx context.Context, name string, read sharedReadAccess
 }
 
 func (s *Store) withSharedWrite(ctx context.Context, actor, rawID, name string, rootWrite bool, run func(context.Context, *ScopedStore, string, string, shareAccess) error) error {
-	id, err := storageID(rawID)
-	if err != nil {
-		return err
-	}
 	var access shareAccess
-	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		access, err = resolveShare(ctx, tx.Client(), actor, id, true)
+	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+		var err error
+		access, err = resolveShareFile(ctx, tx.Client(), actor, rawID, true)
 		return err
 	})
 	if err != nil {
@@ -205,7 +197,7 @@ func (s *Store) withSharedWrite(ctx context.Context, actor, rawID, name string, 
 	if physical == root && (!rootWrite || Scope(access.node.Kind).isPack()) {
 		return fs.ErrPermission
 	}
-	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: id})
+	ctx = context.WithValue(ctx, shareWriteKey{}, shareWriteCheck{actor: actor, root: root, id: access.node.PublicID})
 	return run(ctx, s.Scope(Scope(access.node.Kind)), access.node.AccountID, physical, access)
 }
 
@@ -279,9 +271,8 @@ func (s *Store) SharedRoots(ctx context.Context, actor string) ([]SearchRoot, er
 			if err != nil {
 				return err
 			}
-			id := nodeEntry(node).ID
 			roots = append(roots, SearchRoot{Account: node.AccountID, Scope: Scope(node.Kind), Path: string(node.Path),
-				Virtual: path.Join(sharedMount, id), Name: path.Base(string(node.Path))})
+				Virtual: path.Join(sharedMount, node.PublicID), Name: path.Base(string(node.Path))})
 		}
 		return nil
 	})
@@ -318,9 +309,12 @@ func (s *Store) permittedSearchRoots(ctx context.Context, client *ent.Client, ac
 			continue
 		}
 		rawID, suffix, _ := strings.Cut(relative, "/")
-		id, err := storageID(rawID)
-		if err != nil {
+		id, err := ResolveFileID(ctx, client, rawID)
+		if errors.Is(err, fs.ErrInvalid) || errors.Is(err, fs.ErrNotExist) {
 			continue
+		}
+		if err != nil {
+			return nil, err
 		}
 		access, err := resolveShare(ctx, client, actor, id, false)
 		if errors.Is(err, fs.ErrNotExist) {

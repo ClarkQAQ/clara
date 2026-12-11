@@ -73,7 +73,7 @@ export function libraryRequest(resource: string, query?: URLSearchParams | Recor
 }
 
 export type TransferTarget = {
-  kind: 'file' | 'conversation_upload' | 'conversation_file' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'shared' | 'pack_zip' | 'pack_sticker'
+  kind: 'library' | 'file' | 'conversation_upload' | 'conversation_file' | 'instructions' | 'resident_instructions' | 'instructions_backup' | 'memory' | 'project_instructions' | 'index' | 'shared' | 'pack_zip' | 'pack_sticker'
   path?: string
   project?: string
   name?: string
@@ -136,6 +136,13 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }
 
+export async function uploadChatFile(file: File, signal?: AbortSignal) {
+  const path = '/mnt/files/' + crypto.randomUUID() + '/' + file.name
+  const response = await uploadResource({kind: 'conversation_upload', path}, file, {signal})
+  checkHttpResponse(response, '无法上传文件')
+  return await response.json() as {id: string; path: string; name: string}
+}
+
 export async function discardConversationUpload(path: string) {
   const url = apiURL('/transfers/conversation-upload')
   url.searchParams.set('path', path)
@@ -152,7 +159,7 @@ type DownloadGrant = {
   backupAvailable?: boolean
 }
 
-async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
+export async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
   const response = await transferRequest('downloads', {target, purpose}, signal)
   checkHttpResponse(response, '无法下载文件')
   return await response.json() as DownloadGrant
@@ -189,5 +196,5 @@ export async function download(path: string, name?: string) {
 }
 
 export function isConversationFile(path: string) {
-  return path.startsWith('/mnt/conversation/')
+  return path.startsWith('/mnt/files/')
 }

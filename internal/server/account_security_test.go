@@ -26,7 +26,7 @@ func TestBrowserLoginReplacesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
+	cfg := config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}
 	app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
 	site := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(site.Close)
@@ -95,7 +95,7 @@ func TestAccountSecurityConnect(t *testing.T) {
 	}))
 	t.Cleanup(provider.Close)
 	cfg := config.Env{
-		Registration: true, SessionTTL: time.Hour, Passkeys: true,
+		Registration: true, SessionTTL: time.Hour, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey,
 		OIDCProviders: "fixture|" + provider.URL + "|fixture|secret",
 	}
 	accounts := auth.Service{DB: db, Config: cfg}

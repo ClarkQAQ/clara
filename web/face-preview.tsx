@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Checkbox } from './src/checkbox'
 import { ClaraFace, type ClaraFaceProps, type ClaraFaceState, type FaceExpression } from './src/clara-face'
 import { faceExpressions, type FacePose } from './src/clara-face-motion'
 import { SharedClaraFace, SharedClaraFaceProvider } from './src/clara-face-shared'
@@ -230,12 +231,12 @@ function Preview() {
           </select></label>
         </div>
         <div className="control-row checkboxes">
-          <label><input type="checkbox" checked={dark} onChange={event => setDark(event.target.checked)} />深色背景</label>
-          <label><input type="checkbox" checked={options.inputActive} onChange={event => patch({inputActive: event.target.checked})} />输入回应</label>
-          <label><input type="checkbox" checked={options.reducedMotion} onChange={event => patch({reducedMotion: event.target.checked})} />减少动态</label>
-          <label><input type="checkbox" checked={options.interactive} onChange={event => patch({interactive: event.target.checked})} />交互</label>
-          <label><input type="checkbox" checked={options.visible === false} onChange={event => patch({visible: !event.target.checked})} />模拟不可见</label>
-          <label><input type="checkbox" checked={options.mounted} onChange={event => patch({mounted: event.target.checked})} />挂载</label>
+          <label><Checkbox checked={dark} onChange={event => setDark(event.target.checked)} />深色背景</label>
+          <label><Checkbox checked={options.inputActive} onChange={event => patch({inputActive: event.target.checked})} />输入回应</label>
+          <label><Checkbox checked={options.reducedMotion} onChange={event => patch({reducedMotion: event.target.checked})} />减少动态</label>
+          <label><Checkbox checked={options.interactive} onChange={event => patch({interactive: event.target.checked})} />交互</label>
+          <label><Checkbox checked={options.visible === false} onChange={event => patch({visible: !event.target.checked})} />模拟不可见</label>
+          <label><Checkbox checked={options.mounted} onChange={event => patch({mounted: event.target.checked})} />挂载</label>
         </div>
         <button className="reset" onClick={() => patch({state: 'idle', expression: undefined, inputActive: false, visible: true, mounted: true})}>恢复空闲</button>
       </div>

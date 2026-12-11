@@ -4,7 +4,7 @@ import type { KnowledgeChatReference } from './knowledge-chat-context'
 import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 import type { Skill } from './rpc/cloud/v1/workspace_pb'
 
-export type ComposerAttachment = {path: string; name: string; staged?: boolean; mime?: string; image?: File}
+export type ComposerAttachment = {path: string; name: string; directory?: boolean; staged?: boolean; mime?: string; image?: File}
 
 export type HomeComposerDraft = {
   text: string

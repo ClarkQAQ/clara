@@ -22,6 +22,8 @@ const (
 	FieldTickNextAt = "tick_next_at"
 	// FieldTickScheduleBase holds the string denoting the tick_schedule_base field in the database.
 	FieldTickScheduleBase = "tick_schedule_base"
+	// FieldTickLastFinishedAt holds the string denoting the tick_last_finished_at field in the database.
+	FieldTickLastFinishedAt = "tick_last_finished_at"
 	// FieldTickFindings holds the string denoting the tick_findings field in the database.
 	FieldTickFindings = "tick_findings"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -94,6 +96,7 @@ var Columns = []string{
 	FieldPaused,
 	FieldTickNextAt,
 	FieldTickScheduleBase,
+	FieldTickLastFinishedAt,
 	FieldTickFindings,
 }
 
@@ -114,6 +117,8 @@ var (
 	DefaultTickNextAt int64
 	// DefaultTickScheduleBase holds the default value on creation for the "tick_schedule_base" field.
 	DefaultTickScheduleBase int64
+	// DefaultTickLastFinishedAt holds the default value on creation for the "tick_last_finished_at" field.
+	DefaultTickLastFinishedAt int64
 )
 
 // OrderOption defines the ordering options for the ResidentAgent queries.
@@ -147,6 +152,11 @@ func ByTickNextAt(opts ...sql.OrderTermOption) OrderOption {
 // ByTickScheduleBase orders the results by the tick_schedule_base field.
 func ByTickScheduleBase(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTickScheduleBase, opts...).ToFunc()
+}
+
+// ByTickLastFinishedAt orders the results by the tick_last_finished_at field.
+func ByTickLastFinishedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickLastFinishedAt, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

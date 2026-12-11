@@ -20,10 +20,10 @@ export type ComposerCommand = {
 type Action = ComposerCommand & { kind: 'attachment' | 'command' | 'skill' | 'knowledge' }
 type ActionPlacement = { above: boolean; maxHeight: number; width?: number; left?: number; top?: number; bottom?: string }
 
-export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, filesEnabled = true, docked = false,
+export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, filesEnabled = true, filesLabel = '从资料空间添加', docked = false,
   commands, pickKnowledge, showKnowledgePicker }: {
   ref: Ref<ComposerActionsHandle>; query: string; upload: () => void; files: () => void
-  pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; filesEnabled?: boolean
+  pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLTextAreaElement | null; uploadsDisabled: boolean; filesEnabled?: boolean; filesLabel?: string
   priority: ComposerSearchPriority; docked?: boolean
   commands?: readonly ComposerCommand[]
   pickKnowledge?: (value: KnowledgeSelection) => void
@@ -99,7 +99,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const attachments: Action[] = []
     if (!uploadsDisabled) {
       attachments.push({kind: 'attachment', id: 'upload', name: '添加照片和文件', icon: PaperclipIcon, aliases: ['从计算机上传', '/attach'], run: upload})
-      if (filesEnabled) attachments.push({kind: 'attachment', id: 'files', name: '从资料库添加', icon: BookOpenIcon, aliases: ['浏览并搜索你的文件'], run: files})
+      if (filesEnabled) attachments.push({kind: 'attachment', id: 'files', name: filesLabel, icon: BookOpenIcon, aliases: ['浏览并搜索你的文件'], run: files})
     }
     if (showKnowledgePicker) attachments.push({kind:'attachment',id:'wiki-reference',name:'从资料空间引用',icon:StackIcon,
       aliases:['选择 Wiki 空间或页面'],run:showKnowledgePicker})
@@ -112,7 +112,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
       : priority === 'skills' ? [skillActions, attachments, commandActions] : [attachments, commandActions, skillActions]
     const all = groups.flat()
     return term ? all.filter(item => [item.name, item.description, ...(item.aliases ?? [])].filter(Boolean).join(' ').toLocaleLowerCase().includes(term)) : all
-  }, [commands, directory.items, files, filesEnabled, knowledge, pages.items, pick, pickKnowledge, priority, search, showKnowledgePicker, skills, upload, uploadsDisabled])
+  }, [commands, directory.items, files, filesEnabled, filesLabel, knowledge, pages.items, pick, pickKnowledge, priority, search, showKnowledgePicker, skills, upload, uploadsDisabled])
   const waitingForSkills = priority === 'skills' && loading && !items.some(item => item.kind === 'skill')
   const activeIndex = activeId === undefined ? -1 : items.findIndex(item => item.id === activeId && !item.disabled)
   const active = activeIndex === -1 && !waitingForSkills ? items.findIndex(item => !item.disabled) : activeIndex

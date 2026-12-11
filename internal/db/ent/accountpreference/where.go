@@ -79,6 +79,11 @@ func DeleteConversationFiles(v bool) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldDeleteConversationFiles, v))
 }
 
+// LibraryNotificationsRead applies equality check predicate on the "library_notifications_read" field. It's identical to LibraryNotificationsReadEQ.
+func LibraryNotificationsRead(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldLibraryNotificationsRead, v))
+}
+
 // CalendarTimezone applies equality check predicate on the "calendar_timezone" field. It's identical to CalendarTimezoneEQ.
 func CalendarTimezone(v string) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarTimezone, v))
@@ -317,6 +322,46 @@ func DeleteConversationFilesEQ(v bool) predicate.AccountPreference {
 // DeleteConversationFilesNEQ applies the NEQ predicate on the "delete_conversation_files" field.
 func DeleteConversationFilesNEQ(v bool) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldNEQ(FieldDeleteConversationFiles, v))
+}
+
+// LibraryNotificationsReadEQ applies the EQ predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldLibraryNotificationsRead, v))
+}
+
+// LibraryNotificationsReadNEQ applies the NEQ predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadNEQ(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldLibraryNotificationsRead, v))
+}
+
+// LibraryNotificationsReadIn applies the In predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldIn(FieldLibraryNotificationsRead, vs...))
+}
+
+// LibraryNotificationsReadNotIn applies the NotIn predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadNotIn(vs ...int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNotIn(FieldLibraryNotificationsRead, vs...))
+}
+
+// LibraryNotificationsReadGT applies the GT predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadGT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGT(FieldLibraryNotificationsRead, v))
+}
+
+// LibraryNotificationsReadGTE applies the GTE predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadGTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldGTE(FieldLibraryNotificationsRead, v))
+}
+
+// LibraryNotificationsReadLT applies the LT predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadLT(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLT(FieldLibraryNotificationsRead, v))
+}
+
+// LibraryNotificationsReadLTE applies the LTE predicate on the "library_notifications_read" field.
+func LibraryNotificationsReadLTE(v int64) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldLTE(FieldLibraryNotificationsRead, v))
 }
 
 // CalendarTimezoneEQ applies the EQ predicate on the "calendar_timezone" field.

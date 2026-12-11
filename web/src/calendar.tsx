@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Search, Settings2, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { calendarApi, calendarOperation, loadCalendar, type CalendarOperation } from './calendar-api'
 import {
@@ -7,49 +7,42 @@ import {
   calendarShift, calendarToday, calendarViewLabel, calendarWeekdays,
   type CalendarDate, type CalendarView,
 } from './calendar-date'
-import { CalendarEditor, CalendarSettingsEditor, type CalendarDraft } from './calendar-editor'
-import { calendarEventQuery, reminderFilters, reminderListQuery, type ReminderFilter } from './calendar-query'
+import { CalendarEditor, CalendarSettingsEditor, type CalendarDraft, type InlineCalendarEditor } from './calendar-editor'
+import { reminderCalendarQuery, reminderFilters, reminderListQuery, type ReminderFilter } from './calendar-query'
 import type { CalendarSection } from './calendar-route'
-import { CalendarEntryList, CalendarMonth, CalendarSidebar, CalendarTimeline, CalendarYear } from './calendar-views'
+import { CalendarEntryList, CalendarMonth, CalendarTimeline, CalendarYear } from './calendar-views'
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { PanelStatus, usePanel } from './panels'
 import { usePreferences } from './preferences'
-import { CalendarEntryKind, type CalendarEntry, type CalendarSettings } from './rpc/cloud/v1/calendar_pb'
+import type { CalendarEntry, CalendarSettings } from './rpc/cloud/v1/calendar_pb'
 import { defaultAccountTimezone, supportsAccountTimezone } from './timezone-options'
 import { TooltipButton } from './tooltip'
+import { WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch } from './workspace-page'
 
 const views: Record<CalendarView, string> = { day: '日', week: '周', month: '月', year: '年' }
+const emptySearch = { input: '', query: '' }
 
-export function CalendarNavigation({ date, today, select, section, choose }: {
-  date?: string
-  today?: string
-  select: (date: string) => void
-  section: CalendarSection
-  choose: (section: CalendarSection) => void
-}) {
-  const { timezone } = usePreferences()
-  const currentToday = today ?? calendarToday(timezone)
-  return <CalendarSidebar date={calendarDate(date ?? currentToday)} today={currentToday}
-    select={value => select(value.toString())} section={section} choose={choose} />
-}
+type InlineDraft = { draft: CalendarDraft; index: number; saving?: boolean; completion?: InlineCalendarEditor['completion'] }
+type InlineEditors = { active?: string; drafts: ReadonlyMap<string, InlineDraft>; focus?: { id?: string } }
+type DialogDraft = { draft: CalendarDraft; trigger: HTMLButtonElement | null }
+type DeleteEntry = { entry: CalendarEntry; closeEditor: () => void }
 
 type CalendarPageProps = {
   date?: string
   select: (date: string) => void
-  setToday: (today: string) => void
   view: CalendarView
   setView: (view: CalendarView) => void
   section: CalendarSection
+  choose: (section: CalendarSection) => void
 }
 
-export function CalendarPage({ date: selection, select, setToday, view, setView, section }: CalendarPageProps) {
+export function CalendarPage({ date: selection, select, view, setView, section, choose }: CalendarPageProps) {
   const report = useErrorReporter()
   const { applyTimezone, savedTimezone, timezoneReady } = usePreferences()
   const reminders = section === 'reminders'
-  const kind = reminders ? CalendarEntryKind.TASK : CalendarEntryKind.EVENT
-  const itemName = reminders ? '提醒事项' : '日程'
-  const searchLabel = reminders ? '搜索提醒事项' : '搜索日历'
+  const itemName = '提醒事项'
+  const searchLabel = '搜索提醒事项'
   function applyCalendarTimezone(value: CalendarSettings) {
     applyTimezone({ timezone: value.timezone, timezoneVersion: value.version })
   }
@@ -91,34 +84,31 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
-  useEffect(() => setToday(today), [setToday, today])
 
-  const [draft, setDraft] = useState<CalendarDraft>()
+  const [inline, setInline] = useState<InlineEditors>(() => ({ drafts: new Map() }))
+  const [dialogDraft, setDialogDraft] = useState<DialogDraft>()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [deleteEntry, setDeleteEntry] = useState<CalendarEntry>()
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
-  const [query, setQuery] = useState('')
+  const [deleteEntry, setDeleteEntry] = useState<DeleteEntry>()
+  const [search, setSearch] = useState<Partial<Record<CalendarSection, typeof emptySearch>>>({})
+  const { input: searchInput, query } = search[section] ?? emptySearch
   const [reminderFilter, setReminderFilter] = useState<ReminderFilter>('all')
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
-  const searchField = useRef<HTMLInputElement>(null)
-  const searchButton = useRef<HTMLButtonElement>(null)
   const createButton = useRef<HTMLButtonElement>(null)
-  const editorTrigger = useRef<HTMLButtonElement>(null)
+  const reminderCollection = useRef<HTMLDivElement>(null)
   const toggleOperations = useRef(new Map<string, CalendarOperation>())
   const deleteOperation = useRef<CalendarOperation>(undefined)
   const inFlight = useRef(new Set<string>())
   const readingDepth = useRef({ key: '', pages: 1 })
 
-  const listQuery = reminders ? reminderListQuery(reminderFilter, calendarDate(today), query) : calendarEventQuery(date, view, query)
-  const queryKey = JSON.stringify(listQuery) + timezone
+  const listQuery = reminders ? reminderListQuery(reminderFilter, calendarDate(today), query) : reminderCalendarQuery(date, view, query)
+  const queryKey = section + ':' + JSON.stringify(listQuery) + timezone
   if (readingDepth.current.key !== queryKey) readingDepth.current = { key: queryKey, pages: 1 }
   const list = usePanel(async signal => {
     const first = await loadCalendar(listQuery, signal)
     if (!signal.aborted && first.settings) applyCalendarTimezone(first.settings)
     const entries = new Map(first.entries.map(entry => [entry.id, entry]))
     let nextCursor = first.nextCursor
-    for (let page = 1; page < readingDepth.current.pages && nextCursor && !signal.aborted; page++) {
+    for (let page = 1; (!reminders && !query || page < readingDepth.current.pages) && nextCursor && !signal.aborted; page++) {
       const next = await loadCalendar(listQuery, signal, nextCursor)
       for (const entry of next.entries) entries.set(entry.id, entry)
       nextCursor = next.nextCursor
@@ -147,7 +137,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     setMoreBusy(true)
     try {
       const page = await loadCalendar(listQuery, request.signal, nextCursor)
-      if (request.signal.aborted) return
+      if (request.signal.aborted || readingDepth.current.key !== queryKey) return
       const ids = new Set(entries.map(entry => entry.id))
       setMore({ result, entries: [...(loadedMore?.entries ?? []), ...page.entries.filter(entry => !ids.has(entry.id))], cursor: page.nextCursor })
       readingDepth.current.pages++
@@ -162,18 +152,10 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
   }
 
   useEffect(() => {
-    const text = searchInput.trim()
-    if (!text) {
-      setQuery('')
-      return
-    }
-    const timer = window.setTimeout(() => setQuery(text), 250)
-    return () => window.clearTimeout(timer)
-  }, [searchInput])
-
-  useEffect(() => {
-    if (searchOpen) searchField.current?.focus()
-  }, [searchOpen])
+    if (!reminders) return
+    setDialogDraft(undefined)
+    setSettingsOpen(false)
+  }, [reminders])
 
   const refreshList = list.refresh
   const refreshSettings = settingsPanel.refresh
@@ -198,16 +180,20 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     }
   }, [refreshList, refreshSettings])
 
-  function closeSearch() {
-    setSearchOpen(false)
-    setSearchInput('')
-    setQuery('')
-    searchButton.current?.focus()
+  function updateSearch(patch: Partial<typeof emptySearch>) {
+    setSearch(previous => ({ ...previous, [section]: { ...(previous[section] ?? emptySearch), ...patch } }))
   }
+
+  useEffect(() => {
+    const text = searchInput.trim()
+    if (text === query) return
+    const timer = window.setTimeout(() => updateSearch({ query: text }), 250)
+    return () => window.clearTimeout(timer)
+  }, [section, searchInput, query])
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setQuery(searchInput.trim())
+    updateSearch({ query: searchInput.trim() })
   }
 
   function focusAfterAction(trigger: HTMLButtonElement | null) {
@@ -217,19 +203,63 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     })
   }
 
-  function closeEditor() {
-    setDraft(undefined)
-    focusAfterAction(editorTrigger.current)
+  const inlineFocus = inline.focus
+  useLayoutEffect(() => {
+    if (!inlineFocus) return
+    const frame = requestAnimationFrame(() => {
+      const collection = reminderCollection.current
+      if (!collection || collection.hidden || document.activeElement !== document.body) return
+      const row = inlineFocus.id && collection.querySelector<HTMLButtonElement>(`[data-entry-id="${CSS.escape(inlineFocus.id)}"]`)
+      const target = row || createButton.current
+      target?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [inlineFocus])
+
+  function closeInlineEditor(key: string, draft: CalendarDraft, id?: string) {
+    setInline(current => {
+      if (current.drafts.get(key)?.draft !== draft) return current
+      const drafts = new Map(current.drafts)
+      drafts.delete(key)
+      return current.active === key ? { drafts, focus: { id } } : { ...current, drafts }
+    })
+  }
+
+  function selectInlineEditor(draft: CalendarDraft, index: number) {
+    const key = draft.entry?.id ?? ''
+    if (inline.active === key) {
+      const title = reminderCollection.current?.querySelector<HTMLInputElement>('[data-editing] input[name="title"]')
+      title?.focus({ preventScroll: true })
+      title?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    setInline(current => ({ active: key, drafts: current.drafts.has(key)
+      ? current.drafts : new Map(current.drafts).set(key, { draft, index }) }))
+  }
+
+  function setInlineSaving(key: string, draft: CalendarDraft, saving: boolean) {
+    setInline(current => {
+      const state = current.drafts.get(key)
+      if (!state || state.draft !== draft) return current
+      return { ...current, drafts: new Map(current.drafts).set(key, { ...state, saving }) }
+    })
+  }
+
+  function closeDialogEditor(state: DialogDraft) {
+    setDialogDraft(current => current === state ? undefined : current)
+    if (reminderCollection.current?.hidden) focusAfterAction(state.trigger)
   }
 
   function open(entry: CalendarEntry, trigger: HTMLButtonElement) {
-    editorTrigger.current = trigger
-    setDraft({ entry, date: reminders ? today : date.toString(), timezone, kind })
+    const draft = { entry, date: reminders ? today : date.toString(), timezone }
+    if (!reminders) setDialogDraft({ draft, trigger })
+    else selectInlineEditor(draft, entries.indexOf(entry))
   }
 
   function create() {
-    editorTrigger.current = createButton.current
-    setDraft({ kind, timezone, date: reminders ? today : date.toString() })
+    const draft = { defaultDueDate: !reminders, timezone, date: reminders ? today : date.toString() }
+    if (!reminders) setDialogDraft({ draft, trigger: createButton.current })
+    else selectInlineEditor(draft, entries.length)
   }
 
   async function toggle(entry: CalendarEntry, trigger?: HTMLButtonElement) {
@@ -244,8 +274,17 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
       toggleOperations.current.set(id, operation)
       const changed = await calendarApi.setCalendarTaskCompleted({ ...input, operationId: operation.id })
       toggleOperations.current.delete(id)
+      const updated = { ...entry, version: changed.version, completedAt: completed ? BigInt(Date.now()) : undefined }
+      if (trigger && changed.version === entry.version + 1n) {
+        setInline(current => {
+          const state = current.drafts.get(id)
+          if (!state) return current
+          const completion = { from: entry.version, entry: updated }
+          return { ...current, drafts: new Map(current.drafts).set(id, { ...state, completion }) }
+        })
+      }
       await refreshList(true)
-      return { ...entry, version: changed.version, completedAt: completed ? BigInt(Date.now()) : undefined }
+      return updated
     } catch (reason) {
       report(reason)
       const code = ConnectError.from(reason).code
@@ -257,7 +296,7 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     }
   }
 
-  async function remove(entry: CalendarEntry) {
+  async function remove({ entry, closeEditor }: DeleteEntry) {
     const input = { id: entry.id, version: entry.version }
     deleteOperation.current = calendarOperation(input, deleteOperation.current)
     try {
@@ -276,35 +315,60 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
     select(day.toString())
   }
 
+  function editor(draft: CalendarDraft, close: (id?: string) => void, inlineEditor?: InlineCalendarEditor) {
+    return <CalendarEditor draft={draft} inline={inlineEditor}
+      close={() => close(draft.entry?.id)} refresh={() => { void refreshList(true) }} saved={async id => {
+        await refreshList(true)
+        close(id)
+      }} remove={entry => setDeleteEntry({ entry, closeEditor: () => close() })} toggle={toggle}
+      toggling={!!draft.entry && pending.has(draft.entry.id)} />
+  }
+
   const viewProps = { date, today, timezone, entries, open, select: selectDay, lunar }
   const listProps = { timezone, open }
   const showAgenda = !reminders && !query && view !== 'year'
   const agendaEntries = showAgenda ? calendarEntriesByDay(entries, [date], timezone).get(date.toString()) ?? [] : []
   const viewText = calendarViewLabel(date, view)
   const emptyMessage = query ? '没有匹配的' + itemName : '没有' + itemName
+  const inlineRows = Array.from(inline.drafts, ([key, state]) => {
+    const active = inline.active === key
+    return [key, {
+      entry: state.draft.entry,
+      index: state.index,
+      saving: state.saving,
+      editor: editor(state.draft, id => closeInlineEditor(key, state.draft, id), {
+        active,
+        visible: active && reminders && !unsupportedTimezone,
+        completion: state.completion,
+        saving: value => setInlineSaving(key, state.draft, value),
+      }),
+    }] as const
+  })
 
-  return <section className="page-content calendar-workspace" data-section={section} aria-label={reminders ? '提醒事项' : '日历'}>
-    <header className="calendar-toolbar">
-      <h1 tabIndex={-1}>{reminders ? '提醒事项' : query ? '搜索' : viewText}</h1>
-      <div className="calendar-toolbar-actions">
-        <TooltipButton type="button" ref={searchButton} className="icon" label={searchLabel} aria-expanded={searchOpen} disabled={unsupportedTimezone}
-          onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Search aria-hidden="true" /></TooltipButton>
-        {!reminders && <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
-          onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>}
-        <button type="button" ref={createButton} className="primary calendar-create" aria-label={'新建' + itemName} aria-haspopup="dialog"
-          disabled={!timezoneLoaded || unsupportedTimezone} onClick={create}><Plus aria-hidden="true" /><span>新建</span></button>
-      </div>
-    </header>
-    {!unsupportedTimezone && searchOpen && <form className="calendar-search" onSubmit={submitSearch}>
-      <Search aria-hidden="true" />
-      <input ref={searchField} type="search" aria-label={'搜索' + itemName} placeholder={'搜索' + itemName} value={searchInput}
-        onChange={event => setSearchInput(event.target.value)} onKeyDown={event => {
-          if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); closeSearch() }
+  return <section className="workspace-page calendar-workspace" data-section={section} aria-label="提醒事项">
+    <WorkspacePageHeader heading={<h1>提醒事项</h1>} actions={<>
+      {!reminders && <TooltipButton type="button" className="icon" label="日历设置" disabled={!settings}
+        onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>}
+      <form className="workspace-page-search-form" onSubmit={submitSearch}>
+        <WorkspacePageSearch aria-label={searchLabel} value={searchInput} disabled={unsupportedTimezone} onChange={event => {
+          const input = event.target.value
+          updateSearch(input.trim() ? { input } : { input, query: '' })
+        }} onKeyDown={event => {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            updateSearch(emptySearch)
+          }
         }} />
-      <TooltipButton type="button" className="icon" label="关闭搜索" onClick={closeSearch}><X aria-hidden="true" /></TooltipButton>
-    </form>}
+      </form>
+      <WorkspaceCreateButton ref={createButton} aria-label={'添加' + itemName} aria-haspopup={reminders ? undefined : 'dialog'}
+        disabled={!timezoneLoaded || unsupportedTimezone} onClick={create}>添加</WorkspaceCreateButton>
+    </>} />
+    <div className="calendar-segment reminder-views" role="group" aria-label="提醒事项视图">
+      <button type="button" aria-pressed={reminders} onClick={() => choose('reminders')}>列表</button>
+      <button type="button" aria-pressed={!reminders} onClick={() => choose('calendar')}>日历</button>
+    </div>
     {!unsupportedTimezone && !reminders && !query && <div className="calendar-navigation">
-      <div className="calendar-step">
+      <div className="calendar-step"><strong>{viewText}</strong>
         <TooltipButton type="button" className="icon" label={'上一' + views[view]} onClick={() => selectDay(calendarShift(date, view, -1))}>
           <ChevronLeft aria-hidden="true" />
         </TooltipButton>
@@ -328,36 +392,33 @@ export function CalendarPage({ date: selection, select, setToday, view, setView,
       ? <p className="error" role="alert">此浏览器无法显示时区 {requestedTimezone}，请在常规设置中选择其他时区。</p>
       : <PanelStatus busy={list.busy || (!result && !list.error)}
         error={list.error || settingsPanel.error} refresh={() => { void refreshList(); void refreshSettings() }} />}</div>
-    {!unsupportedTimezone && (reminders || query ? <div className="calendar-collection">
-      <CalendarEntryList {...listProps} entries={entries} empty={result && emptyMessage} taskControls={reminders ? { pending, toggle } : undefined} />
+    <div ref={reminderCollection} className="calendar-collection" hidden={!reminders || unsupportedTimezone}>
+      <CalendarEntryList {...listProps} entries={reminders ? entries : []} empty={reminders && result ? emptyMessage : undefined}
+        taskControls={{ pending, toggle }} inline={{ active: inline.active, drafts: new Map(inlineRows) }} />
+      {reminders && nextCursor && <button type="button" className="chip calendar-more" disabled={moreBusy}
+        onClick={() => void loadMore()}>{moreBusy ? '正在读取…' : '加载更多'}</button>}
+    </div>
+    {!unsupportedTimezone && !reminders && (query ? <div className="calendar-collection">
+      <CalendarEntryList {...listProps} entries={entries} empty={result && emptyMessage} taskControls={{ pending, toggle }} />
       {nextCursor && <button type="button" className="chip calendar-more" disabled={moreBusy}
         onClick={() => void loadMore()}>{moreBusy ? '正在读取…' : '加载更多'}</button>}
     </div> : <div className="calendar-content" data-agenda={showAgenda || undefined} data-view={view}>
       {view === 'month' ? <CalendarMonth {...viewProps} />
         : view === 'year' ? <CalendarYear {...viewProps} select={day => { selectDay(day); setView('month') }} />
         : <CalendarTimeline {...viewProps} view={view} now={now} />}
-      {showAgenda && <aside className="calendar-agenda" aria-label="当日日程">
+      {showAgenda && <aside className="calendar-agenda" aria-label="当日提醒">
         <h2>{calendarDateLabel(date)}<small>星期{calendarWeekdays[date.dayOfWeek - 1]}</small></h2>
-        <CalendarEntryList {...listProps} day={date} entries={agendaEntries} empty={result && '这一天没有日程'} />
+        <CalendarEntryList {...listProps} day={date} entries={agendaEntries} taskControls={{pending,toggle}} empty={result && '当天没有提醒事项'} />
       </aside>}
     </div>)}
-    {draft && <CalendarEditor draft={draft} close={closeEditor} refresh={() => { void refreshList(true) }} saved={async () => {
-      if (draft.entry) {
-        await refreshList(true)
-        closeEditor()
-      }
-      else {
-        closeEditor()
-        void refreshList(true)
-      }
-    }} remove={setDeleteEntry} toggle={toggle} toggling={!!draft.entry && pending.has(draft.entry.id)} />}
-    {settingsOpen && settings && <CalendarSettingsEditor settings={settings} close={() => setSettingsOpen(false)} saved={value => {
+    {!reminders && dialogDraft && editor(dialogDraft.draft, () => closeDialogEditor(dialogDraft))}
+    {!reminders && settingsOpen && settings && <CalendarSettingsEditor settings={settings} close={() => setSettingsOpen(false)} saved={value => {
       applyCalendarTimezone(value)
       setSavedSettings(value)
       setSettingsOpen(false)
     }} />}
     {deleteEntry && <ConfirmAction close={() => setDeleteEntry(undefined)} action={{
-      title: '删除' + itemName, description: '「' + deleteEntry.data?.title + '」将被删除。', label: '删除' + itemName,
+      title: '删除' + itemName, description: '「' + deleteEntry.entry.data?.title + '」将被删除。', label: '删除' + itemName,
       danger: true, run: () => remove(deleteEntry),
     }} />}
   </section>

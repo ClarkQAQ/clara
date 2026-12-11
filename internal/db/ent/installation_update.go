@@ -42,6 +42,20 @@ func (_u *InstallationUpdate) SetNillableConversationFilesMigrated(v *bool) *Ins
 	return _u
 }
 
+// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
+func (_u *InstallationUpdate) SetFilePublicIdsMigrated(v bool) *InstallationUpdate {
+	_u.mutation.SetFilePublicIdsMigrated(v)
+	return _u
+}
+
+// SetNillableFilePublicIdsMigrated sets the "file_public_ids_migrated" field if the given value is not nil.
+func (_u *InstallationUpdate) SetNillableFilePublicIdsMigrated(v *bool) *InstallationUpdate {
+	if v != nil {
+		_u.SetFilePublicIdsMigrated(*v)
+	}
+	return _u
+}
+
 // SetBillingCurrency sets the "billing_currency" field.
 func (_u *InstallationUpdate) SetBillingCurrency(v string) *InstallationUpdate {
 	_u.mutation.SetBillingCurrency(v)
@@ -106,6 +120,9 @@ func (_u *InstallationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.ConversationFilesMigrated(); ok {
 		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.FilePublicIdsMigrated(); ok {
+		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)
 	}
@@ -141,6 +158,20 @@ func (_u *InstallationUpdateOne) SetConversationFilesMigrated(v bool) *Installat
 func (_u *InstallationUpdateOne) SetNillableConversationFilesMigrated(v *bool) *InstallationUpdateOne {
 	if v != nil {
 		_u.SetConversationFilesMigrated(*v)
+	}
+	return _u
+}
+
+// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
+func (_u *InstallationUpdateOne) SetFilePublicIdsMigrated(v bool) *InstallationUpdateOne {
+	_u.mutation.SetFilePublicIdsMigrated(v)
+	return _u
+}
+
+// SetNillableFilePublicIdsMigrated sets the "file_public_ids_migrated" field if the given value is not nil.
+func (_u *InstallationUpdateOne) SetNillableFilePublicIdsMigrated(v *bool) *InstallationUpdateOne {
+	if v != nil {
+		_u.SetFilePublicIdsMigrated(*v)
 	}
 	return _u
 }
@@ -238,6 +269,9 @@ func (_u *InstallationUpdateOne) sqlSave(ctx context.Context) (_node *Installati
 	}
 	if value, ok := _u.mutation.ConversationFilesMigrated(); ok {
 		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FilePublicIdsMigrated(); ok {
+		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)

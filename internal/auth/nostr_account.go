@@ -27,16 +27,13 @@ var (
 	ErrNostrAlreadyLinked = apperror.New("nostr_already_linked", "The account is already linked to a different Nostr public key")
 )
 
-func (s Service) LoginNostr(ctx context.Context, pubkey, eventID string, expiresAt int64, timezone string, clients ...SessionClient) (*ent.Account, string, error) {
+func (s Service) LoginNostr(ctx context.Context, pubkey, eventID string, expiresAt int64, timezone string, clients ...SessionClient) (*ent.Account, SignInResult, error) {
 	if err := s.CheckNostrAdmission(ctx, pubkey); err != nil {
-		return nil, "", err
-	}
-	token, err := randomToken()
-	if err != nil {
-		return nil, "", err
+		return nil, SignInResult{}, err
 	}
 	var value *ent.Account
-	err = s.writeAccountCreation(ctx, func(tx *ent.Tx) (string, error) {
+	var result SignInResult
+	err := s.writeAccountCreation(ctx, func(tx *ent.Tx) (string, error) {
 		if err := recordNostrEvent(ctx, tx, eventID, expiresAt); err != nil {
 			return "", err
 		}
@@ -64,12 +61,13 @@ func (s Service) LoginNostr(ctx context.Context, pubkey, eventID string, expires
 			}
 		}
 		value = current
-		return createdID, s.issueSession(ctx, tx, current.ID, token, firstSessionClient(clients), false, pubkey)
+		result, err = s.signIn(ctx, tx, current.ID, firstSessionClient(clients), nostrFactor, pubkey)
+		return createdID, err
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, SignInResult{}, err
 	}
-	return value.Unwrap(), token, nil
+	return value.Unwrap(), result, nil
 }
 
 func recordNostrEvent(ctx context.Context, tx *ent.Tx, eventID string, expiresAt int64) error {
@@ -158,7 +156,7 @@ func (s Service) FinishNostrAction(ctx context.Context, challenge, origin, actio
 			}
 			return markSecurityVerified(ctx, tx, login.ID)
 		}
-		return linkNostr(ctx, tx, value, pubkey)
+		return linkNostr(audit.WithSessionClient(ctx, audit.ClientForSession(login)), tx, value, pubkey)
 	})
 }
 
@@ -198,7 +196,7 @@ func (s Service) RemoveNostr(ctx context.Context, authorization, rpID string, is
 		return err
 	}
 	return s.write(ctx, func(tx *ent.Tx) error {
-		value, _, err := directSecuritySession(ctx, tx.Client(), source, true)
+		value, login, err := directSecuritySession(ctx, tx.Client(), source, true)
 		if err != nil || value.NostrPubkey == "" {
 			return err
 		}
@@ -216,6 +214,7 @@ func (s Service) RemoveNostr(ctx context.Context, authorization, rpID string, is
 		if _, err := tx.Session.Delete().Where(session.NostrPubkeyEQ(value.NostrPubkey)).Exec(ctx); err != nil {
 			return err
 		}
+		ctx = audit.WithSessionClient(ctx, audit.ClientForSession(login))
 		return audit.Record(ctx, tx, audit.Actor{Identity: value.ID}, "account.nostr.unlink", value.ID,
 			map[string]string{"nostr_pubkey": value.NostrPubkey}, nil, nil)
 	})

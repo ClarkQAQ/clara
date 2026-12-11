@@ -14,6 +14,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/ent/conversation"
+	"clara/internal/db/entstore"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -171,16 +172,11 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if err != nil {
 		return requestPrompt{}, err
 	}
-	if role == residentRole {
-		name, err := s.DB.Conversation.Query().Where(conversation.IDEQ(j.conversation),
-			conversation.AccountIDEQ(j.account), conversation.KindEQ(conversation.KindClara)).Select(conversation.FieldTitle).String(ctx)
-		if err != nil {
-			return requestPrompt{}, err
-		}
-		identity, err := prompts.Render("personal-agent-identity", promptJSON(name))
-		if err != nil {
-			return requestPrompt{}, err
-		}
+	identity, err := s.promptIdentity(ctx, j, role)
+	if err != nil {
+		return requestPrompt{}, err
+	}
+	if identity != "" {
 		result.base += "\n\n" + identity
 	}
 	result.live = live
@@ -189,6 +185,38 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		return s.modelMessageReferences(ctx, j, history)
 	}
 	return result, nil
+}
+
+func (s *Service) promptIdentity(ctx context.Context, j job, role agentRole) (string, error) {
+	if role.readOnlyChild() {
+		return "", nil
+	}
+	var data struct{ AgentName, Account string }
+	if role == residentRole {
+		name, err := s.DB.Conversation.Query().Where(conversation.IDEQ(j.conversation),
+			conversation.AccountIDEQ(j.account), conversation.KindEQ(conversation.KindClara)).Select(conversation.FieldTitle).String(ctx)
+		if err != nil {
+			return "", err
+		}
+		data.AgentName = promptJSON(name)
+	}
+	if j.personalizationAllowed() {
+		profile, err := s.DB.AccountProfile(ctx, j.account)
+		if err != nil {
+			return "", err
+		}
+		name := entstore.EffectiveDisplayName(profile.DisplayName, profile.Email)
+		if name != "" || profile.Email != "" {
+			data.Account = promptJSON(struct {
+				Name  string `json:"name,omitempty"`
+				Email string `json:"email,omitempty"`
+			}{Name: name, Email: profile.Email})
+		}
+	}
+	if data.AgentName == "" && data.Account == "" {
+		return "", nil
+	}
+	return prompts.Render("agent-identity", data)
 }
 
 func promptToolDescription(tools []tool.Tool, name string) string {

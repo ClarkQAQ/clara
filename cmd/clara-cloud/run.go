@@ -192,6 +192,9 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err := objects.PurgeRetiredStandaloneAssets(ctx); err != nil {
 		return fmt.Errorf("purge retired standalone assets: %w", err)
 	}
+	if err := objects.BackfillLibraryCatalog(ctx); err != nil {
+		return fmt.Errorf("backfill library catalog: %w", err)
+	}
 	devices, err := do.Invoke[*device.Service](injector)
 	if err != nil {
 		return err
@@ -225,6 +228,9 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	defer admission.Close()
 	authentication := auth.Service{DB: database, Blobs: objects, Config: cfg, Settings: settings, AuthZEN: admission}
+	if err := authentication.BackfillAPIKeys(ctx); err != nil {
+		return fmt.Errorf("initialize account API keys: %w", err)
+	}
 	oidc, err := auth.NewOIDC(authentication, cfg)
 	if err != nil {
 		return err
@@ -351,6 +357,9 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			}
 			if err := spaces.PurgeExpired(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("knowledge trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			if err := agents.PruneAgentTickRuns(runCtx, started); err != nil && runCtx.Err() == nil {
+				logger.Warn("Agent heartbeat history cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := objects.CleanUnreferenced(runCtx, started.Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
 				logger.Warn("blob cleanup failed", "error_type", fmt.Sprintf("%T", err))

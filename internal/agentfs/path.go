@@ -109,6 +109,9 @@ func SharedPath(name string) (id string, relative string, ok bool) {
 		return "", "", false
 	}
 	id, relative, _ = strings.Cut(tail, "/")
+	if !blob.ValidFileID(id) {
+		return "", "", false
+	}
 	return id, "/" + relative, true
 }
 

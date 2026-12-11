@@ -68,6 +68,11 @@ func ConversationFilesMigrated(v bool) predicate.Installation {
 	return predicate.Installation(sql.FieldEQ(FieldConversationFilesMigrated, v))
 }
 
+// FilePublicIdsMigrated applies equality check predicate on the "file_public_ids_migrated" field. It's identical to FilePublicIdsMigratedEQ.
+func FilePublicIdsMigrated(v bool) predicate.Installation {
+	return predicate.Installation(sql.FieldEQ(FieldFilePublicIdsMigrated, v))
+}
+
 // BillingCurrency applies equality check predicate on the "billing_currency" field. It's identical to BillingCurrencyEQ.
 func BillingCurrency(v string) predicate.Installation {
 	return predicate.Installation(sql.FieldEQ(FieldBillingCurrency, v))
@@ -81,6 +86,16 @@ func ConversationFilesMigratedEQ(v bool) predicate.Installation {
 // ConversationFilesMigratedNEQ applies the NEQ predicate on the "conversation_files_migrated" field.
 func ConversationFilesMigratedNEQ(v bool) predicate.Installation {
 	return predicate.Installation(sql.FieldNEQ(FieldConversationFilesMigrated, v))
+}
+
+// FilePublicIdsMigratedEQ applies the EQ predicate on the "file_public_ids_migrated" field.
+func FilePublicIdsMigratedEQ(v bool) predicate.Installation {
+	return predicate.Installation(sql.FieldEQ(FieldFilePublicIdsMigrated, v))
+}
+
+// FilePublicIdsMigratedNEQ applies the NEQ predicate on the "file_public_ids_migrated" field.
+func FilePublicIdsMigratedNEQ(v bool) predicate.Installation {
+	return predicate.Installation(sql.FieldNEQ(FieldFilePublicIdsMigrated, v))
 }
 
 // BillingCurrencyEQ applies the EQ predicate on the "billing_currency" field.

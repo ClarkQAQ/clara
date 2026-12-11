@@ -3,6 +3,7 @@ import type { Element, Root, Text } from 'hast'
 import ReactMarkdown, { defaultUrlTransform, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { TurnFileLink, turnFileHref, type TurnFile } from './agent-turn-files'
+import { MarkdownCheckbox } from './checkbox'
 import { DiffLines } from './diff-code'
 import { replyFadeDuration, type ReplyReveal } from './reply-playback'
 
@@ -66,6 +67,7 @@ function MarkdownLink({ href, children, node: _, ...props }: ComponentProps<'a'>
 
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
   a: MarkdownLink,
+  input: MarkdownCheckbox,
   code: ({className, children, node: _, ...props}) =>
     <code className={className} {...props}>{/language-(diff|patch)(?:\s|$)/.test(className ?? '') ? <DiffLines text={String(children)} /> : children}</code>,
   span: ({node, ...props}: ComponentProps<'span'> & ExtraProps) => {

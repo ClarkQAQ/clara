@@ -40,11 +40,11 @@ func (s *Service) Mutate(ctx context.Context, actor, operationID string, input M
 	if err := AuthorizeAccount(ctx, s.DB.Client, actor); err != nil {
 		return MutationResult{}, err
 	}
-	if !validOperation(operationID) {
+	if !validOperation(operationID) || mutationValue(input.ParentID) != "" {
 		return MutationResult{}, fs.ErrInvalid
 	}
 	switch input.Action {
-	case "create_space", "update_space", "trash_space", "restore_space", "create_page", "update_page", "move_page", "trash_page", "restore_page":
+	case "create_space", "update_space", "trash_space", "restore_space", "create_page", "update_page", "trash_page", "restore_page":
 	default:
 		return MutationResult{}, fs.ErrInvalid
 	}
@@ -181,14 +181,14 @@ func (s *Service) mutate(ctx context.Context, tx *ent.Tx, writer *blob.Knowledge
 		result.MetadataRevision, result.Deleted = current.MetadataRevision+1, !restoring
 	case "create_page":
 		page, err := s.createPage(ctx, tx, writer, actor, in.SpaceID, CreatePageInput{
-			ParentID: mutationValue(in.ParentID), Title: mutationValue(in.Title), Description: mutationValue(in.Description),
+			Title: mutationValue(in.Title), Description: mutationValue(in.Description),
 			Tags: mutationValue(in.Tags), Markdown: in.Markdown,
 		})
 		if err != nil {
 			return result, err
 		}
 		result.PageID, result.Revision, result.MetadataRevision = page.ID, page.Revision, page.MetadataRevision
-	case "update_page", "move_page":
+	case "update_page":
 		current, err := authorizedPage(ctx, tx.Client(), actor, in.SpaceID, in.PageID, true)
 		if err != nil {
 			return result, err
@@ -196,14 +196,8 @@ func (s *Service) mutate(ctx context.Context, tx *ent.Tx, writer *blob.Knowledge
 		if err := checkMetadataRevision(current.MetadataRevision, in.BaseMetadataRevision); err != nil {
 			return result, err
 		}
-		if in.Action == "move_page" && in.ParentID == nil {
-			return result, fs.ErrInvalid
-		}
 		input := UpdatePageInput{BaseRevision: current.Revision, BaseMetadataRevision: in.BaseMetadataRevision,
-			ParentID: current.ParentID, Title: current.Title, Description: current.Description, Tags: current.Tags}
-		if in.ParentID != nil {
-			input.ParentID = *in.ParentID
-		}
+			Title: current.Title, Description: current.Description, Tags: current.Tags}
 		if in.Title != nil {
 			input.Title = *in.Title
 		}

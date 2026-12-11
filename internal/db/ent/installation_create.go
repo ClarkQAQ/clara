@@ -36,6 +36,20 @@ func (_c *InstallationCreate) SetNillableConversationFilesMigrated(v *bool) *Ins
 	return _c
 }
 
+// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
+func (_c *InstallationCreate) SetFilePublicIdsMigrated(v bool) *InstallationCreate {
+	_c.mutation.SetFilePublicIdsMigrated(v)
+	return _c
+}
+
+// SetNillableFilePublicIdsMigrated sets the "file_public_ids_migrated" field if the given value is not nil.
+func (_c *InstallationCreate) SetNillableFilePublicIdsMigrated(v *bool) *InstallationCreate {
+	if v != nil {
+		_c.SetFilePublicIdsMigrated(*v)
+	}
+	return _c
+}
+
 // SetBillingCurrency sets the "billing_currency" field.
 func (_c *InstallationCreate) SetBillingCurrency(v string) *InstallationCreate {
 	_c.mutation.SetBillingCurrency(v)
@@ -95,6 +109,10 @@ func (_c *InstallationCreate) defaults() {
 		v := installation.DefaultConversationFilesMigrated
 		_c.mutation.SetConversationFilesMigrated(v)
 	}
+	if _, ok := _c.mutation.FilePublicIdsMigrated(); !ok {
+		v := installation.DefaultFilePublicIdsMigrated
+		_c.mutation.SetFilePublicIdsMigrated(v)
+	}
 	if _, ok := _c.mutation.BillingCurrency(); !ok {
 		v := installation.DefaultBillingCurrency
 		_c.mutation.SetBillingCurrency(v)
@@ -105,6 +123,9 @@ func (_c *InstallationCreate) defaults() {
 func (_c *InstallationCreate) check() error {
 	if _, ok := _c.mutation.ConversationFilesMigrated(); !ok {
 		return &ValidationError{Name: "conversation_files_migrated", err: errors.New(`ent: missing required field "Installation.conversation_files_migrated"`)}
+	}
+	if _, ok := _c.mutation.FilePublicIdsMigrated(); !ok {
+		return &ValidationError{Name: "file_public_ids_migrated", err: errors.New(`ent: missing required field "Installation.file_public_ids_migrated"`)}
 	}
 	if _, ok := _c.mutation.BillingCurrency(); !ok {
 		return &ValidationError{Name: "billing_currency", err: errors.New(`ent: missing required field "Installation.billing_currency"`)}
@@ -153,6 +174,10 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.ConversationFilesMigrated(); ok {
 		_spec.SetField(installation.FieldConversationFilesMigrated, field.TypeBool, value)
 		_node.ConversationFilesMigrated = value
+	}
+	if value, ok := _c.mutation.FilePublicIdsMigrated(); ok {
+		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
+		_node.FilePublicIdsMigrated = value
 	}
 	if value, ok := _c.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)
@@ -219,6 +244,18 @@ func (u *InstallationUpsert) SetConversationFilesMigrated(v bool) *InstallationU
 // UpdateConversationFilesMigrated sets the "conversation_files_migrated" field to the value that was provided on create.
 func (u *InstallationUpsert) UpdateConversationFilesMigrated() *InstallationUpsert {
 	u.SetExcluded(installation.FieldConversationFilesMigrated)
+	return u
+}
+
+// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
+func (u *InstallationUpsert) SetFilePublicIdsMigrated(v bool) *InstallationUpsert {
+	u.Set(installation.FieldFilePublicIdsMigrated, v)
+	return u
+}
+
+// UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
+func (u *InstallationUpsert) UpdateFilePublicIdsMigrated() *InstallationUpsert {
+	u.SetExcluded(installation.FieldFilePublicIdsMigrated)
 	return u
 }
 
@@ -293,6 +330,20 @@ func (u *InstallationUpsertOne) SetConversationFilesMigrated(v bool) *Installati
 func (u *InstallationUpsertOne) UpdateConversationFilesMigrated() *InstallationUpsertOne {
 	return u.Update(func(s *InstallationUpsert) {
 		s.UpdateConversationFilesMigrated()
+	})
+}
+
+// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
+func (u *InstallationUpsertOne) SetFilePublicIdsMigrated(v bool) *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetFilePublicIdsMigrated(v)
+	})
+}
+
+// UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
+func (u *InstallationUpsertOne) UpdateFilePublicIdsMigrated() *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateFilePublicIdsMigrated()
 	})
 }
 
@@ -536,6 +587,20 @@ func (u *InstallationUpsertBulk) SetConversationFilesMigrated(v bool) *Installat
 func (u *InstallationUpsertBulk) UpdateConversationFilesMigrated() *InstallationUpsertBulk {
 	return u.Update(func(s *InstallationUpsert) {
 		s.UpdateConversationFilesMigrated()
+	})
+}
+
+// SetFilePublicIdsMigrated sets the "file_public_ids_migrated" field.
+func (u *InstallationUpsertBulk) SetFilePublicIdsMigrated(v bool) *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetFilePublicIdsMigrated(v)
+	})
+}
+
+// UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
+func (u *InstallationUpsertBulk) UpdateFilePublicIdsMigrated() *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateFilePublicIdsMigrated()
 	})
 }
 

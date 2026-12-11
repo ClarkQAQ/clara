@@ -8,6 +8,7 @@ import (
 
 	"clara/internal/config"
 	"clara/internal/db/entstore"
+	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -30,7 +31,7 @@ func verifyAccountSecurityMigration(t *testing.T, cfg entstore.Config, driver, d
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	auth := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	auth := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const (
 		email    = "legacy@example.test"
 		password = "test account password"

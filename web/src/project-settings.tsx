@@ -4,6 +4,7 @@ import {
   Gift, Globe, GraduationCap, Heart, Languages, Medal, Music, Notebook, Palette, PawPrint,
   Pencil, PenTool, Plane, Popcorn, Puzzle, Scale, Scissors, Search, Stethoscope, Terminal, Wrench,
 } from 'lucide-react'
+import { Checkbox } from './checkbox'
 import { DisplayError } from './errors'
 import { FloatingOptions } from './dropdown'
 import { MarkdownSettingsEditor } from './global-instructions'
@@ -246,10 +247,10 @@ function ProjectKnowledgeSources({value,change,disabled}: {value:string[];change
   return <fieldset className="project-knowledge-sources" disabled={disabled}>
     <legend>优先参考的资料空间</legend>
     <div className="project-knowledge-options">
-      {visible.map(space => <label key={space.id}><input type="checkbox" checked={value.includes(space.id)}
+      {visible.map(space => <label key={space.id}><Checkbox checked={value.includes(space.id)}
         disabled={value.length >= 10 && !value.includes(space.id)} onChange={() => toggle(space.id)} />{space.name}</label>)}
       {value.filter(id => !visible.some(space => space.id === id)).map(id => <label key={id}>
-        <input type="checkbox" checked onChange={() => toggle(id)} />待加载或已无法访问的空间
+        <Checkbox checked onChange={() => toggle(id)} />待加载或已无法访问的空间
       </label>)}
     </div>
     {!spaces.busy && !spaces.error && !visible.length && <p className="subtle">暂无可选资料空间</p>}

@@ -4,17 +4,17 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
-// CalendarService manages the signed-in account's personal calendar.
+// CalendarService manages the signed-in account's reminders.
 service CalendarService {
-  // ListCalendarEntries queries calendar entries by date range, task state, or search terms.
+  // ListCalendarEntries queries reminders by date range, task state, or search terms.
   rpc ListCalendarEntries(ListCalendarEntriesRequest) returns (ListCalendarEntriesResponse);
-  // GetCalendarEntry reads a single event or task.
+  // GetCalendarEntry reads a single reminder.
   rpc GetCalendarEntry(GetCalendarEntryRequest) returns (CalendarEntry);
-  // CreateCalendarEntry creates an event or task idempotently using an operation ID.
+  // CreateCalendarEntry creates a reminder idempotently using an operation ID.
   rpc CreateCalendarEntry(CreateCalendarEntryRequest) returns (CalendarMutation);
-  // UpdateCalendarEntry updates an event or task using its current version.
+  // UpdateCalendarEntry updates a reminder using its current version.
   rpc UpdateCalendarEntry(UpdateCalendarEntryRequest) returns (CalendarMutation);
-  // DeleteCalendarEntry deletes an event or task using its current version.
+  // DeleteCalendarEntry deletes a reminder using its current version.
   rpc DeleteCalendarEntry(DeleteCalendarEntryRequest) returns (CalendarMutation);
   // SetCalendarTaskCompleted completes or reopens a task using its current version.
   rpc SetCalendarTaskCompleted(SetCalendarTaskCompletedRequest) returns (CalendarMutation);
@@ -26,7 +26,8 @@ service CalendarService {
 
 enum CalendarEntryKind {
   CALENDAR_ENTRY_KIND_UNSPECIFIED = 0;
-  CALENDAR_ENTRY_KIND_EVENT = 1;
+  reserved 1;
+  reserved "CALENDAR_ENTRY_KIND_EVENT";
   CALENDAR_ENTRY_KIND_TASK = 2;
 }
 
@@ -48,22 +49,10 @@ enum CalendarTaskState {
   CALENDAR_TASK_STATE_OVERDUE = 3;
 }
 
-// Time interval for a timed event, in Unix milliseconds, with an exclusive end time.
-message CalendarTimedEvent {
-  optional int64 start_at = 1;
-  optional int64 end_at = 2;
-}
-
-// Date interval for an all-day event in YYYY-MM-DD format, with an exclusive end date.
-message CalendarAllDayEvent {
-  string start_date = 1;
-  string end_date = 2;
-}
-
 message CalendarTiming {
+  reserved 1, 2;
+  reserved "timed_event", "all_day_event";
   oneof value {
-    CalendarTimedEvent timed_event = 1;
-    CalendarAllDayEvent all_day_event = 2;
     // Timed deadline in Unix milliseconds.
     int64 due_at = 3;
     // Date-only deadline in YYYY-MM-DD format.
@@ -75,9 +64,9 @@ message CalendarEntryData {
   CalendarEntryKind kind = 1;
   string title = 2;
   string notes = 3;
-  // Legacy event location. Accepted in write requests for compatibility and omitted from responses.
-  string location = 4 [deprecated = true];
-  // Event interval or task deadline. Omitted for unscheduled tasks.
+  reserved 4;
+  reserved "location";
+  // Reminder deadline. Omitted for unscheduled tasks.
   CalendarTiming timing = 5;
 }
 
@@ -101,15 +90,15 @@ message CalendarSettings {
 }
 
 message ListCalendarEntriesRequest {
-  // Defaults to filtering by date range.
+  // Defaults to tasks, optionally filtered by a date range.
   CalendarListScope scope = 1;
   // Inclusive range start date in YYYY-MM-DD format.
   string from_date = 2;
   // Exclusive range end date in YYYY-MM-DD format.
   string until_date = 3;
-  // Includes all entry types when unspecified.
+  // Omit or set to TASK.
   CalendarEntryKind kind = 4;
-  // OPEN and COMPLETED filter tasks by completion status and leave events unaffected.
+  // OPEN and COMPLETED filter reminders by completion status.
   // OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
   CalendarTaskState task_state = 5;
   string query = 6;

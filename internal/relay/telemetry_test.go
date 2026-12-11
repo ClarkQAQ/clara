@@ -131,7 +131,7 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	if err := root.Account.UpdateOneID("fixture").SetDisplayName("Fixture Name").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	authenticator := auth.Service{DB: root}
+	authenticator := auth.Service{DB: root, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}
 	token, _, err := authenticator.RotateKey(ctx, audit.Actor{Identity: "fixture"})
 	if err != nil {
 		t.Fatal(err)

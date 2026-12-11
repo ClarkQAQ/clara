@@ -1,9 +1,11 @@
 import manifest from '../app-routes.json'
+import { libraryFileID } from './library-id'
 
 export const appPages = manifest.pages
 export const adminPages = manifest.admin
+export const settingsPages = manifest.settings
 
-const pageRoutes = [...Object.values(appPages), ...Object.values(adminPages)]
+const pageRoutes = [...Object.values(appPages), ...Object.values(adminPages), ...Object.values(settingsPages)]
 
 export function canonicalPagePath(pathname: string) {
   return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
@@ -22,9 +24,15 @@ export function matchPageRoute(pathname: string, pattern: string) {
       params[segment.slice(1)] = actual
     } else if (actual !== segment) return undefined
   }
+  if (pattern === appPages.sharedStorageEntry && !libraryFileID(params.entryId)) return undefined
   return params
 }
 
-export function isAppPage(pathname: string) {
+export function isAppPage(pathname: string, search = '') {
+  const query = new URLSearchParams(search)
+  for (const field of ['file', 'folder']) {
+    const id = query.get(field)
+    if (id && !libraryFileID(id)) return false
+  }
   return pageRoutes.some(pattern => matchPageRoute(pathname, pattern) !== undefined)
 }

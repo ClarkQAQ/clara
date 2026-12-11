@@ -8,6 +8,7 @@ import { liftListItem, sinkListItem, splitListItem, wrapInList } from 'prosemirr
 import type { Command } from 'prosemirror-state'
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, deleteTable, tableEditing } from 'prosemirror-tables'
 import type { EditorView, NodeView } from 'prosemirror-view'
+import { checkboxClassName } from './checkbox'
 import { serializeWikiMarkdown, wikiSchema } from './wiki-document'
 import { formatWikiSource, insertWikiSourceBlock, type SourceEdit, type SourceFormatCommand, type SourceRange } from './wiki-source-format'
 import type { findWikiSourceTable, SourceTableCommand } from './wiki-source-table'
@@ -127,6 +128,7 @@ export function taskNodeView(initial: Node, view: EditorView, getPos: () => numb
   const contentDOM = document.createElement('div')
   const checkbox = document.createElement('input')
   checkbox.type = 'checkbox'
+  checkbox.className = checkboxClassName
   checkbox.setAttribute('aria-label','完成任务')
   checkbox.contentEditable = 'false'
   checkbox.addEventListener('change', () => {

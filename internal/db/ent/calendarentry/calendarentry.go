@@ -22,20 +22,10 @@ const (
 	FieldTitle = "title"
 	// FieldNotes holds the string denoting the notes field in the database.
 	FieldNotes = "notes"
-	// FieldLocation holds the string denoting the location field in the database.
-	FieldLocation = "location"
 	// FieldSearchText holds the string denoting the search_text field in the database.
 	FieldSearchText = "search_text"
-	// FieldStartDate holds the string denoting the start_date field in the database.
-	FieldStartDate = "start_date"
-	// FieldEndDate holds the string denoting the end_date field in the database.
-	FieldEndDate = "end_date"
 	// FieldDueDate holds the string denoting the due_date field in the database.
 	FieldDueDate = "due_date"
-	// FieldStartAt holds the string denoting the start_at field in the database.
-	FieldStartAt = "start_at"
-	// FieldEndAt holds the string denoting the end_at field in the database.
-	FieldEndAt = "end_at"
 	// FieldDueAt holds the string denoting the due_at field in the database.
 	FieldDueAt = "due_at"
 	// FieldCompletedAt holds the string denoting the completed_at field in the database.
@@ -66,13 +56,8 @@ var Columns = []string{
 	FieldKind,
 	FieldTitle,
 	FieldNotes,
-	FieldLocation,
 	FieldSearchText,
-	FieldStartDate,
-	FieldEndDate,
 	FieldDueDate,
-	FieldStartAt,
-	FieldEndAt,
 	FieldDueAt,
 	FieldCompletedAt,
 	FieldCreatedAt,
@@ -93,18 +78,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultNotes holds the default value on creation for the "notes" field.
 	DefaultNotes string
-	// DefaultLocation holds the default value on creation for the "location" field.
-	DefaultLocation string
 	// DefaultSearchText holds the default value on creation for the "search_text" field.
 	DefaultSearchText string
-	// DefaultStartDate holds the default value on creation for the "start_date" field.
-	DefaultStartDate string
-	// StartDateValidator is a validator for the "start_date" field. It is called by the builders before save.
-	StartDateValidator func(string) error
-	// DefaultEndDate holds the default value on creation for the "end_date" field.
-	DefaultEndDate string
-	// EndDateValidator is a validator for the "end_date" field. It is called by the builders before save.
-	EndDateValidator func(string) error
 	// DefaultDueDate holds the default value on creation for the "due_date" field.
 	DefaultDueDate string
 	// DueDateValidator is a validator for the "due_date" field. It is called by the builders before save.
@@ -120,8 +95,7 @@ type Kind string
 
 // Kind values.
 const (
-	KindEvent Kind = "event"
-	KindTask  Kind = "task"
+	KindTask Kind = "task"
 )
 
 func (k Kind) String() string {
@@ -131,7 +105,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindEvent, KindTask:
+	case KindTask:
 		return nil
 	default:
 		return fmt.Errorf("calendarentry: invalid enum value for kind field: %q", k)
@@ -166,39 +140,14 @@ func ByNotes(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNotes, opts...).ToFunc()
 }
 
-// ByLocation orders the results by the location field.
-func ByLocation(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldLocation, opts...).ToFunc()
-}
-
 // BySearchText orders the results by the search_text field.
 func BySearchText(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
 }
 
-// ByStartDate orders the results by the start_date field.
-func ByStartDate(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldStartDate, opts...).ToFunc()
-}
-
-// ByEndDate orders the results by the end_date field.
-func ByEndDate(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEndDate, opts...).ToFunc()
-}
-
 // ByDueDate orders the results by the due_date field.
 func ByDueDate(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDueDate, opts...).ToFunc()
-}
-
-// ByStartAt orders the results by the start_at field.
-func ByStartAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldStartAt, opts...).ToFunc()
-}
-
-// ByEndAt orders the results by the end_at field.
-func ByEndAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEndAt, opts...).ToFunc()
 }
 
 // ByDueAt orders the results by the due_at field.

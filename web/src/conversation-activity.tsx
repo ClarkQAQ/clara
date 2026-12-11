@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { X } from 'lucide-react'
 import { api } from './api'
@@ -81,12 +81,12 @@ function timelineSubscription(id: string, after: bigint) {
   }
 }
 
-export function useConversationWorkspace(currentChat: string) {
+export function useConversationWorkspace() {
   const [workspace, setWorkspace] = useState<Workspace>(() => ({ready: false, conversations: new Map(), activities: new Map()}))
   const [notices, setNotices] = useState<ReplyNotice[]>([])
   const [foreground, setForeground] = useState(() => !document.hidden)
   const latest = useRef(workspace)
-  const active = useRef(currentChat)
+  const active = useRef('')
   const timeline = useRef<ReturnType<typeof timelineSubscription>>(undefined)
   const reopen = useRef<() => void>(undefined)
 
@@ -118,9 +118,7 @@ export function useConversationWorkspace(currentChat: string) {
     }
   }, [])
 
-  useLayoutEffect(() => {
-    active.current = currentChat
-  }, [currentChat])
+  const setCurrentChat = useCallback((id: string) => { active.current = id }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -283,7 +281,7 @@ export function useConversationWorkspace(currentChat: string) {
     if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? -1 : 1
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
   }), [workspace.conversations])
-  return {...workspace, conversations, notices, foreground, markRead, dismiss, subscribeTimeline}
+  return {...workspace, conversations, notices, foreground, markRead, dismiss, subscribeTimeline, setCurrentChat}
 }
 
 export function conversationIndicator(activity?: ConversationActivity): ConversationIndicator | undefined {

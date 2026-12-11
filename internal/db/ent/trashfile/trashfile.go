@@ -13,8 +13,18 @@ const (
 	Label = "trash_file"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldPublicID holds the string denoting the public_id field in the database.
+	FieldPublicID = "public_id"
 	// FieldItemID holds the string denoting the item_id field in the database.
 	FieldItemID = "item_id"
+	// FieldKind holds the string denoting the kind field in the database.
+	FieldKind = "kind"
+	// FieldLibraryParentID holds the string denoting the library_parent_id field in the database.
+	FieldLibraryParentID = "library_parent_id"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
+	// FieldLibrarySource holds the string denoting the library_source field in the database.
+	FieldLibrarySource = "library_source"
 	// FieldPath holds the string denoting the path field in the database.
 	FieldPath = "path"
 	// FieldDigest holds the string denoting the digest field in the database.
@@ -64,7 +74,12 @@ const (
 // Columns holds all SQL columns for trashfile fields.
 var Columns = []string{
 	FieldID,
+	FieldPublicID,
 	FieldItemID,
+	FieldKind,
+	FieldLibraryParentID,
+	FieldCreatedAt,
+	FieldLibrarySource,
 	FieldPath,
 	FieldDigest,
 	FieldMode,
@@ -95,6 +110,16 @@ func ValidColumn(column string) bool {
 //	import _ "clara/internal/db/ent/runtime"
 var (
 	Hooks [1]ent.Hook
+	// DefaultPublicID holds the default value on creation for the "public_id" field.
+	DefaultPublicID string
+	// DefaultKind holds the default value on creation for the "kind" field.
+	DefaultKind string
+	// DefaultLibraryParentID holds the default value on creation for the "library_parent_id" field.
+	DefaultLibraryParentID int64
+	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
+	DefaultCreatedAt int64
+	// DefaultLibrarySource holds the default value on creation for the "library_source" field.
+	DefaultLibrarySource string
 	// PathValidator is a validator for the "path" field. It is called by the builders before save.
 	PathValidator func([]byte) error
 	// DefaultNodeID holds the default value on creation for the "node_id" field.
@@ -119,9 +144,34 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByPublicID orders the results by the public_id field.
+func ByPublicID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicID, opts...).ToFunc()
+}
+
 // ByItemID orders the results by the item_id field.
 func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldItemID, opts...).ToFunc()
+}
+
+// ByKind orders the results by the kind field.
+func ByKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByLibraryParentID orders the results by the library_parent_id field.
+func ByLibraryParentID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryParentID, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByLibrarySource orders the results by the library_source field.
+func ByLibrarySource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibrarySource, opts...).ToFunc()
 }
 
 // ByDigest orders the results by the digest field.

@@ -4,6 +4,7 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
+import "cloud/v1/account_mfa.proto";
 import "cloud/v1/account_security.proto";
 import "cloud/v1/accounts.proto";
 import "cloud/v1/billing.proto";
@@ -76,7 +77,7 @@ service CloudService {
   rpc FinishPasskeyRegistration(FinishPasskeyRegistrationRequest) returns (FinishPasskeyRegistrationResponse);
   // BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
   rpc BeginPasskeyLogin(BeginPasskeyLoginRequest) returns (PasskeyOptions);
-  // FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
+  // FinishPasskeyLogin verifies the passkey and returns a session or an authenticator challenge.
   rpc FinishPasskeyLogin(FinishPasskeyLoginRequest) returns (LoginResponse);
   // BeginPasskeyReauth starts passkey reauthentication.
   rpc BeginPasskeyReauth(BeginPasskeyReauthRequest) returns (PasskeyOptions);
@@ -96,13 +97,33 @@ service CloudService {
   rpc BeginOIDCReauth(BeginOIDCReauthRequest) returns (OIDCAuthorization);
   // RemoveOIDCIdentity removes a third-party sign-in link from the current account.
   rpc RemoveOIDCIdentity(RemoveOIDCIdentityRequest) returns (RemoveOIDCIdentityResponse);
-  // ChangePassword verifies the old password and sets the new password.
+  // ChangePassword verifies the old password or uses a recently verified session to set the first password.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
-  // ListSessions lists the current account's unexpired sessions.
+  // BeginAuthenticatorSetup starts setting up an authenticator app for the current account.
+  rpc BeginAuthenticatorSetup(BeginAuthenticatorSetupRequest) returns (BeginAuthenticatorSetupResponse);
+  // ConfirmAuthenticatorSetup verifies the first authenticator code and enables two-factor sign-in.
+  rpc ConfirmAuthenticatorSetup(ConfirmAuthenticatorSetupRequest) returns (AuthenticatorRecoveryCodesResponse);
+  // DisableAuthenticator disables two-factor sign-in after verifying a code.
+  rpc DisableAuthenticator(DisableAuthenticatorRequest) returns (DisableAuthenticatorResponse);
+  // RegenerateAuthenticatorRecoveryCodes creates a replacement set of single-use recovery codes.
+  rpc RegenerateAuthenticatorRecoveryCodes(RegenerateAuthenticatorRecoveryCodesRequest) returns (AuthenticatorRecoveryCodesResponse);
+  // CompleteMFALogin verifies an authenticator or recovery code and issues a session.
+  rpc CompleteMFALogin(CompleteMFALoginRequest) returns (LoginResponse);
+  // VerifySessionAuthenticator verifies the current session for Desktop authorization.
+  rpc VerifySessionAuthenticator(VerifySessionAuthenticatorRequest) returns (VerifySessionAuthenticatorResponse);
+  // ListSessions lists the current account's unexpired sessions and trusted devices.
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
-  // RevokeSession revokes the specified sign-in session on the current account.
+  // RevokeSession revokes the specified sign-in session and removes trust in its device.
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
-  // GetAPIKey reads the current account's model relay API key summary.
+  // RevokeAllSessions signs out all sessions on the current account and removes trust in all its devices.
+  rpc RevokeAllSessions(RevokeAllSessionsRequest) returns (RevokeAllSessionsResponse);
+  // TrustCurrentDevice verifies an authenticator code and trusts the current device.
+  rpc TrustCurrentDevice(TrustCurrentDeviceRequest) returns (TrustCurrentDeviceResponse);
+  // RemoveTrustedDevice removes trust in a device without signing out its active session.
+  rpc RemoveTrustedDevice(RemoveTrustedDeviceRequest) returns (RemoveTrustedDeviceResponse);
+  // ListSecurityHistory paginates recent sign-in and security changes for the current account.
+  rpc ListSecurityHistory(ListSecurityHistoryRequest) returns (ListSecurityHistoryResponse);
+  // GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
   rpc GetAPIKey(GetAPIKeyRequest) returns (GetAPIKeyResponse);
   // RotateAPIKey rotates the model relay API key and returns the new key in this response.
   rpc RotateAPIKey(RotateAPIKeyRequest) returns (RotateAPIKeyResponse);
@@ -126,7 +147,7 @@ service CloudService {
   //
   // This method requires no session token. Password registration must be enabled.
   rpc Register(RegisterRequest) returns (RegisterResponse);
-  // Login signs in with an email address and password and returns a session.
+  // Login verifies an email address and password and returns a session or an authenticator challenge.
   //
   // This method requires no session token.
   rpc Login(LoginRequest) returns (LoginResponse);
@@ -152,6 +173,10 @@ service CloudService {
   rpc GetHomeGreetings(GetHomeGreetingsRequest) returns (GetHomeGreetingsResponse);
   // UpdateAccount updates whether the current account shows execution details in real time.
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
+  // UpdateAccountName sets the current account's display name.
+  rpc UpdateAccountName(UpdateAccountNameRequest) returns (UpdateAccountNameResponse);
+  // DeleteOwnAccount permanently deletes the currently verified account.
+  rpc DeleteOwnAccount(DeleteOwnAccountRequest) returns (DeleteOwnAccountResponse);
   // ListModels lists model and reasoning options available to the current account.
   rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
   // SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
@@ -291,6 +316,8 @@ service CloudService {
   rpc PutAutomation(PutAutomationRequest) returns (PutAutomationResponse);
   // DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
   rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse);
+  // ListAutomationRuns reads the run history of a single automation.
+  rpc ListAutomationRuns(ListAutomationRunsRequest) returns (ListAutomationRunsResponse);
   // ListAutomationMessages paginates messages in an automation rule's inbox.
   rpc ListAutomationMessages(ListAutomationMessagesRequest) returns (ListAutomationMessagesResponse);
   // AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.

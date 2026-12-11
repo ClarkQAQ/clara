@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/agentcontextrunusage"
@@ -31,11 +32,13 @@ import (
 	"clara/internal/db/ent/channeldelivery"
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/channelpairing"
+	"clara/internal/db/ent/chatfileupload"
 	"clara/internal/db/ent/claramessagereaction"
 	"clara/internal/db/ent/claramessagereactioncall"
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationfilereference"
 	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
@@ -49,11 +52,13 @@ import (
 	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/installation"
+	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/managedmodel"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/messagefeedback"
 	"clara/internal/db/ent/messagefeedbacksnapshotitem"
+	"clara/internal/db/ent/mfachallenge"
 	"clara/internal/db/ent/modelchannel"
 	"clara/internal/db/ent/modelprice"
 	"clara/internal/db/ent/nostrauthevent"
@@ -85,6 +90,7 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/ent/usagemonth"
 	"clara/internal/db/ent/wikiattachment"
@@ -167,6 +173,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			apikey.Table:                      apikey.ValidColumn,
 			account.Table:                     account.ValidColumn,
+			accountmfa.Table:                  accountmfa.ValidColumn,
 			accountpreference.Table:           accountpreference.ValidColumn,
 			agentcontext.Table:                agentcontext.ValidColumn,
 			agentcontextrunusage.Table:        agentcontextrunusage.ValidColumn,
@@ -193,11 +200,13 @@ func checkColumn(t, c string) error {
 			channeldelivery.Table:             channeldelivery.ValidColumn,
 			channelinput.Table:                channelinput.ValidColumn,
 			channelpairing.Table:              channelpairing.ValidColumn,
+			chatfileupload.Table:              chatfileupload.ValidColumn,
 			claramessagereaction.Table:        claramessagereaction.ValidColumn,
 			claramessagereactioncall.Table:    claramessagereactioncall.ValidColumn,
 			contextoperation.Table:            contextoperation.ValidColumn,
 			conversation.Table:                conversation.ValidColumn,
 			conversationcreaterequest.Table:   conversationcreaterequest.ValidColumn,
+			conversationfilereference.Table:   conversationfilereference.ValidColumn,
 			conversationplan.Table:            conversationplan.ValidColumn,
 			conversationtitlejob.Table:        conversationtitlejob.ValidColumn,
 			delegation.Table:                  delegation.ValidColumn,
@@ -211,7 +220,9 @@ func checkColumn(t, c string) error {
 			goal.Table:                        goal.ValidColumn,
 			indexdocument.Table:               indexdocument.ValidColumn,
 			installation.Table:                installation.ValidColumn,
+			librarybookmark.Table:             librarybookmark.ValidColumn,
 			logingrant.Table:                  logingrant.ValidColumn,
+			mfachallenge.Table:                mfachallenge.ValidColumn,
 			managedmodel.Table:                managedmodel.ValidColumn,
 			message.Table:                     message.ValidColumn,
 			messagefeedback.Table:             messagefeedback.ValidColumn,
@@ -247,6 +258,7 @@ func checkColumn(t, c string) error {
 			submission.Table:                  submission.ValidColumn,
 			trashfile.Table:                   trashfile.ValidColumn,
 			trashitem.Table:                   trashitem.ValidColumn,
+			trusteddevice.Table:               trusteddevice.ValidColumn,
 			turninput.Table:                   turninput.ValidColumn,
 			usagemonth.Table:                  usagemonth.ValidColumn,
 			wikiattachment.Table:              wikiattachment.ValidColumn,

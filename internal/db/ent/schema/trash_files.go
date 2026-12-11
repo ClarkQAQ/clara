@@ -21,7 +21,12 @@ func (TrashFile) Annotations() []schema.Annotation {
 func (TrashFile) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id"),
+		field.String("public_id").Default(""),
 		field.String("item_id"),
+		field.String("kind").Default(""),
+		field.Int64("library_parent_id").Default(0),
+		field.Int64("created_at").Default(0),
+		field.String("library_source").Default(""),
 		field.Bytes("path").NotEmpty().MaxLen(4096),
 		field.String("digest").Optional().Nillable(),
 		field.Int64("mode"),
@@ -49,7 +54,7 @@ func (TrashFile) Edges() []ent.Edge {
 
 func (TrashFile) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("item_id", "path_hash").Unique(),
+		index.Fields("item_id", "kind", "path_hash").Unique(),
 		index.Fields("digest").StorageKey("trash_files_digest"),
 	}
 }

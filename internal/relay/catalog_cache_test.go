@@ -27,7 +27,7 @@ func catalogCacheFixture(t *testing.T) (*Service, Channel) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	service, err := New(database, auth.Service{DB: database}, config.Env{}, nil)
+	service, err := New(database, auth.Service{DB: database, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, config.Env{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,6 +25,7 @@ func (Session) Fields() []ent.Field {
 		field.String("origin_id").Default(""),
 		field.String("nostr_pubkey").Default(""),
 		field.Int64("security_verified_at").Default(0),
+		field.String("authenticator_id").Default(""),
 		field.Bool("desktop").Default(false),
 		field.String("client_id").Default(""),
 		field.String("browser").Default(""),

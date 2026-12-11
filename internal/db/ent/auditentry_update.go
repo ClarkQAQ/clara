@@ -203,6 +203,62 @@ func (_u *AuditEntryUpdate) SetNillableTargetName(v *string) *AuditEntryUpdate {
 	return _u
 }
 
+// SetClientType sets the "client_type" field.
+func (_u *AuditEntryUpdate) SetClientType(v string) *AuditEntryUpdate {
+	_u.mutation.SetClientType(v)
+	return _u
+}
+
+// SetNillableClientType sets the "client_type" field if the given value is not nil.
+func (_u *AuditEntryUpdate) SetNillableClientType(v *string) *AuditEntryUpdate {
+	if v != nil {
+		_u.SetClientType(*v)
+	}
+	return _u
+}
+
+// SetBrowser sets the "browser" field.
+func (_u *AuditEntryUpdate) SetBrowser(v string) *AuditEntryUpdate {
+	_u.mutation.SetBrowser(v)
+	return _u
+}
+
+// SetNillableBrowser sets the "browser" field if the given value is not nil.
+func (_u *AuditEntryUpdate) SetNillableBrowser(v *string) *AuditEntryUpdate {
+	if v != nil {
+		_u.SetBrowser(*v)
+	}
+	return _u
+}
+
+// SetPlatform sets the "platform" field.
+func (_u *AuditEntryUpdate) SetPlatform(v string) *AuditEntryUpdate {
+	_u.mutation.SetPlatform(v)
+	return _u
+}
+
+// SetNillablePlatform sets the "platform" field if the given value is not nil.
+func (_u *AuditEntryUpdate) SetNillablePlatform(v *string) *AuditEntryUpdate {
+	if v != nil {
+		_u.SetPlatform(*v)
+	}
+	return _u
+}
+
+// SetDeviceName sets the "device_name" field.
+func (_u *AuditEntryUpdate) SetDeviceName(v string) *AuditEntryUpdate {
+	_u.mutation.SetDeviceName(v)
+	return _u
+}
+
+// SetNillableDeviceName sets the "device_name" field if the given value is not nil.
+func (_u *AuditEntryUpdate) SetNillableDeviceName(v *string) *AuditEntryUpdate {
+	if v != nil {
+		_u.SetDeviceName(*v)
+	}
+	return _u
+}
+
 // Mutation returns the AuditEntryMutation object of the builder.
 func (_u *AuditEntryUpdate) Mutation() *AuditEntryMutation {
 	return _u.mutation
@@ -309,6 +365,18 @@ func (_u *AuditEntryUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.TargetName(); ok {
 		_spec.SetField(auditentry.FieldTargetName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ClientType(); ok {
+		_spec.SetField(auditentry.FieldClientType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Browser(); ok {
+		_spec.SetField(auditentry.FieldBrowser, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Platform(); ok {
+		_spec.SetField(auditentry.FieldPlatform, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DeviceName(); ok {
+		_spec.SetField(auditentry.FieldDeviceName, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -505,6 +573,62 @@ func (_u *AuditEntryUpdateOne) SetNillableTargetName(v *string) *AuditEntryUpdat
 	return _u
 }
 
+// SetClientType sets the "client_type" field.
+func (_u *AuditEntryUpdateOne) SetClientType(v string) *AuditEntryUpdateOne {
+	_u.mutation.SetClientType(v)
+	return _u
+}
+
+// SetNillableClientType sets the "client_type" field if the given value is not nil.
+func (_u *AuditEntryUpdateOne) SetNillableClientType(v *string) *AuditEntryUpdateOne {
+	if v != nil {
+		_u.SetClientType(*v)
+	}
+	return _u
+}
+
+// SetBrowser sets the "browser" field.
+func (_u *AuditEntryUpdateOne) SetBrowser(v string) *AuditEntryUpdateOne {
+	_u.mutation.SetBrowser(v)
+	return _u
+}
+
+// SetNillableBrowser sets the "browser" field if the given value is not nil.
+func (_u *AuditEntryUpdateOne) SetNillableBrowser(v *string) *AuditEntryUpdateOne {
+	if v != nil {
+		_u.SetBrowser(*v)
+	}
+	return _u
+}
+
+// SetPlatform sets the "platform" field.
+func (_u *AuditEntryUpdateOne) SetPlatform(v string) *AuditEntryUpdateOne {
+	_u.mutation.SetPlatform(v)
+	return _u
+}
+
+// SetNillablePlatform sets the "platform" field if the given value is not nil.
+func (_u *AuditEntryUpdateOne) SetNillablePlatform(v *string) *AuditEntryUpdateOne {
+	if v != nil {
+		_u.SetPlatform(*v)
+	}
+	return _u
+}
+
+// SetDeviceName sets the "device_name" field.
+func (_u *AuditEntryUpdateOne) SetDeviceName(v string) *AuditEntryUpdateOne {
+	_u.mutation.SetDeviceName(v)
+	return _u
+}
+
+// SetNillableDeviceName sets the "device_name" field if the given value is not nil.
+func (_u *AuditEntryUpdateOne) SetNillableDeviceName(v *string) *AuditEntryUpdateOne {
+	if v != nil {
+		_u.SetDeviceName(*v)
+	}
+	return _u
+}
+
 // Mutation returns the AuditEntryMutation object of the builder.
 func (_u *AuditEntryUpdateOne) Mutation() *AuditEntryMutation {
 	return _u.mutation
@@ -641,6 +765,18 @@ func (_u *AuditEntryUpdateOne) sqlSave(ctx context.Context) (_node *AuditEntry, 
 	}
 	if value, ok := _u.mutation.TargetName(); ok {
 		_spec.SetField(auditentry.FieldTargetName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ClientType(); ok {
+		_spec.SetField(auditentry.FieldClientType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Browser(); ok {
+		_spec.SetField(auditentry.FieldBrowser, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Platform(); ok {
+		_spec.SetField(auditentry.FieldPlatform, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DeviceName(); ok {
+		_spec.SetField(auditentry.FieldDeviceName, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditEntry{config: _u.config}

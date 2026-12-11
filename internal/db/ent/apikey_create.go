@@ -29,6 +29,12 @@ func (_c *APIKeyCreate) SetAccountID(v string) *APIKeyCreate {
 	return _c
 }
 
+// SetCiphertext sets the "ciphertext" field.
+func (_c *APIKeyCreate) SetCiphertext(v []byte) *APIKeyCreate {
+	_c.mutation.SetCiphertext(v)
+	return _c
+}
+
 // SetLastFour sets the "last_four" field.
 func (_c *APIKeyCreate) SetLastFour(v string) *APIKeyCreate {
 	_c.mutation.SetLastFour(v)
@@ -139,6 +145,10 @@ func (_c *APIKeyCreate) createSpec() (*APIKey, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.Ciphertext(); ok {
+		_spec.SetField(apikey.FieldCiphertext, field.TypeBytes, value)
+		_node.Ciphertext = value
+	}
 	if value, ok := _c.mutation.LastFour(); ok {
 		_spec.SetField(apikey.FieldLastFour, field.TypeString, value)
 		_node.LastFour = value
@@ -225,6 +235,24 @@ func (u *APIKeyUpsert) SetAccountID(v string) *APIKeyUpsert {
 // UpdateAccountID sets the "account_id" field to the value that was provided on create.
 func (u *APIKeyUpsert) UpdateAccountID() *APIKeyUpsert {
 	u.SetExcluded(apikey.FieldAccountID)
+	return u
+}
+
+// SetCiphertext sets the "ciphertext" field.
+func (u *APIKeyUpsert) SetCiphertext(v []byte) *APIKeyUpsert {
+	u.Set(apikey.FieldCiphertext, v)
+	return u
+}
+
+// UpdateCiphertext sets the "ciphertext" field to the value that was provided on create.
+func (u *APIKeyUpsert) UpdateCiphertext() *APIKeyUpsert {
+	u.SetExcluded(apikey.FieldCiphertext)
+	return u
+}
+
+// ClearCiphertext clears the value of the "ciphertext" field.
+func (u *APIKeyUpsert) ClearCiphertext() *APIKeyUpsert {
+	u.SetNull(apikey.FieldCiphertext)
 	return u
 }
 
@@ -317,6 +345,27 @@ func (u *APIKeyUpsertOne) SetAccountID(v string) *APIKeyUpsertOne {
 func (u *APIKeyUpsertOne) UpdateAccountID() *APIKeyUpsertOne {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateAccountID()
+	})
+}
+
+// SetCiphertext sets the "ciphertext" field.
+func (u *APIKeyUpsertOne) SetCiphertext(v []byte) *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetCiphertext(v)
+	})
+}
+
+// UpdateCiphertext sets the "ciphertext" field to the value that was provided on create.
+func (u *APIKeyUpsertOne) UpdateCiphertext() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateCiphertext()
+	})
+}
+
+// ClearCiphertext clears the value of the "ciphertext" field.
+func (u *APIKeyUpsertOne) ClearCiphertext() *APIKeyUpsertOne {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.ClearCiphertext()
 	})
 }
 
@@ -580,6 +629,27 @@ func (u *APIKeyUpsertBulk) SetAccountID(v string) *APIKeyUpsertBulk {
 func (u *APIKeyUpsertBulk) UpdateAccountID() *APIKeyUpsertBulk {
 	return u.Update(func(s *APIKeyUpsert) {
 		s.UpdateAccountID()
+	})
+}
+
+// SetCiphertext sets the "ciphertext" field.
+func (u *APIKeyUpsertBulk) SetCiphertext(v []byte) *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.SetCiphertext(v)
+	})
+}
+
+// UpdateCiphertext sets the "ciphertext" field to the value that was provided on create.
+func (u *APIKeyUpsertBulk) UpdateCiphertext() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.UpdateCiphertext()
+	})
+}
+
+// ClearCiphertext clears the value of the "ciphertext" field.
+func (u *APIKeyUpsertBulk) ClearCiphertext() *APIKeyUpsertBulk {
+	return u.Update(func(s *APIKeyUpsert) {
+		s.ClearCiphertext()
 	})
 }
 

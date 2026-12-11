@@ -22,6 +22,8 @@ message Account {
   string display_name = 7;
   // Linked Nostr public key as lowercase hexadecimal, empty when unset.
   string nostr_pubkey = 8;
+  // Saved display name or the name derived from the sign-in email address.
+  string effective_display_name = 9;
 }
 
 // Creates an account with an email address and password.
@@ -60,6 +62,8 @@ message LoginResponse {
   string token = 1;
   // Profile of the signed-in account.
   Account account = 2;
+  // One-time challenge to complete when an authenticator is enabled. Token and account are then empty.
+  string mfa_challenge = 3;
 }
 
 // Signs out of the session identified by the token in the request header.
@@ -97,6 +101,19 @@ message UpdateAccountResponse {
   Account account = 1;
 }
 
+message UpdateAccountNameRequest {
+  // Display name. An empty value restores the default.
+  string display_name = 1;
+}
+
+message UpdateAccountNameResponse {
+  Account account = 1;
+}
+
+message DeleteOwnAccountRequest {}
+
+message DeleteOwnAccountResponse {}
+
 // Lists the deployment's sign-in methods. No session is required.
 message GetAuthMethodsRequest {}
 
@@ -114,9 +131,9 @@ message GetAuthMethodsResponse {
   bool nostr_enabled = 5;
 }
 
-// Verifies identity with the current password and updates it.
+// Sets the first password or updates the current password.
 message ChangePasswordRequest {
-  // Current password.
+  // Current password. Omit when setting the first password for a verified session with a sign-in email.
   string old_password = 1;
   // New password, 10 to 1024 bytes.
   string new_password = 2;
@@ -151,6 +168,10 @@ message Session {
   string device_name = 7;
   // Most recent sign-in time in Unix milliseconds.
   int64 signed_in_at = 8;
+  // Trusted device ID, when the session belongs to a trusted installation.
+  string trusted_device_id = 9;
+  // Whether the current session can be marked as trusted with an authenticator code.
+  bool can_trust = 10;
 }
 
 // Lists the current account's active sign-in sessions.
@@ -160,6 +181,60 @@ message ListSessionsRequest {}
 message ListSessionsResponse {
   // Unexpired sessions, latest expiration first.
   repeated Session sessions = 1;
+  // Trusted devices, including those without an active session.
+  repeated TrustedDevice trusted_devices = 2;
+}
+
+message TrustedDevice {
+  string id = 1;
+  SessionClientType client_type = 2;
+  string browser = 3;
+  string platform = 4;
+  string device_name = 5;
+  // Time when the device was trusted, in Unix milliseconds.
+  int64 trusted_at = 6;
+}
+
+message TrustCurrentDeviceRequest {
+  // A current code from the enrolled authenticator application.
+  string code = 1;
+}
+
+message TrustCurrentDeviceResponse {}
+
+message RemoveTrustedDeviceRequest {
+  string id = 1;
+}
+
+message RemoveTrustedDeviceResponse {}
+
+message RevokeAllSessionsRequest {}
+
+message RevokeAllSessionsResponse {}
+
+message ListSecurityHistoryRequest {
+  // Continuation cursor returned by the previous page.
+  string cursor = 1;
+  // Page size. Nonpositive values use 50, and the maximum is 100.
+  int32 limit = 2;
+}
+
+message SecurityEvent {
+  int64 id = 1;
+  // Stable action identifier, such as account.login or account.password.change.
+  string action = 2;
+  // Event time in Unix milliseconds.
+  int64 occurred_at = 3;
+  SessionClientType client_type = 4;
+  string browser = 5;
+  string platform = 6;
+  string device_name = 7;
+}
+
+message ListSecurityHistoryResponse {
+  repeated SecurityEvent events = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
 }
 
 // Revokes a session on the current account.
@@ -171,15 +246,17 @@ message RevokeSessionRequest {
 // Confirms that the session revocation was processed.
 message RevokeSessionResponse {}
 
-// Gets the model relay API key summary for the current account.
+// Gets the model relay API key for the current account, replacing an unreadable key if necessary.
 message GetAPIKeyRequest {}
 
-// Model relay API key summary.
+// Current model relay API key and its metadata.
 message GetAPIKeyResponse {
-  // Last four characters of the configured key. Empty when there is no key.
+  // Last four characters of the current key.
   string last_four = 1;
-  // Key creation time in Unix milliseconds. Zero when there is no key.
+  // Key creation time in Unix milliseconds.
   int64 created_at = 2;
+  // Full model relay API key.
+  string token = 3;
 }
 
 // Creates a new model relay API key and invalidates the old key.
@@ -187,7 +264,7 @@ message RotateAPIKeyRequest {}
 
 // Newly issued model relay API key and its summary.
 message RotateAPIKeyResponse {
-  // Full new model relay API key, returned only in this response.
+  // Full new model relay API key.
   string token = 1;
   // Last four characters of the key.
   string last_four = 2;

@@ -32,6 +32,18 @@ func (f AccountFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AccountMutation", m)
 }
 
+// The AccountMFAFunc type is an adapter to allow the use of ordinary
+// function as AccountMFA mutator.
+type AccountMFAFunc func(context.Context, *ent.AccountMFAMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AccountMFAFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AccountMFAMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AccountMFAMutation", m)
+}
+
 // The AccountPreferenceFunc type is an adapter to allow the use of ordinary
 // function as AccountPreference mutator.
 type AccountPreferenceFunc func(context.Context, *ent.AccountPreferenceMutation) (ent.Value, error)
@@ -344,6 +356,18 @@ func (f ChannelPairingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChannelPairingMutation", m)
 }
 
+// The ChatFileUploadFunc type is an adapter to allow the use of ordinary
+// function as ChatFileUpload mutator.
+type ChatFileUploadFunc func(context.Context, *ent.ChatFileUploadMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ChatFileUploadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ChatFileUploadMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChatFileUploadMutation", m)
+}
+
 // The ClaraMessageReactionFunc type is an adapter to allow the use of ordinary
 // function as ClaraMessageReaction mutator.
 type ClaraMessageReactionFunc func(context.Context, *ent.ClaraMessageReactionMutation) (ent.Value, error)
@@ -402,6 +426,18 @@ func (f ConversationCreateRequestFunc) Mutate(ctx context.Context, m ent.Mutatio
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ConversationCreateRequestMutation", m)
+}
+
+// The ConversationFileReferenceFunc type is an adapter to allow the use of ordinary
+// function as ConversationFileReference mutator.
+type ConversationFileReferenceFunc func(context.Context, *ent.ConversationFileReferenceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ConversationFileReferenceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ConversationFileReferenceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ConversationFileReferenceMutation", m)
 }
 
 // The ConversationPlanFunc type is an adapter to allow the use of ordinary
@@ -560,6 +596,18 @@ func (f InstallationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.InstallationMutation", m)
 }
 
+// The LibraryBookmarkFunc type is an adapter to allow the use of ordinary
+// function as LibraryBookmark mutator.
+type LibraryBookmarkFunc func(context.Context, *ent.LibraryBookmarkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LibraryBookmarkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LibraryBookmarkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LibraryBookmarkMutation", m)
+}
+
 // The LoginGrantFunc type is an adapter to allow the use of ordinary
 // function as LoginGrant mutator.
 type LoginGrantFunc func(context.Context, *ent.LoginGrantMutation) (ent.Value, error)
@@ -570,6 +618,18 @@ func (f LoginGrantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LoginGrantMutation", m)
+}
+
+// The MFAChallengeFunc type is an adapter to allow the use of ordinary
+// function as MFAChallenge mutator.
+type MFAChallengeFunc func(context.Context, *ent.MFAChallengeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MFAChallengeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MFAChallengeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MFAChallengeMutation", m)
 }
 
 // The ManagedModelFunc type is an adapter to allow the use of ordinary
@@ -990,6 +1050,18 @@ func (f TrashItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TrashItemMutation", m)
+}
+
+// The TrustedDeviceFunc type is an adapter to allow the use of ordinary
+// function as TrustedDevice mutator.
+type TrustedDeviceFunc func(context.Context, *ent.TrustedDeviceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TrustedDeviceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TrustedDeviceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TrustedDeviceMutation", m)
 }
 
 // The TurnInputFunc type is an adapter to allow the use of ordinary

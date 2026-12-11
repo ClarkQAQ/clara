@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -68,7 +69,7 @@ func linkStatus(link *ent.ShareLink, now int64) string {
 }
 
 func shareLinkView(link *ent.ShareLink, box *secret.Box, now int64) (ShareLink, error) {
-	view := ShareLink{ID: nodeIDString(link.ID), Role: link.Role, Status: linkStatus(link, now),
+	view := ShareLink{ID: strconv.FormatInt(link.ID, 10), Role: link.Role, Status: linkStatus(link, now),
 		MaxAccounts: link.MaxAccounts, ExpiresAt: link.ExpiresAt, UsedAccounts: link.UsedAccounts}
 	if view.Status == ShareLinkActive {
 		token, err := box.OpenText(shareLinkTokenScope(link.TokenHash), link.TokenCiphertext)
@@ -98,11 +99,7 @@ func validShareLinkToken(token string) bool {
 func ownedLinkResource(ctx context.Context, client *ent.Client, actor string, target ShareTarget) (*ent.File, error) {
 	switch {
 	case target.EntryID != "" && target.SpaceID == "":
-		id, err := storageID(target.EntryID)
-		if err != nil {
-			return nil, err
-		}
-		return ownedShareNode(ctx, client, actor, id)
+		return ownedShareNode(ctx, client, actor, target.EntryID)
 	case target.SpaceID != "" && target.EntryID == "":
 		space, err := client.WikiSpace.Query().Where(wikispace.IDEQ(target.SpaceID), wikispace.OwnerIDEQ(actor), wikispace.DeletedAtEQ(0)).Only(ctx)
 		if err != nil {
@@ -144,7 +141,7 @@ func (s *Store) CreateShareLink(ctx context.Context, actor string, target ShareT
 		if err != nil {
 			return err
 		}
-		result = ShareLink{ID: nodeIDString(link.ID), Token: token, Role: link.Role, Status: ShareLinkActive,
+		result = ShareLink{ID: strconv.FormatInt(link.ID, 10), Token: token, Role: link.Role, Status: ShareLinkActive,
 			MaxAccounts: link.MaxAccounts, ExpiresAt: link.ExpiresAt}
 		return nil
 	})
@@ -177,9 +174,9 @@ func (s *Store) ListShareLinks(ctx context.Context, actor string, target ShareTa
 }
 
 func (s *Store) editShareLink(ctx context.Context, actor string, target ShareTarget, rawID string, edit func(*ent.Tx, *ent.ShareLink) error) error {
-	id, err := storageID(rawID)
-	if err != nil {
-		return err
+	id, err := strconv.ParseInt(rawID, 10, 64)
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != rawID {
+		return fs.ErrInvalid
 	}
 	return s.writeAccount(ctx, actor, true, func(tx *ent.Tx) error {
 		node, err := ownedLinkResource(ctx, tx.Client(), actor, target)
@@ -261,7 +258,7 @@ func openLinkedResource(preview *ShareLinkPreview, node *ent.File, status, role 
 	if preview.Kind == "space" {
 		preview.SpaceID = path.Base(string(node.Path))
 	} else {
-		preview.EntryID = nodeIDString(node.ID)
+		preview.EntryID = node.PublicID
 	}
 }
 
@@ -400,7 +397,7 @@ func (s *Store) joinLinkedResource(ctx context.Context, tx *ent.Tx, actor string
 			return err
 		}
 	}
-	return s.recordShareActivity(ctx, tx, node.ID, actor)
+	return s.recordShareActivity(ctx, tx, node.ID, node.PublicID, actor)
 }
 
 // BlockRemovedShareMember requires the resource owner's write lock.

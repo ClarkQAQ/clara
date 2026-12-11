@@ -3,6 +3,7 @@ package entstore
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"clara/internal/cache"
@@ -27,6 +28,16 @@ type AccountProfile struct {
 
 func (p AccountProfile) Label() string {
 	return AccountLabel(p.ID, p.DisplayName, p.Email, p.NostrPubkey)
+}
+
+func EffectiveDisplayName(displayName, email string) string {
+	if name := strings.TrimSpace(displayName); name != "" {
+		return name
+	}
+	if i := strings.LastIndexByte(email, '@'); i > 0 {
+		return email[:i]
+	}
+	return ""
 }
 
 func AccountLabel(id, displayName, email, nostrPubkey string) string {
@@ -168,7 +179,7 @@ func sessionIdentityChanged(ctx context.Context, mutation ent.Mutation) bool {
 		return false
 	}
 	return !mutation.Op().Is(ent.OpUpdate|ent.OpUpdateOne) || slices.ContainsFunc(mutation.Fields(), func(field string) bool {
-		return field != session.FieldSecurityVerifiedAt
+		return field != session.FieldSecurityVerifiedAt && field != session.FieldAuthenticatorID
 	})
 }
 

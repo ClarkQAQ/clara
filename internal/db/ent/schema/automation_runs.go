@@ -39,6 +39,7 @@ func (AutomationRun) Edges() []ent.Edge {
 
 func (AutomationRun) Indexes() []ent.Index {
 	return []ent.Index{
+		index.Fields("automation_id", "scheduled_at", "id").StorageKey("automation_run_history"),
 		index.Fields("next_attempt_at", "scheduled_at", "id").StorageKey("automation_pending_runs").Annotations(entsql.IndexWhere("delivered=FALSE")),
 	}
 }

@@ -65,14 +65,15 @@ type GetAccountSecurityResponse struct {
 	EmailChangeEnabled bool                   `protobuf:"varint,4,opt,name=email_change_enabled,json=emailChangeEnabled,proto3" json:"email_change_enabled,omitempty"`
 	AllowChanges       bool                   `protobuf:"varint,5,opt,name=allow_changes,json=allowChanges,proto3" json:"allow_changes,omitempty"`
 	// Whether this session passed a recent identity check for sensitive operations.
-	RecentlyVerified bool            `protobuf:"varint,6,opt,name=recently_verified,json=recentlyVerified,proto3" json:"recently_verified,omitempty"`
-	Passkeys         []*Passkey      `protobuf:"bytes,7,rep,name=passkeys,proto3" json:"passkeys,omitempty"`
-	OidcProviders    []*OIDCProvider `protobuf:"bytes,8,rep,name=oidc_providers,json=oidcProviders,proto3" json:"oidc_providers,omitempty"`
-	OidcIdentities   []*OIDCIdentity `protobuf:"bytes,9,rep,name=oidc_identities,json=oidcIdentities,proto3" json:"oidc_identities,omitempty"`
-	NostrEnabled     bool            `protobuf:"varint,10,opt,name=nostr_enabled,json=nostrEnabled,proto3" json:"nostr_enabled,omitempty"`
-	NostrPubkey      string          `protobuf:"bytes,11,opt,name=nostr_pubkey,json=nostrPubkey,proto3" json:"nostr_pubkey,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	RecentlyVerified     bool            `protobuf:"varint,6,opt,name=recently_verified,json=recentlyVerified,proto3" json:"recently_verified,omitempty"`
+	Passkeys             []*Passkey      `protobuf:"bytes,7,rep,name=passkeys,proto3" json:"passkeys,omitempty"`
+	OidcProviders        []*OIDCProvider `protobuf:"bytes,8,rep,name=oidc_providers,json=oidcProviders,proto3" json:"oidc_providers,omitempty"`
+	OidcIdentities       []*OIDCIdentity `protobuf:"bytes,9,rep,name=oidc_identities,json=oidcIdentities,proto3" json:"oidc_identities,omitempty"`
+	NostrEnabled         bool            `protobuf:"varint,10,opt,name=nostr_enabled,json=nostrEnabled,proto3" json:"nostr_enabled,omitempty"`
+	NostrPubkey          string          `protobuf:"bytes,11,opt,name=nostr_pubkey,json=nostrPubkey,proto3" json:"nostr_pubkey,omitempty"`
+	AuthenticatorEnabled bool            `protobuf:"varint,12,opt,name=authenticator_enabled,json=authenticatorEnabled,proto3" json:"authenticator_enabled,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetAccountSecurityResponse) Reset() {
@@ -180,6 +181,13 @@ func (x *GetAccountSecurityResponse) GetNostrPubkey() string {
 		return x.NostrPubkey
 	}
 	return ""
+}
+
+func (x *GetAccountSecurityResponse) GetAuthenticatorEnabled() bool {
+	if x != nil {
+		return x.AuthenticatorEnabled
+	}
+	return false
 }
 
 type Passkey struct {
@@ -1457,7 +1465,7 @@ var File_cloud_v1_account_security_proto protoreflect.FileDescriptor
 const file_cloud_v1_account_security_proto_rawDesc = "" +
 	"\n" +
 	"\x1fcloud/v1/account_security.proto\x12\bcloud.v1\x1a\x17cloud/v1/accounts.proto\"\x1b\n" +
-	"\x19GetAccountSecurityRequest\"\x8c\x04\n" +
+	"\x19GetAccountSecurityRequest\"\xc1\x04\n" +
 	"\x1aGetAccountSecurityResponse\x12!\n" +
 	"\fhas_password\x18\x01 \x01(\bR\vhasPassword\x12)\n" +
 	"\x10passkeys_enabled\x18\x02 \x01(\bR\x0fpasskeysEnabled\x12%\n" +
@@ -1470,7 +1478,8 @@ const file_cloud_v1_account_security_proto_rawDesc = "" +
 	"\x0foidc_identities\x18\t \x03(\v2\x16.cloud.v1.OIDCIdentityR\x0eoidcIdentities\x12#\n" +
 	"\rnostr_enabled\x18\n" +
 	" \x01(\bR\fnostrEnabled\x12!\n" +
-	"\fnostr_pubkey\x18\v \x01(\tR\vnostrPubkey\"n\n" +
+	"\fnostr_pubkey\x18\v \x01(\tR\vnostrPubkey\x123\n" +
+	"\x15authenticator_enabled\x18\f \x01(\bR\x14authenticatorEnabled\"n\n" +
 	"\aPasskey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +

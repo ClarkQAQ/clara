@@ -92,9 +92,11 @@ type Account struct {
 	// Display name. Empty when unset.
 	DisplayName string `protobuf:"bytes,7,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Linked Nostr public key as lowercase hexadecimal, empty when unset.
-	NostrPubkey   string `protobuf:"bytes,8,opt,name=nostr_pubkey,json=nostrPubkey,proto3" json:"nostr_pubkey,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NostrPubkey string `protobuf:"bytes,8,opt,name=nostr_pubkey,json=nostrPubkey,proto3" json:"nostr_pubkey,omitempty"`
+	// Saved display name or the name derived from the sign-in email address.
+	EffectiveDisplayName string `protobuf:"bytes,9,opt,name=effective_display_name,json=effectiveDisplayName,proto3" json:"effective_display_name,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Account) Reset() {
@@ -179,6 +181,13 @@ func (x *Account) GetDisplayName() string {
 func (x *Account) GetNostrPubkey() string {
 	if x != nil {
 		return x.NostrPubkey
+	}
+	return ""
+}
+
+func (x *Account) GetEffectiveDisplayName() string {
+	if x != nil {
+		return x.EffectiveDisplayName
 	}
 	return ""
 }
@@ -381,7 +390,9 @@ type LoginResponse struct {
 	// Session token to use as a Bearer credential in the Authorization request header.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	// Profile of the signed-in account.
-	Account       *Account `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	Account *Account `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
+	// One-time challenge to complete when an authenticator is enabled. Token and account are then empty.
+	MfaChallenge  string `protobuf:"bytes,3,opt,name=mfa_challenge,json=mfaChallenge,proto3" json:"mfa_challenge,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -428,6 +439,13 @@ func (x *LoginResponse) GetAccount() *Account {
 		return x.Account
 	}
 	return nil
+}
+
+func (x *LoginResponse) GetMfaChallenge() string {
+	if x != nil {
+		return x.MfaChallenge
+	}
+	return ""
 }
 
 // Signs out of the session identified by the token in the request header.
@@ -761,6 +779,167 @@ func (x *UpdateAccountResponse) GetAccount() *Account {
 	return nil
 }
 
+type UpdateAccountNameRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Display name. An empty value restores the default.
+	DisplayName   string `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateAccountNameRequest) Reset() {
+	*x = UpdateAccountNameRequest{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAccountNameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAccountNameRequest) ProtoMessage() {}
+
+func (x *UpdateAccountNameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAccountNameRequest.ProtoReflect.Descriptor instead.
+func (*UpdateAccountNameRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *UpdateAccountNameRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+type UpdateAccountNameResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       *Account               `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateAccountNameResponse) Reset() {
+	*x = UpdateAccountNameResponse{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateAccountNameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateAccountNameResponse) ProtoMessage() {}
+
+func (x *UpdateAccountNameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateAccountNameResponse.ProtoReflect.Descriptor instead.
+func (*UpdateAccountNameResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UpdateAccountNameResponse) GetAccount() *Account {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+type DeleteOwnAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOwnAccountRequest) Reset() {
+	*x = DeleteOwnAccountRequest{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOwnAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOwnAccountRequest) ProtoMessage() {}
+
+func (x *DeleteOwnAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOwnAccountRequest.ProtoReflect.Descriptor instead.
+func (*DeleteOwnAccountRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{15}
+}
+
+type DeleteOwnAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOwnAccountResponse) Reset() {
+	*x = DeleteOwnAccountResponse{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOwnAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOwnAccountResponse) ProtoMessage() {}
+
+func (x *DeleteOwnAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOwnAccountResponse.ProtoReflect.Descriptor instead.
+func (*DeleteOwnAccountResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{16}
+}
+
 // Lists the deployment's sign-in methods. No session is required.
 type GetAuthMethodsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -770,7 +949,7 @@ type GetAuthMethodsRequest struct {
 
 func (x *GetAuthMethodsRequest) Reset() {
 	*x = GetAuthMethodsRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[13]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +961,7 @@ func (x *GetAuthMethodsRequest) String() string {
 func (*GetAuthMethodsRequest) ProtoMessage() {}
 
 func (x *GetAuthMethodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[13]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +974,7 @@ func (x *GetAuthMethodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthMethodsRequest.ProtoReflect.Descriptor instead.
 func (*GetAuthMethodsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{17}
 }
 
 // Deployment registration and third-party sign-in configuration.
@@ -817,7 +996,7 @@ type GetAuthMethodsResponse struct {
 
 func (x *GetAuthMethodsResponse) Reset() {
 	*x = GetAuthMethodsResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[14]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +1008,7 @@ func (x *GetAuthMethodsResponse) String() string {
 func (*GetAuthMethodsResponse) ProtoMessage() {}
 
 func (x *GetAuthMethodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[14]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,7 +1021,7 @@ func (x *GetAuthMethodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthMethodsResponse.ProtoReflect.Descriptor instead.
 func (*GetAuthMethodsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetAuthMethodsResponse) GetRegistration() bool {
@@ -880,10 +1059,10 @@ func (x *GetAuthMethodsResponse) GetNostrEnabled() bool {
 	return false
 }
 
-// Verifies identity with the current password and updates it.
+// Sets the first password or updates the current password.
 type ChangePasswordRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Current password.
+	// Current password. Omit when setting the first password for a verified session with a sign-in email.
 	OldPassword string `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
 	// New password, 10 to 1024 bytes.
 	NewPassword   string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
@@ -893,7 +1072,7 @@ type ChangePasswordRequest struct {
 
 func (x *ChangePasswordRequest) Reset() {
 	*x = ChangePasswordRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[15]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -905,7 +1084,7 @@ func (x *ChangePasswordRequest) String() string {
 func (*ChangePasswordRequest) ProtoMessage() {}
 
 func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[15]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -918,7 +1097,7 @@ func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordRequest.ProtoReflect.Descriptor instead.
 func (*ChangePasswordRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ChangePasswordRequest) GetOldPassword() string {
@@ -944,7 +1123,7 @@ type ChangePasswordResponse struct {
 
 func (x *ChangePasswordResponse) Reset() {
 	*x = ChangePasswordResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[16]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1135,7 @@ func (x *ChangePasswordResponse) String() string {
 func (*ChangePasswordResponse) ProtoMessage() {}
 
 func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[16]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1148,7 @@ func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordResponse.ProtoReflect.Descriptor instead.
 func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{20}
 }
 
 // An active sign-in session for the current account.
@@ -990,14 +1169,18 @@ type Session struct {
 	// Name of the desktop device when known.
 	DeviceName string `protobuf:"bytes,7,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
 	// Most recent sign-in time in Unix milliseconds.
-	SignedInAt    int64 `protobuf:"varint,8,opt,name=signed_in_at,json=signedInAt,proto3" json:"signed_in_at,omitempty"`
+	SignedInAt int64 `protobuf:"varint,8,opt,name=signed_in_at,json=signedInAt,proto3" json:"signed_in_at,omitempty"`
+	// Trusted device ID, when the session belongs to a trusted installation.
+	TrustedDeviceId string `protobuf:"bytes,9,opt,name=trusted_device_id,json=trustedDeviceId,proto3" json:"trusted_device_id,omitempty"`
+	// Whether the current session can be marked as trusted with an authenticator code.
+	CanTrust      bool `protobuf:"varint,10,opt,name=can_trust,json=canTrust,proto3" json:"can_trust,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[17]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +1192,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[17]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +1205,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Session) GetId() string {
@@ -1081,6 +1264,20 @@ func (x *Session) GetSignedInAt() int64 {
 	return 0
 }
 
+func (x *Session) GetTrustedDeviceId() string {
+	if x != nil {
+		return x.TrustedDeviceId
+	}
+	return ""
+}
+
+func (x *Session) GetCanTrust() bool {
+	if x != nil {
+		return x.CanTrust
+	}
+	return false
+}
+
 // Lists the current account's active sign-in sessions.
 type ListSessionsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1090,7 +1287,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[18]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1102,7 +1299,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[18]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1115,21 +1312,23 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{18}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{22}
 }
 
 // Current account's session list.
 type ListSessionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unexpired sessions, latest expiration first.
-	Sessions      []*Session `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Sessions []*Session `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	// Trusted devices, including those without an active session.
+	TrustedDevices []*TrustedDevice `protobuf:"bytes,2,rep,name=trusted_devices,json=trustedDevices,proto3" json:"trusted_devices,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[19]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1141,7 +1340,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[19]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1154,7 +1353,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*Session {
@@ -1162,6 +1361,532 @@ func (x *ListSessionsResponse) GetSessions() []*Session {
 		return x.Sessions
 	}
 	return nil
+}
+
+func (x *ListSessionsResponse) GetTrustedDevices() []*TrustedDevice {
+	if x != nil {
+		return x.TrustedDevices
+	}
+	return nil
+}
+
+type TrustedDevice struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ClientType SessionClientType      `protobuf:"varint,2,opt,name=client_type,json=clientType,proto3,enum=cloud.v1.SessionClientType" json:"client_type,omitempty"`
+	Browser    string                 `protobuf:"bytes,3,opt,name=browser,proto3" json:"browser,omitempty"`
+	Platform   string                 `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
+	DeviceName string                 `protobuf:"bytes,5,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	// Time when the device was trusted, in Unix milliseconds.
+	TrustedAt     int64 `protobuf:"varint,6,opt,name=trusted_at,json=trustedAt,proto3" json:"trusted_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrustedDevice) Reset() {
+	*x = TrustedDevice{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrustedDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrustedDevice) ProtoMessage() {}
+
+func (x *TrustedDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrustedDevice.ProtoReflect.Descriptor instead.
+func (*TrustedDevice) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *TrustedDevice) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TrustedDevice) GetClientType() SessionClientType {
+	if x != nil {
+		return x.ClientType
+	}
+	return SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED
+}
+
+func (x *TrustedDevice) GetBrowser() string {
+	if x != nil {
+		return x.Browser
+	}
+	return ""
+}
+
+func (x *TrustedDevice) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *TrustedDevice) GetDeviceName() string {
+	if x != nil {
+		return x.DeviceName
+	}
+	return ""
+}
+
+func (x *TrustedDevice) GetTrustedAt() int64 {
+	if x != nil {
+		return x.TrustedAt
+	}
+	return 0
+}
+
+type TrustCurrentDeviceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A current code from the enrolled authenticator application.
+	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrustCurrentDeviceRequest) Reset() {
+	*x = TrustCurrentDeviceRequest{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrustCurrentDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrustCurrentDeviceRequest) ProtoMessage() {}
+
+func (x *TrustCurrentDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrustCurrentDeviceRequest.ProtoReflect.Descriptor instead.
+func (*TrustCurrentDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *TrustCurrentDeviceRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type TrustCurrentDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TrustCurrentDeviceResponse) Reset() {
+	*x = TrustCurrentDeviceResponse{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TrustCurrentDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TrustCurrentDeviceResponse) ProtoMessage() {}
+
+func (x *TrustCurrentDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TrustCurrentDeviceResponse.ProtoReflect.Descriptor instead.
+func (*TrustCurrentDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{26}
+}
+
+type RemoveTrustedDeviceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveTrustedDeviceRequest) Reset() {
+	*x = RemoveTrustedDeviceRequest{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveTrustedDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveTrustedDeviceRequest) ProtoMessage() {}
+
+func (x *RemoveTrustedDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveTrustedDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RemoveTrustedDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *RemoveTrustedDeviceRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemoveTrustedDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveTrustedDeviceResponse) Reset() {
+	*x = RemoveTrustedDeviceResponse{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveTrustedDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveTrustedDeviceResponse) ProtoMessage() {}
+
+func (x *RemoveTrustedDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveTrustedDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RemoveTrustedDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{28}
+}
+
+type RevokeAllSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAllSessionsRequest) Reset() {
+	*x = RevokeAllSessionsRequest{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAllSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAllSessionsRequest) ProtoMessage() {}
+
+func (x *RevokeAllSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAllSessionsRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAllSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{29}
+}
+
+type RevokeAllSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAllSessionsResponse) Reset() {
+	*x = RevokeAllSessionsResponse{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAllSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAllSessionsResponse) ProtoMessage() {}
+
+func (x *RevokeAllSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAllSessionsResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAllSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{30}
+}
+
+type ListSecurityHistoryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Continuation cursor returned by the previous page.
+	Cursor string `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// Page size. Nonpositive values use 50, and the maximum is 100.
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSecurityHistoryRequest) Reset() {
+	*x = ListSecurityHistoryRequest{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSecurityHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSecurityHistoryRequest) ProtoMessage() {}
+
+func (x *ListSecurityHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSecurityHistoryRequest.ProtoReflect.Descriptor instead.
+func (*ListSecurityHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListSecurityHistoryRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ListSecurityHistoryRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SecurityEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Stable action identifier, such as account.login or account.password.change.
+	Action string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	// Event time in Unix milliseconds.
+	OccurredAt    int64             `protobuf:"varint,3,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	ClientType    SessionClientType `protobuf:"varint,4,opt,name=client_type,json=clientType,proto3,enum=cloud.v1.SessionClientType" json:"client_type,omitempty"`
+	Browser       string            `protobuf:"bytes,5,opt,name=browser,proto3" json:"browser,omitempty"`
+	Platform      string            `protobuf:"bytes,6,opt,name=platform,proto3" json:"platform,omitempty"`
+	DeviceName    string            `protobuf:"bytes,7,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecurityEvent) Reset() {
+	*x = SecurityEvent{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecurityEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecurityEvent) ProtoMessage() {}
+
+func (x *SecurityEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecurityEvent.ProtoReflect.Descriptor instead.
+func (*SecurityEvent) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *SecurityEvent) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *SecurityEvent) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *SecurityEvent) GetOccurredAt() int64 {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return 0
+}
+
+func (x *SecurityEvent) GetClientType() SessionClientType {
+	if x != nil {
+		return x.ClientType
+	}
+	return SessionClientType_SESSION_CLIENT_TYPE_UNSPECIFIED
+}
+
+func (x *SecurityEvent) GetBrowser() string {
+	if x != nil {
+		return x.Browser
+	}
+	return ""
+}
+
+func (x *SecurityEvent) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *SecurityEvent) GetDeviceName() string {
+	if x != nil {
+		return x.DeviceName
+	}
+	return ""
+}
+
+type ListSecurityHistoryResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Events []*SecurityEvent       `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// Empty on the last page.
+	NextCursor    string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListSecurityHistoryResponse) Reset() {
+	*x = ListSecurityHistoryResponse{}
+	mi := &file_cloud_v1_accounts_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListSecurityHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListSecurityHistoryResponse) ProtoMessage() {}
+
+func (x *ListSecurityHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_accounts_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListSecurityHistoryResponse.ProtoReflect.Descriptor instead.
+func (*ListSecurityHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ListSecurityHistoryResponse) GetEvents() []*SecurityEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *ListSecurityHistoryResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
 }
 
 // Revokes a session on the current account.
@@ -1175,7 +1900,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[20]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1912,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[20]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1925,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RevokeSessionRequest) GetId() string {
@@ -1219,7 +1944,7 @@ type RevokeSessionResponse struct {
 
 func (x *RevokeSessionResponse) Reset() {
 	*x = RevokeSessionResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[21]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1956,7 @@ func (x *RevokeSessionResponse) String() string {
 func (*RevokeSessionResponse) ProtoMessage() {}
 
 func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[21]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,10 +1969,10 @@ func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{35}
 }
 
-// Gets the model relay API key summary for the current account.
+// Gets the model relay API key for the current account, replacing an unreadable key if necessary.
 type GetAPIKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1256,7 +1981,7 @@ type GetAPIKeyRequest struct {
 
 func (x *GetAPIKeyRequest) Reset() {
 	*x = GetAPIKeyRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[22]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1993,7 @@ func (x *GetAPIKeyRequest) String() string {
 func (*GetAPIKeyRequest) ProtoMessage() {}
 
 func (x *GetAPIKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[22]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,23 +2006,25 @@ func (x *GetAPIKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAPIKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetAPIKeyRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{36}
 }
 
-// Model relay API key summary.
+// Current model relay API key and its metadata.
 type GetAPIKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Last four characters of the configured key. Empty when there is no key.
+	// Last four characters of the current key.
 	LastFour string `protobuf:"bytes,1,opt,name=last_four,json=lastFour,proto3" json:"last_four,omitempty"`
-	// Key creation time in Unix milliseconds. Zero when there is no key.
-	CreatedAt     int64 `protobuf:"varint,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Key creation time in Unix milliseconds.
+	CreatedAt int64 `protobuf:"varint,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Full model relay API key.
+	Token         string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetAPIKeyResponse) Reset() {
 	*x = GetAPIKeyResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[23]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1309,7 +2036,7 @@ func (x *GetAPIKeyResponse) String() string {
 func (*GetAPIKeyResponse) ProtoMessage() {}
 
 func (x *GetAPIKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[23]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1322,7 +2049,7 @@ func (x *GetAPIKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAPIKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetAPIKeyResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetAPIKeyResponse) GetLastFour() string {
@@ -1339,6 +2066,13 @@ func (x *GetAPIKeyResponse) GetCreatedAt() int64 {
 	return 0
 }
 
+func (x *GetAPIKeyResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
 // Creates a new model relay API key and invalidates the old key.
 type RotateAPIKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1348,7 +2082,7 @@ type RotateAPIKeyRequest struct {
 
 func (x *RotateAPIKeyRequest) Reset() {
 	*x = RotateAPIKeyRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[24]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +2094,7 @@ func (x *RotateAPIKeyRequest) String() string {
 func (*RotateAPIKeyRequest) ProtoMessage() {}
 
 func (x *RotateAPIKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[24]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,13 +2107,13 @@ func (x *RotateAPIKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateAPIKeyRequest.ProtoReflect.Descriptor instead.
 func (*RotateAPIKeyRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{38}
 }
 
 // Newly issued model relay API key and its summary.
 type RotateAPIKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Full new model relay API key, returned only in this response.
+	// Full new model relay API key.
 	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	// Last four characters of the key.
 	LastFour      string `protobuf:"bytes,2,opt,name=last_four,json=lastFour,proto3" json:"last_four,omitempty"`
@@ -1389,7 +2123,7 @@ type RotateAPIKeyResponse struct {
 
 func (x *RotateAPIKeyResponse) Reset() {
 	*x = RotateAPIKeyResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[25]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1401,7 +2135,7 @@ func (x *RotateAPIKeyResponse) String() string {
 func (*RotateAPIKeyResponse) ProtoMessage() {}
 
 func (x *RotateAPIKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[25]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1414,7 +2148,7 @@ func (x *RotateAPIKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateAPIKeyResponse.ProtoReflect.Descriptor instead.
 func (*RotateAPIKeyResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RotateAPIKeyResponse) GetToken() string {
@@ -1456,7 +2190,7 @@ type ListAccountsRequest struct {
 
 func (x *ListAccountsRequest) Reset() {
 	*x = ListAccountsRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[26]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1468,7 +2202,7 @@ func (x *ListAccountsRequest) String() string {
 func (*ListAccountsRequest) ProtoMessage() {}
 
 func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[26]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1481,7 +2215,7 @@ func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListAccountsRequest) GetSearch() string {
@@ -1553,7 +2287,7 @@ type ListAccountsResponse struct {
 
 func (x *ListAccountsResponse) Reset() {
 	*x = ListAccountsResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[27]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1565,7 +2299,7 @@ func (x *ListAccountsResponse) String() string {
 func (*ListAccountsResponse) ProtoMessage() {}
 
 func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[27]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1578,7 +2312,7 @@ func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{27}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListAccountsResponse) GetAccounts() []*Account {
@@ -1608,7 +2342,7 @@ type CreateAccountRequest struct {
 
 func (x *CreateAccountRequest) Reset() {
 	*x = CreateAccountRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[28]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1620,7 +2354,7 @@ func (x *CreateAccountRequest) String() string {
 func (*CreateAccountRequest) ProtoMessage() {}
 
 func (x *CreateAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[28]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1633,7 +2367,7 @@ func (x *CreateAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAccountRequest.ProtoReflect.Descriptor instead.
 func (*CreateAccountRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{28}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CreateAccountRequest) GetEmail() string {
@@ -1661,7 +2395,7 @@ type CreateAccountResponse struct {
 
 func (x *CreateAccountResponse) Reset() {
 	*x = CreateAccountResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[29]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1673,7 +2407,7 @@ func (x *CreateAccountResponse) String() string {
 func (*CreateAccountResponse) ProtoMessage() {}
 
 func (x *CreateAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[29]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1686,7 +2420,7 @@ func (x *CreateAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAccountResponse.ProtoReflect.Descriptor instead.
 func (*CreateAccountResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{29}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CreateAccountResponse) GetAccount() *Account {
@@ -1707,7 +2441,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[30]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1719,7 +2453,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[30]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1732,7 +2466,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{30}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DeleteAccountRequest) GetId() string {
@@ -1751,7 +2485,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[31]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1763,7 +2497,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[31]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1776,7 +2510,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{31}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{45}
 }
 
 // Gets usage for the current account.
@@ -1788,7 +2522,7 @@ type GetUsageRequest struct {
 
 func (x *GetUsageRequest) Reset() {
 	*x = GetUsageRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[32]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1800,7 +2534,7 @@ func (x *GetUsageRequest) String() string {
 func (*GetUsageRequest) ProtoMessage() {}
 
 func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[32]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1813,7 +2547,7 @@ func (x *GetUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetUsageRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{32}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{46}
 }
 
 // Current account token and storage usage and quotas.
@@ -1833,7 +2567,7 @@ type GetUsageResponse struct {
 
 func (x *GetUsageResponse) Reset() {
 	*x = GetUsageResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[33]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +2579,7 @@ func (x *GetUsageResponse) String() string {
 func (*GetUsageResponse) ProtoMessage() {}
 
 func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[33]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +2592,7 @@ func (x *GetUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetUsageResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{33}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetUsageResponse) GetTokens() int64 {
@@ -1910,7 +2644,7 @@ type EditAccountRequest struct {
 
 func (x *EditAccountRequest) Reset() {
 	*x = EditAccountRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[34]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1922,7 +2656,7 @@ func (x *EditAccountRequest) String() string {
 func (*EditAccountRequest) ProtoMessage() {}
 
 func (x *EditAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[34]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1935,7 +2669,7 @@ func (x *EditAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditAccountRequest.ProtoReflect.Descriptor instead.
 func (*EditAccountRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{34}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *EditAccountRequest) GetId() string {
@@ -1991,7 +2725,7 @@ type EditAccountResponse struct {
 
 func (x *EditAccountResponse) Reset() {
 	*x = EditAccountResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[35]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2003,7 +2737,7 @@ func (x *EditAccountResponse) String() string {
 func (*EditAccountResponse) ProtoMessage() {}
 
 func (x *EditAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[35]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2016,7 +2750,7 @@ func (x *EditAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditAccountResponse.ProtoReflect.Descriptor instead.
 func (*EditAccountResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{35}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *EditAccountResponse) GetAccount() *Account {
@@ -2037,7 +2771,7 @@ type IssueLoginLinkRequest struct {
 
 func (x *IssueLoginLinkRequest) Reset() {
 	*x = IssueLoginLinkRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[36]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2049,7 +2783,7 @@ func (x *IssueLoginLinkRequest) String() string {
 func (*IssueLoginLinkRequest) ProtoMessage() {}
 
 func (x *IssueLoginLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[36]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2062,7 +2796,7 @@ func (x *IssueLoginLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueLoginLinkRequest.ProtoReflect.Descriptor instead.
 func (*IssueLoginLinkRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{36}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *IssueLoginLinkRequest) GetId() string {
@@ -2085,7 +2819,7 @@ type IssueLoginLinkResponse struct {
 
 func (x *IssueLoginLinkResponse) Reset() {
 	*x = IssueLoginLinkResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[37]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2097,7 +2831,7 @@ func (x *IssueLoginLinkResponse) String() string {
 func (*IssueLoginLinkResponse) ProtoMessage() {}
 
 func (x *IssueLoginLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[37]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2110,7 +2844,7 @@ func (x *IssueLoginLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueLoginLinkResponse.ProtoReflect.Descriptor instead.
 func (*IssueLoginLinkResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{37}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *IssueLoginLinkResponse) GetGrant() string {
@@ -2138,7 +2872,7 @@ type RedeemLoginLinkRequest struct {
 
 func (x *RedeemLoginLinkRequest) Reset() {
 	*x = RedeemLoginLinkRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[38]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2150,7 +2884,7 @@ func (x *RedeemLoginLinkRequest) String() string {
 func (*RedeemLoginLinkRequest) ProtoMessage() {}
 
 func (x *RedeemLoginLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[38]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2163,7 +2897,7 @@ func (x *RedeemLoginLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemLoginLinkRequest.ProtoReflect.Descriptor instead.
 func (*RedeemLoginLinkRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{38}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *RedeemLoginLinkRequest) GetGrant() string {
@@ -2186,7 +2920,7 @@ type RedeemLoginLinkResponse struct {
 
 func (x *RedeemLoginLinkResponse) Reset() {
 	*x = RedeemLoginLinkResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[39]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2198,7 +2932,7 @@ func (x *RedeemLoginLinkResponse) String() string {
 func (*RedeemLoginLinkResponse) ProtoMessage() {}
 
 func (x *RedeemLoginLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[39]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2211,7 +2945,7 @@ func (x *RedeemLoginLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedeemLoginLinkResponse.ProtoReflect.Descriptor instead.
 func (*RedeemLoginLinkResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{39}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RedeemLoginLinkResponse) GetToken() string {
@@ -2239,7 +2973,7 @@ type GetAdminAccountRequest struct {
 
 func (x *GetAdminAccountRequest) Reset() {
 	*x = GetAdminAccountRequest{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[40]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2985,7 @@ func (x *GetAdminAccountRequest) String() string {
 func (*GetAdminAccountRequest) ProtoMessage() {}
 
 func (x *GetAdminAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[40]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2998,7 @@ func (x *GetAdminAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAdminAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetAdminAccountRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{40}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetAdminAccountRequest) GetId() string {
@@ -2285,7 +3019,7 @@ type GetAdminAccountResponse struct {
 
 func (x *GetAdminAccountResponse) Reset() {
 	*x = GetAdminAccountResponse{}
-	mi := &file_cloud_v1_accounts_proto_msgTypes[41]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +3031,7 @@ func (x *GetAdminAccountResponse) String() string {
 func (*GetAdminAccountResponse) ProtoMessage() {}
 
 func (x *GetAdminAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_accounts_proto_msgTypes[41]
+	mi := &file_cloud_v1_accounts_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +3044,7 @@ func (x *GetAdminAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAdminAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetAdminAccountResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{41}
+	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetAdminAccountResponse) GetAccount() *Account {
@@ -2324,7 +3058,7 @@ var File_cloud_v1_accounts_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\n" +
-	"\x17cloud/v1/accounts.proto\x12\bcloud.v1\"\xe9\x01\n" +
+	"\x17cloud/v1/accounts.proto\x12\bcloud.v1\"\x9f\x02\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x14\n" +
@@ -2334,7 +3068,8 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\x03R\tcreatedAt\x12!\n" +
 	"\fdisplay_name\x18\a \x01(\tR\vdisplayName\x12!\n" +
-	"\fnostr_pubkey\x18\b \x01(\tR\vnostrPubkey\"~\n" +
+	"\fnostr_pubkey\x18\b \x01(\tR\vnostrPubkey\x124\n" +
+	"\x16effective_display_name\x18\t \x01(\tR\x14effectiveDisplayName\"~\n" +
 	"\x0fRegisterRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1a\n" +
@@ -2348,10 +3083,11 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1d\n" +
 	"\n" +
-	"browser_id\x18\x03 \x01(\tR\tbrowserId\"R\n" +
+	"browser_id\x18\x03 \x01(\tR\tbrowserId\"w\n" +
 	"\rLoginResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12+\n" +
-	"\aaccount\x18\x02 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"\x0f\n" +
+	"\aaccount\x18\x02 \x01(\v2\x11.cloud.v1.AccountR\aaccount\x12#\n" +
+	"\rmfa_challenge\x18\x03 \x01(\tR\fmfaChallenge\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse\"\x13\n" +
 	"\x11GetAccountRequest\"A\n" +
@@ -2363,7 +3099,13 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x14UpdateAccountRequest\x12!\n" +
 	"\fdetails_live\x18\x01 \x01(\bR\vdetailsLive\"D\n" +
 	"\x15UpdateAccountResponse\x12+\n" +
-	"\aaccount\x18\x01 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"\x17\n" +
+	"\aaccount\x18\x01 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"=\n" +
+	"\x18UpdateAccountNameRequest\x12!\n" +
+	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\"H\n" +
+	"\x19UpdateAccountNameResponse\x12+\n" +
+	"\aaccount\x18\x01 \x01(\v2\x11.cloud.v1.AccountR\aaccount\"\x19\n" +
+	"\x17DeleteOwnAccountRequest\"\x1a\n" +
+	"\x18DeleteOwnAccountResponse\"\x17\n" +
 	"\x15GetAuthMethodsRequest\"\xc7\x01\n" +
 	"\x16GetAuthMethodsResponse\x12\"\n" +
 	"\fregistration\x18\x01 \x01(\bR\fregistration\x12\x12\n" +
@@ -2374,7 +3116,7 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x15ChangePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
 	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"\x89\x02\n" +
+	"\x16ChangePasswordResponse\"\xd2\x02\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2387,18 +3129,59 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\vdevice_name\x18\a \x01(\tR\n" +
 	"deviceName\x12 \n" +
 	"\fsigned_in_at\x18\b \x01(\x03R\n" +
-	"signedInAt\"\x15\n" +
-	"\x13ListSessionsRequest\"E\n" +
+	"signedInAt\x12*\n" +
+	"\x11trusted_device_id\x18\t \x01(\tR\x0ftrustedDeviceId\x12\x1b\n" +
+	"\tcan_trust\x18\n" +
+	" \x01(\bR\bcanTrust\"\x15\n" +
+	"\x13ListSessionsRequest\"\x87\x01\n" +
 	"\x14ListSessionsResponse\x12-\n" +
-	"\bsessions\x18\x01 \x03(\v2\x11.cloud.v1.SessionR\bsessions\"&\n" +
+	"\bsessions\x18\x01 \x03(\v2\x11.cloud.v1.SessionR\bsessions\x12@\n" +
+	"\x0ftrusted_devices\x18\x02 \x03(\v2\x17.cloud.v1.TrustedDeviceR\x0etrustedDevices\"\xd3\x01\n" +
+	"\rTrustedDevice\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12<\n" +
+	"\vclient_type\x18\x02 \x01(\x0e2\x1b.cloud.v1.SessionClientTypeR\n" +
+	"clientType\x12\x18\n" +
+	"\abrowser\x18\x03 \x01(\tR\abrowser\x12\x1a\n" +
+	"\bplatform\x18\x04 \x01(\tR\bplatform\x12\x1f\n" +
+	"\vdevice_name\x18\x05 \x01(\tR\n" +
+	"deviceName\x12\x1d\n" +
+	"\n" +
+	"trusted_at\x18\x06 \x01(\x03R\ttrustedAt\"/\n" +
+	"\x19TrustCurrentDeviceRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"\x1c\n" +
+	"\x1aTrustCurrentDeviceResponse\",\n" +
+	"\x1aRemoveTrustedDeviceRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x1d\n" +
+	"\x1bRemoveTrustedDeviceResponse\"\x1a\n" +
+	"\x18RevokeAllSessionsRequest\"\x1b\n" +
+	"\x19RevokeAllSessionsResponse\"J\n" +
+	"\x1aListSecurityHistoryRequest\x12\x16\n" +
+	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"\xed\x01\n" +
+	"\rSecurityEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x16\n" +
+	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1f\n" +
+	"\voccurred_at\x18\x03 \x01(\x03R\n" +
+	"occurredAt\x12<\n" +
+	"\vclient_type\x18\x04 \x01(\x0e2\x1b.cloud.v1.SessionClientTypeR\n" +
+	"clientType\x12\x18\n" +
+	"\abrowser\x18\x05 \x01(\tR\abrowser\x12\x1a\n" +
+	"\bplatform\x18\x06 \x01(\tR\bplatform\x12\x1f\n" +
+	"\vdevice_name\x18\a \x01(\tR\n" +
+	"deviceName\"o\n" +
+	"\x1bListSecurityHistoryResponse\x12/\n" +
+	"\x06events\x18\x01 \x03(\v2\x17.cloud.v1.SecurityEventR\x06events\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"&\n" +
 	"\x14RevokeSessionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
 	"\x15RevokeSessionResponse\"\x12\n" +
-	"\x10GetAPIKeyRequest\"O\n" +
+	"\x10GetAPIKeyRequest\"e\n" +
 	"\x11GetAPIKeyResponse\x12\x1b\n" +
 	"\tlast_four\x18\x01 \x01(\tR\blastFour\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x02 \x01(\x03R\tcreatedAt\"\x15\n" +
+	"created_at\x18\x02 \x01(\x03R\tcreatedAt\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\"\x15\n" +
 	"\x13RotateAPIKeyRequest\"I\n" +
 	"\x14RotateAPIKeyResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1b\n" +
@@ -2478,69 +3261,88 @@ func file_cloud_v1_accounts_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_accounts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_cloud_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_cloud_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_cloud_v1_accounts_proto_goTypes = []any{
-	(SessionClientType)(0),           // 0: cloud.v1.SessionClientType
-	(*Account)(nil),                  // 1: cloud.v1.Account
-	(*RegisterRequest)(nil),          // 2: cloud.v1.RegisterRequest
-	(*RegisterResponse)(nil),         // 3: cloud.v1.RegisterResponse
-	(*LoginRequest)(nil),             // 4: cloud.v1.LoginRequest
-	(*LoginResponse)(nil),            // 5: cloud.v1.LoginResponse
-	(*LogoutRequest)(nil),            // 6: cloud.v1.LogoutRequest
-	(*LogoutResponse)(nil),           // 7: cloud.v1.LogoutResponse
-	(*GetAccountRequest)(nil),        // 8: cloud.v1.GetAccountRequest
-	(*GetAccountResponse)(nil),       // 9: cloud.v1.GetAccountResponse
-	(*GetHomeGreetingsRequest)(nil),  // 10: cloud.v1.GetHomeGreetingsRequest
-	(*GetHomeGreetingsResponse)(nil), // 11: cloud.v1.GetHomeGreetingsResponse
-	(*UpdateAccountRequest)(nil),     // 12: cloud.v1.UpdateAccountRequest
-	(*UpdateAccountResponse)(nil),    // 13: cloud.v1.UpdateAccountResponse
-	(*GetAuthMethodsRequest)(nil),    // 14: cloud.v1.GetAuthMethodsRequest
-	(*GetAuthMethodsResponse)(nil),   // 15: cloud.v1.GetAuthMethodsResponse
-	(*ChangePasswordRequest)(nil),    // 16: cloud.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),   // 17: cloud.v1.ChangePasswordResponse
-	(*Session)(nil),                  // 18: cloud.v1.Session
-	(*ListSessionsRequest)(nil),      // 19: cloud.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),     // 20: cloud.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),     // 21: cloud.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),    // 22: cloud.v1.RevokeSessionResponse
-	(*GetAPIKeyRequest)(nil),         // 23: cloud.v1.GetAPIKeyRequest
-	(*GetAPIKeyResponse)(nil),        // 24: cloud.v1.GetAPIKeyResponse
-	(*RotateAPIKeyRequest)(nil),      // 25: cloud.v1.RotateAPIKeyRequest
-	(*RotateAPIKeyResponse)(nil),     // 26: cloud.v1.RotateAPIKeyResponse
-	(*ListAccountsRequest)(nil),      // 27: cloud.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),     // 28: cloud.v1.ListAccountsResponse
-	(*CreateAccountRequest)(nil),     // 29: cloud.v1.CreateAccountRequest
-	(*CreateAccountResponse)(nil),    // 30: cloud.v1.CreateAccountResponse
-	(*DeleteAccountRequest)(nil),     // 31: cloud.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),    // 32: cloud.v1.DeleteAccountResponse
-	(*GetUsageRequest)(nil),          // 33: cloud.v1.GetUsageRequest
-	(*GetUsageResponse)(nil),         // 34: cloud.v1.GetUsageResponse
-	(*EditAccountRequest)(nil),       // 35: cloud.v1.EditAccountRequest
-	(*EditAccountResponse)(nil),      // 36: cloud.v1.EditAccountResponse
-	(*IssueLoginLinkRequest)(nil),    // 37: cloud.v1.IssueLoginLinkRequest
-	(*IssueLoginLinkResponse)(nil),   // 38: cloud.v1.IssueLoginLinkResponse
-	(*RedeemLoginLinkRequest)(nil),   // 39: cloud.v1.RedeemLoginLinkRequest
-	(*RedeemLoginLinkResponse)(nil),  // 40: cloud.v1.RedeemLoginLinkResponse
-	(*GetAdminAccountRequest)(nil),   // 41: cloud.v1.GetAdminAccountRequest
-	(*GetAdminAccountResponse)(nil),  // 42: cloud.v1.GetAdminAccountResponse
+	(SessionClientType)(0),              // 0: cloud.v1.SessionClientType
+	(*Account)(nil),                     // 1: cloud.v1.Account
+	(*RegisterRequest)(nil),             // 2: cloud.v1.RegisterRequest
+	(*RegisterResponse)(nil),            // 3: cloud.v1.RegisterResponse
+	(*LoginRequest)(nil),                // 4: cloud.v1.LoginRequest
+	(*LoginResponse)(nil),               // 5: cloud.v1.LoginResponse
+	(*LogoutRequest)(nil),               // 6: cloud.v1.LogoutRequest
+	(*LogoutResponse)(nil),              // 7: cloud.v1.LogoutResponse
+	(*GetAccountRequest)(nil),           // 8: cloud.v1.GetAccountRequest
+	(*GetAccountResponse)(nil),          // 9: cloud.v1.GetAccountResponse
+	(*GetHomeGreetingsRequest)(nil),     // 10: cloud.v1.GetHomeGreetingsRequest
+	(*GetHomeGreetingsResponse)(nil),    // 11: cloud.v1.GetHomeGreetingsResponse
+	(*UpdateAccountRequest)(nil),        // 12: cloud.v1.UpdateAccountRequest
+	(*UpdateAccountResponse)(nil),       // 13: cloud.v1.UpdateAccountResponse
+	(*UpdateAccountNameRequest)(nil),    // 14: cloud.v1.UpdateAccountNameRequest
+	(*UpdateAccountNameResponse)(nil),   // 15: cloud.v1.UpdateAccountNameResponse
+	(*DeleteOwnAccountRequest)(nil),     // 16: cloud.v1.DeleteOwnAccountRequest
+	(*DeleteOwnAccountResponse)(nil),    // 17: cloud.v1.DeleteOwnAccountResponse
+	(*GetAuthMethodsRequest)(nil),       // 18: cloud.v1.GetAuthMethodsRequest
+	(*GetAuthMethodsResponse)(nil),      // 19: cloud.v1.GetAuthMethodsResponse
+	(*ChangePasswordRequest)(nil),       // 20: cloud.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),      // 21: cloud.v1.ChangePasswordResponse
+	(*Session)(nil),                     // 22: cloud.v1.Session
+	(*ListSessionsRequest)(nil),         // 23: cloud.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),        // 24: cloud.v1.ListSessionsResponse
+	(*TrustedDevice)(nil),               // 25: cloud.v1.TrustedDevice
+	(*TrustCurrentDeviceRequest)(nil),   // 26: cloud.v1.TrustCurrentDeviceRequest
+	(*TrustCurrentDeviceResponse)(nil),  // 27: cloud.v1.TrustCurrentDeviceResponse
+	(*RemoveTrustedDeviceRequest)(nil),  // 28: cloud.v1.RemoveTrustedDeviceRequest
+	(*RemoveTrustedDeviceResponse)(nil), // 29: cloud.v1.RemoveTrustedDeviceResponse
+	(*RevokeAllSessionsRequest)(nil),    // 30: cloud.v1.RevokeAllSessionsRequest
+	(*RevokeAllSessionsResponse)(nil),   // 31: cloud.v1.RevokeAllSessionsResponse
+	(*ListSecurityHistoryRequest)(nil),  // 32: cloud.v1.ListSecurityHistoryRequest
+	(*SecurityEvent)(nil),               // 33: cloud.v1.SecurityEvent
+	(*ListSecurityHistoryResponse)(nil), // 34: cloud.v1.ListSecurityHistoryResponse
+	(*RevokeSessionRequest)(nil),        // 35: cloud.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),       // 36: cloud.v1.RevokeSessionResponse
+	(*GetAPIKeyRequest)(nil),            // 37: cloud.v1.GetAPIKeyRequest
+	(*GetAPIKeyResponse)(nil),           // 38: cloud.v1.GetAPIKeyResponse
+	(*RotateAPIKeyRequest)(nil),         // 39: cloud.v1.RotateAPIKeyRequest
+	(*RotateAPIKeyResponse)(nil),        // 40: cloud.v1.RotateAPIKeyResponse
+	(*ListAccountsRequest)(nil),         // 41: cloud.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),        // 42: cloud.v1.ListAccountsResponse
+	(*CreateAccountRequest)(nil),        // 43: cloud.v1.CreateAccountRequest
+	(*CreateAccountResponse)(nil),       // 44: cloud.v1.CreateAccountResponse
+	(*DeleteAccountRequest)(nil),        // 45: cloud.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),       // 46: cloud.v1.DeleteAccountResponse
+	(*GetUsageRequest)(nil),             // 47: cloud.v1.GetUsageRequest
+	(*GetUsageResponse)(nil),            // 48: cloud.v1.GetUsageResponse
+	(*EditAccountRequest)(nil),          // 49: cloud.v1.EditAccountRequest
+	(*EditAccountResponse)(nil),         // 50: cloud.v1.EditAccountResponse
+	(*IssueLoginLinkRequest)(nil),       // 51: cloud.v1.IssueLoginLinkRequest
+	(*IssueLoginLinkResponse)(nil),      // 52: cloud.v1.IssueLoginLinkResponse
+	(*RedeemLoginLinkRequest)(nil),      // 53: cloud.v1.RedeemLoginLinkRequest
+	(*RedeemLoginLinkResponse)(nil),     // 54: cloud.v1.RedeemLoginLinkResponse
+	(*GetAdminAccountRequest)(nil),      // 55: cloud.v1.GetAdminAccountRequest
+	(*GetAdminAccountResponse)(nil),     // 56: cloud.v1.GetAdminAccountResponse
 }
 var file_cloud_v1_accounts_proto_depIdxs = []int32{
 	1,  // 0: cloud.v1.RegisterResponse.account:type_name -> cloud.v1.Account
 	1,  // 1: cloud.v1.LoginResponse.account:type_name -> cloud.v1.Account
 	1,  // 2: cloud.v1.GetAccountResponse.account:type_name -> cloud.v1.Account
 	1,  // 3: cloud.v1.UpdateAccountResponse.account:type_name -> cloud.v1.Account
-	0,  // 4: cloud.v1.Session.client_type:type_name -> cloud.v1.SessionClientType
-	18, // 5: cloud.v1.ListSessionsResponse.sessions:type_name -> cloud.v1.Session
-	1,  // 6: cloud.v1.ListAccountsResponse.accounts:type_name -> cloud.v1.Account
-	1,  // 7: cloud.v1.CreateAccountResponse.account:type_name -> cloud.v1.Account
-	1,  // 8: cloud.v1.EditAccountResponse.account:type_name -> cloud.v1.Account
-	1,  // 9: cloud.v1.RedeemLoginLinkResponse.account:type_name -> cloud.v1.Account
-	1,  // 10: cloud.v1.GetAdminAccountResponse.account:type_name -> cloud.v1.Account
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	1,  // 4: cloud.v1.UpdateAccountNameResponse.account:type_name -> cloud.v1.Account
+	0,  // 5: cloud.v1.Session.client_type:type_name -> cloud.v1.SessionClientType
+	22, // 6: cloud.v1.ListSessionsResponse.sessions:type_name -> cloud.v1.Session
+	25, // 7: cloud.v1.ListSessionsResponse.trusted_devices:type_name -> cloud.v1.TrustedDevice
+	0,  // 8: cloud.v1.TrustedDevice.client_type:type_name -> cloud.v1.SessionClientType
+	0,  // 9: cloud.v1.SecurityEvent.client_type:type_name -> cloud.v1.SessionClientType
+	33, // 10: cloud.v1.ListSecurityHistoryResponse.events:type_name -> cloud.v1.SecurityEvent
+	1,  // 11: cloud.v1.ListAccountsResponse.accounts:type_name -> cloud.v1.Account
+	1,  // 12: cloud.v1.CreateAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 13: cloud.v1.EditAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 14: cloud.v1.RedeemLoginLinkResponse.account:type_name -> cloud.v1.Account
+	1,  // 15: cloud.v1.GetAdminAccountResponse.account:type_name -> cloud.v1.Account
+	16, // [16:16] is the sub-list for method output_type
+	16, // [16:16] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_accounts_proto_init() }
@@ -2548,15 +3350,15 @@ func file_cloud_v1_accounts_proto_init() {
 	if File_cloud_v1_accounts_proto != nil {
 		return
 	}
-	file_cloud_v1_accounts_proto_msgTypes[26].OneofWrappers = []any{}
-	file_cloud_v1_accounts_proto_msgTypes[34].OneofWrappers = []any{}
+	file_cloud_v1_accounts_proto_msgTypes[40].OneofWrappers = []any{}
+	file_cloud_v1_accounts_proto_msgTypes[48].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_accounts_proto_rawDesc), len(file_cloud_v1_accounts_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   42,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

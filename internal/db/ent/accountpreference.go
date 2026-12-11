@@ -35,6 +35,8 @@ type AccountPreference struct {
 	ComposerVersion int64 `json:"composer_version,omitempty"`
 	// DeleteConversationFiles holds the value of the "delete_conversation_files" field.
 	DeleteConversationFiles bool `json:"delete_conversation_files,omitempty"`
+	// LibraryNotificationsRead holds the value of the "library_notifications_read" field.
+	LibraryNotificationsRead int64 `json:"library_notifications_read,omitempty"`
 	// CalendarTimezone holds the value of the "calendar_timezone" field.
 	CalendarTimezone string `json:"calendar_timezone,omitempty"`
 	// CalendarShowLunar holds the value of the "calendar_show_lunar" field.
@@ -76,7 +78,7 @@ func (*AccountPreference) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case accountpreference.FieldDeleteConversationFiles, accountpreference.FieldCalendarShowLunar:
 			values[i] = new(sql.NullBool)
-		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion, accountpreference.FieldCalendarVersion:
+		case accountpreference.FieldID, accountpreference.FieldAppearanceVersion, accountpreference.FieldSidebarVersion, accountpreference.FieldComposerVersion, accountpreference.FieldLibraryNotificationsRead, accountpreference.FieldCalendarVersion:
 			values[i] = new(sql.NullInt64)
 		case accountpreference.FieldAccountID, accountpreference.FieldCalendarTimezone:
 			values[i] = new(sql.NullString)
@@ -154,6 +156,12 @@ func (_m *AccountPreference) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field delete_conversation_files", values[i])
 			} else if value.Valid {
 				_m.DeleteConversationFiles = value.Bool
+			}
+		case accountpreference.FieldLibraryNotificationsRead:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field library_notifications_read", values[i])
+			} else if value.Valid {
+				_m.LibraryNotificationsRead = value.Int64
 			}
 		case accountpreference.FieldCalendarTimezone:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -237,6 +245,9 @@ func (_m *AccountPreference) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("delete_conversation_files=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DeleteConversationFiles))
+	builder.WriteString(", ")
+	builder.WriteString("library_notifications_read=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LibraryNotificationsRead))
 	builder.WriteString(", ")
 	builder.WriteString("calendar_timezone=")
 	builder.WriteString(_m.CalendarTimezone)

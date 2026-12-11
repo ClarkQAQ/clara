@@ -291,9 +291,13 @@ type SidebarSettings struct {
 	// Legacy flag for hiding project conversations.
 	HideProjectChats bool `protobuf:"varint,6,opt,name=hide_project_chats,json=hideProjectChats,proto3" json:"hide_project_chats,omitempty"`
 	// Conversation type filter, one of all, ordinary, or project. Empty leaves it unset.
-	ChatType      string `protobuf:"bytes,7,opt,name=chat_type,json=chatType,proto3" json:"chat_type,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ChatType string `protobuf:"bytes,7,opt,name=chat_type,json=chatType,proto3" json:"chat_type,omitempty"`
+	// Ordered workspace destination identifiers.
+	DestinationOrder []string `protobuf:"bytes,8,rep,name=destination_order,json=destinationOrder,proto3" json:"destination_order,omitempty"`
+	// Destinations displayed in the More menu.
+	HiddenDestinations []string `protobuf:"bytes,9,rep,name=hidden_destinations,json=hiddenDestinations,proto3" json:"hidden_destinations,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *SidebarSettings) Reset() {
@@ -373,6 +377,20 @@ func (x *SidebarSettings) GetChatType() string {
 		return x.ChatType
 	}
 	return ""
+}
+
+func (x *SidebarSettings) GetDestinationOrder() []string {
+	if x != nil {
+		return x.DestinationOrder
+	}
+	return nil
+}
+
+func (x *SidebarSettings) GetHiddenDestinations() []string {
+	if x != nil {
+		return x.HiddenDestinations
+	}
+	return nil
 }
 
 // Message composer preferences for the current account.
@@ -1784,7 +1802,7 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\n" +
 	"diff_style\x18\t \x01(\tR\tdiffStyle\x121\n" +
 	"\x14separate_initialized\x18\n" +
-	" \x01(\bR\x13separateInitialized\"\x8d\x02\n" +
+	" \x01(\bR\x13separateInitialized\"\xeb\x02\n" +
 	"\x0fSidebarSettings\x12\x12\n" +
 	"\x04sort\x18\x01 \x01(\tR\x04sort\x12\x1f\n" +
 	"\vshow_pinned\x18\x02 \x01(\bR\n" +
@@ -1794,7 +1812,9 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\x11show_empty_groups\x18\x04 \x01(\bR\x0fshowEmptyGroups\x12-\n" +
 	"\x12manual_initialized\x18\x05 \x01(\bR\x11manualInitialized\x12,\n" +
 	"\x12hide_project_chats\x18\x06 \x01(\bR\x10hideProjectChats\x12\x1b\n" +
-	"\tchat_type\x18\a \x01(\tR\bchatType\"\xc8\x01\n" +
+	"\tchat_type\x18\a \x01(\tR\bchatType\x12+\n" +
+	"\x11destination_order\x18\b \x03(\tR\x10destinationOrder\x12/\n" +
+	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xc8\x01\n" +
 	"\x10ComposerSettings\x12#\n" +
 	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\x121\n" +
 	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01\x12/\n" +

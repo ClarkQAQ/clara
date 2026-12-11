@@ -54,6 +54,11 @@ func IDLTE(id int64) predicate.File {
 	return predicate.File(sql.FieldLTE(FieldID, id))
 }
 
+// PublicID applies equality check predicate on the "public_id" field. It's identical to PublicIDEQ.
+func PublicID(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldPublicID, v))
+}
+
 // AccountID applies equality check predicate on the "account_id" field. It's identical to AccountIDEQ.
 func AccountID(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldAccountID, v))
@@ -62,6 +67,46 @@ func AccountID(v string) predicate.File {
 // Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
 func Kind(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldKind, v))
+}
+
+// LibraryKind applies equality check predicate on the "library_kind" field. It's identical to LibraryKindEQ.
+func LibraryKind(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryKind, v))
+}
+
+// LibrarySource applies equality check predicate on the "library_source" field. It's identical to LibrarySourceEQ.
+func LibrarySource(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibrarySource, v))
+}
+
+// LibraryName applies equality check predicate on the "library_name" field. It's identical to LibraryNameEQ.
+func LibraryName(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryName, v))
+}
+
+// LibraryParentID applies equality check predicate on the "library_parent_id" field. It's identical to LibraryParentIDEQ.
+func LibraryParentID(v int64) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryParentID, v))
+}
+
+// LibrarySpaceID applies equality check predicate on the "library_space_id" field. It's identical to LibrarySpaceIDEQ.
+func LibrarySpaceID(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibrarySpaceID, v))
+}
+
+// LibraryPageID applies equality check predicate on the "library_page_id" field. It's identical to LibraryPageIDEQ.
+func LibraryPageID(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryPageID, v))
+}
+
+// LibraryHidden applies equality check predicate on the "library_hidden" field. It's identical to LibraryHiddenEQ.
+func LibraryHidden(v bool) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryHidden, v))
+}
+
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v int64) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldCreatedAt, v))
 }
 
 // Path applies equality check predicate on the "path" field. It's identical to PathEQ.
@@ -122,6 +167,81 @@ func OriginConversationTitle(v string) predicate.File {
 // AttachmentSubmissionKey applies equality check predicate on the "attachment_submission_key" field. It's identical to AttachmentSubmissionKeyEQ.
 func AttachmentSubmissionKey(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldAttachmentSubmissionKey, v))
+}
+
+// PublicIDEQ applies the EQ predicate on the "public_id" field.
+func PublicIDEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldPublicID, v))
+}
+
+// PublicIDNEQ applies the NEQ predicate on the "public_id" field.
+func PublicIDNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldPublicID, v))
+}
+
+// PublicIDIn applies the In predicate on the "public_id" field.
+func PublicIDIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldPublicID, vs...))
+}
+
+// PublicIDNotIn applies the NotIn predicate on the "public_id" field.
+func PublicIDNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldPublicID, vs...))
+}
+
+// PublicIDGT applies the GT predicate on the "public_id" field.
+func PublicIDGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldPublicID, v))
+}
+
+// PublicIDGTE applies the GTE predicate on the "public_id" field.
+func PublicIDGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldPublicID, v))
+}
+
+// PublicIDLT applies the LT predicate on the "public_id" field.
+func PublicIDLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldPublicID, v))
+}
+
+// PublicIDLTE applies the LTE predicate on the "public_id" field.
+func PublicIDLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldPublicID, v))
+}
+
+// PublicIDContains applies the Contains predicate on the "public_id" field.
+func PublicIDContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldPublicID, v))
+}
+
+// PublicIDHasPrefix applies the HasPrefix predicate on the "public_id" field.
+func PublicIDHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldPublicID, v))
+}
+
+// PublicIDHasSuffix applies the HasSuffix predicate on the "public_id" field.
+func PublicIDHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldPublicID, v))
+}
+
+// PublicIDIsNil applies the IsNil predicate on the "public_id" field.
+func PublicIDIsNil() predicate.File {
+	return predicate.File(sql.FieldIsNull(FieldPublicID))
+}
+
+// PublicIDNotNil applies the NotNil predicate on the "public_id" field.
+func PublicIDNotNil() predicate.File {
+	return predicate.File(sql.FieldNotNull(FieldPublicID))
+}
+
+// PublicIDEqualFold applies the EqualFold predicate on the "public_id" field.
+func PublicIDEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldPublicID, v))
+}
+
+// PublicIDContainsFold applies the ContainsFold predicate on the "public_id" field.
+func PublicIDContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldPublicID, v))
 }
 
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
@@ -252,6 +372,421 @@ func KindEqualFold(v string) predicate.File {
 // KindContainsFold applies the ContainsFold predicate on the "kind" field.
 func KindContainsFold(v string) predicate.File {
 	return predicate.File(sql.FieldContainsFold(FieldKind, v))
+}
+
+// LibraryKindEQ applies the EQ predicate on the "library_kind" field.
+func LibraryKindEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryKind, v))
+}
+
+// LibraryKindNEQ applies the NEQ predicate on the "library_kind" field.
+func LibraryKindNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibraryKind, v))
+}
+
+// LibraryKindIn applies the In predicate on the "library_kind" field.
+func LibraryKindIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibraryKind, vs...))
+}
+
+// LibraryKindNotIn applies the NotIn predicate on the "library_kind" field.
+func LibraryKindNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibraryKind, vs...))
+}
+
+// LibraryKindGT applies the GT predicate on the "library_kind" field.
+func LibraryKindGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibraryKind, v))
+}
+
+// LibraryKindGTE applies the GTE predicate on the "library_kind" field.
+func LibraryKindGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibraryKind, v))
+}
+
+// LibraryKindLT applies the LT predicate on the "library_kind" field.
+func LibraryKindLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibraryKind, v))
+}
+
+// LibraryKindLTE applies the LTE predicate on the "library_kind" field.
+func LibraryKindLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibraryKind, v))
+}
+
+// LibraryKindContains applies the Contains predicate on the "library_kind" field.
+func LibraryKindContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldLibraryKind, v))
+}
+
+// LibraryKindHasPrefix applies the HasPrefix predicate on the "library_kind" field.
+func LibraryKindHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldLibraryKind, v))
+}
+
+// LibraryKindHasSuffix applies the HasSuffix predicate on the "library_kind" field.
+func LibraryKindHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldLibraryKind, v))
+}
+
+// LibraryKindEqualFold applies the EqualFold predicate on the "library_kind" field.
+func LibraryKindEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldLibraryKind, v))
+}
+
+// LibraryKindContainsFold applies the ContainsFold predicate on the "library_kind" field.
+func LibraryKindContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldLibraryKind, v))
+}
+
+// LibrarySourceEQ applies the EQ predicate on the "library_source" field.
+func LibrarySourceEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibrarySource, v))
+}
+
+// LibrarySourceNEQ applies the NEQ predicate on the "library_source" field.
+func LibrarySourceNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibrarySource, v))
+}
+
+// LibrarySourceIn applies the In predicate on the "library_source" field.
+func LibrarySourceIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibrarySource, vs...))
+}
+
+// LibrarySourceNotIn applies the NotIn predicate on the "library_source" field.
+func LibrarySourceNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibrarySource, vs...))
+}
+
+// LibrarySourceGT applies the GT predicate on the "library_source" field.
+func LibrarySourceGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibrarySource, v))
+}
+
+// LibrarySourceGTE applies the GTE predicate on the "library_source" field.
+func LibrarySourceGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibrarySource, v))
+}
+
+// LibrarySourceLT applies the LT predicate on the "library_source" field.
+func LibrarySourceLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibrarySource, v))
+}
+
+// LibrarySourceLTE applies the LTE predicate on the "library_source" field.
+func LibrarySourceLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibrarySource, v))
+}
+
+// LibrarySourceContains applies the Contains predicate on the "library_source" field.
+func LibrarySourceContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldLibrarySource, v))
+}
+
+// LibrarySourceHasPrefix applies the HasPrefix predicate on the "library_source" field.
+func LibrarySourceHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldLibrarySource, v))
+}
+
+// LibrarySourceHasSuffix applies the HasSuffix predicate on the "library_source" field.
+func LibrarySourceHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldLibrarySource, v))
+}
+
+// LibrarySourceEqualFold applies the EqualFold predicate on the "library_source" field.
+func LibrarySourceEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldLibrarySource, v))
+}
+
+// LibrarySourceContainsFold applies the ContainsFold predicate on the "library_source" field.
+func LibrarySourceContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldLibrarySource, v))
+}
+
+// LibraryNameEQ applies the EQ predicate on the "library_name" field.
+func LibraryNameEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryName, v))
+}
+
+// LibraryNameNEQ applies the NEQ predicate on the "library_name" field.
+func LibraryNameNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibraryName, v))
+}
+
+// LibraryNameIn applies the In predicate on the "library_name" field.
+func LibraryNameIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibraryName, vs...))
+}
+
+// LibraryNameNotIn applies the NotIn predicate on the "library_name" field.
+func LibraryNameNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibraryName, vs...))
+}
+
+// LibraryNameGT applies the GT predicate on the "library_name" field.
+func LibraryNameGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibraryName, v))
+}
+
+// LibraryNameGTE applies the GTE predicate on the "library_name" field.
+func LibraryNameGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibraryName, v))
+}
+
+// LibraryNameLT applies the LT predicate on the "library_name" field.
+func LibraryNameLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibraryName, v))
+}
+
+// LibraryNameLTE applies the LTE predicate on the "library_name" field.
+func LibraryNameLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibraryName, v))
+}
+
+// LibraryNameContains applies the Contains predicate on the "library_name" field.
+func LibraryNameContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldLibraryName, v))
+}
+
+// LibraryNameHasPrefix applies the HasPrefix predicate on the "library_name" field.
+func LibraryNameHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldLibraryName, v))
+}
+
+// LibraryNameHasSuffix applies the HasSuffix predicate on the "library_name" field.
+func LibraryNameHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldLibraryName, v))
+}
+
+// LibraryNameEqualFold applies the EqualFold predicate on the "library_name" field.
+func LibraryNameEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldLibraryName, v))
+}
+
+// LibraryNameContainsFold applies the ContainsFold predicate on the "library_name" field.
+func LibraryNameContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldLibraryName, v))
+}
+
+// LibraryParentIDEQ applies the EQ predicate on the "library_parent_id" field.
+func LibraryParentIDEQ(v int64) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDNEQ applies the NEQ predicate on the "library_parent_id" field.
+func LibraryParentIDNEQ(v int64) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDIn applies the In predicate on the "library_parent_id" field.
+func LibraryParentIDIn(vs ...int64) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibraryParentID, vs...))
+}
+
+// LibraryParentIDNotIn applies the NotIn predicate on the "library_parent_id" field.
+func LibraryParentIDNotIn(vs ...int64) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibraryParentID, vs...))
+}
+
+// LibraryParentIDGT applies the GT predicate on the "library_parent_id" field.
+func LibraryParentIDGT(v int64) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDGTE applies the GTE predicate on the "library_parent_id" field.
+func LibraryParentIDGTE(v int64) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDLT applies the LT predicate on the "library_parent_id" field.
+func LibraryParentIDLT(v int64) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibraryParentID, v))
+}
+
+// LibraryParentIDLTE applies the LTE predicate on the "library_parent_id" field.
+func LibraryParentIDLTE(v int64) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibraryParentID, v))
+}
+
+// LibrarySpaceIDEQ applies the EQ predicate on the "library_space_id" field.
+func LibrarySpaceIDEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDNEQ applies the NEQ predicate on the "library_space_id" field.
+func LibrarySpaceIDNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDIn applies the In predicate on the "library_space_id" field.
+func LibrarySpaceIDIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibrarySpaceID, vs...))
+}
+
+// LibrarySpaceIDNotIn applies the NotIn predicate on the "library_space_id" field.
+func LibrarySpaceIDNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibrarySpaceID, vs...))
+}
+
+// LibrarySpaceIDGT applies the GT predicate on the "library_space_id" field.
+func LibrarySpaceIDGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDGTE applies the GTE predicate on the "library_space_id" field.
+func LibrarySpaceIDGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDLT applies the LT predicate on the "library_space_id" field.
+func LibrarySpaceIDLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDLTE applies the LTE predicate on the "library_space_id" field.
+func LibrarySpaceIDLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDContains applies the Contains predicate on the "library_space_id" field.
+func LibrarySpaceIDContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDHasPrefix applies the HasPrefix predicate on the "library_space_id" field.
+func LibrarySpaceIDHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDHasSuffix applies the HasSuffix predicate on the "library_space_id" field.
+func LibrarySpaceIDHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDEqualFold applies the EqualFold predicate on the "library_space_id" field.
+func LibrarySpaceIDEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldLibrarySpaceID, v))
+}
+
+// LibrarySpaceIDContainsFold applies the ContainsFold predicate on the "library_space_id" field.
+func LibrarySpaceIDContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldLibrarySpaceID, v))
+}
+
+// LibraryPageIDEQ applies the EQ predicate on the "library_page_id" field.
+func LibraryPageIDEQ(v string) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDNEQ applies the NEQ predicate on the "library_page_id" field.
+func LibraryPageIDNEQ(v string) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDIn applies the In predicate on the "library_page_id" field.
+func LibraryPageIDIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibraryPageID, vs...))
+}
+
+// LibraryPageIDNotIn applies the NotIn predicate on the "library_page_id" field.
+func LibraryPageIDNotIn(vs ...string) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibraryPageID, vs...))
+}
+
+// LibraryPageIDGT applies the GT predicate on the "library_page_id" field.
+func LibraryPageIDGT(v string) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDGTE applies the GTE predicate on the "library_page_id" field.
+func LibraryPageIDGTE(v string) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDLT applies the LT predicate on the "library_page_id" field.
+func LibraryPageIDLT(v string) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDLTE applies the LTE predicate on the "library_page_id" field.
+func LibraryPageIDLTE(v string) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDContains applies the Contains predicate on the "library_page_id" field.
+func LibraryPageIDContains(v string) predicate.File {
+	return predicate.File(sql.FieldContains(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDHasPrefix applies the HasPrefix predicate on the "library_page_id" field.
+func LibraryPageIDHasPrefix(v string) predicate.File {
+	return predicate.File(sql.FieldHasPrefix(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDHasSuffix applies the HasSuffix predicate on the "library_page_id" field.
+func LibraryPageIDHasSuffix(v string) predicate.File {
+	return predicate.File(sql.FieldHasSuffix(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDEqualFold applies the EqualFold predicate on the "library_page_id" field.
+func LibraryPageIDEqualFold(v string) predicate.File {
+	return predicate.File(sql.FieldEqualFold(FieldLibraryPageID, v))
+}
+
+// LibraryPageIDContainsFold applies the ContainsFold predicate on the "library_page_id" field.
+func LibraryPageIDContainsFold(v string) predicate.File {
+	return predicate.File(sql.FieldContainsFold(FieldLibraryPageID, v))
+}
+
+// LibraryHiddenEQ applies the EQ predicate on the "library_hidden" field.
+func LibraryHiddenEQ(v bool) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibraryHidden, v))
+}
+
+// LibraryHiddenNEQ applies the NEQ predicate on the "library_hidden" field.
+func LibraryHiddenNEQ(v bool) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibraryHidden, v))
+}
+
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v int64) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v int64) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...int64) predicate.File {
+	return predicate.File(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...int64) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v int64) predicate.File {
+	return predicate.File(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v int64) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v int64) predicate.File {
+	return predicate.File(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v int64) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldCreatedAt, v))
 }
 
 // PathEQ applies the EQ predicate on the "path" field.

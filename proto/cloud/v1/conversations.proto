@@ -57,12 +57,18 @@ message Conversation {
   optional bool temporary_personalization = 23;
 }
 
-// A workspace file associated with a message.
+// A workspace file or folder associated with a message.
 message FileAttachment {
+  reserved 3;
+
   // Workspace path of the file.
   string path = 1;
   // File name shown to the user.
   string name = 2;
+  // True for a live folder reference.
+  bool directory = 4;
+  // Stable libfile_ ID in the account library.
+  string file_id = 5;
 }
 
 // The recorded identity of the Agent that sent a message on behalf of another party.
@@ -589,7 +595,7 @@ message SendMessageRequest {
   string reply_to = 3;
   // Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
   string request_id = 4;
-  // Paths of files to send with the message.
+  // Paths of files and library folders to send with the message.
   repeated string attachment_paths = 5;
   // Model and reasoning settings for this submission. Omit to use the conversation settings.
   ModelSelection model_selection = 6;

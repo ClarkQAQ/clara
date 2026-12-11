@@ -112,6 +112,62 @@ func (_c *AuditEntryCreate) SetNillableTargetName(v *string) *AuditEntryCreate {
 	return _c
 }
 
+// SetClientType sets the "client_type" field.
+func (_c *AuditEntryCreate) SetClientType(v string) *AuditEntryCreate {
+	_c.mutation.SetClientType(v)
+	return _c
+}
+
+// SetNillableClientType sets the "client_type" field if the given value is not nil.
+func (_c *AuditEntryCreate) SetNillableClientType(v *string) *AuditEntryCreate {
+	if v != nil {
+		_c.SetClientType(*v)
+	}
+	return _c
+}
+
+// SetBrowser sets the "browser" field.
+func (_c *AuditEntryCreate) SetBrowser(v string) *AuditEntryCreate {
+	_c.mutation.SetBrowser(v)
+	return _c
+}
+
+// SetNillableBrowser sets the "browser" field if the given value is not nil.
+func (_c *AuditEntryCreate) SetNillableBrowser(v *string) *AuditEntryCreate {
+	if v != nil {
+		_c.SetBrowser(*v)
+	}
+	return _c
+}
+
+// SetPlatform sets the "platform" field.
+func (_c *AuditEntryCreate) SetPlatform(v string) *AuditEntryCreate {
+	_c.mutation.SetPlatform(v)
+	return _c
+}
+
+// SetNillablePlatform sets the "platform" field if the given value is not nil.
+func (_c *AuditEntryCreate) SetNillablePlatform(v *string) *AuditEntryCreate {
+	if v != nil {
+		_c.SetPlatform(*v)
+	}
+	return _c
+}
+
+// SetDeviceName sets the "device_name" field.
+func (_c *AuditEntryCreate) SetDeviceName(v string) *AuditEntryCreate {
+	_c.mutation.SetDeviceName(v)
+	return _c
+}
+
+// SetNillableDeviceName sets the "device_name" field if the given value is not nil.
+func (_c *AuditEntryCreate) SetNillableDeviceName(v *string) *AuditEntryCreate {
+	if v != nil {
+		_c.SetDeviceName(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *AuditEntryCreate) SetID(v int64) *AuditEntryCreate {
 	_c.mutation.SetID(v)
@@ -165,6 +221,22 @@ func (_c *AuditEntryCreate) defaults() {
 		v := auditentry.DefaultTargetName
 		_c.mutation.SetTargetName(v)
 	}
+	if _, ok := _c.mutation.ClientType(); !ok {
+		v := auditentry.DefaultClientType
+		_c.mutation.SetClientType(v)
+	}
+	if _, ok := _c.mutation.Browser(); !ok {
+		v := auditentry.DefaultBrowser
+		_c.mutation.SetBrowser(v)
+	}
+	if _, ok := _c.mutation.Platform(); !ok {
+		v := auditentry.DefaultPlatform
+		_c.mutation.SetPlatform(v)
+	}
+	if _, ok := _c.mutation.DeviceName(); !ok {
+		v := auditentry.DefaultDeviceName
+		_c.mutation.SetDeviceName(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -192,6 +264,18 @@ func (_c *AuditEntryCreate) check() error {
 	}
 	if _, ok := _c.mutation.TargetName(); !ok {
 		return &ValidationError{Name: "target_name", err: errors.New(`ent: missing required field "AuditEntry.target_name"`)}
+	}
+	if _, ok := _c.mutation.ClientType(); !ok {
+		return &ValidationError{Name: "client_type", err: errors.New(`ent: missing required field "AuditEntry.client_type"`)}
+	}
+	if _, ok := _c.mutation.Browser(); !ok {
+		return &ValidationError{Name: "browser", err: errors.New(`ent: missing required field "AuditEntry.browser"`)}
+	}
+	if _, ok := _c.mutation.Platform(); !ok {
+		return &ValidationError{Name: "platform", err: errors.New(`ent: missing required field "AuditEntry.platform"`)}
+	}
+	if _, ok := _c.mutation.DeviceName(); !ok {
+		return &ValidationError{Name: "device_name", err: errors.New(`ent: missing required field "AuditEntry.device_name"`)}
 	}
 	return nil
 }
@@ -269,6 +353,22 @@ func (_c *AuditEntryCreate) createSpec() (*AuditEntry, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TargetName(); ok {
 		_spec.SetField(auditentry.FieldTargetName, field.TypeString, value)
 		_node.TargetName = value
+	}
+	if value, ok := _c.mutation.ClientType(); ok {
+		_spec.SetField(auditentry.FieldClientType, field.TypeString, value)
+		_node.ClientType = value
+	}
+	if value, ok := _c.mutation.Browser(); ok {
+		_spec.SetField(auditentry.FieldBrowser, field.TypeString, value)
+		_node.Browser = value
+	}
+	if value, ok := _c.mutation.Platform(); ok {
+		_spec.SetField(auditentry.FieldPlatform, field.TypeString, value)
+		_node.Platform = value
+	}
+	if value, ok := _c.mutation.DeviceName(); ok {
+		_spec.SetField(auditentry.FieldDeviceName, field.TypeString, value)
+		_node.DeviceName = value
 	}
 	return _node, _spec
 }
@@ -475,6 +575,54 @@ func (u *AuditEntryUpsert) SetTargetName(v string) *AuditEntryUpsert {
 // UpdateTargetName sets the "target_name" field to the value that was provided on create.
 func (u *AuditEntryUpsert) UpdateTargetName() *AuditEntryUpsert {
 	u.SetExcluded(auditentry.FieldTargetName)
+	return u
+}
+
+// SetClientType sets the "client_type" field.
+func (u *AuditEntryUpsert) SetClientType(v string) *AuditEntryUpsert {
+	u.Set(auditentry.FieldClientType, v)
+	return u
+}
+
+// UpdateClientType sets the "client_type" field to the value that was provided on create.
+func (u *AuditEntryUpsert) UpdateClientType() *AuditEntryUpsert {
+	u.SetExcluded(auditentry.FieldClientType)
+	return u
+}
+
+// SetBrowser sets the "browser" field.
+func (u *AuditEntryUpsert) SetBrowser(v string) *AuditEntryUpsert {
+	u.Set(auditentry.FieldBrowser, v)
+	return u
+}
+
+// UpdateBrowser sets the "browser" field to the value that was provided on create.
+func (u *AuditEntryUpsert) UpdateBrowser() *AuditEntryUpsert {
+	u.SetExcluded(auditentry.FieldBrowser)
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *AuditEntryUpsert) SetPlatform(v string) *AuditEntryUpsert {
+	u.Set(auditentry.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *AuditEntryUpsert) UpdatePlatform() *AuditEntryUpsert {
+	u.SetExcluded(auditentry.FieldPlatform)
+	return u
+}
+
+// SetDeviceName sets the "device_name" field.
+func (u *AuditEntryUpsert) SetDeviceName(v string) *AuditEntryUpsert {
+	u.Set(auditentry.FieldDeviceName, v)
+	return u
+}
+
+// UpdateDeviceName sets the "device_name" field to the value that was provided on create.
+func (u *AuditEntryUpsert) UpdateDeviceName() *AuditEntryUpsert {
+	u.SetExcluded(auditentry.FieldDeviceName)
 	return u
 }
 
@@ -705,6 +853,62 @@ func (u *AuditEntryUpsertOne) SetTargetName(v string) *AuditEntryUpsertOne {
 func (u *AuditEntryUpsertOne) UpdateTargetName() *AuditEntryUpsertOne {
 	return u.Update(func(s *AuditEntryUpsert) {
 		s.UpdateTargetName()
+	})
+}
+
+// SetClientType sets the "client_type" field.
+func (u *AuditEntryUpsertOne) SetClientType(v string) *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetClientType(v)
+	})
+}
+
+// UpdateClientType sets the "client_type" field to the value that was provided on create.
+func (u *AuditEntryUpsertOne) UpdateClientType() *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdateClientType()
+	})
+}
+
+// SetBrowser sets the "browser" field.
+func (u *AuditEntryUpsertOne) SetBrowser(v string) *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetBrowser(v)
+	})
+}
+
+// UpdateBrowser sets the "browser" field to the value that was provided on create.
+func (u *AuditEntryUpsertOne) UpdateBrowser() *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdateBrowser()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *AuditEntryUpsertOne) SetPlatform(v string) *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *AuditEntryUpsertOne) UpdatePlatform() *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetDeviceName sets the "device_name" field.
+func (u *AuditEntryUpsertOne) SetDeviceName(v string) *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetDeviceName(v)
+	})
+}
+
+// UpdateDeviceName sets the "device_name" field to the value that was provided on create.
+func (u *AuditEntryUpsertOne) UpdateDeviceName() *AuditEntryUpsertOne {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdateDeviceName()
 	})
 }
 
@@ -1101,6 +1305,62 @@ func (u *AuditEntryUpsertBulk) SetTargetName(v string) *AuditEntryUpsertBulk {
 func (u *AuditEntryUpsertBulk) UpdateTargetName() *AuditEntryUpsertBulk {
 	return u.Update(func(s *AuditEntryUpsert) {
 		s.UpdateTargetName()
+	})
+}
+
+// SetClientType sets the "client_type" field.
+func (u *AuditEntryUpsertBulk) SetClientType(v string) *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetClientType(v)
+	})
+}
+
+// UpdateClientType sets the "client_type" field to the value that was provided on create.
+func (u *AuditEntryUpsertBulk) UpdateClientType() *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdateClientType()
+	})
+}
+
+// SetBrowser sets the "browser" field.
+func (u *AuditEntryUpsertBulk) SetBrowser(v string) *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetBrowser(v)
+	})
+}
+
+// UpdateBrowser sets the "browser" field to the value that was provided on create.
+func (u *AuditEntryUpsertBulk) UpdateBrowser() *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdateBrowser()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *AuditEntryUpsertBulk) SetPlatform(v string) *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *AuditEntryUpsertBulk) UpdatePlatform() *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetDeviceName sets the "device_name" field.
+func (u *AuditEntryUpsertBulk) SetDeviceName(v string) *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.SetDeviceName(v)
+	})
+}
+
+// UpdateDeviceName sets the "device_name" field to the value that was provided on create.
+func (u *AuditEntryUpsertBulk) UpdateDeviceName() *AuditEntryUpsertBulk {
+	return u.Update(func(s *AuditEntryUpsert) {
+		s.UpdateDeviceName()
 	})
 }
 

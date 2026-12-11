@@ -3,9 +3,7 @@
   padding-inline: var(--sidebar-row-inset) 11px;
   scrollbar-gutter: auto;
 }
-.sidebar-chat-content .nav-shortcuts {
-  padding-block-end: 7px;
-}
+.sidebar-chat-content .nav-shortcuts { padding-block-end: 1px; }
 .conversation-navigation :is(.conversation-link, .sidebar-project-toggle, .sidebar-empty) {
   font-size: 1rem;
   font-weight: 400;
@@ -28,7 +26,6 @@
 .conversation-scroll-area > .conversation-navigation {
   height: 100%;
   overflow: hidden auto;
-  padding-block-start: 4px;
   scrollbar-width: none;
 }
 .conversation-navigation::-webkit-scrollbar {

@@ -402,9 +402,9 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 				}
 				name := path.Join(update.Root, entry.Path)
 				previous := previousByPath[name]
-				entries = append(entries, fileEntry{Entry: Entry{Path: name, Mode: entry.Mode, Modified: time.UnixMilli(now),
+				entries = append(entries, fileEntry{Entry: Entry{ID: previous.ID, Path: name, Mode: entry.Mode, Modified: time.UnixMilli(now),
 					Meta: previous.Meta, MetaRevision: previous.MetaRevision}, digest: entry.digest, text: searchable,
-					id: previous.id, restore: previous.Mode.IsDir() == entry.Mode.IsDir()})
+					id: previous.id, libraryParentID: previous.libraryParentID, createdAt: previous.createdAt, librarySource: previous.librarySource, restore: previous.Mode.IsDir() == entry.Mode.IsDir()})
 			}
 			if err := s.createFiles(ctx, tx, account, entries); err != nil {
 				return err

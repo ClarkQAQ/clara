@@ -635,7 +635,7 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	if err := testutil.Account(ctx, root, "account", "fixture@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	authenticator := auth.Service{DB: root}
+	authenticator := auth.Service{DB: root, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}
 	token, _, err := authenticator.RotateKey(ctx, audit.Actor{Identity: "account"})
 	if err != nil {
 		t.Fatal(err)

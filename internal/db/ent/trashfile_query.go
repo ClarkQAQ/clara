@@ -337,12 +337,12 @@ func (_q *TrashFileQuery) WithBlob(opts ...func(*BlobQuery)) *TrashFileQuery {
 // Example:
 //
 //	var v []struct {
-//		ItemID string `json:"item_id,omitempty"`
+//		PublicID string `json:"public_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.TrashFile.Query().
-//		GroupBy(trashfile.FieldItemID).
+//		GroupBy(trashfile.FieldPublicID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TrashFileQuery) GroupBy(field string, fields ...string) *TrashFileGroupBy {
@@ -360,11 +360,11 @@ func (_q *TrashFileQuery) GroupBy(field string, fields ...string) *TrashFileGrou
 // Example:
 //
 //	var v []struct {
-//		ItemID string `json:"item_id,omitempty"`
+//		PublicID string `json:"public_id,omitempty"`
 //	}
 //
 //	client.TrashFile.Query().
-//		Select(trashfile.FieldItemID).
+//		Select(trashfile.FieldPublicID).
 //		Scan(ctx, &v)
 func (_q *TrashFileQuery) Select(fields ...string) *TrashFileSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

@@ -64,6 +64,11 @@ func ResourceID(v int64) predicate.AssetChange {
 	return predicate.AssetChange(sql.FieldEQ(FieldResourceID, v))
 }
 
+// PublicID applies equality check predicate on the "public_id" field. It's identical to PublicIDEQ.
+func PublicID(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldEQ(FieldPublicID, v))
+}
+
 // Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
 func Kind(v string) predicate.AssetChange {
 	return predicate.AssetChange(sql.FieldEQ(FieldKind, v))
@@ -192,6 +197,71 @@ func ResourceIDLT(v int64) predicate.AssetChange {
 // ResourceIDLTE applies the LTE predicate on the "resource_id" field.
 func ResourceIDLTE(v int64) predicate.AssetChange {
 	return predicate.AssetChange(sql.FieldLTE(FieldResourceID, v))
+}
+
+// PublicIDEQ applies the EQ predicate on the "public_id" field.
+func PublicIDEQ(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldEQ(FieldPublicID, v))
+}
+
+// PublicIDNEQ applies the NEQ predicate on the "public_id" field.
+func PublicIDNEQ(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldNEQ(FieldPublicID, v))
+}
+
+// PublicIDIn applies the In predicate on the "public_id" field.
+func PublicIDIn(vs ...string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldIn(FieldPublicID, vs...))
+}
+
+// PublicIDNotIn applies the NotIn predicate on the "public_id" field.
+func PublicIDNotIn(vs ...string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldNotIn(FieldPublicID, vs...))
+}
+
+// PublicIDGT applies the GT predicate on the "public_id" field.
+func PublicIDGT(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldGT(FieldPublicID, v))
+}
+
+// PublicIDGTE applies the GTE predicate on the "public_id" field.
+func PublicIDGTE(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldGTE(FieldPublicID, v))
+}
+
+// PublicIDLT applies the LT predicate on the "public_id" field.
+func PublicIDLT(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldLT(FieldPublicID, v))
+}
+
+// PublicIDLTE applies the LTE predicate on the "public_id" field.
+func PublicIDLTE(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldLTE(FieldPublicID, v))
+}
+
+// PublicIDContains applies the Contains predicate on the "public_id" field.
+func PublicIDContains(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldContains(FieldPublicID, v))
+}
+
+// PublicIDHasPrefix applies the HasPrefix predicate on the "public_id" field.
+func PublicIDHasPrefix(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldHasPrefix(FieldPublicID, v))
+}
+
+// PublicIDHasSuffix applies the HasSuffix predicate on the "public_id" field.
+func PublicIDHasSuffix(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldHasSuffix(FieldPublicID, v))
+}
+
+// PublicIDEqualFold applies the EqualFold predicate on the "public_id" field.
+func PublicIDEqualFold(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldEqualFold(FieldPublicID, v))
+}
+
+// PublicIDContainsFold applies the ContainsFold predicate on the "public_id" field.
+func PublicIDContainsFold(v string) predicate.AssetChange {
+	return predicate.AssetChange(sql.FieldContainsFold(FieldPublicID, v))
 }
 
 // KindEQ applies the EQ predicate on the "kind" field.

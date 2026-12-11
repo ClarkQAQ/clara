@@ -6,7 +6,7 @@ Read the release notes for changes to configuration, clients, and stored data. D
 
 Stop Cloud before taking the backup so the database and blob storage represent the same state. Preserve the deployment configuration, including `SECRETS_CONFIG_KEY` and `WEB_SESSION_KEY`. Store key material securely with access limited to the administrators who will restore it.
 
-- With SQLite, take a consistent snapshot of `DATA_ROOT/clara-ent.sqlite3`. Checkpoint the stopped database before copying the database file on its own.
+- With SQLite, take a consistent snapshot of `DATA_ROOT/db.sqlite3`. Checkpoint the stopped database before copying the database file on its own.
 - With PostgreSQL, use a database dump or snapshot. Preserve the local deployment directory if it contains other state.
 - With `BLOB_BACKEND=localfs`, back up `DATA_ROOT/blobs`. With `BLOB_BACKEND=s3fs`, back up the configured private bucket prefix.
 
@@ -20,11 +20,19 @@ On the destination, sign in as an administrator, select the file and sections, a
 
 Import model channels alongside models unless the required channels and keys already exist at the destination. OIDC sign-in requires the same issuer, and passkeys require the same relying party ID. The destination uses its own deployment key to encrypt imported credentials. Use the installation backup above to recover conversations, files, sessions, account balances, subscriptions, and billing history.
 
+Account exports store `/v1` API key digests. A key restored from a digest authenticates existing clients until the owner opens the API key settings or calls `GetAPIKey`. That first read issues a copyable replacement and invalidates the restored key. Importing an older account record without a key issues a new key and replaces any key on the overwritten account.
+
+The installation backup preserves authenticator enrollment and keeps previously saved recovery codes usable. Account JSON imports for new accounts require setting up the authenticator app on the destination. For existing accounts, imports retain the current authenticator enrollment.
+
 ## Start the new release
 
 Cloud initializes the current Ent schema on startup and applies supported schema changes. Follow any separate data migration procedure listed in the release notes. Older prerelease storage layouts require the intermediate releases that support them.
 
 If the new release changes persisted data in a way the previous binary cannot read, restore the matching database, blobs, and configuration before restarting the previous version.
+
+### File IDs
+
+Cloud assigns `libfile_` IDs to existing files and directories on startup and updates stored attachment paths. Reopen previously bookmarked files from the library to get their current URLs. Request fresh transfers and reopen images referenced by old numeric paths. External Connect clients must regenerate their bindings for the string `FileAttachment.file_id` field.
 
 ### Skill and sticker packs
 

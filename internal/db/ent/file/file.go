@@ -13,10 +13,28 @@ const (
 	Label = "file"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
+	// FieldPublicID holds the string denoting the public_id field in the database.
+	FieldPublicID = "public_id"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
+	// FieldLibraryKind holds the string denoting the library_kind field in the database.
+	FieldLibraryKind = "library_kind"
+	// FieldLibrarySource holds the string denoting the library_source field in the database.
+	FieldLibrarySource = "library_source"
+	// FieldLibraryName holds the string denoting the library_name field in the database.
+	FieldLibraryName = "library_name"
+	// FieldLibraryParentID holds the string denoting the library_parent_id field in the database.
+	FieldLibraryParentID = "library_parent_id"
+	// FieldLibrarySpaceID holds the string denoting the library_space_id field in the database.
+	FieldLibrarySpaceID = "library_space_id"
+	// FieldLibraryPageID holds the string denoting the library_page_id field in the database.
+	FieldLibraryPageID = "library_page_id"
+	// FieldLibraryHidden holds the string denoting the library_hidden field in the database.
+	FieldLibraryHidden = "library_hidden"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
 	// FieldPath holds the string denoting the path field in the database.
 	FieldPath = "path"
 	// FieldSearchPath holds the string denoting the search_path field in the database.
@@ -70,8 +88,17 @@ const (
 // Columns holds all SQL columns for file fields.
 var Columns = []string{
 	FieldID,
+	FieldPublicID,
 	FieldAccountID,
 	FieldKind,
+	FieldLibraryKind,
+	FieldLibrarySource,
+	FieldLibraryName,
+	FieldLibraryParentID,
+	FieldLibrarySpaceID,
+	FieldLibraryPageID,
+	FieldLibraryHidden,
+	FieldCreatedAt,
 	FieldPath,
 	FieldSearchPath,
 	FieldDigest,
@@ -104,8 +131,26 @@ func ValidColumn(column string) bool {
 //	import _ "clara/internal/db/ent/runtime"
 var (
 	Hooks [1]ent.Hook
+	// DefaultPublicID holds the default value on creation for the "public_id" field.
+	DefaultPublicID func() string
 	// DefaultKind holds the default value on creation for the "kind" field.
 	DefaultKind string
+	// DefaultLibraryKind holds the default value on creation for the "library_kind" field.
+	DefaultLibraryKind string
+	// DefaultLibrarySource holds the default value on creation for the "library_source" field.
+	DefaultLibrarySource string
+	// DefaultLibraryName holds the default value on creation for the "library_name" field.
+	DefaultLibraryName string
+	// DefaultLibraryParentID holds the default value on creation for the "library_parent_id" field.
+	DefaultLibraryParentID int64
+	// DefaultLibrarySpaceID holds the default value on creation for the "library_space_id" field.
+	DefaultLibrarySpaceID string
+	// DefaultLibraryPageID holds the default value on creation for the "library_page_id" field.
+	DefaultLibraryPageID string
+	// DefaultLibraryHidden holds the default value on creation for the "library_hidden" field.
+	DefaultLibraryHidden bool
+	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
+	DefaultCreatedAt int64
 	// PathValidator is a validator for the "path" field. It is called by the builders before save.
 	PathValidator func([]byte) error
 	// DefaultSearchPath holds the default value on creation for the "search_path" field.
@@ -134,6 +179,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByPublicID orders the results by the public_id field.
+func ByPublicID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPublicID, opts...).ToFunc()
+}
+
 // ByAccountID orders the results by the account_id field.
 func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAccountID, opts...).ToFunc()
@@ -142,6 +192,46 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 // ByKind orders the results by the kind field.
 func ByKind(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByLibraryKind orders the results by the library_kind field.
+func ByLibraryKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryKind, opts...).ToFunc()
+}
+
+// ByLibrarySource orders the results by the library_source field.
+func ByLibrarySource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibrarySource, opts...).ToFunc()
+}
+
+// ByLibraryName orders the results by the library_name field.
+func ByLibraryName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryName, opts...).ToFunc()
+}
+
+// ByLibraryParentID orders the results by the library_parent_id field.
+func ByLibraryParentID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryParentID, opts...).ToFunc()
+}
+
+// ByLibrarySpaceID orders the results by the library_space_id field.
+func ByLibrarySpaceID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibrarySpaceID, opts...).ToFunc()
+}
+
+// ByLibraryPageID orders the results by the library_page_id field.
+func ByLibraryPageID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryPageID, opts...).ToFunc()
+}
+
+// ByLibraryHidden orders the results by the library_hidden field.
+func ByLibraryHidden(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLibraryHidden, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }
 
 // BySearchPath orders the results by the search_path field.

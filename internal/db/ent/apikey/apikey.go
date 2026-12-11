@@ -14,6 +14,8 @@ const (
 	FieldID = "digest"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
+	// FieldCiphertext holds the string denoting the ciphertext field in the database.
+	FieldCiphertext = "ciphertext"
 	// FieldLastFour holds the string denoting the last_four field in the database.
 	FieldLastFour = "last_four"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -37,6 +39,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldAccountID,
+	FieldCiphertext,
 	FieldLastFour,
 	FieldCreatedAt,
 }

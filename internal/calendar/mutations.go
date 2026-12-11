@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"reflect"
-	"strings"
 
 	"clara/internal/db/ent"
 	accountentity "clara/internal/db/ent/account"
@@ -77,7 +76,6 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 	if request.Action != createEntry && (!validToken(request.ID) || request.Version < 1) {
 		return Mutation{}, invalid("calendar_entry_revision_invalid", "Invalid calendar entry ID or revision")
 	}
-	legacyLocation := strings.TrimSpace(request.Data.Location)
 	if request.Action == createEntry || request.Action == updateEntry {
 		data, err := normalizeEntry(request.Data)
 		if err != nil {
@@ -85,7 +83,7 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 		}
 		request.Data = data
 	}
-	fingerprint, legacyFingerprint, err := mutationFingerprints(request, legacyLocation)
+	fingerprint, err := mutationFingerprint(request)
 	if err != nil {
 		return Mutation{}, err
 	}
@@ -98,7 +96,7 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 		receipt, err := tx.CalendarOperation.Query().Where(calendaroperation.AccountIDEQ(account),
 			calendaroperation.OperationIDEQ(operationID)).Only(ctx)
 		if err == nil {
-			if !bytes.Equal(receipt.RequestHash, fingerprint) && !bytes.Equal(receipt.RequestHash, legacyFingerprint) {
+			if !bytes.Equal(receipt.RequestHash, fingerprint) {
 				return ErrConflict
 			}
 			result = Mutation{ID: receipt.EntryID, Version: receipt.EntryVersion}
@@ -118,16 +116,6 @@ func (s *Service) mutate(ctx context.Context, account, operationID string, reque
 		return Mutation{}, err
 	}
 	return result, nil
-}
-
-func mutationFingerprints(request mutationRequest, legacyLocation string) (current, legacy []byte, err error) {
-	current, err = mutationFingerprint(request)
-	if err != nil || legacyLocation == "" || request.Data.Kind != KindEvent || !validLine(legacyLocation, 400) {
-		return current, nil, err
-	}
-	request.Data.Location = legacyLocation
-	legacy, err = mutationFingerprint(request)
-	return current, legacy, err
 }
 
 func mutationFingerprint(request mutationRequest) ([]byte, error) {
@@ -152,7 +140,7 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 		entstore.MarkChangeAfterCommit(ctx, tx)
 		return Mutation{ID: row.ID, Version: row.Version}, nil
 	}
-	row, err := tx.CalendarEntry.Query().Where(calendarentry.AccountIDEQ(account), calendarentry.IDEQ(request.ID)).Only(ctx)
+	row, err := tx.CalendarEntry.Query().Where(calendarentry.AccountIDEQ(account), calendarentry.IDEQ(request.ID), calendarentry.KindEQ(calendarentry.KindTask)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return Mutation{}, ErrNotFound
 	}
@@ -175,15 +163,9 @@ func (s *Service) applyMutation(ctx context.Context, tx *ent.Tx, account string,
 	changed := true
 	switch request.Action {
 	case updateEntry:
-		if Kind(row.Kind) != request.Data.Kind {
-			return Mutation{}, invalid("calendar_kind_changed", "The entry type must match the original entry")
-		}
 		changed = !reflect.DeepEqual(calendarEntry(row).Data, request.Data)
 		applyEntryData(update.Mutation(), request.Data)
 	case completeTask:
-		if row.Kind != calendarentry.KindTask {
-			return Mutation{}, invalid("calendar_task_completion_required", "Only tasks can be marked complete")
-		}
 		if (row.CompletedAt != nil) == request.Completed {
 			return Mutation{ID: row.ID, Version: row.Version}, nil
 		}

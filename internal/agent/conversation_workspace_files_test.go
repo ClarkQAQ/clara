@@ -13,6 +13,9 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/message"
+	"clara/internal/id"
+	"clara/internal/testutil"
 	"clara/pkg/model"
 )
 
@@ -24,31 +27,37 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := blob.ConversationFileRoot
-	group := root + "/8961a817-0caa-4aa0-8cac-74f5dff02c22"
-	good := group + "/\u56fe\u7247.txt"
-	staged := group + "/stage.txt"
-	queued := group + "/queue.txt"
-	removed := group + "/removed.txt"
-	for _, name := range []string{good, staged, queued, removed} {
-		if err := s.Blobs.Scope(blob.ConversationFiles).Write(ctx, "one", name, []byte("attachment fixture"), 0600, false, false); err != nil {
+	root := blob.LibraryFileRoot
+	upload := func(name string) string {
+		t.Helper()
+		f, _, err := s.Blobs.CreateChatUpload(ctx, "one", name, name, strings.NewReader("attachment fixture"))
+		if err != nil {
 			t.Fatal(err)
 		}
+		return f.Path
 	}
+	good, staged, queued, removed := upload("图片.txt"), upload("stage.txt"), upload("queue.txt"), upload("removed.txt")
+	group := path.Dir(good)
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{good}, Mode: "steer", RequestID: "visible"}); err != nil {
 		t.Fatal(err)
 	}
 	j := nextJob(t, s, chat.ID)
 	namespace := s.workspaceNamespace(j)
-	if _, err := namespace.Stat(ctx, group); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("attachment group before delivery = %v", err)
-	}
+
 	state, err := s.begin(ctx, j)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
+	}
+	nodeID, err := blob.ResolveFileID(ctx, s.DB.Client, blob.ChatFileID(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyPath := fmt.Sprintf("%s/%d/%s", root, nodeID, path.Base(good))
+	if _, err := namespace.Read(ctx, legacyPath); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("read through a numeric attachment path: %v", err)
 	}
 	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Paths: []string{queued}, Mode: "queue", RequestID: "queued"}); err != nil {
 		t.Fatal(err)
@@ -62,24 +71,27 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	otherFile, foreignFile := group+"/other.txt", root+"/foreign/foreign.txt"
-	for _, item := range []struct{ account, conversation, name string }{
-		{"one", other.ID, otherFile},
-		{"two", foreign.ID, foreignFile},
-	} {
-		if err := s.Blobs.WriteConversationFile(ctx, item.account, item.conversation, "Other conversation", item.name, []byte("private"), nil); err != nil {
-			t.Fatal(err)
-		}
+	otherFile, err := s.Blobs.CreateChatOutput(ctx, "one", other.ID, "other.txt", []byte("private"), nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, name := range []string{staged, queued, removed, foreignFile, path.Dir(foreignFile), root + "/missing"} {
+	foreignFile, err := s.Blobs.CreateChatOutput(ctx, "two", foreign.ID, "foreign.txt", []byte("private"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{staged, foreignFile.Path, path.Dir(foreignFile.Path), root + "/9999999"} {
 		if _, err := namespace.Stat(ctx, name); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("stat %s = %v", name, err)
 		}
 	}
+	refs, err := s.Blobs.ChatFileConversations(ctx, "one", blob.ChatFileID(removed))
+	if err != nil || len(refs) != 0 {
+		t.Fatalf("withdrawn reference: %+v, %v", refs, err)
+	}
 	for _, item := range []struct {
 		directory string
 		children  []string
-	}{{root, []string{group}}, {group, []string{otherFile, good}}} {
+	}{{group, []string{good}}, {path.Dir(otherFile.Path), []string{otherFile.Path}}} {
 		entries, err := namespace.List(ctx, item.directory)
 		if err != nil || !slices.EqualFunc(entries, item.children, func(entry blob.Entry, name string) bool { return entry.Path == name }) {
 			t.Fatalf("list %s = %+v, %v", item.directory, entries, err)
@@ -97,7 +109,7 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 			t.Errorf("write %s = %v", name, err)
 		}
 	}
-	if err := namespace.Mkdir(ctx, root+"/new", 0755, true); !errors.Is(err, fs.ErrPermission) {
+	if err := namespace.Mkdir(ctx, root+"/"+id.New("libfile"), 0755, true); !errors.Is(err, fs.ErrPermission) {
 		t.Fatalf("mkdir -p in the attachment mount = %v", err)
 	}
 	if err := namespace.Mkdir(ctx, group, 0755, true); err != nil {
@@ -110,7 +122,7 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	}
 	result, err := shell.Run(ctx, model.ToolCall{Input: string(input)})
 	if err != nil || !strings.HasPrefix(result.Content, "Exit 0\n") || !strings.Contains(result.Content, "\u56fe\u7247.txt") ||
-		!strings.Contains(result.Content, "attachment fixture") || !strings.Contains(result.Content, "other.txt") {
+		!strings.Contains(result.Content, "attachment fixture") {
 		t.Fatalf("shell output = %q, %v", result.Content, err)
 	}
 	if err := s.Blobs.Write(ctx, "one", "/unrelated.txt", []byte("conversation-search-fixture"), 0600, false, false); err != nil {
@@ -121,14 +133,161 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	if err != nil || result.IsError || result.Content != `{"hits":[]}` {
 		t.Fatalf("attachment search scope = %q, %v", result.Content, err)
 	}
-	if err := s.Blobs.Scope(blob.ConversationFiles).Remove(ctx, "one", good, false); err != nil {
+	if err := s.Blobs.Remove(ctx, "one", "/图片.txt", false); err != nil {
 		t.Fatal(err)
 	}
-	if rest, err := namespace.List(ctx, group); err != nil || len(rest) != 1 || rest[0].Path != otherFile {
+	if rest, err := namespace.List(ctx, group); !errors.Is(err, fs.ErrNotExist) || len(rest) != 0 {
 		t.Fatalf("workspace attachments after deletion: %+v, %v", rest, err)
 	}
 	if _, err := namespace.ConversationFile(ctx, good); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("deleted attachment remains readable: %v", err)
+	}
+}
+
+func TestConversationWorkspaceReferencesLiveLibraryFolders(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	chat, unrelated := ordinaryTest(t, s), ordinaryTest(t, s)
+	folder, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "notes", "root")
+	check(err)
+	alias := blob.LibraryFileRoot + "/" + folder.ID + "/" + folder.Name
+	input := SubmitInput{Paths: []string{alias}, Mode: "steer", RequestID: "folder-only"}
+	sent, err := s.Submit(ctx, "one", chat.ID, input)
+	check(err)
+	retried, err := s.Submit(ctx, "one", chat.ID, input)
+	check(err)
+	if sent.MessageID != retried.MessageID {
+		t.Fatalf("message id changed on retry: %q and %q", sent.MessageID, retried.MessageID)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	check(err)
+	_, err = s.receive(ctx, j, state)
+	check(err)
+	row, err := s.DB.Message.Query().Where(message.KeyEQ(sent.MessageID)).Only(ctx)
+	check(err)
+	attachment, err := MessageFile(row)
+	check(err)
+	if attachment == nil || !attachment.Directory || attachment.Path != alias || !strings.Contains(withAttachments("", []MessageAttachment{*attachment}, ""), "Folder attachment: ") {
+		t.Fatalf("folder attachment = %+v", attachment)
+	}
+	workspace := s.workspaceNamespace(j)
+	assertRead := func(namespace agentfs.Namespace, name, want string) {
+		t.Helper()
+		body, err := namespace.Read(ctx, name)
+		if err != nil || string(body) != want {
+			t.Fatalf("read %q = %q, %v", name, body, err)
+		}
+	}
+	entry, err := workspace.Stat(ctx, alias)
+	if err != nil || !entry.Mode.IsDir() || entry.Mode.Perm()&0222 != 0 {
+		t.Fatalf("folder stat = %+v, %v", entry, err)
+	}
+	group, err := workspace.List(ctx, path.Dir(alias))
+	if err != nil || len(group) != 1 || group[0].Path != alias || group[0].Mode != entry.Mode {
+		t.Fatalf("folder attachment group = %+v, %v", group, err)
+	}
+	entries, err := workspace.List(ctx, alias)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("empty folder = %+v, %v", entries, err)
+	}
+	for _, access := range []func() error{
+		func() error { _, err := s.Blobs.ChatFileContent(ctx, "one", alias); return err },
+		func() error {
+			_, err := s.workspaceNamespace(job{account: "one", conversation: unrelated.ID}).Stat(ctx, alias)
+			return err
+		},
+	} {
+		if err := access(); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("folder accessible as a file or from an unrelated chat: %v", err)
+		}
+	}
+	check(s.Blobs.Write(ctx, "one", "/notes/sub/report.txt", []byte("live content"), 0600, true, false))
+	check(s.Blobs.Write(ctx, "one", "/notes/sub/report-summary.txt", []byte("summary"), 0600, false, false))
+	check(s.Blobs.Rename(ctx, "one", "/notes", "/renamed"))
+	assertRead(workspace, alias+"/sub/report.txt", "live content")
+	entries, err = workspace.List(ctx, alias)
+	if err != nil || len(entries) != 1 || entries[0].Path != alias+"/sub" || !entries[0].Mode.IsDir() {
+		t.Fatalf("folder entries = %+v, %v", entries, err)
+	}
+	page, err := s.Blobs.SearchConversationWorkspaceFiles(ctx, "one", chat.ID, alias, "report", "", 1)
+	if err != nil || len(page.Hits) != 1 || page.Hits[0].Path != alias+"/sub/report.txt" || page.NextCursor == "" {
+		t.Fatalf("folder search = %+v, %v", page, err)
+	}
+	page, err = s.Blobs.SearchConversationWorkspaceFiles(ctx, "one", chat.ID, alias, "report", page.NextCursor, 1)
+	if err != nil || len(page.Hits) != 1 || page.Hits[0].Path != alias+"/sub/report-summary.txt" || page.NextCursor != "" {
+		t.Fatalf("continued folder search = %+v, %v", page, err)
+	}
+	if err := workspace.Write(ctx, alias+"/sub/report.txt", []byte("overwrite"), 0600, false, true); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("write via attachment folder = %v", err)
+	}
+	check(s.finish(ctx, j, state, "completed", ""))
+	branch, err := s.Branch(ctx, "one", chat.ID, "Branch", "")
+	check(err)
+	assertRead(s.workspaceNamespace(job{account: "one", conversation: branch.ID}), alias+"/sub/report.txt", "live content")
+	check(s.Blobs.RemoveLibraryNode(ctx, "one", folder.ID))
+	if _, err := workspace.Read(ctx, alias+"/sub/report.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("read from trashed folder = %v", err)
+	}
+	trash, err := s.Blobs.ListTrash(ctx, "one", "", 10)
+	check(err)
+	if len(trash) != 1 {
+		t.Fatalf("trash = %+v", trash)
+	}
+	check(s.Blobs.RestoreTrash(ctx, "one", trash[0].ID))
+	assertRead(workspace, alias+"/sub/report.txt", "live content")
+}
+
+func TestConversationWorkspaceRechecksSharedLibraryFolderAccess(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	chat := ordinaryTest(t, s)
+	folder, err := s.Blobs.CreateLibraryNode(ctx, "two", "folder", "shared", "root")
+	check(err)
+	check(s.Blobs.Write(ctx, "two", "/shared/report.txt", []byte("shared content"), 0600, false, false))
+	alias := blob.LibraryFileRoot + "/" + folder.ID + "/" + folder.Name
+	input := SubmitInput{Paths: []string{alias}, Mode: "steer", RequestID: "shared-folder"}
+	if _, err := s.Submit(ctx, "one", chat.ID, input); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("attached an unshared folder: %v", err)
+	}
+	link, err := s.Blobs.CreateShareLink(ctx, "two", blob.ShareTarget{EntryID: folder.ID}, blob.ShareLinkOptions{Role: blob.ShareViewer}, testutil.ShareLinkBox(t))
+	check(err)
+	_, err = s.Blobs.AcceptShareLink(ctx, "one", link.Token, link.Role)
+	check(err)
+	_, err = s.Submit(ctx, "one", chat.ID, input)
+	check(err)
+	j := job{account: "one", conversation: chat.ID}
+	workspace := s.workspaceNamespace(j)
+	if body, err := workspace.Read(ctx, alias+"/report.txt"); err != nil || string(body) != "shared content" {
+		t.Fatalf("read shared folder = %q, %v", body, err)
+	}
+	files := agentfs.Files{Store: s.Blobs, Account: "one", WorkspaceOptions: s.workspaceOptions(j)}
+	source, err := files.ReadFileSource(ctx, alias+"/report.txt", 1024)
+	check(err)
+	if !source.Sensitive {
+		t.Fatal("shared folder content lost its sensitivity")
+	}
+	check(s.Blobs.RemoveMember(ctx, "two", folder.ID, "one"))
+	if _, err := workspace.List(ctx, alias); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("list revoked shared folder = %v", err)
+	}
+	if _, err := workspace.Read(ctx, alias+"/report.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("read revoked shared folder = %v", err)
+	}
+	if err := files.ValidateFileSource(ctx, source, 1024); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("validate revoked shared file source = %v", err)
 	}
 }
 
@@ -188,15 +347,16 @@ func TestConversationWorkspaceTemporaryAndRetainedAttachments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const group = blob.ConversationFileRoot + "/attachment-boundaries"
-	for _, fixture := range []struct{ name, source string }{
-		{"current", current.ID}, {"retained", retained.ID}, {"trashed", deleted.ID}, {"first", first.ID},
-		{"second", second.ID}, {"legacy", blob.LegacyConversationFileSource}, {"mismatched-origin", other.ID},
+	paths := map[string]string{}
+	for _, fixture := range []struct{ name, account, source string }{
+		{"current", "one", current.ID}, {"retained", "one", retained.ID}, {"trashed", "one", deleted.ID},
+		{"first", "one", first.ID}, {"second", "one", second.ID}, {"foreign", "two", other.ID},
 	} {
-		name := group + "/" + fixture.name + ".txt"
-		if err := s.Blobs.WriteConversationFile(ctx, "one", fixture.source, fixture.name, name, []byte(fixture.name), nil); err != nil {
+		f, err := s.Blobs.CreateChatOutput(ctx, fixture.account, fixture.source, fixture.name+".txt", []byte(fixture.name), nil)
+		if err != nil {
 			t.Fatal(err)
 		}
+		paths[fixture.name] = f.Path
 	}
 	if err := s.DeleteConversation(ctx, "one", retained.ID, nil); err != nil {
 		t.Fatal(err)
@@ -209,20 +369,20 @@ func TestConversationWorkspaceTemporaryAndRetainedAttachments(t *testing.T) {
 		{current.ID, "ordinary", ""}, {clara.ID, "clara", ""}, {first.ID, "ordinary", "first"}, {second.ID, "ordinary", "second"},
 	} {
 		workspace := s.workspaceNamespace(job{account: "one", conversation: watched.owner, kind: watched.kind})
-		entries, err := workspace.List(ctx, group)
-		wanted := []string{"current.txt", "legacy.txt", "retained.txt"}
+		entries, err := workspace.List(ctx, blob.LibraryFileRoot)
+		want := []string{path.Dir(paths["current"]), path.Dir(paths["retained"])}
 		if watched.temporaryFile != "" {
-			wanted = append(wanted, watched.temporaryFile+".txt")
-			slices.Sort(wanted)
+			want = append(want, path.Dir(paths[watched.temporaryFile]))
 		}
-		if err != nil || !slices.EqualFunc(entries, wanted, func(entry blob.Entry, name string) bool { return path.Base(entry.Path) == name }) {
-			t.Fatalf("visible files for %+v = %+v, %v", watched, entries, err)
+		slices.Sort(want)
+		if err != nil || !slices.EqualFunc(entries, want, func(a blob.Entry, b string) bool { return a.Path == b }) {
+			t.Fatalf("entries = %+v, want %v, %v", entries, want, err)
 		}
-		for _, excluded := range []string{"first", "second", "mismatched-origin", "trashed"} {
+		for _, excluded := range []string{"first", "second", "foreign", "trashed"} {
 			if excluded == watched.temporaryFile {
 				continue
 			}
-			if _, err := workspace.Read(ctx, group+"/"+excluded+".txt"); !errors.Is(err, fs.ErrNotExist) {
+			if _, err := workspace.Read(ctx, paths[excluded]); !errors.Is(err, fs.ErrNotExist) {
 				t.Fatalf("read %q from %+v = %v", excluded, watched, err)
 			}
 		}
@@ -230,7 +390,7 @@ func TestConversationWorkspaceTemporaryAndRetainedAttachments(t *testing.T) {
 	if err := s.DiscardTemporaryConversation(ctx, "one", first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.workspaceNamespace(job{account: "one", conversation: current.ID}).Read(ctx, group+"/first.txt"); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := s.workspaceNamespace(job{account: "one", conversation: current.ID}).Read(ctx, paths["first"]); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("discarded temporary file = %v", err)
 	}
 }
@@ -240,15 +400,19 @@ func TestConversationWorkspaceSearchPaginatesAcrossConversations(t *testing.T) {
 	ctx := t.Context()
 	first, second := ordinaryTest(t, s), ordinaryTest(t, s)
 	const term = "archivehint"
-	const root = blob.ConversationFileRoot
+	const root = blob.LibraryFileRoot
+	var group string
 	for index := range 14 {
 		origin := first.ID
 		if index%2 == 0 {
 			origin = second.ID
 		}
-		name := fmt.Sprintf("%s/group-%02d/%s.txt", root, index, term)
-		if err := s.Blobs.WriteConversationFile(ctx, "one", origin, term+" source", name, []byte("content"), nil); err != nil {
+		ref, err := s.Blobs.CreateChatOutput(ctx, "one", origin, fmt.Sprintf("%s-%02d.txt", term, index), []byte("content"), nil)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if index == 0 {
+			group = path.Dir(ref.Path)
 		}
 	}
 	if err := s.Blobs.Write(ctx, "one", "/"+term+".txt", []byte(term), 0600, false, false); err != nil {
@@ -292,15 +456,25 @@ func TestConversationWorkspaceSearchPaginatesAcrossConversations(t *testing.T) {
 		seen[hit.Path] = true
 	}
 	search(second.ID, root, start.Next, true)
-	search(first.ID, root+"/group-00", start.Next, true)
-	if scoped := search(first.ID, root+"/group-00", "", false); len(scoped.Hits) != 1 || scoped.Next != "" {
+	search(first.ID, group, start.Next, true)
+	if scoped := search(first.ID, group, "", false); len(scoped.Hits) != 1 || scoped.Next != "" {
 		t.Fatalf("scoped search = %+v", scoped)
 	}
 	all := search(first.ID, agentfs.MountRoot, "", false)
-	if len(all.Hits) != 12 || all.Hits[0].Path != "local://"+agentfs.SpaceRoot+"/"+term+".txt" || all.Next == "" {
+	if len(all.Hits) != 12 || all.Next == "" {
 		t.Fatalf("whole workspace search = %+v", all)
 	}
-	if remain := search(first.ID, agentfs.MountRoot, all.Next, false); len(remain.Hits) != 3 || remain.Next != "" {
-		t.Fatalf("continued workspace search = %+v", remain)
+	found := map[string]bool{}
+	for {
+		for _, hit := range all.Hits {
+			found[hit.Path] = true
+		}
+		if all.Next == "" {
+			break
+		}
+		all = search(first.ID, agentfs.MountRoot, all.Next, false)
+	}
+	if !found["local://"+agentfs.SpaceRoot+"/"+term+".txt"] {
+		t.Fatal("physical workspace search missed the unrelated file")
 	}
 }

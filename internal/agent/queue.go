@@ -14,6 +14,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
+	ref "clara/internal/db/ent/conversationfilereference"
 	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/delegation"
 	msg "clara/internal/db/ent/message"
@@ -493,7 +494,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		created := now()
-		captured, err := s.captureInputFiles(ctx, tx, c, root, result.MessageID, result.MessageID, files)
+		captured, err := s.captureInputFiles(ctx, tx, c, root, result.MessageID, files)
 		if err != nil {
 			return err
 		}
@@ -703,6 +704,9 @@ func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string
 		return err
 	}
 	for _, item := range items {
+		if _, err := tx.ConversationFileReference.Delete().Where(ref.ConversationIDEQ(conversation), ref.SubmissionKeyEQ(item.Key)).Exec(ctx); err != nil {
+			return err
+		}
 		if err := tx.Submission.UpdateOneID(item.ID).SetStatus(sub.StatusRemoved).Exec(ctx); err != nil {
 			return err
 		}

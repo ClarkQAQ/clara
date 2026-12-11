@@ -79,39 +79,14 @@ func Notes(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldEQ(FieldNotes, v))
 }
 
-// Location applies equality check predicate on the "location" field. It's identical to LocationEQ.
-func Location(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldLocation, v))
-}
-
 // SearchText applies equality check predicate on the "search_text" field. It's identical to SearchTextEQ.
 func SearchText(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldEQ(FieldSearchText, v))
 }
 
-// StartDate applies equality check predicate on the "start_date" field. It's identical to StartDateEQ.
-func StartDate(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldStartDate, v))
-}
-
-// EndDate applies equality check predicate on the "end_date" field. It's identical to EndDateEQ.
-func EndDate(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldEndDate, v))
-}
-
 // DueDate applies equality check predicate on the "due_date" field. It's identical to DueDateEQ.
 func DueDate(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldEQ(FieldDueDate, v))
-}
-
-// StartAt applies equality check predicate on the "start_at" field. It's identical to StartAtEQ.
-func StartAt(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldStartAt, v))
-}
-
-// EndAt applies equality check predicate on the "end_at" field. It's identical to EndAtEQ.
-func EndAt(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldEndAt, v))
 }
 
 // DueAt applies equality check predicate on the "due_at" field. It's identical to DueAtEQ.
@@ -354,71 +329,6 @@ func NotesContainsFold(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldContainsFold(FieldNotes, v))
 }
 
-// LocationEQ applies the EQ predicate on the "location" field.
-func LocationEQ(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldLocation, v))
-}
-
-// LocationNEQ applies the NEQ predicate on the "location" field.
-func LocationNEQ(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNEQ(FieldLocation, v))
-}
-
-// LocationIn applies the In predicate on the "location" field.
-func LocationIn(vs ...string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIn(FieldLocation, vs...))
-}
-
-// LocationNotIn applies the NotIn predicate on the "location" field.
-func LocationNotIn(vs ...string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotIn(FieldLocation, vs...))
-}
-
-// LocationGT applies the GT predicate on the "location" field.
-func LocationGT(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGT(FieldLocation, v))
-}
-
-// LocationGTE applies the GTE predicate on the "location" field.
-func LocationGTE(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGTE(FieldLocation, v))
-}
-
-// LocationLT applies the LT predicate on the "location" field.
-func LocationLT(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLT(FieldLocation, v))
-}
-
-// LocationLTE applies the LTE predicate on the "location" field.
-func LocationLTE(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLTE(FieldLocation, v))
-}
-
-// LocationContains applies the Contains predicate on the "location" field.
-func LocationContains(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldContains(FieldLocation, v))
-}
-
-// LocationHasPrefix applies the HasPrefix predicate on the "location" field.
-func LocationHasPrefix(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldHasPrefix(FieldLocation, v))
-}
-
-// LocationHasSuffix applies the HasSuffix predicate on the "location" field.
-func LocationHasSuffix(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldHasSuffix(FieldLocation, v))
-}
-
-// LocationEqualFold applies the EqualFold predicate on the "location" field.
-func LocationEqualFold(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEqualFold(FieldLocation, v))
-}
-
-// LocationContainsFold applies the ContainsFold predicate on the "location" field.
-func LocationContainsFold(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldContainsFold(FieldLocation, v))
-}
-
 // SearchTextEQ applies the EQ predicate on the "search_text" field.
 func SearchTextEQ(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldEQ(FieldSearchText, v))
@@ -484,136 +394,6 @@ func SearchTextContainsFold(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldContainsFold(FieldSearchText, v))
 }
 
-// StartDateEQ applies the EQ predicate on the "start_date" field.
-func StartDateEQ(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldStartDate, v))
-}
-
-// StartDateNEQ applies the NEQ predicate on the "start_date" field.
-func StartDateNEQ(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNEQ(FieldStartDate, v))
-}
-
-// StartDateIn applies the In predicate on the "start_date" field.
-func StartDateIn(vs ...string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIn(FieldStartDate, vs...))
-}
-
-// StartDateNotIn applies the NotIn predicate on the "start_date" field.
-func StartDateNotIn(vs ...string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotIn(FieldStartDate, vs...))
-}
-
-// StartDateGT applies the GT predicate on the "start_date" field.
-func StartDateGT(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGT(FieldStartDate, v))
-}
-
-// StartDateGTE applies the GTE predicate on the "start_date" field.
-func StartDateGTE(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGTE(FieldStartDate, v))
-}
-
-// StartDateLT applies the LT predicate on the "start_date" field.
-func StartDateLT(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLT(FieldStartDate, v))
-}
-
-// StartDateLTE applies the LTE predicate on the "start_date" field.
-func StartDateLTE(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLTE(FieldStartDate, v))
-}
-
-// StartDateContains applies the Contains predicate on the "start_date" field.
-func StartDateContains(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldContains(FieldStartDate, v))
-}
-
-// StartDateHasPrefix applies the HasPrefix predicate on the "start_date" field.
-func StartDateHasPrefix(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldHasPrefix(FieldStartDate, v))
-}
-
-// StartDateHasSuffix applies the HasSuffix predicate on the "start_date" field.
-func StartDateHasSuffix(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldHasSuffix(FieldStartDate, v))
-}
-
-// StartDateEqualFold applies the EqualFold predicate on the "start_date" field.
-func StartDateEqualFold(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEqualFold(FieldStartDate, v))
-}
-
-// StartDateContainsFold applies the ContainsFold predicate on the "start_date" field.
-func StartDateContainsFold(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldContainsFold(FieldStartDate, v))
-}
-
-// EndDateEQ applies the EQ predicate on the "end_date" field.
-func EndDateEQ(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldEndDate, v))
-}
-
-// EndDateNEQ applies the NEQ predicate on the "end_date" field.
-func EndDateNEQ(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNEQ(FieldEndDate, v))
-}
-
-// EndDateIn applies the In predicate on the "end_date" field.
-func EndDateIn(vs ...string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIn(FieldEndDate, vs...))
-}
-
-// EndDateNotIn applies the NotIn predicate on the "end_date" field.
-func EndDateNotIn(vs ...string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotIn(FieldEndDate, vs...))
-}
-
-// EndDateGT applies the GT predicate on the "end_date" field.
-func EndDateGT(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGT(FieldEndDate, v))
-}
-
-// EndDateGTE applies the GTE predicate on the "end_date" field.
-func EndDateGTE(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGTE(FieldEndDate, v))
-}
-
-// EndDateLT applies the LT predicate on the "end_date" field.
-func EndDateLT(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLT(FieldEndDate, v))
-}
-
-// EndDateLTE applies the LTE predicate on the "end_date" field.
-func EndDateLTE(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLTE(FieldEndDate, v))
-}
-
-// EndDateContains applies the Contains predicate on the "end_date" field.
-func EndDateContains(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldContains(FieldEndDate, v))
-}
-
-// EndDateHasPrefix applies the HasPrefix predicate on the "end_date" field.
-func EndDateHasPrefix(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldHasPrefix(FieldEndDate, v))
-}
-
-// EndDateHasSuffix applies the HasSuffix predicate on the "end_date" field.
-func EndDateHasSuffix(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldHasSuffix(FieldEndDate, v))
-}
-
-// EndDateEqualFold applies the EqualFold predicate on the "end_date" field.
-func EndDateEqualFold(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEqualFold(FieldEndDate, v))
-}
-
-// EndDateContainsFold applies the ContainsFold predicate on the "end_date" field.
-func EndDateContainsFold(v string) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldContainsFold(FieldEndDate, v))
-}
-
 // DueDateEQ applies the EQ predicate on the "due_date" field.
 func DueDateEQ(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldEQ(FieldDueDate, v))
@@ -677,106 +457,6 @@ func DueDateEqualFold(v string) predicate.CalendarEntry {
 // DueDateContainsFold applies the ContainsFold predicate on the "due_date" field.
 func DueDateContainsFold(v string) predicate.CalendarEntry {
 	return predicate.CalendarEntry(sql.FieldContainsFold(FieldDueDate, v))
-}
-
-// StartAtEQ applies the EQ predicate on the "start_at" field.
-func StartAtEQ(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldStartAt, v))
-}
-
-// StartAtNEQ applies the NEQ predicate on the "start_at" field.
-func StartAtNEQ(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNEQ(FieldStartAt, v))
-}
-
-// StartAtIn applies the In predicate on the "start_at" field.
-func StartAtIn(vs ...int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIn(FieldStartAt, vs...))
-}
-
-// StartAtNotIn applies the NotIn predicate on the "start_at" field.
-func StartAtNotIn(vs ...int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotIn(FieldStartAt, vs...))
-}
-
-// StartAtGT applies the GT predicate on the "start_at" field.
-func StartAtGT(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGT(FieldStartAt, v))
-}
-
-// StartAtGTE applies the GTE predicate on the "start_at" field.
-func StartAtGTE(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGTE(FieldStartAt, v))
-}
-
-// StartAtLT applies the LT predicate on the "start_at" field.
-func StartAtLT(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLT(FieldStartAt, v))
-}
-
-// StartAtLTE applies the LTE predicate on the "start_at" field.
-func StartAtLTE(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLTE(FieldStartAt, v))
-}
-
-// StartAtIsNil applies the IsNil predicate on the "start_at" field.
-func StartAtIsNil() predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIsNull(FieldStartAt))
-}
-
-// StartAtNotNil applies the NotNil predicate on the "start_at" field.
-func StartAtNotNil() predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotNull(FieldStartAt))
-}
-
-// EndAtEQ applies the EQ predicate on the "end_at" field.
-func EndAtEQ(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldEQ(FieldEndAt, v))
-}
-
-// EndAtNEQ applies the NEQ predicate on the "end_at" field.
-func EndAtNEQ(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNEQ(FieldEndAt, v))
-}
-
-// EndAtIn applies the In predicate on the "end_at" field.
-func EndAtIn(vs ...int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIn(FieldEndAt, vs...))
-}
-
-// EndAtNotIn applies the NotIn predicate on the "end_at" field.
-func EndAtNotIn(vs ...int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotIn(FieldEndAt, vs...))
-}
-
-// EndAtGT applies the GT predicate on the "end_at" field.
-func EndAtGT(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGT(FieldEndAt, v))
-}
-
-// EndAtGTE applies the GTE predicate on the "end_at" field.
-func EndAtGTE(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldGTE(FieldEndAt, v))
-}
-
-// EndAtLT applies the LT predicate on the "end_at" field.
-func EndAtLT(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLT(FieldEndAt, v))
-}
-
-// EndAtLTE applies the LTE predicate on the "end_at" field.
-func EndAtLTE(v int64) predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldLTE(FieldEndAt, v))
-}
-
-// EndAtIsNil applies the IsNil predicate on the "end_at" field.
-func EndAtIsNil() predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldIsNull(FieldEndAt))
-}
-
-// EndAtNotNil applies the NotNil predicate on the "end_at" field.
-func EndAtNotNil() predicate.CalendarEntry {
-	return predicate.CalendarEntry(sql.FieldNotNull(FieldEndAt))
 }
 
 // DueAtEQ applies the EQ predicate on the "due_at" field.

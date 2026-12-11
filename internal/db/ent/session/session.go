@@ -22,6 +22,8 @@ const (
 	FieldNostrPubkey = "nostr_pubkey"
 	// FieldSecurityVerifiedAt holds the string denoting the security_verified_at field in the database.
 	FieldSecurityVerifiedAt = "security_verified_at"
+	// FieldAuthenticatorID holds the string denoting the authenticator_id field in the database.
+	FieldAuthenticatorID = "authenticator_id"
 	// FieldDesktop holds the string denoting the desktop field in the database.
 	FieldDesktop = "desktop"
 	// FieldClientID holds the string denoting the client_id field in the database.
@@ -86,6 +88,7 @@ var Columns = []string{
 	FieldOriginID,
 	FieldNostrPubkey,
 	FieldSecurityVerifiedAt,
+	FieldAuthenticatorID,
 	FieldDesktop,
 	FieldClientID,
 	FieldBrowser,
@@ -111,6 +114,8 @@ var (
 	DefaultNostrPubkey string
 	// DefaultSecurityVerifiedAt holds the default value on creation for the "security_verified_at" field.
 	DefaultSecurityVerifiedAt int64
+	// DefaultAuthenticatorID holds the default value on creation for the "authenticator_id" field.
+	DefaultAuthenticatorID string
 	// DefaultDesktop holds the default value on creation for the "desktop" field.
 	DefaultDesktop bool
 	// DefaultClientID holds the default value on creation for the "client_id" field.
@@ -158,6 +163,11 @@ func ByNostrPubkey(opts ...sql.OrderTermOption) OrderOption {
 // BySecurityVerifiedAt orders the results by the security_verified_at field.
 func BySecurityVerifiedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSecurityVerifiedAt, opts...).ToFunc()
+}
+
+// ByAuthenticatorID orders the results by the authenticator_id field.
+func ByAuthenticatorID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAuthenticatorID, opts...).ToFunc()
 }
 
 // ByDesktop orders the results by the desktop field.

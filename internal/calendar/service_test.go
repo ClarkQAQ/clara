@@ -34,7 +34,6 @@ func TestCalendarPersistence(t *testing.T) {
 			t.Run("persistence and isolation", func(t *testing.T) { exerciseMutations(t, svc) })
 			t.Run("civil dates and DST", func(t *testing.T) { exerciseDateRanges(t, svc) })
 			t.Run("search and pagination", func(t *testing.T) { exerciseSearch(t, svc) })
-			t.Run("legacy location receipts", func(t *testing.T) { exerciseLegacyLocationReceipts(t, svc) })
 			t.Run("committed change receipts", func(t *testing.T) { exerciseCommittedChanges(t, svc) })
 			t.Run("task scopes and overdue deadlines", func(t *testing.T) { exerciseTaskScopes(t, svc) })
 			t.Run("overdue pagination", func(t *testing.T) { exerciseOverduePagination(t, svc) })
@@ -236,9 +235,6 @@ func exerciseDateRanges(t *testing.T, svc *Service) {
 		t.Fatal(err)
 	}
 	for _, data := range []EntryData{
-		{Kind: KindEvent, Title: "midnight-end", StartAt: at(t, "2026-03-08T04:30:00Z"), EndAt: at(t, "2026-03-08T05:00:00Z")},
-		{Kind: KindEvent, Title: "cross-midnight", StartAt: at(t, "2026-03-08T04:30:00Z"), EndAt: at(t, "2026-03-08T05:30:00Z")},
-		{Kind: KindEvent, Title: "all-day", StartDate: "2026-03-08", EndDate: "2026-03-10"},
 		{Kind: KindTask, Title: "date-due", DueDate: "2026-03-08"},
 		{Kind: KindTask, Title: "spring-final-minute", DueAt: at(t, "2026-03-09T03:59:00Z")},
 		{Kind: KindTask, Title: "next-day-start", DueAt: at(t, "2026-03-09T04:00:00Z")},
@@ -248,18 +244,17 @@ func exerciseDateRanges(t *testing.T, svc *Service) {
 	} {
 		create(t, svc, account, data.Title, data)
 	}
-	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-08", UntilDate: "2026-03-09"}, "all-day", "cross-midnight", "date-due", "spring-final-minute")
-	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-09", UntilDate: "2026-03-10"}, "all-day", "next-day-start")
+	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-08", UntilDate: "2026-03-09"}, "date-due", "spring-final-minute")
+	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-09", UntilDate: "2026-03-10"}, "next-day-start")
 	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-10", UntilDate: "2026-03-11"})
 	assertTitles(t, svc, account, ListQuery{FromDate: "2026-11-01", UntilDate: "2026-11-02"}, "fall-first-occurrence", "fall-second-occurrence")
 	assertTitles(t, svc, account, ListQuery{Scope: ScopeUnscheduled}, "unscheduled")
 	if _, err := svc.UpdateSettings(ctx, account, 1, "Asia/Shanghai", true); err != nil {
 		t.Fatal(err)
 	}
-	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-08", UntilDate: "2026-03-09"}, "all-day", "cross-midnight", "date-due", "midnight-end")
+	assertTitles(t, svc, account, ListQuery{FromDate: "2026-03-08", UntilDate: "2026-03-09"}, "date-due")
 	for _, invalidData := range []EntryData{
-		{Kind: KindEvent, Title: "mixed", StartAt: at(t, "2026-03-08T09:00:00Z"), StartDate: "2026-03-08", EndDate: "2026-03-09"},
-		{Kind: KindEvent, Title: "empty span", StartDate: "2026-03-08", EndDate: "2026-03-08"},
+		{Kind: "event", Title: "Retired event"},
 		{Kind: KindTask, Title: "bad date", DueDate: "2026-02-29"},
 		{Kind: KindTask, Title: "bad date width", DueDate: "2026-3-8"},
 		{Kind: KindTask, Title: "contains nul", Notes: "\x00"},
@@ -294,7 +289,6 @@ func exerciseSearch(t *testing.T, svc *Service) {
 	addAccount(t, svc, owner)
 	addAccount(t, svc, other)
 	for i, data := range []EntryData{
-		{Kind: KindEvent, Title: "event", Notes: "CAFÉ", StartDate: "2026-03-08", EndDate: "2026-03-09"},
 		{Kind: KindTask, Title: "open", Notes: "Café %_", DueDate: "2026-03-08"},
 		{Kind: KindTask, Title: "CAF\u00c9 \u5b8c\u6210", DueDate: "2026-03-08"},
 	} {
@@ -306,14 +300,14 @@ func exerciseSearch(t *testing.T, svc *Service) {
 		}
 	}
 	create(t, svc, other, "foreign", EntryData{Kind: KindTask, Title: "foreign", Notes: "CAFÉ %_"})
-	assertTitles(t, svc, owner, ListQuery{Scope: ScopeSearch, Query: "  CAFÉ  ", TaskState: TaskOpen}, "event", "open")
+	assertTitles(t, svc, owner, ListQuery{Scope: ScopeSearch, Query: "  CAFÉ  ", TaskState: TaskOpen}, "open")
 	assertTitles(t, svc, owner, ListQuery{Scope: ScopeSearch, Query: "%_"}, "open")
 	assertTitles(t, svc, owner, ListQuery{Scope: ScopeCompleted}, "CAF\u00c9 \u5b8c\u6210")
 	query := ListQuery{Scope: ScopeSearch, Query: "CAFÉ", Limit: 1}
 	seen := map[string]bool{}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < 2; i++ {
 		page, err := svc.List(t.Context(), owner, query)
-		if err != nil || len(page.Entries) != 1 || seen[page.Entries[0].ID] || (page.NextCursor == "") != (i == 2) {
+		if err != nil || len(page.Entries) != 1 || seen[page.Entries[0].ID] || (page.NextCursor == "") != (i == 1) {
 			t.Fatalf("page %d = %+v, %v", i, page, err)
 		}
 		seen[page.Entries[0].ID] = true

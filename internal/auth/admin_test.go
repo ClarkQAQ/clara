@@ -24,7 +24,7 @@ func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	s := Service{DB: root, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	s := Service{DB: root, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 	admin, err := s.Register(ctx, "owner@example.test", "owner-password")
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestAccountChangesRevokeCredentialsAndDeleteOwners(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	s := Service{DB: root, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	s := Service{DB: root, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 	admin, err := s.Register(ctx, "owner@example.test", "owner-password")
 	if err != nil {
 		t.Fatal(err)

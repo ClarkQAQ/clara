@@ -10,7 +10,7 @@ import (
 
 func (s *Server) ListKnowledgeTrash(ctx context.Context, req *connect.Request[v1.ListKnowledgeTrashRequest]) (*connect.Response[v1.ListKnowledgeTrashResponse], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.ListKnowledgeTrashRequest) (*v1.ListKnowledgeTrashResponse, error) {
-		page, err := s.Knowledge.ListTrash(ctx, actor, msg.Cursor)
+		page, err := s.Knowledge.SearchTrash(ctx, actor, msg.Query, msg.Cursor)
 		result := &v1.ListKnowledgeTrashResponse{NextCursor: page.NextCursor}
 		for _, item := range page.Items {
 			result.Items = append(result.Items, &v1.KnowledgeTrashItem{

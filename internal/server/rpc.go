@@ -81,6 +81,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
 		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
+		errors.Is(err, auth.ErrMFACode),
 		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, agent.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict), errors.Is(err, device.ErrDeviceChanged):
@@ -91,11 +92,13 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse),
 		errors.Is(err, device.ErrKeyRequired), errors.Is(err, device.ErrJumpUnavailable),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
-		errors.Is(err, knowledge.ErrNotEmpty), errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
-		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
+		errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),
+		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrPasswordEmailRequired), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
+		errors.Is(err, auth.ErrMFAChallenge), errors.Is(err, auth.ErrMFAReauthRequired), errors.Is(err, auth.ErrAuthenticatorEnabled), errors.Is(err, auth.ErrAuthenticatorMissing),
 		errors.Is(err, auth.ErrPasskeyChallenge), errors.Is(err, auth.ErrEmailChangeUnavailable), errors.Is(err, auth.ErrOIDCProvider):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota), errors.Is(err, auth.ErrEmailChangeCooldown),
+		errors.Is(err, auth.ErrMFAAttempts),
 		errors.Is(err, auth.ErrPasskeyLimit), errors.Is(err, auth.ErrPasskeyBusy), errors.Is(err, auth.ErrOIDCLimit):
 		code = connect.CodeResourceExhausted
 	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable), errors.Is(err, authzen.ErrUnavailable):
@@ -119,7 +122,9 @@ func asAccount(value *ent.Account) *v1.Account {
 	if value == nil {
 		return nil
 	}
-	return &v1.Account{Id: value.ID, Email: value.Email, NostrPubkey: value.NostrPubkey, DisplayName: value.DisplayName, Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
+	return &v1.Account{Id: value.ID, Email: value.Email, NostrPubkey: value.NostrPubkey,
+		DisplayName: value.DisplayName, EffectiveDisplayName: entstore.EffectiveDisplayName(value.DisplayName, value.Email),
+		Admin: value.Admin, DetailsLive: value.DetailsLive, Disabled: value.Disabled, CreatedAt: value.CreatedAt}
 }
 
 func asConversation(value *ent.Conversation) *v1.Conversation {
@@ -199,7 +204,7 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 			failure, detail := storedError(event.Error)
 			message.Callback = &v1.DelegationCallback{DispatchId: event.DispatchID, ConversationId: event.ConversationID, Title: event.Title, TurnId: event.TurnID, MessageId: event.MessageID, Status: event.Status, Read: event.Read, Answer: event.Answer, Error: failure, ErrorDetail: detail, QuestionSequence: event.QuestionSequence, QuestionsJson: string(event.Questions)}
 			for _, file := range event.Attachments {
-				message.Callback.Attachments = append(message.Callback.Attachments, &v1.FileAttachment{Path: file.Path, Name: file.Name})
+				message.Callback.Attachments = append(message.Callback.Attachments, asFileAttachment(&file))
 			}
 		}
 	}
@@ -215,7 +220,7 @@ func asFileAttachment(file *agent.MessageAttachment) *v1.FileAttachment {
 	if file == nil {
 		return nil
 	}
-	return &v1.FileAttachment{Path: file.Path, Name: file.Name}
+	return &v1.FileAttachment{Path: file.Path, Name: file.Name, FileId: blob.ChatFileID(file.Path), Directory: file.Directory}
 }
 
 func sendMessageKey(key, sendKey string) string {
@@ -272,8 +277,8 @@ func (s *Server) Login(ctx context.Context, req *connect.Request[v1.LoginRequest
 		return nil, s.rpcError(ctx, err)
 	}
 	client := auth.BrowserSessionClient(req.Msg.BrowserId, req.Header().Get("User-Agent"))
-	token, err := s.Auth.IssuePasswordSession(ctx, account, client)
-	return response(&v1.LoginResponse{Token: token, Account: asAccount(account)}, s.rpcError(ctx, err))
+	result, err := s.Auth.IssuePasswordSession(ctx, account, client)
+	return securityResponse(loginResponse(account, result), s.rpcError(ctx, err))
 }
 
 func (s *Server) Logout(ctx context.Context, req *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error) {

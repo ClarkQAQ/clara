@@ -1,0 +1,20 @@
+.memory-form {
+  --wiki-tint: color-mix(in srgb, var(--accent) 12%, var(--base));
+  --wiki-ink: color-mix(in srgb, var(--accent) 58%, var(--foreground));
+  min-width: 0;
+}
+.memory-editor > .memory-form {
+  width: min(100%, 768px);
+  margin: 16px auto 0;
+}
+.memory-editor .work-form .rounded-textarea > textarea { min-height: 72px; }
+.memory-form-body {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin-block: 20px 0;
+}
+.memory-form-body > h2 { font-size: inherit; font-weight: 400; margin: 0; }
+.memory-form-body .file-markdown-editor { min-width: 0; }
+.memory-form .memory-reload { justify-self: start; }
+.memory-form .memory-status { margin: 0; }

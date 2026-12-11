@@ -276,6 +276,9 @@ func (s *Service) updateSpace(ctx context.Context, tx *ent.Tx, writer *blob.Know
 	if err != nil {
 		return Space{}, err
 	}
+	if err := s.Blobs.RefreshKnowledgeNode(ctx, tx, path.Join("/", spaceID)); err != nil {
+		return Space{}, err
+	}
 	result, err := spaceWithSharing(ctx, tx.Client(), space, RoleOwner)
 	result.Markdown = &doc.body
 	return result, err
@@ -315,7 +318,13 @@ func (s *Service) setDeletedSpaceTx(ctx context.Context, tx *ent.Tx, actor, spac
 	} else {
 		update.Where(wikispace.DeletedAtGT(s.trashCutoff(now))).SetDeletedAt(0)
 	}
-	return update.Exec(ctx)
+	if err := update.Exec(ctx); err != nil {
+		return err
+	}
+	if deleting {
+		return nil
+	}
+	return s.Blobs.RefreshKnowledgeNode(ctx, tx, path.Join("/", spaceID))
 }
 
 func requireOwner(ctx context.Context, client *ent.Client, actor, spaceID string, deleted bool) error {

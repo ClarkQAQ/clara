@@ -11,15 +11,6 @@ test('server probe uses an uncached same-origin request without credentials', as
   expect(await probeServer(signal, request)).toBe(true)
 })
 
-test('desktop server probe sends the native session cookie', async () => {
-  const {signal} = new AbortController()
-  const request = async (_path: RequestInfo | URL, options?: RequestInit) => {
-    expect(options?.credentials).toBe('same-origin')
-    return new Response(null, {status:204, headers:{'X-Clara-Status':'ok'}})
-  }
-  expect(await probeServer(signal, request, 'same-origin')).toBe(true)
-})
-
 test('server probe rejects a proxy response, an unmarked success, and an unavailable server', async () => {
   const {signal} = new AbortController()
   const unrelated = [

@@ -12,6 +12,9 @@ type APIKey func(*sql.Selector)
 // Account is the predicate function for account builders.
 type Account func(*sql.Selector)
 
+// AccountMFA is the predicate function for accountmfa builders.
+type AccountMFA func(*sql.Selector)
+
 // AccountPreference is the predicate function for accountpreference builders.
 type AccountPreference func(*sql.Selector)
 
@@ -90,6 +93,9 @@ type ChannelInput func(*sql.Selector)
 // ChannelPairing is the predicate function for channelpairing builders.
 type ChannelPairing func(*sql.Selector)
 
+// ChatFileUpload is the predicate function for chatfileupload builders.
+type ChatFileUpload func(*sql.Selector)
+
 // ClaraMessageReaction is the predicate function for claramessagereaction builders.
 type ClaraMessageReaction func(*sql.Selector)
 
@@ -104,6 +110,9 @@ type Conversation func(*sql.Selector)
 
 // ConversationCreateRequest is the predicate function for conversationcreaterequest builders.
 type ConversationCreateRequest func(*sql.Selector)
+
+// ConversationFileReference is the predicate function for conversationfilereference builders.
+type ConversationFileReference func(*sql.Selector)
 
 // ConversationPlan is the predicate function for conversationplan builders.
 type ConversationPlan func(*sql.Selector)
@@ -144,8 +153,14 @@ type IndexDocument func(*sql.Selector)
 // Installation is the predicate function for installation builders.
 type Installation func(*sql.Selector)
 
+// LibraryBookmark is the predicate function for librarybookmark builders.
+type LibraryBookmark func(*sql.Selector)
+
 // LoginGrant is the predicate function for logingrant builders.
 type LoginGrant func(*sql.Selector)
+
+// MFAChallenge is the predicate function for mfachallenge builders.
+type MFAChallenge func(*sql.Selector)
 
 // ManagedModel is the predicate function for managedmodel builders.
 type ManagedModel func(*sql.Selector)
@@ -251,6 +266,9 @@ type TrashFile func(*sql.Selector)
 
 // TrashItem is the predicate function for trashitem builders.
 type TrashItem func(*sql.Selector)
+
+// TrustedDevice is the predicate function for trusteddevice builders.
+type TrustedDevice func(*sql.Selector)
 
 // TurnInput is the predicate function for turninput builders.
 type TurnInput func(*sql.Selector)

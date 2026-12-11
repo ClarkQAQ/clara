@@ -2,6 +2,10 @@ const browserIdKey = 'clara-browser-id'
 export const tokenKey = 'clara-session'
 export const pendingOIDCTokenKey = 'clara-oidc-session'
 
+export function isMfaChallenge(value: string | null): value is string {
+  return !!value && /^mfa_[0-9a-f]{64}$/.test(value)
+}
+
 function withBrowserLock<T>(name: string, run: () => Promise<T>, signal?: AbortSignal): Promise<T> {
   return navigator.locks ? navigator.locks.request(name, {signal}, () => run()) : run()
 }

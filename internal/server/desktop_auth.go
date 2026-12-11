@@ -67,6 +67,8 @@ func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, field,
 		apperror.WriteHTTP(w, http.StatusUnauthorized, "credentials_invalid", "The authorization or login session is invalid or expired")
 	case errors.Is(err, auth.ErrDesktopLoginRequest):
 		apperror.WriteHTTP(w, http.StatusBadRequest, "invalid_request", apperror.PublicMessage(err))
+	case errors.Is(err, auth.ErrMFAReauthRequired):
+		apperror.WriteHTTP(w, http.StatusForbidden, "mfa_reauth_required", apperror.PublicMessage(err))
 	default:
 		if s.Log != nil {
 			s.Log.ErrorContext(r.Context(), "desktop sign-in failed", "error_type", errorType(err))

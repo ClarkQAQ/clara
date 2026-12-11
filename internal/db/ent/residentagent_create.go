@@ -82,6 +82,20 @@ func (_c *ResidentAgentCreate) SetNillableTickScheduleBase(v *int64) *ResidentAg
 	return _c
 }
 
+// SetTickLastFinishedAt sets the "tick_last_finished_at" field.
+func (_c *ResidentAgentCreate) SetTickLastFinishedAt(v int64) *ResidentAgentCreate {
+	_c.mutation.SetTickLastFinishedAt(v)
+	return _c
+}
+
+// SetNillableTickLastFinishedAt sets the "tick_last_finished_at" field if the given value is not nil.
+func (_c *ResidentAgentCreate) SetNillableTickLastFinishedAt(v *int64) *ResidentAgentCreate {
+	if v != nil {
+		_c.SetTickLastFinishedAt(*v)
+	}
+	return _c
+}
+
 // SetTickFindings sets the "tick_findings" field.
 func (_c *ResidentAgentCreate) SetTickFindings(v jsontext.Value) *ResidentAgentCreate {
 	_c.mutation.SetTickFindings(v)
@@ -211,6 +225,10 @@ func (_c *ResidentAgentCreate) defaults() {
 		v := residentagent.DefaultTickScheduleBase
 		_c.mutation.SetTickScheduleBase(v)
 	}
+	if _, ok := _c.mutation.TickLastFinishedAt(); !ok {
+		v := residentagent.DefaultTickLastFinishedAt
+		_c.mutation.SetTickLastFinishedAt(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -229,6 +247,9 @@ func (_c *ResidentAgentCreate) check() error {
 	}
 	if _, ok := _c.mutation.TickScheduleBase(); !ok {
 		return &ValidationError{Name: "tick_schedule_base", err: errors.New(`ent: missing required field "ResidentAgent.tick_schedule_base"`)}
+	}
+	if _, ok := _c.mutation.TickLastFinishedAt(); !ok {
+		return &ValidationError{Name: "tick_last_finished_at", err: errors.New(`ent: missing required field "ResidentAgent.tick_last_finished_at"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "ResidentAgent.account"`)}
@@ -280,6 +301,10 @@ func (_c *ResidentAgentCreate) createSpec() (*ResidentAgent, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.TickScheduleBase(); ok {
 		_spec.SetField(residentagent.FieldTickScheduleBase, field.TypeInt64, value)
 		_node.TickScheduleBase = value
+	}
+	if value, ok := _c.mutation.TickLastFinishedAt(); ok {
+		_spec.SetField(residentagent.FieldTickLastFinishedAt, field.TypeInt64, value)
+		_node.TickLastFinishedAt = value
 	}
 	if value, ok := _c.mutation.TickFindings(); ok {
 		_spec.SetField(residentagent.FieldTickFindings, field.TypeJSON, value)
@@ -507,6 +532,24 @@ func (u *ResidentAgentUpsert) AddTickScheduleBase(v int64) *ResidentAgentUpsert 
 	return u
 }
 
+// SetTickLastFinishedAt sets the "tick_last_finished_at" field.
+func (u *ResidentAgentUpsert) SetTickLastFinishedAt(v int64) *ResidentAgentUpsert {
+	u.Set(residentagent.FieldTickLastFinishedAt, v)
+	return u
+}
+
+// UpdateTickLastFinishedAt sets the "tick_last_finished_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsert) UpdateTickLastFinishedAt() *ResidentAgentUpsert {
+	u.SetExcluded(residentagent.FieldTickLastFinishedAt)
+	return u
+}
+
+// AddTickLastFinishedAt adds v to the "tick_last_finished_at" field.
+func (u *ResidentAgentUpsert) AddTickLastFinishedAt(v int64) *ResidentAgentUpsert {
+	u.Add(residentagent.FieldTickLastFinishedAt, v)
+	return u
+}
+
 // SetTickFindings sets the "tick_findings" field.
 func (u *ResidentAgentUpsert) SetTickFindings(v jsontext.Value) *ResidentAgentUpsert {
 	u.Set(residentagent.FieldTickFindings, v)
@@ -654,6 +697,27 @@ func (u *ResidentAgentUpsertOne) AddTickScheduleBase(v int64) *ResidentAgentUpse
 func (u *ResidentAgentUpsertOne) UpdateTickScheduleBase() *ResidentAgentUpsertOne {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdateTickScheduleBase()
+	})
+}
+
+// SetTickLastFinishedAt sets the "tick_last_finished_at" field.
+func (u *ResidentAgentUpsertOne) SetTickLastFinishedAt(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickLastFinishedAt(v)
+	})
+}
+
+// AddTickLastFinishedAt adds v to the "tick_last_finished_at" field.
+func (u *ResidentAgentUpsertOne) AddTickLastFinishedAt(v int64) *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickLastFinishedAt(v)
+	})
+}
+
+// UpdateTickLastFinishedAt sets the "tick_last_finished_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsertOne) UpdateTickLastFinishedAt() *ResidentAgentUpsertOne {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickLastFinishedAt()
 	})
 }
 
@@ -973,6 +1037,27 @@ func (u *ResidentAgentUpsertBulk) AddTickScheduleBase(v int64) *ResidentAgentUps
 func (u *ResidentAgentUpsertBulk) UpdateTickScheduleBase() *ResidentAgentUpsertBulk {
 	return u.Update(func(s *ResidentAgentUpsert) {
 		s.UpdateTickScheduleBase()
+	})
+}
+
+// SetTickLastFinishedAt sets the "tick_last_finished_at" field.
+func (u *ResidentAgentUpsertBulk) SetTickLastFinishedAt(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.SetTickLastFinishedAt(v)
+	})
+}
+
+// AddTickLastFinishedAt adds v to the "tick_last_finished_at" field.
+func (u *ResidentAgentUpsertBulk) AddTickLastFinishedAt(v int64) *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.AddTickLastFinishedAt(v)
+	})
+}
+
+// UpdateTickLastFinishedAt sets the "tick_last_finished_at" field to the value that was provided on create.
+func (u *ResidentAgentUpsertBulk) UpdateTickLastFinishedAt() *ResidentAgentUpsertBulk {
+	return u.Update(func(s *ResidentAgentUpsert) {
+		s.UpdateTickLastFinishedAt()
 	})
 }
 

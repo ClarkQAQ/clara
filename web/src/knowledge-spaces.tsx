@@ -2,7 +2,6 @@ import { lazy, Suspense, useDeferredValue, useEffect, useRef, useState, type Mou
 import { Brain, MessageCircle, Sparkles, Sticker } from 'lucide-react'
 import { formatAccountTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
-import { cloudPageURL } from './desktop-api'
 import { useErrorReporter } from './error-provider'
 import { knowledgeApi } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
@@ -14,8 +13,8 @@ import { knowledgePath, knowledgeRoute, setPendingKnowledgeEdits, type Knowledge
 import KnowledgeSpaceTitle, { type KnowledgeSpaceTitleStatus } from './knowledge-space-title'
 import { KnowledgeTopbar } from './knowledge-topbar'
 import {
-  ArrowLeftIcon, ChevronDownIcon, ChevronRightIcon, DotsIcon, EditIcon,
-  FileIcon, FolderOpenIcon, LinkIcon, PlusIcon, SearchIcon, StackIcon, TrashIcon, UsersIcon,
+  ChevronDownIcon, ChevronRightIcon, CloseIcon, DotsIcon, EditIcon,
+  FileIcon, FolderOpenIcon, LinkIcon, StackIcon, TrashIcon, UsersIcon,
 } from './openai-icons'
 import { usePanel } from './panels'
 import { usePreferences } from './preferences'
@@ -23,6 +22,8 @@ import { pwaUpdateConfirmedUnload, usePwaUpdateGuard } from './pwa'
 import type { KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import { ResourceMembersDialog } from './storage-members'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
+import { TooltipButton } from './tooltip'
+import { WorkspaceBreadcrumbs, WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch } from './workspace-page'
 import './knowledge-spaces.css'
 
 const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
@@ -41,6 +42,13 @@ export function KnowledgeLink({route, navigate, children, className, current}: {
     navigate(route)
   }
   return <a className={className} href={knowledgePath(route)} onClick={follow} aria-current={current ? 'page' : undefined}>{children}</a>
+}
+
+function KnowledgeBreadcrumbs({current, navigate}: {current: string; navigate: Navigate}) {
+  return <WorkspaceBreadcrumbs items={[
+    {id:'library', label:'资料空间', renderLink:text => <KnowledgeLink route={{}} navigate={navigate}>{text}</KnowledgeLink>},
+    {id:'current', label:current},
+  ]} />
 }
 
 function DirectoryState({state}: {
@@ -106,7 +114,7 @@ type SpaceAction = 'share' | 'settings' | 'remove'
 type SpaceDialog = {space: KnowledgeSpace; action: SpaceAction}
 
 function copySpaceLink(spaceId: string) {
-  return navigator.clipboard.writeText(cloudPageURL(knowledgePath({spaceId})))
+  return navigator.clipboard.writeText(new URL(knowledgePath({spaceId}), location.origin).href)
 }
 
 function useSpaceLinkCopy() {
@@ -127,9 +135,10 @@ function useSpaceLinkCopy() {
   return {copy,copied}
 }
 
-function SpaceActionsMenu({anchor, space, label, close, select, copy, viewTrash}: {
+function SpaceActionsMenu({anchor, space, label, close, select, copy, viewTrash, views = []}: {
   anchor: HTMLButtonElement; space: KnowledgeSpace; label: string; close: () => void
   select: (action: SpaceAction) => void; copy: () => void; viewTrash?: () => void
+  views?: {id: string; label: string; checked: boolean; action: () => void}[]
 }) {
   function pick(run: () => void) {
     close()
@@ -137,7 +146,9 @@ function SpaceActionsMenu({anchor, space, label, close, select, copy, viewTrash}
     run()
   }
   const items: SidebarMenuItem[] = [
-    {id:'share', label:space.role === 'owner' ? '分享空间' : '空间成员', icon:<UsersIcon />, action:() => pick(() => select('share'))},
+    ...views.map(item => ({...item, action:() => pick(item.action)})),
+    {id:'share', label:space.role === 'owner' ? '分享空间' : '空间成员', icon:<UsersIcon />, separated:views.length > 0,
+      action:() => pick(() => select('share'))},
     {id:'copy', label:'复制访问地址', icon:<LinkIcon />, action:() => pick(copy)},
   ]
   if (space.role === 'owner') {
@@ -224,50 +235,6 @@ export function KnowledgeSidebar({route, navigate, create, librarySection, openL
   </>
 }
 
-export function KnowledgeCreateDialog({action, spaceId, navigate, close}: {
-  action: 'space' | 'page'; spaceId?: string; navigate: Navigate; close: () => void
-}) {
-  if (action === 'space') return <SpaceForm close={close} saved={space => {
-    close()
-    navigate({spaceId:space.id})
-  }} />
-  return <CreatePageInSpace spaceId={spaceId} close={close} saved={route => {
-    close()
-    navigate(route)
-  }} />
-}
-
-function CreatePageInSpace({spaceId, close, saved}: {spaceId?: string; close: () => void; saved: Navigate}) {
-  const directory = useSpaceDirectory()
-  const active = usePanel(signal => spaceId ? knowledgeApi.getSpace({spaceId}, {signal}) : Promise.resolve(undefined))
-  const [chosen, setChosen] = useState('')
-  const [creatingSpace, setCreatingSpace] = useState(false)
-  const writable = (space: KnowledgeSpace) => space.role === 'owner' || space.role === 'editor'
-  const destination = chosen || (active.data && writable(active.data) ? active.data.id : '')
-  if (destination) return <PageForm spaceId={destination} close={close}
-    saved={page => saved({spaceId:destination,pageId:page.id})} />
-  if (creatingSpace) return <SpaceForm close={close} saved={space => setChosen(space.id)} />
-  const spaces = directory.items.filter(writable)
-  return <Dialog title="选择页面所在的资料空间" close={close}>
-    {(spaceId && active.busy) || directory.busy ? <p className="subtle" role="status">正在读取空间…</p> : <>
-      {spaces.map(space => <button key={space.id} type="button" className="nav-row" onClick={() => setChosen(space.id)}>
-        <StackIcon />{space.name}
-      </button>)}
-      <DirectoryState state={directory} />
-      {!directory.error && !spaces.length && !directory.cursor && <div className="dialog-actions">
-        <button className="primary" type="button" onClick={() => setCreatingSpace(true)}>先创建资料空间</button>
-      </div>}
-    </>}
-  </Dialog>
-}
-
-function SearchField({value, change, label, placeholder = label}: {
-  value: string; change: (value: string) => void; label: string; placeholder?: string
-}) {
-  return <label className="library-search wiki-search"><SearchIcon aria-hidden="true" /><input aria-label={label}
-    placeholder={placeholder} value={value} onChange={event => change(event.target.value)} /></label>
-}
-
 function SearchResults({query, spaceIds, navigate}: {query: string; spaceIds: string[]; navigate: Navigate}) {
   const search = useKnowledgeSearch(useDeferredValue(query), spaceIds)
   return <section aria-label="页面搜索结果">
@@ -284,16 +251,16 @@ function SearchResults({query, spaceIds, navigate}: {query: string; spaceIds: st
 
 function SpaceSearch({navigate}: {navigate: Navigate}) {
   const [search, setSearch] = useState('')
-  return <section className="knowledge-screen wiki-search-screen" aria-label="搜索空间页面">
-    <header className="wiki-space-heading">
-      <h1>搜索空间页面</h1>
-      <SearchField value={search} change={setSearch} label="搜索 Wiki 页面" />
-    </header>
+  return <section className="knowledge-screen wiki-search-screen workspace-page" aria-label="搜索空间页面">
+    <KnowledgeBreadcrumbs current="搜索空间页面" navigate={navigate} />
+    <WorkspacePageHeader heading={<h1>搜索空间页面</h1>} actions={
+      <WorkspacePageSearch aria-label="搜索 Wiki 页面" value={search} onChange={event => setSearch(event.target.value)} />
+    } />
     {search.trim() && <SearchResults query={search} spaceIds={[]} navigate={navigate} />}
   </section>
 }
 
-export function MembersDialog({space, close}: {space: KnowledgeSpace; close: () => void}) {
+export function MembersDialog({space, close}: {space: Pick<KnowledgeSpace,'id'|'name'|'role'>; close: () => void}) {
   const key = {spaceId:space.id}
   return <ResourceMembersDialog target={key} name={space.name} label="资料空间" icon={StackIcon} owner={space.role === 'owner'}
     close={close} changed={refreshKnowledgeDirectory}
@@ -332,7 +299,6 @@ function SpacePageList({spaceId, trash, navigate}: {spaceId: string; trash: bool
 }
 
 type SpaceView = 'overview' | 'contents' | 'trash'
-type SpaceMenu = {kind: 'navigation' | 'actions' | 'create'; anchor: HTMLButtonElement}
 const directoryViews = [{id:'overview',label:'概览'},{id:'contents',label:'内容'}] as const
 
 function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; navigate: Navigate; refresh: () => void}) {
@@ -341,7 +307,7 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
   const [query, setQuery] = useState('')
   const [create, setCreate] = useState(false)
   const [dialog, setDialog] = useState<SpaceDialog>()
-  const [menu, setMenu] = useState<SpaceMenu>()
+  const [menu, setMenu] = useState<HTMLButtonElement>()
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [sync, setSync] = useState<WikiSyncStatus>()
   const [titleStatus, setTitleStatus] = useState<KnowledgeSpaceTitleStatus>()
@@ -351,7 +317,7 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
   const latest = updated && updated.metadataRevision > loaded.metadataRevision ? updated : loaded
   const owner = loaded.role === 'owner' && !writeRevoked
   const space = latest.role === loaded.role && !writeRevoked ? latest : {...latest, role:writeRevoked ? 'viewer' : loaded.role}
-  const canCreatePage = owner || loaded.role === 'editor'
+  const canCreatePage = owner || space.role === 'editor'
   const shareLabel = owner ? '分享空间' : '空间成员'
   const selectedView = view === 'trash' && !canCreatePage ? 'overview' : view
   const dirty = !!(sync?.dirty || titleStatus?.dirty || titleStatus?.busy)
@@ -382,25 +348,15 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
     setView(next)
   }
 
-  function toggleMenu(kind: SpaceMenu['kind'], anchor: HTMLButtonElement) {
-    setMenu(menu?.kind === kind ? undefined : {kind,anchor})
-  }
-
-  function pick(run: () => void) {
-    menu?.anchor.focus({preventScroll:true})
-    setMenu(undefined)
-    run()
-  }
-
   const overviewVisible = selectedView === 'overview'
   const syncMessage = sync?.error || (sync?.conflict ? '空间正文有同步冲突' :
     sync?.connection === 'offline' ? '等待网络连接…' :
     titleStatus?.busy || sync?.dirty ? '正在保存…' : owner ? '已保存' : '只读')
-  return <section className="knowledge-screen wiki-space-screen" aria-label={space.name}>
+  return <section className="knowledge-screen wiki-space-screen workspace-page" aria-label={space.name}>
     <KnowledgeTopbar>
       <div className="wiki-topbar-leading">
         <button type="button" className="wiki-title-menu" aria-label="空间导航" aria-haspopup="menu"
-          aria-expanded={menu?.kind === 'navigation'} onClick={event => toggleMenu('navigation',event.currentTarget)}>
+          aria-expanded={!!menu} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
           <StackIcon /><span>{space.name}</span><ChevronDownIcon />
         </button>
       </div>
@@ -409,26 +365,24 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
           data-status={sync?.error || sync?.conflict || sync?.connection === 'offline' ? 'error' : dirty ? 'pending' : 'ready'}>
           <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
         </span>}
-        <button type="button" className="icon wiki-topbar-menu" aria-label="空间操作" aria-haspopup="menu"
-          aria-expanded={menu?.kind === 'actions'} onClick={event => toggleMenu('actions',event.currentTarget)}><DotsIcon /></button>
         <button type="button" className="chip wiki-share-button" aria-label={shareLabel} onClick={() => setDialog({space,action:'share'})}>
           <span className="wiki-member-avatar"><UsersIcon /></span><span className="wiki-share-label">{shareLabel}</span>
         </button>
+        <TooltipButton type="button" className="icon" label="关闭空间" onClick={() => navigate({})}><CloseIcon /></TooltipButton>
       </div>
     </KnowledgeTopbar>
-    <header className="wiki-space-heading">
-      <KnowledgeSpaceTitle space={space} onStatus={setTitleStatus} onChange={updateSpace} />
-      {selectedView !== 'trash' && <div className="wiki-space-heading-actions">
-        <SearchField value={query} change={value => {
+    <KnowledgeBreadcrumbs current={space.name} navigate={navigate} />
+    <WorkspacePageHeader
+      heading={<KnowledgeSpaceTitle space={space} onStatus={setTitleStatus} onChange={updateSpace} />}
+      actions={selectedView !== 'trash' ? <>
+        <WorkspacePageSearch aria-label="搜索此空间" value={query} onChange={event => {
+          const value = event.target.value
           setQuery(value)
           if (value.trim()) setView('contents')
-        }} label="搜索此空间" placeholder="搜索" />
-        {canCreatePage && <button type="button" className="primary wiki-space-create-button" aria-haspopup="menu"
-          aria-expanded={menu?.kind === 'create'} onClick={event => toggleMenu('create',event.currentTarget)}>
-          新建 <ChevronDownIcon />
-        </button>}
-      </div>}
-    </header>
+        }} />
+        {canCreatePage && <WorkspaceCreateButton aria-haspopup="dialog" onClick={() => setCreate(true)}>创建</WorkspaceCreateButton>}
+      </> : undefined}
+    />
     {copied && <p className="wiki-space-copy-feedback" role="status">访问地址已复制</p>}
     <div className="wiki-content-toolbar wiki-space-view-bar">
       <div className="wiki-tabs" role="group" aria-label="空间内容">
@@ -460,16 +414,10 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
       <h2 className="wiki-space-trash-heading">空间回收站</h2>
       <SpacePageList spaceId={space.id} trash navigate={navigate} />
     </>}
-    {menu?.kind === 'navigation' && <SidebarMenu anchor={menu.anchor} close={() => setMenu(undefined)} label="空间导航" items={[
-      {id:'all', label:'全部资料', icon:<ArrowLeftIcon />, action:() => pick(() => navigate({}))},
-      ...directoryViews.map(({id,label}) => ({id,label,checked:selectedView === id,action:() => pick(() => switchView(id))})),
-    ]} />}
-    {menu?.kind === 'actions' && <SpaceActionsMenu anchor={menu.anchor} space={space} label="空间操作"
+    {menu && <SpaceActionsMenu anchor={menu} space={space} label="空间导航"
       close={() => setMenu(undefined)} select={action => setDialog({space,action})} copy={() => void copy(space)}
-      viewTrash={() => switchView('trash')} />}
-    {menu?.kind === 'create' && <SidebarMenu anchor={menu.anchor} close={() => setMenu(undefined)} label="新建空间内容" items={[
-      {id:'page', label:'页面', icon:<PlusIcon />, action:() => pick(() => setCreate(true))},
-    ]} />}
+      viewTrash={() => switchView('trash')}
+      views={directoryViews.map(({id,label}) => ({id,label,checked:selectedView === id,action:() => switchView(id)}))} />}
     {dialog && <SpaceActionDialog dialog={dialog} close={() => setDialog(undefined)} onRemove={() => navigate({})} />}
     {create && <PageForm spaceId={space.id} close={() => setCreate(false)} saved={page => {
       setCreate(false)
@@ -491,8 +439,8 @@ function SpaceContents({spaceId, pageId, navigate, accountId}: {
       window.removeEventListener('focus', update)
     }
   }, [pageId,refresh])
-  if (!space) return <section className="knowledge-screen">
-    <div className="wiki-crumb"><KnowledgeLink route={{}} navigate={navigate}><ArrowLeftIcon />资料空间</KnowledgeLink></div>
+  if (!space) return <section className="knowledge-screen workspace-page">
+    <KnowledgeBreadcrumbs current="空间" navigate={navigate} />
     {error && <h1>无法打开资料空间</h1>}
     <DirectoryState state={{busy,error,refresh}} />
   </section>

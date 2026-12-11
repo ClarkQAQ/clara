@@ -29,12 +29,13 @@ function fileImageNodeView(initial: Node): NodeView {
   return {dom, update}
 }
 
-export default function FileMarkdownEditor({source, change, changeRendered, preview, toolbar}: {
+export default function FileMarkdownEditor({source, change, changeRendered, preview, toolbar, focusOnMount = true}: {
   source: string
   change: (value: string) => void
   changeRendered: (write?: () => string) => void
   preview: (value: string) => ReactNode
   toolbar?: HTMLElement | null
+  focusOnMount?: boolean
 }) {
   const [renderSession, setRenderSession] = useState<ReturnType<typeof openFileMarkdown> | null | undefined>(() => {
     try {
@@ -48,6 +49,7 @@ export default function FileMarkdownEditor({source, change, changeRendered, prev
   const [addressError, setAddressError] = useState('')
   const [editError, setEditError] = useState('')
   const sourceInput = useRef<HTMLTextAreaElement>(null)
+  const focusMode = useRef(false)
   const mount = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView>(null)
   const changeRef = useRef(change)
@@ -58,7 +60,7 @@ export default function FileMarkdownEditor({source, change, changeRendered, prev
 
   useLayoutEffect(() => {
     if (renderSession === undefined) {
-      sourceInput.current?.focus({preventScroll: true})
+      if (focusOnMount || focusMode.current) sourceInput.current?.focus({preventScroll: true})
       return
     }
     if (!renderSession || !mount.current) return
@@ -87,15 +89,16 @@ export default function FileMarkdownEditor({source, change, changeRendered, prev
       },
     })
     editor.current = view
-    view.focus()
+    if (focusOnMount || focusMode.current) view.focus()
     return () => {
       editor.current = null
       view.destroy()
     }
-  }, [renderSession])
+  }, [renderSession, focusOnMount])
 
   function chooseMode(mode: 'source' | 'render') {
     if ((mode === 'render') === rendered || editor.current?.composing) return
+    focusMode.current = true
     setTools(undefined)
     setEditError('')
     if (mode === 'source') {

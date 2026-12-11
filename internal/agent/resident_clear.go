@@ -4,12 +4,10 @@ import (
 	"context"
 	"slices"
 
-	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/claramessagereactioncall"
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/event"
-	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/queueoperation"
 	"clara/internal/db/ent/residentagent"
@@ -17,7 +15,6 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
-	"entgo.io/ent/dialect/sql"
 )
 
 // TimelineClearedEvent invalidates snapshots of a personal Agent timeline.
@@ -34,6 +31,11 @@ func clearedClaraInput(ctx context.Context, tx *ent.Tx, conversation string, key
 // The caller holds the conversation lock and has verified that the Agent is idle.
 func (s *Service) clearClaraMessages(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
 	conversation := chat.ID
+	if s.Blobs != nil {
+		if err := s.Blobs.ReleaseChatFiles(ctx, tx, chat.AccountID, chat.ID, false); err != nil {
+			return err
+		}
+	}
 	if err := preserveClearedClaraInputKeys(ctx, tx, conversation); err != nil {
 		return err
 	}
@@ -68,27 +70,7 @@ func (s *Service) clearClaraMessages(ctx context.Context, tx *ent.Tx, chat *ent.
 }
 
 func clearClaraSubmissions(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
-	// Detach published files from the submissions being removed.
-	if err := tx.File.Update().Where(file.AccountIDEQ(chat.AccountID), file.KindEQ(string(blob.ConversationFiles)),
-		file.OriginConversationIDEQ(chat.ID), func(selector *sql.Selector) {
-			table := sql.Table(submission.Table)
-			keys := selector.New().Select(table.C(submission.FieldKey)).From(table)
-			submission.ConversationIDEQ(chat.ID)(keys)
-			submission.StatusEQ(submission.StatusDelivered)(keys)
-			selector.Where(sql.In(selector.C(file.FieldAttachmentSubmissionKey), keys))
-		}).SetAttachmentSubmissionKey("").Exec(ctx); err != nil {
-		return err
-	}
-	// Keep the removed status for files a withdrawn draft can attach again.
-	withWithdrawnFiles := submission.And(submission.StatusEQ(submission.StatusRemoved), func(selector *sql.Selector) {
-		table := sql.Table(file.Table)
-		files := selector.New().Select(table.C(file.FieldID)).From(table)
-		file.AccountIDEQ(chat.AccountID)(files)
-		file.KindEQ(string(blob.ConversationFiles))(files)
-		file.OriginConversationIDEQ(chat.ID)(files)
-		files.Where(sql.ColumnsEQ(table.C(file.FieldAttachmentSubmissionKey), selector.C(submission.FieldKey)))
-		selector.Where(sql.Exists(files))
-	})
+	withWithdrawnFiles := submission.StatusEQ(submission.StatusRemoved)
 	if err := tx.Submission.Update().Where(submission.ConversationIDEQ(chat.ID), withWithdrawnFiles).
 		SetBody("").SetDraft("").SetReplyTo("").SetQuestionQuote("").SetTurnID("").SetFingerprint("").
 		SetAttachments([]byte("[]")).SetSkills([]byte("[]")).ClearKnowledgeReferences().ClearKnowledgeContext().SetKnowledgeEdit(false).

@@ -97,15 +97,15 @@ Authorization: Bearer {{token}}
 # The request type is cloud.v1.WatchStorageEntryRequest and the response type is cloud.v1.StorageEntryChanges.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
-# CalendarService manages the signed-in account's personal calendar.
+# CalendarService manages the signed-in account's reminders.
 
 ### ListCalendarEntries
-# ListCalendarEntries queries calendar entries by date range, task state, or search terms.
-# scope (cloud.v1.CalendarListScope) — Defaults to filtering by date range.
+# ListCalendarEntries queries reminders by date range, task state, or search terms.
+# scope (cloud.v1.CalendarListScope) — Defaults to tasks, optionally filtered by a date range.
 # fromDate (string) — Inclusive range start date in YYYY-MM-DD format.
 # untilDate (string) — Exclusive range end date in YYYY-MM-DD format.
-# kind (cloud.v1.CalendarEntryKind) — Includes all entry types when unspecified.
-# taskState (cloud.v1.CalendarTaskState) — OPEN and COMPLETED filter tasks by completion status and leave events unaffected. OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
+# kind (cloud.v1.CalendarEntryKind) — Omit or set to TASK.
+# taskState (cloud.v1.CalendarTaskState) — OPEN and COMPLETED filter reminders by completion status. OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
 # query (string)
 # cursor (string)
 # limit (int32)
@@ -120,7 +120,7 @@ Authorization: Bearer {{token}}
   "scope": "CALENDAR_LIST_SCOPE_RANGE",
   "fromDate": "<fromDate>",
   "untilDate": "<untilDate>",
-  "kind": "CALENDAR_ENTRY_KIND_EVENT",
+  "kind": "CALENDAR_ENTRY_KIND_TASK",
   "taskState": "CALENDAR_TASK_STATE_OPEN",
   "query": "<query>",
   "cursor": "<cursor>",
@@ -128,7 +128,7 @@ Authorization: Bearer {{token}}
 }
 
 ### GetCalendarEntry
-# GetCalendarEntry reads a single event or task.
+# GetCalendarEntry reads a single reminder.
 # id (string)
 # @name GetCalendarEntry
 POST {{host}}/cloud.v1.CalendarService/GetCalendarEntry
@@ -142,7 +142,7 @@ Authorization: Bearer {{token}}
 }
 
 ### CreateCalendarEntry
-# CreateCalendarEntry creates an event or task idempotently using an operation ID.
+# CreateCalendarEntry creates a reminder idempotently using an operation ID.
 # operationId (string) — Operation ID unique within the account. Reuse the same ID and parameters when retrying.
 # data (cloud.v1.CalendarEntryData)
 # @name CreateCalendarEntry
@@ -155,18 +155,17 @@ Authorization: Bearer {{token}}
 {
   "operationId": "<operationId>",
   "data": {
-    "kind": "CALENDAR_ENTRY_KIND_EVENT",
+    "kind": "CALENDAR_ENTRY_KIND_TASK",
     "title": "<title>",
     "notes": "<notes>",
-    "location": "<location>",
     "timing": {
-      "timedEvent": {}
+      "dueAt": "0"
     }
   }
 }
 
 ### UpdateCalendarEntry
-# UpdateCalendarEntry updates an event or task using its current version.
+# UpdateCalendarEntry updates a reminder using its current version.
 # operationId (string)
 # id (string)
 # version (int64) — Version read by the client. A mismatch returns ABORTED.
@@ -183,18 +182,17 @@ Authorization: Bearer {{token}}
   "id": "<id>",
   "version": "0",
   "data": {
-    "kind": "CALENDAR_ENTRY_KIND_EVENT",
+    "kind": "CALENDAR_ENTRY_KIND_TASK",
     "title": "<title>",
     "notes": "<notes>",
-    "location": "<location>",
     "timing": {
-      "timedEvent": {}
+      "dueAt": "0"
     }
   }
 }
 
 ### DeleteCalendarEntry
-# DeleteCalendarEntry deletes an event or task using its current version.
+# DeleteCalendarEntry deletes a reminder using its current version.
 # operationId (string)
 # id (string)
 # version (int64)
@@ -569,7 +567,9 @@ Authorization: Bearer {{token}}
     "showEmptyGroups": false,
     "manualInitialized": false,
     "hideProjectChats": false,
-    "chatType": "<chatType>"
+    "chatType": "<chatType>",
+    "destinationOrder": [],
+    "hiddenDestinations": []
   },
   "version": "0"
 }
@@ -740,7 +740,7 @@ Authorization: Bearer {{token}}
 {}
 
 ### FinishPasskeyLogin
-# FinishPasskeyLogin verifies the passkey and creates a session. It requires no existing session.
+# FinishPasskeyLogin verifies the passkey and returns a session or an authenticator challenge.
 # id (string)
 # credentialJson (string)
 # browserId (string) — Persistent UUID for this browser profile. Omit for clients without an identifier.
@@ -887,8 +887,8 @@ Authorization: Bearer {{token}}
 }
 
 ### ChangePassword
-# ChangePassword verifies the old password and sets the new password.
-# oldPassword (string) — Current password.
+# ChangePassword verifies the old password or uses a recently verified session to set the first password.
+# oldPassword (string) — Current password. Omit when setting the first password for a verified session with a sign-in email.
 # newPassword (string) — New password, 10 to 1024 bytes.
 # @name ChangePassword
 POST {{host}}/cloud.v1.CloudService/ChangePassword
@@ -902,8 +902,93 @@ Authorization: Bearer {{token}}
   "newPassword": "<newPassword>"
 }
 
+### BeginAuthenticatorSetup
+# BeginAuthenticatorSetup starts setting up an authenticator app for the current account.
+# @name BeginAuthenticatorSetup
+POST {{host}}/cloud.v1.CloudService/BeginAuthenticatorSetup
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ConfirmAuthenticatorSetup
+# ConfirmAuthenticatorSetup verifies the first authenticator code and enables two-factor sign-in.
+# id (string)
+# code (string)
+# @name ConfirmAuthenticatorSetup
+POST {{host}}/cloud.v1.CloudService/ConfirmAuthenticatorSetup
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "code": "<code>"
+}
+
+### DisableAuthenticator
+# DisableAuthenticator disables two-factor sign-in after verifying a code.
+# code (string)
+# @name DisableAuthenticator
+POST {{host}}/cloud.v1.CloudService/DisableAuthenticator
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "code": "<code>"
+}
+
+### RegenerateAuthenticatorRecoveryCodes
+# RegenerateAuthenticatorRecoveryCodes creates a replacement set of single-use recovery codes.
+# code (string)
+# @name RegenerateAuthenticatorRecoveryCodes
+POST {{host}}/cloud.v1.CloudService/RegenerateAuthenticatorRecoveryCodes
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "code": "<code>"
+}
+
+### CompleteMFALogin
+# CompleteMFALogin verifies an authenticator or recovery code and issues a session.
+# challenge (string)
+# code (string)
+# @name CompleteMFALogin
+POST {{host}}/cloud.v1.CloudService/CompleteMFALogin
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "challenge": "<challenge>",
+  "code": "<code>"
+}
+
+### VerifySessionAuthenticator
+# VerifySessionAuthenticator verifies the current session for Desktop authorization.
+# code (string)
+# @name VerifySessionAuthenticator
+POST {{host}}/cloud.v1.CloudService/VerifySessionAuthenticator
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "code": "<code>"
+}
+
 ### ListSessions
-# ListSessions lists the current account's unexpired sessions.
+# ListSessions lists the current account's unexpired sessions and trusted devices.
 # @name ListSessions
 POST {{host}}/cloud.v1.CloudService/ListSessions
 Content-Type: application/json
@@ -914,7 +999,7 @@ Authorization: Bearer {{token}}
 {}
 
 ### RevokeSession
-# RevokeSession revokes the specified sign-in session on the current account.
+# RevokeSession revokes the specified sign-in session and removes trust in its device.
 # id (string) — Session ID returned by ListSessions.
 # @name RevokeSession
 POST {{host}}/cloud.v1.CloudService/RevokeSession
@@ -927,8 +1012,63 @@ Authorization: Bearer {{token}}
   "id": "<id>"
 }
 
+### RevokeAllSessions
+# RevokeAllSessions signs out all sessions on the current account and removes trust in all its devices.
+# @name RevokeAllSessions
+POST {{host}}/cloud.v1.CloudService/RevokeAllSessions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### TrustCurrentDevice
+# TrustCurrentDevice verifies an authenticator code and trusts the current device.
+# code (string) — A current code from the enrolled authenticator application.
+# @name TrustCurrentDevice
+POST {{host}}/cloud.v1.CloudService/TrustCurrentDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "code": "<code>"
+}
+
+### RemoveTrustedDevice
+# RemoveTrustedDevice removes trust in a device without signing out its active session.
+# id (string)
+# @name RemoveTrustedDevice
+POST {{host}}/cloud.v1.CloudService/RemoveTrustedDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ListSecurityHistory
+# ListSecurityHistory paginates recent sign-in and security changes for the current account.
+# cursor (string) — Continuation cursor returned by the previous page.
+# limit (int32) — Page size. Nonpositive values use 50, and the maximum is 100.
+# @name ListSecurityHistory
+POST {{host}}/cloud.v1.CloudService/ListSecurityHistory
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "cursor": "<cursor>",
+  "limit": 0
+}
+
 ### GetAPIKey
-# GetAPIKey reads the current account's model relay API key summary.
+# GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
 # @name GetAPIKey
 POST {{host}}/cloud.v1.CloudService/GetAPIKey
 Content-Type: application/json
@@ -1054,7 +1194,7 @@ Connect-Protocol-Version: 1
 }
 
 ### Login
-# Login signs in with an email address and password and returns a session.
+# Login verifies an email address and password and returns a session or an authenticator challenge.
 # This method requires no session token.
 # email (string) — Account email address.
 # password (string) — Current password.
@@ -1205,6 +1345,31 @@ Authorization: Bearer {{token}}
 {
   "detailsLive": false
 }
+
+### UpdateAccountName
+# UpdateAccountName sets the current account's display name.
+# displayName (string) — Display name. An empty value restores the default.
+# @name UpdateAccountName
+POST {{host}}/cloud.v1.CloudService/UpdateAccountName
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "displayName": "<displayName>"
+}
+
+### DeleteOwnAccount
+# DeleteOwnAccount permanently deletes the currently verified account.
+# @name DeleteOwnAccount
+POST {{host}}/cloud.v1.CloudService/DeleteOwnAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
 
 ### ListModels
 # ListModels lists model and reasoning options available to the current account.
@@ -1630,7 +1795,7 @@ Authorization: Bearer {{token}}
 # text (string) — Message body, up to 65536 bytes. An empty body requires at least one attachment.
 # replyTo (string) — ID of a message to quote in the same conversation. Mutually exclusive with withdrawn_message_id.
 # requestId (string) — Client idempotency key, up to 100 bytes. Reuse it when retrying the same submission.
-# attachmentPaths (repeated string) — Paths of files to send with the message.
+# attachmentPaths (repeated string) — Paths of files and library folders to send with the message.
 # modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
 # mode (string) — Submission mode, steer or queue. Empty uses steer.
 # queueAction (string) — Optional queue action when steering, keep or clear.
@@ -1913,6 +2078,7 @@ Authorization: Bearer {{token}}
 ### ListTrash
 # ListTrash lists restorable files and directories in the trash.
 # pageToken (string) — nextPageToken returned by the previous page. Empty reads the first page.
+# query (string) — Case-insensitive substring of the original path. Empty lists all entries.
 # @name ListTrash
 POST {{host}}/cloud.v1.CloudService/ListTrash
 Content-Type: application/json
@@ -1921,7 +2087,8 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "pageToken": "<pageToken>"
+  "pageToken": "<pageToken>",
+  "query": "<query>"
 }
 
 ### RestoreTrash
@@ -2212,6 +2379,22 @@ Authorization: Bearer {{token}}
   "id": "<id>"
 }
 
+### ListAutomationRuns
+# ListAutomationRuns reads the run history of a single automation.
+# automationId (string)
+# before (string) — Last run ID returned by the preceding page.
+# @name ListAutomationRuns
+POST {{host}}/cloud.v1.CloudService/ListAutomationRuns
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "before": "<before>"
+}
+
 ### ListAutomationMessages
 # ListAutomationMessages paginates messages in an automation rule's inbox.
 # automationId (string) — Automation rule ID.
@@ -2329,6 +2512,8 @@ Authorization: Bearer {{token}}
 
 ### ListAgentTicks
 # ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+# status (string) — Accepted filters are running, needs_attention, completed, and empty for all.
+# hideScheduled (bool)
 # before (int64) — Cursor returned by the previous page. Zero reads the newest page.
 # @name ListAgentTicks
 POST {{host}}/cloud.v1.CloudService/ListAgentTicks
@@ -2338,6 +2523,8 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
+  "status": "<status>",
+  "hideScheduled": false,
   "before": "0"
 }
 
@@ -3082,6 +3269,7 @@ Authorization: Bearer {{token}}
 ### ListKnowledgeTrash
 # ListKnowledgeTrash paginates spaces and pages the account can restore, sorted by deletion time.
 # cursor (string)
+# query (string) — Case-insensitive substring of a deleted page or space name. Empty lists all entries.
 # @name ListKnowledgeTrash
 POST {{host}}/cloud.v1.KnowledgeSpacesService/ListKnowledgeTrash
 Content-Type: application/json
@@ -3090,7 +3278,8 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "cursor": "<cursor>"
+  "cursor": "<cursor>",
+  "query": "<query>"
 }
 
 ### PurgeKnowledgeTrash
@@ -3169,9 +3358,9 @@ Authorization: Bearer {{token}}
 }
 
 ### ListPages
-# ListPages lists entries under a parent page with cursor pagination.
+# ListPages lists a space's pages with cursor pagination.
 # spaceId (string)
-# parentId (string)
+# parentId (string) — Deprecated. Leave empty to list the space's pages.
 # cursor (string)
 # trash (bool)
 # @name ListPages
@@ -3209,9 +3398,9 @@ Authorization: Bearer {{token}}
 }
 
 ### CreatePage
-# CreatePage creates a collaborative Markdown page.
+# CreatePage creates a collaborative Markdown page in the space.
 # spaceId (string)
-# parentId (string)
+# parentId (string) — Deprecated. Leave empty to create the page in the space.
 # title (string)
 # description (string)
 # tags (repeated string)
@@ -3249,10 +3438,10 @@ Authorization: Bearer {{token}}
 }
 
 ### UpdatePage
-# UpdatePage changes a page's title, location in the page tree, and search metadata.
+# UpdatePage changes a page's title and search metadata.
 # spaceId (string)
 # pageId (string)
-# parentId (string)
+# parentId (string) — Deprecated. Leave empty. A page belongs directly to its space.
 # title (string)
 # description (string)
 # tags (repeated string)
@@ -3276,7 +3465,7 @@ Authorization: Bearer {{token}}
 }
 
 ### DeletePage
-# DeletePage moves a leaf page to the trash.
+# DeletePage moves a page to the trash.
 # spaceId (string)
 # pageId (string)
 # @name DeletePage
@@ -3292,7 +3481,7 @@ Authorization: Bearer {{token}}
 }
 
 ### RestorePage
-# RestorePage restores a deleted page to the page tree.
+# RestorePage restores a deleted page to its space.
 # spaceId (string)
 # pageId (string)
 # @name RestorePage

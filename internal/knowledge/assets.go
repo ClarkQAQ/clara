@@ -124,6 +124,7 @@ func (s *Service) createAttachment(ctx context.Context, actor, spaceID, pageID, 
 			SetMediaType(media).SetSize(size).SetCreatedAt(time.Now().UnixMilli()).Save(ctx)
 		if err == nil {
 			result = toAttachment(row)
+			return s.Blobs.RefreshKnowledgeNode(ctx, tx, attachmentPath(spaceID, pageID, attachmentID))
 		}
 		return err
 	})

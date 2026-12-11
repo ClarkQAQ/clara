@@ -3,7 +3,7 @@
 ## Project structure
 
 - The root Go module is `clara`. `cmd/clara-cloud/` and `cmd/clara-code/` are independent process entry points. Application packages live directly under `internal/` by responsibility. Cloud uses packages such as `internal/agent/`, `internal/server/`, and `internal/db/`. Code uses packages such as `internal/cli/`, `internal/coding/`, and `internal/session/`.
-- Desktop can use `cmd/clara-desktop/` and add internal packages by responsibility. Its packaged Code subprocess communicates over ACP stdio using the extension types in `pkg/appwire/`.
+- The device Agent in `internal/deviceagent/` connects back to Cloud and runs Clara Code over ACP stdio. The device protocol and ACP extension types live in `pkg/appwire/`.
 - The shared Agent runtime, model protocols, reusable tools, and Code ACP extension types live in `pkg/core/`, `pkg/model/`, `pkg/tool/`, and `pkg/appwire/`. Keep product-specific policies and storage in the product's internal packages. `pkg/go-bash/` contains the Cloud shell implementation.
 - RPC contracts live in `proto/cloud/v1/`, with generated code in `internal/rpc/` and `web/src/rpc/`. Cloud's Ent schemas and generated code live under `internal/db/ent/`. Code's session Ent schemas and generated code live under `internal/session/internal/ent/`.
 - React and TypeScript sources and styles live in `web/src/`. Static assets live in `web/public/`. The Cloud binary embeds the Vite build output in `web/dist/`.

@@ -4,8 +4,8 @@ import { SquarePen } from 'lucide-react'
 import { Markdown, PlanPrompt } from './agent-timeline'
 import { ChatHome, ComposerWorkspace, type ChatHomeProps, type ComposerWorkspaceProps } from './chat-home'
 import { useChatScroll } from './chat-scroll'
-import { chooseDesktopFolder, desktopCall, desktopDevices, savedDesktopModel, ungroupedDesktopWorkspace,
-  type DesktopDevice, type DesktopHistory, type DesktopImage, type DesktopLocation, type DesktopSession,
+import { desktopCall, desktopDevices, savedDesktopModel,
+  type DesktopDevice, type DesktopHistory, type DesktopImage, type DesktopSession,
   type DesktopTool, type DesktopTurn, type DesktopWorkspace, type DesktopWorkspaceID } from './desktop-api'
 import { ToolOutput } from './diff-code'
 import { DisplayError, errorMessage } from './errors'
@@ -20,7 +20,6 @@ import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
 import './desktop.css'
 
 type Report = (error: unknown) => void
-type LocalLocation = Exclude<DesktopLocation, {kind: 'cloud'}>
 
 const ProposalCard = lazy(() => import('./proposal-card'))
 
@@ -86,9 +85,9 @@ function localImage(file: File, signal: AbortSignal): Promise<DesktopImage> {
   })
 }
 
-export function DesktopChat({location, workspaceLocation, homeGreeting, workspaceID, setWorkspaceID, draft,
+export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspaceID, setWorkspaceID, draft,
   onInputActivity, onActionsOpenChange, visible, catalog, choice, changeModel, refreshCatalog, report, openChatSearch, onTitle, Composer}: {
-  location: LocalLocation; workspaceLocation: ComposerWorkspaceProps['location']; homeGreeting: Omit<ChatHomeProps, 'children'>
+  deviceId: string; workspaceLocation: ComposerWorkspaceProps['location']; homeGreeting: Omit<ChatHomeProps, 'children'>
   workspaceID: DesktopWorkspaceID | ''; setWorkspaceID: (id: DesktopWorkspaceID | '') => void; draft: HomeComposerDraft
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean
   catalog?: ListModelsResponse; choice: ModelChoice
@@ -119,7 +118,6 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
   const [stopping, setStopping] = useState(false)
   const [sending, setSending] = useState(false)
   const [submitted, setSubmitted] = useState<{id: string; text: string; prior?: string}>()
-  const [choosingFolder, setChoosingFolder] = useState(false)
   const [draftKey, setDraftKey] = useState(0)
   const sessionImages = useRef(new Map<string, DesktopImage>())
   const images = session ? sessionImages.current : draft.images
@@ -128,11 +126,9 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
   const currentSession = useRef(sessionId)
   currentSession.current = sessionId
   const workspace = workspaces?.find(item => item.id === workspaceID)
-  const workspaceKey = workspace?.id || (!workspaceID && location.kind === 'native' ? ungroupedDesktopWorkspace : '')
+  const workspaceKey = workspace?.id
   const currentWorkspace = useRef(workspaceKey)
   currentWorkspace.current = workspaceKey
-  const target = useRef(location)
-  target.current = location
   const active = snapshot?.active
   const pending = (!!active && !active.error) || !!submitted
   const savedPlanMode = snapshot?.session.planMode ?? session?.planMode
@@ -143,10 +139,9 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
   const planActionsDisabled = !snapshot || !!error || pending || stopping || sending || changingPlan
   const planModeDisabled = session ? !snapshot || !!error || stopping || sending || changingPlan || (pending && !canPausePlan) : !preferencesReady
   const questions = active?.error ? undefined : active?.questions
-  const choosing = sending || choosingFolder
   const before = older?.before ?? snapshot?.before ?? 0
   const selectedChoice = model ?? savedDesktopModel(snapshot?.session ?? session) ?? choice
-  const sessionTitle = snapshot?.session?.title || session?.title || '本地聊天'
+  const sessionTitle = snapshot?.session?.title || session?.title || '设备聊天'
   const {scroll, onScroll, preservePagePosition, jumpToLatest, awayFromLatest} = useChatScroll(false, false,
     [snapshot, older, submitted, sessionId])
 
@@ -155,23 +150,23 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     let timer: ReturnType<typeof setTimeout>
     async function load() {
       try {
-        const {workspaces: items} = await desktopCall(target.current, 'workspaces', {}, controller.signal)
+        const {workspaces: items} = await desktopCall(deviceId, 'workspaces', {}, controller.signal)
         if (controller.signal.aborted) return
         setWorkspaces(items ?? [])
         setError('')
       } catch (reason) {
         if (!controller.signal.aborted) setError(errorMessage(reason))
       }
-      if (!controller.signal.aborted && location.kind === 'device') timer = setTimeout(() => void load(), 5000)
+      if (!controller.signal.aborted) timer = setTimeout(() => void load(), 5000)
     }
     void load()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [refresh, location.kind])
+  }, [refresh, deviceId])
 
   useEffect(() => {
     const controller = new AbortController()
     if (!workspaceKey) { setSessions([]); setSessionCursor(undefined); return }
-    void desktopCall(target.current, 'sessions', {workspace_id: workspaceKey}, controller.signal).then(result => {
+    void desktopCall(deviceId, 'sessions', {workspace_id: workspaceKey}, controller.signal).then(result => {
       if (!controller.signal.aborted) {
         setSessions(items => {
           const latest = result.sessions ?? []
@@ -181,7 +176,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
       }
     }).catch(reason => { if (!controller.signal.aborted) report(reason) })
     return () => controller.abort()
-  }, [workspaceKey, historyRefresh, report])
+  }, [deviceId, workspaceKey, historyRefresh, report])
 
   useEffect(() => {
     if (!sessionId) return
@@ -190,7 +185,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     async function poll() {
       let busy = false
       try {
-        const next = await desktopCall(target.current, 'history', {session_id: sessionId!, before: -1}, controller.signal)
+        const next = await desktopCall(deviceId, 'history', {session_id: sessionId!, before: -1}, controller.signal)
         if (controller.signal.aborted) return
         setSnapshot(next)
         setSubmitted(previous => {
@@ -207,7 +202,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     }
     void poll()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [sessionId, historyRefresh])
+  }, [deviceId, sessionId, historyRefresh])
 
   useLayoutEffect(() => { jumpToLatest() }, [draftKey])
   useLayoutEffect(() => { setActionsTarget(document.getElementById('chat-actions')) }, [])
@@ -238,19 +233,6 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     sessionImages.current.clear()
   }
 
-  async function pickFolder() {
-    if (choosingFolder) return
-    setChoosingFolder(true)
-    try {
-      const selected = await chooseDesktopFolder()
-      if (!selected?.id) return
-      setWorkspaces(items => [...(items ?? []).filter(item => item.id !== selected.id), selected])
-      selectWorkspace(selected.id)
-      setRefresh(value => value + 1)
-    } catch (reason) { report(reason) }
-    finally { setChoosingFolder(false) }
-  }
-
   async function send(text: string, paths: string[], requestId: string) {
     if (!workspaceKey || pending || sending) throw new DisplayError('当前无法发送消息')
     setSending(true)
@@ -259,9 +241,9 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
       if (!current) {
         if (draft.localCreation?.workspace !== workspaceKey) draft.localCreation = {workspace: workspaceKey, id: crypto.randomUUID(), plan: planMode}
         const creation = draft.localCreation
-        current = creation.session ??= (await desktopCall(location, 'create', {workspace_id: workspaceKey, plan: creation.plan}, undefined, creation.id)).session
+        current = creation.session ??= (await desktopCall(deviceId, 'create', {workspace_id: workspaceKey, plan: creation.plan}, undefined, creation.id)).session
         if (current.planMode !== undefined && current.planMode !== planMode) {
-          await desktopCall(location, 'plan_mode', {session_id: current.id, plan: planMode})
+          await desktopCall(deviceId, 'plan_mode', {session_id: current.id, plan: planMode})
           current = creation.session = {...current, planMode}
         }
       }
@@ -270,7 +252,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
         return image ? [image] : []
       })
       const legacy = (session ? savedPlanMode : current.planMode) === undefined
-      await desktopCall(location, 'send', {session_id: current.id, text, model: selectedChoice.alias, effort: selectedChoice.effort,
+      await desktopCall(deviceId, 'send', {session_id: current.id, text, model: selectedChoice.alias, effort: selectedChoice.effort,
         plan: legacy ? planMode : undefined, images: inputImages}, undefined, requestId)
       if (!session) {
         const opened = current
@@ -309,7 +291,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     } else if (savedPlanMode === undefined) {
       setLegacyPlan(enabled)
     } else {
-      void changePlan(() => desktopCall(location, 'plan_mode', {session_id: sessionId, plan: enabled}))
+      void changePlan(() => desktopCall(deviceId, 'plan_mode', {session_id: sessionId, plan: enabled}))
     }
   }
 
@@ -320,7 +302,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
         planSend.current = {planId, action, id: crypto.randomUUID()}
       }
       const {id} = planSend.current
-      await desktopCall(location, 'send', {session_id: sessionId, text: '', model: selectedChoice.alias, effort: selectedChoice.effort,
+      await desktopCall(deviceId, 'send', {session_id: sessionId, text: '', model: selectedChoice.alias, effort: selectedChoice.effort,
         approve_plan: action === 'approve' ? planId : undefined, resume_plan: action === 'resume' ? planId : undefined}, undefined, id)
       planSend.current = undefined
       setSubmitted({id, text: '', prior: snapshot?.turns?.at(-1)?.id})
@@ -330,14 +312,14 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
 
   function discardPlan(planId: string) {
     if (!sessionId || planActionsDisabled) return
-    void changePlan(() => desktopCall(location, 'discard_plan', {session_id: sessionId, plan_id: planId}))
+    void changePlan(() => desktopCall(deviceId, 'discard_plan', {session_id: sessionId, plan_id: planId}))
   }
 
   async function stop() {
     if (!sessionId || stopping) return
     setStopping(true)
     try {
-      await desktopCall(location, 'stop', {session_id: sessionId})
+      await desktopCall(deviceId, 'stop', {session_id: sessionId})
       setHistoryRefresh(value => value + 1)
     } catch (reason) { report(reason) }
     finally { setStopping(false) }
@@ -345,7 +327,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
 
   async function answer(answers: Record<string, string>, dismiss: boolean) {
     if (!sessionId) return
-    await desktopCall(location, 'answer', {session_id: sessionId, answers, dismiss})
+    await desktopCall(deviceId, 'answer', {session_id: sessionId, answers, dismiss})
     setHistoryRefresh(value => value + 1)
   }
 
@@ -353,7 +335,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     if (!sessionId || !before || paging) return
     setPaging(true)
     try {
-      const next = await desktopCall(location, 'history', {session_id: sessionId, before})
+      const next = await desktopCall(deviceId, 'history', {session_id: sessionId, before})
       if (currentSession.current === sessionId) preservePagePosition(() => {
         setOlder(previous => ({turns: [...(next.turns ?? []), ...(previous?.turns ?? [])], before: next.before}))
       })
@@ -365,7 +347,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     if (!sessionCursor || loadingSessions || !workspaceKey) return
     setLoadingSessions(true)
     try {
-      const next = await desktopCall(location, 'sessions', {workspace_id: workspaceKey, cursor: sessionCursor})
+      const next = await desktopCall(deviceId, 'sessions', {workspace_id: workspaceKey, cursor: sessionCursor})
       if (currentWorkspace.current !== workspaceKey) return
       setSessions(previous => [...previous, ...(next.sessions ?? []).filter(item => !previous.some(session => session.id === item.id))])
       setSessionCursor(next.cursor)
@@ -385,21 +367,21 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
   const visibleSessions = sessions.filter(item => item.id !== draft.localCreation?.session?.id)
   const actions = actionsTarget && (session || visibleSessions.length > 0 || sessionCursor) ? createPortal(
     <div className="desktop-chat-actions">
-      {visibleSessions.length > 0 && <select aria-label="本地聊天记录" value={sessionId ?? ''} disabled={choosing || changingPlan}
+      {visibleSessions.length > 0 && <select aria-label="设备聊天记录" value={sessionId ?? ''} disabled={sending || changingPlan}
         onChange={event => openSession(visibleSessions.find(item => item.id === event.target.value))}>
-        <option value="" disabled>本地聊天记录</option>
+        <option value="" disabled>设备聊天记录</option>
         {visibleSessions.map(item => <option key={item.id} value={item.id}>{item.id === sessionId ? sessionTitle : item.title || '新聊天'}</option>)}
       </select>}
-      {sessionCursor && <button type="button" className="chip" disabled={loadingSessions || choosing}
+      {sessionCursor && <button type="button" className="chip" disabled={loadingSessions || sending}
         onClick={() => void loadEarlierSessions()}>{loadingSessions ? '正在读取…' : '更多聊天'}</button>}
-      {session && <TooltipButton type="button" className="icon" label="新建本地聊天" disabled={sending || changingPlan} onClick={() => {
+      {session && <TooltipButton type="button" className="icon" label="新建设备聊天" disabled={sending || changingPlan} onClick={() => {
         clearHomeComposerDraft(draft)
         openSession()
       }}><SquarePen /></TooltipButton>}
     </div>, actionsTarget) : null
   const status = error ? <p className="error desktop-chat-status" role="alert">{error} <button type="button" className="plain" onClick={() => {
     setRefresh(value => value + 1); setHistoryRefresh(value => value + 1)
-  }}>重试</button></p> : location.kind === 'device' && workspaces?.length === 0
+  }}>重试</button></p> : workspaces?.length === 0
     ? <p className="subtle desktop-chat-status">此设备没有共享文件夹。</p> : null
   const approved = activePlan && {id: activePlan.id, state: activePlan.status === 'active' ? 'running' : activePlan.status, summary: activePlan.summary}
   const planPrompt = (pendingPlan || approved && approved.state !== 'stopped' && approved.state !== 'budget_exhausted') && <PlanPrompt
@@ -410,8 +392,7 @@ export function DesktopChat({location, workspaceLocation, homeGreeting, workspac
     placeholder="发送消息" stop={pending && session ? stop : undefined}
     stopping={stopping} catalog={catalog} choice={selectedChoice} changeModel={async value => {setModel(value); await changeModel(value)}}
     workspaceBar={session ? undefined : (onOpen, busy) => <ComposerWorkspace location={workspaceLocation} projects={projects}
-      selectedProject={selectedProject} clearProject={() => selectWorkspace('')} projectLoading={!workspaces && !error} busy={busy || choosing}
-      projectAction={location.kind === 'native' ? {id: 'choose-folder', label: '选择本机文件夹…', icon: <FolderIcon />, action: () => void pickFolder()} : undefined}
+      selectedProject={selectedProject} clearProject={() => selectWorkspace('')} projectLoading={!workspaces && !error} busy={busy || sending}
       onOpen={onOpen} />}
     draft={session ? undefined : draft} visible={visible}
     onInputActivity={session ? undefined : onInputActivity} onActionsOpenChange={session ? undefined : onActionsOpenChange}

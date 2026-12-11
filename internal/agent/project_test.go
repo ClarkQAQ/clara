@@ -3,7 +3,6 @@ package agent
 import (
 	"encoding/json"
 	"errors"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -31,7 +30,7 @@ func testProject(t *testing.T, s *Service, project string) *ent.SidebarGroup {
 	if err != nil {
 		t.Fatal(err)
 	}
-	folderID, err := strconv.ParseInt(folder.ID, 10, 64)
+	folderID, err := blob.ResolveFileID(ctx, s.DB.Client, folder.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +157,7 @@ func TestProjectWorkspaceInModelRequest(t *testing.T) {
 	}
 	request := capture.calls[0]
 	user := promptLayerText(request, model.MessageRoleUser)
-	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "account-rule-marker", "local:///mnt/conversation/", "public.txt")
+	requirePromptText(t, user, "project-rule-marker", "project-instruction-fixture", "account-rule-marker", "local:///mnt/files/", "public.txt")
 	if strings.Contains(user, "account-file-marker") {
 		t.Fatalf("a file outside the selected folder entered the project: %s", user)
 	}

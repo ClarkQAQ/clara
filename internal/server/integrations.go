@@ -257,3 +257,19 @@ func (s *Server) CheckWeChat(ctx context.Context, req *connect.Request[v1.CheckW
 	status, err := s.Channels.CheckWeChat(ctx, account.ID, req.Msg.Id, req.Msg.Verification)
 	return response(&v1.CheckWeChatResponse{Status: status}, s.rpcError(ctx, err))
 }
+
+func (s *Server) ListAutomationRuns(ctx context.Context, req *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	runs, next, err := s.Agents.ListAutomationRuns(ctx, account.ID, req.Msg.AutomationId, req.Msg.Before)
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	out := &v1.ListAutomationRunsResponse{NextBefore: next}
+	for _, r := range runs {
+		out.Runs = append(out.Runs, &v1.AutomationRunSummary{Id: r.ID, State: r.State, ScheduledAt: r.ScheduledAt, FinishedAt: r.FinishedAt})
+	}
+	return connect.NewResponse(out), nil
+}

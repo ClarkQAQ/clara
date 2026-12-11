@@ -89,6 +89,11 @@ func SecurityVerifiedAt(v int64) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldSecurityVerifiedAt, v))
 }
 
+// AuthenticatorID applies equality check predicate on the "authenticator_id" field. It's identical to AuthenticatorIDEQ.
+func AuthenticatorID(v string) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldAuthenticatorID, v))
+}
+
 // Desktop applies equality check predicate on the "desktop" field. It's identical to DesktopEQ.
 func Desktop(v bool) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldDesktop, v))
@@ -392,6 +397,71 @@ func SecurityVerifiedAtLT(v int64) predicate.Session {
 // SecurityVerifiedAtLTE applies the LTE predicate on the "security_verified_at" field.
 func SecurityVerifiedAtLTE(v int64) predicate.Session {
 	return predicate.Session(sql.FieldLTE(FieldSecurityVerifiedAt, v))
+}
+
+// AuthenticatorIDEQ applies the EQ predicate on the "authenticator_id" field.
+func AuthenticatorIDEQ(v string) predicate.Session {
+	return predicate.Session(sql.FieldEQ(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDNEQ applies the NEQ predicate on the "authenticator_id" field.
+func AuthenticatorIDNEQ(v string) predicate.Session {
+	return predicate.Session(sql.FieldNEQ(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDIn applies the In predicate on the "authenticator_id" field.
+func AuthenticatorIDIn(vs ...string) predicate.Session {
+	return predicate.Session(sql.FieldIn(FieldAuthenticatorID, vs...))
+}
+
+// AuthenticatorIDNotIn applies the NotIn predicate on the "authenticator_id" field.
+func AuthenticatorIDNotIn(vs ...string) predicate.Session {
+	return predicate.Session(sql.FieldNotIn(FieldAuthenticatorID, vs...))
+}
+
+// AuthenticatorIDGT applies the GT predicate on the "authenticator_id" field.
+func AuthenticatorIDGT(v string) predicate.Session {
+	return predicate.Session(sql.FieldGT(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDGTE applies the GTE predicate on the "authenticator_id" field.
+func AuthenticatorIDGTE(v string) predicate.Session {
+	return predicate.Session(sql.FieldGTE(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDLT applies the LT predicate on the "authenticator_id" field.
+func AuthenticatorIDLT(v string) predicate.Session {
+	return predicate.Session(sql.FieldLT(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDLTE applies the LTE predicate on the "authenticator_id" field.
+func AuthenticatorIDLTE(v string) predicate.Session {
+	return predicate.Session(sql.FieldLTE(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDContains applies the Contains predicate on the "authenticator_id" field.
+func AuthenticatorIDContains(v string) predicate.Session {
+	return predicate.Session(sql.FieldContains(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDHasPrefix applies the HasPrefix predicate on the "authenticator_id" field.
+func AuthenticatorIDHasPrefix(v string) predicate.Session {
+	return predicate.Session(sql.FieldHasPrefix(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDHasSuffix applies the HasSuffix predicate on the "authenticator_id" field.
+func AuthenticatorIDHasSuffix(v string) predicate.Session {
+	return predicate.Session(sql.FieldHasSuffix(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDEqualFold applies the EqualFold predicate on the "authenticator_id" field.
+func AuthenticatorIDEqualFold(v string) predicate.Session {
+	return predicate.Session(sql.FieldEqualFold(FieldAuthenticatorID, v))
+}
+
+// AuthenticatorIDContainsFold applies the ContainsFold predicate on the "authenticator_id" field.
+func AuthenticatorIDContainsFold(v string) predicate.Session {
+	return predicate.Session(sql.FieldContainsFold(FieldAuthenticatorID, v))
 }
 
 // DesktopEQ applies the EQ predicate on the "desktop" field.

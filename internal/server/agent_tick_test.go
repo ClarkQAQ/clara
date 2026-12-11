@@ -73,7 +73,8 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const started, finished = 100, 200
+	started := time.Now().Add(-time.Minute).UnixMilli()
+	finished := started + 100
 	addTick := func(chat, key, legacy string, state agenttickrun.State) int64 {
 		t.Helper()
 		agentID, err := db.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(chat)).OnlyID(ctx)

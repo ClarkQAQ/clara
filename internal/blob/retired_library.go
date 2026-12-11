@@ -54,7 +54,7 @@ func (s *Store) PurgeRetiredStandaloneAssets(ctx context.Context) error {
 		})).Exec(ctx); err != nil {
 			return err
 		}
-		if err := purgeTrash(ctx, tx, now, false, trash); err != nil {
+		if err := s.purgeTrash(ctx, tx, now, false, trash); err != nil {
 			return err
 		}
 		if _, err := tx.AssetChange.Delete().Where(assetchange.KindIn(kinds...)).Exec(ctx); err != nil {

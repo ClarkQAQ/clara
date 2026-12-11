@@ -10,6 +10,7 @@ import (
 	"clara/internal/audit"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
+	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -50,7 +51,7 @@ func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	service := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const password = "a browser password"
 	first, err := service.Register(ctx, "browser@example.test", password)
 	if err != nil {
@@ -91,8 +92,8 @@ func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 	results := make(chan result, 4)
 	for range cap(results) {
 		go func() {
-			token, err := service.IssuePasswordSession(ctx, verified, client)
-			results <- result{token, err}
+			signedIn, err := service.IssuePasswordSession(ctx, verified, client)
+			results <- result{signedIn.Token, err}
 		}()
 	}
 	var issued []string

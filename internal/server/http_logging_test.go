@@ -116,7 +116,7 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 		route, level    string
 	}{
 		{http.MethodHead, "/", http.StatusOK, "", "", "/", "INFO"},
-		{http.MethodGet, "/calendar", http.StatusOK, "", "", "/calendar", "INFO"},
+		{http.MethodGet, "/reminders/calendar", http.StatusOK, "", "", "/reminders/calendar", "INFO"},
 		{http.MethodGet, "/api/health", http.StatusNoContent, "", "", "/api/health", "DEBUG"},
 		{http.MethodHead, "/api/health", http.StatusNoContent, "", "", "/api/health", "DEBUG"},
 		{http.MethodPost, "/api/health", http.StatusMethodNotAllowed, "GET, HEAD", "", "/api/health", "INFO"},
@@ -149,7 +149,7 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 				t.Fatalf("missing security headers: %v", header)
 			}
 			policy := header.Get("Content-Security-Policy")
-			spa := test.target == "/" || test.target == "/calendar"
+			spa := test.target == "/" || test.target == "/reminders/calendar"
 			if strings.Contains(policy, "'wasm-unsafe-eval'") != spa ||
 				strings.Contains(policy, "style-src-attr 'unsafe-hashes'") != spa || strings.Contains(policy, "'unsafe-inline'") {
 				t.Fatalf("unexpected Office preview policy: %s", policy)
@@ -263,7 +263,7 @@ func TestEchoRelayWebSocketUpgrade(t *testing.T) {
 	if err := testutil.Account(ctx, database, "relay", "relay@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	accounts := auth.Service{DB: database}
+	accounts := auth.Service{DB: database, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}
 	token, _, err := accounts.RotateKey(ctx, audit.Actor{Identity: "relay"})
 	if err != nil {
 		t.Fatal(err)

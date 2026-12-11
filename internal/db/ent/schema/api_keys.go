@@ -20,6 +20,7 @@ func (APIKey) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("digest").NotEmpty(),
 		field.String("account_id").Unique(),
+		field.Bytes("ciphertext").Optional().Sensitive(),
 		field.String("last_four"),
 		field.Int64("created_at"),
 	}

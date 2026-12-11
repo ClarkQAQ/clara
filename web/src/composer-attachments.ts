@@ -61,8 +61,11 @@ export function desktopComposerAttachmentBatch(files: readonly File[], attachedC
   return {accepted, skipped: files.length - accepted.length}
 }
 
-export function composerLibraryBatch(paths: readonly string[], attachments: readonly Pick<ComposerAttachment, 'path'>[]) {
+export function composerLibraryBatch(files: readonly ComposerAttachment[], attachments: readonly Pick<ComposerAttachment, 'path'>[]) {
   const attachedPaths = new Set(attachments.map(file => file.path))
-  return [...new Set(paths)].filter(path => !attachedPaths.has(path))
-    .map(path => ({path, name: path.split('/').at(-1) || path}))
+  return files.filter(file => {
+    if (attachedPaths.has(file.path)) return false
+    attachedPaths.add(file.path)
+    return true
+  })
 }

@@ -96,10 +96,10 @@ func TestSubmittedFilesAreIndependentMessagesAndOneModelInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	file, err := MessageFile(cloned)
-	if err != nil || file == nil || file.Path == uploaded[1] || cloned.SendKey != branchMessageKey(branch.ID, first.MessageID) {
+	if err != nil || file == nil || file.Path != uploaded[1] || cloned.SendKey != branchMessageKey(branch.ID, first.MessageID) {
 		t.Fatalf("branched file message = %+v, %v", cloned, err)
 	}
-	data, err := s.Blobs.Scope(blob.ConversationFiles).Read(ctx, "one", file.Path)
+	data, err := s.workspaceNamespace(job{account: "one", conversation: branch.ID}).Read(ctx, file.Path)
 	if err != nil || string(data) != paths[1] {
 		t.Fatalf("branched file data = %q, %v", data, err)
 	}

@@ -29,6 +29,7 @@ func (AccountPreference) Fields() []ent.Field {
 		field.JSON("composer", json.RawMessage{}).Optional(),
 		field.Int64("composer_version").Default(0),
 		field.Bool("delete_conversation_files").Default(false),
+		field.Int64("library_notifications_read").Default(0),
 		field.String("calendar_timezone").Default(""),
 		field.Bool("calendar_show_lunar").Default(false),
 		field.Int64("calendar_version").Default(0),

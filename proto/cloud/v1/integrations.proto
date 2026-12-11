@@ -296,6 +296,9 @@ message AgentTickRun {
 }
 
 message ListAgentTicksRequest {
+  // Accepted filters are running, needs_attention, completed, and empty for all.
+  string status = 2;
+  bool hide_scheduled = 3;
   // Cursor returned by the previous page. Zero reads the newest page.
   int64 before = 1;
 }
@@ -421,4 +424,23 @@ message CheckWeChatRequest {
 message CheckWeChatResponse {
   // WeChat QR pairing status. confirmed means the binding was saved. expired means the QR code expired.
   string status = 1;
+}
+
+// A single trigger of a rule and the corresponding Agent execution status.
+message AutomationRunSummary {
+  string id = 1;
+  int64 scheduled_at = 2;
+  string state = 3;
+  int64 finished_at = 4;
+}
+
+message ListAutomationRunsRequest {
+  string automation_id = 1;
+  // Last run ID returned by the preceding page.
+  string before = 2;
+}
+
+message ListAutomationRunsResponse {
+  repeated AutomationRunSummary runs = 1;
+  string next_before = 2;
 }

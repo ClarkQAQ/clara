@@ -50,11 +50,12 @@ func securityVerified(row *ent.Session) bool {
 }
 
 type SecurityState struct {
-	AccountID        string
-	NostrPubkey      string
-	HasPassword      bool
-	AllowChanges     bool
-	RecentlyVerified bool
+	AccountID            string
+	NostrPubkey          string
+	HasPassword          bool
+	AllowChanges         bool
+	RecentlyVerified     bool
+	AuthenticatorEnabled bool
 }
 
 func (s Service) SecurityState(ctx context.Context, authorization string) (SecurityState, error) {
@@ -65,9 +66,13 @@ func (s Service) SecurityState(ctx context.Context, authorization string) (Secur
 	if err := s.checkAdmissionSource(ctx, row.NostrPubkey, row.AccountID, row.OriginID); err != nil {
 		return SecurityState{}, err
 	}
+	enabled, err := authenticatorEnabled(ctx, s.DB.Client, value.ID)
+	if err != nil {
+		return SecurityState{}, err
+	}
 	return SecurityState{
 		AccountID: value.ID, NostrPubkey: value.NostrPubkey, HasPassword: value.PasswordHash != "",
-		AllowChanges: row.OriginID == "", RecentlyVerified: securityVerified(row),
+		AllowChanges: row.OriginID == "", RecentlyVerified: securityVerified(row), AuthenticatorEnabled: enabled,
 	}, nil
 }
 

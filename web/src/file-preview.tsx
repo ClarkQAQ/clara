@@ -1,13 +1,17 @@
 import { Component, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Code, Download, Eye, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Presentation, SquarePen, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Code, Download, Eye, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation, SquarePen } from 'lucide-react'
 import { DisplayError, checkHttpResponse, errorMessage } from './errors'
-import { download, isConversationFile, prepareFilePreview, uploadResource, type FilePreviewGrant } from './api'
+import { download, downloadResource, isConversationFile, prepareFilePreview, prepareDownload, libraryRequest, uploadResource, type FilePreviewGrant } from './api'
 import { ConfirmAction, Dialog } from './dialog'
-import { FileMedia, FileMediaContent } from './file-media'
-import { filePreviewKind, fileTypeLabel, isMediaPreview, mediaPreviewHint, type FilePreviewKind, type MediaPreviewKind, type PreviewFile } from './file-preview-types'
+import { FileMedia } from './file-media'
+import { filePreviewKind, fileTypeLabel, isMediaPreview, mediaPreviewHint, type FilePreviewKind, type PreviewFile } from './file-preview-types'
 import { TooltipButton } from './tooltip'
 import { formatBytes } from './workspace'
 import './file-preview.css'
+
+import { openLibraryFilePath, openLibraryFolderPath, type LibraryNode } from './library-nodes'
+import { ImageCanvas } from './image-canvas'
 
 type Report = (error: unknown) => void
 type FileDraft = Blob | (() => Promise<Blob>)
@@ -53,9 +57,9 @@ function suggestedCopyPath(name: string) {
 }
 
 function FileFacts({file, grant, id}: {file: PreviewFile; grant?: FilePreviewGrant; id?: string}) {
-  const size = grant?.size ?? file.size
+  const size = file.directory ? undefined : grant?.size ?? file.size
   return <span id={id} className="file-preview-facts">
-    <span>{fileTypeLabel(file.name, grant?.contentType ?? file.mime)}</span>
+    <span>{file.directory ? '文件夹' : fileTypeLabel(file.name, grant?.contentType ?? file.mime)}</span>
     {size !== undefined && <span>{formatBytes(BigInt(size))}</span>}
   </span>
 }
@@ -66,6 +70,7 @@ function PreviewDownloadButton({name, run, report}: {name: string; run: () => Pr
 }
 
 export function DownloadFileButton({file, report}: {file: PreviewFile; report: Report}) {
+  if (file.directory) return null
   return <PreviewDownloadButton name={file.name} run={() => download(file.path, file.name)} report={report} />
 }
 
@@ -73,70 +78,6 @@ function PreviewError({message, retry}: {message: string; retry: () => void}) {
   return <div className="file-preview-state" role="status">
     <span>{message}</span><button type="button" className="chip" onClick={retry}>重试</button>
   </div>
-}
-
-function FilePreviewLayout({name, lightbox, office, close, closeDisabled, downloadButton, headerActions, children}: {
-  name: string; lightbox: boolean; office?: boolean; close: () => void
-  closeDisabled?: boolean; downloadButton: ReactNode; headerActions?: ReactNode; children: ReactNode
-}) {
-  const closeButton = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    if (lightbox) closeButton.current?.focus({preventScroll: true})
-  }, [lightbox])
-
-  return <Dialog title={name} className={`file-preview-dialog${lightbox ? ' file-media-lightbox' : office ? ' file-preview-dialog-office' : ''}`}
-    hideTitle={lightbox} titleHint={!lightbox} close={close} closeDisabled={closeDisabled}
-    headerActions={lightbox ? undefined : <>{headerActions}{downloadButton}</>}>
-    {children}
-    {lightbox && <div className="file-media-lightbox-actions">
-      <span className="file-preview-name" title={name}>{name}</span>
-      {downloadButton}
-      <TooltipButton className="icon" label="关闭" ref={closeButton} disabled={closeDisabled} onClick={close}><X aria-hidden="true" /></TooltipButton>
-    </div>}
-  </Dialog>
-}
-
-type LoadMediaBlob = (signal: AbortSignal) => Promise<Blob>
-type MediaBlobResult = {kind: MediaPreviewKind; url: string; size: number} | {error: string}
-
-export function BlobMediaPreview({name, kind, load, download, close, report}: {
-  name: string; kind: MediaPreviewKind; load: LoadMediaBlob; download: () => Promise<void>; close: () => void; report: Report
-}) {
-  const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{load: LoadMediaBlob; attempt: number; value: MediaBlobResult}>()
-  const current = result?.load === load && result.attempt === attempt ? result.value : undefined
-  const media = current && !('error' in current) ? current : undefined
-
-  useEffect(() => {
-    const request = new AbortController()
-    let url: string | undefined
-    void (async () => {
-      const blob = await load(request.signal)
-      if (request.signal.aborted) return
-      const actual = filePreviewKind(blob.type)
-      url = URL.createObjectURL(blob)
-      setResult({load, attempt, value: {kind: isMediaPreview(actual) ? actual : kind, url, size: blob.size}})
-    })().catch(reason => {
-      if (!request.signal.aborted) setResult({load, attempt, value: {error: errorMessage(reason) || '无法加载文件预览'}})
-    })
-    return () => {
-      request.abort()
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [attempt, kind, load])
-
-  const error = <PreviewError message={current && 'error' in current ? current.error : '无法预览此媒体'} retry={() => setAttempt(value => value + 1)} />
-  return <FilePreviewLayout name={name} lightbox close={close}
-    downloadButton={<PreviewDownloadButton name={name} run={download} report={report} />}>
-    <div className="file-preview-body" aria-busy={!current}>
-      {!current ? <p role="status">正在加载预览…</p> : media ?
-        <FilePreviewBoundary key={media.url} fallback={error}>
-          <FileMediaContent name={name} kind={media.kind} source={media}
-            onError={() => setResult(previous => previous?.value === media
-              ? {...previous, value: {error: '无法预览此媒体'}} : previous)} />
-        </FilePreviewBoundary> : error}
-    </div>
-  </FilePreviewLayout>
 }
 
 export function FileAttachment({file, report}: {file: PreviewFile; report: Report}) {
@@ -150,7 +91,7 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
 
   useEffect(() => {
     const element = container.current
-    if (!element) return
+    if (!element || file.directory) return
     if (typeof IntersectionObserver === 'undefined') {
       setVisible(true)
       return
@@ -163,10 +104,10 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
     }, {rootMargin: '160px'})
     observer.observe(element)
     return () => observer.disconnect()
-  }, [])
+  }, [file.directory])
 
   useEffect(() => {
-    if (!visible) return
+    if (!visible || file.directory) return
     const request = new AbortController()
     void prepareFilePreview(file.path, request.signal).then(result => {
       if (!request.signal.aborted) setGrant(result)
@@ -174,11 +115,11 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
       if (!request.signal.aborted) setGrantFailed(true)
     })
     return () => request.abort()
-  }, [file.path, visible])
+  }, [file.path, file.directory, visible])
 
-  const kind = filePreviewKind(grant?.contentType ?? '')
-  const Icon = fileIcon(kind ?? filePreviewKind(file.mime ?? ''))
-  const hint = grant ? (isMediaPreview(kind) ? kind : undefined) : mediaPreviewHint(file.name, file.mime)
+  const kind = file.directory ? undefined : filePreviewKind(grant?.contentType ?? '')
+  const Icon = file.directory ? Folder : fileIcon(kind ?? filePreviewKind(file.mime ?? ''))
+  const hint = !file.directory && (grant ? (isMediaPreview(kind) ? kind : undefined) : mediaPreviewHint(file.name, file.mime))
   const image = hint === 'image'
   function view(event: MouseEvent<HTMLButtonElement>) {
     event.currentTarget.focus({preventScroll: true})
@@ -190,10 +131,8 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
     <span className="message-file-details"><span className="file-preview-name">{file.name}</span><FileFacts file={file} grant={grant} id={facts} /></span>
   </>
   const fileCard = <div className="message-file-card">
-    {kind || grantFailed ?
-      <button type="button" className="message-file-details-row" aria-label={'预览 ' + file.name}
-        aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button> :
-      <span className="message-file-details-row" title={file.name}>{fileDetails}</span>}
+    <button type="button" className="message-file-details-row" aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name}
+      aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button>
   </div>
 
   return <div className="message-file" ref={container}>
@@ -207,17 +146,33 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
     ) : grant && isMediaPreview(kind) && !mediaFailed ?
       <FilePreviewBoundary key={file.path} fallback={fileCard}>
         <FileMedia file={file} kind={kind} grant={grant} preventResume={open} onError={() => setMediaFailed(true)} />
-        <TooltipButton className="icon message-media-preview" label={'预览 ' + file.name} tooltip="预览" aria-haspopup="dialog"
-          onClick={view}><Eye aria-hidden="true" /></TooltipButton>
+        <TooltipButton className="icon message-media-preview" label={'预览 ' + file.name} tooltip="预览" onClick={view}><Eye aria-hidden="true" /></TooltipButton>
       </FilePreviewBoundary> : fileCard}
-    {open && <FilePreviewDialog file={file} initial={grant} mediaHint={hint} copyOnly close={() => setOpen(false)} report={report} />}
+    {open && <OpenFilePreview file={file} close={() => setOpen(false)} report={report} />}
   </div>
 }
 
-export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, close, report, onSaved }: {
-  file: PreviewFile; initial?: FilePreviewGrant; mediaHint?: MediaPreviewKind; copyOnly?: boolean
-  close: () => void; report: Report; onSaved?: () => void
+export function OpenFilePreview({file,close,report}: {
+  file: PreviewFile; close:()=>void; report:Report
 }) {
+  const callbacks = useRef({close,report})
+  callbacks.current = {close,report}
+  useEffect(()=>{
+    const controller = new AbortController()
+    const open = file.directory ? openLibraryFolderPath : openLibraryFilePath
+    void open(file.path,controller.signal).catch(e=>{
+      if(!controller.signal.aborted)callbacks.current.report(e)
+    }).finally(()=>{if(!controller.signal.aborted)callbacks.current.close()})
+    return ()=>controller.abort()
+  },[file.path,file.directory])
+  return null
+}
+
+export function InlineFilePreview({file, node, close, report, onSaved, dirtyChanged, saving, setSaving, actions, zoomActions}: {
+  file:PreviewFile; node:LibraryNode; close:()=>void; report:Report; onSaved:()=>void; dirtyChanged:(dirty:boolean)=>void
+  saving:boolean;setSaving:(busy:boolean)=>void; actions:HTMLSpanElement | null; zoomActions:HTMLSpanElement | null
+}) {
+  const editForm = useId()
   const [content, setContent] = useState<PreviewContent>()
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState('')
@@ -227,7 +182,6 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [editorSession, setEditorSession] = useState(0)
   const [draft, setDraft] = useState<FileDraft>()
-  const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [conflict, setConflict] = useState(false)
   const [discard, setDiscard] = useState<'close' | 'edit'>()
@@ -241,8 +195,8 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
   const copyPathInput = useRef<HTMLInputElement>(null)
   const returnToSourceButton = useRef(false)
   const filePath = file.path
-  const needsCopy = copyOnly || isConversationFile(filePath) || conflict
-  const initialGrant = useRef(initial)
+  const needsCopy = !node.canEditContent || conflict
+  useEffect(()=>{dirtyChanged(draft!==undefined);return ()=>dirtyChanged(false)},[dirtyChanged,draft])
   const kind = filePreviewKind(content?.grant.contentType ?? '')
   const directText = kind === 'text' || kind === 'markdown'
   const editing = directText || editMode !== undefined
@@ -252,9 +206,7 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
   useEffect(() => {
     const request = new AbortController()
     void (async () => {
-      const cached = initialGrant.current
-      const grant = !attempt && cached && cached.expiresAt > Date.now() + 5000
-        ? cached : await prepareFilePreview(filePath, request.signal)
+      const grant = await prepareDownload({kind:'library',entryId:node.id},'preview',request.signal)
       if (request.signal.aborted) return
       const kind = filePreviewKind(grant.contentType)
       if (!kind || isMediaPreview(kind)) {
@@ -275,7 +227,7 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
       if (!request.signal.aborted) setLoading(false)
     })
     return () => request.abort()
-  }, [attempt, filePath])
+  }, [attempt, node.id])
 
   useLayoutEffect(() => {
     if (discard) return
@@ -302,6 +254,7 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
   }
 
   function endEdit() {
+    dirtyChanged(false)
     setDraft(undefined)
     setEditMode(undefined)
     setEditorSession(session => session + 1)
@@ -341,8 +294,8 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
     const copy = newPath !== undefined
     const path = newPath?.trim() ?? filePath
     const setError = copy ? setCopyError : setSaveError
-    if (!path.startsWith('/') || path.endsWith('/') || path.slice(1).split('/').some(part =>
-      !part || part === '.' || part === '..' || part.includes('\\')) || isConversationFile(path)) {
+    if (copy && (!path.startsWith('/') || path.endsWith('/') || path.slice(1).split('/').some(part =>
+      !part || part === '.' || part === '..' || part.includes('\\')) || isConversationFile(path))) {
       setError('请输入有效的文件路径')
       return
     }
@@ -352,9 +305,9 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
     try {
       const body = typeof draft === 'function' ? await draft() : draft
       const data = await body.arrayBuffer()
-      const revision = copy ? undefined : '"' + content.grant.revision + '"'
-      const response = await uploadResource({kind: 'file', path}, body, {overwrite: !copy, revision})
-      if (!copy && response.status === 412) {
+      const response = copy ? await uploadResource({kind:'file',path}, body) :
+        await libraryRequest('content',{id:node.id},{method:'PUT',body,headers:{'If-Match':'"'+content.grant.revision+'"'}})
+      if (!copy && (response.status === 409 || response.status === 412)) {
         setConflict(true)
         throw new DisplayError('文件已在其他位置更新。')
       }
@@ -362,6 +315,7 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
       checkHttpResponse(response, '无法保存文件')
       onSaved?.()
       if (copy) {
+        endEdit()
         setSaveAs('saved')
         return
       }
@@ -377,33 +331,41 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
     }
   }
 
-  const expected = initial ? filePreviewKind(initial.contentType) : mediaHint ?? mediaPreviewHint(file.name, file.mime)
-  const currentKind = content ? kind : expected
-  const lightbox = isMediaPreview(currentKind)
-  const office = kind === 'docx' || kind === 'xlsx' || kind === 'pptx'
-  const unavailable = <p role="status">{lightbox ? (currentKind === 'image' ? '无法预览图片' : '无法预览此媒体') : '无法预览此文件'}</p>
+  const unavailable = <div className="node-empty"><File/><strong>{content?.error || '无法预览'}</strong><span>{file.name}</span>
+    <button className="chip" onClick={()=>void downloadResource({kind:'library',entryId:node.id,name:file.name}).catch(report)}>下载文件</button>
+  </div>
+  const hasEditActions = editing && (!directText || canEdit)
+  const controls = <>
+    {!editing && canEdit && <TooltipButton ref={editButton} className="icon" label="编辑文件" onClick={() => {
+      returnToSourceButton.current = false
+      setEditMode('formatted')
+    }}><SquarePen aria-hidden="true" /></TooltipButton>}
+    {!editing && canEditSource && <TooltipButton ref={sourceEditButton} className="icon" label="编辑原文" onClick={() => {
+      returnToSourceButton.current = true
+      setEditMode('source')
+    }}><Code aria-hidden="true" /></TooltipButton>}
+    {hasEditActions && <>
+      {!directText && <button type="button" className="chip" disabled={saving} onClick={cancelEdit}>取消编辑</button>}
+      <button ref={saveButton} type="submit" form={editForm} className="primary" disabled={saving || draft === undefined}
+        aria-haspopup={needsCopy ? 'dialog' : undefined}>
+        {needsCopy ? '另存为' : saving ? '正在保存…' : '保存'}
+      </button>
+    </>}
+  </>
   return <>
-    <FilePreviewLayout name={file.name} lightbox={lightbox} office={office} close={requestClose} closeDisabled={saving}
-      downloadButton={<DownloadFileButton file={file} report={report} />}
-      headerActions={!editing && <>
-        {canEdit && <TooltipButton ref={editButton} className="icon" label="编辑文件" onClick={() => {
-          returnToSourceButton.current = false
-          setEditMode('formatted')
-        }}><SquarePen aria-hidden="true" /></TooltipButton>}
-        {canEditSource && <TooltipButton ref={sourceEditButton} className="icon" label="编辑原文" onClick={() => {
-          returnToSourceButton.current = true
-          setEditMode('source')
-        }}><Code aria-hidden="true" /></TooltipButton>}
-      </>}>
-      {!lightbox && <div className="file-preview-information">
-        <FileFacts file={file} grant={content?.grant} />
-        {kind === 'markdown' && editing && <div ref={setToolbar} className="file-preview-toolbar" inert={saving} />}
-      </div>}
+    {actions && createPortal(controls, actions)}
+    <div className="node-preview-content">
+      {kind === 'markdown' && editing && !content?.error && <div ref={setToolbar} className="file-preview-toolbar" inert={saving} />}
+      {hasEditActions && <form id={editForm} className="file-preview-edit" hidden={!saveError}
+        onSubmit={event => {event.preventDefault(); submitEdit()}}>
+        {saveError && <p role="alert">{saveError}</p>}
+      </form>}
       <div ref={previewBody} className="file-preview-body" aria-busy={loading} tabIndex={-1} inert={saving}>
         {loading ? <p role="status">正在加载预览…</p> : failure ? <PreviewError message={failure} retry={retry} /> :
-          content?.error ? <p role="status">{content.error}</p> : <FilePreviewBoundary key={filePath} fallback={unavailable}>
-            {content && isMediaPreview(kind) ?
-              <FileMedia file={file} kind={kind} grant={content.grant} onError={() => setFailure(kind === 'image' ? '无法预览图片' : '无法预览此媒体')} /> :
+          content?.error ? unavailable : <FilePreviewBoundary key={filePath} fallback={unavailable}>
+            {content && kind==='image' ? <ImageCanvas key={content.grant.url} src={content.grant.url} name={file.name}
+              actions={zoomActions} onError={()=>setFailure('无法预览图片')} /> : content && isMediaPreview(kind) ?
+              <FileMedia nodeId={node.id} file={file} kind={kind} grant={content.grant} onError={() => setFailure(kind === 'image' ? '无法预览图片' : '无法预览此媒体')} /> :
               content?.data && kind && !isMediaPreview(kind) ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
                 <FileFormatContent key={editorSession} kind={kind} data={content.data} name={file.name} editable={editing}
                   rawText={editMode === 'source'} toolbar={toolbar}
@@ -411,17 +373,7 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
               </Suspense> : unavailable}
           </FilePreviewBoundary>}
       </div>
-      {editing && (!directText || canEdit) && <form className="file-preview-edit" onSubmit={event => {event.preventDefault(); submitEdit()}}>
-        {saveError && <p role="alert">{saveError}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="chip" disabled={saving} onClick={cancelEdit}>取消编辑</button>
-          <button ref={saveButton} type="submit" className="primary" disabled={saving || draft === undefined}
-            aria-haspopup={needsCopy ? 'dialog' : undefined}>
-            {needsCopy ? '另存为' : saving ? '正在保存…' : '保存'}
-          </button>
-        </div>
-      </form>}
-    </FilePreviewLayout>
+    </div>
     {saveAs === 'editing' && <Dialog title="另存为" className="file-preview-save-as" close={closeSaveAs}
       closeDisabled={saving} initialFocus={copyPathInput}>
       <form className="work-form" onSubmit={event => {
@@ -437,7 +389,7 @@ export function FilePreviewDialog({ file, initial, mediaHint, copyOnly = false, 
       </form>
     </Dialog>}
     {discard && <ConfirmAction action={{title: '放弃编辑？', label: '放弃', danger: true,
-      description: '尚未保存的更改将丢失。', run: async () => discard === 'close' ? close() : endEdit()}}
+      description: '尚未保存的更改将丢失。', run: async () => {endEdit(); if(discard==='close')close()}}}
       close={() => setDiscard(undefined)} />}
   </>
 }

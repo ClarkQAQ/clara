@@ -342,10 +342,16 @@ func exerciseWikiRevisions(t *testing.T, databaseURL string) {
 	}
 }
 
-func TestWikiPageHierarchyAndCursor(t *testing.T) {
+func TestWikiFlatPageListAndCursor(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { verifyWikiFlatPageList(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { verifyWikiFlatPageList(t, postgresfixture.DSN(t)) })
+}
+
+func verifyWikiFlatPageList(t *testing.T, databaseURL string) {
+	t.Helper()
 	ctx := t.Context()
-	service := wikiFixture(t, "", 0)
-	space, err := service.CreateSpace(ctx, "owner", "Page tree", "")
+	service := wikiFixture(t, databaseURL, 0)
+	space, err := service.CreateSpace(ctx, "owner", "Page list", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,42 +359,43 @@ func TestWikiPageHierarchyAndCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	children := make(map[string]bool)
+	wanted := map[string]bool{root.ID: true}
 	rows := make([]*ent.WikiPageCreate, 0, 51)
 	for range 51 {
 		childID := id.New("wiki_page")
 		rows = append(rows, service.DB.WikiPage.Create().SetID(childID).SetSpaceID(space.ID).SetParentID(root.ID).
-			SetTitle("Child").SetDescription("").SetTags([]string{}).SetDocument(root.Document).SetCreatedAt(0).SetUpdatedAt(0))
-		children[childID] = true
+			SetTitle("Former child").SetDescription("").SetTags([]string{}).SetDocument(root.Document).SetCreatedAt(0).SetUpdatedAt(0))
+		wanted[childID] = true
 	}
 	if err := service.DB.WikiPage.CreateBulk(rows...).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	first, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{ParentID: root.ID})
+	first, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{})
 	if err != nil || len(first.Pages) != 50 || first.NextCursor == "" {
 		t.Fatalf("first page = %+v, %v", first, err)
 	}
-	second, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{ParentID: root.ID, Cursor: first.NextCursor})
-	if err != nil || len(second.Pages) != 1 || second.NextCursor != "" {
+	legacyCursor := encodeCursor(cursorKey("pages", "owner", space.ID, "", "false"), first.Pages[len(first.Pages)-1].ID)
+	second, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{Cursor: legacyCursor})
+	if err != nil || len(second.Pages) != 2 || second.NextCursor != "" {
 		t.Fatalf("second page = %+v, %v", second, err)
 	}
-	for _, child := range append(first.Pages, second.Pages...) {
-		if child.ParentID != root.ID || !children[child.ID] || child.Document != nil {
-			t.Fatalf("invalid child summary = %+v", child)
+	for _, page := range append(first.Pages, second.Pages...) {
+		if page.ParentID != "" || !wanted[page.ID] || page.Document != nil {
+			t.Fatalf("invalid page summary = %+v", page)
 		}
-		delete(children, child.ID)
+		delete(wanted, page.ID)
 	}
-	if len(children) != 0 {
-		t.Fatalf("missing pages: %+v", children)
+	if len(wanted) != 0 {
+		t.Fatalf("missing pages: %+v", wanted)
 	}
-	if _, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{Cursor: first.NextCursor}); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("cursor crossed parent hierarchy: %v", err)
+	if _, err := service.ListPages(ctx, "owner", space.ID, ListPagesInput{ParentID: root.ID}); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("filtered by parent: %v", err)
 	}
-	if _, err := service.UpdatePage(ctx, "owner", space.ID, root.ID, UpdatePageInput{ParentID: first.Pages[0].ID, Title: "Parent"}); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("moved ancestor into descendant: %v", err)
+	if _, err := service.CreatePage(ctx, "owner", space.ID, CreatePageInput{ParentID: root.ID, Title: "Nested"}); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("created a nested page: %v", err)
 	}
-	if err := service.DeletePage(ctx, "owner", space.ID, root.ID); !errors.Is(err, ErrNotEmpty) {
-		t.Fatalf("deleted non-leaf page: %v", err)
+	if _, err := service.UpdatePage(ctx, "owner", space.ID, root.ID, UpdatePageInput{ParentID: second.Pages[0].ID, Title: "Parent"}); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("moved to a nested page: %v", err)
 	}
 }
 

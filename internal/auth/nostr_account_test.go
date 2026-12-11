@@ -11,6 +11,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/entstore"
+	"clara/internal/testutil"
 	"fiatjaf.com/nostr"
 )
 
@@ -21,7 +22,7 @@ func nostrTestService(t *testing.T, databaseURL string) Service {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	return Service{DB: store, Config: config.Env{Nostr: true, Registration: true, SessionTTL: time.Hour}}
+	return Service{DB: store, Config: config.Env{Nostr: true, Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 }
 
 func TestNostrSignupAndReplay(t *testing.T) {
@@ -35,9 +36,9 @@ func TestNostrSignupAndReplay(t *testing.T) {
 		results := make(chan error, 2)
 		for range 2 {
 			requests.Go(func() {
-				value, token, err := service.LoginNostr(ctx, pubkey, digest("one signed event"), expiresAt, "Asia/Shanghai", client)
+				value, signedIn, err := service.LoginNostr(ctx, pubkey, digest("one signed event"), expiresAt, "Asia/Shanghai", client)
 				if err == nil {
-					if !value.Admin || value.Email != "" || value.PasswordHash != "" || value.NostrPubkey != pubkey || token == "" {
+					if !value.Admin || value.Email != "" || value.PasswordHash != "" || value.NostrPubkey != pubkey || signedIn.Token == "" {
 						t.Errorf("unexpected Nostr account %+v", value)
 					}
 					preference, err := value.QueryAccountPreferences().Only(ctx)
@@ -68,14 +69,14 @@ func TestNostrSignupAndReplay(t *testing.T) {
 			t.Fatalf("number of Nostr-only accounts = %d, %v", count, err)
 		}
 		service.Config.Registration = false
-		value, token, err := service.LoginNostr(ctx, pubkey, digest("a returning user"), expiresAt, "", client)
+		value, signedIn, err := service.LoginNostr(ctx, pubkey, digest("a returning user"), expiresAt, "", client)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if count, err := service.DB.Session.Query().Count(ctx); err != nil || count != 1 {
 			t.Fatalf("returning Nostr client sessions = %d, %v", count, err)
 		}
-		profile, err := service.AuthenticateSession(ctx, "Bearer "+token)
+		profile, err := service.AuthenticateSession(ctx, "Bearer "+signedIn.Token)
 		if err != nil || profile.ID != value.ID || profile.NostrPubkey != pubkey {
 			t.Fatalf("Nostr session profile = %+v, %v", profile, err)
 		}
@@ -138,11 +139,11 @@ func TestNostrLinkReauthAndUnlink(t *testing.T) {
 	if err := service.FinishNostrAction(ctx, second, origin, NostrLink, pubkey, digest("duplicate key"), expiresAt); !errors.Is(err, ErrNostrInUse) {
 		t.Fatalf("second account linked the same key: %v", err)
 	}
-	value, token, err := service.LoginNostr(ctx, pubkey, digest("login linked key"), expiresAt, "")
+	value, signedIn, err := service.LoginNostr(ctx, pubkey, digest("login linked key"), expiresAt, "")
 	if err != nil || value.ID != owner {
 		t.Fatalf("linked Nostr login account = %v, %v", value, err)
 	}
-	nostrBearer := "Bearer " + token
+	nostrBearer := "Bearer " + signedIn.Token
 	reauth, err := service.BeginNostrAction(ctx, nostrBearer, origin, NostrReauth)
 	if err != nil {
 		t.Fatal(err)
@@ -162,17 +163,17 @@ func TestNostrLinkReauthAndUnlink(t *testing.T) {
 	if profile, err := service.AuthenticateSession(ctx, bearer); err != nil || profile.NostrPubkey != "" {
 		t.Fatalf("password session after unlink = %+v, %v", profile, err)
 	}
-	value, token, err = service.LoginNostr(ctx, otherKey, digest("key-only account"), expiresAt, "")
+	value, signedIn, err = service.LoginNostr(ctx, otherKey, digest("key-only account"), expiresAt, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := service.DB.Session.UpdateOneID(digest(token)).SetSecurityVerifiedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
+	if err := service.DB.Session.UpdateOneID(digest(signedIn.Token)).SetSecurityVerifiedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.RemoveNostr(ctx, "Bearer "+token, "", nil); !errors.Is(err, ErrLastLoginMethod) {
+	if err := service.RemoveNostr(ctx, "Bearer "+signedIn.Token, "", nil); !errors.Is(err, ErrLastLoginMethod) {
 		t.Fatalf("removed the last sign-in method of %s: %v", value.ID, err)
 	}
-	if profile, err := service.AuthenticateSession(ctx, "Bearer "+token); err != nil || profile.NostrPubkey != otherKey {
+	if profile, err := service.AuthenticateSession(ctx, "Bearer "+signedIn.Token); err != nil || profile.NostrPubkey != otherKey {
 		t.Fatalf("last Nostr sign-in method did not survive the rejected unlink: %+v, %v", profile, err)
 	}
 }

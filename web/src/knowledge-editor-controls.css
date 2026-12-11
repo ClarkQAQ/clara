@@ -12,7 +12,7 @@
 .wiki-prose li p { margin:.15em 0; }
 .wiki-prose li:not([data-task]) > div { display:inline; }
 .wiki-prose li[data-task] { display:flex; align-items:flex-start; gap:7px; margin-inline-start:-19px; list-style:none; }
-.wiki-prose li[data-task] > input { margin-top:.64em; accent-color:var(--accent); }
+.wiki-prose li[data-task] > input { margin-top:.64em; }
 .wiki-prose li[data-task="true"] > div { color:var(--muted); }
 .wiki-prose blockquote { margin-inline:.1em; padding:.25em .8em; border-inline-start:3px solid var(--accent); background:var(--wiki-tint); }
 .wiki-prose a { color:var(--wiki-ink); text-decoration:underline; text-underline-offset:.18em; }

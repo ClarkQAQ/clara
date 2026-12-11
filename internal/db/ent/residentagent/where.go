@@ -79,6 +79,11 @@ func TickScheduleBase(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldEQ(FieldTickScheduleBase, v))
 }
 
+// TickLastFinishedAt applies equality check predicate on the "tick_last_finished_at" field. It's identical to TickLastFinishedAtEQ.
+func TickLastFinishedAt(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldEQ(FieldTickLastFinishedAt, v))
+}
+
 // ConversationIDEQ applies the EQ predicate on the "conversation_id" field.
 func ConversationIDEQ(v string) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldEQ(FieldConversationID, v))
@@ -297,6 +302,46 @@ func TickScheduleBaseLT(v int64) predicate.ResidentAgent {
 // TickScheduleBaseLTE applies the LTE predicate on the "tick_schedule_base" field.
 func TickScheduleBaseLTE(v int64) predicate.ResidentAgent {
 	return predicate.ResidentAgent(sql.FieldLTE(FieldTickScheduleBase, v))
+}
+
+// TickLastFinishedAtEQ applies the EQ predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtEQ(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldEQ(FieldTickLastFinishedAt, v))
+}
+
+// TickLastFinishedAtNEQ applies the NEQ predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtNEQ(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldNEQ(FieldTickLastFinishedAt, v))
+}
+
+// TickLastFinishedAtIn applies the In predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtIn(vs ...int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldIn(FieldTickLastFinishedAt, vs...))
+}
+
+// TickLastFinishedAtNotIn applies the NotIn predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtNotIn(vs ...int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldNotIn(FieldTickLastFinishedAt, vs...))
+}
+
+// TickLastFinishedAtGT applies the GT predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtGT(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldGT(FieldTickLastFinishedAt, v))
+}
+
+// TickLastFinishedAtGTE applies the GTE predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtGTE(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldGTE(FieldTickLastFinishedAt, v))
+}
+
+// TickLastFinishedAtLT applies the LT predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtLT(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldLT(FieldTickLastFinishedAt, v))
+}
+
+// TickLastFinishedAtLTE applies the LTE predicate on the "tick_last_finished_at" field.
+func TickLastFinishedAtLTE(v int64) predicate.ResidentAgent {
+	return predicate.ResidentAgent(sql.FieldLTE(FieldTickLastFinishedAt, v))
 }
 
 // TickFindingsIsNil applies the IsNil predicate on the "tick_findings" field.

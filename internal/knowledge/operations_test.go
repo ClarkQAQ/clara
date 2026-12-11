@@ -91,15 +91,17 @@ func exerciseKnowledgeMutations(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	child, err := s.Mutate(ctx, "owner", "create-child", Mutation{Action: "create_page", SpaceID: spaceID, ParentID: &page.PageID, Title: operationPointer("\u5b50\u9875\u9762")})
-	if err != nil {
-		t.Fatal(err)
+	for _, rejected := range []Mutation{
+		{Action: "create_page", SpaceID: spaceID, ParentID: &page.PageID, Title: operationPointer("Nested")},
+		{Action: "update_page", SpaceID: spaceID, PageID: page.PageID, ParentID: operationPointer("another-page"), BaseMetadataRevision: &page.MetadataRevision},
+		{Action: "move_page", SpaceID: spaceID, PageID: page.PageID, ParentID: operationPointer(""), BaseMetadataRevision: &page.MetadataRevision},
+	} {
+		if _, err := s.Mutate(ctx, "owner", rejected.Action+"-with-parent", rejected); !errors.Is(err, fs.ErrInvalid) {
+			t.Fatalf("%s accepted a page hierarchy: %v", rejected.Action, err)
+		}
 	}
-	if _, err := s.Mutate(ctx, "owner", "cycle", Mutation{Action: "move_page", SpaceID: spaceID, PageID: page.PageID, ParentID: &child.PageID, BaseMetadataRevision: operationPointer(int64(0))}); !errors.Is(err, fs.ErrInvalid) {
-		t.Fatalf("parent cycle accepted: %v", err)
-	}
-	if _, err := s.Mutate(ctx, "owner", "trash-parent", Mutation{Action: "trash_page", SpaceID: spaceID, PageID: page.PageID, BaseMetadataRevision: operationPointer(int64(0))}); !errors.Is(err, ErrNotEmpty) {
-		t.Fatalf("parent with active child trashed: %v", err)
+	if count, err := s.DB.WikiPage.Query().Count(ctx); err != nil || count != 1 {
+		t.Fatalf("rejected operations left %d pages: %v", count, err)
 	}
 	page, err = s.Mutate(ctx, "owner", "rename-page", Mutation{Action: "update_page", SpaceID: spaceID, PageID: page.PageID, Title: operationPointer("\u6539\u540d\u9875\u9762"), BaseMetadataRevision: operationPointer(int64(0))})
 	if err != nil || page.MetadataRevision != 1 || page.Revision != 0 {
@@ -107,10 +109,6 @@ func exerciseKnowledgeMutations(t *testing.T, dsn string) {
 	}
 	if _, err := s.Mutate(ctx, "owner", "stale-page", Mutation{Action: "update_page", SpaceID: spaceID, PageID: page.PageID, Title: operationPointer("\u8fc7\u65f6\u6539\u540d"), BaseMetadataRevision: operationPointer(int64(0))}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("page metadata conflict not detected: %v", err)
-	}
-	moved, err := s.Mutate(ctx, "owner", "move-child", Mutation{Action: "move_page", SpaceID: spaceID, PageID: child.PageID, ParentID: operationPointer(""), BaseMetadataRevision: operationPointer(int64(0))})
-	if err != nil || moved.MetadataRevision != 1 {
-		t.Fatalf("move failed: %+v, %v", moved, err)
 	}
 	trash, err := s.Mutate(ctx, "owner", "trash-page", Mutation{Action: "trash_page", SpaceID: spaceID, PageID: page.PageID, BaseMetadataRevision: &page.MetadataRevision})
 	if err != nil || !trash.Deleted {

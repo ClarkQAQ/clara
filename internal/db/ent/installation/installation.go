@@ -13,6 +13,8 @@ const (
 	FieldID = "id"
 	// FieldConversationFilesMigrated holds the string denoting the conversation_files_migrated field in the database.
 	FieldConversationFilesMigrated = "conversation_files_migrated"
+	// FieldFilePublicIdsMigrated holds the string denoting the file_public_ids_migrated field in the database.
+	FieldFilePublicIdsMigrated = "file_public_ids_migrated"
 	// FieldBillingCurrency holds the string denoting the billing_currency field in the database.
 	FieldBillingCurrency = "billing_currency"
 	// Table holds the table name of the installation in the database.
@@ -23,6 +25,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldConversationFilesMigrated,
+	FieldFilePublicIdsMigrated,
 	FieldBillingCurrency,
 }
 
@@ -39,6 +42,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultConversationFilesMigrated holds the default value on creation for the "conversation_files_migrated" field.
 	DefaultConversationFilesMigrated bool
+	// DefaultFilePublicIdsMigrated holds the default value on creation for the "file_public_ids_migrated" field.
+	DefaultFilePublicIdsMigrated bool
 	// DefaultBillingCurrency holds the default value on creation for the "billing_currency" field.
 	DefaultBillingCurrency string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -56,6 +61,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByConversationFilesMigrated orders the results by the conversation_files_migrated field.
 func ByConversationFilesMigrated(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldConversationFilesMigrated, opts...).ToFunc()
+}
+
+// ByFilePublicIdsMigrated orders the results by the file_public_ids_migrated field.
+func ByFilePublicIdsMigrated(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFilePublicIdsMigrated, opts...).ToFunc()
 }
 
 // ByBillingCurrency orders the results by the billing_currency field.

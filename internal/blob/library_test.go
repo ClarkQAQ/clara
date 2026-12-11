@@ -104,6 +104,40 @@ func TestTrashPaginationAcrossIDFormats(t *testing.T) {
 	list(legacyBoundary, tiedID, legacyOldest)
 }
 
+func TestTrashSearchBeforePagination(t *testing.T) {
+	store, database := testLibrary(t, 1<<20)
+	ctx := t.Context()
+	now := time.Now()
+	for index, item := range []struct {
+		account, path string
+		expired       bool
+	}{
+		{"one", "/备份/资料 Note.XML", false},
+		{"one", "/无关.pdf", false},
+		{"two", "/资料 Note 私有.pdf", false},
+		{"one", "/资料 Note 已过期.pdf", true},
+		{"one", "/备份/资料 NOTE.PNG", false},
+	} {
+		deletedAt := now.Add(-time.Duration(index+1) * time.Minute)
+		expiresAt := now.Add(time.Hour)
+		if item.expired {
+			expiresAt = now.Add(-time.Second)
+		}
+		if err := database.TrashItem.Create().SetID(id.New("trash")).SetAccountID(item.account).SetKind(string(Space)).
+			SetPath(item.path).SetDirectory(false).SetSize(0).SetDeletedAt(deletedAt.UnixMilli()).SetExpiresAt(expiresAt.UnixMilli()).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := store.SearchTrash(ctx, "one", " 资料 nOtE ", "", 1)
+	if err != nil || len(first) != 1 || first[0].Path != "/备份/资料 Note.XML" {
+		t.Fatalf("first search page = %+v, %v", first, err)
+	}
+	second, err := store.SearchTrash(ctx, "one", "资料 nOtE", first[0].Cursor(), 5)
+	if err != nil || len(second) != 1 || second[0].Path != "/备份/资料 NOTE.PNG" || second[0].LibraryKind() != "image" {
+		t.Fatalf("second search page = %+v, %v", second, err)
+	}
+}
+
 func TestTrashKeepsQuotaUntilExpiryAndRestoresWholeTree(t *testing.T) {
 	store, database := testLibrary(t, 13)
 	ctx := t.Context()

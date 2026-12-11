@@ -3,7 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
+
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -139,8 +139,8 @@ func outputSource(name string) (outputAttachment, error) {
 	if err != nil || target.Scheme != "local" || name == "" {
 		return outputAttachment{}, ErrInvalid
 	}
-	if blob.IsConversationFilePath(target.Path) {
-		return outputAttachment{scope: blob.ConversationFiles, path: target.Path}, nil
+	if blob.ChatFileID(target.Path) != "" {
+		return outputAttachment{scope: blob.Space, path: target.Path}, nil
 	}
 	if share, relative, ok := agentfs.SharedPath(target.Path); ok && relative != "/" {
 		return outputAttachment{scope: blob.StickerPacks, path: relative, share: share}, nil
@@ -186,40 +186,10 @@ func (s *Service) lockAttachmentAccounts(ctx context.Context, tx *ent.Tx, accoun
 	return nil
 }
 
-func matchingOutputAttachments(key string, saved, files []MessageAttachment, sources []outputAttachment) bool {
-	if len(saved) != len(files) {
-		return false
-	}
-	for i, previous := range saved {
-		if previous.SendType != files[i].SendType {
-			return false
-		}
-		source := sources[i]
-		if previous == files[i] || previous.Path == files[i].Path && previous.SourcePath == "" ||
-			source.scope == blob.ConversationFiles && previous.Path == source.path &&
-				(previous.SourcePath == "" || previous.SourcePath == source.key()) ||
-			source.scope == blob.Space && previous.SourcePath == source.path ||
-			previous.Path == files[i].Path && matchesFormerSnapshot(key, i, source, previous.SourcePath) {
-			continue
-		}
-		legacy, err := outputSource(previous.LegacyPath)
-		if err != nil || legacy != source {
-			return false
-		}
-	}
-	return true
-}
-
-func matchesFormerSnapshot(key string, index int, source outputAttachment, oldPath string) bool {
-	if source.scope == blob.Space || source.scope == blob.ConversationFiles || source.share != "" || oldPath == "" {
-		return false
-	}
-	scope := source.scope
-	if scope == blob.ResidentInstructions {
-		scope = blob.Instructions
-	}
-	digest := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s", key, index, scope, source.path))
-	return path.Base(path.Dir(oldPath)) == fmt.Sprintf("%x", digest)
+func matchingOutputAttachments(saved, requested []MessageAttachment) bool {
+	return slices.EqualFunc(saved, requested, func(previous, input MessageAttachment) bool {
+		return previous.SourcePath == input.SourcePath && previous.SendType == input.SendType
+	})
 }
 
 func (r *ResidentRuntime) SendOutput(ctx context.Context, account, owner, run, call string, in SendOutput) (SentMessage, error) {
@@ -274,16 +244,14 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 		if saved != nil {
 			result.ID = saved.Key
 		}
-		for i := range files {
-			files[i].Path = conversationAttachmentPath(result.ID, i, files[i].Name)
-		}
+
 		if err == nil {
 			attached, err := messageBatchFiles(ctx, tx.Client(), owner, saved)
 			if err != nil {
 				return err
 			}
 			if saved.Body != in.Text || saved.ChannelID != in.Channel || saved.ReplyTo != in.ReplyTo ||
-				!matchingOutputAttachments(result.ID, attached[result.ID], files, sources) {
+				!matchingOutputAttachments(attached[result.ID], files) {
 				return ErrInvalid
 			}
 			result.Status = saved.DeliveryState
@@ -334,26 +302,19 @@ func (r *ResidentRuntime) sendOutput(ctx context.Context, account, owner, run, c
 		if err != nil {
 			return err
 		}
-		for i, attachment := range files {
-			source := sources[i]
+		for i, source := range sources {
+			location := source.path
 			if source.share != "" {
-				if err := s.Blobs.AttachSharedSticker(ctx, tx, account, owner, chat.Title, source.share, source.path, attachment.Path, ""); err != nil {
-					return err
-				}
-				continue
-			}
-			if source.scope == blob.ConversationFiles {
-				j := job{account: account, conversation: owner}
-				location, err := s.forwardConversationFile(ctx, tx, j, chat.Title, source.path, attachment.Path, "")
+				location, err = s.Blobs.SharedChatPath(ctx, tx, account, source.share, source.path)
 				if err != nil {
 					return err
 				}
-				files[i].Path = location
-				continue
 			}
-			if err := s.Blobs.AttachConversationFile(ctx, tx, account, owner, chat.Title, source.path, attachment.Path, source.scope); err != nil {
+			ref, err := s.Blobs.ReferenceChatFile(ctx, tx, chat, source.scope, location, "")
+			if err != nil {
 				return err
 			}
+			files[i].Path = ref.Path
 		}
 		create := tx.Message.Create().SetKey(result.ID).SetConversationID(owner).SetTurnID(run).
 			SetRole("assistant").SetReplyTo(in.ReplyTo).

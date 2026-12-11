@@ -136,19 +136,19 @@ type KnowledgeSpacesServiceClient interface {
 	RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// UpdateMember changes a member's edit or read access.
 	UpdateMember(context.Context, *connect.Request[v1.UpdateKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// ListPages lists entries under a parent page with cursor pagination.
+	// ListPages lists a space's pages with cursor pagination.
 	ListPages(context.Context, *connect.Request[v1.ListKnowledgePagesRequest]) (*connect.Response[v1.ListKnowledgePagesResponse], error)
 	// SearchPages searches pages the account can access.
 	SearchPages(context.Context, *connect.Request[v1.SearchKnowledgePagesRequest]) (*connect.Response[v1.SearchKnowledgePagesResponse], error)
-	// CreatePage creates a collaborative Markdown page.
+	// CreatePage creates a collaborative Markdown page in the space.
 	CreatePage(context.Context, *connect.Request[v1.CreateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
 	// GetPage reads an accessible Markdown page and its editing state.
 	GetPage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgePage], error)
-	// UpdatePage changes a page's title, location in the page tree, and search metadata.
+	// UpdatePage changes a page's title and search metadata.
 	UpdatePage(context.Context, *connect.Request[v1.UpdateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// DeletePage moves a leaf page to the trash.
+	// DeletePage moves a page to the trash.
 	DeletePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RestorePage restores a deleted page to the page tree.
+	// RestorePage restores a deleted page to its space.
 	RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ListAttachments reads the page attachment list.
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)
@@ -515,19 +515,19 @@ type KnowledgeSpacesServiceHandler interface {
 	RemoveMember(context.Context, *connect.Request[v1.KnowledgeMemberKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// UpdateMember changes a member's edit or read access.
 	UpdateMember(context.Context, *connect.Request[v1.UpdateKnowledgeMemberRequest]) (*connect.Response[v1.KnowledgeMember], error)
-	// ListPages lists entries under a parent page with cursor pagination.
+	// ListPages lists a space's pages with cursor pagination.
 	ListPages(context.Context, *connect.Request[v1.ListKnowledgePagesRequest]) (*connect.Response[v1.ListKnowledgePagesResponse], error)
 	// SearchPages searches pages the account can access.
 	SearchPages(context.Context, *connect.Request[v1.SearchKnowledgePagesRequest]) (*connect.Response[v1.SearchKnowledgePagesResponse], error)
-	// CreatePage creates a collaborative Markdown page.
+	// CreatePage creates a collaborative Markdown page in the space.
 	CreatePage(context.Context, *connect.Request[v1.CreateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
 	// GetPage reads an accessible Markdown page and its editing state.
 	GetPage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgePage], error)
-	// UpdatePage changes a page's title, location in the page tree, and search metadata.
+	// UpdatePage changes a page's title and search metadata.
 	UpdatePage(context.Context, *connect.Request[v1.UpdateKnowledgePageRequest]) (*connect.Response[v1.KnowledgePage], error)
-	// DeletePage moves a leaf page to the trash.
+	// DeletePage moves a page to the trash.
 	DeletePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
-	// RestorePage restores a deleted page to the page tree.
+	// RestorePage restores a deleted page to its space.
 	RestorePage(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.KnowledgeEmpty], error)
 	// ListAttachments reads the page attachment list.
 	ListAttachments(context.Context, *connect.Request[v1.KnowledgePageKey]) (*connect.Response[v1.ListKnowledgeAttachmentsResponse], error)

@@ -127,7 +127,11 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 		if err != nil || attachment == nil || attachment.Quoted != (i != 0) {
 			t.Fatalf("attachment %d: %+v, %v", i, attachment, err)
 		}
-		body, err := blobs.Scope(blob.ConversationFiles).Read(ctx, owner, attachment.Path)
+		content, err := blobs.ChatFileContent(ctx, owner, attachment.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := blobs.ReadDownload(ctx, content)
 		if err != nil || !bytes.Equal(body, want) {
 			t.Fatalf("attachment %d has unexpected contents: %v", i, err)
 		}

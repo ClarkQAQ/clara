@@ -15,6 +15,8 @@ import (
 
 	"clara/internal/db/ent"
 	storedblob "clara/internal/db/ent/blob"
+	"clara/internal/db/ent/chatfileupload"
+	ref "clara/internal/db/ent/conversationfilereference"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/sharelink"
@@ -22,6 +24,7 @@ import (
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/ent/wikispace"
 	"clara/internal/id"
 	"entgo.io/ent/dialect"
 )
@@ -42,6 +45,22 @@ const trashCursorPrefix = "v1:"
 
 func (item TrashItem) Cursor() string {
 	return trashCursorPrefix + strconv.FormatInt(item.DeletedAt.UnixMilli(), 10) + ":" + item.ID
+}
+
+func (item TrashItem) LibraryKind() string {
+	switch item.Scope {
+	case Index:
+		return "memory"
+	case SkillPacks, StickerPacks:
+		if item.Directory && path.Dir(item.Path) == "/" {
+			return string(item.Scope)
+		}
+	}
+	if item.Directory {
+		return "folder"
+	}
+	kind, _ := libraryMedia(item.Path)
+	return kind
 }
 
 func (s *storage) TrashRetention() time.Duration { return s.limits().TrashRetention }
@@ -69,6 +88,13 @@ func (s *ScopedStore) checkRecursiveRemove(ctx context.Context, client *ent.Clie
 		return nil
 	}
 	hasChildren, err := s.nodes(client, account).Where(descendantPaths(entry.Path + "/")).Exist(ctx)
+	if err == nil && !hasChildren && s.kind == Space {
+		id, resolveErr := ResolveFileID(ctx, client, entry.ID)
+		if resolveErr != nil {
+			return resolveErr
+		}
+		hasChildren, err = client.File.Query().Where(file.AccountIDEQ(account), file.LibraryParentIDEQ(id)).Exist(ctx)
+	}
 	if err == nil && hasChildren {
 		return ErrDirectoryNotEmpty
 	}
@@ -80,8 +106,24 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 	if err != nil {
 		return err
 	}
+	if s.kind == Space && s.conversation != "" {
+		visible := entries[:0]
+		for _, item := range entries {
+			if !item.hidden {
+				visible = append(visible, item)
+				continue
+			}
+			if err := s.purgeChatNode(ctx, tx, item.id, item.digest); err != nil {
+				return err
+			}
+		}
+		entries = visible
+		if len(entries) == 0 {
+			return nil
+		}
+	}
 	now := time.Now()
-	useTrash := s.kind == Space || s.kind == ConversationFiles
+	useTrash := s.kind == Space || s.kind == ConversationFiles || ctx.Value(libraryRecycleKey{}) == true
 	if useTrash {
 		if err := s.trashTree(ctx, tx, account, entry, entries, now); err != nil {
 			return err
@@ -116,6 +158,18 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 		SetDeletedAt(now.UnixMilli()).SetExpiresAt(now.Add(s.TrashRetention()).UnixMilli()).Exec(ctx); err != nil {
 		return err
 	}
+	if err := s.saveTrashFiles(ctx, tx, key, entries); err != nil {
+		return err
+	}
+	if s.kind == Space && entry.Mode.IsDir() {
+		return s.recycleFolderPackages(ctx, tx, account, key, entries, now)
+	}
+	return nil
+}
+
+type libraryRecycleKey struct{}
+
+func (s *ScopedStore) saveTrashFiles(ctx context.Context, tx *ent.Tx, key string, entries []fileEntry) error {
 	for batch := range slices.Chunk(entries, fileBatchSize) {
 		builders := make([]*ent.TrashFileCreate, 0, len(batch))
 		for _, item := range batch {
@@ -123,9 +177,10 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 			if err != nil {
 				return err
 			}
-			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetPath([]byte(item.Path)).
+			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetKind(string(s.kind)).SetPath([]byte(item.Path)).
+				SetLibraryParentID(item.libraryParentID).SetCreatedAt(item.createdAt).SetLibrarySource(item.librarySource).
 				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest).
-				SetNodeID(item.id).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.text).
+				SetNodeID(item.id).SetPublicID(item.ID).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.text).
 				SetOriginConversationID(item.originConversationID).SetOriginConversationTitle(item.originConversationTitle))
 		}
 		if err := tx.TrashFile.CreateBulk(builders...).Exec(ctx); err != nil {
@@ -135,14 +190,70 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 	return nil
 }
 
+func (s *ScopedStore) recycleFolderPackages(ctx context.Context, tx *ent.Tx, account, key string, entries []fileEntry, now time.Time) error {
+	var dirs []int64
+	for _, item := range entries {
+		if item.Mode.IsDir() {
+			dirs = append(dirs, item.id)
+		}
+	}
+	var extra int64
+	for batch := range slices.Chunk(dirs, fileBatchSize) {
+		children, err := tx.File.Query().Where(file.AccountIDEQ(account), file.KindNEQ(string(Space)), file.LibraryKindNEQ(""), file.LibraryParentIDIn(batch...)).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, child := range children {
+			store := &ScopedStore{storage: s.storage, kind: Scope(child.Kind)}
+			if store.kind == Knowledge {
+				updated, err := tx.WikiSpace.Update().Where(wikispace.IDEQ(child.LibrarySpaceID), wikispace.DeletedAtEQ(0)).SetDeletedAt(now.UnixMilli()).SetUpdatedAt(now.UnixMilli()).AddMetadataRevision(1).Save(ctx)
+				if err != nil {
+					return err
+				}
+				if updated != 0 {
+					if err := store.saveTrashFiles(ctx, tx, key, []fileEntry{nodeEntry(child)}); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			tree, err := store.subtreeFiles(ctx, tx.Client(), account, string(child.Path))
+			if err != nil {
+				return err
+			}
+			for _, item := range tree {
+				extra += item.Size
+			}
+			if err := store.saveTrashFiles(ctx, tx, key, tree); err != nil {
+				return err
+			}
+			if err := store.deleteTree(ctx, tx, account, string(child.Path)); err != nil {
+				return err
+			}
+		}
+	}
+	if extra > 0 {
+		return tx.TrashItem.UpdateOneID(key).AddSize(extra).Exec(ctx)
+	}
+	return nil
+}
+
 func (s *Store) ListTrash(ctx context.Context, account, cursor string, limit int) ([]TrashItem, error) {
+	return s.SearchTrash(ctx, account, "", cursor, limit)
+}
+
+func (s *Store) SearchTrash(ctx context.Context, account, term, cursor string, limit int) ([]TrashItem, error) {
 	if limit < 1 || limit > 1001 || len(cursor) > 128 {
 		return nil, fs.ErrInvalid
 	}
+	term = strings.TrimSpace(term)
 	var items []TrashItem
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
 		query := tx.TrashItem.Query().Where(trashitem.AccountIDEQ(account), recoverableTrashKind(),
 			trashitem.ExpiresAtGT(time.Now().UnixMilli()))
+		if term != "" {
+			query.Where(trashitem.PathContainsFold(term))
+		}
 		if cursor != "" {
 			deletedAt, key, err := trashBoundary(ctx, tx, account, cursor)
 			if err != nil {
@@ -221,8 +332,11 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 			return err
 		}
 		name := item.Path
-		if len(files) > 0 {
-			name = string(files[0].Path)
+		for _, f := range files {
+			if f.Kind == item.Kind {
+				name = string(f.Path)
+				break
+			}
 		}
 		if _, err := scope.mutableTree(name); err != nil {
 			return err
@@ -238,19 +352,37 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 				return err
 			}
 		}
-		entries := make([]fileEntry, 0, len(files))
-		for _, item := range files {
-			entry := activeEntry(item.NodeID, item.Path, item.Mode, item.ModifiedAt, item.Digest, nil)
+		groups := make(map[Scope][]fileEntry)
+		for _, f := range files {
+			if Scope(f.Kind) == Knowledge {
+				_, err := tx.WikiSpace.Update().Where(wikispace.IDEQ(path.Base(string(f.Path))), wikispace.OwnerIDEQ(account), wikispace.DeletedAtEQ(item.DeletedAt)).SetDeletedAt(0).AddMetadataRevision(1).SetUpdatedAt(time.Now().UnixMilli()).Save(ctx)
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			entry := activeEntry(f.NodeID, f.Path, f.Mode, f.ModifiedAt, f.Digest, nil)
+			entry.ID = f.PublicID
 			entry.restore = true
-			entry.MetaRevision = item.MetaRevision
-			entry.text = item.SearchText
-			entry.originConversationID = item.OriginConversationID
-			entry.originConversationTitle = item.OriginConversationTitle
-			_ = json.Unmarshal(item.Meta, &entry.Meta)
-			entries = append(entries, entry)
+			entry.MetaRevision = f.MetaRevision
+			entry.libraryParentID, entry.createdAt, entry.librarySource = f.LibraryParentID, f.CreatedAt, f.LibrarySource
+			entry.text = f.SearchText
+			entry.originConversationID = f.OriginConversationID
+			entry.originConversationTitle = f.OriginConversationTitle
+			_ = json.Unmarshal(f.Meta, &entry.Meta)
+			kind := Scope(f.Kind)
+			groups[kind] = append(groups[kind], entry)
 		}
-		if err := scope.createFiles(ctx, tx, account, entries); err != nil {
-			return err
+		if entries := groups[scope.kind]; len(entries) > 0 {
+			if err := scope.createFiles(ctx, tx, account, entries); err != nil {
+				return err
+			}
+		}
+		delete(groups, scope.kind)
+		for kind, entries := range groups {
+			if err := s.Scope(kind).createFiles(ctx, tx, account, entries); err != nil {
+				return err
+			}
 		}
 		if scope.kind == Space && item.Directory {
 			s.db.NotifyAccountActivityAfterCommit(tx, account)
@@ -261,13 +393,13 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 
 func (s *Store) PurgeTrash(ctx context.Context, account, key string) error {
 	return s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
-		return purgeTrash(ctx, tx, time.Now(), true, trashitem.AccountIDEQ(account), trashitem.IDEQ(key), recoverableTrashKind())
+		return s.purgeTrash(ctx, tx, time.Now(), true, trashitem.AccountIDEQ(account), trashitem.IDEQ(key), recoverableTrashKind())
 	})
 }
 
 func (s *Store) ClearTrash(ctx context.Context, account string) error {
 	err := s.writeAccount(ctx, account, true, func(tx *ent.Tx) error {
-		return purgeTrash(ctx, tx, time.Now(), false, trashitem.AccountIDEQ(account), recoverableTrashKind())
+		return s.purgeTrash(ctx, tx, time.Now(), false, trashitem.AccountIDEQ(account), recoverableTrashKind())
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -276,7 +408,7 @@ func (s *Store) ClearTrash(ctx context.Context, account string) error {
 }
 
 func recoverableTrashKind() predicate.TrashItem {
-	return trashitem.KindIn(string(Space), string(ConversationFiles))
+	return trashitem.KindIn(string(Space), string(ConversationFiles), string(Index), string(SkillPacks), string(StickerPacks))
 }
 
 func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
@@ -291,33 +423,73 @@ func (s *Store) PurgeExpiredTrash(ctx context.Context, now time.Time) error {
 				return err
 			}
 		}
-		if err := purgeTrash(ctx, tx, now, false, expired); err != nil {
+		if err := s.purgeTrash(ctx, tx, now, false, expired); err != nil {
 			return err
 		}
-		staleUploads := file.And(file.KindEQ(string(ConversationFiles)), file.OriginConversationIDEQ(""),
+		staleUploads := file.And(file.Or(file.KindEQ(string(ConversationFiles)), file.And(file.KindEQ(string(Space)), file.LibraryHiddenEQ(true))), file.OriginConversationIDEQ(""),
 			file.ModifiedAtLTE(now.Add(-s.TrashRetention()).UnixMilli()))
 		if _, err := tx.Blob.Update().Where(storedblob.HasFilesWith(staleUploads)).SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {
 			return err
 		}
+		staleIDs, err := tx.File.Query().Where(staleUploads).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		for batch := range slices.Chunk(staleIDs, fileBatchSize) {
+			if _, err := tx.ChatFileUpload.Delete().Where(chatfileupload.NodeIDIn(batch...)).Exec(ctx); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.File.Delete().Where(staleUploads).Exec(ctx); err != nil {
 			return err
 		}
-		_, err := tx.StorageChange.Delete().Where(storagechange.CreatedAtLT(now.Add(-s.TrashRetention()).UnixMilli())).Exec(ctx)
+		_, err = tx.StorageChange.Delete().Where(storagechange.CreatedAtLT(now.Add(-s.TrashRetention()).UnixMilli())).Exec(ctx)
 		return err
 	})
 }
 
-func purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, required bool, filters ...predicate.TrashItem) error {
+func (s *Store) purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, required bool, filters ...predicate.TrashItem) error {
 	if _, err := tx.Blob.Update().Where(storedblob.HasTrashFilesWith(trashfile.HasItemWith(filters...))).
 		SetTouchedAt(now.UnixMilli()).Save(ctx); err != nil {
 		return err
 	}
+	markers, err := tx.TrashFile.Query().Where(trashfile.KindEQ(string(Knowledge)), trashfile.HasItemWith(filters...)).WithItem().All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, marker := range markers {
+		trash := marker.Edges.Item
+		deleted, err := tx.WikiSpace.Query().Where(wikispace.StorageNodeIDEQ(marker.NodeID), wikispace.OwnerIDEQ(trash.AccountID), wikispace.DeletedAtEQ(trash.DeletedAt)).Only(ctx)
+		if ent.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		store := s.Scope(Knowledge)
+		entry, err := store.stat(ctx, tx.Client(), trash.AccountID, string(marker.Path))
+		if err == nil {
+			err = store.removeTree(ctx, tx, trash.AccountID, entry)
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := tx.WikiSpace.DeleteOneID(deleted.ID).Exec(ctx); err != nil {
+			return err
+		}
+	}
 	var nodeIDs []int64
-	if err := tx.TrashFile.Query().Where(trashfile.NodeIDGT(0), trashfile.HasItemWith(filters...)).Select(trashfile.FieldNodeID).
+	if err := tx.TrashFile.Query().Where(trashfile.NodeIDGT(0), trashfile.KindNEQ(string(Knowledge)), trashfile.HasItemWith(filters...)).Select(trashfile.FieldNodeID).
 		Scan(ctx, &nodeIDs); err != nil {
 		return err
 	}
 	for batch := range slices.Chunk(nodeIDs, fileBatchSize) {
+		if _, err := tx.ChatFileUpload.Delete().Where(chatfileupload.NodeIDIn(batch...)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.ConversationFileReference.Delete().Where(ref.NodeIDIn(batch...)).Exec(ctx); err != nil {
+			return err
+		}
 		if _, err := tx.StorageGrant.Delete().Where(storagegrant.NodeIDIn(batch...)).Exec(ctx); err != nil {
 			return err
 		}
@@ -349,7 +521,7 @@ func (s *ScopedStore) removeRootGrants(ctx context.Context, tx *ent.Tx, account 
 	}
 	store := &Store{ScopedStore: s}
 	for _, row := range rows {
-		if err := store.recordShareActivity(ctx, tx, nodeID, row.AccountID); err != nil {
+		if err := store.recordShareActivity(ctx, tx, nodeID, entries[0].ID, row.AccountID); err != nil {
 			return err
 		}
 	}

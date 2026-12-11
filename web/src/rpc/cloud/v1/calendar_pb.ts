@@ -10,55 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/calendar.proto.
  */
 export const file_cloud_v1_calendar: GenFile = /*@__PURE__*/
-  fileDesc("ChdjbG91ZC92MS9jYWxlbmRhci5wcm90bxIIY2xvdWQudjEiWAoSQ2FsZW5kYXJUaW1lZEV2ZW50EhUKCHN0YXJ0X2F0GAEgASgDSACIAQESEwoGZW5kX2F0GAIgASgDSAGIAQFCCwoJX3N0YXJ0X2F0QgkKB19lbmRfYXQiOwoTQ2FsZW5kYXJBbGxEYXlFdmVudBISCgpzdGFydF9kYXRlGAEgASgJEhAKCGVuZF9kYXRlGAIgASgJIqwBCg5DYWxlbmRhclRpbWluZxIzCgt0aW1lZF9ldmVudBgBIAEoCzIcLmNsb3VkLnYxLkNhbGVuZGFyVGltZWRFdmVudEgAEjYKDWFsbF9kYXlfZXZlbnQYAiABKAsyHS5jbG91ZC52MS5DYWxlbmRhckFsbERheUV2ZW50SAASEAoGZHVlX2F0GAMgASgDSAASEgoIZHVlX2RhdGUYBCABKAlIAEIHCgV2YWx1ZSKcAQoRQ2FsZW5kYXJFbnRyeURhdGESKQoEa2luZBgBIAEoDjIbLmNsb3VkLnYxLkNhbGVuZGFyRW50cnlLaW5kEg0KBXRpdGxlGAIgASgJEg0KBW5vdGVzGAMgASgJEhQKCGxvY2F0aW9uGAQgASgJQgIYARIoCgZ0aW1pbmcYBSABKAsyGC5jbG91ZC52MS5DYWxlbmRhclRpbWluZyKrAQoNQ2FsZW5kYXJFbnRyeRIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDEikKBGRhdGEYAyABKAsyGy5jbG91ZC52MS5DYWxlbmRhckVudHJ5RGF0YRISCgpjcmVhdGVkX2F0GAQgASgDEhIKCnVwZGF0ZWRfYXQYBSABKAMSGQoMY29tcGxldGVkX2F0GAYgASgDSACIAQFCDwoNX2NvbXBsZXRlZF9hdCJYChBDYWxlbmRhclNldHRpbmdzEhAKCHRpbWV6b25lGAEgASgJEg0KBXRvZGF5GAIgASgJEhIKCnNob3dfbHVuYXIYAyABKAgSDwoHdmVyc2lvbhgEIAEoAyL5AQoaTGlzdENhbGVuZGFyRW50cmllc1JlcXVlc3QSKgoFc2NvcGUYASABKA4yGy5jbG91ZC52MS5DYWxlbmRhckxpc3RTY29wZRIRCglmcm9tX2RhdGUYAiABKAkSEgoKdW50aWxfZGF0ZRgDIAEoCRIpCgRraW5kGAQgASgOMhsuY2xvdWQudjEuQ2FsZW5kYXJFbnRyeUtpbmQSLwoKdGFza19zdGF0ZRgFIAEoDjIbLmNsb3VkLnYxLkNhbGVuZGFyVGFza1N0YXRlEg0KBXF1ZXJ5GAYgASgJEg4KBmN1cnNvchgHIAEoCRINCgVsaW1pdBgIIAEoBSKKAQobTGlzdENhbGVuZGFyRW50cmllc1Jlc3BvbnNlEigKB2VudHJpZXMYASADKAsyFy5jbG91ZC52MS5DYWxlbmRhckVudHJ5EhMKC25leHRfY3Vyc29yGAIgASgJEiwKCHNldHRpbmdzGAMgASgLMhouY2xvdWQudjEuQ2FsZW5kYXJTZXR0aW5ncyIlChdHZXRDYWxlbmRhckVudHJ5UmVxdWVzdBIKCgJpZBgBIAEoCSIvChBDYWxlbmRhck11dGF0aW9uEgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAMiXQoaQ3JlYXRlQ2FsZW5kYXJFbnRyeVJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEikKBGRhdGEYAiABKAsyGy5jbG91ZC52MS5DYWxlbmRhckVudHJ5RGF0YSJ6ChpVcGRhdGVDYWxlbmRhckVudHJ5UmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAkSCgoCaWQYAiABKAkSDwoHdmVyc2lvbhgDIAEoAxIpCgRkYXRhGAQgASgLMhsuY2xvdWQudjEuQ2FsZW5kYXJFbnRyeURhdGEiTwoaRGVsZXRlQ2FsZW5kYXJFbnRyeVJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEgoKAmlkGAIgASgJEg8KB3ZlcnNpb24YAyABKAMiZwofU2V0Q2FsZW5kYXJUYXNrQ29tcGxldGVkUmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAkSCgoCaWQYAiABKAkSDwoHdmVyc2lvbhgDIAEoAxIRCgljb21wbGV0ZWQYBCABKAgiHAoaR2V0Q2FsZW5kYXJTZXR0aW5nc1JlcXVlc3QiVgodVXBkYXRlQ2FsZW5kYXJTZXR0aW5nc1JlcXVlc3QSDwoHdmVyc2lvbhgBIAEoAxIQCgh0aW1lem9uZRgCIAEoCRISCgpzaG93X2x1bmFyGAMgASgIKnUKEUNhbGVuZGFyRW50cnlLaW5kEiMKH0NBTEVOREFSX0VOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABIdChlDQUxFTkRBUl9FTlRSWV9LSU5EX0VWRU5UEAESHAoYQ0FMRU5EQVJfRU5UUllfS0lORF9UQVNLEAIq3gEKEUNhbGVuZGFyTGlzdFNjb3BlEiMKH0NBTEVOREFSX0xJU1RfU0NPUEVfVU5TUEVDSUZJRUQQABIdChlDQUxFTkRBUl9MSVNUX1NDT1BFX1JBTkdFEAESIwofQ0FMRU5EQVJfTElTVF9TQ09QRV9VTlNDSEVEVUxFRBACEiEKHUNBTEVOREFSX0xJU1RfU0NPUEVfQ09NUExFVEVEEAMSHgoaQ0FMRU5EQVJfTElTVF9TQ09QRV9TRUFSQ0gQBBIdChlDQUxFTkRBUl9MSVNUX1NDT1BFX1RBU0tTEAUqmgEKEUNhbGVuZGFyVGFza1N0YXRlEiMKH0NBTEVOREFSX1RBU0tfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhDQUxFTkRBUl9UQVNLX1NUQVRFX09QRU4QARIhCh1DQUxFTkRBUl9UQVNLX1NUQVRFX0NPTVBMRVRFRBACEh8KG0NBTEVOREFSX1RBU0tfU1RBVEVfT1ZFUkRVRRADMusFCg9DYWxlbmRhclNlcnZpY2USYgoTTGlzdENhbGVuZGFyRW50cmllcxIkLmNsb3VkLnYxLkxpc3RDYWxlbmRhckVudHJpZXNSZXF1ZXN0GiUuY2xvdWQudjEuTGlzdENhbGVuZGFyRW50cmllc1Jlc3BvbnNlEk4KEEdldENhbGVuZGFyRW50cnkSIS5jbG91ZC52MS5HZXRDYWxlbmRhckVudHJ5UmVxdWVzdBoXLmNsb3VkLnYxLkNhbGVuZGFyRW50cnkSVwoTQ3JlYXRlQ2FsZW5kYXJFbnRyeRIkLmNsb3VkLnYxLkNyZWF0ZUNhbGVuZGFyRW50cnlSZXF1ZXN0GhouY2xvdWQudjEuQ2FsZW5kYXJNdXRhdGlvbhJXChNVcGRhdGVDYWxlbmRhckVudHJ5EiQuY2xvdWQudjEuVXBkYXRlQ2FsZW5kYXJFbnRyeVJlcXVlc3QaGi5jbG91ZC52MS5DYWxlbmRhck11dGF0aW9uElcKE0RlbGV0ZUNhbGVuZGFyRW50cnkSJC5jbG91ZC52MS5EZWxldGVDYWxlbmRhckVudHJ5UmVxdWVzdBoaLmNsb3VkLnYxLkNhbGVuZGFyTXV0YXRpb24SYQoYU2V0Q2FsZW5kYXJUYXNrQ29tcGxldGVkEikuY2xvdWQudjEuU2V0Q2FsZW5kYXJUYXNrQ29tcGxldGVkUmVxdWVzdBoaLmNsb3VkLnYxLkNhbGVuZGFyTXV0YXRpb24SVwoTR2V0Q2FsZW5kYXJTZXR0aW5ncxIkLmNsb3VkLnYxLkdldENhbGVuZGFyU2V0dGluZ3NSZXF1ZXN0GhouY2xvdWQudjEuQ2FsZW5kYXJTZXR0aW5ncxJdChZVcGRhdGVDYWxlbmRhclNldHRpbmdzEicuY2xvdWQudjEuVXBkYXRlQ2FsZW5kYXJTZXR0aW5nc1JlcXVlc3QaGi5jbG91ZC52MS5DYWxlbmRhclNldHRpbmdzQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
-
-/**
- * Time interval for a timed event, in Unix milliseconds, with an exclusive end time.
- *
- * @generated from message cloud.v1.CalendarTimedEvent
- */
-export type CalendarTimedEvent = Message<"cloud.v1.CalendarTimedEvent"> & {
-  /**
-   * @generated from field: optional int64 start_at = 1;
-   */
-  startAt?: bigint | undefined;
-
-  /**
-   * @generated from field: optional int64 end_at = 2;
-   */
-  endAt?: bigint | undefined;
-};
-
-/**
- * Describes the message cloud.v1.CalendarTimedEvent.
- * Use `create(CalendarTimedEventSchema)` to create a new message.
- */
-export const CalendarTimedEventSchema: GenMessage<CalendarTimedEvent> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 0);
-
-/**
- * Date interval for an all-day event in YYYY-MM-DD format, with an exclusive end date.
- *
- * @generated from message cloud.v1.CalendarAllDayEvent
- */
-export type CalendarAllDayEvent = Message<"cloud.v1.CalendarAllDayEvent"> & {
-  /**
-   * @generated from field: string start_date = 1;
-   */
-  startDate: string;
-
-  /**
-   * @generated from field: string end_date = 2;
-   */
-  endDate: string;
-};
-
-/**
- * Describes the message cloud.v1.CalendarAllDayEvent.
- * Use `create(CalendarAllDayEventSchema)` to create a new message.
- */
-export const CalendarAllDayEventSchema: GenMessage<CalendarAllDayEvent> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 1);
+  fileDesc("ChdjbG91ZC92MS9jYWxlbmRhci5wcm90bxIIY2xvdWQudjEiZwoOQ2FsZW5kYXJUaW1pbmcSEAoGZHVlX2F0GAMgASgDSAASEgoIZHVlX2RhdGUYBCABKAlIAEIHCgV2YWx1ZUoECAEQAkoECAIQA1ILdGltZWRfZXZlbnRSDWFsbF9kYXlfZXZlbnQilgEKEUNhbGVuZGFyRW50cnlEYXRhEikKBGtpbmQYASABKA4yGy5jbG91ZC52MS5DYWxlbmRhckVudHJ5S2luZBINCgV0aXRsZRgCIAEoCRINCgVub3RlcxgDIAEoCRIoCgZ0aW1pbmcYBSABKAsyGC5jbG91ZC52MS5DYWxlbmRhclRpbWluZ0oECAQQBVIIbG9jYXRpb24iqwEKDUNhbGVuZGFyRW50cnkSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoAxIpCgRkYXRhGAMgASgLMhsuY2xvdWQudjEuQ2FsZW5kYXJFbnRyeURhdGESEgoKY3JlYXRlZF9hdBgEIAEoAxISCgp1cGRhdGVkX2F0GAUgASgDEhkKDGNvbXBsZXRlZF9hdBgGIAEoA0gAiAEBQg8KDV9jb21wbGV0ZWRfYXQiWAoQQ2FsZW5kYXJTZXR0aW5ncxIQCgh0aW1lem9uZRgBIAEoCRINCgV0b2RheRgCIAEoCRISCgpzaG93X2x1bmFyGAMgASgIEg8KB3ZlcnNpb24YBCABKAMi+QEKGkxpc3RDYWxlbmRhckVudHJpZXNSZXF1ZXN0EioKBXNjb3BlGAEgASgOMhsuY2xvdWQudjEuQ2FsZW5kYXJMaXN0U2NvcGUSEQoJZnJvbV9kYXRlGAIgASgJEhIKCnVudGlsX2RhdGUYAyABKAkSKQoEa2luZBgEIAEoDjIbLmNsb3VkLnYxLkNhbGVuZGFyRW50cnlLaW5kEi8KCnRhc2tfc3RhdGUYBSABKA4yGy5jbG91ZC52MS5DYWxlbmRhclRhc2tTdGF0ZRINCgVxdWVyeRgGIAEoCRIOCgZjdXJzb3IYByABKAkSDQoFbGltaXQYCCABKAUiigEKG0xpc3RDYWxlbmRhckVudHJpZXNSZXNwb25zZRIoCgdlbnRyaWVzGAEgAygLMhcuY2xvdWQudjEuQ2FsZW5kYXJFbnRyeRITCgtuZXh0X2N1cnNvchgCIAEoCRIsCghzZXR0aW5ncxgDIAEoCzIaLmNsb3VkLnYxLkNhbGVuZGFyU2V0dGluZ3MiJQoXR2V0Q2FsZW5kYXJFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkiLwoQQ2FsZW5kYXJNdXRhdGlvbhIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgDIl0KGkNyZWF0ZUNhbGVuZGFyRW50cnlSZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIpCgRkYXRhGAIgASgLMhsuY2xvdWQudjEuQ2FsZW5kYXJFbnRyeURhdGEiegoaVXBkYXRlQ2FsZW5kYXJFbnRyeVJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEgoKAmlkGAIgASgJEg8KB3ZlcnNpb24YAyABKAMSKQoEZGF0YRgEIAEoCzIbLmNsb3VkLnYxLkNhbGVuZGFyRW50cnlEYXRhIk8KGkRlbGV0ZUNhbGVuZGFyRW50cnlSZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIKCgJpZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgDImcKH1NldENhbGVuZGFyVGFza0NvbXBsZXRlZFJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEgoKAmlkGAIgASgJEg8KB3ZlcnNpb24YAyABKAMSEQoJY29tcGxldGVkGAQgASgIIhwKGkdldENhbGVuZGFyU2V0dGluZ3NSZXF1ZXN0IlYKHVVwZGF0ZUNhbGVuZGFyU2V0dGluZ3NSZXF1ZXN0Eg8KB3ZlcnNpb24YASABKAMSEAoIdGltZXpvbmUYAiABKAkSEgoKc2hvd19sdW5hchgDIAEoCCp3ChFDYWxlbmRhckVudHJ5S2luZBIjCh9DQUxFTkRBUl9FTlRSWV9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYQ0FMRU5EQVJfRU5UUllfS0lORF9UQVNLEAIiBAgBEAEqGUNBTEVOREFSX0VOVFJZX0tJTkRfRVZFTlQq3gEKEUNhbGVuZGFyTGlzdFNjb3BlEiMKH0NBTEVOREFSX0xJU1RfU0NPUEVfVU5TUEVDSUZJRUQQABIdChlDQUxFTkRBUl9MSVNUX1NDT1BFX1JBTkdFEAESIwofQ0FMRU5EQVJfTElTVF9TQ09QRV9VTlNDSEVEVUxFRBACEiEKHUNBTEVOREFSX0xJU1RfU0NPUEVfQ09NUExFVEVEEAMSHgoaQ0FMRU5EQVJfTElTVF9TQ09QRV9TRUFSQ0gQBBIdChlDQUxFTkRBUl9MSVNUX1NDT1BFX1RBU0tTEAUqmgEKEUNhbGVuZGFyVGFza1N0YXRlEiMKH0NBTEVOREFSX1RBU0tfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhDQUxFTkRBUl9UQVNLX1NUQVRFX09QRU4QARIhCh1DQUxFTkRBUl9UQVNLX1NUQVRFX0NPTVBMRVRFRBACEh8KG0NBTEVOREFSX1RBU0tfU1RBVEVfT1ZFUkRVRRADMusFCg9DYWxlbmRhclNlcnZpY2USYgoTTGlzdENhbGVuZGFyRW50cmllcxIkLmNsb3VkLnYxLkxpc3RDYWxlbmRhckVudHJpZXNSZXF1ZXN0GiUuY2xvdWQudjEuTGlzdENhbGVuZGFyRW50cmllc1Jlc3BvbnNlEk4KEEdldENhbGVuZGFyRW50cnkSIS5jbG91ZC52MS5HZXRDYWxlbmRhckVudHJ5UmVxdWVzdBoXLmNsb3VkLnYxLkNhbGVuZGFyRW50cnkSVwoTQ3JlYXRlQ2FsZW5kYXJFbnRyeRIkLmNsb3VkLnYxLkNyZWF0ZUNhbGVuZGFyRW50cnlSZXF1ZXN0GhouY2xvdWQudjEuQ2FsZW5kYXJNdXRhdGlvbhJXChNVcGRhdGVDYWxlbmRhckVudHJ5EiQuY2xvdWQudjEuVXBkYXRlQ2FsZW5kYXJFbnRyeVJlcXVlc3QaGi5jbG91ZC52MS5DYWxlbmRhck11dGF0aW9uElcKE0RlbGV0ZUNhbGVuZGFyRW50cnkSJC5jbG91ZC52MS5EZWxldGVDYWxlbmRhckVudHJ5UmVxdWVzdBoaLmNsb3VkLnYxLkNhbGVuZGFyTXV0YXRpb24SYQoYU2V0Q2FsZW5kYXJUYXNrQ29tcGxldGVkEikuY2xvdWQudjEuU2V0Q2FsZW5kYXJUYXNrQ29tcGxldGVkUmVxdWVzdBoaLmNsb3VkLnYxLkNhbGVuZGFyTXV0YXRpb24SVwoTR2V0Q2FsZW5kYXJTZXR0aW5ncxIkLmNsb3VkLnYxLkdldENhbGVuZGFyU2V0dGluZ3NSZXF1ZXN0GhouY2xvdWQudjEuQ2FsZW5kYXJTZXR0aW5ncxJdChZVcGRhdGVDYWxlbmRhclNldHRpbmdzEicuY2xvdWQudjEuVXBkYXRlQ2FsZW5kYXJTZXR0aW5nc1JlcXVlc3QaGi5jbG91ZC52MS5DYWxlbmRhclNldHRpbmdzQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
 
 /**
  * @generated from message cloud.v1.CalendarTiming
@@ -68,18 +20,6 @@ export type CalendarTiming = Message<"cloud.v1.CalendarTiming"> & {
    * @generated from oneof cloud.v1.CalendarTiming.value
    */
   value: {
-    /**
-     * @generated from field: cloud.v1.CalendarTimedEvent timed_event = 1;
-     */
-    value: CalendarTimedEvent;
-    case: "timedEvent";
-  } | {
-    /**
-     * @generated from field: cloud.v1.CalendarAllDayEvent all_day_event = 2;
-     */
-    value: CalendarAllDayEvent;
-    case: "allDayEvent";
-  } | {
     /**
      * Timed deadline in Unix milliseconds.
      *
@@ -103,7 +43,7 @@ export type CalendarTiming = Message<"cloud.v1.CalendarTiming"> & {
  * Use `create(CalendarTimingSchema)` to create a new message.
  */
 export const CalendarTimingSchema: GenMessage<CalendarTiming> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 2);
+  messageDesc(file_cloud_v1_calendar, 0);
 
 /**
  * @generated from message cloud.v1.CalendarEntryData
@@ -125,15 +65,7 @@ export type CalendarEntryData = Message<"cloud.v1.CalendarEntryData"> & {
   notes: string;
 
   /**
-   * Legacy event location. Accepted in write requests for compatibility and omitted from responses.
-   *
-   * @generated from field: string location = 4 [deprecated = true];
-   * @deprecated
-   */
-  location: string;
-
-  /**
-   * Event interval or task deadline. Omitted for unscheduled tasks.
+   * Reminder deadline. Omitted for unscheduled tasks.
    *
    * @generated from field: cloud.v1.CalendarTiming timing = 5;
    */
@@ -145,7 +77,7 @@ export type CalendarEntryData = Message<"cloud.v1.CalendarEntryData"> & {
  * Use `create(CalendarEntryDataSchema)` to create a new message.
  */
 export const CalendarEntryDataSchema: GenMessage<CalendarEntryData> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 3);
+  messageDesc(file_cloud_v1_calendar, 1);
 
 /**
  * @generated from message cloud.v1.CalendarEntry
@@ -189,7 +121,7 @@ export type CalendarEntry = Message<"cloud.v1.CalendarEntry"> & {
  * Use `create(CalendarEntrySchema)` to create a new message.
  */
 export const CalendarEntrySchema: GenMessage<CalendarEntry> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 4);
+  messageDesc(file_cloud_v1_calendar, 2);
 
 /**
  * @generated from message cloud.v1.CalendarSettings
@@ -225,14 +157,14 @@ export type CalendarSettings = Message<"cloud.v1.CalendarSettings"> & {
  * Use `create(CalendarSettingsSchema)` to create a new message.
  */
 export const CalendarSettingsSchema: GenMessage<CalendarSettings> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 5);
+  messageDesc(file_cloud_v1_calendar, 3);
 
 /**
  * @generated from message cloud.v1.ListCalendarEntriesRequest
  */
 export type ListCalendarEntriesRequest = Message<"cloud.v1.ListCalendarEntriesRequest"> & {
   /**
-   * Defaults to filtering by date range.
+   * Defaults to tasks, optionally filtered by a date range.
    *
    * @generated from field: cloud.v1.CalendarListScope scope = 1;
    */
@@ -253,14 +185,14 @@ export type ListCalendarEntriesRequest = Message<"cloud.v1.ListCalendarEntriesRe
   untilDate: string;
 
   /**
-   * Includes all entry types when unspecified.
+   * Omit or set to TASK.
    *
    * @generated from field: cloud.v1.CalendarEntryKind kind = 4;
    */
   kind: CalendarEntryKind;
 
   /**
-   * OPEN and COMPLETED filter tasks by completion status and leave events unaffected.
+   * OPEN and COMPLETED filter reminders by completion status.
    * OVERDUE includes only overdue tasks, using the account time zone for date-only deadlines.
    *
    * @generated from field: cloud.v1.CalendarTaskState task_state = 5;
@@ -288,7 +220,7 @@ export type ListCalendarEntriesRequest = Message<"cloud.v1.ListCalendarEntriesRe
  * Use `create(ListCalendarEntriesRequestSchema)` to create a new message.
  */
 export const ListCalendarEntriesRequestSchema: GenMessage<ListCalendarEntriesRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 6);
+  messageDesc(file_cloud_v1_calendar, 4);
 
 /**
  * @generated from message cloud.v1.ListCalendarEntriesResponse
@@ -315,7 +247,7 @@ export type ListCalendarEntriesResponse = Message<"cloud.v1.ListCalendarEntriesR
  * Use `create(ListCalendarEntriesResponseSchema)` to create a new message.
  */
 export const ListCalendarEntriesResponseSchema: GenMessage<ListCalendarEntriesResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 7);
+  messageDesc(file_cloud_v1_calendar, 5);
 
 /**
  * @generated from message cloud.v1.GetCalendarEntryRequest
@@ -332,7 +264,7 @@ export type GetCalendarEntryRequest = Message<"cloud.v1.GetCalendarEntryRequest"
  * Use `create(GetCalendarEntryRequestSchema)` to create a new message.
  */
 export const GetCalendarEntryRequestSchema: GenMessage<GetCalendarEntryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 8);
+  messageDesc(file_cloud_v1_calendar, 6);
 
 /**
  * @generated from message cloud.v1.CalendarMutation
@@ -354,7 +286,7 @@ export type CalendarMutation = Message<"cloud.v1.CalendarMutation"> & {
  * Use `create(CalendarMutationSchema)` to create a new message.
  */
 export const CalendarMutationSchema: GenMessage<CalendarMutation> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 9);
+  messageDesc(file_cloud_v1_calendar, 7);
 
 /**
  * @generated from message cloud.v1.CreateCalendarEntryRequest
@@ -378,7 +310,7 @@ export type CreateCalendarEntryRequest = Message<"cloud.v1.CreateCalendarEntryRe
  * Use `create(CreateCalendarEntryRequestSchema)` to create a new message.
  */
 export const CreateCalendarEntryRequestSchema: GenMessage<CreateCalendarEntryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 10);
+  messageDesc(file_cloud_v1_calendar, 8);
 
 /**
  * @generated from message cloud.v1.UpdateCalendarEntryRequest
@@ -412,7 +344,7 @@ export type UpdateCalendarEntryRequest = Message<"cloud.v1.UpdateCalendarEntryRe
  * Use `create(UpdateCalendarEntryRequestSchema)` to create a new message.
  */
 export const UpdateCalendarEntryRequestSchema: GenMessage<UpdateCalendarEntryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 11);
+  messageDesc(file_cloud_v1_calendar, 9);
 
 /**
  * @generated from message cloud.v1.DeleteCalendarEntryRequest
@@ -439,7 +371,7 @@ export type DeleteCalendarEntryRequest = Message<"cloud.v1.DeleteCalendarEntryRe
  * Use `create(DeleteCalendarEntryRequestSchema)` to create a new message.
  */
 export const DeleteCalendarEntryRequestSchema: GenMessage<DeleteCalendarEntryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 12);
+  messageDesc(file_cloud_v1_calendar, 10);
 
 /**
  * @generated from message cloud.v1.SetCalendarTaskCompletedRequest
@@ -471,7 +403,7 @@ export type SetCalendarTaskCompletedRequest = Message<"cloud.v1.SetCalendarTaskC
  * Use `create(SetCalendarTaskCompletedRequestSchema)` to create a new message.
  */
 export const SetCalendarTaskCompletedRequestSchema: GenMessage<SetCalendarTaskCompletedRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 13);
+  messageDesc(file_cloud_v1_calendar, 11);
 
 /**
  * @generated from message cloud.v1.GetCalendarSettingsRequest
@@ -484,7 +416,7 @@ export type GetCalendarSettingsRequest = Message<"cloud.v1.GetCalendarSettingsRe
  * Use `create(GetCalendarSettingsRequestSchema)` to create a new message.
  */
 export const GetCalendarSettingsRequestSchema: GenMessage<GetCalendarSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 14);
+  messageDesc(file_cloud_v1_calendar, 12);
 
 /**
  * @generated from message cloud.v1.UpdateCalendarSettingsRequest
@@ -513,7 +445,7 @@ export type UpdateCalendarSettingsRequest = Message<"cloud.v1.UpdateCalendarSett
  * Use `create(UpdateCalendarSettingsRequestSchema)` to create a new message.
  */
 export const UpdateCalendarSettingsRequestSchema: GenMessage<UpdateCalendarSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_calendar, 15);
+  messageDesc(file_cloud_v1_calendar, 13);
 
 /**
  * @generated from enum cloud.v1.CalendarEntryKind
@@ -523,11 +455,6 @@ export enum CalendarEntryKind {
    * @generated from enum value: CALENDAR_ENTRY_KIND_UNSPECIFIED = 0;
    */
   UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: CALENDAR_ENTRY_KIND_EVENT = 1;
-   */
-  EVENT = 1,
 
   /**
    * @generated from enum value: CALENDAR_ENTRY_KIND_TASK = 2;
@@ -618,13 +545,13 @@ export const CalendarTaskStateSchema: GenEnum<CalendarTaskState> = /*@__PURE__*/
   enumDesc(file_cloud_v1_calendar, 2);
 
 /**
- * CalendarService manages the signed-in account's personal calendar.
+ * CalendarService manages the signed-in account's reminders.
  *
  * @generated from service cloud.v1.CalendarService
  */
 export const CalendarService: GenService<{
   /**
-   * ListCalendarEntries queries calendar entries by date range, task state, or search terms.
+   * ListCalendarEntries queries reminders by date range, task state, or search terms.
    *
    * @generated from rpc cloud.v1.CalendarService.ListCalendarEntries
    */
@@ -634,7 +561,7 @@ export const CalendarService: GenService<{
     output: typeof ListCalendarEntriesResponseSchema;
   },
   /**
-   * GetCalendarEntry reads a single event or task.
+   * GetCalendarEntry reads a single reminder.
    *
    * @generated from rpc cloud.v1.CalendarService.GetCalendarEntry
    */
@@ -644,7 +571,7 @@ export const CalendarService: GenService<{
     output: typeof CalendarEntrySchema;
   },
   /**
-   * CreateCalendarEntry creates an event or task idempotently using an operation ID.
+   * CreateCalendarEntry creates a reminder idempotently using an operation ID.
    *
    * @generated from rpc cloud.v1.CalendarService.CreateCalendarEntry
    */
@@ -654,7 +581,7 @@ export const CalendarService: GenService<{
     output: typeof CalendarMutationSchema;
   },
   /**
-   * UpdateCalendarEntry updates an event or task using its current version.
+   * UpdateCalendarEntry updates a reminder using its current version.
    *
    * @generated from rpc cloud.v1.CalendarService.UpdateCalendarEntry
    */
@@ -664,7 +591,7 @@ export const CalendarService: GenService<{
     output: typeof CalendarMutationSchema;
   },
   /**
-   * DeleteCalendarEntry deletes an event or task using its current version.
+   * DeleteCalendarEntry deletes a reminder using its current version.
    *
    * @generated from rpc cloud.v1.CalendarService.DeleteCalendarEntry
    */

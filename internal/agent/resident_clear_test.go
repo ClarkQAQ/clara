@@ -157,9 +157,9 @@ func checkClearClaraMessages(t *testing.T, s *Service) {
 	if content, err := s.workspaceNamespace(j).Read(ctx, file); err != nil || string(content) != "attachment contents" {
 		t.Fatalf("attachment after clear = %q, %v", content, err)
 	}
-	published, _, err := s.Blobs.ListConversationFiles(ctx, "one", "notes.txt", "", 10)
-	if err != nil || len(published) != 1 || published[0].Path != file {
-		t.Fatalf("published files after clear = %v, %v", published, err)
+	remaining, err := s.Blobs.ChatFileConversations(ctx, "one", blob.ChatFileID(file))
+	if err != nil || len(remaining) != 0 {
+		t.Fatalf("references after clear = %v, %v", remaining, err)
 	}
 	if hits, err := s.Search(ctx, "one", "old conversation needle"); err != nil || len(hits) != 0 {
 		t.Fatalf("search after clear = %v, %v", hits, err)

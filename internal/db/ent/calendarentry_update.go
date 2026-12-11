@@ -56,20 +56,6 @@ func (_u *CalendarEntryUpdate) SetNillableNotes(v *string) *CalendarEntryUpdate 
 	return _u
 }
 
-// SetLocation sets the "location" field.
-func (_u *CalendarEntryUpdate) SetLocation(v string) *CalendarEntryUpdate {
-	_u.mutation.SetLocation(v)
-	return _u
-}
-
-// SetNillableLocation sets the "location" field if the given value is not nil.
-func (_u *CalendarEntryUpdate) SetNillableLocation(v *string) *CalendarEntryUpdate {
-	if v != nil {
-		_u.SetLocation(*v)
-	}
-	return _u
-}
-
 // SetSearchText sets the "search_text" field.
 func (_u *CalendarEntryUpdate) SetSearchText(v string) *CalendarEntryUpdate {
 	_u.mutation.SetSearchText(v)
@@ -80,34 +66,6 @@ func (_u *CalendarEntryUpdate) SetSearchText(v string) *CalendarEntryUpdate {
 func (_u *CalendarEntryUpdate) SetNillableSearchText(v *string) *CalendarEntryUpdate {
 	if v != nil {
 		_u.SetSearchText(*v)
-	}
-	return _u
-}
-
-// SetStartDate sets the "start_date" field.
-func (_u *CalendarEntryUpdate) SetStartDate(v string) *CalendarEntryUpdate {
-	_u.mutation.SetStartDate(v)
-	return _u
-}
-
-// SetNillableStartDate sets the "start_date" field if the given value is not nil.
-func (_u *CalendarEntryUpdate) SetNillableStartDate(v *string) *CalendarEntryUpdate {
-	if v != nil {
-		_u.SetStartDate(*v)
-	}
-	return _u
-}
-
-// SetEndDate sets the "end_date" field.
-func (_u *CalendarEntryUpdate) SetEndDate(v string) *CalendarEntryUpdate {
-	_u.mutation.SetEndDate(v)
-	return _u
-}
-
-// SetNillableEndDate sets the "end_date" field if the given value is not nil.
-func (_u *CalendarEntryUpdate) SetNillableEndDate(v *string) *CalendarEntryUpdate {
-	if v != nil {
-		_u.SetEndDate(*v)
 	}
 	return _u
 }
@@ -123,60 +81,6 @@ func (_u *CalendarEntryUpdate) SetNillableDueDate(v *string) *CalendarEntryUpdat
 	if v != nil {
 		_u.SetDueDate(*v)
 	}
-	return _u
-}
-
-// SetStartAt sets the "start_at" field.
-func (_u *CalendarEntryUpdate) SetStartAt(v int64) *CalendarEntryUpdate {
-	_u.mutation.ResetStartAt()
-	_u.mutation.SetStartAt(v)
-	return _u
-}
-
-// SetNillableStartAt sets the "start_at" field if the given value is not nil.
-func (_u *CalendarEntryUpdate) SetNillableStartAt(v *int64) *CalendarEntryUpdate {
-	if v != nil {
-		_u.SetStartAt(*v)
-	}
-	return _u
-}
-
-// AddStartAt adds value to the "start_at" field.
-func (_u *CalendarEntryUpdate) AddStartAt(v int64) *CalendarEntryUpdate {
-	_u.mutation.AddStartAt(v)
-	return _u
-}
-
-// ClearStartAt clears the value of the "start_at" field.
-func (_u *CalendarEntryUpdate) ClearStartAt() *CalendarEntryUpdate {
-	_u.mutation.ClearStartAt()
-	return _u
-}
-
-// SetEndAt sets the "end_at" field.
-func (_u *CalendarEntryUpdate) SetEndAt(v int64) *CalendarEntryUpdate {
-	_u.mutation.ResetEndAt()
-	_u.mutation.SetEndAt(v)
-	return _u
-}
-
-// SetNillableEndAt sets the "end_at" field if the given value is not nil.
-func (_u *CalendarEntryUpdate) SetNillableEndAt(v *int64) *CalendarEntryUpdate {
-	if v != nil {
-		_u.SetEndAt(*v)
-	}
-	return _u
-}
-
-// AddEndAt adds value to the "end_at" field.
-func (_u *CalendarEntryUpdate) AddEndAt(v int64) *CalendarEntryUpdate {
-	_u.mutation.AddEndAt(v)
-	return _u
-}
-
-// ClearEndAt clears the value of the "end_at" field.
-func (_u *CalendarEntryUpdate) ClearEndAt() *CalendarEntryUpdate {
-	_u.mutation.ClearEndAt()
 	return _u
 }
 
@@ -310,16 +214,6 @@ func (_u *CalendarEntryUpdate) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CalendarEntryUpdate) check() error {
-	if v, ok := _u.mutation.StartDate(); ok {
-		if err := calendarentry.StartDateValidator(v); err != nil {
-			return &ValidationError{Name: "start_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.start_date": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.EndDate(); ok {
-		if err := calendarentry.EndDateValidator(v); err != nil {
-			return &ValidationError{Name: "end_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.end_date": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.DueDate(); ok {
 		if err := calendarentry.DueDateValidator(v); err != nil {
 			return &ValidationError{Name: "due_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.due_date": %w`, err)}
@@ -355,38 +249,11 @@ func (_u *CalendarEntryUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.Notes(); ok {
 		_spec.SetField(calendarentry.FieldNotes, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Location(); ok {
-		_spec.SetField(calendarentry.FieldLocation, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.SearchText(); ok {
 		_spec.SetField(calendarentry.FieldSearchText, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.StartDate(); ok {
-		_spec.SetField(calendarentry.FieldStartDate, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.EndDate(); ok {
-		_spec.SetField(calendarentry.FieldEndDate, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.DueDate(); ok {
 		_spec.SetField(calendarentry.FieldDueDate, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.StartAt(); ok {
-		_spec.SetField(calendarentry.FieldStartAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedStartAt(); ok {
-		_spec.AddField(calendarentry.FieldStartAt, field.TypeInt64, value)
-	}
-	if _u.mutation.StartAtCleared() {
-		_spec.ClearField(calendarentry.FieldStartAt, field.TypeInt64)
-	}
-	if value, ok := _u.mutation.EndAt(); ok {
-		_spec.SetField(calendarentry.FieldEndAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedEndAt(); ok {
-		_spec.AddField(calendarentry.FieldEndAt, field.TypeInt64, value)
-	}
-	if _u.mutation.EndAtCleared() {
-		_spec.ClearField(calendarentry.FieldEndAt, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.DueAt(); ok {
 		_spec.SetField(calendarentry.FieldDueAt, field.TypeInt64, value)
@@ -468,20 +335,6 @@ func (_u *CalendarEntryUpdateOne) SetNillableNotes(v *string) *CalendarEntryUpda
 	return _u
 }
 
-// SetLocation sets the "location" field.
-func (_u *CalendarEntryUpdateOne) SetLocation(v string) *CalendarEntryUpdateOne {
-	_u.mutation.SetLocation(v)
-	return _u
-}
-
-// SetNillableLocation sets the "location" field if the given value is not nil.
-func (_u *CalendarEntryUpdateOne) SetNillableLocation(v *string) *CalendarEntryUpdateOne {
-	if v != nil {
-		_u.SetLocation(*v)
-	}
-	return _u
-}
-
 // SetSearchText sets the "search_text" field.
 func (_u *CalendarEntryUpdateOne) SetSearchText(v string) *CalendarEntryUpdateOne {
 	_u.mutation.SetSearchText(v)
@@ -492,34 +345,6 @@ func (_u *CalendarEntryUpdateOne) SetSearchText(v string) *CalendarEntryUpdateOn
 func (_u *CalendarEntryUpdateOne) SetNillableSearchText(v *string) *CalendarEntryUpdateOne {
 	if v != nil {
 		_u.SetSearchText(*v)
-	}
-	return _u
-}
-
-// SetStartDate sets the "start_date" field.
-func (_u *CalendarEntryUpdateOne) SetStartDate(v string) *CalendarEntryUpdateOne {
-	_u.mutation.SetStartDate(v)
-	return _u
-}
-
-// SetNillableStartDate sets the "start_date" field if the given value is not nil.
-func (_u *CalendarEntryUpdateOne) SetNillableStartDate(v *string) *CalendarEntryUpdateOne {
-	if v != nil {
-		_u.SetStartDate(*v)
-	}
-	return _u
-}
-
-// SetEndDate sets the "end_date" field.
-func (_u *CalendarEntryUpdateOne) SetEndDate(v string) *CalendarEntryUpdateOne {
-	_u.mutation.SetEndDate(v)
-	return _u
-}
-
-// SetNillableEndDate sets the "end_date" field if the given value is not nil.
-func (_u *CalendarEntryUpdateOne) SetNillableEndDate(v *string) *CalendarEntryUpdateOne {
-	if v != nil {
-		_u.SetEndDate(*v)
 	}
 	return _u
 }
@@ -535,60 +360,6 @@ func (_u *CalendarEntryUpdateOne) SetNillableDueDate(v *string) *CalendarEntryUp
 	if v != nil {
 		_u.SetDueDate(*v)
 	}
-	return _u
-}
-
-// SetStartAt sets the "start_at" field.
-func (_u *CalendarEntryUpdateOne) SetStartAt(v int64) *CalendarEntryUpdateOne {
-	_u.mutation.ResetStartAt()
-	_u.mutation.SetStartAt(v)
-	return _u
-}
-
-// SetNillableStartAt sets the "start_at" field if the given value is not nil.
-func (_u *CalendarEntryUpdateOne) SetNillableStartAt(v *int64) *CalendarEntryUpdateOne {
-	if v != nil {
-		_u.SetStartAt(*v)
-	}
-	return _u
-}
-
-// AddStartAt adds value to the "start_at" field.
-func (_u *CalendarEntryUpdateOne) AddStartAt(v int64) *CalendarEntryUpdateOne {
-	_u.mutation.AddStartAt(v)
-	return _u
-}
-
-// ClearStartAt clears the value of the "start_at" field.
-func (_u *CalendarEntryUpdateOne) ClearStartAt() *CalendarEntryUpdateOne {
-	_u.mutation.ClearStartAt()
-	return _u
-}
-
-// SetEndAt sets the "end_at" field.
-func (_u *CalendarEntryUpdateOne) SetEndAt(v int64) *CalendarEntryUpdateOne {
-	_u.mutation.ResetEndAt()
-	_u.mutation.SetEndAt(v)
-	return _u
-}
-
-// SetNillableEndAt sets the "end_at" field if the given value is not nil.
-func (_u *CalendarEntryUpdateOne) SetNillableEndAt(v *int64) *CalendarEntryUpdateOne {
-	if v != nil {
-		_u.SetEndAt(*v)
-	}
-	return _u
-}
-
-// AddEndAt adds value to the "end_at" field.
-func (_u *CalendarEntryUpdateOne) AddEndAt(v int64) *CalendarEntryUpdateOne {
-	_u.mutation.AddEndAt(v)
-	return _u
-}
-
-// ClearEndAt clears the value of the "end_at" field.
-func (_u *CalendarEntryUpdateOne) ClearEndAt() *CalendarEntryUpdateOne {
-	_u.mutation.ClearEndAt()
 	return _u
 }
 
@@ -735,16 +506,6 @@ func (_u *CalendarEntryUpdateOne) ExecX(ctx context.Context) {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *CalendarEntryUpdateOne) check() error {
-	if v, ok := _u.mutation.StartDate(); ok {
-		if err := calendarentry.StartDateValidator(v); err != nil {
-			return &ValidationError{Name: "start_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.start_date": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.EndDate(); ok {
-		if err := calendarentry.EndDateValidator(v); err != nil {
-			return &ValidationError{Name: "end_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.end_date": %w`, err)}
-		}
-	}
 	if v, ok := _u.mutation.DueDate(); ok {
 		if err := calendarentry.DueDateValidator(v); err != nil {
 			return &ValidationError{Name: "due_date", err: fmt.Errorf(`ent: validator failed for field "CalendarEntry.due_date": %w`, err)}
@@ -797,38 +558,11 @@ func (_u *CalendarEntryUpdateOne) sqlSave(ctx context.Context) (_node *CalendarE
 	if value, ok := _u.mutation.Notes(); ok {
 		_spec.SetField(calendarentry.FieldNotes, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Location(); ok {
-		_spec.SetField(calendarentry.FieldLocation, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.SearchText(); ok {
 		_spec.SetField(calendarentry.FieldSearchText, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.StartDate(); ok {
-		_spec.SetField(calendarentry.FieldStartDate, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.EndDate(); ok {
-		_spec.SetField(calendarentry.FieldEndDate, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.DueDate(); ok {
 		_spec.SetField(calendarentry.FieldDueDate, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.StartAt(); ok {
-		_spec.SetField(calendarentry.FieldStartAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedStartAt(); ok {
-		_spec.AddField(calendarentry.FieldStartAt, field.TypeInt64, value)
-	}
-	if _u.mutation.StartAtCleared() {
-		_spec.ClearField(calendarentry.FieldStartAt, field.TypeInt64)
-	}
-	if value, ok := _u.mutation.EndAt(); ok {
-		_spec.SetField(calendarentry.FieldEndAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedEndAt(); ok {
-		_spec.AddField(calendarentry.FieldEndAt, field.TypeInt64, value)
-	}
-	if _u.mutation.EndAtCleared() {
-		_spec.ClearField(calendarentry.FieldEndAt, field.TypeInt64)
 	}
 	if value, ok := _u.mutation.DueAt(); ok {
 		_spec.SetField(calendarentry.FieldDueAt, field.TypeInt64, value)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"clara/internal/config"
+	"clara/internal/id"
 )
 
 func TestAppPageRouting(t *testing.T) {
@@ -20,7 +21,8 @@ func TestAppPageRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := (&Server{}).Handler(config.Env{WebRoot: root})
-	for _, path := range []string{"/", "/calendar?view=month", "/calendar/", "/calendar/reminders", "/calendar/reminders/", "/admin/diagnostics", "/admin/backup", "/share", "/share/", "/spaces/shared", "/spaces/shared/102/", "/spaces/team_01/pages/notes.2/"} {
+	entryID := id.New("libfile")
+	for _, path := range []string{"/", "/reminders/calendar?view=month", "/reminders/calendar/", "/reminders", "/reminders/", "/admin/diagnostics", "/admin/backup", "/settings", "/settings/account/", "/settings/security", "/share", "/share/", "/spaces/shared", "/spaces/shared/" + entryID + "/", "/spaces?file=" + entryID, "/spaces?folder=" + entryID, "/spaces/team_01/pages/notes.2/"} {
 		t.Run(path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
 				response := httptest.NewRecorder()
@@ -35,7 +37,7 @@ func TestAppPageRouting(t *testing.T) {
 			}
 		})
 	}
-	for _, path := range []string{"/calendar/extra", "/calendar/reminders/extra", "/admin/unknown", "/spaces/team/notes", "/api/calendar", "/assets/missing.js"} {
+	for _, path := range []string{"/calendar", "/calendar/reminders", "/reminders/calendar/extra", "/reminders/extra", "/admin/unknown", "/settings/unknown", "/spaces/team/notes", "/api/calendar", "/assets/missing.js", "/spaces/shared/102/", "/spaces?file=102", "/spaces?folder=102"} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != http.StatusNotFound {
@@ -153,7 +155,7 @@ func TestPWAContentRevalidation(t *testing.T) {
 	root := t.TempDir()
 	handler := (&Server{}).Handler(config.Env{WebRoot: root})
 	stamp := time.Unix(1_700_000_000, 0)
-	for name, route := range map[string]string{"index.html": "/calendar", "manifest.webmanifest": "/manifest.webmanifest", "service-worker.js": "/service-worker.js"} {
+	for name, route := range map[string]string{"index.html": "/reminders/calendar", "manifest.webmanifest": "/manifest.webmanifest", "service-worker.js": "/service-worker.js"} {
 		t.Run(name, func(t *testing.T) {
 			file := filepath.Join(root, name)
 			write := func(content string, modified time.Time) {

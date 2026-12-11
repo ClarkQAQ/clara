@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 
 	"clara/internal/apipath"
@@ -192,7 +193,7 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 			s.transferUploadError(w, r, fs.ErrNotExist)
 			return
 		}
-		writeTransferUploadComplete(w, session.Revision)
+		s.transferCompleted(w, r, account, intent.Target, session.Revision)
 		return
 	}
 	if req.Revision != nil {
@@ -218,7 +219,7 @@ func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, 
 		s.transferUploadError(w, r, err)
 		return
 	}
-	writeTransferUploadComplete(w, revision)
+	s.transferCompleted(w, r, account, intent.Target, revision)
 }
 
 func (s *Server) applyTransferUpload(ctx context.Context, account string, intent transferUploadIntent, resolved resolvedTransfer, size int64, reader io.Reader) (string, error) {
@@ -237,6 +238,8 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 		if intent.Overwrite || intent.Revision != "" {
 			return "", fs.ErrInvalid
 		}
+		_, revision, err := s.Blobs.CreateChatUpload(ctx, account, path.Base(path.Dir(resolved.name)), path.Base(resolved.name), reader)
+		return revision, err
 	case "instructions", "resident_instructions", "project_instructions", "memory":
 		overwrite = true
 	case "pack_zip", "pack_sticker":
@@ -257,24 +260,39 @@ func (s *Server) applyTransferUpload(ctx context.Context, account string, intent
 
 func (s *Server) conversationUpload(w http.ResponseWriter, r *http.Request, account string) {
 	name := r.URL.Query().Get("path")
-	if !blob.IsConversationUploadPath(name) {
-		s.transferUploadError(w, r, fs.ErrInvalid)
-		return
-	}
-	if r.Method == http.MethodDelete {
-		if err := s.Blobs.RemoveStagedConversationFile(r.Context(), account, name); err != nil {
+	if r.Method == http.MethodDelete && blob.ChatFileID(name) != "" {
+		if err := s.Blobs.DiscardChatUpload(r.Context(), account, name); err != nil {
 			s.transferUploadError(w, r, err)
 			return
 		}
 		writeTransferUploadComplete(w, "")
 		return
 	}
-	revision, err := s.Blobs.Scope(blob.ConversationFiles).WriteStream(r.Context(), account, name, r.Body, 0600, false, false, "")
+	if !blob.IsConversationUploadPath(name) || r.Method != http.MethodPut {
+		s.transferUploadError(w, r, fs.ErrInvalid)
+		return
+	}
+	item, revision, err := s.Blobs.CreateChatUpload(r.Context(), account, path.Base(path.Dir(name)), path.Base(name), r.Body)
 	if err != nil {
 		s.transferUploadError(w, r, err)
 		return
 	}
-	writeTransferUploadComplete(w, revision)
+	w.Header().Set("ETag", fmt.Sprintf(`"%s"`, revision))
+	libraryJSON(w, http.StatusOK, item)
+}
+
+func (s *Server) transferCompleted(w http.ResponseWriter, r *http.Request, account string, target transferTarget, revision string) {
+	if target.Kind != "conversation_upload" {
+		writeTransferUploadComplete(w, revision)
+		return
+	}
+	item, err := s.Blobs.UploadedChatFile(r.Context(), account, path.Base(path.Dir(target.Path)))
+	if err != nil {
+		s.transferUploadError(w, r, err)
+		return
+	}
+	w.Header().Set("ETag", fmt.Sprintf(`"%s"`, revision))
+	libraryJSON(w, http.StatusOK, item)
 }
 
 func writeTransferUploadComplete(w http.ResponseWriter, revision string) {

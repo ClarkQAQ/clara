@@ -1,5 +1,6 @@
 import { DisplayError } from './errors'
 import { api } from './api'
+import { settingsPath, workspaceReturnPath, type SettingsSection } from './settings-route'
 
 export function supportsPasskeys(origin: string) {
   return window.isSecureContext && origin === window.location.origin && !!navigator.credentials &&
@@ -36,6 +37,7 @@ export function passkeyError(reason: unknown) {
 
 export type SecurityTask =
   | { kind: 'email' }
+  | { kind: 'password-add' }
   | { kind: 'passkey-add' }
   | { kind: 'passkey-rename'; id: string }
   | { kind: 'passkey-remove'; id: string }
@@ -43,16 +45,26 @@ export type SecurityTask =
   | { kind: 'oidc-link'; provider: string }
   | { kind: 'nostr-link' }
   | { kind: 'nostr-unlink' }
+  | { kind: 'delete-account' }
+  | { kind: 'authenticator-setup' }
+  | { kind: 'authenticator-disable' }
+  | { kind: 'authenticator-recovery-codes' }
 
 const pendingVerificationKey = 'clara.account-security.verify'
+const securityWorkspaceKey = 'clara.account-security.workspace'
 
 function isSecurityTask(value: unknown): value is SecurityTask {
   if (!value || typeof value !== 'object' || !('kind' in value)) return false
   switch (value.kind) {
     case 'email':
+    case 'password-add':
     case 'passkey-add':
     case 'nostr-link':
     case 'nostr-unlink':
+    case 'delete-account':
+    case 'authenticator-setup':
+    case 'authenticator-disable':
+    case 'authenticator-recovery-codes':
       return true
     case 'passkey-rename':
     case 'passkey-remove':
@@ -70,21 +82,39 @@ export type SecurityReturn = {
   pending?: { accountID: string; task: SecurityTask }
 }
 
+function securityResultPage(task?: SecurityTask): SettingsSection {
+  switch (task?.kind) {
+    case 'delete-account':
+    case 'email':
+      return 'account'
+    case 'passkey-add':
+    case 'passkey-rename':
+    case 'passkey-remove':
+      return 'securityPasskeys'
+    default:
+      return 'security'
+  }
+}
+
 export function readSecurityReturn(): SecurityReturn | undefined {
   const status = new URLSearchParams(location.hash.slice(1)).get('account-security')
   if (status !== 'linked' && status !== 'link-error' && status !== 'link-conflict' && status !== 'verified' && status !== 'verify-error') return
-  history.replaceState(history.state, '', location.pathname + location.search)
+  const workspaceReturn = workspaceReturnPath(sessionStorage.getItem(securityWorkspaceKey), location.origin)
+  sessionStorage.removeItem(securityWorkspaceKey)
+  const workspaceHash = workspaceReturn ? new URL(workspaceReturn, location.origin).hash : history.state?.workspaceHash
   const saved = sessionStorage.getItem(pendingVerificationKey)
   sessionStorage.removeItem(pendingVerificationKey)
-  if (status === 'verified' && saved) {
+  let pending: SecurityReturn['pending']
+  if (saved) {
     try {
       const {accountID, task} = JSON.parse(saved)
-      if (typeof accountID === 'string' && isSecurityTask(task)) return {status, pending: {accountID, task}}
+      if (typeof accountID === 'string' && isSecurityTask(task)) pending = {accountID, task}
     } catch {
       // A stale tab can contain an intent from an earlier version.
     }
   }
-  return {status}
+  history.replaceState({...history.state, workspaceReturn, workspaceHash}, '', settingsPath(securityResultPage(pending?.task)))
+  return {status, pending: status === 'verified' ? pending : undefined}
 }
 
 export function openOIDC(authorizationURL: string, pending?: SecurityReturn['pending']) {
@@ -92,5 +122,8 @@ export function openOIDC(authorizationURL: string, pending?: SecurityReturn['pen
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new DisplayError('第三方登录地址无效')
   if (pending) sessionStorage.setItem(pendingVerificationKey, JSON.stringify(pending))
   else sessionStorage.removeItem(pendingVerificationKey)
+  const workspaceReturn = workspaceReturnPath(history.state?.workspaceReturn, location.origin)
+  if (workspaceReturn) sessionStorage.setItem(securityWorkspaceKey, workspaceReturn)
+  else sessionStorage.removeItem(securityWorkspaceKey)
   location.assign(url)
 }

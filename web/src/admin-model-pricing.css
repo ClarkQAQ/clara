@@ -56,7 +56,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .model-price-time-range > label {
+  .model-price-time-range > .date-time-field {
     grid-column: 1;
   }
 }

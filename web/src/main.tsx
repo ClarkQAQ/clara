@@ -1,12 +1,12 @@
 import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import { createPortal } from 'react-dom'
 import {
   Bookmark, Cloud, List, LogOut, Brain, RotateCcw, Gauge, Monitor,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
-  CalendarDays, KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck,
+  KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck,
 } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { acceptBrowserSession, api, apiURL, discardConversationUpload, tokenKey, uploadResource } from './api'
+import { acceptBrowserSession, api, apiURL, discardConversationUpload, tokenKey, uploadChatFile, uploadResource } from './api'
 import { browserId, clearSessionToken, pendingOIDCTokenKey, sessionToken, sessionTokenStorage } from './browser-session'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -17,18 +17,21 @@ import type { ChatMessage, ContextOperation, Conversation, ConversationActivity,
 import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
 import type { Device, Skill } from './rpc/cloud/v1/workspace_pb'
 import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
-import { AccountSettings } from './account'
+import { AccountDetails, AccountSecurity, ModelAPIKeySettings } from './account'
+import { AccountSecurityHistory, AccountSessions } from './account-activity'
+import { AuthenticatorCodeForm } from './account-mfa'
 import { accountIdentity, accountInitials } from './account-identity'
-import { AccountUsage, UsagePopover } from './account-usage'
+import { AccountUsage, UsagePopover, useSidebarBilling } from './account-usage'
 import { accountDate, clockTime, formatAccountTime } from './account-time'
 import { assertPasskey, passkeyError, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NostrDialog, nostrLogin } from './nostr-auth'
-import { NavList, NavSearch } from './panels'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
+import { ManagementNavigation, settingsNavGroups, settingsTitle } from './settings-navigation'
+import { isManagementPath, isSecuritySubpage, settingsPath, settingsSection, workspaceReturnPath, type SettingsSection } from './settings-route'
 import { PwaNotice, PwaProvider, PwaSettings, usePwaUnregister, usePwaUpdateGuard } from './pwa'
 import { UploadTasksProvider, WorkspaceUploads } from './upload-tasks'
 import { ServerStatusNotice, useServerStatus } from './server-status'
-import { adminNav, adminPath, adminSection, pendingAdminLogin, rememberedAdminSection, type AdminSection } from './admin-route'
+import { adminNavGroups, adminPath, adminSection, pendingManagementLogin, rememberedAdminSection, type AdminSection } from './admin-route'
 import { appPages, canonicalPagePath } from './app-routes'
 import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
 import { ClaraAction, MessageFeedback } from './rpc/cloud/v1/conversations_pb'
@@ -40,29 +43,32 @@ import { QuestionCard } from './agent-questions'
 import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, messageDisplayText, type AgentTurnGroup } from './agent-turn-groups'
 import { collectTurnFiles, type TurnFile } from './agent-turn-files'
-import { FileAttachment, FilePreviewDialog } from './file-preview'
+import { FileAttachment, OpenFilePreview } from './file-preview'
 import { AgentTurnNavigation } from './agent-turn-navigation'
+import { LibraryFilePicker } from './library-file-picker'
 import { Appearance, Dialog, FilePicker, ModelPicker, Storage, type ModelPickerHandle } from './workspace'
-import { AutomationsPage, emptyAutomationDraft, useAutomations, type AutomationDraft } from './automations'
+import { AutomationsPage, useAutomations, type AutomationDraft } from './automations'
 import { AgentTickPage } from './agent-tick'
-import { agentTickSelection, AutomationSidebar, AutomationSidebarTools, useAutomationSidebar } from './automation-sidebar'
 import { GlobalInstructions, ImportantMemory } from './global-instructions'
-import { SkillsPage, StickersPage, TrashPage } from './library-assets'
-import { ConversationFilesPage, FilesPage, type FileCreateActions } from './library-files'
-import { MemoryPage } from './memory-library'
+import { TrashPage } from './library-assets'
 import { SharedStoragePage } from './storage-sharing'
 import { ShareLanding } from './share-landing'
 import { rememberShareLogin, shareInviteToken, sharedStoragePath, sharedStorageRoute, type SharedStorageRoute } from './share-route'
 import { type KnowledgeSelection } from './knowledge-api'
 import { KnowledgePicker } from './knowledge-picker'
-import { KnowledgeChatTargetContext, conversationKnowledgeContext, isKnowledgeChatCandidate, knowledgeChatChoices, knowledgeChatMeta, type KnowledgeChatReference, type KnowledgeChatTarget } from './knowledge-chat-context'
+import { KnowledgeChatTargetContext, fileChatChoices, isKnowledgeChatCandidate, knowledgeChatChoices, knowledgeChatMeta, type KnowledgeChatReference, type KnowledgeChatTarget } from './knowledge-chat-context'
 import { KnowledgeChatWindow } from './knowledge-chat-window'
+import { useKnowledgeDockChat } from './knowledge-dock-chat'
 import { refreshKnowledgeDirectory } from './knowledge-data'
-import type { KnowledgeCreateAction } from './knowledge-create-menu'
-import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
+import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute } from './knowledge-route'
 import { defaultChoice, resolveModelChoice, type ModelChoice } from './reasoning'
 import { mobileNavigation, SidebarResize } from './sidebar-resize'
-import { useSidebarPreview, type NavigationArea } from './sidebar-preview'
+import { LibraryBrowser } from './library-browser'
+import { LibraryFileView, useLibraryViewer, useFileConversations } from './library-file-view'
+import { libraryFileID } from './library-id'
+import { fileReference } from './library-nodes'
+import { WorkspaceDestinations } from './workspace-destinations'
+import type { Destination } from './sidebar-destination-preferences'
 import type { CalendarView } from './calendar-date'
 import { calendarPath, calendarSectionAt, type CalendarSection } from './calendar-route'
 import { PreferencesProvider, usePreferences } from './preferences'
@@ -90,20 +96,19 @@ import { useComposerLayout } from './composer-layout'
 import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
 import { TooltipButton } from './tooltip'
-import { DesktopAuthorization, DesktopLogin, rememberDesktopAuthorization } from './desktop-auth'
-import { cloudLocation, nativeDesktop, nativeLocation, nativeRequest, setDesktopInstance, type DesktopStatus, type DesktopLocation, type DesktopWorkspaceID } from './desktop-api'
+import { DesktopAuthorization, rememberDesktopAuthorization } from './desktop-auth'
+import { cloudLocation, type DesktopLocation, type DesktopWorkspaceID } from './desktop-api'
 import { DesktopChat, useDesktopDevices, type DesktopComposerProps } from './desktop-chat'
 import { ChatHome, ComposerWorkspace, type ComposerWorkspaceProps } from './chat-home'
 import { clearHomeComposerDraft, createHomeComposerDraft, type ComposerAttachment, type HomeComposerDraft } from './home-composer-draft'
-import { DesktopSettings } from './desktop-settings'
 import { GeneralSettings } from './general-settings'
 import { TemporaryPersonalization } from './temporary-personalization'
 import { browserTimezone } from './timezone-options'
 import {
-  ArchiveIcon, ArrowDownIcon, ArrowUpIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
-  DesktopIcon, DotsIcon, FileIcon, FolderIcon, FoldersIcon, HomeFilledIcon,
-  HomeIcon, PaletteIcon, PauseIcon, RegenerateIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
-  ShieldLockIcon, SidebarIcon, StackIcon, StopIcon, StorageIcon, TemporaryChatIcon, TrashIcon,
+  ArchiveIcon, ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, ClockIcon, ComposeIcon, ComposerPlusIcon,
+  DesktopIcon, DotsIcon, FileIcon, FolderIcon,
+  PauseIcon, RegenerateIcon, SearchIcon, SettingsIcon, SettingsSliderIcon,
+  SidebarIcon, StackIcon, StopIcon, TemporaryChatIcon, TrashIcon,
 } from './openai-icons'
 import './style.css'
 import './knowledge-spaces.css'
@@ -116,26 +121,15 @@ import './clara-chat.css'
 import './delegation.css'
 import type { ReplyReveal } from './reply-playback'
 import './temporary-chat.css'
+import './library-workspace.css'
 
 const AdminPage=lazy(()=>import('./admin').then(module=>({default:module.AdminPage})))
 const ProposalCard = lazy(() => import('./proposal-card'))
 const KnowledgeSpaceView = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSpaceView})))
-const KnowledgeSidebar = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeSidebar})))
-const KnowledgeCreateDialog = lazy(() => import('./knowledge-spaces').then(module => ({default:module.KnowledgeCreateDialog})))
 const CalendarPage = lazy(() => import('./calendar').then(module => ({default:module.CalendarPage})))
-const CalendarNavigation = lazy(() => import('./calendar').then(module => ({default:module.CalendarNavigation})))
 
-type WorkspacePage = Exclude<NavigationArea, 'spaces' | 'calendar'> | 'settings' | 'archive'
-type Page = WorkspacePage | 'spaces' | 'calendar' | 'admin'
-const settingsSections=[
-  ['general','常规',SettingsIcon],
-  ['personalization','个性化',SettingsSliderIcon],['appearance','外观',PaletteIcon],['account','账号与安全',ShieldLockIcon],
-  ['usage','使用情况',Gauge],
-  ['archive','已归档的聊天',ArchiveIcon],['storage','存储',StorageIcon],['devices','连接',DesktopIcon],
-] as const
-type Section = typeof settingsSections[number][0]
-const managedLibraryPages = {skills:SkillsPage, stickers:StickersPage, memory:MemoryPage}
-const pageNames:Record<Page,string>={chat:claraBrandName,settings:'设置',spaces:'资料空间',archive:'设置',schedule:'自动化',calendar:'日历',admin:'管理'}
+type WorkspacePage = 'chat' | 'schedule'
+type Page = WorkspacePage | 'spaces' | 'calendar' | 'settings' | 'admin'
 type AgentKind='clara'|'chat'
 
 function modelChoiceKey(account:string,kind:AgentKind) {
@@ -227,10 +221,14 @@ function oidcLoginURL(provider: string, browser: string) {
   return url.href
 }
 
-function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) => void; notice?:string; inviteToken?:string}) {
+function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancelInitialMfa}: {
+  onLogin: (account: Account) => void; notice?: string; inviteToken?: string
+  initialMfaChallenge?: string | null; cancelInitialMfa?: () => void
+}) {
   const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState<'password' | 'passkey'>()
   const [nostrOpen, setNostrOpen] = useState(false)
+  const [mfaChallenge, setMfaChallenge] = useState(initialMfaChallenge ?? '')
   const [credentialsEntered, setCredentialsEntered] = useState(false)
   const [oidcBrowserId, setOIDCBrowserId] = useState('')
   const [methods, setMethods] = useState({registration:false, oidc:[] as string[], passkeysEnabled:false, passkeyOrigin:'', nostrEnabled:false})
@@ -240,7 +238,7 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
   const {status: serverStatus, retry: probeServer} = useServerStatus()
   const retryMethods = useCallback(() => setMethodsAttempt(value => value + 1), [])
   useRetryOnReconnect(methodsFailed, retryMethods)
-  usePwaUpdateGuard({dirty: credentialsEntered, busy: !!busy || nostrOpen})
+  usePwaUpdateGuard({dirty: credentialsEntered || !!mfaChallenge, busy: !!busy || nostrOpen})
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
@@ -262,13 +260,20 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
     return () => controller.abort()
   }, [methodsAttempt, probeServer, report])
   const [error, setError] = useState('')
-  async function completeLogin(result: {account?: Account; token: string}, signal?: AbortSignal) {
+  async function completeLogin(result: {account?: Account; token: string; mfaChallenge?: string}, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    if (result.mfaChallenge) {
+      setMfaChallenge(result.mfaChallenge)
+      setCredentialsEntered(false)
+      setNostrOpen(false)
+      return
+    }
     if (!result.account || !result.token) throw new DisplayError('无法读取账号')
     const account = await acceptBrowserSession(result.token, signal)
     signal?.throwIfAborted()
     onLogin(account)
   }
-  async function signIn(method: 'password' | 'passkey', action: () => Promise<{account?: Account; token: string}>) {
+  async function signIn(method: 'password' | 'passkey', action: () => Promise<{account?: Account; token: string; mfaChallenge?: string}>) {
     if (busy) return
     setBusy(method)
     setError('')
@@ -289,6 +294,15 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
       const input = {...payload, browserId: await browserId()}
       return register ? api.register({...input, timezone: browserTimezone()}) : api.login(input)
     })
+  }
+  if (mfaChallenge) {
+    const verification = <AuthenticatorCodeForm className={inviteToken ? 'share-landing-auth' : 'login-card'} primary="验证并登录"
+      cancelLabel="返回登录" cancel={() => { setMfaChallenge(''); cancelInitialMfa?.() }} submit={async code => {
+        await completeLogin(await api.completeMFALogin({challenge: mfaChallenge, code}))
+      }}>
+      {inviteToken ? <h2>两步验证</h2> : <><ClaraMark /><h1>两步验证</h1><AppNotices /></>}
+    </AuthenticatorCodeForm>
+    return inviteToken ? verification : <main className="login">{verification}</main>
   }
   const form = <>
     <form onSubmit={submit} className={inviteToken ? 'share-landing-auth' : 'login-card'} onInput={event => {
@@ -316,8 +330,8 @@ function Login({ onLogin, notice, inviteToken }: {onLogin: (account: Account) =>
         rememberShareLogin(inviteToken)
         rememberDesktopAuthorization()
         const path = location.pathname
-        if (canonicalPagePath(path) === appPages.admin || adminSection(path)) sessionStorage.setItem(pendingAdminLogin, path)
-        else sessionStorage.removeItem(pendingAdminLogin)
+        if (isManagementPath(path)) sessionStorage.setItem(pendingManagementLogin, path)
+        else sessionStorage.removeItem(pendingManagementLogin)
       }}>通过 {name} 登录</a>)}
     </form>
     {nostrOpen && <NostrDialog title="Nostr 登录" primary="登录" close={() => setNostrOpen(false)} action={async request => {
@@ -337,14 +351,17 @@ function workLocationKey(value: DesktopLocation) {
   return value.kind === 'device' ? 'device:' + value.device.id : value.kind
 }
 
-function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, leaveAdmin, spaceRoute, updateSpaceRoute, sharedRoute, updateSharedStorage, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn, desktopLocation }: {
+function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, openAdmin, settings, openSettings, leaveManagement, openWorkspace, spaceRoute, updateSpaceRoute, sharedRoute, updateSharedStorage, calendarSection, updateCalendarRoute, securityReturn, consumeSecurityReturn }: {
   account: Account
   setAccount: (value: Account | undefined) => void
   workspaceHash: string
   updateWorkspace: (id: string) => void
   admin?:AdminSection
   openAdmin: (section:AdminSection) => void
-  leaveAdmin: () => void
+  settings?: SettingsSection
+  openSettings: (section: SettingsSection) => void
+  leaveManagement: () => void
+  openWorkspace: () => void
   spaceRoute?: KnowledgeRoute
   updateSpaceRoute: (route?: KnowledgeRoute) => void
   sharedRoute?: SharedStorageRoute
@@ -353,48 +370,43 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   updateCalendarRoute: (section?: CalendarSection) => void
   securityReturn?: SecurityReturn
   consumeSecurityReturn: () => void
-  desktopLocation?: DesktopStatus['location']
 }) {
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
-  const [locationChoice, setLocationChoice] = useState<DesktopLocation>(() => !active && desktopLocation === 'native' ? nativeLocation : cloudLocation)
+  const [locationChoice, setLocationChoice] = useState<DesktopLocation>(cloudLocation)
   const [locationDrafts, setLocationDrafts] = useState<Record<string, HomeComposerDraft>>(() => ({
-    cloud: createHomeComposerDraft(), native: createHomeComposerDraft(),
+    cloud: createHomeComposerDraft(),
   }))
   const [localProjects, setLocalProjects] = useState<Record<string, DesktopWorkspaceID | ''>>({})
   const locationKey = workLocationKey(locationChoice)
   const [desktopTitle, setDesktopTitle] = useState('')
-  const locationPreference = useRef(Promise.resolve())
   const [draftProject, setDraftProject] = useState('')
-  const [workspacePage, setPage] = useState<WorkspacePage>(() => securityReturn ? 'settings' : 'chat')
+  const [workspacePage, setPage] = useState<WorkspacePage>('chat')
   const calendarOpen = calendarSection !== undefined
-  const page=admin?'admin':spaceRoute?'spaces':calendarOpen?'calendar':workspacePage
+  const managementOpen = admin !== undefined || settings !== undefined
+  const settingsSubpage = settings !== undefined && isSecuritySubpage(settings)
+  const page=admin?'admin':settings?'settings':spaceRoute?'spaces':calendarOpen?'calendar':workspacePage
   const [knowledgeTarget, setKnowledgeTarget] = useState<KnowledgeChatTarget>()
   const [speechCache] = useState(createMessageSpeechCache)
   const [homeKnowledgeContext, setHomeKnowledgeContext] = useState<KnowledgeChatReference>()
   const [chatKnowledgeContext, setChatKnowledgeContext] = useState<{id: string; context: KnowledgeChatReference}>()
-  const [dockSpace, setDockSpace] = useState('')
-  const [dockExpanded, setDockExpanded] = useState(false)
-  const dock = page === 'spaces' && !!knowledgeTarget && knowledgeTarget.spaceId === spaceRoute?.spaceId
-  const chatOpen = page === 'chat' || dock && dockExpanded
-  const desktopDevices = useDesktopDevices(!nativeDesktop && page === 'chat' && !active && !dock)
-  const localChat = page === 'chat' && !dock && locationChoice.kind !== 'cloud'
-  const currentChat = chatOpen ? active : ''
+  const viewer = useLibraryViewer()
+  const filePath = viewer.node ? fileReference(viewer.node) : undefined
+  const dockSpace = page === 'spaces' && spaceRoute?.view !== 'trash' ? spaceRoute?.spaceId : undefined
+  const dockTarget = dockSpace && knowledgeTarget?.spaceId === dockSpace && knowledgeTarget.pageId === spaceRoute?.pageId
+    ? knowledgeTarget : undefined
+  const dockKey = !managementOpen && viewer.id ? 'file:' + viewer.id : dockSpace ? 'space:' + dockSpace : ''
+  const dock = !managementOpen && (!!viewer.id || !!dockTarget)
+  const {chat: dockChat, update: updateDock, expand: expandDock, select: selectDock} = useKnowledgeDockChat(dockKey, viewer.id ? undefined : spaceRoute?.pageId)
+  const chatOpen = dockKey ? dock && dockChat.expanded : page === 'chat'
+  const desktopDevices = useDesktopDevices(page === 'chat' && !active && !dockKey)
+  const localChat = page === 'chat' && !dockKey && locationChoice.kind !== 'cloud'
   const { conversations, activities, sidebar: projects, sidebarSettings, ready: workspaceReady,
-    notices, foreground, markRead, dismiss, subscribeTimeline } = useConversationWorkspace(currentChat)
-  const [section,setSection]=useState<Section>(() => securityReturn ? 'account' : 'general')
-  const generalSettingsOpen = page === 'settings' && section === 'general'
-  const [settingsTerm,setSettingsTerm]=useState('')
-  const [adminTerm,setAdminTerm]=useState('')
-  const [selectedLibrarySection,setLibrarySection]=useState<Exclude<LibrarySection, 'shared'>>('files')
-  const librarySection = sharedRoute ? 'shared' : selectedLibrarySection
-  const ManagedLibraryPage = selectedLibrarySection === 'files' || selectedLibrarySection === 'conversations'
-    ? undefined : managedLibraryPages[selectedLibrarySection]
-  const [knowledgeCreate,setKnowledgeCreate]=useState<'page' | 'space'>()
-  const fileCreate = useRef<FileCreateActions>(null)
+    notices, foreground, markRead, dismiss, subscribeTimeline, setCurrentChat } = useConversationWorkspace()
+  const generalSettingsOpen = settings === 'general'
+  const [searchFolderVersion, setSearchFolderVersion] = useState(0)
   const [scheduleID,setScheduleID]=useState('')
   const [taskDraft,setTaskDraft]=useState<AutomationDraft>()
   const [calendarDate, setCalendarDate] = useState<string>()
-  const [calendarToday, setCalendarToday] = useState<string>()
   const [calendarView, setCalendarView] = useState<CalendarView>('month')
   const [catalog,setCatalog]=useState<ListModelsResponse>()
   const [modelChoices,setModelChoices]=useState(()=>({
@@ -403,19 +415,20 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }))
   const [savingModel,setSavingModel]=useState(false)
   const [renameItem,setRenameItem]=useState<Conversation>()
-  const automationSidebar=useAutomationSidebar()
 
   const [drawer, setDrawer] = useState(false)
   const [sidebar, setSidebar] = useState(true)
   const [mobile, setMobile] = useState(() => matchMedia(mobileNavigation).matches)
   const [claraTopbar, setClaraTopbar] = useState<HTMLDivElement | null>(null)
-  const {preview, close: closeSidebarPreview, show: showSidebarPreview, trigger: sidebarPreviewTrigger} = useSidebarPreview(!sidebar)
-  const activeArea = page === 'archive' ? 'settings' : page
-  const previewArea = preview?.open ? preview.area : undefined
-  const sidebarArea = !sidebar && !drawer ? preview?.area ?? activeArea : activeArea
   const [railMenu, setRailMenu] = useState<'profile' | 'usage'>()
   const profile = railMenu === 'profile'
   const usageOpen = railMenu === 'usage'
+  const billing = useSidebarBilling(usageOpen)
+  const subscription = billing.overview?.subscription?.active ? billing.overview.subscription : undefined
+  const windows = subscription?.windows.map(w=>w.remainingPercent).filter(Number.isFinite) || []
+  const remaining = windows.length && !subscription?.unlimited ? Math.max(0,Math.min(100,Math.min(...windows))) : undefined
+  const quotaLabel = billing.error ? '额度读取失败' : !billing.overview ? '正在读取额度' :
+    remaining !== undefined ? '剩余额度 '+Math.round(remaining)+'%' : subscription?.unlimited ? '不限额度' : '账户余额'
   const [search, setSearch] = useState(false)
   const [sendingDraft, setSendingDraft] = useState<number>()
   const [homeDraft, setHomeDraft] = useState(0)
@@ -431,14 +444,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const [savingTemporary, setSavingTemporary] = useState(false)
   usePwaUpdateGuard({
     autoAllowed: generalSettingsOpen || page === 'chat' && workspaceReady || page === 'spaces' && !!knowledgeTarget,
-    autoBlocked: drawer || !!railMenu || search || !!renameItem || !!knowledgeCreate || homeInputActive ||
+    autoBlocked: drawer || !!railMenu || search || !!renameItem || homeInputActive ||
       homeActionsOpen || temporaryMode || !!securityReturn,
-    dirty: !!temporaryChat || !!taskDraft,
-    busy: sendingDraft !== undefined || savingModel || savingTemporary,
+    dirty: !!temporaryChat || !!taskDraft || viewer.dirty,
+    busy: sendingDraft !== undefined || dockChat.sending || savingModel || savingTemporary,
   })
   const navButton = useRef<HTMLButtonElement>(null)
-  const rail = useRef<HTMLElement>(null)
   const sidebarButton = useRef<HTMLButtonElement>(null)
+  const managementBackButton = useRef<HTMLButtonElement>(null)
   const profileButton = useRef<HTMLButtonElement>(null)
   const profileMenu = useRef<HTMLDivElement>(null)
   const usageButton = useRef<HTMLButtonElement>(null)
@@ -452,47 +465,34 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const personalAgentName = clara?.title || (openingChat?.clara ? openingChat.title : '') || defaultPersonalAgentName
   const listedActive = conversations.find(item => item.id === active)
   const current = temporaryChat ?? listedActive ?? (openingChat?.id === active ? openingChat : undefined)
-  const mobileClara = mobile && page === 'chat' && !localChat && !!current?.clara
-  const dockChats = useMemo(() => knowledgeChatChoices(conversations, knowledgeTarget?.spaceId ?? ''), [conversations, knowledgeTarget?.spaceId])
-  useEffect(() => {
-    if (page !== 'spaces' || !spaceRoute?.spaceId) setDockSpace('')
-  }, [page, spaceRoute?.spaceId])
+  const mainChatDraft = useMemo(createHomeComposerDraft, [current?.id])
+  const listedDock = conversations.find(item => item.id === dockChat.selectedId)
+  const dockCandidate = listedDock ?? dockChat.opening
+  const dockConversation = dockCandidate && isKnowledgeChatCandidate(dockCandidate) ? dockCandidate : undefined
+  const dockContext = !viewer.id && dockTarget ? {spaceId: dockTarget.spaceId, pageId: dockTarget.pageId ?? ''} : undefined
+  const dockMessageContext = viewer.id ? {spaceId: '', pageId: ''} : dockContext
+  const dockPlaceholder = viewer.id ? '询问此文件…' : dockContext?.pageId ? '处理此页面…' : '询问此空间…'
+  const chat = dockKey ? dockConversation : current
+  const currentChat = chatOpen ? chat?.id ?? '' : ''
+  const mobileClara = mobile && page === 'chat' && !dockKey && !localChat && !!current?.clara
+  const fileReferences = useFileConversations(viewer.id, dockConversation?.updatedAt)
+  const dockChats = useMemo(() => viewer.id ? fileChatChoices(conversations, fileReferences.refs)
+    : knowledgeChatChoices(conversations, dockSpace ?? ''), [conversations, dockSpace, viewer.id, fileReferences.refs])
+  const dockChoicesReady = workspaceReady && (!viewer.id || !!fileReferences.refs || !!fileReferences.refIssue)
+  const defaultDockId = dockChats.related[0]?.id ?? ''
   useLayoutEffect(() => {
-    if (!dock || !workspaceReady || !knowledgeTarget || dockSpace === knowledgeTarget.spaceId) return
-    const sameConversation = current && isKnowledgeChatCandidate(current) && (
-      conversationKnowledgeContext(current)?.spaceId === knowledgeTarget.spaceId ||
-      (chatKnowledgeContext?.id === current.id && chatKnowledgeContext.context.spaceId === knowledgeTarget.spaceId)
-    )
-    const sameDraft = !active && homeKnowledgeContext?.spaceId === knowledgeTarget.spaceId
-    if (sameConversation || sameDraft) {
-      setDockSpace(knowledgeTarget.spaceId)
-      return
+    if (!dock) return
+    if (dockChat.selectedId === undefined && dockChoicesReady) {
+      updateDock(value => value.selectedId === undefined ? {...value, selectedId: defaultDockId} : value)
+    } else if (dockChat.selectedId && (listedDock || !dockConversation)) {
+      updateDock(value => !dockConversation ? {...value, selectedId: '', opening: undefined}
+        : value.opening ? {...value, opening: undefined} : value)
     }
-    const recent = dockChats.related[0]
-    setDockSpace(knowledgeTarget.spaceId)
-    setActive(recent?.id ?? '')
-    setOpeningChat(undefined)
-    setDraftProject('')
-    setTimelineTitle(undefined)
-    setHomeKnowledgeContext({spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''})
-    setHomeDraft(value => value + 1)
-    draft.current = undefined
-    updateWorkspace(recent?.id ?? '')
-  }, [dock, workspaceReady, knowledgeTarget?.spaceId, dockSpace, dockChats.related, updateWorkspace, current, active, chatKnowledgeContext, homeKnowledgeContext?.spaceId])
+  }, [dock, dockChat.selectedId, dockChoicesReady, defaultDockId, listedDock, dockConversation, updateDock])
   useLayoutEffect(() => {
-    if (!dock || !current || !knowledgeTarget || dockSpace !== knowledgeTarget.spaceId) return
-    setChatKnowledgeContext({id: current.id, context: {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''}})
-  }, [dock, current?.id, knowledgeTarget?.spaceId, knowledgeTarget?.pageId, dockSpace])
-  const lastDockReply = useRef<{id: string; sequence: bigint; state?: string} | undefined>(undefined)
-  const dockReply = activities.get(active)?.latestReplySequence ?? 0n
-  const dockActivity = activities.get(active)?.state
-  useEffect(() => {
-    const previous = lastDockReply.current
-    lastDockReply.current = {id: active, sequence: dockReply, state: dockActivity}
-    const started = (dockActivity === 'running' || dockActivity === 'queued') && dockActivity !== previous?.state
-    if (dock && previous?.id === active && (dockReply > previous.sequence || started) &&
-      !knowledgeTarget?.editorRoot?.current?.contains(document.activeElement)) setDockExpanded(true)
-  }, [dock, active, dockReply, dockActivity, knowledgeTarget?.editorRoot])
+    navigationVersion.current++
+  }, [dockKey, spaceRoute?.pageId])
+  useLayoutEffect(() => setCurrentChat(currentChat), [setCurrentChat, currentChat])
   const clearActive = useCallback(() => {
     setActive('')
     setOpeningChat(undefined)
@@ -504,15 +504,16 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if (active && !listedActive && knownActive.current === active) clearActive()
     knownActive.current = listedActive?.id ?? ''
   }, [active, listedActive, clearActive])
-  const branchSource = current?.branchSourceId ? conversations.find(item => item.id === current.branchSourceId) : undefined
-  const activeProject = current?.groupId || (!active && !localChat && !dock && !temporaryMode ? draftProject : '')
+  const branchSource = chat?.branchSourceId ? conversations.find(item => item.id === chat.branchSourceId) : undefined
+  const activeProject = current?.groupId || (!active && !localChat && !temporaryMode ? draftProject : '')
   const project = projects?.groups.find(item => item.id === activeProject)
-  const kind=current?.clara?'clara':'chat'
-  const modelChoice=resolveModelChoice(current
-    ? {alias:current.modelAlias,effort:current.reasoningEffort}
+  const dockProject = dockConversation?.groupId ? projects?.groups.find(item => item.id === dockConversation.groupId) : undefined
+  const kind=chat?.clara?'clara':'chat'
+  const modelChoice=resolveModelChoice(chat
+    ? {alias:chat.modelAlias,effort:chat.reasoningEffort}
     : modelChoices[kind] ?? defaultChoice, catalog)
   const report = useErrorReporter()
-  const schedule=useAutomations(page==='schedule' || previewArea==='schedule', id=>setScheduleID(current=>current===id?'':current))
+  const schedule=useAutomations(page==='schedule', id=>setScheduleID(current=>current===id?'':current))
   const catalogRequest=useRef<AbortController>(null)
   const showingAdmin=!!admin
   const refreshCatalog=()=>{
@@ -537,7 +538,6 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     }
     return result
   }, [activities])
-  const anyUnread = [...activities.values()].some(item => item.latestReplySequence > item.readSequence)
   const claraUnread = clara && indicators.get(clara.id) === 'unread'
   function titlePending(id: string) {
     return activities.get(id)?.titlePending ?? (timelineTitle?.id === id && timelineTitle.pending)
@@ -559,13 +559,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           trigger.current?.focus({preventScroll:true})
           return
         }
-        setDrawer(false)
-        closeSidebarPreview()
-        if (document.activeElement?.closest('[data-sidebar-preview] #workspace-sidebar')) {
-          rail.current?.querySelector<HTMLButtonElement>('[data-sidebar-preview-trigger][aria-expanded="true"]')?.focus({preventScroll:true})
+        if (drawer) {
+          event.preventDefault()
+          closeDrawer()
         }
       }
-      if (!showingAdmin && !event.isComposing && !event.altKey && !event.shiftKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (!managementOpen && !event.isComposing && !event.altKey && !event.shiftKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         openChatSearch()
       }
@@ -575,8 +574,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     const changeNavigation=(event:MediaQueryListEvent)=>{
       setMobile(event.matches)
       setRailMenu(undefined)
-      if (event.matches) closeSidebarPreview()
-      else setDrawer(false)
+      if (!event.matches) setDrawer(false)
     }
     window.addEventListener('keydown', keys)
     narrow.addEventListener('change',changeNavigation)
@@ -584,7 +582,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       window.removeEventListener('keydown',keys)
       narrow.removeEventListener('change',changeNavigation)
     }
-  }, [showingAdmin, closeSidebarPreview, railMenu])
+  }, [managementOpen, railMenu, drawer])
 
   useEffect(() => {
     if (!railMenu) return
@@ -635,16 +633,14 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       void endTemporary()
       setHomeDraft(value => value + 1)
     }
-    closeSidebarPreview()
     setDrawer(false)
     setRailMenu(undefined)
     setSearch(false)
-    setKnowledgeCreate(undefined)
-  }, [closeSidebarPreview, endTemporary])
+  }, [endTemporary])
 
   useLayoutEffect(() => {
-    if (showingAdmin) prepareNavigation()
-  }, [showingAdmin, prepareNavigation])
+    if (managementOpen) prepareNavigation()
+  }, [managementOpen, prepareNavigation])
 
   const showingSpaces = !!spaceRoute
   useLayoutEffect(() => {
@@ -652,6 +648,7 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }, [showingSpaces, calendarOpen, prepareNavigation])
 
   function openSpace(route: KnowledgeRoute = {}) {
+    if (viewer.id && !viewer.close()) return false
     if (spaceRoute && knowledgePath(route) !== knowledgePath(spaceRoute) && !confirmKnowledgeNavigation()) return false
     prepareNavigation()
     updateSpaceRoute(route)
@@ -659,9 +656,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   }
 
   function choose(next: WorkspacePage, id = '', opening?: Conversation, homeLocation = cloudLocation) {
-    if (spaceRoute && !confirmKnowledgeNavigation()) return
+    if (spaceRoute && !confirmKnowledgeNavigation()) return false
+    if (viewer.id && !viewer.close()) return false
     prepareNavigation()
-    if (admin) leaveAdmin()
+    if (managementOpen) openWorkspace()
     if (spaceRoute) updateSpaceRoute()
     if (calendarOpen) updateCalendarRoute()
     setPage(next)
@@ -681,40 +679,17 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         draft.current = undefined
       }
     }
-  }
-
-  function newDockChat() {
-    navigationVersion.current++
-    setActive('')
-    setOpeningChat(undefined)
-    setDraftProject('')
-    setTimelineTitle(undefined)
-    setHomeDraft(value => value + 1)
-    setHomeKnowledgeContext(knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : undefined)
-    draft.current = undefined
-    updateWorkspace('')
-    setDockExpanded(false)
+    return true
   }
 
   function selectDockChat(id: string) {
-    setDockExpanded(true)
-    if (id === active) return
-    navigationVersion.current++
-    setActive(id)
-    setOpeningChat(undefined)
-    setDraftProject('')
-    setTimelineTitle(undefined)
-    draft.current = undefined
-    updateWorkspace(id)
+    if (conversations.some(item => item.id === id && isKnowledgeChatCandidate(item))) selectDock(id)
   }
 
   function openDockFull() {
-    if (!confirmKnowledgeNavigation()) return
-    prepareNavigation()
-    updateSpaceRoute()
-    setPage('chat')
-    setLocationChoice(cloudLocation)
-    if (!active && knowledgeTarget) setHomeKnowledgeContext({spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''})
+    if (!choose('chat', dockConversation?.id, dockConversation) || !dockContext) return
+    if (dockConversation) setChatKnowledgeContext({id: dockConversation.id, context: dockContext})
+    else setHomeKnowledgeContext(dockContext)
   }
 
   function toggleTemporary() {
@@ -776,6 +751,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     choose('chat', '', undefined, locationChoice)
   }
 
+  function startLibraryChat(files: readonly ComposerAttachment[]) {
+    if (!choose('chat')) return
+    const attachments = composerLibraryBatch(files, [])
+    setLocationDrafts(previous => ({...previous, cloud: {...previous.cloud, attachments}}))
+  }
+
   function selectDraftProject(id: string) {
     if (id === draftProject || sendingDraft !== undefined) return
     locationDrafts.cloud.cloudCreation = undefined
@@ -797,11 +778,11 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     if(savingModel)return
     setModelChoices(choices=>({...choices,[kind]:value}))
     try {localStorage.setItem(modelChoiceKey(account.id,kind),JSON.stringify(value))} catch { /* Retain the selection in memory. */ }
-    if(current) {
+    if(chat) {
       setSavingModel(true)
       try {
-        const result = await api.setConversationPresentation({id:current.id,modelAlias:value.alias,reasoningEffort:value.effort})
-        if (result.conversation) setTemporaryChat(item => item?.id === current.id && result.conversation?.temporary
+        const result = await api.setConversationPresentation({id:chat.id,modelAlias:value.alias,reasoningEffort:value.effort})
+        if (result.conversation) setTemporaryChat(item => item?.id === chat.id && result.conversation?.temporary
           ? {...result.conversation, title: item.title} : item)
       } catch(reason) {
         refreshCatalog()
@@ -815,21 +796,23 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
 
   async function start(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
     const origin = navigationVersion.current
-    const session = temporary.current
-    const home = !session && !dock ? locationDrafts.cloud : undefined
-    const creation = (): NonNullable<HomeComposerDraft['cloudCreation']> => ({requestId: crypto.randomUUID(), planMode: homePlanMode,
+    const session = dock ? undefined : temporary.current
+    const home = dock ? dockChat.draft : !session ? locationDrafts.cloud : undefined
+    const planMode = dock ? dockChat.plan : homePlanMode
+    const creation = (): NonNullable<HomeComposerDraft['cloudCreation']> => ({requestId: crypto.randomUUID(), planMode,
       temporaryPersonalization: session?.personalization.enabled})
     const submission = home ? (home.cloudCreation ??= creation()) : (draft.current ??= creation())
     if (session && !session.personalization.locked) {
       session.personalization = {...session.personalization, locked: true}
       setTemporaryPersonalization(session.personalization)
     }
-    setSendingDraft(homeDraft)
+    if (dock) updateDock(value => ({...value, sending: true}))
+    else setSendingDraft(homeDraft)
     try {
       if (!submission.conversation) {
-        const result = await api.createConversation({ projectId: home ? draftProject : '', requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天', planMode: submission.planMode,
+        const result = await api.createConversation({ projectId: home && !dock ? draftProject : '', requestId: submission.requestId, temporary: !!session, fallbackTitle: '新聊天', planMode: submission.planMode,
           temporaryPersonalization: submission.temporaryPersonalization,
-          meta: options.knowledgeContext ? knowledgeChatMeta(options.knowledgeContext) : undefined })
+          meta: options.knowledgeContext?.spaceId ? knowledgeChatMeta(options.knowledgeContext) : undefined })
         if (!result.conversation) throw new DisplayError('无法创建聊天')
         submission.conversation = result.conversation
         if (session) {
@@ -841,9 +824,10 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
         }
       }
       const id = submission.conversation.id
-      if (homePlanMode !== undefined && submission.conversation.planMode !== homePlanMode) {
-        await api.setPlanMode({id, enabled: homePlanMode})
-        submission.conversation = {...submission.conversation, planMode: homePlanMode}
+      if (dock && !isKnowledgeChatCandidate(submission.conversation)) throw new DisplayError('无法打开随附聊天')
+      if (planMode !== undefined && submission.conversation.planMode !== planMode) {
+        await api.setPlanMode({id, enabled: planMode})
+        submission.conversation = {...submission.conversation, planMode}
       }
       if (session && temporary.current !== session) return
       await api.sendMessage({id, text, requestId, attachmentPaths:paths, ...options, modelSelection:modelChoice})
@@ -859,47 +843,50 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       if (draft.current === submission) draft.current = undefined
       if (home?.cloudCreation === submission) home.cloudCreation = undefined
       if (origin === navigationVersion.current) {
-        if (dock) {
-          setActive(id)
-          setOpeningChat(opened)
-          updateWorkspace(id)
-          setDockExpanded(true)
-        } else choose('chat', id, opened)
+        if (dock) selectDock(id, opened)
+        else choose('chat', id, opened)
       }
     } catch (reason) {
       if (!session || temporary.current === session) { report(reason); throw reason }
     }
-    finally { setSendingDraft(current => current === homeDraft ? undefined : current) }
+    finally {
+      if (dock) updateDock(value => ({...value, sending: false}))
+      else setSendingDraft(current => current === homeDraft ? undefined : current)
+    }
   }
 
-  async function logout() {
+  async function logout(revoked = false) {
     if (spaceRoute && !confirmKnowledgeNavigation()) return
     const storage = sessionTokenStorage()
     const token = storage.getItem(tokenKey)
     navigationVersion.current++
     await endTemporary()
     try {
-      if (nativeDesktop) await nativeRequest('logout')
-      else await api.logout({}, {headers: {Authorization: token ? 'Bearer ' + token : ''}})
+      if (!revoked) await api.logout({}, {headers: {Authorization: token ? 'Bearer ' + token : ''}})
     } catch (reason) {
       if (ConnectError.from(reason).code !== Code.Unauthenticated) return report(reason)
     }
     if (await clearSessionToken(storage, token)) setAccount(undefined)
   }
 
+  function closeDrawer() {
+    setDrawer(false)
+    requestAnimationFrame(() => navButton.current?.focus({preventScroll:true}))
+  }
+
   function toggleSidebar() {
     if (matchMedia(mobileNavigation).matches) {
       setRailMenu(undefined)
-      setDrawer(!drawer)
+      if (drawer) closeDrawer()
+      else {
+        setDrawer(true)
+        requestAnimationFrame(() => (managementOpen ? managementBackButton : sidebarButton).current?.focus({preventScroll:true}))
+      }
       return
     }
-    if (previewArea && previewArea !== activeArea) chooseNavigationArea(previewArea, previewArea === 'chat' ? active : '')
-    else closeSidebarPreview()
     setSidebar(!sidebar)
     requestAnimationFrame(() => {
-      const focus = sidebar
-        ? rail.current?.querySelector<HTMLButtonElement>(`[data-sidebar-preview-trigger="${activeArea}"]`) ?? profileButton.current
-        : sidebarButton.current
+      const focus = sidebar ? navButton.current : sidebarButton.current
       focus?.focus({preventScroll:true})
     })
   }
@@ -908,26 +895,36 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     requestAnimationFrame(() => main.current?.querySelector<HTMLElement>('.page-content h1')?.focus({preventScroll:true}))
   }
 
-  function openSetting(value:Section) {
-    setSection(value)
-    choose(value==='archive'?'archive':'settings')
+  function prepareManagementNavigation() {
+    if (spaceRoute && !confirmKnowledgeNavigation()) return false
+    if (viewer.id && !viewer.suspend()) return false
+    prepareNavigation()
+    return true
+  }
+
+  function openSetting(value: SettingsSection) {
+    if (!prepareManagementNavigation()) return
+    openSettings(value)
     focusPageHeading()
   }
 
   function openManagement(value: AdminSection) {
-    if (spaceRoute && !confirmKnowledgeNavigation()) return
-    prepareNavigation()
+    if (!prepareManagementNavigation()) return
     openAdmin(value)
     if (admin === value) focusPageHeading()
   }
 
-  function openAccountPage(target: 'settings' | 'admin') {
-    if (!matchMedia(mobileNavigation).matches) setSidebar(true)
-    if (target === 'settings') openSetting('general')
-    else openManagement(rememberedAdminSection())
+  function returnToApp() {
+    prepareNavigation()
+    leaveManagement()
+    viewer.restore()
+    requestAnimationFrame(() => {
+      (mobile || !sidebar ? navButton : profileButton).current?.focus({preventScroll:true})
+    })
   }
 
-  function openCalendar(section: CalendarSection = calendarSection ?? 'calendar') {
+  function openCalendar(section: CalendarSection = 'reminders') {
+    if (viewer.id && !viewer.close()) return false
     if (spaceRoute && !confirmKnowledgeNavigation()) return false
     prepareNavigation()
     if (section !== calendarSection) updateCalendarRoute(section)
@@ -935,81 +932,47 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     return true
   }
 
-  function chooseNavigationArea(area: NavigationArea, id = '') {
-    if (area === 'spaces') {
-      if (sharedRoute) prepareNavigation()
-      else openSpace(spaceRoute)
-    } else if (area === 'calendar') {
-      openCalendar()
-    } else if (area === 'chat' && dock) {
-      openDockFull()
-    } else if (area === 'chat' && admin) {
-      prepareNavigation()
-      leaveAdmin()
-      setPage('chat')
-    } else choose(area, id)
-  }
-
-  function chooseRail(area: NavigationArea, event: React.MouseEvent<HTMLButtonElement>) {
-    const keyboard = event.detail === 0
-    const touch = 'pointerType' in event.nativeEvent && event.nativeEvent.pointerType === 'touch'
-    const openPreview = !sidebar && !matchMedia(mobileNavigation).matches
-    const openCurrentPreview = openPreview && area === activeArea && (keyboard || touch)
-    if (!openCurrentPreview) chooseNavigationArea(area)
-    if (openPreview) {
-      showSidebarPreview(area)
-      if (keyboard) requestAnimationFrame(() => sidebarButton.current?.focus({preventScroll:true}))
-    }
-  }
-
   function openSchedule() {
     if (page !== 'schedule') choose('schedule')
     else {
-      closeSidebarPreview()
-      setDrawer(false)
+        setDrawer(false)
     }
   }
 
-  function openLibrary(section: LibrarySection) {
+  function openLibrary(section: 'files' | 'shared') {
     if (section === 'shared') {
       if (spaceRoute && !confirmKnowledgeNavigation()) return false
       prepareNavigation()
       updateSharedStorage()
       return true
     }
-    if (!openSpace()) return false
-    setLibrarySection(section)
-    return true
+    return openSpace()
   }
 
-  function createKnowledge(action: KnowledgeCreateAction) {
-    if (action === 'page' || action === 'space') {
-      closeSidebarPreview()
-      setDrawer(false)
-      setKnowledgeCreate(action)
-    } else {
-      let opened = false
-      // Mount the file input in the same click so the browser retains user activation.
-      flushSync(() => { opened = openLibrary('files') })
-      if (opened) fileCreate.current?.[action]()
-    }
+  function openLibraryFolder(id: string) {
+    if (!libraryFileID(id)) return
+    const samePage = location.pathname === knowledgePath({})
+    if (!openLibrary('files')) return
+    const url = new URL(location.href)
+    url.searchParams.set('folder', id)
+    if (url.href !== location.href) history[samePage ? 'pushState' : 'replaceState'](history.state, '', url)
+    setSearchFolderVersion(version => version + 1)
   }
 
-  function railButton(area: NavigationArea, label: string, icon: React.ReactNode) {
-    return <IconButton className={area === 'chat' ? 'icon rail-home' : undefined} label={label} side="right"
-      aria-current={activeArea === area ? 'page' : undefined} {...sidebarPreviewTrigger(area)}
-      onClick={event => chooseRail(area, event)}>
-      {icon}{area === 'chat' && anyUnread && <span className="rail-home-unread" aria-label="有未读回复" />}
-    </IconButton>
-  }
+  const openFolderEvent = useEffectEvent((event: globalThis.Event) => {
+    const id = (event as CustomEvent<string>).detail
+    if (id) openLibraryFolder(id)
+  })
+  useEffect(() => {
+    const open = (event: globalThis.Event) => openFolderEvent(event)
+    window.addEventListener('clara:open-folder', open)
+    return () => window.removeEventListener('clara:open-folder', open)
+  }, [])
 
   function toggleRailMenu(menu: 'profile' | 'usage') {
-    closeSidebarPreview()
     setRailMenu(current => current === menu ? undefined : menu)
   }
 
-  const newTask=()=>{openSchedule();if(scheduleID===agentTickSelection)setScheduleID('');setTaskDraft(emptyAutomationDraft())}
-  const homeSelected = activeArea === 'chat'
   function selectWorkLocation(value: DesktopLocation) {
     const key = workLocationKey(value)
     if (key === locationKey) return
@@ -1017,19 +980,12 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
     setLocationChoice(value)
     setHomeInputActive(false)
     requestAnimationFrame(() => main.current?.querySelector<HTMLButtonElement>('button.composer-workspace-location')?.focus({preventScroll: true}))
-    if (nativeDesktop) {
-      locationPreference.current = locationPreference.current.then(async () => {
-        await nativeRequest('preferences', {location: value.kind === 'native' ? 'native' : 'cloud'})
-      }).catch(report)
-    }
   }
-  const locationLabels = {cloud: '云端', native: '此电脑'}
   const workLocation: ComposerWorkspaceProps['location'] = {
-    label: locationChoice.kind === 'device' ? locationChoice.device.name : locationLabels[locationChoice.kind],
+    label: locationChoice.kind === 'device' ? locationChoice.device.name : '云端',
     cloud: locationChoice.kind === 'cloud',
-    items: nativeDesktop || desktopDevices.length ? [
-      {id: 'cloud', label: locationLabels.cloud, icon: <Cloud />, checked: locationKey === 'cloud', action: () => selectWorkLocation(cloudLocation)},
-      ...(nativeDesktop ? [{id: 'native', label: locationLabels.native, icon: <Monitor />, checked: locationKey === 'native', action: () => selectWorkLocation(nativeLocation)}] : []),
+    items: desktopDevices.length ? [
+      {id: 'cloud', label: '云端', icon: <Cloud />, checked: locationKey === 'cloud', action: () => selectWorkLocation(cloudLocation)},
       ...desktopDevices.map(device => ({id: 'device:' + device.id,
         label: device.online === false ? `${device.name}（离线）` : device.name, icon: <Monitor />,
         disabled: device.online === false, checked: locationKey === 'device:' + device.id,
@@ -1040,12 +996,18 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
   const homeGreeting = {avatar: clara?.avatarPath, color: clara?.color, name: personalAgentName,
     greetingVisit: page === 'chat' ? homeDraft : undefined,
     inputActive: homeInputActive, visible: foreground && !drawer && !search && !homeActionsOpen && page === 'chat'}
-  const sidebarFaceVisible = foreground && !search && sidebarArea === 'chat' && (mobile ? drawer : sidebar || !!previewArea)
-  const shareChatFace = page === 'chat' && !localChat && !!current?.clara
-  const ordinaryHome = !temporaryMode && !dock
-  const homeComposer = <Composer key={homeDraft} compact={!ordinaryHome} docked={dock} planIconOnly={temporaryMode} focusRequest={homeDraft}
+  const sidebarFaceVisible = !managementOpen && foreground && !search && (mobile ? drawer : sidebar)
+  const shareChatFace = page === 'chat' && !dockKey && !localChat && !!current?.clara
+  const workspaceChatSelected = page === 'chat' && !viewer.id && !temporaryMode
+  function destination(id:Destination) {
+    if (id==='reminders') openCalendar('reminders')
+    else if(id==='schedule'){if(!viewer.id||viewer.close())openSchedule()}
+    else openLibrary(id)
+  }
+  const ordinaryHome = !temporaryMode && !dockKey
+  const homeComposer = <Composer key={dock ? 'dock:' + dockChat.revision : homeDraft} compact={!ordinaryHome} docked={dock} planIconOnly={!dock && temporaryMode} focusRequest={dock ? undefined : homeDraft}
     onSend={start} catalog={catalog} choice={modelChoice} refreshCatalog={refreshCatalog} changeModel={changeModel}
-    draft={ordinaryHome ? locationDrafts.cloud : undefined}
+    draft={dock ? dockChat.draft : ordinaryHome ? locationDrafts.cloud : undefined}
     workspaceBar={ordinaryHome ? (onOpen, busy) => <ComposerWorkspace location={workLocation} busy={busy || sendingDraft !== undefined}
       projects={(projects?.groups ?? []).map(item => ({id: item.id, label: item.title, icon: <ProjectIcon project={item} />,
         checked: draftProject === item.id, action: () => selectDraftProject(item.id)}))}
@@ -1053,111 +1015,92 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       selectedProject={draftProject ? {label: project?.title ?? (projects ? '项目不可用' : '正在读取项目'),
         icon: project ? <ProjectIcon project={project} /> : undefined} : undefined}
       clearProject={() => selectDraftProject('')} onOpen={onOpen} /> : undefined}
-    report={report} busy={sendingDraft === homeDraft || savingModel || ordinaryHome && !!draftProject && !project || dock && !workspaceReady}
-    placeholder={dock && !temporaryMode ? knowledgeTarget?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'}
-    openChatSearch={openChatSearch} plan={{enabled: homePlanMode, toggle: enabled => setPlannedHomeDraft({draft: homeDraft, enabled})}}
-    knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : homeKnowledgeContext}
-    knowledgePending={dock && !!knowledgeTarget?.dirty}
-    project={project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock}
+    report={report} busy={savingModel || (dock ? dockChat.sending || !workspaceReady : sendingDraft === homeDraft || ordinaryHome && !!draftProject && !project)}
+    placeholder={dock ? dockPlaceholder : '发送消息'}
+    openChatSearch={openChatSearch} plan={{enabled: dock ? dockChat.plan : homePlanMode, toggle: enabled => {
+      if (dock) updateDock(value => ({...value, plan: enabled}))
+      else setPlannedHomeDraft({draft: homeDraft, enabled})
+    }}}
+    filePath={filePath} knowledgeContext={dock ? dockMessageContext : homeKnowledgeContext}
+    knowledgePending={viewer.id ? !viewer.node || viewer.dirty : dock && !!dockTarget?.dirty}
+    project={dock ? undefined : project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock}
     visible={foreground && !drawer && !search && (page === 'chat' || dock)} />
 
-  return <PreferencesProvider key={account.id} account={account.id} workspaceSidebar={sidebarSettings}><PersonalAgentNameContext value={personalAgentName}><SharedClaraFaceProvider><div className={'shell ' + (!sidebar ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
-    data-page={page} data-sidebar-preview={previewArea}>
+  return <PreferencesProvider key={account.id} account={account.id} workspaceSidebar={sidebarSettings}><PersonalAgentNameContext value={personalAgentName}><SharedClaraFaceProvider><div className={'shell ' + (!sidebar && !managementOpen ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
+    data-page={page} data-management={managementOpen || undefined} data-file-view={!!viewer.id || undefined}>
     {drawer && <button className="veil" aria-label="关闭导航" onClick={() => {
       setRailMenu(undefined)
-      setDrawer(false)
-      navButton.current?.focus()
+      closeDrawer()
     }} />}
     <div className="navigation">
-      <nav ref={rail} className="rail" aria-label="主导航">
-        {railButton('chat', '主页', homeSelected ? <HomeFilledIcon /> : <HomeIcon />)}
-        {railButton('spaces', '资料空间', <FoldersIcon />)}
-        {railButton('calendar', pageNames.calendar, <CalendarDays />)}
-        {railButton('schedule', pageNames.schedule, <ClockIcon />)}
-        <div className="rail-spacer" />
-        <div className="rail-usage">
-          <TooltipButton ref={usageButton} className="icon" label="额度" side="right"
-            aria-expanded={usageOpen} aria-controls="usage-menu" onClick={() => toggleRailMenu('usage')}>
-            <Gauge aria-hidden="true" />
-          </TooltipButton>
-          <UsagePopover ref={usageMenu} open={usageOpen} manage={() => openSetting('usage')} />
-        </div>
-        <TooltipButton ref={profileButton} className="icon" label="账号菜单" side="right"
-          aria-expanded={profile} aria-controls={profile ? 'account-menu' : undefined} onClick={() => toggleRailMenu('profile')}>
-          <span className="avatar" aria-hidden="true">{accountInitials(account)}</span>
-        </TooltipButton>
-      </nav>
-      {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
-        <strong>{accountIdentity(account)}</strong>
-        {sessionStorage.getItem(tokenKey) && <small className="subtle">代登录会话</small>}
-        <button type="button" className="nav-row" aria-current={activeArea === 'settings' && section === 'usage' ? 'page' : undefined}
-          onClick={() => openSetting('usage')}><Gauge />使用情况</button>
-        <button type="button" className="nav-row" aria-current={activeArea === 'settings' ? 'page' : undefined}
-          onClick={() => openAccountPage('settings')}><SettingsIcon />设置</button>
-        {account.admin && <button type="button" className="nav-row" aria-current={activeArea === 'admin' ? 'page' : undefined}
-          onClick={() => openAccountPage('admin')}><ShieldCheck />管理</button>}
-        <hr />
-        <button type="button" className="nav-row" onClick={() => void logout()}><LogOut />退出登录</button>
-      </div>}
-      <aside id="workspace-sidebar" className="sidebar" inert={!sidebar && !drawer && !previewArea}
-        aria-label={pageNames[sidebarArea]+'导航'}>
-        <div className="sidebar-heading">
-          <strong>{pageNames[sidebarArea]}</strong>
-          {sidebarArea==='chat' && <IconButton label="搜索聊天" shortcut={searchShortcut} aria-keyshortcuts={searchShortcut==='⌘K' ? 'Meta+K' : 'Control+K'} onClick={event => {
-            event.currentTarget.focus({preventScroll:true})
-            openChatSearch()
-          }}><SearchIcon /></IconButton>}
-          {sidebarArea==='schedule' && <AutomationSidebarTools sidebar={automationSidebar} />}
-          {sidebarArea==='spaces' && <IconButton label="搜索空间页面" onClick={() => openSpace({view:'search'})}><SearchIcon /></IconButton>}
-          <IconButton ref={sidebarButton} label={previewArea ? '固定侧栏' : '收起侧栏'} aria-controls="workspace-sidebar"
-            onClick={toggleSidebar}><SidebarIcon /></IconButton>
-        </div>
-        {sidebarArea==='settings' ? <div className="nav-content">
-          <NavSearch label="搜索设置" value={settingsTerm} change={setSettingsTerm} />
-          <NavList label="设置页面" items={settingsSections} term={settingsTerm} selected={section} choose={openSetting} />
-        </div> : sidebarArea==='admin' ? <div className="nav-content">
-          <NavSearch label="搜索管理" value={adminTerm} change={setAdminTerm} />
-          <NavList label="后台管理" items={adminNav} term={adminTerm} selected={admin} choose={openManagement} />
-        </div> : sidebarArea==='spaces' ? <Suspense fallback={<p className="sidebar-empty" role="status">正在读取资料空间…</p>}>
-          <KnowledgeSidebar route={spaceRoute} navigate={openSpace} create={createKnowledge}
-            librarySection={librarySection} openLibrary={openLibrary} />
-        </Suspense> : sidebarArea==='schedule' ? <AutomationSidebar sidebar={automationSidebar} store={schedule} selected={scheduleID} create={newTask}
-          open={id=>{openSchedule();setScheduleID(id)}} edit={setTaskDraft} /> : sidebarArea==='calendar' ? <Suspense fallback={null}>
-          <CalendarNavigation date={calendarDate} today={calendarToday} section={calendarSection ?? 'calendar'} choose={openCalendar}
-            select={date => {
-              if (!openCalendar('calendar')) return
-              setCalendarDate(date)
-              if (calendarView === 'year') setCalendarView('month')
-            }} />
-        </Suspense> : null}
-        <div className="sidebar-chat-content" hidden={sidebarArea!=='chat'}>
+      {managementOpen ? <aside id="workspace-sidebar" className="sidebar management-sidebar" inert={mobile && !drawer}
+        aria-label={admin ? '后台管理导航' : '设置导航'}>
+        {admin ? <ManagementNavigation key="admin" label="后台管理" searchLabel="搜索管理" groups={adminNavGroups}
+          selected={admin} choose={openManagement} leave={returnToApp} returnRef={managementBackButton} /> : settings &&
+          <ManagementNavigation key="settings" label="设置" searchLabel="搜索设置" groups={settingsNavGroups}
+            selected={settingsSubpage ? 'security' : settings} choose={openSetting} leave={returnToApp} returnRef={managementBackButton} />}
+      </aside> : <><aside id="workspace-sidebar" className="sidebar" inert={mobile ? !drawer : !sidebar}
+        aria-label="主导航">
+        <div className="sidebar-heading"><strong>{claraBrandName}</strong>
+          <IconButton label="搜索聊天" shortcut={searchShortcut} onClick={openChatSearch}><SearchIcon/></IconButton>
+          <IconButton ref={sidebarButton} label="收起侧栏" onClick={toggleSidebar}><SidebarIcon/></IconButton>
+        </div><div className="sidebar-chat-content">
           <div className="nav-shortcuts">
             <button className="nav-row" onClick={newChat}><ComposeIcon />新聊天</button>
-            <button className={'nav-row ' + (current?.clara ? 'selected' : '')} aria-label={personalAgentName} onClick={() => void openClara()}>
+            <button className="nav-row" aria-current={workspaceChatSelected && current?.clara ? 'page' : undefined}
+              aria-label={personalAgentName} onClick={() => void openClara()}>
               <ClaraAvatar path={clara?.avatarPath ?? (current?.clara ? current.avatarPath : defaultPersonalAgentAvatarPath)}
                 color={clara?.color} name={personalAgentName} shared="mirror" face={{visible: sidebarFaceVisible}} decorative />
               <span className="sidebar-clara-label">{personalAgentName}</span>
               {claraUnread && <span className="clara-shortcut-unread" aria-label="有未读回复" />}
             </button>
           </div>
-          <SidebarConversations conversations={conversations} active={active} choose={id=>choose('chat',id)} newChat={newChat}
+          <SidebarConversations conversations={conversations} active={workspaceChatSelected ? active : ''} choose={id=>choose('chat',id)} newChat={newChat}
             rename={setRenameItem} report={report} projects={projects}
-            activeProject={activeProject} newProjectChat={newProjectChat} activity={indicators} titlePending={titlePending}
-            visible={sidebarArea==='chat' && (sidebar || drawer || !!previewArea)} />
+            activeProject={workspaceChatSelected ? activeProject : ''} newProjectChat={newProjectChat} activity={indicators} titlePending={titlePending}
+            visible={sidebar || drawer}>
+            <WorkspaceDestinations active={page === 'spaces' ? 'files' : page === 'calendar' ? 'reminders' : page}
+              choose={destination} visible={mobile ? drawer : sidebar} />
+          </SidebarConversations>
         </div>
+        <div className="workspace-account"><button ref={profileButton} className="account-trigger" aria-label="账号菜单" aria-controls={profile ? "account-menu" : undefined} aria-expanded={profile} onClick={()=>toggleRailMenu('profile')}>
+          <span className="avatar">{accountInitials(account)}</span>
+          <span>{accountIdentity(account)}{subscription?.name && <small>{subscription.name}</small>}</span>
+        </button>
+          {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
+            <strong>{accountIdentity(account)}</strong>
+            {sessionStorage.getItem(tokenKey) && <small className="subtle">代登录会话</small>}
+            <button type="button" className="nav-row" onClick={() => openSetting('usage')}><Gauge />使用情况</button>
+            <button type="button" className="nav-row" onClick={() => openSetting('personalization')}><SettingsSliderIcon />个性化</button>
+            <button type="button" className="nav-row" onClick={() => openSetting('general')}><SettingsIcon />设置</button>
+            {account.admin && <button type="button" className="nav-row"
+              onClick={() => openManagement(rememberedAdminSection())}><ShieldCheck />管理</button>}
+            <hr />
+            <button type="button" className="nav-row" onClick={() => void logout()}><LogOut />退出登录</button>
+          </div>}
+          <div className="rail-usage"><TooltipButton ref={usageButton} className="icon" label={quotaLabel} aria-controls="usage-menu" aria-expanded={usageOpen} onClick={()=>toggleRailMenu('usage')}>
+            <span className="quota-ring" style={{'--quota':(remaining??0)+'%'} as React.CSSProperties}>{billing.error?'!':subscription?.unlimited?'∞':remaining===undefined?'·':''}</span></TooltipButton>
+            <UsagePopover ref={usageMenu} open={usageOpen} manage={()=>openSetting('usage')} billing={billing}/></div></div>
       </aside>
-      <SidebarResize />
+      <SidebarResize /></>}
     </div>
     <main ref={main} className="main" inert={drawer}>
-      <header className="topbar" data-clara={mobileClara || undefined}>
+      {managementOpen ? <header className="topbar management-topbar" data-subpage={settingsSubpage || undefined}>
         <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
           aria-expanded={drawer} onClick={toggleSidebar}><SidebarIcon /></IconButton>
+        {settingsSubpage ? <button type="button" className="settings-subpage-return" onClick={() => openSetting('security')}>
+          <ArrowLeftIcon aria-hidden="true" />返回
+        </button> : <button type="button" className="management-return" onClick={returnToApp}>
+          <ArrowLeftIcon aria-hidden="true" />返回应用
+        </button>}
+      </header> : <header className="topbar" data-clara={mobileClara || undefined}>
+        <IconButton className="icon nav-open" ref={navButton} label="展开导航" aria-controls="workspace-sidebar"
+          aria-expanded={mobile ? drawer : sidebar} onClick={toggleSidebar}><SidebarIcon /></IconButton>
         {mobileClara ? <div className="clara-topbar-slot" ref={setClaraTopbar} /> : <>
           {page==='chat' && current && project && <ProjectIcon project={project} className="topbar-project-icon" />}
-          {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot">
-            <span className="wiki-topbar-fallback">资料空间</span>
-          </div> : <span className="topbar-title" data-title-pending={page === 'chat' && current && titlePending(current.id) || undefined}>
-            {page==='chat' ? (localChat ? desktopTitle : current?.clara ? '' : current?.title) : pageNames[page]}
+          {page === 'spaces' ? <div id="knowledge-topbar" className="knowledge-topbar-slot" /> :
+            page === 'chat' && <span className="topbar-title" data-title-pending={current && titlePending(current.id) || undefined}>
+            {localChat ? desktopTitle : current?.clara ? '' : current?.title}
           </span>}
           {page==='chat' && temporaryChat && <span className="temporary-label"><TemporaryChatIcon />临时聊天</span>}
           {page !== 'spaces' && <div className="topbar-spacer" />}
@@ -1168,56 +1111,64 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
           {page==='chat' && temporaryChat && <IconButton label="保存聊天" disabled={savingTemporary} onClick={() => void saveTemporary()}><Bookmark /></IconButton>}
           <div id="chat-actions" hidden={page!=='chat'} />
         </>}
-      </header>
+      </header>}
       <AppNotices hideUpdate={generalSettingsOpen} />
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
-      {page === 'settings' && <SettingsPage key={section} section={section} openFiles={() => openLibrary('files')} report={report}
-        account={account} updateAccount={setAccount} revokeCurrent={logout} securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
+      {settings && settings !== 'archive' && <SettingsPage key={settings} section={settings} openFiles={() => openLibrary('files')} report={report}
+        subscriptionName={subscription?.name}
+        account={account} openSetting={openSetting} updateAccount={setAccount} revokeCurrent={logout}
+        securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
       {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace">
-        {sharedRoute ? <SharedStoragePage entryId={sharedRoute.entryId} openEntry={updateSharedStorage} /> :
-          librarySection === 'conversations' ? <ConversationFilesPage openConversation={id => choose('chat', id)} /> :
-          ManagedLibraryPage ? <ManagedLibraryPage /> : <FilesPage ref={fileCreate} create={createKnowledge} />}
+        {sharedRoute ? <SharedStoragePage accountId={account.id} entryId={sharedRoute.entryId} openEntry={updateSharedStorage} returnToLibrary={() => openSpace()} /> :
+          <LibraryBrowser accountId={account.id} key={searchFolderVersion}
+            navigate={openSpace} trash={()=>openSpace({view:'trash'})}
+            openShared={() => openLibrary('shared')} startChat={startLibraryChat} />}
+
       </section>}
-      {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage />}
-      {page === 'spaces' && spaceRoute && (spaceRoute.spaceId || spaceRoute.view === 'search') && <Suspense fallback={<section className="page-content" role="status">正在读取资料空间…</section>}>
+      {page === 'spaces' && spaceRoute?.view === 'trash' && <TrashPage returnToLibrary={() => openSpace()} />}
+      {page === 'spaces' && spaceRoute && (spaceRoute.spaceId || spaceRoute.view === 'search') && <Suspense fallback={<section className="workspace-page" role="status">正在读取资料空间…</section>}>
         <KnowledgeChatTargetContext value={setKnowledgeTarget}><KnowledgeSpaceView route={spaceRoute} navigate={openSpace} accountId={account.id} /></KnowledgeChatTargetContext>
       </Suspense>}
-      {knowledgeCreate && <Suspense fallback={null}><KnowledgeCreateDialog action={knowledgeCreate} spaceId={spaceRoute?.spaceId}
-        navigate={openSpace} close={() => setKnowledgeCreate(undefined)} /></Suspense>}
-      {page==='schedule' && (scheduleID===agentTickSelection ? <AgentTickPage /> :
+      {page==='schedule' && (
         <AutomationsPage item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
           edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />)}
-      {page==='calendar' && calendarSection && <Suspense fallback={<section className="page-content" role="status">正在读取…</section>}>
-        <CalendarPage key={calendarSection} date={calendarDate} select={setCalendarDate} setToday={setCalendarToday} view={calendarView}
-          setView={setCalendarView} section={calendarSection} />
+      {page==='calendar' && calendarSection && <Suspense fallback={<section className="workspace-page" role="status">正在读取…</section>}>
+        <CalendarPage date={calendarDate} select={setCalendarDate} view={calendarView}
+          setView={setCalendarView} section={calendarSection} choose={openCalendar} />
       </Suspense>}
-      {page === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
+      {settings === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
+      {viewer.id && <LibraryFileView key={viewer.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
       {localChat ? <DesktopChat key={locationKey + ':' + homeDraft}
-        location={locationChoice} workspaceLocation={workLocation} homeGreeting={homeGreeting}
+        deviceId={locationChoice.device.id} workspaceLocation={workLocation} homeGreeting={homeGreeting}
         visible={foreground && !drawer && !search}
         onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} draft={locationDrafts[locationKey]}
         workspaceID={localProjects[locationKey] ?? ''} setWorkspaceID={id => setLocalProjects(previous => ({...previous, [locationKey]: id}))}
         catalog={catalog} choice={modelChoice}
         changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} openChatSearch={openChatSearch}
-        onTitle={setDesktopTitle} Composer={DesktopSharedComposer} /> : <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={knowledgeTarget}
-        conversation={current} chats={dockChats} expanded={dockExpanded} expand={setDockExpanded}
-        create={newDockChat} select={selectDockChat} openFull={openDockFull}>{current ?
-        <Chat key={current.id} conversation={current} branchSource={branchSource} onTitle={updateTimelineTitle} subscribeTimeline={subscribeTimeline}
-          onMissing={current.temporary ? () => choose('chat') : clearActive}
+        onTitle={setDesktopTitle} Composer={DesktopSharedComposer} /> : <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={viewer.id ? undefined : dockTarget} fileId={viewer.id}
+        conversation={dockConversation} chats={dockChats} expanded={dockChat.expanded} expand={expandDock}
+        create={() => selectDock('')} select={selectDockChat} openFull={openDockFull}>{dockKey && !dock ? null : chat ?
+        <Chat key={dock ? 'dock:' + dockChat.revision + ':' + chat.id : chat.id} conversation={chat} branchSource={branchSource}
+          onTitle={dock ? undefined : updateTimelineTitle} subscribeTimeline={subscribeTimeline}
+          onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
-          project={project} activity={activities.get(current.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
+          project={dock ? dockProject : project} draft={dock ? undefined : mainChatDraft} activity={activities.get(chat.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
           claraTopbar={mobileClara ? claraTopbar : null}
           shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}
-          dock={dock} knowledgeContext={dock && knowledgeTarget ? {spaceId: knowledgeTarget.spaceId, pageId: knowledgeTarget.pageId ?? ''} : chatKnowledgeContext?.id === current.id ? chatKnowledgeContext.context : undefined}
-          knowledgePending={dock && !!knowledgeTarget?.dirty}
-          onActivity={() => {if (dock) setDockExpanded(true)}} onKnowledgeChange={() => refreshKnowledgeDirectory()}
-          visible={foreground && !drawer && !search && chatOpen && (current.temporary || currentChat === current.id)} markRead={markRead} /> :
+          dock={dock} dockPlaceholder={dock ? dockPlaceholder : undefined} filePath={filePath} knowledgeContext={dock ? dockMessageContext : chatKnowledgeContext?.id === chat.id ? chatKnowledgeContext.context : undefined}
+          knowledgePending={viewer.id ? !viewer.node || viewer.dirty : dock && !!dockTarget?.dirty}
+          onActivity={dock ? () => expandDock(true) : undefined}
+          onKnowledgeChange={() => refreshKnowledgeDirectory()}
+          visible={foreground && !drawer && !search && chatOpen && (chat.temporary || currentChat === chat.id)} markRead={markRead} /> :
+        dock ? <div className="knowledge-chat-draft">{dockChat.selectedId === undefined
+          ? <p className="knowledge-chat-loading" role="status">正在读取聊天…</p>
+          : <div className="home-compose">{homeComposer}</div>}</div> :
         active ? <div className="empty-main"><p>{workspaceReady ? '会话已不存在' : '正在读取会话'}</p>
           <button className="chip" onClick={() => choose('chat')}>返回主页</button></div> :
           ordinaryHome ? <ChatHome {...homeGreeting}>{homeComposer}</ChatHome> :
           <>
-            <section className={temporaryMode ? 'home temporary-home' : 'home'}>
+            <section className="home temporary-home">
               {temporaryMode && <div className="temporary-intro">
                 <h1>临时聊天</h1>
                 <p>离开或刷新时，未保存的临时聊天将结束。</p>
@@ -1235,7 +1186,8 @@ function Shell({ account, setAccount, workspaceHash, updateWorkspace, admin, ope
       void api.updateConversation({id:renameItem.id,title}).then(()=>setRenameItem(undefined)).catch(report)
     }}><input aria-label="会话名称" name="title" defaultValue={renameItem.title} required maxLength={120} /><button className="primary">保存</button></form></Dialog>}
     {search && <ChatSearch conversations={conversations} projects={projects?.groups ?? []} close={() => setSearch(false)}
-      openConversation={id => choose('chat', id)} openProject={newProjectChat} />}
+      openConversation={id => choose('chat', id)} openProject={newProjectChat} openSpace={openSpace}
+      openFolder={openLibraryFolder} />}
   </div></SharedClaraFaceProvider></PersonalAgentNameContext></PreferencesProvider>
 }
 
@@ -1298,7 +1250,7 @@ function DesktopSharedComposer(props: DesktopComposerProps) {
 
 type ComposerUploadRequest = {controller: AbortController; files: Map<string, 'queued' | 'active' | 'removed'>}
 
-function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, planIconOnly = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
+function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, filePath, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, planIconOnly = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void; contextUsageRevision?: string
   queueReceipt?: (id: string) => ReceiptText | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
@@ -1306,7 +1258,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
   catalog?:ListModelsResponse; choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; refreshCatalog:()=>void; report:ErrorHandler
   plan?: ComposerPlanMode; commands?: readonly ComposerCommand[]; openChatSearch: () => void
   planPrompt?: React.ReactNode; focusRequest?: number; compact?: boolean; project?: SidebarGroup; knowledgeEnabled?: boolean
-  knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean
+  filePath?:string; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean
   suspended?: boolean; questionOpen?: boolean; docked?: boolean; planIconOnly?: boolean
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; pageActive?: boolean; visible?: boolean; timelineRevision?: bigint
   localImages?: DesktopComposerProps['localImages']
@@ -1447,9 +1399,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     requestId.current = ''
     closeActions()
   }
-  function addLibraryFiles(paths: string[]) {
+  function addLibraryFiles(files: ComposerAttachment[]) {
     if (!canEditAttachments || uploading || uploadRequest.current || sendLock.current || actionLock.current) return
-    const accepted = composerLibraryBatch(paths, attachments)
+    const accepted = composerLibraryBatch(files, attachments)
     if (!accepted.length) return
     requestId.current = ''
     setAttachments([...attachments, ...accepted])
@@ -1487,12 +1439,12 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
 
     const uploads = accepted.map(file => {
       const name = composerAttachmentName(file)
-      const directory = localImages ? '' : `/mnt/conversation/${crypto.randomUUID()}`
+      const directory = localImages ? '' : 'pending:'+crypto.randomUUID()
       const attachment: ComposerAttachment = localImages ? {name, path: ''} : {
         name, path: `${directory}/${name}`, staged: true, mime: file.type,
         image: composerAttachmentKind(name, file.type) === 'image' ? file : undefined,
       }
-      return {file, attachment, directory}
+      return {file, attachment}
     })
     const request: ComposerUploadRequest = {controller: new AbortController(), files: new Map()}
     const {signal} = request.controller
@@ -1504,7 +1456,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     }
     setUploading(true)
     try {
-      for (const {file, attachment, directory} of uploads) {
+      for (const {file, attachment} of uploads) {
         if (signal.aborted) break
         const {name, path: pendingPath} = attachment
         if (!localImages) {
@@ -1516,8 +1468,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
           const prepared = await prepareImageUpload(file, localImages ? 'desktop-chat' : 'cloud-chat', signal, !!localImages)
           if (signal.aborted || request.files.get(pendingPath) === 'removed') continue
           const uploadName = composerAttachmentName(prepared)
-          if (!localImages) stagedPath = `${directory}/${uploadName}`
-          const uploadedPath = await (localImages ? localImages.upload(prepared, signal) : uploadAttachment(prepared, stagedPath, signal))
+
+          const uploadedPath = await (localImages ? localImages.upload(prepared, signal) : uploadChatFile(prepared, signal).then(file=>file.path))
+          if (!localImages) stagedPath = uploadedPath
           if (signal.aborted || request.files.get(pendingPath) === 'removed') {
             localImages?.discard(uploadedPath)
             continue
@@ -1555,7 +1508,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     autoBlocked: addMenu || draggingFiles,
   })
   const blockedProjectInput = !!projectFolder && attachments.some(file =>
-    !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/mnt/conversation/'))
+    !file.path.startsWith(projectFolder + '/') && !file.path.startsWith('/mnt/files/'))
   const queuePaused = !!queue?.paused && !!queue.messages.length
   const followup = allowFollowups || queuePaused
   const draft = useMemo(() => ({
@@ -1610,7 +1563,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         const item = result.withdrawn
         const currentRevision = observedTimelineRevision.current === revision
         setValue(item.draft)
-        setAttachments(item.attachments.map(file => ({path:file.path,name:file.name})))
+        setAttachments(item.attachments.map(({path,name,directory}) => ({path,name,directory})))
         setSkills(item.skills)
         setKnowledge(item.knowledgeReferences.map(({spaceId,pageId}) => ({spaceId,pageId,title:pageId ? 'Wiki 页面' : 'Wiki 空间'})))
         setRestoredKnowledgeContext(item.knowledgeContext)
@@ -1655,7 +1608,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     setSending(true)
     const text = [...skills.map(skill => `使用技能「${skill.name}」（${skill.path}）。`), value].filter(Boolean).join('\n\n')
     try {
-      await onSend(text, paths, requestId.current, options)
+      await onSend(text, filePath ? [...new Set([...paths,filePath])] : paths, requestId.current, options)
       if (homeDraftState) clearHomeComposerDraft(homeDraftState)
       setValue('');setAttachments([]);setSkills([]);setKnowledge([]);setRestoredReply(undefined);setRestoredQuestion(undefined);setRestoredKnowledgeContext(undefined);requestId.current='';setConfirmation(undefined)
     } catch (reason) {
@@ -1694,8 +1647,8 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     : stop ? stopLabel : queuePaused ? '继续队列' : '发送消息'
   const sendShortcut = !stopping && hasContent && followup && !queueOnly
   return <>
-  {previewedAttachment && <FilePreviewDialog key={previewedAttachment.path} file={previewedAttachment}
-    copyOnly close={() => setAttachmentPreviewPath(undefined)} report={report} />}
+  {previewedAttachment && <OpenFilePreview key={previewedAttachment.path} file={previewedAttachment}
+    close={() => setAttachmentPreviewPath(undefined)} report={report} />}
   {!suspended && <>{!questionOpen && planPrompt && <div className="plan-composer">{planPrompt}</div>}
   {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
@@ -1843,7 +1796,7 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
         {stopping ? <LoaderCircle size={18} aria-hidden="true" /> : (localImages || !hasContent) && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
       </TooltipButton>
     </div>
-    {actionSearch && !hideComposer && pageActive && <ComposerActions ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
+    {actionSearch && !hideComposer && pageActive && <ComposerActions filesLabel={projectFolder ? '从项目文件夹添加' : '从资料空间添加'} ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
       input={input.current} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!canAddAttachments}
       pickKnowledge={knowledgeAccess && knowledge.length < 10 ? pickKnowledge : undefined}
       showKnowledgePicker={knowledgeAccess && knowledge.length < 10 ? () => {closeActions();setKnowledgePicker(true)} : undefined}
@@ -1861,8 +1814,9 @@ function Composer({ onSend, busy, placeholder, reply, clearReply, stop, stopLabe
     danger: true,
     run: () => updateQueue('withdraw', pendingWithdrawal),
   }} close={() => setPendingWithdrawal(undefined)} />}
-  {filePicker && projectReady && !questionOpen && <FilePicker key={projectFolder} root={projectFolder || '/'}
-    close={() => setFilePicker(false)} pick={addLibraryFiles} />}
+  {filePicker && projectReady && !questionOpen && (projectFolder
+    ? <FilePicker key={projectFolder} root={projectFolder} includeFolders close={() => setFilePicker(false)} pick={addLibraryFiles} />
+    : <LibraryFilePicker close={() => setFilePicker(false)} pick={addLibraryFiles} />)}
   {knowledgePicker && knowledgeAccess && !questionOpen && <KnowledgePicker title="从资料空间引用" pick={pickKnowledge} close={() => setKnowledgePicker(false)} />}
   </>}
   </>
@@ -1915,7 +1869,7 @@ function isDraftEvent(event: Event) {
 }
 
 function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: TimelineSubscriber,
-  onTitle: (id: string, value: TimelineTitle) => void, onFace?: (event?: Event) => void) {
+  onTitle?: (id: string, value: TimelineTitle) => void, onFace?: (event?: Event) => void) {
   const [timeline, setTimeline] = useState<Timeline>({
     messages: [], turns: [], events: [], pendingQuestions: [], contextOperations: [], hasOlder: false, playbackEpoch: 0, connectionEpoch: 0, liveTurns: new Set(), liveMessages: new Set(),
     turnFiles: [], timelineRevision: 0n, retryTurnId: '', retryMessageId: '', feedbackUpdates: new Map(), recoveryPending: false, heartbeatRunning: false,
@@ -2013,7 +1967,7 @@ function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: 
         ? api.getClaraTimeline({id, reactionsAfter: subscribed ? snapshotCursor : undefined}, {signal})
         : api.getTimeline({id}, {signal}))
       if (signal.aborted) return
-      if ('titlePending' in value) updateTitle.current(id, value)
+      if ('titlePending' in value) updateTitle.current?.(id, value)
       const revision = value.timelineRevision
       const invalidated = timelineRevision.current !== revision
       if (invalidated) {
@@ -2242,19 +2196,20 @@ type ContextRequest = {
 }
 type StopRequest = {turnId: string} | {contextOperationId: string} | {startingContext: ContextRequest}
 
-function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, claraTopbar, shareFace, sidebarFaceVisible, dock = false, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
+function Chat({ conversation, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, draft, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, claraTopbar, shareFace, sidebarFaceVisible, dock = false, dockPlaceholder, filePath, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
   conversation: Conversation; goHome: () => void; openConversation: (id:string, opening?: Conversation) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   openChatSearch: () => void
   choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
+  draft?: HomeComposerDraft
   activity?:ConversationActivity; pageActive:boolean; chatOpen:boolean; visible:boolean; markRead:(id:string,sequence:bigint)=>() => void
   speechCache: MessageSpeechCache
-  onTitle: (id: string, value: TimelineTitle) => void
+  onTitle?: (id: string, value: TimelineTitle) => void
   onMissing: () => void
   claraTopbar: HTMLDivElement | null
   shareFace: boolean
   sidebarFaceVisible: boolean
   subscribeTimeline: TimelineSubscriber
-  dock?: boolean; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; onActivity?: () => void; onKnowledgeChange?: () => void
+  dock?: boolean; dockPlaceholder?: string; filePath?:string; knowledgeContext?: KnowledgeChatReference; knowledgePending?: boolean; onActivity?: () => void; onKnowledgeChange?: () => void
 }) {
   const {reducedMotion, timezone} = usePreferences()
   const personalAgentDetails = useRef<HTMLButtonElement>(null)
@@ -2290,9 +2245,9 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
   const [turnTarget, setTurnTarget] = useState<string>()
   const turnTargetTimer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(turnTargetTimer.current), [])
-  const [panel, setPanel] = useState(false)
+  const [panel, setPanel] = useState<false | true | 'activity'>(false)
+  const activityButton = useRef<HTMLButtonElement>(null)
   const [startAtTop] = useState(conversation.temporary)
-  const panelRef = useRef<HTMLElement>(null)
   const [contactPlatform, setContactPlatform] = useState<string>()
   const [reply, setReply] = useState<ChatMessage>()
   const [reactionMenu, setReactionMenu] = useState<string>()
@@ -2443,7 +2398,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     if (entry.inputMessageId) turnTargetTimer.current = window.setTimeout(() => setTurnTarget(undefined), 1500)
   }
   useEffect(() => {
-    if (panel) {
+    if (panel === true) {
       void api.listDevices({}).then(value => setDevices(value.devices)).catch(report)
       void api.listChannels({}).then(value => setChannels(value.channels)).catch(report)
     }
@@ -2453,12 +2408,13 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     if (!panel) return
     function outside(event: PointerEvent) {
       const target = event.target as Element
-      if (!panelRef.current?.contains(target) && !target.closest('.floating-actions, dialog')) setPanel(false)
+      if (!target.closest('.floating-actions, dialog, [role="menu"]')) setPanel(false)
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open], [role="menu"]')) {
         setPanel(false)
-        personalAgentDetails.current?.focus()
+        const opener = panel === 'activity' ? activityButton : personalAgentDetails
+        opener.current?.focus()
       }
     }
     document.addEventListener('pointerdown', outside)
@@ -2974,9 +2930,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     {id: 'fork', name: '创建分支', icon: GitBranch, aliases: ['从当前聊天创建一个分支', '/fork'],
       disabled: branchDisabled, run: () => void branch()},
   ] : []
-  const optionsCommands = [
-    ...branchCommand, ...(conversation.clara ? [] : contextCommands),
-  ]
   const commands: ComposerCommand[] = [...branchCommand, inspectContext, ...contextCommands,
     {id: 'new-chat', name: '新建聊天', icon: MessageSquarePlus, aliases: ['打开新聊天的输入框', '/new'], run: goHome},
   ]
@@ -2985,7 +2938,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     <div className="floating-actions">
       <div className="menu-anchor chat-options">
         <IconButton ref={chatOptions} label="聊天选项" onClick={() => {
-          if (claraTopbar) setPanel(false)
+          if (conversation.clara) setPanel(false)
           setMenu(!menu)
         }}><DotsIcon /></IconButton>
         {menu && <div className="popup">
@@ -3024,11 +2977,36 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
             chatOptions.current?.focus()
             openContext()
           }}><ListTree aria-hidden="true" />{inspectContext.name}</button>
-          {optionsCommands.map(command => <button type="button" key={command.id} className="nav-row"
-            disabled={command.disabled} onClick={command.run}>{command.name}</button>)}
         </div>}
       </div>
-      {conversation.clara && <IconButton ref={personalAgentDetails} label={`${conversation.title} 详情`} aria-expanded={panel} aria-controls="clara-details" onClick={() => {setPanel(!panel);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
+      {conversation.clara && <IconButton ref={activityButton} label="个人 Agent 活动" aria-expanded={panel === 'activity'} aria-controls="agent-activity" onClick={() => {setPanel(panel === 'activity' ? false : 'activity');setMenu(false)}}><ClockIcon /></IconButton>}
+      {conversation.clara && <IconButton ref={personalAgentDetails} label={`${conversation.title} 详情`} aria-expanded={panel === true} aria-controls="clara-details" onClick={() => {setPanel(panel !== true);setMenu(false)}}><SettingsSliderIcon /></IconButton>}
+      {panel === 'activity' && <aside id="agent-activity" className="clara-panel tick-activity" aria-label="个人 Agent 活动">
+        <AgentTickPage />
+      </aside>}
+      {panel === true && <aside id="clara-details" className="clara-panel" aria-label={`${conversation.title} 资料`}>
+        <div className="clara-panel-content">
+          <div className="clara-profile">
+            <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
+              <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
+            </button>
+            <div><strong>{conversation.title}</strong><div className="subtle">{residentStatus || (messages.length?'上次活跃：'+formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }):'暂无聊天记录')}</div></div>
+          </div>
+          <div className="profile-channels">
+            {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
+              <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
+            </button>)}
+          </div>
+          <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
+          <section><h3>SSH 连接</h3>
+            {devices.length === 0 && <p className="subtle">暂无 SSH 连接</p>}
+            {devices.map(device => <div key={device.alias} className="profile-device">
+              <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
+              <div>{device.alias}<small>{!device.enabled && '未启用 · '}{deviceTestLabel(device)}</small></div>
+            </div>)}
+          </section>
+        </div>
+      </aside>}
     </div>
   )
   const claraIdentity = conversation.clara && <div className="clara-identity">
@@ -3040,7 +3018,7 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
     </button>
   </div>
 
-  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat') + (panel ? ' with-panel':'')}
+  return <div className={'chat-layout ' + (conversation.clara ? 'clara-chat' : 'ordinary-chat')}
     data-color={conversation.color} data-start-at-top={startAtTop || undefined} data-mobile-topbar={!!claraTopbar || undefined}>
     {claraTopbar ? createPortal(<>{claraIdentity}{chatActions}</>, claraTopbar) : chatActions}
     <div className="chat-center">
@@ -3089,8 +3067,8 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dock ? knowledgeContext?.pageId ? '处理此页面…' : '询问此空间…' : '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
-          plan={plan} commands={commands} openChatSearch={openChatSearch} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
+        {!conversation.archived && <Composer suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
+          draft={draft} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
           queueReceipt={conversation.clara ? id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined} : undefined}
@@ -3099,31 +3077,6 @@ function Chat({ conversation, branchSource, onTitle, goHome, openConversation, o
           stop={manualContextAction || stopTurnId ? stopChat : undefined} stopping={stopping}
           stopLabel={manualContextAction ? manualContextAction === 'fold' ? '停止折叠' : '停止压缩' : undefined} />}
       </div>
-      {panel && <aside ref={panelRef} id="clara-details" className="clara-panel" aria-label={`${conversation.title} 资料`}>
-        <IconButton label="关闭详情" className="icon profile-close" onClick={() => setPanel(false)}><X /></IconButton>
-        <div className="clara-panel-content">
-          <div className="clara-profile">
-            <button className="profile-avatar" aria-label={`定制 ${conversation.title}`} onClick={()=>setCustomize(true)}>
-              <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} /><span><SquarePen /></span>
-            </button>
-            <div><strong>{conversation.title}</strong><div className="subtle">{residentStatus || (messages.length?'上次活跃：'+formatAccountTime(messages.at(-1)!.createdAt, timezone, { month: 'numeric', day: 'numeric', ...clockTime }):'暂无聊天记录')}</div></div>
-          </div>
-          <div className="profile-channels">
-            {channelPlatforms.map(({id,label,icon:Icon}) => <button key={id} onClick={()=>{setPanel(false);setContactPlatform(id)}} aria-label={'绑定 '+label}>
-              <Icon /><span>{label}</span>{channels.some(channel=>channel.platform===id && channel.enabled) && <i aria-label="已连接" />}
-            </button>)}
-          </div>
-          <div className="device-local"><span className="workspace-symbol"><FolderIcon /></span><div>{conversation.title} 的工作空间<div className="subtle">账号沙盒 · 已就绪</div></div></div>
-          <section><h3>SSH 连接</h3>
-            {devices.length === 0 && <p className="subtle">暂无 SSH 连接</p>}
-            {devices.map(device => <div key={device.alias} className="profile-device">
-              <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
-              <div>{device.alias}<small>{!device.enabled && '未启用 · '}{deviceTestLabel(device)}</small></div>
-            </div>)}
-          </section>
-          <section><h3>近期活动</h3><p className="subtle">{running?.state==='queued'?'任务已排队':running?'任务执行中':turns.length?'最近任务已结束':'最近无活动'}</p></section>
-        </div>
-      </aside>}
     </div>
     {contactPlatform && <Dialog title="绑定聊天渠道" className="contact-dialog" close={()=>{setContactPlatform(undefined);setPanel(true)}}>
       <ClaraAvatar size="large" path={conversation.avatarPath} color={conversation.color} name={conversation.title} />
@@ -3273,23 +3226,20 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   </article>
 }
 
-async function uploadAttachment(file: File, path: string, signal: AbortSignal) {
-  const result = await uploadResource({kind:'conversation_upload', path}, file, {signal})
-  checkHttpResponse(result, '无法上传附件')
-  return path
-}
-
-function SettingsPage({ report, section, openFiles, account, updateAccount, revokeCurrent, securityReturn, consumeSecurityReturn }: {
-  section: Section; openFiles: () => void; report: ErrorHandler
-  account: Account; updateAccount: (account: Account) => void; revokeCurrent: () => Promise<void>
+function SettingsPage({ report, section, openFiles, openSetting, account, subscriptionName, updateAccount, revokeCurrent, securityReturn, consumeSecurityReturn }: {
+  section: SettingsSection; openFiles: () => void; report: ErrorHandler
+  openSetting: (section: SettingsSection) => void
+  subscriptionName?: string
+  account: Account; updateAccount: (account: Account) => void; revokeCurrent: (revoked?: boolean) => Promise<void>
   securityReturn?: SecurityReturn; consumeSecurityReturn: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => {
-    if (section === 'account' && securityReturn) heading.current?.focus({preventScroll: true})
-  }, [section, securityReturn])
-  return <section className={'page-content settings-content' + (section === 'account' ? ' account-settings-content' : '')}>
-    <PageHeading title={settingsSections.find(item => item[0] === section)?.[1] ?? '设置'} headingRef={heading} />
+    heading.current?.focus({preventScroll: true})
+  }, [section])
+  const accountActions = {account, updateAccount, revokeCurrent, securityReturn, consumeSecurityReturn}
+  return <section className="page-content settings-content">
+    <PageHeading title={settingsTitle(section)} headingRef={heading} />
     {section==='personalization' && <>
       <GlobalInstructions />
       <ImportantMemory />
@@ -3302,10 +3252,13 @@ function SettingsPage({ report, section, openFiles, account, updateAccount, revo
     {section==='devices' && <Connections report={report} />}
     {section==='general' && <>
       <GeneralSettings />
-      {nativeDesktop ? <DesktopSettings report={report} /> : <PwaSettings />}
+      <PwaSettings />
     </>}
-    {section==='account' && <AccountSettings account={account} updateAccount={updateAccount} revokeCurrent={revokeCurrent}
-      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} report={report} />}
+    {section==='account' && <AccountDetails {...accountActions} subscriptionName={subscriptionName} />}
+    {(section==='security' || section==='securityPasskeys') && <AccountSecurity {...accountActions} open={openSetting} passkeys={section==='securityPasskeys'} />}
+    {section==='securityApiKey' && <ModelAPIKeySettings key={account.id} active report={report} />}
+    {section==='securitySessions' && <AccountSessions accountId={account.id} revokeCurrent={revokeCurrent} />}
+    {section==='securityHistory' && <AccountSecurityHistory key={account.id} />}
   </section>
 }
 
@@ -3330,14 +3283,14 @@ type AppStartup = {
   oidcToken: string | null
   initialAuthError: string
   initialSecurityReturn: SecurityReturn | undefined
+  initialMfaChallenge: string | null
 }
 
-function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: AppStartup) {
+function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, initialMfaChallenge}: AppStartup) {
   const [account, setAccount] = useState<Account>()
-  const [desktopLocation, setDesktopLocation] = useState<DesktopStatus['location']>()
   const [securityReturn, setSecurityReturn] = useState(initialSecurityReturn)
   const consumeSecurityReturn = useCallback(() => setSecurityReturn(undefined), [])
-  const [loading, setLoading] = useState(() => nativeDesktop || !!sessionToken() || !!loginGrant || !!oidcToken)
+  const [loading, setLoading] = useState(() => !initialMfaChallenge && (!!sessionToken() || !!loginGrant || !!oidcToken))
   const [path, setPath] = useState(() => location.pathname)
   const [inviteToken, setInviteToken] = useState(() => shareInviteToken(location.pathname, location.hash))
   const activePath = useRef(path)
@@ -3350,6 +3303,7 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
   >()
   const pendingGrant = useRef(loginGrant)
   const pendingOIDC = useRef(oidcToken)
+  const pendingMfa = useRef(initialMfaChallenge)
   const clearPendingOIDC = useCallback(() => {
     pendingOIDC.current = null
     sessionStorage.removeItem(pendingOIDCTokenKey)
@@ -3359,6 +3313,7 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
   const savedHash = location.pathname === appPages.home ? location.hash : history.state?.workspaceHash
   const workspaceHash = useRef(typeof savedHash === 'string' && savedHash.startsWith('#chat=') ? savedHash : '')
   const section = adminSection(path)
+  const settings = settingsSection(path)
   const sharedRoute = sharedStorageRoute(path)
   const spaceRoute = sharedRoute ? {} : knowledgeRoute(path)
   const adminRequested = canonicalPagePath(path) === appPages.admin || section !== undefined
@@ -3371,11 +3326,8 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
     setAttempt(value => value + 1)
   }, [])
 
-  async function switchAccount() {
-    if (loading) return
-    setLoading(true)
+  function switchAccount() {
     try {
-      if (nativeDesktop) await nativeRequest('logout')
       sessionStorage.removeItem(tokenKey)
       localStorage.removeItem(tokenKey)
       pendingGrant.current = null
@@ -3384,29 +3336,16 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
       setRestoreFailure(undefined)
     } catch (reason) {
       report(reason)
-    } finally {
-      setLoading(false)
     }
   }
 
   useRetryOnReconnect(!loading && restoreFailure === 'connection' && !pendingGrant.current, retryRestore)
 
-  useEffect(() => {
-    if (!nativeDesktop || !account) return
-    const controller = new AbortController()
-    const timer = setInterval(() => {
-      void nativeRequest<DesktopStatus>('status', {}, controller.signal).then(status => {
-        if (controller.signal.aborted || status.authenticated) return
-        setAccount(undefined)
-      }).catch(() => {})
-    }, 5000)
-    return () => { clearInterval(timer); controller.abort() }
-  }, [account?.id])
-
-  function navigateAdmin(next: AdminSection, replace = false) {
-    const destination = adminPath(next)
+  function navigateManagement(destination: string, replace = false) {
     if (location.pathname !== destination) {
-      const state = {workspaceHash: workspaceHash.current}
+      const workspaceReturn = isManagementPath(location.pathname) ? workspaceReturnPath(history.state?.workspaceReturn, location.origin)
+        : location.pathname + location.search + location.hash
+      const state = {workspaceHash: workspaceHash.current, workspaceReturn}
       if (replace) history.replaceState(state, '', destination)
       else history.pushState(state, '', destination)
     }
@@ -3418,6 +3357,13 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
     if (replace) history.replaceState(null, '', destination)
     else history.pushState(null, '', destination)
     setPath(appPages.home)
+  }
+
+  function leaveManagement() {
+    const destination = workspaceReturnPath(history.state?.workspaceReturn, location.origin)
+    if (!destination) return returnToWorkspace()
+    history.pushState({workspaceHash: workspaceHash.current}, '', destination)
+    setPath(location.pathname)
   }
 
   function updateSpaceRoute(route?: KnowledgeRoute) {
@@ -3448,8 +3394,8 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
 
   function updateWorkspace(id: string) {
     workspaceHash.current = conversationHash(id)
-    if (location.pathname === appPages.home) history.replaceState(null, '', appPages.home + workspaceHash.current)
-    else history.replaceState({workspaceHash: workspaceHash.current}, '', location.href)
+    if (location.pathname === appPages.home) history.replaceState(history.state, '', appPages.home + location.search + workspaceHash.current)
+    else history.replaceState({...history.state, workspaceHash: workspaceHash.current}, '', location.href)
   }
 
   useEffect(() => {
@@ -3460,7 +3406,7 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
         return
       }
       if (location.pathname === appPages.home && location.hash !== workspaceHash.current) {
-        history.replaceState(null, '', appPages.home + workspaceHash.current)
+        history.replaceState(history.state, '', appPages.home + location.search + workspaceHash.current)
       }
       setPath(location.pathname)
       setInviteToken(shareInviteToken(location.pathname, location.hash))
@@ -3486,7 +3432,7 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
     } else if (section) {
       localStorage.setItem('clara.admin.last', section)
     } else {
-      navigateAdmin(rememberedAdminSection(), true)
+      navigateManagement(adminPath(rememberedAdminSection()), true)
     }
   }, [account, path])
 
@@ -3511,12 +3457,6 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
     async function restore() {
       try {
         const options = {signal: controller.signal, timeoutMs: 15000}
-        if (nativeDesktop) {
-          const status = await nativeRequest<DesktopStatus>('status', {}, controller.signal)
-          if (controller.signal.aborted || !status.authenticated) return
-          setDesktopInstance(status.instance)
-          setDesktopLocation(status.location)
-        }
         if (oidc) {
           const account = await acceptBrowserSession(oidc, controller.signal)
           if (controller.signal.aborted) return
@@ -3533,7 +3473,6 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
         if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
         setAccount(result.account)
         setRestoreFailure(undefined)
-        if (nativeDesktop) probeServer()
       } catch (reason) {
         if (oidc ? controller.signal.aborted : !current()) return
         const code = errorReason(reason)
@@ -3576,21 +3515,22 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
       {!disconnected && <button type="button" className="primary" disabled={loading} onClick={retryRestore}>
         {loading ? '正在重试…' : '重试'}
       </button>}
-      {restoreNotice && <button type="button" className="chip" disabled={loading} onClick={() => void switchAccount()}>切换账号</button>}
+      {restoreNotice && <button type="button" className="chip" disabled={loading} onClick={switchAccount}>切换账号</button>}
     </section>
   </main>
   if (loading) return <main className="login" aria-busy="true">{disconnected ? <div className="login-card">
     <ClaraMark /><AppNotices />
   </div> : <ClaraMark />}</main>
-  if (!account && nativeDesktop) return <DesktopLogin onLogin={retryRestore} notice={linkError} mark={<ClaraMark />} />
   function signedIn(value: Account) {
+    pendingMfa.current = null
     setLinkError('')
     setAccount(value)
     consumeSecurityReturn()
   }
   if (canonicalPagePath(path) === appPages.shareInvite) return <ShareLanding key={`${inviteToken ?? ''}:${account?.id ?? ''}`}
     token={inviteToken} identity={account ? accountIdentity(account) : undefined} notices={<AppNotices />}
-    login={<Login onLogin={signedIn} notice={linkError} inviteToken={inviteToken} />}
+    login={<Login onLogin={signedIn} notice={linkError} inviteToken={inviteToken} initialMfaChallenge={pendingMfa.current}
+      cancelInitialMfa={() => { pendingMfa.current = null }} />}
     open={destination => {
       history.replaceState({workspaceHash: workspaceHash.current}, '', destination)
       setPath(destination)
@@ -3601,17 +3541,19 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn}: A
       setLinkError('登录信息无效或已过期')
       setAccount(undefined)
     }} />
-  if (!account) return <Login onLogin={signedIn} notice={linkError} />
+  if (!account) return <Login onLogin={signedIn} notice={linkError} initialMfaChallenge={pendingMfa.current}
+    cancelInitialMfa={() => { pendingMfa.current = null }} />
   if (canonicalPagePath(path) === appPages.desktopAuthorize) return <DesktopAuthorization identity={accountIdentity(account)} mark={<ClaraMark />} />
   return <UploadTasksProvider key={account.id}><Shell account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
-      openAdmin={navigateAdmin} leaveAdmin={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
+      openAdmin={next=>navigateManagement(adminPath(next))} settings={settings} openSettings={next=>navigateManagement(settingsPath(next))}
+      leaveManagement={leaveManagement} openWorkspace={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
       sharedRoute={sharedRoute} updateSharedStorage={updateSharedStorage}
       calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}
-      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} desktopLocation={desktopLocation} /></UploadTasksProvider>
+      securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} /></UploadTasksProvider>
 }
 
 export function Application(startup: AppStartup) {
   const {status} = useServerStatus()
-  return <PwaProvider serverAvailable={status === 'reachable'} enabled={!nativeDesktop}><App {...startup} /></PwaProvider>
+  return <PwaProvider serverAvailable={status === 'reachable'}><App {...startup} /></PwaProvider>
 }

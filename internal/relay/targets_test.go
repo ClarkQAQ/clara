@@ -40,7 +40,7 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err := testutil.Account(ctx, root, "account", "routing@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	authenticator := auth.Service{DB: root}
+	authenticator := auth.Service{DB: root, Config: cfg}
 	actor := audit.Actor{Identity: "account"}
 	apiKey, _, err := authenticator.RotateKey(ctx, actor)
 	if err != nil {

@@ -24,6 +24,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/db/ent/oidcidentity"
 	"clara/internal/db/entstore"
+	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -395,7 +396,7 @@ func setupOIDCTest(t *testing.T, databaseURL string) (Service, *OIDC, *oidcFixtu
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour, OIDCProviders: "fixture|" + provider.server.URL + "|fixture|secret"}
+	cfg := config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey, OIDCProviders: "fixture|" + provider.server.URL + "|fixture|secret"}
 	auth := Service{DB: store, Config: cfg}
 	flow, err := NewOIDC(auth, cfg)
 	if err != nil {

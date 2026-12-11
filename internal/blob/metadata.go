@@ -82,8 +82,11 @@ func mergeMeta(current, patch map[string]any) map[string]any {
 }
 
 func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, operation string, entry *ent.File, oldPath string, changed bool) error {
+	if entry.LibraryHidden {
+		return nil
+	}
 	insert := tx.StorageChange.Create().SetAccountID(account).SetScope(string(s.kind)).
-		SetOperation(operation).SetNodeID(entry.ID).SetPath(entry.Path).SetMetaRevision(entry.MetaRevision).
+		SetOperation(operation).SetNodeID(entry.ID).SetPublicID(entry.PublicID).SetPath(entry.Path).SetMetaRevision(entry.MetaRevision).
 		SetCreatedAt(time.Now().UnixMilli())
 	if entry.Digest != nil {
 		insert.SetRevision(*entry.Digest)

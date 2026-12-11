@@ -59,6 +59,7 @@ func (StorageChange) Fields() []ent.Field {
 		field.String("scope").Immutable(),
 		field.String("operation").Immutable(),
 		field.Int64("node_id").Immutable(),
+		field.String("public_id").Default(""),
 		field.Bytes("path").Immutable(),
 		field.Bytes("previous_path").Optional().Immutable(),
 		field.String("revision").Default("").Immutable(),

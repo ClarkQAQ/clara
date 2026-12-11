@@ -31,16 +31,17 @@
   line-height: calc(20 / 14);
 }
 .settings-content {
-  width: min(100%, 792px);
+  --settings-content-max-width: 792px;
+  width: min(100%, var(--page-width-override, var(--settings-content-max-width)));
   min-width: 0;
   padding: 28px 32px 48px;
   scrollbar-gutter: stable both-edges;
 }
 .settings-content.admin-content {
-  width: min(100%, 1160px);
+  --settings-content-max-width: 1160px;
 }
 .settings-content.admin-content.admin-compact-content {
-  width: min(100%, 824px);
+  --settings-content-max-width: 824px;
 }
 .settings-content h1 {
   font-size: var(--page-title-size);
@@ -149,7 +150,7 @@
   min-height: 32px;
   padding-block: 5px;
 }
-.admin-content .panel-filters label:has(input[type='datetime-local']) {
+.admin-content .panel-filters .date-time-field {
   flex-basis: 176px;
 }
 .admin-content .panel-filters label {
@@ -515,6 +516,9 @@ code {
 }
 .thinking-status {
   font-size: 1rem;
+}
+:root[data-full-width='true'] {
+  --page-width-override: 100%;
 }
 [data-full-width='true'] .chat-layout {
   --content: 100%;

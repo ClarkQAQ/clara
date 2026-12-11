@@ -28,11 +28,12 @@ func backupAuthFixture(t *testing.T, databaseURL string, key byte) (Service, *se
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	box, err := secret.New(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{key}, 32)))
+	encodedKey := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{key}, 32))
+	box, err := secret.New(encodedKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Service{DB: db, Config: config.Env{Registration: true, SessionTTL: time.Hour, Passkeys: true}}, box
+	return Service{DB: db, Config: config.Env{Registration: true, SessionTTL: time.Hour, Passkeys: true, SecretsConfigKey: encodedKey}}, box
 }
 
 func backupActor(t *testing.T, service Service, email string) (audit.Actor, string) {
@@ -178,6 +179,19 @@ func exerciseAccountBackupRoundTrip(t *testing.T, sourceDSN, targetDSN string) {
 	if plan := preview(values, true, targetBox, keys.RPID()); plan.Updated != 0 || plan.Skipped != 1 {
 		t.Fatalf("unchanged overwrite: %d updated, %d skipped", plan.Updated, plan.Skipped)
 	}
+	activeKey, err := target.APIKey(ctx, actor.Identity)
+	if err != nil || activeKey.Token == "" || activeKey.Token == apiToken {
+		t.Fatalf("first read did not replace the digest-only API key: %v", err)
+	}
+	if _, err := target.AuthenticateKey(ctx, "Bearer "+apiToken); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("restored digest-only API key remains active after first read: %v", err)
+	}
+	if accountID, err := target.AuthenticateKey(ctx, "Bearer "+activeKey.Token); err != nil || accountID != actor.Identity {
+		t.Fatalf("API key issued on first read: %q, %v", accountID, err)
+	}
+	if current, err := target.APIKey(ctx, actor.Identity); err != nil || current != activeKey {
+		t.Fatalf("repeated read changed the API key: %v", err)
+	}
 	targetPasskeys, err := NewPasskeys(target, target.Config, targetBox)
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +201,7 @@ func exerciseAccountBackupRoundTrip(t *testing.T, sourceDSN, targetDSN string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, loginToken, err := targetKeys.FinishLogin(ctx, login.ID, device.assertion(t, targetKeys, login, targetKeys.Origin(), 1, true))
+	_, signedIn, err := targetKeys.FinishLogin(ctx, login.ID, device.assertion(t, targetKeys, login, targetKeys.Origin(), 1, true))
 	if err != nil {
 		t.Fatalf("restored passkey sign-in: %v", err)
 	}
@@ -201,14 +215,21 @@ func exerciseAccountBackupRoundTrip(t *testing.T, sourceDSN, targetDSN string) {
 	if err := apply([]BackupAccount{updated}, true, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := target.AuthenticateSession(ctx, "Bearer "+loginToken); !errors.Is(err, ErrCredentials) {
+	if _, err := target.AuthenticateSession(ctx, "Bearer "+signedIn.Token); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("updated account session remains active: %v", err)
 	}
 	if _, _, err := target.Redeem(ctx, grant); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("updated account sign-in grant remains active: %v", err)
 	}
-	if _, err := target.AuthenticateKey(ctx, "Bearer "+apiToken); !errors.Is(err, ErrCredentials) {
-		t.Fatalf("removed relay API key remains active: %v", err)
+	if _, err := target.AuthenticateKey(ctx, "Bearer "+activeKey.Token); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("overwritten relay API key remains active: %v", err)
+	}
+	replacement, err := target.APIKey(ctx, actor.Identity)
+	if err != nil || replacement.Token == "" {
+		t.Fatalf("replacement API key is missing after overwrite: %v", err)
+	}
+	if accountID, err := target.AuthenticateKey(ctx, "Bearer "+replacement.Token); err != nil || accountID != actor.Identity {
+		t.Fatalf("replacement API key: %q, %v", accountID, err)
 	}
 
 	duplicate := values[0]
@@ -233,6 +254,43 @@ func exerciseAccountBackupRoundTrip(t *testing.T, sourceDSN, targetDSN string) {
 	}
 	if _, err := target.AuthenticateSession(ctx, targetBearer); err != nil {
 		t.Fatalf("current administrator lost access: %v", err)
+	}
+	legacy := BackupAccount{ID: "legacy_account", Email: "legacy@example.test", PasswordHash: values[0].PasswordHash}
+	if err := apply([]BackupAccount{legacy}, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := target.APIKey(ctx, legacy.ID); err != nil || info.Token == "" {
+		t.Fatalf("new account imported without an API key: %v", err)
+	}
+}
+
+func TestAccountBackupPreservesReadableKeyForMatchingDigest(t *testing.T) {
+	ctx := t.Context()
+	service, box := backupAuthFixture(t, "", 1)
+	actor, _ := backupActor(t, service, "owner@example.test")
+	current, err := service.APIKey(ctx, actor.Identity)
+	if err != nil || current.Token == "" {
+		t.Fatalf("default API key is missing: %v", err)
+	}
+	if err := service.write(ctx, func(tx *ent.Tx) error {
+		values, err := service.ExportBackupAccounts(ctx, tx, box)
+		if err != nil {
+			return err
+		}
+		values[0].APIKey.CreatedAt++
+		plan, err := service.PlanBackupAccounts(ctx, tx, box, actor, values, true, nil, "")
+		if err != nil {
+			return err
+		}
+		if plan.Updated != 1 {
+			t.Fatalf("timestamp change was not applied: %+v", plan.Issues)
+		}
+		return service.ApplyBackupAccounts(ctx, tx, box, plan, nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if updated, err := service.APIKey(ctx, actor.Identity); err != nil || updated.Token != current.Token || updated.CreatedAt != current.CreatedAt+1 {
+		t.Fatalf("matching digest did not retain the token and update the timestamp: %v", err)
 	}
 }
 

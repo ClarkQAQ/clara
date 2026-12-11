@@ -53,6 +53,10 @@ func Record(ctx context.Context, tx *ent.Tx, actor Actor, action, target string,
 	if actor.Origin == "" {
 		actor.Origin = actor.Identity
 	}
+	client, err := securityClient(ctx, tx, actor, action, target)
+	if err != nil {
+		return err
+	}
 	ids := []string{actor.Origin, actor.Identity}
 	targetAccount := ""
 	if strings.HasPrefix(action, "account.") {
@@ -70,7 +74,8 @@ func Record(ctx context.Context, tx *ent.Tx, actor Actor, action, target string,
 	}
 	create := tx.AuditEntry.Create().SetActorID(actor.Origin).SetIdentityID(actor.Identity).
 		SetAction(action).SetTargetID(target).SetCreatedAt(time.Now().UnixMilli()).
-		SetActorName(labels[actor.Origin]).SetIdentityName(labels[actor.Identity]).SetTargetName(labels[targetAccount])
+		SetActorName(labels[actor.Origin]).SetIdentityName(labels[actor.Identity]).SetTargetName(labels[targetAccount]).
+		SetClientType(client.Type).SetBrowser(client.Browser).SetPlatform(client.Platform).SetDeviceName(client.DeviceName)
 	if payload[0] != nil {
 		create.SetBeforeJSON(payload[0])
 	}

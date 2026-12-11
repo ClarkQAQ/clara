@@ -28,7 +28,7 @@ func cachedAuthFixture(t *testing.T) Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}
+	return Service{DB: store, Config: config.Env{SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
 }
 
 func issueCachedBearer(t *testing.T, service Service) (string, string) {
@@ -95,10 +95,11 @@ func TestCredentialCachesReuseAndInvalidate(t *testing.T) {
 	if err := service.RevokeSession(ctx, audit.Actor{Identity: cachedAccountID}, otherDigest); err != nil {
 		t.Fatal(err)
 	}
+	queriesAfterRevoke := sessions.Load()
 	if _, err := service.AuthenticateSession(ctx, other); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("revoked session: %v", err)
 	}
-	if _, err := service.AuthenticateSession(ctx, current); err != nil || sessions.Load() != 3 {
+	if _, err := service.AuthenticateSession(ctx, current); err != nil || sessions.Load() != queriesAfterRevoke+1 {
 		t.Fatalf("single revoke evicted another session: %d queries, %v", sessions.Load(), err)
 	}
 

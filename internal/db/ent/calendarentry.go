@@ -25,20 +25,10 @@ type CalendarEntry struct {
 	Title string `json:"title,omitempty"`
 	// Notes holds the value of the "notes" field.
 	Notes string `json:"notes,omitempty"`
-	// Location holds the value of the "location" field.
-	Location string `json:"location,omitempty"`
 	// SearchText holds the value of the "search_text" field.
 	SearchText string `json:"search_text,omitempty"`
-	// StartDate holds the value of the "start_date" field.
-	StartDate string `json:"start_date,omitempty"`
-	// EndDate holds the value of the "end_date" field.
-	EndDate string `json:"end_date,omitempty"`
 	// DueDate holds the value of the "due_date" field.
 	DueDate string `json:"due_date,omitempty"`
-	// StartAt holds the value of the "start_at" field.
-	StartAt *int64 `json:"start_at,omitempty"`
-	// EndAt holds the value of the "end_at" field.
-	EndAt *int64 `json:"end_at,omitempty"`
 	// DueAt holds the value of the "due_at" field.
 	DueAt *int64 `json:"due_at,omitempty"`
 	// CompletedAt holds the value of the "completed_at" field.
@@ -80,9 +70,9 @@ func (*CalendarEntry) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case calendarentry.FieldStartAt, calendarentry.FieldEndAt, calendarentry.FieldDueAt, calendarentry.FieldCompletedAt, calendarentry.FieldCreatedAt, calendarentry.FieldUpdatedAt, calendarentry.FieldVersion:
+		case calendarentry.FieldDueAt, calendarentry.FieldCompletedAt, calendarentry.FieldCreatedAt, calendarentry.FieldUpdatedAt, calendarentry.FieldVersion:
 			values[i] = new(sql.NullInt64)
-		case calendarentry.FieldID, calendarentry.FieldAccountID, calendarentry.FieldKind, calendarentry.FieldTitle, calendarentry.FieldNotes, calendarentry.FieldLocation, calendarentry.FieldSearchText, calendarentry.FieldStartDate, calendarentry.FieldEndDate, calendarentry.FieldDueDate:
+		case calendarentry.FieldID, calendarentry.FieldAccountID, calendarentry.FieldKind, calendarentry.FieldTitle, calendarentry.FieldNotes, calendarentry.FieldSearchText, calendarentry.FieldDueDate:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -129,49 +119,17 @@ func (_m *CalendarEntry) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Notes = value.String
 			}
-		case calendarentry.FieldLocation:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field location", values[i])
-			} else if value.Valid {
-				_m.Location = value.String
-			}
 		case calendarentry.FieldSearchText:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field search_text", values[i])
 			} else if value.Valid {
 				_m.SearchText = value.String
 			}
-		case calendarentry.FieldStartDate:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field start_date", values[i])
-			} else if value.Valid {
-				_m.StartDate = value.String
-			}
-		case calendarentry.FieldEndDate:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field end_date", values[i])
-			} else if value.Valid {
-				_m.EndDate = value.String
-			}
 		case calendarentry.FieldDueDate:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field due_date", values[i])
 			} else if value.Valid {
 				_m.DueDate = value.String
-			}
-		case calendarentry.FieldStartAt:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field start_at", values[i])
-			} else if value.Valid {
-				_m.StartAt = new(int64)
-				*_m.StartAt = value.Int64
-			}
-		case calendarentry.FieldEndAt:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field end_at", values[i])
-			} else if value.Valid {
-				_m.EndAt = new(int64)
-				*_m.EndAt = value.Int64
 			}
 		case calendarentry.FieldDueAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -258,30 +216,11 @@ func (_m *CalendarEntry) String() string {
 	builder.WriteString("notes=")
 	builder.WriteString(_m.Notes)
 	builder.WriteString(", ")
-	builder.WriteString("location=")
-	builder.WriteString(_m.Location)
-	builder.WriteString(", ")
 	builder.WriteString("search_text=")
 	builder.WriteString(_m.SearchText)
 	builder.WriteString(", ")
-	builder.WriteString("start_date=")
-	builder.WriteString(_m.StartDate)
-	builder.WriteString(", ")
-	builder.WriteString("end_date=")
-	builder.WriteString(_m.EndDate)
-	builder.WriteString(", ")
 	builder.WriteString("due_date=")
 	builder.WriteString(_m.DueDate)
-	builder.WriteString(", ")
-	if v := _m.StartAt; v != nil {
-		builder.WriteString("start_at=")
-		builder.WriteString(fmt.Sprintf("%v", *v))
-	}
-	builder.WriteString(", ")
-	if v := _m.EndAt; v != nil {
-		builder.WriteString("end_at=")
-		builder.WriteString(fmt.Sprintf("%v", *v))
-	}
 	builder.WriteString(", ")
 	if v := _m.DueAt; v != nil {
 		builder.WriteString("due_at=")

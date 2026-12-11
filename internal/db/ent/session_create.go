@@ -80,6 +80,20 @@ func (_c *SessionCreate) SetNillableSecurityVerifiedAt(v *int64) *SessionCreate 
 	return _c
 }
 
+// SetAuthenticatorID sets the "authenticator_id" field.
+func (_c *SessionCreate) SetAuthenticatorID(v string) *SessionCreate {
+	_c.mutation.SetAuthenticatorID(v)
+	return _c
+}
+
+// SetNillableAuthenticatorID sets the "authenticator_id" field if the given value is not nil.
+func (_c *SessionCreate) SetNillableAuthenticatorID(v *string) *SessionCreate {
+	if v != nil {
+		_c.SetAuthenticatorID(*v)
+	}
+	return _c
+}
+
 // SetDesktop sets the "desktop" field.
 func (_c *SessionCreate) SetDesktop(v bool) *SessionCreate {
 	_c.mutation.SetDesktop(v)
@@ -267,6 +281,10 @@ func (_c *SessionCreate) defaults() {
 		v := session.DefaultSecurityVerifiedAt
 		_c.mutation.SetSecurityVerifiedAt(v)
 	}
+	if _, ok := _c.mutation.AuthenticatorID(); !ok {
+		v := session.DefaultAuthenticatorID
+		_c.mutation.SetAuthenticatorID(v)
+	}
 	if _, ok := _c.mutation.Desktop(); !ok {
 		v := session.DefaultDesktop
 		_c.mutation.SetDesktop(v)
@@ -309,6 +327,9 @@ func (_c *SessionCreate) check() error {
 	}
 	if _, ok := _c.mutation.SecurityVerifiedAt(); !ok {
 		return &ValidationError{Name: "security_verified_at", err: errors.New(`ent: missing required field "Session.security_verified_at"`)}
+	}
+	if _, ok := _c.mutation.AuthenticatorID(); !ok {
+		return &ValidationError{Name: "authenticator_id", err: errors.New(`ent: missing required field "Session.authenticator_id"`)}
 	}
 	if _, ok := _c.mutation.Desktop(); !ok {
 		return &ValidationError{Name: "desktop", err: errors.New(`ent: missing required field "Session.desktop"`)}
@@ -387,6 +408,10 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SecurityVerifiedAt(); ok {
 		_spec.SetField(session.FieldSecurityVerifiedAt, field.TypeInt64, value)
 		_node.SecurityVerifiedAt = value
+	}
+	if value, ok := _c.mutation.AuthenticatorID(); ok {
+		_spec.SetField(session.FieldAuthenticatorID, field.TypeString, value)
+		_node.AuthenticatorID = value
 	}
 	if value, ok := _c.mutation.Desktop(); ok {
 		_spec.SetField(session.FieldDesktop, field.TypeBool, value)
@@ -601,6 +626,18 @@ func (u *SessionUpsert) AddSecurityVerifiedAt(v int64) *SessionUpsert {
 	return u
 }
 
+// SetAuthenticatorID sets the "authenticator_id" field.
+func (u *SessionUpsert) SetAuthenticatorID(v string) *SessionUpsert {
+	u.Set(session.FieldAuthenticatorID, v)
+	return u
+}
+
+// UpdateAuthenticatorID sets the "authenticator_id" field to the value that was provided on create.
+func (u *SessionUpsert) UpdateAuthenticatorID() *SessionUpsert {
+	u.SetExcluded(session.FieldAuthenticatorID)
+	return u
+}
+
 // SetDesktop sets the "desktop" field.
 func (u *SessionUpsert) SetDesktop(v bool) *SessionUpsert {
 	u.Set(session.FieldDesktop, v)
@@ -808,6 +845,20 @@ func (u *SessionUpsertOne) AddSecurityVerifiedAt(v int64) *SessionUpsertOne {
 func (u *SessionUpsertOne) UpdateSecurityVerifiedAt() *SessionUpsertOne {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateSecurityVerifiedAt()
+	})
+}
+
+// SetAuthenticatorID sets the "authenticator_id" field.
+func (u *SessionUpsertOne) SetAuthenticatorID(v string) *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetAuthenticatorID(v)
+	})
+}
+
+// UpdateAuthenticatorID sets the "authenticator_id" field to the value that was provided on create.
+func (u *SessionUpsertOne) UpdateAuthenticatorID() *SessionUpsertOne {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateAuthenticatorID()
 	})
 }
 
@@ -1198,6 +1249,20 @@ func (u *SessionUpsertBulk) AddSecurityVerifiedAt(v int64) *SessionUpsertBulk {
 func (u *SessionUpsertBulk) UpdateSecurityVerifiedAt() *SessionUpsertBulk {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateSecurityVerifiedAt()
+	})
+}
+
+// SetAuthenticatorID sets the "authenticator_id" field.
+func (u *SessionUpsertBulk) SetAuthenticatorID(v string) *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.SetAuthenticatorID(v)
+	})
+}
+
+// UpdateAuthenticatorID sets the "authenticator_id" field to the value that was provided on create.
+func (u *SessionUpsertBulk) UpdateAuthenticatorID() *SessionUpsertBulk {
+	return u.Update(func(s *SessionUpsert) {
+		s.UpdateAuthenticatorID()
 	})
 }
 

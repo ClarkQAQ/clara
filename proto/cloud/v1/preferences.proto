@@ -70,6 +70,10 @@ message SidebarSettings {
   bool hide_project_chats = 6;
   // Conversation type filter, one of all, ordinary, or project. Empty leaves it unset.
   string chat_type = 7;
+  // Ordered workspace destination identifiers.
+  repeated string destination_order = 8;
+  // Destinations displayed in the More menu.
+  repeated string hidden_destinations = 9;
 }
 
 // Message composer preferences for the current account.

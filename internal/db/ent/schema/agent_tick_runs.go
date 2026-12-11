@@ -50,5 +50,6 @@ func (AgentTickRun) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("agent_id", "id").StorageKey("agent_tick_history"),
 		index.Fields("agent_id").Unique().StorageKey("agent_tick_active").Annotations(entsql.IndexWhere("state='running'")),
+		index.Fields("started_at").StorageKey("agent_tick_retention"),
 	}
 }

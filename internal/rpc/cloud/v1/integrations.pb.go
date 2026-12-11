@@ -1995,6 +1995,9 @@ func (x *AgentTickRun) GetDeliveries() []*AgentTickDelivery {
 
 type ListAgentTicksRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
+	// Accepted filters are running, needs_attention, completed, and empty for all.
+	Status        string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	HideScheduled bool   `protobuf:"varint,3,opt,name=hide_scheduled,json=hideScheduled,proto3" json:"hide_scheduled,omitempty"`
 	// Cursor returned by the previous page. Zero reads the newest page.
 	Before        int64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2029,6 +2032,20 @@ func (x *ListAgentTicksRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListAgentTicksRequest.ProtoReflect.Descriptor instead.
 func (*ListAgentTicksRequest) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListAgentTicksRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ListAgentTicksRequest) GetHideScheduled() bool {
+	if x != nil {
+		return x.HideScheduled
+	}
+	return false
 }
 
 func (x *ListAgentTicksRequest) GetBefore() int64 {
@@ -3052,6 +3069,180 @@ func (x *CheckWeChatResponse) GetStatus() string {
 	return ""
 }
 
+// A single trigger of a rule and the corresponding Agent execution status.
+type AutomationRunSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ScheduledAt   int64                  `protobuf:"varint,2,opt,name=scheduled_at,json=scheduledAt,proto3" json:"scheduled_at,omitempty"`
+	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	FinishedAt    int64                  `protobuf:"varint,4,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AutomationRunSummary) Reset() {
+	*x = AutomationRunSummary{}
+	mi := &file_cloud_v1_integrations_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AutomationRunSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AutomationRunSummary) ProtoMessage() {}
+
+func (x *AutomationRunSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_integrations_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AutomationRunSummary.ProtoReflect.Descriptor instead.
+func (*AutomationRunSummary) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *AutomationRunSummary) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AutomationRunSummary) GetScheduledAt() int64 {
+	if x != nil {
+		return x.ScheduledAt
+	}
+	return 0
+}
+
+func (x *AutomationRunSummary) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *AutomationRunSummary) GetFinishedAt() int64 {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return 0
+}
+
+type ListAutomationRunsRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	AutomationId string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
+	// Last run ID returned by the preceding page.
+	Before        string `protobuf:"bytes,2,opt,name=before,proto3" json:"before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAutomationRunsRequest) Reset() {
+	*x = ListAutomationRunsRequest{}
+	mi := &file_cloud_v1_integrations_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAutomationRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAutomationRunsRequest) ProtoMessage() {}
+
+func (x *ListAutomationRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_integrations_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAutomationRunsRequest.ProtoReflect.Descriptor instead.
+func (*ListAutomationRunsRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ListAutomationRunsRequest) GetAutomationId() string {
+	if x != nil {
+		return x.AutomationId
+	}
+	return ""
+}
+
+func (x *ListAutomationRunsRequest) GetBefore() string {
+	if x != nil {
+		return x.Before
+	}
+	return ""
+}
+
+type ListAutomationRunsResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Runs          []*AutomationRunSummary `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
+	NextBefore    string                  `protobuf:"bytes,2,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAutomationRunsResponse) Reset() {
+	*x = ListAutomationRunsResponse{}
+	mi := &file_cloud_v1_integrations_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAutomationRunsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAutomationRunsResponse) ProtoMessage() {}
+
+func (x *ListAutomationRunsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_integrations_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAutomationRunsResponse.ProtoReflect.Descriptor instead.
+func (*ListAutomationRunsResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_integrations_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *ListAutomationRunsResponse) GetRuns() []*AutomationRunSummary {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
+func (x *ListAutomationRunsResponse) GetNextBefore() string {
+	if x != nil {
+		return x.NextBefore
+	}
+	return ""
+}
+
 var File_cloud_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_integrations_proto_rawDesc = "" +
@@ -3203,8 +3394,10 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"web_reason\x18\x0f \x01(\tR\twebReason\x12;\n" +
 	"\n" +
 	"deliveries\x18\x10 \x03(\v2\x1b.cloud.v1.AgentTickDeliveryR\n" +
-	"deliveries\"/\n" +
+	"deliveries\"n\n" +
 	"\x15ListAgentTicksRequest\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12%\n" +
+	"\x0ehide_scheduled\x18\x03 \x01(\bR\rhideScheduled\x12\x16\n" +
 	"\x06before\x18\x01 \x01(\x03R\x06before\"\xdf\x01\n" +
 	"\x16ListAgentTicksResponse\x12\x1f\n" +
 	"\vinterval_ms\x18\x01 \x01(\x03R\n" +
@@ -3259,7 +3452,20 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\"\n" +
 	"\fverification\x18\x02 \x01(\tR\fverification\"-\n" +
 	"\x13CheckWeChatResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06statusB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"\x06status\x18\x01 \x01(\tR\x06status\"\x80\x01\n" +
+	"\x14AutomationRunSummary\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fscheduled_at\x18\x02 \x01(\x03R\vscheduledAt\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x1f\n" +
+	"\vfinished_at\x18\x04 \x01(\x03R\n" +
+	"finishedAt\"X\n" +
+	"\x19ListAutomationRunsRequest\x12#\n" +
+	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x16\n" +
+	"\x06before\x18\x02 \x01(\tR\x06before\"q\n" +
+	"\x1aListAutomationRunsResponse\x122\n" +
+	"\x04runs\x18\x01 \x03(\v2\x1e.cloud.v1.AutomationRunSummaryR\x04runs\x12\x1f\n" +
+	"\vnext_before\x18\x02 \x01(\tR\n" +
+	"nextBeforeB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_integrations_proto_rawDescOnce sync.Once
@@ -3273,7 +3479,7 @@ func file_cloud_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_integrations_proto_rawDescData
 }
 
-var file_cloud_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_cloud_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_cloud_v1_integrations_proto_goTypes = []any{
 	(*Automation)(nil),                         // 0: cloud.v1.Automation
 	(*AutomationCronTrigger)(nil),              // 1: cloud.v1.AutomationCronTrigger
@@ -3328,13 +3534,16 @@ var file_cloud_v1_integrations_proto_goTypes = []any{
 	(*StartWeChatResponse)(nil),                // 50: cloud.v1.StartWeChatResponse
 	(*CheckWeChatRequest)(nil),                 // 51: cloud.v1.CheckWeChatRequest
 	(*CheckWeChatResponse)(nil),                // 52: cloud.v1.CheckWeChatResponse
-	(*ErrorDetail)(nil),                        // 53: cloud.v1.ErrorDetail
+	(*AutomationRunSummary)(nil),               // 53: cloud.v1.AutomationRunSummary
+	(*ListAutomationRunsRequest)(nil),          // 54: cloud.v1.ListAutomationRunsRequest
+	(*ListAutomationRunsResponse)(nil),         // 55: cloud.v1.ListAutomationRunsResponse
+	(*ErrorDetail)(nil),                        // 56: cloud.v1.ErrorDetail
 }
 var file_cloud_v1_integrations_proto_depIdxs = []int32{
 	1,  // 0: cloud.v1.Automation.cron:type_name -> cloud.v1.AutomationCronTrigger
 	2,  // 1: cloud.v1.Automation.inbox:type_name -> cloud.v1.AutomationInboxTrigger
 	3,  // 2: cloud.v1.Automation.imap:type_name -> cloud.v1.AutomationImapTrigger
-	53, // 3: cloud.v1.AutomationImapTrigger.error_detail:type_name -> cloud.v1.ErrorDetail
+	56, // 3: cloud.v1.AutomationImapTrigger.error_detail:type_name -> cloud.v1.ErrorDetail
 	0,  // 4: cloud.v1.ListAutomationsResponse.automations:type_name -> cloud.v1.Automation
 	0,  // 5: cloud.v1.PutAutomationRequest.automation:type_name -> cloud.v1.Automation
 	0,  // 6: cloud.v1.PutAutomationResponse.automation:type_name -> cloud.v1.Automation
@@ -3348,11 +3557,12 @@ var file_cloud_v1_integrations_proto_depIdxs = []int32{
 	6,  // 14: cloud.v1.ListChannelsResponse.bots:type_name -> cloud.v1.ChannelBot
 	5,  // 15: cloud.v1.PutChannelRequest.channel:type_name -> cloud.v1.Channel
 	5,  // 16: cloud.v1.PutChannelResponse.channel:type_name -> cloud.v1.Channel
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	53, // 17: cloud.v1.ListAutomationRunsResponse.runs:type_name -> cloud.v1.AutomationRunSummary
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_integrations_proto_init() }
@@ -3372,7 +3582,7 @@ func file_cloud_v1_integrations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_integrations_proto_rawDesc), len(file_cloud_v1_integrations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   56,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

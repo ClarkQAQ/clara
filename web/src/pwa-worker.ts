@@ -44,7 +44,10 @@ async function pruneCaches() {
   const previous = (await caches.keys()).filter(name => isPwaCache(name) && name !== cacheName)
   if (previous.length <= 1) return
   const clients = await worker.clients.matchAll({type: 'window', includeUncontrolled: true})
-  const builds = await Promise.all(clients.filter(client => isAppPage(new URL(client.url).pathname)).map(clientBuild))
+  const builds = await Promise.all(clients.filter(client => {
+    const {pathname, search} = new URL(client.url)
+    return isAppPage(pathname, search)
+  }).map(clientBuild))
   if (!builds.every(build => build !== undefined)) return
   const pinned = new Set(builds.map(pwaCacheName))
   await Promise.all(previous.slice(0, -1).filter(name => !pinned.has(name)).map(name => caches.delete(name)))
@@ -101,7 +104,7 @@ worker.addEventListener('fetch', event => {
   if (request.method !== 'GET' || url.origin !== worker.location.origin || request.headers.has('range')) return
 
   if (request.mode === 'navigate') {
-    if (isAppPage(url.pathname)) event.respondWith(serveShell(request))
+    if (isAppPage(url.pathname, url.search)) event.respondWith(serveShell(request))
     return
   }
   const versioned = url.pathname.startsWith('/assets/versioned/')

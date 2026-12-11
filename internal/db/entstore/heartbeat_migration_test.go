@@ -51,6 +51,7 @@ func checkLegacyHeartbeatMemoryRemoval(t *testing.T, databaseURL string) {
 	}
 	defer previous.Close()
 	for _, statement := range []string{
+		"ALTER TABLE resident_agents DROP COLUMN tick_last_finished_at",
 		"ALTER TABLE resident_agents ADD COLUMN tick_memory TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE resident_agents ADD COLUMN tick_context_version BIGINT NOT NULL DEFAULT 0",
 		"ALTER TABLE agent_tick_runs ADD COLUMN context_version BIGINT NOT NULL DEFAULT 0",
@@ -68,7 +69,7 @@ func checkLegacyHeartbeatMemoryRemoval(t *testing.T, databaseURL string) {
 	}
 	defer upgraded.Close()
 	currentAgent, err := upgraded.ResidentAgent.Get(ctx, resident.ID)
-	if err != nil || currentAgent.TickNextAt != nextAt {
+	if err != nil || currentAgent.TickNextAt != nextAt || currentAgent.TickLastFinishedAt != run.FinishedAt {
 		t.Fatalf("personal Agent schedule after upgrade: %v, %v", currentAgent, err)
 	}
 	currentRun, err := upgraded.AgentTickRun.Get(ctx, run.ID)

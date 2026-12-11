@@ -28,6 +28,20 @@ func (_u *AssetChangeUpdate) Where(ps ...predicate.AssetChange) *AssetChangeUpda
 	return _u
 }
 
+// SetPublicID sets the "public_id" field.
+func (_u *AssetChangeUpdate) SetPublicID(v string) *AssetChangeUpdate {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *AssetChangeUpdate) SetNillablePublicID(v *string) *AssetChangeUpdate {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
+}
+
 // Mutation returns the AssetChangeMutation object of the builder.
 func (_u *AssetChangeUpdate) Mutation() *AssetChangeMutation {
 	return _u.mutation
@@ -86,6 +100,9 @@ func (_u *AssetChangeUpdate) sqlSave(ctx context.Context) (_node int, err error)
 			}
 		}
 	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(assetchange.FieldPublicID, field.TypeString, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -106,6 +123,20 @@ type AssetChangeUpdateOne struct {
 	hooks     []Hook
 	mutation  *AssetChangeMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetPublicID sets the "public_id" field.
+func (_u *AssetChangeUpdateOne) SetPublicID(v string) *AssetChangeUpdateOne {
+	_u.mutation.SetPublicID(v)
+	return _u
+}
+
+// SetNillablePublicID sets the "public_id" field if the given value is not nil.
+func (_u *AssetChangeUpdateOne) SetNillablePublicID(v *string) *AssetChangeUpdateOne {
+	if v != nil {
+		_u.SetPublicID(*v)
+	}
+	return _u
 }
 
 // Mutation returns the AssetChangeMutation object of the builder.
@@ -195,6 +226,9 @@ func (_u *AssetChangeUpdateOne) sqlSave(ctx context.Context) (_node *AssetChange
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.PublicID(); ok {
+		_spec.SetField(assetchange.FieldPublicID, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &AssetChange{config: _u.config}

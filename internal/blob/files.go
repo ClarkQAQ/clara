@@ -6,13 +6,14 @@ import (
 	"encoding/json"
 	"io/fs"
 	"slices"
-	"strconv"
 	"time"
 
 	"clara/internal/db/ent"
 	storedblob "clara/internal/db/ent/blob"
+	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/file"
 	"clara/internal/db/ent/indexdocument"
+	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/entstore"
@@ -21,6 +22,9 @@ import (
 )
 
 type fileEntry struct {
+	libraryParentID, createdAt int64
+	librarySource              string
+	hidden                     bool
 	Entry
 	id                      int64
 	digest                  *string
@@ -48,7 +52,9 @@ func activeEntry(id int64, path []byte, mode, modified int64, digest *string, ob
 
 func nodeEntry(item *ent.File) fileEntry {
 	entry := activeEntry(item.ID, item.Path, item.Mode, item.ModifiedAt, item.Digest, item.Edges.Blob)
-	entry.ID = strconv.FormatInt(item.ID, 10)
+	entry.libraryParentID, entry.createdAt, entry.librarySource = item.LibraryParentID, item.CreatedAt, item.LibrarySource
+	entry.hidden = item.LibraryHidden
+	entry.ID = item.PublicID
 	entry.MetaRevision = item.MetaRevision
 	entry.text = item.SearchText
 	entry.originConversationID = item.OriginConversationID
@@ -116,10 +122,20 @@ func filePath(name string) func(*sql.Selector) {
 
 func (s *ScopedStore) nodes(client *ent.Client, account string) *ent.FileQuery {
 	query := client.File.Query().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)))
+	if s.kind == Space {
+		query.Where(s.visibleWorkspaceNode())
+	}
 	if s.kind == Index {
 		query.Where(entstore.IndexDocumentFile)
 	}
 	return query
+}
+
+func (s *ScopedStore) visibleWorkspaceNode() predicate.File {
+	if s.conversation != "" {
+		return file.Or(file.LibraryHiddenEQ(false), file.OriginConversationIDEQ(s.conversation))
+	}
+	return file.LibraryHiddenEQ(false)
 }
 
 func (s *ScopedStore) findFile(ctx context.Context, client *ent.Client, account, name string) (fileEntry, error) {
@@ -186,9 +202,21 @@ const fileBatchSize = 100
 
 func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account string, entries []fileEntry) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
+	var chat *ent.Conversation
+	if s.conversation != "" && s.kind == Space {
+		var err error
+		chat, err = tx.Conversation.Query().Where(conversation.IDEQ(s.conversation), conversation.AccountIDEQ(account)).Only(ctx)
+		if err != nil {
+			return fileError(err)
+		}
+	}
 	for batch := range slices.Chunk(entries, fileBatchSize) {
 		var newNodes, restoredNodes []*ent.FileCreate
 		for _, entry := range batch {
+			if chat != nil && (chat.Temporary || !entry.Mode.IsDir()) {
+				entry.originConversationID, entry.originConversationTitle = chat.ID, chat.Title
+				entry.librarySource, entry.hidden = "generated", chat.Temporary
+			}
 			meta, err := encodeMeta(entry.Meta)
 			if err != nil {
 				return err
@@ -197,9 +225,13 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 				SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest).
 				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.text).SetSearchIndexed(true).
 				SetOriginConversationID(entry.originConversationID).SetOriginConversationTitle(entry.originConversationTitle).
-				SetAttachmentSubmissionKey(entry.attachmentSubmissionKey)
+				SetAttachmentSubmissionKey(entry.attachmentSubmissionKey).SetLibraryHidden(entry.hidden).
+				SetLibraryParentID(entry.libraryParentID).SetCreatedAt(entry.createdAt).SetLibrarySource(entry.librarySource)
 			if entry.restore && entry.id > 0 {
 				builder.SetID(entry.id)
+				if entry.ID != "" {
+					builder.SetPublicID(entry.ID)
+				}
 				restoredNodes = append(restoredNodes, builder)
 			} else {
 				newNodes = append(newNodes, builder)
@@ -214,6 +246,11 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 				return fileError(err)
 			}
 			for _, item := range items {
+				if chat != nil && item.Digest != nil {
+					if err := tx.ConversationFileReference.Create().SetConversationID(chat.ID).SetNodeID(item.ID).SetSubmissionKey("").Exec(ctx); err != nil {
+						return err
+					}
+				}
 				if err := s.updateNodeIndex(ctx, tx, item); err != nil {
 					return err
 				}
@@ -267,7 +304,11 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 	if s.kind == Index {
 		matching = filePath(name)
 	}
-	_, err = tx.File.Delete().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)), matching).Exec(ctx)
+	remove := tx.File.Delete().Where(file.AccountIDEQ(account), file.KindEQ(string(s.kind)), matching)
+	if s.kind == Space {
+		remove.Where(s.visibleWorkspaceNode())
+	}
+	_, err = remove.Exec(ctx)
 	return err
 }
 

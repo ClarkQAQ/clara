@@ -15,6 +15,7 @@ func (AssetChange) Fields() []ent.Field {
 		field.Int64("id"),
 		field.String("owner_id").Immutable(),
 		field.Int64("resource_id").Positive().Immutable(),
+		field.String("public_id").Default(""),
 		field.String("kind").Immutable(),
 		field.String("actor_id").Immutable(),
 		field.String("actor_name").Immutable(),
@@ -32,5 +33,5 @@ func (AssetChange) Edges() []ent.Edge {
 }
 
 func (AssetChange) Indexes() []ent.Index {
-	return []ent.Index{index.Fields("resource_id", "id")}
+	return []ent.Index{index.Fields("resource_id", "id"), index.Fields("public_id", "id")}
 }

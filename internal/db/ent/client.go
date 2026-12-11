@@ -12,6 +12,7 @@ import (
 	"clara/internal/db/ent/migrate"
 
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/agentcontextrunusage"
@@ -39,11 +40,13 @@ import (
 	"clara/internal/db/ent/channeldelivery"
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/channelpairing"
+	"clara/internal/db/ent/chatfileupload"
 	"clara/internal/db/ent/claramessagereaction"
 	"clara/internal/db/ent/claramessagereactioncall"
 	"clara/internal/db/ent/contextoperation"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/conversationcreaterequest"
+	"clara/internal/db/ent/conversationfilereference"
 	"clara/internal/db/ent/conversationplan"
 	"clara/internal/db/ent/conversationtitlejob"
 	"clara/internal/db/ent/delegation"
@@ -57,11 +60,13 @@ import (
 	"clara/internal/db/ent/goal"
 	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/ent/installation"
+	"clara/internal/db/ent/librarybookmark"
 	"clara/internal/db/ent/logingrant"
 	"clara/internal/db/ent/managedmodel"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/messagefeedback"
 	"clara/internal/db/ent/messagefeedbacksnapshotitem"
+	"clara/internal/db/ent/mfachallenge"
 	"clara/internal/db/ent/modelchannel"
 	"clara/internal/db/ent/modelprice"
 	"clara/internal/db/ent/nostrauthevent"
@@ -93,6 +98,7 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
+	"clara/internal/db/ent/trusteddevice"
 	"clara/internal/db/ent/turninput"
 	"clara/internal/db/ent/usagemonth"
 	"clara/internal/db/ent/wikiattachment"
@@ -120,6 +126,8 @@ type Client struct {
 	APIKey *APIKeyClient
 	// Account is the client for interacting with the Account builders.
 	Account *AccountClient
+	// AccountMFA is the client for interacting with the AccountMFA builders.
+	AccountMFA *AccountMFAClient
 	// AccountPreference is the client for interacting with the AccountPreference builders.
 	AccountPreference *AccountPreferenceClient
 	// AgentContext is the client for interacting with the AgentContext builders.
@@ -172,6 +180,8 @@ type Client struct {
 	ChannelInput *ChannelInputClient
 	// ChannelPairing is the client for interacting with the ChannelPairing builders.
 	ChannelPairing *ChannelPairingClient
+	// ChatFileUpload is the client for interacting with the ChatFileUpload builders.
+	ChatFileUpload *ChatFileUploadClient
 	// ClaraMessageReaction is the client for interacting with the ClaraMessageReaction builders.
 	ClaraMessageReaction *ClaraMessageReactionClient
 	// ClaraMessageReactionCall is the client for interacting with the ClaraMessageReactionCall builders.
@@ -182,6 +192,8 @@ type Client struct {
 	Conversation *ConversationClient
 	// ConversationCreateRequest is the client for interacting with the ConversationCreateRequest builders.
 	ConversationCreateRequest *ConversationCreateRequestClient
+	// ConversationFileReference is the client for interacting with the ConversationFileReference builders.
+	ConversationFileReference *ConversationFileReferenceClient
 	// ConversationPlan is the client for interacting with the ConversationPlan builders.
 	ConversationPlan *ConversationPlanClient
 	// ConversationTitleJob is the client for interacting with the ConversationTitleJob builders.
@@ -208,8 +220,12 @@ type Client struct {
 	IndexDocument *IndexDocumentClient
 	// Installation is the client for interacting with the Installation builders.
 	Installation *InstallationClient
+	// LibraryBookmark is the client for interacting with the LibraryBookmark builders.
+	LibraryBookmark *LibraryBookmarkClient
 	// LoginGrant is the client for interacting with the LoginGrant builders.
 	LoginGrant *LoginGrantClient
+	// MFAChallenge is the client for interacting with the MFAChallenge builders.
+	MFAChallenge *MFAChallengeClient
 	// ManagedModel is the client for interacting with the ManagedModel builders.
 	ManagedModel *ManagedModelClient
 	// Message is the client for interacting with the Message builders.
@@ -280,6 +296,8 @@ type Client struct {
 	TrashFile *TrashFileClient
 	// TrashItem is the client for interacting with the TrashItem builders.
 	TrashItem *TrashItemClient
+	// TrustedDevice is the client for interacting with the TrustedDevice builders.
+	TrustedDevice *TrustedDeviceClient
 	// TurnInput is the client for interacting with the TurnInput builders.
 	TurnInput *TurnInputClient
 	// UsageMonth is the client for interacting with the UsageMonth builders.
@@ -315,6 +333,7 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIKey = NewAPIKeyClient(c.config)
 	c.Account = NewAccountClient(c.config)
+	c.AccountMFA = NewAccountMFAClient(c.config)
 	c.AccountPreference = NewAccountPreferenceClient(c.config)
 	c.AgentContext = NewAgentContextClient(c.config)
 	c.AgentContextRunUsage = NewAgentContextRunUsageClient(c.config)
@@ -341,11 +360,13 @@ func (c *Client) init() {
 	c.ChannelDelivery = NewChannelDeliveryClient(c.config)
 	c.ChannelInput = NewChannelInputClient(c.config)
 	c.ChannelPairing = NewChannelPairingClient(c.config)
+	c.ChatFileUpload = NewChatFileUploadClient(c.config)
 	c.ClaraMessageReaction = NewClaraMessageReactionClient(c.config)
 	c.ClaraMessageReactionCall = NewClaraMessageReactionCallClient(c.config)
 	c.ContextOperation = NewContextOperationClient(c.config)
 	c.Conversation = NewConversationClient(c.config)
 	c.ConversationCreateRequest = NewConversationCreateRequestClient(c.config)
+	c.ConversationFileReference = NewConversationFileReferenceClient(c.config)
 	c.ConversationPlan = NewConversationPlanClient(c.config)
 	c.ConversationTitleJob = NewConversationTitleJobClient(c.config)
 	c.Delegation = NewDelegationClient(c.config)
@@ -359,7 +380,9 @@ func (c *Client) init() {
 	c.Goal = NewGoalClient(c.config)
 	c.IndexDocument = NewIndexDocumentClient(c.config)
 	c.Installation = NewInstallationClient(c.config)
+	c.LibraryBookmark = NewLibraryBookmarkClient(c.config)
 	c.LoginGrant = NewLoginGrantClient(c.config)
+	c.MFAChallenge = NewMFAChallengeClient(c.config)
 	c.ManagedModel = NewManagedModelClient(c.config)
 	c.Message = NewMessageClient(c.config)
 	c.MessageFeedback = NewMessageFeedbackClient(c.config)
@@ -395,6 +418,7 @@ func (c *Client) init() {
 	c.Submission = NewSubmissionClient(c.config)
 	c.TrashFile = NewTrashFileClient(c.config)
 	c.TrashItem = NewTrashItemClient(c.config)
+	c.TrustedDevice = NewTrustedDeviceClient(c.config)
 	c.TurnInput = NewTurnInputClient(c.config)
 	c.UsageMonth = NewUsageMonthClient(c.config)
 	c.WikiAttachment = NewWikiAttachmentClient(c.config)
@@ -500,6 +524,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:                      cfg,
 		APIKey:                      NewAPIKeyClient(cfg),
 		Account:                     NewAccountClient(cfg),
+		AccountMFA:                  NewAccountMFAClient(cfg),
 		AccountPreference:           NewAccountPreferenceClient(cfg),
 		AgentContext:                NewAgentContextClient(cfg),
 		AgentContextRunUsage:        NewAgentContextRunUsageClient(cfg),
@@ -526,11 +551,13 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ChannelDelivery:             NewChannelDeliveryClient(cfg),
 		ChannelInput:                NewChannelInputClient(cfg),
 		ChannelPairing:              NewChannelPairingClient(cfg),
+		ChatFileUpload:              NewChatFileUploadClient(cfg),
 		ClaraMessageReaction:        NewClaraMessageReactionClient(cfg),
 		ClaraMessageReactionCall:    NewClaraMessageReactionCallClient(cfg),
 		ContextOperation:            NewContextOperationClient(cfg),
 		Conversation:                NewConversationClient(cfg),
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
+		ConversationFileReference:   NewConversationFileReferenceClient(cfg),
 		ConversationPlan:            NewConversationPlanClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
@@ -544,7 +571,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Goal:                        NewGoalClient(cfg),
 		IndexDocument:               NewIndexDocumentClient(cfg),
 		Installation:                NewInstallationClient(cfg),
+		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
+		MFAChallenge:                NewMFAChallengeClient(cfg),
 		ManagedModel:                NewManagedModelClient(cfg),
 		Message:                     NewMessageClient(cfg),
 		MessageFeedback:             NewMessageFeedbackClient(cfg),
@@ -580,6 +609,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Submission:                  NewSubmissionClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
 		TrashItem:                   NewTrashItemClient(cfg),
+		TrustedDevice:               NewTrustedDeviceClient(cfg),
 		TurnInput:                   NewTurnInputClient(cfg),
 		UsageMonth:                  NewUsageMonthClient(cfg),
 		WikiAttachment:              NewWikiAttachmentClient(cfg),
@@ -612,6 +642,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:                      cfg,
 		APIKey:                      NewAPIKeyClient(cfg),
 		Account:                     NewAccountClient(cfg),
+		AccountMFA:                  NewAccountMFAClient(cfg),
 		AccountPreference:           NewAccountPreferenceClient(cfg),
 		AgentContext:                NewAgentContextClient(cfg),
 		AgentContextRunUsage:        NewAgentContextRunUsageClient(cfg),
@@ -638,11 +669,13 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ChannelDelivery:             NewChannelDeliveryClient(cfg),
 		ChannelInput:                NewChannelInputClient(cfg),
 		ChannelPairing:              NewChannelPairingClient(cfg),
+		ChatFileUpload:              NewChatFileUploadClient(cfg),
 		ClaraMessageReaction:        NewClaraMessageReactionClient(cfg),
 		ClaraMessageReactionCall:    NewClaraMessageReactionCallClient(cfg),
 		ContextOperation:            NewContextOperationClient(cfg),
 		Conversation:                NewConversationClient(cfg),
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
+		ConversationFileReference:   NewConversationFileReferenceClient(cfg),
 		ConversationPlan:            NewConversationPlanClient(cfg),
 		ConversationTitleJob:        NewConversationTitleJobClient(cfg),
 		Delegation:                  NewDelegationClient(cfg),
@@ -656,7 +689,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Goal:                        NewGoalClient(cfg),
 		IndexDocument:               NewIndexDocumentClient(cfg),
 		Installation:                NewInstallationClient(cfg),
+		LibraryBookmark:             NewLibraryBookmarkClient(cfg),
 		LoginGrant:                  NewLoginGrantClient(cfg),
+		MFAChallenge:                NewMFAChallengeClient(cfg),
 		ManagedModel:                NewManagedModelClient(cfg),
 		Message:                     NewMessageClient(cfg),
 		MessageFeedback:             NewMessageFeedbackClient(cfg),
@@ -692,6 +727,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Submission:                  NewSubmissionClient(cfg),
 		TrashFile:                   NewTrashFileClient(cfg),
 		TrashItem:                   NewTrashItemClient(cfg),
+		TrustedDevice:               NewTrustedDeviceClient(cfg),
 		TurnInput:                   NewTurnInputClient(cfg),
 		UsageMonth:                  NewUsageMonthClient(cfg),
 		WikiAttachment:              NewWikiAttachmentClient(cfg),
@@ -732,18 +768,19 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
+		c.APIKey, c.Account, c.AccountMFA, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
 		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
 		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
 		c.BillingCharge, c.BillingReservation, c.BillingSubscription, c.BillingWindow,
 		c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
-		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
-		c.Conversation, c.ConversationCreateRequest, c.ConversationPlan,
-		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
-		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
-		c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel, c.Message,
+		c.ChatFileUpload, c.ClaraMessageReaction, c.ClaraMessageReactionCall,
+		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
+		c.ConversationFileReference, c.ConversationPlan, c.ConversationTitleJob,
+		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
+		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
+		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
 		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
 		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
 		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
@@ -751,8 +788,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
 		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
 		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile,
-		c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
-		c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
 		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
@@ -763,18 +800,19 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIKey, c.Account, c.AccountPreference, c.AgentContext,
+		c.APIKey, c.Account, c.AccountMFA, c.AccountPreference, c.AgentContext,
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
 		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
 		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
 		c.BillingCharge, c.BillingReservation, c.BillingSubscription, c.BillingWindow,
 		c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
-		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
-		c.Conversation, c.ConversationCreateRequest, c.ConversationPlan,
-		c.ConversationTitleJob, c.Delegation, c.DesktopDevice, c.DesktopLoginCode,
-		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File, c.Goal,
-		c.IndexDocument, c.Installation, c.LoginGrant, c.ManagedModel, c.Message,
+		c.ChatFileUpload, c.ClaraMessageReaction, c.ClaraMessageReactionCall,
+		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
+		c.ConversationFileReference, c.ConversationPlan, c.ConversationTitleJob,
+		c.Delegation, c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
+		c.EmailChangeNotice, c.Event, c.File, c.Goal, c.IndexDocument, c.Installation,
+		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
 		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
 		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
 		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
@@ -782,8 +820,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
 		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
 		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile,
-		c.TrashItem, c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment,
-		c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
+		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
+		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
 		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
@@ -797,6 +835,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.APIKey.mutate(ctx, m)
 	case *AccountMutation:
 		return c.Account.mutate(ctx, m)
+	case *AccountMFAMutation:
+		return c.AccountMFA.mutate(ctx, m)
 	case *AccountPreferenceMutation:
 		return c.AccountPreference.mutate(ctx, m)
 	case *AgentContextMutation:
@@ -849,6 +889,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ChannelInput.mutate(ctx, m)
 	case *ChannelPairingMutation:
 		return c.ChannelPairing.mutate(ctx, m)
+	case *ChatFileUploadMutation:
+		return c.ChatFileUpload.mutate(ctx, m)
 	case *ClaraMessageReactionMutation:
 		return c.ClaraMessageReaction.mutate(ctx, m)
 	case *ClaraMessageReactionCallMutation:
@@ -859,6 +901,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Conversation.mutate(ctx, m)
 	case *ConversationCreateRequestMutation:
 		return c.ConversationCreateRequest.mutate(ctx, m)
+	case *ConversationFileReferenceMutation:
+		return c.ConversationFileReference.mutate(ctx, m)
 	case *ConversationPlanMutation:
 		return c.ConversationPlan.mutate(ctx, m)
 	case *ConversationTitleJobMutation:
@@ -885,8 +929,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.IndexDocument.mutate(ctx, m)
 	case *InstallationMutation:
 		return c.Installation.mutate(ctx, m)
+	case *LibraryBookmarkMutation:
+		return c.LibraryBookmark.mutate(ctx, m)
 	case *LoginGrantMutation:
 		return c.LoginGrant.mutate(ctx, m)
+	case *MFAChallengeMutation:
+		return c.MFAChallenge.mutate(ctx, m)
 	case *ManagedModelMutation:
 		return c.ManagedModel.mutate(ctx, m)
 	case *MessageMutation:
@@ -957,6 +1005,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.TrashFile.mutate(ctx, m)
 	case *TrashItemMutation:
 		return c.TrashItem.mutate(ctx, m)
+	case *TrustedDeviceMutation:
+		return c.TrustedDevice.mutate(ctx, m)
 	case *TurnInputMutation:
 		return c.TurnInput.mutate(ctx, m)
 	case *UsageMonthMutation:
@@ -1609,6 +1659,38 @@ func (c *AccountClient) QueryEmailChangeNotices(_m *Account) *EmailChangeNoticeQ
 	return query
 }
 
+// QueryMfa queries the mfa edge of a Account.
+func (c *AccountClient) QueryMfa(_m *Account) *AccountMFAQuery {
+	query := (&AccountMFAClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(accountmfa.Table, accountmfa.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, account.MfaTable, account.MfaColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryMfaChallenges queries the mfa_challenges edge of a Account.
+func (c *AccountClient) QueryMfaChallenges(_m *Account) *MFAChallengeQuery {
+	query := (&MFAChallengeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(mfachallenge.Table, mfachallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.MfaChallengesTable, account.MfaChallengesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryResidentAgents queries the resident_agents edge of a Account.
 func (c *AccountClient) QueryResidentAgents(_m *Account) *ResidentAgentQuery {
 	query := (&ResidentAgentClient{config: c.config}).Query()
@@ -1634,6 +1716,22 @@ func (c *AccountClient) QuerySessions(_m *Account) *SessionQuery {
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(session.Table, session.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.SessionsTable, account.SessionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTrustedDevices queries the trusted_devices edge of a Account.
+func (c *AccountClient) QueryTrustedDevices(_m *Account) *TrustedDeviceQuery {
+	query := (&TrustedDeviceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(trusteddevice.Table, trusteddevice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.TrustedDevicesTable, account.TrustedDevicesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1759,6 +1857,155 @@ func (c *AccountClient) mutate(ctx context.Context, m *AccountMutation) (Value, 
 		return (&AccountDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Account mutation op: %q", m.Op())
+	}
+}
+
+// AccountMFAClient is a client for the AccountMFA schema.
+type AccountMFAClient struct {
+	config
+}
+
+// NewAccountMFAClient returns a client for the AccountMFA from the given config.
+func NewAccountMFAClient(c config) *AccountMFAClient {
+	return &AccountMFAClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `accountmfa.Hooks(f(g(h())))`.
+func (c *AccountMFAClient) Use(hooks ...Hook) {
+	c.hooks.AccountMFA = append(c.hooks.AccountMFA, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `accountmfa.Intercept(f(g(h())))`.
+func (c *AccountMFAClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AccountMFA = append(c.inters.AccountMFA, interceptors...)
+}
+
+// Create returns a builder for creating a AccountMFA entity.
+func (c *AccountMFAClient) Create() *AccountMFACreate {
+	mutation := newAccountMFAMutation(c.config, OpCreate)
+	return &AccountMFACreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AccountMFA entities.
+func (c *AccountMFAClient) CreateBulk(builders ...*AccountMFACreate) *AccountMFACreateBulk {
+	return &AccountMFACreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AccountMFAClient) MapCreateBulk(slice any, setFunc func(*AccountMFACreate, int)) *AccountMFACreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AccountMFACreateBulk{err: fmt.Errorf("calling to AccountMFAClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AccountMFACreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AccountMFACreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AccountMFA.
+func (c *AccountMFAClient) Update() *AccountMFAUpdate {
+	mutation := newAccountMFAMutation(c.config, OpUpdate)
+	return &AccountMFAUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AccountMFAClient) UpdateOne(_m *AccountMFA) *AccountMFAUpdateOne {
+	mutation := newAccountMFAMutation(c.config, OpUpdateOne, withAccountMFA(_m))
+	return &AccountMFAUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AccountMFAClient) UpdateOneID(id string) *AccountMFAUpdateOne {
+	mutation := newAccountMFAMutation(c.config, OpUpdateOne, withAccountMFAID(id))
+	return &AccountMFAUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AccountMFA.
+func (c *AccountMFAClient) Delete() *AccountMFADelete {
+	mutation := newAccountMFAMutation(c.config, OpDelete)
+	return &AccountMFADelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AccountMFAClient) DeleteOne(_m *AccountMFA) *AccountMFADeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AccountMFAClient) DeleteOneID(id string) *AccountMFADeleteOne {
+	builder := c.Delete().Where(accountmfa.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AccountMFADeleteOne{builder}
+}
+
+// Query returns a query builder for AccountMFA.
+func (c *AccountMFAClient) Query() *AccountMFAQuery {
+	return &AccountMFAQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAccountMFA},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AccountMFA entity by its id.
+func (c *AccountMFAClient) Get(ctx context.Context, id string) (*AccountMFA, error) {
+	return c.Query().Where(accountmfa.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AccountMFAClient) GetX(ctx context.Context, id string) *AccountMFA {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a AccountMFA.
+func (c *AccountMFAClient) QueryAccount(_m *AccountMFA) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(accountmfa.Table, accountmfa.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, accountmfa.AccountTable, accountmfa.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AccountMFAClient) Hooks() []Hook {
+	return c.hooks.AccountMFA
+}
+
+// Interceptors returns the client interceptors.
+func (c *AccountMFAClient) Interceptors() []Interceptor {
+	return c.inters.AccountMFA
+}
+
+func (c *AccountMFAClient) mutate(ctx context.Context, m *AccountMFAMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AccountMFACreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AccountMFAUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AccountMFAUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AccountMFADelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AccountMFA mutation op: %q", m.Op())
 	}
 }
 
@@ -5748,6 +5995,155 @@ func (c *ChannelPairingClient) mutate(ctx context.Context, m *ChannelPairingMuta
 	}
 }
 
+// ChatFileUploadClient is a client for the ChatFileUpload schema.
+type ChatFileUploadClient struct {
+	config
+}
+
+// NewChatFileUploadClient returns a client for the ChatFileUpload from the given config.
+func NewChatFileUploadClient(c config) *ChatFileUploadClient {
+	return &ChatFileUploadClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `chatfileupload.Hooks(f(g(h())))`.
+func (c *ChatFileUploadClient) Use(hooks ...Hook) {
+	c.hooks.ChatFileUpload = append(c.hooks.ChatFileUpload, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `chatfileupload.Intercept(f(g(h())))`.
+func (c *ChatFileUploadClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ChatFileUpload = append(c.inters.ChatFileUpload, interceptors...)
+}
+
+// Create returns a builder for creating a ChatFileUpload entity.
+func (c *ChatFileUploadClient) Create() *ChatFileUploadCreate {
+	mutation := newChatFileUploadMutation(c.config, OpCreate)
+	return &ChatFileUploadCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ChatFileUpload entities.
+func (c *ChatFileUploadClient) CreateBulk(builders ...*ChatFileUploadCreate) *ChatFileUploadCreateBulk {
+	return &ChatFileUploadCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ChatFileUploadClient) MapCreateBulk(slice any, setFunc func(*ChatFileUploadCreate, int)) *ChatFileUploadCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ChatFileUploadCreateBulk{err: fmt.Errorf("calling to ChatFileUploadClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ChatFileUploadCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ChatFileUploadCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ChatFileUpload.
+func (c *ChatFileUploadClient) Update() *ChatFileUploadUpdate {
+	mutation := newChatFileUploadMutation(c.config, OpUpdate)
+	return &ChatFileUploadUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ChatFileUploadClient) UpdateOne(_m *ChatFileUpload) *ChatFileUploadUpdateOne {
+	mutation := newChatFileUploadMutation(c.config, OpUpdateOne, withChatFileUpload(_m))
+	return &ChatFileUploadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ChatFileUploadClient) UpdateOneID(id int) *ChatFileUploadUpdateOne {
+	mutation := newChatFileUploadMutation(c.config, OpUpdateOne, withChatFileUploadID(id))
+	return &ChatFileUploadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ChatFileUpload.
+func (c *ChatFileUploadClient) Delete() *ChatFileUploadDelete {
+	mutation := newChatFileUploadMutation(c.config, OpDelete)
+	return &ChatFileUploadDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ChatFileUploadClient) DeleteOne(_m *ChatFileUpload) *ChatFileUploadDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ChatFileUploadClient) DeleteOneID(id int) *ChatFileUploadDeleteOne {
+	builder := c.Delete().Where(chatfileupload.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ChatFileUploadDeleteOne{builder}
+}
+
+// Query returns a query builder for ChatFileUpload.
+func (c *ChatFileUploadClient) Query() *ChatFileUploadQuery {
+	return &ChatFileUploadQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeChatFileUpload},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ChatFileUpload entity by its id.
+func (c *ChatFileUploadClient) Get(ctx context.Context, id int) (*ChatFileUpload, error) {
+	return c.Query().Where(chatfileupload.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ChatFileUploadClient) GetX(ctx context.Context, id int) *ChatFileUpload {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a ChatFileUpload.
+func (c *ChatFileUploadClient) QueryAccount(_m *ChatFileUpload) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(chatfileupload.Table, chatfileupload.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, chatfileupload.AccountTable, chatfileupload.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ChatFileUploadClient) Hooks() []Hook {
+	return c.hooks.ChatFileUpload
+}
+
+// Interceptors returns the client interceptors.
+func (c *ChatFileUploadClient) Interceptors() []Interceptor {
+	return c.inters.ChatFileUpload
+}
+
+func (c *ChatFileUploadClient) mutate(ctx context.Context, m *ChatFileUploadMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ChatFileUploadCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ChatFileUploadUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ChatFileUploadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ChatFileUploadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ChatFileUpload mutation op: %q", m.Op())
+	}
+}
+
 // ClaraMessageReactionClient is a client for the ClaraMessageReaction schema.
 type ClaraMessageReactionClient struct {
 	config
@@ -6714,6 +7110,155 @@ func (c *ConversationCreateRequestClient) mutate(ctx context.Context, m *Convers
 		return (&ConversationCreateRequestDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ConversationCreateRequest mutation op: %q", m.Op())
+	}
+}
+
+// ConversationFileReferenceClient is a client for the ConversationFileReference schema.
+type ConversationFileReferenceClient struct {
+	config
+}
+
+// NewConversationFileReferenceClient returns a client for the ConversationFileReference from the given config.
+func NewConversationFileReferenceClient(c config) *ConversationFileReferenceClient {
+	return &ConversationFileReferenceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `conversationfilereference.Hooks(f(g(h())))`.
+func (c *ConversationFileReferenceClient) Use(hooks ...Hook) {
+	c.hooks.ConversationFileReference = append(c.hooks.ConversationFileReference, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `conversationfilereference.Intercept(f(g(h())))`.
+func (c *ConversationFileReferenceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ConversationFileReference = append(c.inters.ConversationFileReference, interceptors...)
+}
+
+// Create returns a builder for creating a ConversationFileReference entity.
+func (c *ConversationFileReferenceClient) Create() *ConversationFileReferenceCreate {
+	mutation := newConversationFileReferenceMutation(c.config, OpCreate)
+	return &ConversationFileReferenceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ConversationFileReference entities.
+func (c *ConversationFileReferenceClient) CreateBulk(builders ...*ConversationFileReferenceCreate) *ConversationFileReferenceCreateBulk {
+	return &ConversationFileReferenceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ConversationFileReferenceClient) MapCreateBulk(slice any, setFunc func(*ConversationFileReferenceCreate, int)) *ConversationFileReferenceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ConversationFileReferenceCreateBulk{err: fmt.Errorf("calling to ConversationFileReferenceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ConversationFileReferenceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ConversationFileReferenceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ConversationFileReference.
+func (c *ConversationFileReferenceClient) Update() *ConversationFileReferenceUpdate {
+	mutation := newConversationFileReferenceMutation(c.config, OpUpdate)
+	return &ConversationFileReferenceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ConversationFileReferenceClient) UpdateOne(_m *ConversationFileReference) *ConversationFileReferenceUpdateOne {
+	mutation := newConversationFileReferenceMutation(c.config, OpUpdateOne, withConversationFileReference(_m))
+	return &ConversationFileReferenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ConversationFileReferenceClient) UpdateOneID(id int) *ConversationFileReferenceUpdateOne {
+	mutation := newConversationFileReferenceMutation(c.config, OpUpdateOne, withConversationFileReferenceID(id))
+	return &ConversationFileReferenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ConversationFileReference.
+func (c *ConversationFileReferenceClient) Delete() *ConversationFileReferenceDelete {
+	mutation := newConversationFileReferenceMutation(c.config, OpDelete)
+	return &ConversationFileReferenceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ConversationFileReferenceClient) DeleteOne(_m *ConversationFileReference) *ConversationFileReferenceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ConversationFileReferenceClient) DeleteOneID(id int) *ConversationFileReferenceDeleteOne {
+	builder := c.Delete().Where(conversationfilereference.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ConversationFileReferenceDeleteOne{builder}
+}
+
+// Query returns a query builder for ConversationFileReference.
+func (c *ConversationFileReferenceClient) Query() *ConversationFileReferenceQuery {
+	return &ConversationFileReferenceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeConversationFileReference},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ConversationFileReference entity by its id.
+func (c *ConversationFileReferenceClient) Get(ctx context.Context, id int) (*ConversationFileReference, error) {
+	return c.Query().Where(conversationfilereference.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ConversationFileReferenceClient) GetX(ctx context.Context, id int) *ConversationFileReference {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryConversation queries the conversation edge of a ConversationFileReference.
+func (c *ConversationFileReferenceClient) QueryConversation(_m *ConversationFileReference) *ConversationQuery {
+	query := (&ConversationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversationfilereference.Table, conversationfilereference.FieldID, id),
+			sqlgraph.To(conversation.Table, conversation.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, conversationfilereference.ConversationTable, conversationfilereference.ConversationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ConversationFileReferenceClient) Hooks() []Hook {
+	return c.hooks.ConversationFileReference
+}
+
+// Interceptors returns the client interceptors.
+func (c *ConversationFileReferenceClient) Interceptors() []Interceptor {
+	return c.inters.ConversationFileReference
+}
+
+func (c *ConversationFileReferenceClient) mutate(ctx context.Context, m *ConversationFileReferenceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ConversationFileReferenceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ConversationFileReferenceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ConversationFileReferenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ConversationFileReferenceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ConversationFileReference mutation op: %q", m.Op())
 	}
 }
 
@@ -8704,6 +9249,155 @@ func (c *InstallationClient) mutate(ctx context.Context, m *InstallationMutation
 	}
 }
 
+// LibraryBookmarkClient is a client for the LibraryBookmark schema.
+type LibraryBookmarkClient struct {
+	config
+}
+
+// NewLibraryBookmarkClient returns a client for the LibraryBookmark from the given config.
+func NewLibraryBookmarkClient(c config) *LibraryBookmarkClient {
+	return &LibraryBookmarkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `librarybookmark.Hooks(f(g(h())))`.
+func (c *LibraryBookmarkClient) Use(hooks ...Hook) {
+	c.hooks.LibraryBookmark = append(c.hooks.LibraryBookmark, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `librarybookmark.Intercept(f(g(h())))`.
+func (c *LibraryBookmarkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LibraryBookmark = append(c.inters.LibraryBookmark, interceptors...)
+}
+
+// Create returns a builder for creating a LibraryBookmark entity.
+func (c *LibraryBookmarkClient) Create() *LibraryBookmarkCreate {
+	mutation := newLibraryBookmarkMutation(c.config, OpCreate)
+	return &LibraryBookmarkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LibraryBookmark entities.
+func (c *LibraryBookmarkClient) CreateBulk(builders ...*LibraryBookmarkCreate) *LibraryBookmarkCreateBulk {
+	return &LibraryBookmarkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LibraryBookmarkClient) MapCreateBulk(slice any, setFunc func(*LibraryBookmarkCreate, int)) *LibraryBookmarkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LibraryBookmarkCreateBulk{err: fmt.Errorf("calling to LibraryBookmarkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LibraryBookmarkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LibraryBookmarkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LibraryBookmark.
+func (c *LibraryBookmarkClient) Update() *LibraryBookmarkUpdate {
+	mutation := newLibraryBookmarkMutation(c.config, OpUpdate)
+	return &LibraryBookmarkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LibraryBookmarkClient) UpdateOne(_m *LibraryBookmark) *LibraryBookmarkUpdateOne {
+	mutation := newLibraryBookmarkMutation(c.config, OpUpdateOne, withLibraryBookmark(_m))
+	return &LibraryBookmarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LibraryBookmarkClient) UpdateOneID(id int) *LibraryBookmarkUpdateOne {
+	mutation := newLibraryBookmarkMutation(c.config, OpUpdateOne, withLibraryBookmarkID(id))
+	return &LibraryBookmarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LibraryBookmark.
+func (c *LibraryBookmarkClient) Delete() *LibraryBookmarkDelete {
+	mutation := newLibraryBookmarkMutation(c.config, OpDelete)
+	return &LibraryBookmarkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LibraryBookmarkClient) DeleteOne(_m *LibraryBookmark) *LibraryBookmarkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LibraryBookmarkClient) DeleteOneID(id int) *LibraryBookmarkDeleteOne {
+	builder := c.Delete().Where(librarybookmark.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LibraryBookmarkDeleteOne{builder}
+}
+
+// Query returns a query builder for LibraryBookmark.
+func (c *LibraryBookmarkClient) Query() *LibraryBookmarkQuery {
+	return &LibraryBookmarkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLibraryBookmark},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LibraryBookmark entity by its id.
+func (c *LibraryBookmarkClient) Get(ctx context.Context, id int) (*LibraryBookmark, error) {
+	return c.Query().Where(librarybookmark.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LibraryBookmarkClient) GetX(ctx context.Context, id int) *LibraryBookmark {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a LibraryBookmark.
+func (c *LibraryBookmarkClient) QueryAccount(_m *LibraryBookmark) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(librarybookmark.Table, librarybookmark.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, librarybookmark.AccountTable, librarybookmark.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *LibraryBookmarkClient) Hooks() []Hook {
+	return c.hooks.LibraryBookmark
+}
+
+// Interceptors returns the client interceptors.
+func (c *LibraryBookmarkClient) Interceptors() []Interceptor {
+	return c.inters.LibraryBookmark
+}
+
+func (c *LibraryBookmarkClient) mutate(ctx context.Context, m *LibraryBookmarkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LibraryBookmarkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LibraryBookmarkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LibraryBookmarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LibraryBookmarkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LibraryBookmark mutation op: %q", m.Op())
+	}
+}
+
 // LoginGrantClient is a client for the LoginGrant schema.
 type LoginGrantClient struct {
 	config
@@ -8866,6 +9560,155 @@ func (c *LoginGrantClient) mutate(ctx context.Context, m *LoginGrantMutation) (V
 		return (&LoginGrantDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown LoginGrant mutation op: %q", m.Op())
+	}
+}
+
+// MFAChallengeClient is a client for the MFAChallenge schema.
+type MFAChallengeClient struct {
+	config
+}
+
+// NewMFAChallengeClient returns a client for the MFAChallenge from the given config.
+func NewMFAChallengeClient(c config) *MFAChallengeClient {
+	return &MFAChallengeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mfachallenge.Hooks(f(g(h())))`.
+func (c *MFAChallengeClient) Use(hooks ...Hook) {
+	c.hooks.MFAChallenge = append(c.hooks.MFAChallenge, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mfachallenge.Intercept(f(g(h())))`.
+func (c *MFAChallengeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MFAChallenge = append(c.inters.MFAChallenge, interceptors...)
+}
+
+// Create returns a builder for creating a MFAChallenge entity.
+func (c *MFAChallengeClient) Create() *MFAChallengeCreate {
+	mutation := newMFAChallengeMutation(c.config, OpCreate)
+	return &MFAChallengeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MFAChallenge entities.
+func (c *MFAChallengeClient) CreateBulk(builders ...*MFAChallengeCreate) *MFAChallengeCreateBulk {
+	return &MFAChallengeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MFAChallengeClient) MapCreateBulk(slice any, setFunc func(*MFAChallengeCreate, int)) *MFAChallengeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MFAChallengeCreateBulk{err: fmt.Errorf("calling to MFAChallengeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MFAChallengeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MFAChallengeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MFAChallenge.
+func (c *MFAChallengeClient) Update() *MFAChallengeUpdate {
+	mutation := newMFAChallengeMutation(c.config, OpUpdate)
+	return &MFAChallengeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MFAChallengeClient) UpdateOne(_m *MFAChallenge) *MFAChallengeUpdateOne {
+	mutation := newMFAChallengeMutation(c.config, OpUpdateOne, withMFAChallenge(_m))
+	return &MFAChallengeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MFAChallengeClient) UpdateOneID(id string) *MFAChallengeUpdateOne {
+	mutation := newMFAChallengeMutation(c.config, OpUpdateOne, withMFAChallengeID(id))
+	return &MFAChallengeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MFAChallenge.
+func (c *MFAChallengeClient) Delete() *MFAChallengeDelete {
+	mutation := newMFAChallengeMutation(c.config, OpDelete)
+	return &MFAChallengeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MFAChallengeClient) DeleteOne(_m *MFAChallenge) *MFAChallengeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MFAChallengeClient) DeleteOneID(id string) *MFAChallengeDeleteOne {
+	builder := c.Delete().Where(mfachallenge.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MFAChallengeDeleteOne{builder}
+}
+
+// Query returns a query builder for MFAChallenge.
+func (c *MFAChallengeClient) Query() *MFAChallengeQuery {
+	return &MFAChallengeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMFAChallenge},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MFAChallenge entity by its id.
+func (c *MFAChallengeClient) Get(ctx context.Context, id string) (*MFAChallenge, error) {
+	return c.Query().Where(mfachallenge.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MFAChallengeClient) GetX(ctx context.Context, id string) *MFAChallenge {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a MFAChallenge.
+func (c *MFAChallengeClient) QueryAccount(_m *MFAChallenge) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(mfachallenge.Table, mfachallenge.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, mfachallenge.AccountTable, mfachallenge.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *MFAChallengeClient) Hooks() []Hook {
+	return c.hooks.MFAChallenge
+}
+
+// Interceptors returns the client interceptors.
+func (c *MFAChallengeClient) Interceptors() []Interceptor {
+	return c.inters.MFAChallenge
+}
+
+func (c *MFAChallengeClient) mutate(ctx context.Context, m *MFAChallengeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MFAChallengeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MFAChallengeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MFAChallengeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MFAChallengeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MFAChallenge mutation op: %q", m.Op())
 	}
 }
 
@@ -14342,6 +15185,155 @@ func (c *TrashItemClient) mutate(ctx context.Context, m *TrashItemMutation) (Val
 	}
 }
 
+// TrustedDeviceClient is a client for the TrustedDevice schema.
+type TrustedDeviceClient struct {
+	config
+}
+
+// NewTrustedDeviceClient returns a client for the TrustedDevice from the given config.
+func NewTrustedDeviceClient(c config) *TrustedDeviceClient {
+	return &TrustedDeviceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `trusteddevice.Hooks(f(g(h())))`.
+func (c *TrustedDeviceClient) Use(hooks ...Hook) {
+	c.hooks.TrustedDevice = append(c.hooks.TrustedDevice, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `trusteddevice.Intercept(f(g(h())))`.
+func (c *TrustedDeviceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TrustedDevice = append(c.inters.TrustedDevice, interceptors...)
+}
+
+// Create returns a builder for creating a TrustedDevice entity.
+func (c *TrustedDeviceClient) Create() *TrustedDeviceCreate {
+	mutation := newTrustedDeviceMutation(c.config, OpCreate)
+	return &TrustedDeviceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TrustedDevice entities.
+func (c *TrustedDeviceClient) CreateBulk(builders ...*TrustedDeviceCreate) *TrustedDeviceCreateBulk {
+	return &TrustedDeviceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TrustedDeviceClient) MapCreateBulk(slice any, setFunc func(*TrustedDeviceCreate, int)) *TrustedDeviceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TrustedDeviceCreateBulk{err: fmt.Errorf("calling to TrustedDeviceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TrustedDeviceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TrustedDeviceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TrustedDevice.
+func (c *TrustedDeviceClient) Update() *TrustedDeviceUpdate {
+	mutation := newTrustedDeviceMutation(c.config, OpUpdate)
+	return &TrustedDeviceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TrustedDeviceClient) UpdateOne(_m *TrustedDevice) *TrustedDeviceUpdateOne {
+	mutation := newTrustedDeviceMutation(c.config, OpUpdateOne, withTrustedDevice(_m))
+	return &TrustedDeviceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TrustedDeviceClient) UpdateOneID(id string) *TrustedDeviceUpdateOne {
+	mutation := newTrustedDeviceMutation(c.config, OpUpdateOne, withTrustedDeviceID(id))
+	return &TrustedDeviceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TrustedDevice.
+func (c *TrustedDeviceClient) Delete() *TrustedDeviceDelete {
+	mutation := newTrustedDeviceMutation(c.config, OpDelete)
+	return &TrustedDeviceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TrustedDeviceClient) DeleteOne(_m *TrustedDevice) *TrustedDeviceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TrustedDeviceClient) DeleteOneID(id string) *TrustedDeviceDeleteOne {
+	builder := c.Delete().Where(trusteddevice.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TrustedDeviceDeleteOne{builder}
+}
+
+// Query returns a query builder for TrustedDevice.
+func (c *TrustedDeviceClient) Query() *TrustedDeviceQuery {
+	return &TrustedDeviceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTrustedDevice},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TrustedDevice entity by its id.
+func (c *TrustedDeviceClient) Get(ctx context.Context, id string) (*TrustedDevice, error) {
+	return c.Query().Where(trusteddevice.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TrustedDeviceClient) GetX(ctx context.Context, id string) *TrustedDevice {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a TrustedDevice.
+func (c *TrustedDeviceClient) QueryAccount(_m *TrustedDevice) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(trusteddevice.Table, trusteddevice.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, trusteddevice.AccountTable, trusteddevice.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TrustedDeviceClient) Hooks() []Hook {
+	return c.hooks.TrustedDevice
+}
+
+// Interceptors returns the client interceptors.
+func (c *TrustedDeviceClient) Interceptors() []Interceptor {
+	return c.inters.TrustedDevice
+}
+
+func (c *TrustedDeviceClient) mutate(ctx context.Context, m *TrustedDeviceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TrustedDeviceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TrustedDeviceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TrustedDeviceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TrustedDeviceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TrustedDevice mutation op: %q", m.Op())
+	}
+}
+
 // TurnInputClient is a client for the TurnInput schema.
 type TurnInputClient struct {
 	config
@@ -16016,45 +17008,49 @@ func (c *WikiSpaceClient) mutate(ctx context.Context, m *WikiSpaceMutation) (Val
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
-		AgentTickObservation, AgentTickRun, AgentTickSubscription, AssetChange,
-		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
-		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
-		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
-		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
+		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
+		AgentTickSubscription, AssetChange, AuditEntry, AuditSetting, Automation,
+		AutomationMessage, AutomationRun, BillingAdjustment, BillingCharge,
+		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
+		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
+		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationPlan, ConversationTitleJob, Delegation,
-		DesktopDevice, DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event,
-		File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel, Message,
+		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
+		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
+		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
+		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
 		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
 		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
 		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
 		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
-		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
-		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
+		Submission, TrashFile, TrashItem, TrustedDevice, TurnInput, UsageMonth,
+		WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
 		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
 	}
 	inters struct {
-		APIKey, Account, AccountPreference, AgentContext, AgentContextRunUsage,
-		AgentTickObservation, AgentTickRun, AgentTickSubscription, AssetChange,
-		AuditEntry, AuditSetting, Automation, AutomationMessage, AutomationRun,
-		BillingAdjustment, BillingCharge, BillingReservation, BillingSubscription,
-		BillingWindow, Blob, BlobTransfer, CalendarEntry, CalendarOperation,
-		ChannelBinding, ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing,
+		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
+		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
+		AgentTickSubscription, AssetChange, AuditEntry, AuditSetting, Automation,
+		AutomationMessage, AutomationRun, BillingAdjustment, BillingCharge,
+		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
+		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
+		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
 		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationPlan, ConversationTitleJob, Delegation,
-		DesktopDevice, DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event,
-		File, Goal, IndexDocument, Installation, LoginGrant, ManagedModel, Message,
+		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
+		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
+		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
+		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
 		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
 		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
 		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
 		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
-		Submission, TrashFile, TrashItem, TurnInput, UsageMonth, WikiAttachment,
-		WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
+		Submission, TrashFile, TrashItem, TrustedDevice, TurnInput, UsageMonth,
+		WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
 		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
 	}
 )

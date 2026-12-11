@@ -1,22 +1,24 @@
+import { CalendarCheck, ListFilter, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api, apiURL } from './api'
-import { formatAccountTime } from './account-time'
+import { accountDate, clockTime, formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { DisplayError, errorMessage, isFormError, storedErrorMessage } from './errors'
 import { RoundedTextarea } from './form-controls'
 import {
-  ArrowUpRightIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon,
+  CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon,
   EditIcon, EyeIcon, EyeOffIcon, PauseIcon, PlayIcon, PlusIcon, RefreshIcon, TrashIcon,
 } from './openai-icons'
-import { EditDialog, field, Pager, PanelStatus, usePagination } from './panels'
+import { EditDialog, field, Pager, PanelStatus, usePanel, usePagination } from './panels'
 import { usePersonalAgentName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 import { SettingsDisclosure, SettingsDisclosureChevron } from './settings-components'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
+import { WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch } from './workspace-page'
 import { AutomationSchema, type Automation, type AutomationMessage, type ListAutomationMessagesResponse } from './rpc/cloud/v1/integrations_pb'
 import './automations.css'
 
@@ -26,54 +28,62 @@ export type AutomationDraft = Pick<Automation, 'title' | 'expression' | 'prompt'
   Partial<Pick<Automation, 'id' | 'enabled'>> & { trigger?: AutomationInput['trigger'] }
 
 type TriggerKind = NonNullable<Automation['trigger']['case']>
-export const triggerLabels: Record<TriggerKind, string> = { cron: '定时', inbox: '收件箱', imap: 'IMAP 邮件' }
+const triggerLabels: Record<TriggerKind, string> = { cron: '定时', inbox: '收件箱', imap: 'IMAP 邮件' }
 
-const presets: AutomationDraft[] = [
+function nextRunLabel(value: bigint, timezone: string) {
+  if (!value) return '未安排'
+  const now = accountDate(Date.now(), timezone)
+  const date = accountDate(value, timezone)
+  const day = date.equals(now) ? '今天' : date.equals(now.add({days: 1})) ? '明天' : ''
+  return day ? `${day} ${formatAccountTime(value, timezone, {...clockTime, hourCycle: 'h23'})}` : formatAccountTime(value, timezone, shortDateTime)
+}
+
+const presets: (AutomationDraft & { icon: string })[] = [
   {
-    title: '每日简报',
+    title: '每日简报', icon: '📰',
     prompt: '每天汇总我关注的事项和待跟进的工作。',
     expression: '0 9 * * *',
   },
   {
-    title: '检查待办',
+    title: '检查待办', icon: '📋',
     prompt: '检查尚未完成的任务，列出下一步和需要我确认的问题。',
     expression: '0 9 * * 1-5',
   },
   {
-    title: '整理文件',
+    title: '整理文件', icon: '🗂️',
     prompt: '查看资料空间的近期文件，列出需要归类的文件。',
     expression: '0 16 * * 5',
   },
   {
-    title: '每周回顾',
+    title: '每周回顾', icon: '📆',
     prompt: '整理本周已完成的工作、未解决的问题和下周计划。',
     expression: '0 16 * * 5',
   },
   {
-    title: '进度检查',
+    title: '进度检查', icon: '📊',
     prompt: '回顾最近的 Agent 会话，汇总工作进度和阻塞。',
     expression: '0 12 * * 1-5',
   },
   {
-    title: '准备下周',
+    title: '准备下周', icon: '🗓️',
     prompt: '根据近期任务给出下周的工作安排建议。',
     expression: '0 17 * * 0',
   },
   {
-    title: '处理系统告警',
+    title: '处理系统告警', icon: '🔔',
     prompt: '收到系统告警后，汇总异常现象和已知影响，列出需要跟进的事项。',
     expression: '',
     trigger: { case: 'inbox', value: {} },
   },
   {
-    title: '整理新邮件',
+    title: '整理新邮件', icon: '📧',
     prompt: '收到新邮件后，概述邮件内容，列出需要回复或跟进的事项。',
     expression: '',
     trigger: { case: 'imap', value: {} },
   },
 ]
 
-export function emptyAutomationDraft(): AutomationDraft {
+function emptyAutomationDraft(): AutomationDraft {
   return { title: '', prompt: '', expression: '' }
 }
 
@@ -81,15 +91,26 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
   const report = useErrorReporter()
   const [items, setItems] = useState<Automation[]>([])
   const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
-  const [queuedAutomation, setQueuedAutomation] = useState<string>()
+  const [latestRun, setLatestRun] = useState<{ rule: string; id: string }>()
   const pending = useRef(false)
   const runRequests = useRef(new Map<string, string>())
   const revision = useRef(0)
   const refresh = useCallback(async () => {
     const current = ++revision.current
-    const result = await api.listAutomations({})
-    if (current === revision.current) setItems(result.automations)
+    setLoadError('')
+    try {
+      const result = await api.listAutomations({})
+      if (current === revision.current) {
+        setItems(result.automations)
+        setLoaded(true)
+      }
+    } catch (error) {
+      if (current === revision.current) setLoadError(errorMessage(error))
+      throw error
+    }
   }, [])
   useEffect(() => {
     if (enabled) void refresh().catch(report)
@@ -125,12 +146,11 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
 
   function run(item: Automation) {
     return perform(async () => {
-      setQueuedAutomation(undefined)
       const requestId = runRequests.current.get(item.id) ?? crypto.randomUUID()
       runRequests.current.set(item.id, requestId)
-      await api.runAutomationNow({ automationId: item.id, requestId })
+      const result = await api.runAutomationNow({ automationId: item.id, requestId })
       runRequests.current.delete(item.id)
-      setQueuedAutomation(item.id)
+      setLatestRun({ rule: item.id, id: result.id })
     })
   }
 
@@ -151,13 +171,13 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
     })
   }
 
-  return { items, refresh, put, remove, toggle, run, busy, queuedAutomation, confirmation, setConfirmation }
+  return { items, loaded, loadError, refresh, put, remove, toggle, run, busy, latestRun, confirmation, setConfirmation }
 }
 
-export type AutomationStore = ReturnType<typeof useAutomations>
+type AutomationStore = ReturnType<typeof useAutomations>
 
-export function AutomationMenu({ item, label, store, edit, open }: {
-  item: Automation; label: string; store: AutomationStore; edit: () => void; open: () => void;
+function AutomationMenu({ item, label, store, edit }: {
+  item: Automation; label: string; store: AutomationStore; edit: () => void;
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement>()
 
@@ -165,7 +185,6 @@ export function AutomationMenu({ item, label, store, edit, open }: {
     return () => {
       setAnchor(undefined)
       anchor?.focus({ preventScroll: true })
-      open()
       run()
     }
   }
@@ -194,57 +213,91 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
 }) {
   const {timezone} = usePreferences()
   const report = useErrorReporter()
-  const personalAgentName = usePersonalAgentName()
   const trigger = item?.trigger.case ?? 'cron'
   const imap = item?.trigger.case === 'imap' ? item.trigger.value : undefined
   const imapError = imap && storedErrorMessage(imap.errorDetail, imap.error, '无法检查 IMAP 新邮件，稍后将重试')
 
-  return <section className="library-page automation-page">
-    {item ? <div className="automation-detail">
-      <header className="library-heading automation-detail-heading">
+  const [query,setQuery] = useState('')
+  const [filter,setFilter] = useState('all')
+  const [filterAnchor,setFilterAnchor] = useState<HTMLButtonElement>()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const detailHeading = useRef<HTMLHeadingElement>(null)
+  const selectedID = item?.id
+  const filters = [{ id:'all', label:'全部' }, { id:'enabled', label:'已启用' }, { id:'paused', label:'已暂停' }]
+  const visible = store.items.filter(rule =>
+    (filter === 'all' || rule.enabled === (filter === 'enabled')) &&
+    (rule.title + ' ' + rule.prompt).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  useEffect(() => {
+    if (selectedID) detailHeading.current?.focus({preventScroll: true})
+  }, [selectedID])
+
+  function closeDetail() {
+    const selected = list.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+    pick('')
+    requestAnimationFrame(() => (selected ?? heading.current)?.focus({preventScroll: true}))
+  }
+
+  return <section className="workspace-page automation-workspace" data-detail={!!item || undefined} aria-label="自动化">
+    <div className="automation-list-pane">
+      <WorkspacePageHeader heading={<h1 ref={heading} tabIndex={-1}>自动化</h1>} actions={<>
+        <TooltipButton className="icon" label="筛选自动化" aria-haspopup="menu" aria-expanded={!!filterAnchor}
+          onClick={event => setFilterAnchor(filterAnchor ? undefined : event.currentTarget)}><ListFilter aria-hidden="true" /></TooltipButton>
+        <WorkspacePageSearch aria-label="搜索自动化" value={query} onChange={event => setQuery(event.target.value)} />
+        <WorkspaceCreateButton onClick={() => edit(emptyAutomationDraft())}>添加</WorkspaceCreateButton>
+      </>} />
+      {filterAnchor && <SidebarMenu anchor={filterAnchor} close={() => setFilterAnchor(undefined)} label="筛选自动化" items={filters.map(f => ({
+        ...f, checked: f.id === filter, action: () => { setFilter(f.id); setFilterAnchor(undefined) },
+      }))} />}
+      {!store.loaded ? <PanelStatus busy={!store.loadError} refresh={() => void store.refresh().catch(report)} error={store.loadError} /> : store.items.length || query || filter !== 'all' ? <div className="automation-rule-list" ref={list}>
+        {visible.map(rule => {
+          const kind = rule.trigger.case ?? 'cron'
+          const state = !rule.enabled ? '已暂停' : kind === 'cron' ? nextRunLabel(rule.nextAt, timezone) : '已启用'
+          return <button type="button" key={rule.id} aria-pressed={item?.id===rule.id} onClick={() => pick(rule.id)}>
+            <strong>{rule.title}</strong><small>{state} · {triggerLabels[kind]}</small>
+          </button>
+        })}
+        {!visible.length && <p className="subtle">没有匹配的任务</p>}
+      </div> : <div className="schedule-empty">
+        <header className="automation-empty-heading"><CalendarCheck aria-hidden="true" /><h2>安排任务</h2></header>
+        <div className="schedule-presets">{presets.map(preset => <button key={preset.title} type="button" onClick={() => edit(preset)}>
+          <span aria-hidden="true">{preset.icon}</span><div><strong>{preset.title}</strong><small>{preset.prompt}</small></div>
+        </button>)}</div>
+      </div>}
+    </div>
+    {item && <div className="automation-detail">
+      <header className="automation-detail-heading">
+        {trigger === 'cron' && <ClockIcon className="automation-detail-icon" aria-hidden="true" />}
         <div className="automation-detail-title">
-          <h1>{item.title}</h1>
-          <p>{triggerLabels[trigger]} · {item.enabled ? '已启用' : '已暂停'}</p>
+          <h2 ref={detailHeading} tabIndex={-1}>{item.title}</h2>
+          <p>{trigger === 'cron' && item.enabled && item.nextAt ? `已安排 · 下次运行 ${nextRunLabel(item.nextAt, timezone)}` : `${item.enabled ? '已启用' : '已暂停'} · ${triggerLabels[trigger]}`}</p>
         </div>
-        <div className="library-actions automation-detail-actions">
-          <button type="button" className="primary" disabled={store.busy} onClick={() => edit(item)}>编辑任务</button>
-          <button type="button" className="chip" disabled={store.busy} onClick={() => void store.toggle(item)}>{item.enabled ? '暂停' : '启用'}</button>
-          {trigger === 'cron' && <button type="button" className="chip" disabled={store.busy} onClick={() => void store.run(item)}>立即运行</button>}
-          <TooltipButton className="icon danger automation-rule-delete" label="删除任务" disabled={store.busy}
-            onClick={event => {
-              event.currentTarget.focus({ preventScroll: true })
-              store.remove(item)
-            }}><TrashIcon /></TooltipButton>
+        <div className="automation-detail-actions">
+          <AutomationMenu item={item} label="任务选项" store={store} edit={() => edit(item)} />
+          <TooltipButton className="icon" label="编辑任务" onClick={() => edit(item)}><EditIcon /></TooltipButton>
+          <TooltipButton className="icon" label="关闭详情" onClick={closeDetail}><X /></TooltipButton>
         </div>
       </header>
-      {store.queuedAutomation === item.id && <div role="status" className="automation-notice">已加入 {personalAgentName} 的执行队列。</div>}
-      <div className="automation-metadata">
-        <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
-        {trigger === 'cron' ? <>
+      {trigger !== 'cron' && <>
+        <div className="automation-metadata">
+          <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
+          {trigger === 'inbox' && <InboxEndpoint key={item.id} automationId={item.id} confirm={store.setConfirmation} />}
+          {imap && <>
+            <div className="automation-meta-row"><span>IMAP 服务器</span><p>{imap.host}:{imap.port}</p></div>
+            <div className="automation-meta-row"><span>邮箱文件夹</span><p>{imap.username} · {imap.mailbox}</p></div>
+            <div className="automation-meta-row"><span>最近检查</span><span>{formatAccountTime(imap.lastCheckedAt, timezone)}</span></div>
+            {imapError && <div className="automation-meta-row"><span>收信错误</span><p className="danger">{imapError}</p></div>}
+          </>}
+        </div>
+        <AutomationMessages key={item.id} item={item} refreshAutomation={imap ? store.refresh : undefined} />
+      </>}
+      <AutomationHistory key={item.id} id={item.id} latest={store.latestRun?.rule === item.id ? store.latestRun.id : undefined} />
+      {trigger === 'cron' && <Disclosure title="任务设置" className="automation-schedule-details">
+        <div className="automation-metadata">
+          <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
           <div className="automation-meta-row"><span>运行时间</span><code>{item.trigger.case === 'cron' ? item.trigger.value.expression : item.expression}</code></div>
-          {item.enabled && <div className="automation-meta-row"><span>下次执行</span><span>{formatAccountTime(item.nextAt, timezone)}</span></div>}
-        </> : null}
-        {trigger === 'inbox' && <InboxEndpoint key={item.id} automationId={item.id} confirm={store.setConfirmation} />}
-        {imap && <>
-          <div className="automation-meta-row"><span>IMAP 服务器</span><p>{imap.host}:{imap.port}</p></div>
-          <div className="automation-meta-row"><span>邮箱文件夹</span><p>{imap.username} · {imap.mailbox}</p></div>
-          <div className="automation-meta-row"><span>最近检查</span><span>{formatAccountTime(imap.lastCheckedAt, timezone)}</span></div>
-          {imapError && <div className="automation-meta-row"><span>收信错误</span><p className="danger">{imapError}</p></div>}
-        </>}
-      </div>
-      {trigger !== 'cron' && <AutomationMessages key={item.id} item={item} refreshAutomation={imap ? store.refresh : undefined} />}
-    </div> : <div className="schedule-empty">
-      <header className="automation-empty-heading">
-        <span className="automation-empty-icon" aria-hidden="true"><ClockIcon /></span>
-        <h1>安排任务</h1>
-        <button type="button" className="primary inline" onClick={() => edit(emptyAutomationDraft())}><PlusIcon />新建任务</button>
-      </header>
-      <div className="schedule-presets">
-        {presets.map(preset => <button key={preset.title} type="button" onClick={() => edit(preset)}>
-          <div><strong>{preset.title}</strong><small>{preset.prompt}</small></div>
-          <ArrowUpRightIcon className="preset-arrow" />
-        </button>)}
-      </div>
+        </div>
+      </Disclosure>}
     </div>}
     {draft && <AutomationEditor key={draft.id ?? 'new'} draft={draft} item={store.items.find(entry => entry.id === draft.id)}
       close={close} toggle={store.toggle} toggling={store.busy} save={async (automation, imapPassword) => {
@@ -256,6 +309,32 @@ export function AutomationsPage({ item, draft, edit, close, pick, store }: {
       void store.refresh().catch(report)
     }} />}
     {store.confirmation && <ConfirmAction action={store.confirmation} close={() => store.setConfirmation(undefined)} />}
+  </section>
+}
+
+const historyStates: Record<string,string> = {
+  pending:'等待投递', delivered:'已投递', queued:'已排队', running:'运行中', stopping:'停止中',
+  completed:'已完成', interrupted:'已中断', stopped:'已停止', failed:'失败',
+}
+
+function AutomationHistory({ id, latest }: { id: string; latest?: string }) {
+  const {timezone} = usePreferences()
+  const page = usePagination('')
+  const history = usePanel(signal => api.listAutomationRuns({automationId:id,before:page.cursor},{signal}), [id, page.cursor, latest].join('|'))
+  const refresh = history.refresh
+  useEffect(() => {
+    if (page.cursor) return
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(true) }, 5000)
+    return () => window.clearInterval(timer)
+  }, [refresh,page.cursor])
+  return <section className="automation-inbox automation-history">
+    <h2>历史运行记录</h2>
+    <PanelStatus busy={history.busy} error={history.error} refresh={() => void refresh()} />
+    {history.data && <><ul className="tick-list">{history.data.runs.map(run => <li className="tick-row" key={run.id}>
+      <time>{formatAccountTime(run.scheduledAt,timezone)}</time><span>{historyStates[run.state] ?? run.state}</span>
+    </li>)}</ul>
+    {!history.data.runs.length && <p className="subtle">尚未运行</p>}
+    <Pager previous={page.previous} next={history.data.nextBefore ? () => page.next(history.data!.nextBefore) : undefined} /></>}
   </section>
 }
 
