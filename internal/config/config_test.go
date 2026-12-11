@@ -2,12 +2,41 @@ package config
 
 import (
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/caarlos0/env/v11"
 )
+
+func TestLoadNostrAuthZEN(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const token = "fixture-service-credential"
+	t.Setenv("NOSTR_AUTHZEN_TOKEN", token)
+	t.Setenv("NOSTR_AUTHZEN_PDP_URL", "")
+	t.Setenv("NOSTR_AUTHZEN_EVALUATION_URL", "https://auth.example/access/v1/evaluation")
+	t.Setenv("NOSTR_AUTHZEN_CACHE_TTL", "")
+	if err := os.Unsetenv("NOSTR_AUTHZEN_CACHE_TTL"); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := Load()
+	if err != nil || cfg.NostrAuthZENToken != token || !cfg.NostrAuthZENConfigured() || cfg.NostrAuthZENCacheTTL != 10*time.Minute {
+		t.Fatalf("expected configured AuthZEN and default cache TTL, got TTL %v and error %v", cfg.NostrAuthZENCacheTTL, err)
+	}
+
+	t.Setenv("NOSTR_AUTHZEN_CACHE_TTL", "0s")
+	cfg, err = Load()
+	if err != nil || cfg.NostrAuthZENCacheTTL != 0 {
+		t.Fatalf("expected zero cache TTL, got %v and error %v", cfg.NostrAuthZENCacheTTL, err)
+	}
+
+	t.Setenv("NOSTR_AUTHZEN_CACHE_TTL", "-1s")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "NOSTR_AUTHZEN_CACHE_TTL") {
+		t.Fatalf("expected a validation error for negative cache TTL, got %v", err)
+	}
+}
 
 func TestAgentTickIntervalEnvironment(t *testing.T) {
 	for _, test := range []struct {

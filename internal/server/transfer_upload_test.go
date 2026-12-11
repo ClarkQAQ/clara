@@ -90,7 +90,7 @@ func TestTransferUploadRelayChineseMP3LibraryCategory(t *testing.T) {
 	}
 }
 
-func TestTransferUploadRelayInstructions(t *testing.T) {
+func TestTransferUploadRelayVirtualText(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	read := func(account, kind, want string) string {
@@ -112,7 +112,7 @@ func TestTransferUploadRelayInstructions(t *testing.T) {
 			t.Fatal(err)
 		}
 		if plan.Mode != "relay" || plan.Method != http.MethodPut || plan.URL != route || plan.Headers["If-Match"] != revision {
-			t.Fatalf("unexpected instructions upload plan: %+v", plan)
+			t.Fatalf("unexpected %s upload plan: %+v", kind, plan)
 		}
 		request := httptest.NewRequest(plan.Method, plan.URL, strings.NewReader(body)).WithContext(t.Context())
 		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
@@ -142,6 +142,22 @@ func TestTransferUploadRelayInstructions(t *testing.T) {
 	save("resident_instructions", residentRoute, residentRevision, "", http.StatusNoContent)
 	read("one", "resident_instructions", "")
 	read("one", "instructions", "\u5bf9\u8bdd\u89c4\u5219")
+
+	const memoryRoute = "/api/library/memory"
+	const memoryText = "Private memory"
+	memoryEmpty := read("one", "memory", "")
+	memoryRevision := save("memory", memoryRoute, memoryEmpty, memoryText, http.StatusNoContent)
+	if current := read("one", "memory", memoryText); current != memoryRevision {
+		t.Fatalf("memory read revision = %s, want %s", current, memoryRevision)
+	}
+	read("two", "memory", "")
+	memory, err := fixture.app.Blobs.Scope(blob.Memory).Stat(t.Context(), "one", blob.MemoryPath)
+	if err != nil || memory.ID == "" {
+		t.Fatalf("saved memory: %+v, %v", memory, err)
+	}
+	fixture.request(t, "one", http.MethodGet, "/api/library/entry?id="+memory.ID, nil, http.StatusNotFound)
+	fixture.request(t, "one", http.MethodGet, "/api/library/content?id="+memory.ID, nil, http.StatusNotFound)
+	fixture.request(t, "one", http.MethodGet, "/api/files?path=/MEMORY.md", nil, http.StatusNotFound)
 }
 
 func TestTransferUploadRelaySkillPackArchive(t *testing.T) {

@@ -49,15 +49,6 @@ func (s *Store) WriteLibraryContent(ctx context.Context, actor, id, revision str
 			return "", err
 		}
 	}
-	if item.Scope == Memory {
-		source, err := sourceFromBytes(ctx, body)
-		if err != nil {
-			return "", err
-		}
-		if err := validateText(ctx, source); err != nil {
-			return "", err
-		}
-	}
 	var result string
 	err = s.writeUploads(ctx, item.OwnerID, func(tx *ent.Tx, uploads *[]string) error {
 		current, err := s.LibraryEntryTx(ctx, tx, actor, id)
@@ -231,7 +222,7 @@ func (s *Store) LibraryActions(ctx context.Context, actor string, item *LibraryE
 		return nil
 	}
 	item.CanMove = isOwner && (item.Scope == Space || item.Kind == "memory" || item.Scope.isPack() && item.PackID == item.ID)
-	item.CanRename, item.CanDelete = item.Scope != Memory, item.Scope != Memory
+	item.CanRename, item.CanDelete = true, true
 	return nil
 }
 func (s *Store) hasLibraryPackages(ctx context.Context, c *ent.Client, owner, folder string) (bool, error) {

@@ -154,6 +154,24 @@ func (s *Store) chatAttachmentNode(ctx context.Context, tx *ent.Tx, actor, chat 
 	if err != nil {
 		return nil, fileError(err)
 	}
+	if Scope(row.Kind) == Memory {
+		// Older chats reference the virtual file directly. New sends use a snapshot.
+		if writing || row.AccountID != actor {
+			return nil, fs.ErrNotExist
+		}
+		references := tx.ConversationFileReference.Query().Where(ref.NodeIDEQ(row.ID), ref.HasConversationWith(conversation.AccountIDEQ(actor)))
+		if chat != "" {
+			references.Where(ref.ConversationIDEQ(chat))
+		}
+		exists, err := references.Exist(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			return nil, fs.ErrNotExist
+		}
+		return row, nil
+	}
 	if row.LibraryHidden {
 		if row.AccountID != actor || (chat != "" && row.OriginConversationID != chat && (!writing || row.OriginConversationID != "")) {
 			return nil, fs.ErrNotExist
@@ -195,7 +213,7 @@ func (s *Store) referenceChatFile(ctx context.Context, tx *ent.Tx, chat *ent.Con
 				return ChatFile{}, err
 			}
 			id = parent.id
-		} else if scope == Instructions || scope == ResidentInstructions || scope == ProjectInstructions {
+		} else if scope.virtualTextFile() {
 			// These settings are outside the library. Publish the selected content as a generated file.
 			if node.digest == nil {
 				return ChatFile{}, fs.ErrNotExist
@@ -280,7 +298,7 @@ func (s *Store) ChatFileConversations(ctx context.Context, account, id string) (
 	}
 	var result []*ent.Conversation
 	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		node, err := s.chatAttachmentNode(ctx, tx, account, "", file.PublicIDEQ(id), false, false)
+		node, err := s.chatAttachmentNode(ctx, tx, account, "", file.And(file.PublicIDEQ(id), file.KindNEQ(string(Memory))), false, false)
 		if err != nil {
 			return err
 		}
@@ -501,12 +519,15 @@ func (s *Store) chatWorkspaceNodes(ctx context.Context, tx *ent.Tx, actor, conve
 
 func (s *Store) workspaceChatQuery(client *ent.Client, actor, chat string) *ent.FileQuery {
 	// The direct read rechecks shared grants. Build the listing from the actor's own nodes and accepted grants.
-	return client.File.Query().Where(file.Or(file.DigestNotNil(), file.LibraryKindIn("skill", "folder")), file.LibraryKindNEQ(""), file.Or(file.LibraryHiddenEQ(false), file.And(file.AccountIDEQ(actor), file.OriginConversationIDEQ(chat))), func(sel *entsql.Selector) {
+	return client.File.Query().Where(file.Or(file.DigestNotNil(), file.LibraryKindIn("skill", "folder")), file.Or(file.LibraryHiddenEQ(false), file.And(file.AccountIDEQ(actor), file.OriginConversationIDEQ(chat))), func(sel *entsql.Selector) {
 		d := entsql.Dialect(sel.Dialect())
 		r, c := d.Table(ref.Table), d.Table(conversation.Table)
 		used := d.Select(r.C(ref.FieldNodeID)).From(r).Join(c).On(c.C(conversation.FieldID), r.C(ref.FieldConversationID)).Where(entsql.And(entsql.EQ(c.C(conversation.FieldAccountID), actor), entsql.Or(entsql.EQ(c.C(conversation.FieldTemporary), false), entsql.EQ(c.C(conversation.FieldID), chat))))
-		folders := d.Select(r.C(ref.FieldNodeID)).From(r).Where(entsql.EQ(r.C(ref.FieldConversationID), chat))
-		sel.Where(entsql.Or(entsql.NEQ(sel.C(file.FieldLibraryKind), "folder"), entsql.In(sel.C(file.FieldID), folders)))
+		current := d.Select(r.C(ref.FieldNodeID)).From(r).Where(entsql.EQ(r.C(ref.FieldConversationID), chat))
+		kind, scope := sel.C(file.FieldLibraryKind), sel.C(file.FieldKind)
+		catalogFile := entsql.And(entsql.NEQ(kind, ""), entsql.NEQ(kind, "folder"), entsql.NEQ(scope, string(Memory)))
+		requiresCurrentReference := entsql.Or(entsql.EQ(kind, "folder"), entsql.And(entsql.EQ(scope, string(Memory)), entsql.EQ(sel.C(file.FieldAccountID), actor)))
+		sel.Where(entsql.Or(catalogFile, entsql.And(requiresCurrentReference, entsql.In(sel.C(file.FieldID), current))))
 		sel.Where(entsql.Or(entsql.And(entsql.EQ(sel.C(file.FieldAccountID), actor), entsql.NEQ(sel.C(file.FieldOriginConversationID), "")), entsql.In(sel.C(file.FieldID), used)))
 	}).WithBlob()
 }

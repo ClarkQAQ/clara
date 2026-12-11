@@ -114,10 +114,10 @@ type Env struct {
 	// NostrAuthZENEvaluationURL is the full AuthZEN evaluation endpoint and bypasses discovery.
 	NostrAuthZENEvaluationURL string `env:"NOSTR_AUTHZEN_EVALUATION_URL" envDefault:""`
 	// NostrAuthZENToken is the service Bearer token issued by the AuthZEN gateway.
-	NostrAuthZENToken string `env:"NOSTR_AUTHZEN_OUTBOUND_TOKEN" envDefault:""`
+	NostrAuthZENToken string `env:"NOSTR_AUTHZEN_TOKEN" envDefault:""`
 	// NostrAuthZENTimeout is the total time allowed for a gateway check, including discovery.
 	NostrAuthZENTimeout time.Duration `env:"NOSTR_AUTHZEN_TIMEOUT" envDefault:"2s"`
-	// NostrAuthZENCacheTTL is how long completed gateway decisions remain valid.
+	// NostrAuthZENCacheTTL is how long completed gateway decisions are cached. Set it to 0s to disable decision caching.
 	NostrAuthZENCacheTTL time.Duration `env:"NOSTR_AUTHZEN_CACHE_TTL" envDefault:"10m"`
 	// Passkeys enables WebAuthn on supported request origins.
 	Passkeys bool `env:"ACCOUNT_PASSKEYS" envDefault:"false"`
@@ -183,8 +183,8 @@ func Load() (Env, error) {
 	if cfg.NostrAuthZENTimeout <= 0 {
 		return Env{}, errors.New("NOSTR_AUTHZEN_TIMEOUT must be positive")
 	}
-	if cfg.NostrAuthZENCacheTTL <= 0 {
-		return Env{}, errors.New("NOSTR_AUTHZEN_CACHE_TTL must be positive")
+	if cfg.NostrAuthZENCacheTTL < 0 {
+		return Env{}, errors.New("NOSTR_AUTHZEN_CACHE_TTL must be zero or positive")
 	}
 	if err := cfg.validateTelegram(); err != nil {
 		return Env{}, err

@@ -220,7 +220,7 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 			item.RelativePath = viewPath("/", root, item.Path)
 		}
 		if !item.Hidden {
-			item.CanEditContent = r.Digest != nil && item.Role != "viewer" && (item.Scope == Space || item.Scope == Index || item.Scope == Memory || item.Scope == Knowledge && item.Kind != "page")
+			item.CanEditContent = r.Digest != nil && item.Role != "viewer" && (item.Scope == Space || item.Scope == Index || item.Scope == Knowledge && item.Kind != "page")
 			if item.Role == "owner" {
 				switch {
 				case item.Scope == Knowledge:
