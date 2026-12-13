@@ -48,13 +48,14 @@ type job struct {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
-	PromptWindow             json.RawMessage `json:"-"`
-	Temporary                bool            `json:",omitempty"`
-	TemporaryPersonalization *bool           `json:",omitempty"`
-	PrivateImage             bool            `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
-	PendingMemory            []memoryChange  `json:",omitempty"`
-	PendingInputs            int             `json:",omitempty"` // Unsent messages at the end of History.
-	Rewrite                  *contextRewrite `json:",omitempty"`
+	PromptWindow             json.RawMessage        `json:"-"`
+	Temporary                bool                   `json:",omitempty"`
+	TemporaryPersonalization *bool                  `json:",omitempty"`
+	PrivateImage             bool                   `json:"Knowledge,omitempty"` // Keep the stored flag for private images on resume.
+	PendingMemory            []memoryChange         `json:",omitempty"`
+	PendingContext           []prompt.InputSnapshot `json:",omitempty"`
+	PendingInputs            int                    `json:",omitempty"` // Unsent messages at the end of History.
+	Rewrite                  *contextRewrite        `json:",omitempty"`
 	ContextVersion           int64
 	StagedFinal              bool
 	History                  []model.Message
@@ -108,10 +109,8 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 	if state == nil {
 		return nil
 	}
-	if !j.inPlanMode() {
-		j.researchCleanup = newResearchTaskCleanup(ctx)
-		defer func() { j.researchCleanup.finish(ctx, runErr) }()
-	}
+	j.researchCleanup = newResearchTaskCleanup(ctx)
+	defer func() { j.researchCleanup.finish(ctx, runErr) }()
 	j.temporary, j.temporaryPersonalization = state.Temporary, state.TemporaryPersonalization
 	state.ModelReplayable = new(false)
 	if j.kind == "ordinary" && state.ToolBoundary == nil {
@@ -227,9 +226,8 @@ func (s *Service) execute(ctx context.Context, j job, stream func(context.Contex
 			if state.recoverPending() {
 				return s.finish(ctx, j, state, "interrupted", storedStatus("execution_interrupted", "The outcome of an operation is unknown. Verify it before sending a new message."))
 			}
-			if errors.Is(err, ErrTokenQuota) {
-				failure := relay.Failure{Code: "token_quota_exceeded", Message: ErrTokenQuota.Error()}
-				return s.finish(ctx, j, state, "failed", formatRunFailure(j.turn, failure))
+			if errors.Is(err, ErrPersonalAgent) {
+				return s.finish(ctx, j, state, "stopped", storedStatus("personal_agent_unavailable", err.Error()))
 			}
 			s.Log.WarnContext(ctx, "agent model or checkpoint failed", "error_type", fmt.Sprintf("%T", err))
 			return s.finish(ctx, j, state, "failed", runFailureDetail(j.turn, err))
@@ -474,6 +472,7 @@ type messageHeader struct {
 	id, event, channel, channelLabel string
 	createdAt                        int64
 	source                           *wire.InboundSource
+	zone                             *time.Location
 }
 
 func (header messageHeader) forConversation() messageHeader {
@@ -501,6 +500,10 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		return nil, err
 	}
 	memory, err := s.readMemoryChange(ctx, j, state)
+	if err != nil {
+		return nil, err
+	}
+	snapshot, zone, err := s.captureInputContext(ctx, j, j.cwd, len(state.History), true)
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +560,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			if j.kind == "ordinary" {
 				header = header.forConversation()
 			}
-			message := model.NewUserMessage(header.prepend(body))
+			message := model.NewUserMessage(header.prependAt(body, zone))
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
 			if delivered {
 				message.Metadata.Kind = "steering"
@@ -573,6 +576,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 		if memory != nil {
 			next.PendingMemory = append(slices.Clone(next.PendingMemory), *memory)
 		}
+		next.PendingContext = append(slices.Clone(next.PendingContext), snapshot)
 		next.appendPendingInputs(input...)
 		for _, row := range consumed {
 			if err := s.deliverRunInput(ctx, tx, j, row); err != nil {
@@ -736,27 +740,37 @@ func (s *Service) deliverRunInput(ctx context.Context, tx *ent.Tx, j job, row pe
 func (s *Service) runWorkspaceFiles(j job, cwd func() string) agentfs.Files {
 	return agentfs.Files{
 		Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), CwdSource: cwd,
-		RemoteAllowed: j.remoteWorkspaceAllowed(), PinnedRemoteOnly: j.inPlanMode(), PlainMountPaths: j.kind == "ordinary",
+		RemoteAllowed: j.remoteWorkspaceAllowed(), PlainMountPaths: j.kind == "ordinary",
 		WorkspaceOptions: s.workspaceOptions(j),
 	}
 }
 
-func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool, func() string) {
+func (s *Service) shellWorkspace(j job, initial string, persist bool) (agentfs.Files, []tool.Tool) {
 	var workspace atomic.Value
 	root := workspaceRoot(j.project)
-	workspace.Store(agentfs.WorkspaceCwd(j.cwd, root))
+	workspace.Store(agentfs.WorkspaceCwd(initial, root))
 	cwd := func() string { return workspace.Load().(string) }
-	remote := j.remoteWorkspaceAllowed()
-	planMode := j.inPlanMode()
 	files := s.runWorkspaceFiles(j, cwd)
+	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: files.WorkspaceOptions}
+	return files, []tool.Tool{
+		agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, files.RemoteAllowed),
+		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }, persist),
+	}
+}
+
+func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool, func() string) {
+	files, shell := s.shellWorkspace(j, j.cwd, j.tick == nil)
+	cwd := files.CwdSource
 	tools := files.Tools().All()
 	tools = append(tools, s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
-	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: files.WorkspaceOptions}
-	tools = append(tools, agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, remote && !planMode), s.searchTool(j.account, j.conversation),
-		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }))
+	tools = append(tools, shell...)
+	tools = append(tools, s.searchTool(j.account, j.conversation))
 	if j.kind == "clara" {
 		tools = append(tools, s.Clara.messagingTools(j, cwd)...)
 		tools = append(tools, s.faceExpressionTool(j))
+		if j.tick == nil {
+			tools = append(tools, skipReplyTool())
+		}
 	} else {
 		tools = append(tools, s.sendFileTool(j, cwd))
 	}
@@ -782,9 +796,6 @@ func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool,
 		tools = append(tools, s.calendarWriteTools(j)...)
 	}
 	tools = append(tools, s.webTools()...)
-	if planMode {
-		tools = tool.PlanTools(tools)
-	}
 	return tools, cwd
 }
 
@@ -802,18 +813,16 @@ func (s *Service) appendRunTools(ctx context.Context, j job, tools []tool.Tool, 
 		tools = append(tools, s.questionTool(ctx, j, stepUsage))
 	}
 	tools = append(tools, editor.tools(language)...)
-	if !j.inPlanMode() {
-		closeAgent := tool.CloseAgent(tasks)
-		if j.researchCleanup != nil {
-			closeAgent = j.researchCleanup.closeAgent(tasks)
-		}
-		tools = append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks),
-			tool.WaitAgent(tasks), tool.ListAgents(tasks), closeAgent, tool.InterruptAgent(tasks))
+	closeAgent := tool.CloseAgent(tasks)
+	if j.researchCleanup != nil {
+		closeAgent = j.researchCleanup.closeAgent(tasks)
 	}
-	return tools
+	return append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks),
+		tool.WaitAgent(tasks), tool.ListAgents(tasks), closeAgent, tool.InterruptAgent(tasks))
 }
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
+	ctx = tool.WithPlanMode(ctx, j.inPlanMode())
 	details := role == codingRole
 	imageViews := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "")
 	_, _, canViewImage := imageModelLimits(language)
@@ -834,11 +843,12 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			*state = next
 			return nil
 		},
-		compress: func(ctx context.Context, operation string, history []model.Message) ([]model.Message, error) {
+		compress: func(ctx context.Context, rewrite *contextRewrite, history []model.Message) ([]model.Message, error) {
 			window, _ := prompt.LoadWindow(state.PromptWindow)
 			p := currentPrompt
+			p.rewrite = rewrite
 			p.compactionRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
-				s.emitCompactionRetry(ctx, j.conversation, operation, attempt, cause, delay)
+				s.emitCompactionRetry(ctx, j.conversation, rewrite.Operation, attempt, cause, delay)
 			}
 			result, err := p.prepare(ctx, language, history, window, true)
 			return result.History, err
@@ -872,44 +882,53 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		}
 		var input []model.Message
-		input, steeringErr = s.receive(ctx, j, state)
+		stepJob := j
+		stepJob.cwd = cwd()
+		input, steeringErr = s.receive(ctx, stepJob, state)
 		return input
 	}
 	var tasks *tool.TaskScope
-	if !j.inPlanMode() {
-		childWorkspace := agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project),
-			Cwd: "local:///mnt/space", WorkspaceOptions: s.workspaceOptions(j)}
-		childFiles := childWorkspace.Tools()
-		childTools := []tool.Tool{childFiles.Read(), childFiles.List(), childFiles.Stat(), childFiles.Instructions(), childFiles.Grep(), childFiles.Glob(), childFiles.Search(), s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j)}
-		if s.Calendar != nil {
-			childTools = append(childTools, s.calendarReadTools(j.account)...)
-		}
-		childTools = append(childTools, s.webTools()...)
-		names := make([]string, 0, len(childTools))
-		for _, item := range childTools {
+	{
+		names := make([]string, 0, len(tools))
+		for _, item := range tools {
 			names = append(names, item.Info().Name)
 		}
 		if canViewImage {
-			names = append(names, imageViewToolName, pdfInfoToolName, pdfPageToolName)
+			names = append(names, pdfInfoToolName, pdfPageToolName)
 		}
 		manager := tool.NewTaskManager(func(_ context.Context, spec tool.TaskSpec, _ *tool.TaskScope) (tool.TaskSetup, error) {
 			childRole := agentRole(spec.Role)
-			if !childRole.readOnlyChild() || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
+			if !childRole.subagent() || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
 				return tool.TaskSetup{}, ErrInvalid
 			}
 			if childRole == pdfRole && !canViewImage {
 				return tool.TaskSetup{}, errors.New("The PDF subagent requires a model that supports image inputs.")
 			}
-			memory := childMemory.Load()
-			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"))
 			var taskTools []tool.Tool
+			var childWorkspace agentfs.Files
+			if j.inPlanMode() {
+				childWorkspace, taskTools = s.shellWorkspace(j, cwd(), false)
+			} else {
+				childWorkspace = agentfs.Files{Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project),
+					CwdSource: func() string { return agentfs.DefaultCwd }, WorkspaceOptions: s.workspaceOptions(j)}
+			}
+			if childRole == researcherRole || j.inPlanMode() {
+				files := childWorkspace.Tools()
+				taskTools = append(taskTools, files.Read(), files.List(), files.Stat(), files.Instructions(), files.Grep(), files.Glob(), files.Search())
+			}
+			childImages := newImageViewSession(childWorkspace, s.ImageReferenceSecrets, j.conversation, id.New("image"))
 			var privateTools []string
 			var pageRenders atomic.Int32
 			if childRole == pdfRole {
-				taskTools = childImages.pdfTools(&pageRenders)
+				taskTools = append(taskTools, childImages.pdfTools(&pageRenders)...)
 				privateTools = []string{pdfInfoToolName, pdfPageToolName}
 			} else {
-				taskTools = childImages.appendTool(childTools, language)
+				taskTools = append(taskTools, s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j))
+				if s.Calendar != nil {
+					taskTools = append(taskTools, s.calendarReadTools(j.account)...)
+				}
+				taskTools = append(taskTools, s.webTools()...)
+				taskTools = childImages.appendTool(taskTools, language)
 				if canViewImage {
 					privateTools = []string{imageViewToolName}
 				}
@@ -923,6 +942,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 				return ctx, ctx.Err()
 			}}
+			captureChild := func(ctx context.Context, _ model.Message) (json.RawMessage, error) {
+				input, _, err := s.captureInputContext(ctx, j, childWorkspace.CwdSource(), 0, false)
+				if err != nil {
+					return nil, err
+				}
+				if memory := childMemory.Load(); memory != nil {
+					input.Fragments = append(input.Fragments, memory.fragment())
+				}
+				return json.Marshal(input)
+			}
 			prepareChild := func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 				retryAttempt = 0
 				if len(privateTools) > 0 {
@@ -941,33 +970,37 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					imageViews.privateUsed.Store(true)
 					ctx = relay.WithoutRequestBodyLogging(ctx)
 				}
-				childPrompt, err := s.modelPrompt(ctx, j, childRole, "local:///mnt/space", taskTools, nil)
+				history := redactImageCalls(step.Messages)
+				window, _ := prompt.LoadWindow(step.ContextState)
+				frozen := window.Snapshot
+				inputs := make([]prompt.InputSnapshot, len(step.Inputs))
+				for i, saved := range step.Inputs {
+					if err := json.Unmarshal(saved.Data, &inputs[i]); err != nil {
+						return ctx, core.PrepareStepResult{}, err
+					}
+					inputs[i].At = saved.At
+					frozen = inputs[i].Fragments
+				}
+				childPrompt, err := s.modelPrompt(ctx, j, childRole, childWorkspace.CwdSource(), taskTools, nil, frozen)
 				if err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
 				if err := s.appendKnowledgePrompt(ctx, j, &childPrompt, access); err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
-				if memory != nil {
-					childPrompt.memory = []memoryChange{*memory}
-				}
-				history := redactImageCalls(step.Messages)
-				if private {
-					history = redactImageReasoning(history, prompt.ActiveTurn(history))
-				}
-				window, _ := prompt.LoadWindow(step.ContextState)
-				result, err := childPrompt.prepare(ctx, language, history, window, false)
-				if err == nil {
-					var viewed bool
-					result.Messages, viewed = childImages.project(ctx, childPrompt, language, step.StepNumber, result.Messages)
+				childPrompt.privateImage = private
+				childPrompt.inputs = inputs
+				childPrompt.projectMedia = func(messages []model.Message) ([]model.Message, error) {
+					messages, viewed := childImages.project(ctx, childPrompt, language, step.StepNumber, messages)
 					if childImages.privateUsed.Load() {
 						imageViews.privateUsed.Store(true)
 					}
 					if viewed {
 						ctx = relay.WithoutRequestBodyLogging(ctx)
 					}
-					err = ctx.Err()
+					return messages, ctx.Err()
 				}
+				result, err := childPrompt.prepare(ctx, language, history, window, false)
 				return agentfs.WithTimezone(ctx, childPrompt.timezone), result, err
 			}
 			return tool.TaskSetup{Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
@@ -978,7 +1011,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					status.Scope, status.ScopeID = "task", spec.Name
 					s.emitModelRetry(ctx, j, status)
 				},
-				PrepareStep: prepareChild}, nil
+				PrepareStep: prepareChild, CaptureInput: captureChild}, nil
 		}, 3, 1)
 		tasks = manager.Scope(ctx, j.turn, tool.ScopeOptions{AllowedTools: names, History: func() []model.Message {
 			return slices.Clone(redactImageCalls(state.History))
@@ -1068,14 +1101,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if canViewImage {
 				ctx = relay.WithPrivateResponseTool(ctx, imageViewToolName)
 			}
-			if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
-				used, err := monthUsage(ctx, s.DB.Client, j.account)
-				if err != nil {
-					return ctx, core.PrepareStepResult{}, err
-				}
-				if used >= limit {
+			if j.kind == "clara" {
+				if err := RequirePersonalAgent(ctx, s.DB.Client, j.account); err != nil {
 					state.ModelReplayable = new(true)
-					return ctx, core.PrepareStepResult{}, ErrTokenQuota
+					return ctx, core.PrepareStepResult{}, err
 				}
 			}
 			access, err := s.activeKnowledgeAccess(ctx, j)
@@ -1087,11 +1116,16 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				ctx = relay.WithoutRequestBodyLogging(ctx)
 			}
 			history := redactImageCalls(step.Messages)
-			if state.PrivateImage {
-				history = redactImageReasoning(history, prompt.ActiveTurn(history))
+			window, _ := prompt.LoadWindow(state.PromptWindow)
+			remapped := false
+			if rewrite := state.Rewrite; rewrite != nil && len(rewrite.Anchors) == rewrite.Prefix+1 && window.Matches(history) {
+				window, err = window.Remap(rewrite.History, rewrite.Anchors)
+				if err != nil {
+					return ctx, core.PrepareStepResult{}, err
+				}
+				remapped = true
 			}
 			history, rewritten := editor.prepare(history)
-			stepTools := tools
 			if role == residentRole && j.tick == nil {
 				stepReplyInput, err = s.Clara.latestReplyInput(ctx, j)
 				if err != nil {
@@ -1108,18 +1142,23 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					}
 					state.ReplyAcceptedFor = &acceptedFor
 				}
-				if stepReplyInput != nil && !accepted {
-					stepTools = append(slices.Clone(tools), skipReplyTool())
-				}
 			}
-			p, err := s.modelPrompt(ctx, j, role, cwd(), stepTools, tasks)
+			frozen := window.Snapshot
+			if n := len(state.PendingContext); n > 0 {
+				frozen = state.PendingContext[n-1].Fragments
+			}
+			p, err := s.modelPrompt(ctx, j, role, cwd(), tools, tasks, frozen)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
 			if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			window, _ := prompt.LoadWindow(state.PromptWindow)
+			p.privateImage = state.PrivateImage
+			p.inputs = slices.Clone(state.PendingContext)
+			for i := range p.inputs {
+				p.inputs[i].At = max(0, p.inputs[i].At-len(step.Messages)+len(history))
+			}
 			if j.importantMemoryAllowed() {
 				pending, err := s.restorePromptMemory(ctx, j, &window, state.PendingMemory)
 				if err != nil {
@@ -1131,7 +1170,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if len(p.memory) > 0 {
 					memory = p.memory[len(p.memory)-1]
 				}
-				if rewritten && prior.Digest != "" && (len(p.memory) == 0 || p.memory[0].At > 0) {
+				if rewritten && !remapped && prior.Digest != "" && (len(p.memory) == 0 || p.memory[0].At > 0) {
 					p.memory = append([]memoryChange{prior}, p.memory...)
 				}
 				if memory.Digest == "" {
@@ -1144,30 +1183,29 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			currentPrompt = p
 			// Tools run after the assembled window is saved. Their context rewrites
 			// must use the saved anchors rather than replaying pending changes.
-			currentPrompt.memory = nil
+			currentPrompt.memory, currentPrompt.inputs = nil, nil
 			p.pendingInputs = state.PendingInputs
 			p.startCompaction = startCompaction
 			p.compactionRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
 				s.emitCompactionRetry(ctx, j.conversation, automaticOperation, attempt, cause, delay)
 			}
-			if rewritten {
+			if rewritten && !remapped {
+				// Checkpoints created before anchor maps retain the latest memory above.
 				window = prompt.Window{}
+			}
+			p.projectMedia = func(messages []model.Message) ([]model.Message, error) {
+				messages, viewed := imageViews.project(ctx, p, language, step.StepNumber, messages)
+				state.PrivateImage = state.PrivateImage || imageViews.privateUsed.Load()
+				final, hasImages, err := s.attachInputImages(ctx, j, language, p, messages)
+				if viewed || hasImages {
+					ctx = relay.WithoutRequestBodyLogging(ctx)
+				}
+				return final, err
 			}
 			result, err := p.prepare(ctx, language, history, window, false)
 			if err != nil {
 				state.ModelReplayable = new(relay.DiagnoseFailure(err).Code != "")
 				return ctx, core.PrepareStepResult{}, err
-			}
-			var viewed bool
-			result.Messages, viewed = imageViews.project(ctx, p, language, step.StepNumber, result.Messages)
-			state.PrivateImage = state.PrivateImage || imageViews.privateUsed.Load()
-			finalMessages, hasImages, err := s.attachInputImages(ctx, j, language, p, result.Messages)
-			if err != nil {
-				return ctx, core.PrepareStepResult{}, err
-			}
-			result.Messages = finalMessages
-			if viewed || hasImages {
-				ctx = relay.WithoutRequestBodyLogging(ctx)
 			}
 			if result.History == nil && rewritten {
 				result.History = history
@@ -1185,7 +1223,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			next := *state
 			next.Rewrite, next.History, next.PromptWindow = nil, history, nextWindow
-			next.PendingMemory = nil
+			next.PendingMemory, next.PendingContext = nil, nil
 			if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 				if err := writeCheckpoint(ctx, s.DB, tx, j, &next); err != nil {
 					return err
@@ -1206,11 +1244,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 		OnContextState: func(window json.RawMessage) error {
-			if bytes.Equal(state.PromptWindow, window) && len(state.PendingMemory) == 0 {
+			if bytes.Equal(state.PromptWindow, window) && len(state.PendingMemory) == 0 && len(state.PendingContext) == 0 {
 				return nil
 			}
 			next := *state
-			next.PromptWindow, next.PendingMemory = window, nil
+			next.PromptWindow, next.PendingMemory, next.PendingContext = window, nil, nil
 			if err := s.save(ctx, j, &next); err != nil {
 				return err
 			}
@@ -1369,7 +1407,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				return nil
 			}
 			if j.inPlanMode() {
-				return tool.PlanOnly(toolCtx, info, call)
+				if err := tool.PlanExploration(toolCtx, info, call); err != nil {
+					return err
+				}
 			}
 			if j.planID != "" && info.Name == "update_plan" {
 				return nil

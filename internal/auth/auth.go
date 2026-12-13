@@ -132,13 +132,9 @@ func (s Service) createAccountInTx(ctx context.Context, tx *ent.Tx, timezone str
 	if err != nil {
 		return nil, err
 	}
-	var settings billing.Settings
-	if s.Settings != nil {
-		values, err := s.Settings.ReadInTx(ctx, tx, true)
-		if err != nil {
-			return nil, err
-		}
-		settings = values.Billing
+	settings, err := (billing.Service{DB: s.DB}).CatalogInTx(ctx, tx, true)
+	if err != nil {
+		return nil, err
 	}
 	create := tx.Account.Create().SetID(id.New("account")).SetPasswordHash(credentials.passwordHash).
 		SetAdmin(!anyAccount).SetCreatedAt(time.Now().UnixMilli())

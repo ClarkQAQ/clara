@@ -175,7 +175,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		return err
 	}
 	defer database.Close()
-	accountBilling := billing.Service{DB: database, Currency: cfg.BillingCurrency}
+	accountBilling := billing.Service{DB: database, Currency: cfg.BillingCurrency, Debug: cfg.PaymentDebugEnabled}
 	if err := accountBilling.EnsureCurrency(ctx); err != nil {
 		return err
 	}
@@ -255,7 +255,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	agents.ListModels = relays.Models
 	agents.SelectModel = relays.SelectModel
-	agents.RelayBilling = true
 	if demo {
 		agents.Model = agent.Demo{}
 	} else {
@@ -293,6 +292,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			run(runCtx)
 		})
 	}
+	startWorker("billing", func(ctx context.Context) { accountBilling.Run(ctx, logger) })
 	startWorker("agent", agents.Run)
 	startWorker("automation", agents.RunAutomations)
 	startWorker("automation_imap", agents.RunAutomationIMAP)

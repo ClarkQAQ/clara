@@ -201,6 +201,42 @@ const (
 	CloudServiceLogoutProcedure = "/cloud.v1.CloudService/Logout"
 	// CloudServiceGetUsageProcedure is the fully-qualified name of the CloudService's GetUsage RPC.
 	CloudServiceGetUsageProcedure = "/cloud.v1.CloudService/GetUsage"
+	// CloudServiceGetBillingCatalogProcedure is the fully-qualified name of the CloudService's
+	// GetBillingCatalog RPC.
+	CloudServiceGetBillingCatalogProcedure = "/cloud.v1.CloudService/GetBillingCatalog"
+	// CloudServiceUpdateBillingCatalogProcedure is the fully-qualified name of the CloudService's
+	// UpdateBillingCatalog RPC.
+	CloudServiceUpdateBillingCatalogProcedure = "/cloud.v1.CloudService/UpdateBillingCatalog"
+	// CloudServiceListBalanceEntriesProcedure is the fully-qualified name of the CloudService's
+	// ListBalanceEntries RPC.
+	CloudServiceListBalanceEntriesProcedure = "/cloud.v1.CloudService/ListBalanceEntries"
+	// CloudServiceCreateRedemptionCodeProcedure is the fully-qualified name of the CloudService's
+	// CreateRedemptionCode RPC.
+	CloudServiceCreateRedemptionCodeProcedure = "/cloud.v1.CloudService/CreateRedemptionCode"
+	// CloudServiceSetRedemptionCodeStatusProcedure is the fully-qualified name of the CloudService's
+	// SetRedemptionCodeStatus RPC.
+	CloudServiceSetRedemptionCodeStatusProcedure = "/cloud.v1.CloudService/SetRedemptionCodeStatus"
+	// CloudServiceListRedemptionCodesProcedure is the fully-qualified name of the CloudService's
+	// ListRedemptionCodes RPC.
+	CloudServiceListRedemptionCodesProcedure = "/cloud.v1.CloudService/ListRedemptionCodes"
+	// CloudServiceListBillingOrdersProcedure is the fully-qualified name of the CloudService's
+	// ListBillingOrders RPC.
+	CloudServiceListBillingOrdersProcedure = "/cloud.v1.CloudService/ListBillingOrders"
+	// CloudServicePreviewBillingOrderProcedure is the fully-qualified name of the CloudService's
+	// PreviewBillingOrder RPC.
+	CloudServicePreviewBillingOrderProcedure = "/cloud.v1.CloudService/PreviewBillingOrder"
+	// CloudServiceCreateBillingOrderProcedure is the fully-qualified name of the CloudService's
+	// CreateBillingOrder RPC.
+	CloudServiceCreateBillingOrderProcedure = "/cloud.v1.CloudService/CreateBillingOrder"
+	// CloudServiceResolveDebugPaymentProcedure is the fully-qualified name of the CloudService's
+	// ResolveDebugPayment RPC.
+	CloudServiceResolveDebugPaymentProcedure = "/cloud.v1.CloudService/ResolveDebugPayment"
+	// CloudServiceGetBillingPreferencesProcedure is the fully-qualified name of the CloudService's
+	// GetBillingPreferences RPC.
+	CloudServiceGetBillingPreferencesProcedure = "/cloud.v1.CloudService/GetBillingPreferences"
+	// CloudServiceUpdateBillingPreferencesProcedure is the fully-qualified name of the CloudService's
+	// UpdateBillingPreferences RPC.
+	CloudServiceUpdateBillingPreferencesProcedure = "/cloud.v1.CloudService/UpdateBillingPreferences"
 	// CloudServiceGetMyBillingOverviewProcedure is the fully-qualified name of the CloudService's
 	// GetMyBillingOverview RPC.
 	CloudServiceGetMyBillingOverviewProcedure = "/cloud.v1.CloudService/GetMyBillingOverview"
@@ -671,6 +707,30 @@ type CloudServiceClient interface {
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	// GetUsage reads the current account's token usage for the month, file storage usage, and quotas.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// GetBillingCatalog reads the storefront or the administrative catalog.
+	GetBillingCatalog(context.Context, *connect.Request[v1.GetBillingCatalogRequest]) (*connect.Response[v1.GetBillingCatalogResponse], error)
+	// UpdateBillingCatalog saves the administrative catalog.
+	UpdateBillingCatalog(context.Context, *connect.Request[v1.UpdateBillingCatalogRequest]) (*connect.Response[v1.UpdateBillingCatalogResponse], error)
+	// ListBalanceEntries reads account balance changes.
+	ListBalanceEntries(context.Context, *connect.Request[v1.ListBalanceEntriesRequest]) (*connect.Response[v1.ListBalanceEntriesResponse], error)
+	// CreateRedemptionCode creates a subscription or balance code.
+	CreateRedemptionCode(context.Context, *connect.Request[v1.CreateRedemptionCodeRequest]) (*connect.Response[v1.CreateRedemptionCodeResponse], error)
+	// SetRedemptionCodeStatus enables or disables a code.
+	SetRedemptionCodeStatus(context.Context, *connect.Request[v1.SetRedemptionCodeStatusRequest]) (*connect.Response[v1.SetRedemptionCodeStatusResponse], error)
+	// ListRedemptionCodes lists codes and their usage.
+	ListRedemptionCodes(context.Context, *connect.Request[v1.ListRedemptionCodesRequest]) (*connect.Response[v1.ListRedemptionCodesResponse], error)
+	// ListBillingOrders lists purchases and redemptions.
+	ListBillingOrders(context.Context, *connect.Request[v1.ListBillingOrdersRequest]) (*connect.Response[v1.ListBillingOrdersResponse], error)
+	// PreviewBillingOrder quotes a purchase or redemption.
+	PreviewBillingOrder(context.Context, *connect.Request[v1.PreviewBillingOrderRequest]) (*connect.Response[v1.PreviewBillingOrderResponse], error)
+	// CreateBillingOrder places an order using a confirmed quote.
+	CreateBillingOrder(context.Context, *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error)
+	// ResolveDebugPayment simulates a payment outcome.
+	ResolveDebugPayment(context.Context, *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error)
+	// GetBillingPreferences lists available payment methods and automatic charges.
+	GetBillingPreferences(context.Context, *connect.Request[v1.GetBillingPreferencesRequest]) (*connect.Response[v1.GetBillingPreferencesResponse], error)
+	// UpdateBillingPreferences configures automatic billing.
+	UpdateBillingPreferences(context.Context, *connect.Request[v1.UpdateBillingPreferencesRequest]) (*connect.Response[v1.UpdateBillingPreferencesResponse], error)
 	// GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
 	GetMyBillingOverview(context.Context, *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error)
 	// ListMyRequestLogs paginates model request usage and balance charges for the current account.
@@ -1348,6 +1408,78 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetUsageProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetUsage")),
+			connect.WithClientOptions(opts...),
+		),
+		getBillingCatalog: connect.NewClient[v1.GetBillingCatalogRequest, v1.GetBillingCatalogResponse](
+			httpClient,
+			baseURL+CloudServiceGetBillingCatalogProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetBillingCatalog")),
+			connect.WithClientOptions(opts...),
+		),
+		updateBillingCatalog: connect.NewClient[v1.UpdateBillingCatalogRequest, v1.UpdateBillingCatalogResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateBillingCatalogProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateBillingCatalog")),
+			connect.WithClientOptions(opts...),
+		),
+		listBalanceEntries: connect.NewClient[v1.ListBalanceEntriesRequest, v1.ListBalanceEntriesResponse](
+			httpClient,
+			baseURL+CloudServiceListBalanceEntriesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListBalanceEntries")),
+			connect.WithClientOptions(opts...),
+		),
+		createRedemptionCode: connect.NewClient[v1.CreateRedemptionCodeRequest, v1.CreateRedemptionCodeResponse](
+			httpClient,
+			baseURL+CloudServiceCreateRedemptionCodeProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CreateRedemptionCode")),
+			connect.WithClientOptions(opts...),
+		),
+		setRedemptionCodeStatus: connect.NewClient[v1.SetRedemptionCodeStatusRequest, v1.SetRedemptionCodeStatusResponse](
+			httpClient,
+			baseURL+CloudServiceSetRedemptionCodeStatusProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SetRedemptionCodeStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		listRedemptionCodes: connect.NewClient[v1.ListRedemptionCodesRequest, v1.ListRedemptionCodesResponse](
+			httpClient,
+			baseURL+CloudServiceListRedemptionCodesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListRedemptionCodes")),
+			connect.WithClientOptions(opts...),
+		),
+		listBillingOrders: connect.NewClient[v1.ListBillingOrdersRequest, v1.ListBillingOrdersResponse](
+			httpClient,
+			baseURL+CloudServiceListBillingOrdersProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListBillingOrders")),
+			connect.WithClientOptions(opts...),
+		),
+		previewBillingOrder: connect.NewClient[v1.PreviewBillingOrderRequest, v1.PreviewBillingOrderResponse](
+			httpClient,
+			baseURL+CloudServicePreviewBillingOrderProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("PreviewBillingOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		createBillingOrder: connect.NewClient[v1.CreateBillingOrderRequest, v1.CreateBillingOrderResponse](
+			httpClient,
+			baseURL+CloudServiceCreateBillingOrderProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("CreateBillingOrder")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveDebugPayment: connect.NewClient[v1.ResolveDebugPaymentRequest, v1.ResolveDebugPaymentResponse](
+			httpClient,
+			baseURL+CloudServiceResolveDebugPaymentProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ResolveDebugPayment")),
+			connect.WithClientOptions(opts...),
+		),
+		getBillingPreferences: connect.NewClient[v1.GetBillingPreferencesRequest, v1.GetBillingPreferencesResponse](
+			httpClient,
+			baseURL+CloudServiceGetBillingPreferencesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetBillingPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updateBillingPreferences: connect.NewClient[v1.UpdateBillingPreferencesRequest, v1.UpdateBillingPreferencesResponse](
+			httpClient,
+			baseURL+CloudServiceUpdateBillingPreferencesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("UpdateBillingPreferences")),
 			connect.WithClientOptions(opts...),
 		),
 		getMyBillingOverview: connect.NewClient[v1.GetMyBillingOverviewRequest, v1.GetMyBillingOverviewResponse](
@@ -2110,6 +2242,18 @@ type cloudServiceClient struct {
 	login                                *connect.Client[v1.LoginRequest, v1.LoginResponse]
 	logout                               *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
 	getUsage                             *connect.Client[v1.GetUsageRequest, v1.GetUsageResponse]
+	getBillingCatalog                    *connect.Client[v1.GetBillingCatalogRequest, v1.GetBillingCatalogResponse]
+	updateBillingCatalog                 *connect.Client[v1.UpdateBillingCatalogRequest, v1.UpdateBillingCatalogResponse]
+	listBalanceEntries                   *connect.Client[v1.ListBalanceEntriesRequest, v1.ListBalanceEntriesResponse]
+	createRedemptionCode                 *connect.Client[v1.CreateRedemptionCodeRequest, v1.CreateRedemptionCodeResponse]
+	setRedemptionCodeStatus              *connect.Client[v1.SetRedemptionCodeStatusRequest, v1.SetRedemptionCodeStatusResponse]
+	listRedemptionCodes                  *connect.Client[v1.ListRedemptionCodesRequest, v1.ListRedemptionCodesResponse]
+	listBillingOrders                    *connect.Client[v1.ListBillingOrdersRequest, v1.ListBillingOrdersResponse]
+	previewBillingOrder                  *connect.Client[v1.PreviewBillingOrderRequest, v1.PreviewBillingOrderResponse]
+	createBillingOrder                   *connect.Client[v1.CreateBillingOrderRequest, v1.CreateBillingOrderResponse]
+	resolveDebugPayment                  *connect.Client[v1.ResolveDebugPaymentRequest, v1.ResolveDebugPaymentResponse]
+	getBillingPreferences                *connect.Client[v1.GetBillingPreferencesRequest, v1.GetBillingPreferencesResponse]
+	updateBillingPreferences             *connect.Client[v1.UpdateBillingPreferencesRequest, v1.UpdateBillingPreferencesResponse]
 	getMyBillingOverview                 *connect.Client[v1.GetMyBillingOverviewRequest, v1.GetMyBillingOverviewResponse]
 	listMyRequestLogs                    *connect.Client[v1.ListMyRequestLogsRequest, v1.ListMyRequestLogsResponse]
 	getAccountBilling                    *connect.Client[v1.GetAccountBillingRequest, v1.GetAccountBillingResponse]
@@ -2522,6 +2666,66 @@ func (c *cloudServiceClient) Logout(ctx context.Context, req *connect.Request[v1
 // GetUsage calls cloud.v1.CloudService.GetUsage.
 func (c *cloudServiceClient) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return c.getUsage.CallUnary(ctx, req)
+}
+
+// GetBillingCatalog calls cloud.v1.CloudService.GetBillingCatalog.
+func (c *cloudServiceClient) GetBillingCatalog(ctx context.Context, req *connect.Request[v1.GetBillingCatalogRequest]) (*connect.Response[v1.GetBillingCatalogResponse], error) {
+	return c.getBillingCatalog.CallUnary(ctx, req)
+}
+
+// UpdateBillingCatalog calls cloud.v1.CloudService.UpdateBillingCatalog.
+func (c *cloudServiceClient) UpdateBillingCatalog(ctx context.Context, req *connect.Request[v1.UpdateBillingCatalogRequest]) (*connect.Response[v1.UpdateBillingCatalogResponse], error) {
+	return c.updateBillingCatalog.CallUnary(ctx, req)
+}
+
+// ListBalanceEntries calls cloud.v1.CloudService.ListBalanceEntries.
+func (c *cloudServiceClient) ListBalanceEntries(ctx context.Context, req *connect.Request[v1.ListBalanceEntriesRequest]) (*connect.Response[v1.ListBalanceEntriesResponse], error) {
+	return c.listBalanceEntries.CallUnary(ctx, req)
+}
+
+// CreateRedemptionCode calls cloud.v1.CloudService.CreateRedemptionCode.
+func (c *cloudServiceClient) CreateRedemptionCode(ctx context.Context, req *connect.Request[v1.CreateRedemptionCodeRequest]) (*connect.Response[v1.CreateRedemptionCodeResponse], error) {
+	return c.createRedemptionCode.CallUnary(ctx, req)
+}
+
+// SetRedemptionCodeStatus calls cloud.v1.CloudService.SetRedemptionCodeStatus.
+func (c *cloudServiceClient) SetRedemptionCodeStatus(ctx context.Context, req *connect.Request[v1.SetRedemptionCodeStatusRequest]) (*connect.Response[v1.SetRedemptionCodeStatusResponse], error) {
+	return c.setRedemptionCodeStatus.CallUnary(ctx, req)
+}
+
+// ListRedemptionCodes calls cloud.v1.CloudService.ListRedemptionCodes.
+func (c *cloudServiceClient) ListRedemptionCodes(ctx context.Context, req *connect.Request[v1.ListRedemptionCodesRequest]) (*connect.Response[v1.ListRedemptionCodesResponse], error) {
+	return c.listRedemptionCodes.CallUnary(ctx, req)
+}
+
+// ListBillingOrders calls cloud.v1.CloudService.ListBillingOrders.
+func (c *cloudServiceClient) ListBillingOrders(ctx context.Context, req *connect.Request[v1.ListBillingOrdersRequest]) (*connect.Response[v1.ListBillingOrdersResponse], error) {
+	return c.listBillingOrders.CallUnary(ctx, req)
+}
+
+// PreviewBillingOrder calls cloud.v1.CloudService.PreviewBillingOrder.
+func (c *cloudServiceClient) PreviewBillingOrder(ctx context.Context, req *connect.Request[v1.PreviewBillingOrderRequest]) (*connect.Response[v1.PreviewBillingOrderResponse], error) {
+	return c.previewBillingOrder.CallUnary(ctx, req)
+}
+
+// CreateBillingOrder calls cloud.v1.CloudService.CreateBillingOrder.
+func (c *cloudServiceClient) CreateBillingOrder(ctx context.Context, req *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error) {
+	return c.createBillingOrder.CallUnary(ctx, req)
+}
+
+// ResolveDebugPayment calls cloud.v1.CloudService.ResolveDebugPayment.
+func (c *cloudServiceClient) ResolveDebugPayment(ctx context.Context, req *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error) {
+	return c.resolveDebugPayment.CallUnary(ctx, req)
+}
+
+// GetBillingPreferences calls cloud.v1.CloudService.GetBillingPreferences.
+func (c *cloudServiceClient) GetBillingPreferences(ctx context.Context, req *connect.Request[v1.GetBillingPreferencesRequest]) (*connect.Response[v1.GetBillingPreferencesResponse], error) {
+	return c.getBillingPreferences.CallUnary(ctx, req)
+}
+
+// UpdateBillingPreferences calls cloud.v1.CloudService.UpdateBillingPreferences.
+func (c *cloudServiceClient) UpdateBillingPreferences(ctx context.Context, req *connect.Request[v1.UpdateBillingPreferencesRequest]) (*connect.Response[v1.UpdateBillingPreferencesResponse], error) {
+	return c.updateBillingPreferences.CallUnary(ctx, req)
 }
 
 // GetMyBillingOverview calls cloud.v1.CloudService.GetMyBillingOverview.
@@ -3245,6 +3449,30 @@ type CloudServiceHandler interface {
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
 	// GetUsage reads the current account's token usage for the month, file storage usage, and quotas.
 	GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error)
+	// GetBillingCatalog reads the storefront or the administrative catalog.
+	GetBillingCatalog(context.Context, *connect.Request[v1.GetBillingCatalogRequest]) (*connect.Response[v1.GetBillingCatalogResponse], error)
+	// UpdateBillingCatalog saves the administrative catalog.
+	UpdateBillingCatalog(context.Context, *connect.Request[v1.UpdateBillingCatalogRequest]) (*connect.Response[v1.UpdateBillingCatalogResponse], error)
+	// ListBalanceEntries reads account balance changes.
+	ListBalanceEntries(context.Context, *connect.Request[v1.ListBalanceEntriesRequest]) (*connect.Response[v1.ListBalanceEntriesResponse], error)
+	// CreateRedemptionCode creates a subscription or balance code.
+	CreateRedemptionCode(context.Context, *connect.Request[v1.CreateRedemptionCodeRequest]) (*connect.Response[v1.CreateRedemptionCodeResponse], error)
+	// SetRedemptionCodeStatus enables or disables a code.
+	SetRedemptionCodeStatus(context.Context, *connect.Request[v1.SetRedemptionCodeStatusRequest]) (*connect.Response[v1.SetRedemptionCodeStatusResponse], error)
+	// ListRedemptionCodes lists codes and their usage.
+	ListRedemptionCodes(context.Context, *connect.Request[v1.ListRedemptionCodesRequest]) (*connect.Response[v1.ListRedemptionCodesResponse], error)
+	// ListBillingOrders lists purchases and redemptions.
+	ListBillingOrders(context.Context, *connect.Request[v1.ListBillingOrdersRequest]) (*connect.Response[v1.ListBillingOrdersResponse], error)
+	// PreviewBillingOrder quotes a purchase or redemption.
+	PreviewBillingOrder(context.Context, *connect.Request[v1.PreviewBillingOrderRequest]) (*connect.Response[v1.PreviewBillingOrderResponse], error)
+	// CreateBillingOrder places an order using a confirmed quote.
+	CreateBillingOrder(context.Context, *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error)
+	// ResolveDebugPayment simulates a payment outcome.
+	ResolveDebugPayment(context.Context, *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error)
+	// GetBillingPreferences lists available payment methods and automatic charges.
+	GetBillingPreferences(context.Context, *connect.Request[v1.GetBillingPreferencesRequest]) (*connect.Response[v1.GetBillingPreferencesResponse], error)
+	// UpdateBillingPreferences configures automatic billing.
+	UpdateBillingPreferences(context.Context, *connect.Request[v1.UpdateBillingPreferencesRequest]) (*connect.Response[v1.UpdateBillingPreferencesResponse], error)
 	// GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
 	GetMyBillingOverview(context.Context, *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error)
 	// ListMyRequestLogs paginates model request usage and balance charges for the current account.
@@ -3918,6 +4146,78 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetUsageProcedure,
 		svc.GetUsage,
 		connect.WithSchema(cloudServiceMethods.ByName("GetUsage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetBillingCatalogHandler := connect.NewUnaryHandler(
+		CloudServiceGetBillingCatalogProcedure,
+		svc.GetBillingCatalog,
+		connect.WithSchema(cloudServiceMethods.ByName("GetBillingCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateBillingCatalogHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateBillingCatalogProcedure,
+		svc.UpdateBillingCatalog,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateBillingCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListBalanceEntriesHandler := connect.NewUnaryHandler(
+		CloudServiceListBalanceEntriesProcedure,
+		svc.ListBalanceEntries,
+		connect.WithSchema(cloudServiceMethods.ByName("ListBalanceEntries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceCreateRedemptionCodeHandler := connect.NewUnaryHandler(
+		CloudServiceCreateRedemptionCodeProcedure,
+		svc.CreateRedemptionCode,
+		connect.WithSchema(cloudServiceMethods.ByName("CreateRedemptionCode")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceSetRedemptionCodeStatusHandler := connect.NewUnaryHandler(
+		CloudServiceSetRedemptionCodeStatusProcedure,
+		svc.SetRedemptionCodeStatus,
+		connect.WithSchema(cloudServiceMethods.ByName("SetRedemptionCodeStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListRedemptionCodesHandler := connect.NewUnaryHandler(
+		CloudServiceListRedemptionCodesProcedure,
+		svc.ListRedemptionCodes,
+		connect.WithSchema(cloudServiceMethods.ByName("ListRedemptionCodes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceListBillingOrdersHandler := connect.NewUnaryHandler(
+		CloudServiceListBillingOrdersProcedure,
+		svc.ListBillingOrders,
+		connect.WithSchema(cloudServiceMethods.ByName("ListBillingOrders")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServicePreviewBillingOrderHandler := connect.NewUnaryHandler(
+		CloudServicePreviewBillingOrderProcedure,
+		svc.PreviewBillingOrder,
+		connect.WithSchema(cloudServiceMethods.ByName("PreviewBillingOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceCreateBillingOrderHandler := connect.NewUnaryHandler(
+		CloudServiceCreateBillingOrderProcedure,
+		svc.CreateBillingOrder,
+		connect.WithSchema(cloudServiceMethods.ByName("CreateBillingOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceResolveDebugPaymentHandler := connect.NewUnaryHandler(
+		CloudServiceResolveDebugPaymentProcedure,
+		svc.ResolveDebugPayment,
+		connect.WithSchema(cloudServiceMethods.ByName("ResolveDebugPayment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceGetBillingPreferencesHandler := connect.NewUnaryHandler(
+		CloudServiceGetBillingPreferencesProcedure,
+		svc.GetBillingPreferences,
+		connect.WithSchema(cloudServiceMethods.ByName("GetBillingPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceUpdateBillingPreferencesHandler := connect.NewUnaryHandler(
+		CloudServiceUpdateBillingPreferencesProcedure,
+		svc.UpdateBillingPreferences,
+		connect.WithSchema(cloudServiceMethods.ByName("UpdateBillingPreferences")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceGetMyBillingOverviewHandler := connect.NewUnaryHandler(
@@ -4736,6 +5036,30 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceLogoutHandler.ServeHTTP(w, r)
 		case CloudServiceGetUsageProcedure:
 			cloudServiceGetUsageHandler.ServeHTTP(w, r)
+		case CloudServiceGetBillingCatalogProcedure:
+			cloudServiceGetBillingCatalogHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateBillingCatalogProcedure:
+			cloudServiceUpdateBillingCatalogHandler.ServeHTTP(w, r)
+		case CloudServiceListBalanceEntriesProcedure:
+			cloudServiceListBalanceEntriesHandler.ServeHTTP(w, r)
+		case CloudServiceCreateRedemptionCodeProcedure:
+			cloudServiceCreateRedemptionCodeHandler.ServeHTTP(w, r)
+		case CloudServiceSetRedemptionCodeStatusProcedure:
+			cloudServiceSetRedemptionCodeStatusHandler.ServeHTTP(w, r)
+		case CloudServiceListRedemptionCodesProcedure:
+			cloudServiceListRedemptionCodesHandler.ServeHTTP(w, r)
+		case CloudServiceListBillingOrdersProcedure:
+			cloudServiceListBillingOrdersHandler.ServeHTTP(w, r)
+		case CloudServicePreviewBillingOrderProcedure:
+			cloudServicePreviewBillingOrderHandler.ServeHTTP(w, r)
+		case CloudServiceCreateBillingOrderProcedure:
+			cloudServiceCreateBillingOrderHandler.ServeHTTP(w, r)
+		case CloudServiceResolveDebugPaymentProcedure:
+			cloudServiceResolveDebugPaymentHandler.ServeHTTP(w, r)
+		case CloudServiceGetBillingPreferencesProcedure:
+			cloudServiceGetBillingPreferencesHandler.ServeHTTP(w, r)
+		case CloudServiceUpdateBillingPreferencesProcedure:
+			cloudServiceUpdateBillingPreferencesHandler.ServeHTTP(w, r)
 		case CloudServiceGetMyBillingOverviewProcedure:
 			cloudServiceGetMyBillingOverviewHandler.ServeHTTP(w, r)
 		case CloudServiceListMyRequestLogsProcedure:
@@ -5211,6 +5535,54 @@ func (UnimplementedCloudServiceHandler) Logout(context.Context, *connect.Request
 
 func (UnimplementedCloudServiceHandler) GetUsage(context.Context, *connect.Request[v1.GetUsageRequest]) (*connect.Response[v1.GetUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetUsage is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetBillingCatalog(context.Context, *connect.Request[v1.GetBillingCatalogRequest]) (*connect.Response[v1.GetBillingCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetBillingCatalog is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateBillingCatalog(context.Context, *connect.Request[v1.UpdateBillingCatalogRequest]) (*connect.Response[v1.UpdateBillingCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.UpdateBillingCatalog is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListBalanceEntries(context.Context, *connect.Request[v1.ListBalanceEntriesRequest]) (*connect.Response[v1.ListBalanceEntriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListBalanceEntries is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CreateRedemptionCode(context.Context, *connect.Request[v1.CreateRedemptionCodeRequest]) (*connect.Response[v1.CreateRedemptionCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.CreateRedemptionCode is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) SetRedemptionCodeStatus(context.Context, *connect.Request[v1.SetRedemptionCodeStatusRequest]) (*connect.Response[v1.SetRedemptionCodeStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SetRedemptionCodeStatus is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListRedemptionCodes(context.Context, *connect.Request[v1.ListRedemptionCodesRequest]) (*connect.Response[v1.ListRedemptionCodesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListRedemptionCodes is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListBillingOrders(context.Context, *connect.Request[v1.ListBillingOrdersRequest]) (*connect.Response[v1.ListBillingOrdersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListBillingOrders is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) PreviewBillingOrder(context.Context, *connect.Request[v1.PreviewBillingOrderRequest]) (*connect.Response[v1.PreviewBillingOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.PreviewBillingOrder is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) CreateBillingOrder(context.Context, *connect.Request[v1.CreateBillingOrderRequest]) (*connect.Response[v1.CreateBillingOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.CreateBillingOrder is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ResolveDebugPayment(context.Context, *connect.Request[v1.ResolveDebugPaymentRequest]) (*connect.Response[v1.ResolveDebugPaymentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ResolveDebugPayment is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) GetBillingPreferences(context.Context, *connect.Request[v1.GetBillingPreferencesRequest]) (*connect.Response[v1.GetBillingPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetBillingPreferences is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) UpdateBillingPreferences(context.Context, *connect.Request[v1.UpdateBillingPreferencesRequest]) (*connect.Response[v1.UpdateBillingPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.UpdateBillingPreferences is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetMyBillingOverview(context.Context, *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error) {

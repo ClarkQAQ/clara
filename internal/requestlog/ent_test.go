@@ -31,7 +31,7 @@ func TestAccountSnapshotScopesRunningAndHistory(t *testing.T) {
 		amount := "0.01"
 		total := int64(6)
 		if err := service.FinishPriced(ctx, id, "succeeded", 200, []Attempt{{Channel: "private"}},
-			&Usage{Total: &total}, &Upstream{Channel: "private"}, nil, nil, &amount, nil); err != nil {
+			&Usage{Total: &total}, &Upstream{Channel: "private"}, nil, nil, "requested-model", &amount, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

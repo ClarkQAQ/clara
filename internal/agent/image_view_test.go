@@ -333,6 +333,9 @@ func TestImageViewLifetimes(t *testing.T) {
 					}
 					return knowledgeFixtureCall(t, "stat", map[string]any{"path": "local:///mnt/space"}), nil
 				case 3:
+					if lifetime != imageTurn {
+						requireStableRequestPrefix(t, capture.calls[1], call)
+					}
 					if got := len(imageParts(call.Prompt)); (got == 1) != (lifetime != imageTurn) {
 						t.Fatalf("second request after image_view contains %d images", got)
 					}

@@ -446,7 +446,7 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		if err == nil && finish != nil {
 			err = finish(item)
 		}
-		if err == nil && item.ToolName == "update_plan" && binding.Plan != nil {
+		if err == nil && status == sdk.ToolCallStatusCompleted && item.ToolName == "update_plan" && binding.Plan != nil {
 			if entries := binding.Plan(ctx); entries != nil {
 				err = s.send(ctx, req.SessionId, sdk.UpdatePlan(entries...))
 			}

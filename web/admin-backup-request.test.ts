@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { backupFilename, backupImportForm, readBackupReport } from './src/admin-backup-request'
+import { backupFilename, backupImportForm, backupSectionLabels, readBackupReport } from './src/admin-backup-request'
 import { errorMessage } from './src/errors'
 
 test('previews every category only when the multipart selection is omitted', async () => {
@@ -30,6 +30,12 @@ test('a changed import returns a fresh report and other failures remain errors',
   } catch (error) {
     expect(errorMessage(error)).toBe('请先解决预览中的导入问题')
   }
+})
+
+test('billing catalog selection is independent of runtime settings', () => {
+  expect(backupSectionLabels.billing_catalog).toBe('订阅与充值配置')
+  const selected = backupImportForm(new File(['{}'], 'backup.json'), ['billing_catalog'], false)
+  expect(JSON.parse(String(selected.get('sections')))).toEqual(['billing_catalog'])
 })
 
 test('backup downloads use the server timestamp with a safe fallback', () => {

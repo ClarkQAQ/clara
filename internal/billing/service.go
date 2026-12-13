@@ -15,20 +15,20 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/billingadjustment"
 	"clara/internal/db/ent/billingsubscription"
-	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/entstore"
-	"entgo.io/ent/dialect"
 )
 
 const installationID = "clara"
 
 type Service struct {
+	Debug    bool
 	DB       *entstore.Store
 	Currency string
 	Now      func() time.Time
 }
 
 type Overview struct {
+	Rights       Rights           `json:"rights"`
 	Currency     string           `json:"currency"`
 	Balance      string           `json:"balance"`
 	Subscription *Subscription    `json:"subscription,omitempty"`
@@ -36,6 +36,7 @@ type Overview struct {
 }
 
 type Subscription struct {
+	BalanceOnly     bool          `json:"balance_only"`
 	ID              int64         `json:"id"`
 	TierID          string        `json:"tier_id"`
 	TierName        string        `json:"tier_name"`
@@ -64,6 +65,7 @@ type AccountUpdate struct {
 	Operation      string
 	TierID         string
 	Duration       time.Duration
+	Permanent      bool `json:",omitempty"`
 }
 
 func (s Service) timeNow() int64 {
@@ -79,6 +81,9 @@ func (s Service) EnsureCurrency(ctx context.Context) error {
 	}
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.DB.LockInstallation(ctx, tx); err != nil {
+			return err
+		}
+		if err := ensureCatalog(ctx, tx); err != nil {
 			return err
 		}
 		installation, err := tx.Installation.Get(ctx, installationID)
@@ -109,7 +114,11 @@ func (s Service) Overview(ctx context.Context, accountID string) (Overview, erro
 }
 
 func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account, at int64) (Overview, error) {
-	value := Overview{Currency: s.Currency, Balance: account.BillingBalance}
+	settings, err := s.CatalogInTx(ctx, tx, false)
+	if err != nil {
+		return Overview{}, err
+	}
+	value := Overview{Currency: s.Currency, Balance: account.BillingBalance, Rights: settings.Base}
 	sub, err := latestSubscription(ctx, tx, account.ID)
 	if err != nil || sub == nil {
 		return value, err
@@ -119,6 +128,9 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 		StartsAt: sub.StartsAt, EndsAt: sub.EndsAt, DefaultDuration: durationFromMillis(sub.DefaultDurationMs),
 		Unlimited: sub.Unlimited, Active: isSubscriptionActive(sub, at),
 	}
+	if value.Subscription.Active {
+		value.Rights = settings.rights(sub)
+	}
 	if !value.Subscription.Active || sub.Unlimited {
 		return value, nil
 	}
@@ -126,6 +138,7 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 	if err != nil {
 		return Overview{}, err
 	}
+	value.Subscription.BalanceOnly = len(windows) == 0
 	for _, window := range windows {
 		start, period := windowTime(window, at)
 		used := window.Used
@@ -193,43 +206,29 @@ func (s Service) UpdateAccount(ctx context.Context, actor audit.Actor, accountID
 		if err := updateSubscription(ctx, tx, accountID, settings, input, at); err != nil {
 			return err
 		}
-		if delta != nil && delta.Sign() != 0 {
-			balance, err := parseAmount(account.BillingBalance)
-			if err != nil {
-				return err
-			}
-			account, err = tx.Account.UpdateOneID(accountID).SetBillingBalance(FormatAmount(balance.Add(balance, delta))).Save(ctx)
-			if err != nil {
-				return err
-			}
+		if delta == nil {
+			delta = new(big.Int)
+		}
+		if err := recordAdjustment(ctx, tx, account, "adjustment", input.IdempotencyKey, input.IdempotencyKey, hash, delta, s.Currency, at); err != nil {
+			return err
 		}
 		result, err = s.overview(ctx, tx, account, at)
 		if err != nil {
 			return err
 		}
-		deltaText := "0"
-		if delta != nil {
-			deltaText = input.BalanceDelta
-		}
-		if err := tx.BillingAdjustment.Create().SetAccountID(accountID).SetIdempotencyKey(input.IdempotencyKey).
-			SetInputHash(hash).SetCurrency(s.Currency).SetBalanceDelta(deltaText).SetCreatedAt(at).Exec(ctx); err != nil {
-			return err
+		switch input.Operation {
+		case "open", "change", "end":
+			if err := clearRenewal(ctx, tx, accountID); err != nil {
+				return err
+			}
+		case "renew":
+			if err := syncRenewal(ctx, tx, accountID, result.Subscription.EndsAt); err != nil {
+				return err
+			}
 		}
 		return audit.Record(ctx, tx, actor, "account.billing.update", accountID, before, result, input)
 	})
 	return result, err
-}
-
-func (s Service) accountSettings(ctx context.Context, tx *ent.Tx) (Settings, error) {
-	query := tx.RuntimeSetting.Query().Where(runtimesetting.IDEQ(1))
-	if s.DB.Dialect() == dialect.Postgres {
-		query.ForUpdate()
-	}
-	row, err := query.Only(ctx)
-	if err != nil {
-		return Settings{}, err
-	}
-	return DecodeSettings(row.Billing)
 }
 
 func normalizeUpdate(input *AccountUpdate) (*big.Int, string, error) {
@@ -243,6 +242,9 @@ func normalizeUpdate(input *AccountUpdate) (*big.Int, string, error) {
 		input.BalanceDelta = FormatAmount(delta)
 	}
 	if !stableID.MatchString(input.IdempotencyKey) || input.Duration != 0 && !validDuration(input.Duration) {
+		return nil, "", ErrInvalid
+	}
+	if input.Permanent && (input.Duration != 0 || input.Operation != "open" && input.Operation != "change" && input.Operation != "renew") {
 		return nil, "", ErrInvalid
 	}
 	switch input.Operation {

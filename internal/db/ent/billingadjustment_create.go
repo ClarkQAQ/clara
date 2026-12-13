@@ -52,6 +52,48 @@ func (_c *BillingAdjustmentCreate) SetBalanceDelta(v string) *BillingAdjustmentC
 	return _c
 }
 
+// SetKind sets the "kind" field.
+func (_c *BillingAdjustmentCreate) SetKind(v string) *BillingAdjustmentCreate {
+	_c.mutation.SetKind(v)
+	return _c
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_c *BillingAdjustmentCreate) SetNillableKind(v *string) *BillingAdjustmentCreate {
+	if v != nil {
+		_c.SetKind(*v)
+	}
+	return _c
+}
+
+// SetReference sets the "reference" field.
+func (_c *BillingAdjustmentCreate) SetReference(v string) *BillingAdjustmentCreate {
+	_c.mutation.SetReference(v)
+	return _c
+}
+
+// SetNillableReference sets the "reference" field if the given value is not nil.
+func (_c *BillingAdjustmentCreate) SetNillableReference(v *string) *BillingAdjustmentCreate {
+	if v != nil {
+		_c.SetReference(*v)
+	}
+	return _c
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (_c *BillingAdjustmentCreate) SetBalanceAfter(v string) *BillingAdjustmentCreate {
+	_c.mutation.SetBalanceAfter(v)
+	return _c
+}
+
+// SetNillableBalanceAfter sets the "balance_after" field if the given value is not nil.
+func (_c *BillingAdjustmentCreate) SetNillableBalanceAfter(v *string) *BillingAdjustmentCreate {
+	if v != nil {
+		_c.SetBalanceAfter(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *BillingAdjustmentCreate) SetCreatedAt(v int64) *BillingAdjustmentCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -76,6 +118,7 @@ func (_c *BillingAdjustmentCreate) Mutation() *BillingAdjustmentMutation {
 
 // Save creates the BillingAdjustment in the database.
 func (_c *BillingAdjustmentCreate) Save(ctx context.Context) (*BillingAdjustment, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -101,6 +144,22 @@ func (_c *BillingAdjustmentCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *BillingAdjustmentCreate) defaults() {
+	if _, ok := _c.mutation.Kind(); !ok {
+		v := billingadjustment.DefaultKind
+		_c.mutation.SetKind(v)
+	}
+	if _, ok := _c.mutation.Reference(); !ok {
+		v := billingadjustment.DefaultReference
+		_c.mutation.SetReference(v)
+	}
+	if _, ok := _c.mutation.BalanceAfter(); !ok {
+		v := billingadjustment.DefaultBalanceAfter
+		_c.mutation.SetBalanceAfter(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *BillingAdjustmentCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
@@ -117,6 +176,15 @@ func (_c *BillingAdjustmentCreate) check() error {
 	}
 	if _, ok := _c.mutation.BalanceDelta(); !ok {
 		return &ValidationError{Name: "balance_delta", err: errors.New(`ent: missing required field "BillingAdjustment.balance_delta"`)}
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "BillingAdjustment.kind"`)}
+	}
+	if _, ok := _c.mutation.Reference(); !ok {
+		return &ValidationError{Name: "reference", err: errors.New(`ent: missing required field "BillingAdjustment.reference"`)}
+	}
+	if _, ok := _c.mutation.BalanceAfter(); !ok {
+		return &ValidationError{Name: "balance_after", err: errors.New(`ent: missing required field "BillingAdjustment.balance_after"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "BillingAdjustment.created_at"`)}
@@ -172,6 +240,18 @@ func (_c *BillingAdjustmentCreate) createSpec() (*BillingAdjustment, *sqlgraph.C
 	if value, ok := _c.mutation.BalanceDelta(); ok {
 		_spec.SetField(billingadjustment.FieldBalanceDelta, field.TypeString, value)
 		_node.BalanceDelta = value
+	}
+	if value, ok := _c.mutation.Kind(); ok {
+		_spec.SetField(billingadjustment.FieldKind, field.TypeString, value)
+		_node.Kind = value
+	}
+	if value, ok := _c.mutation.Reference(); ok {
+		_spec.SetField(billingadjustment.FieldReference, field.TypeString, value)
+		_node.Reference = value
+	}
+	if value, ok := _c.mutation.BalanceAfter(); ok {
+		_spec.SetField(billingadjustment.FieldBalanceAfter, field.TypeString, value)
+		_node.BalanceAfter = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(billingadjustment.FieldCreatedAt, field.TypeInt64, value)
@@ -303,6 +383,42 @@ func (u *BillingAdjustmentUpsert) SetBalanceDelta(v string) *BillingAdjustmentUp
 // UpdateBalanceDelta sets the "balance_delta" field to the value that was provided on create.
 func (u *BillingAdjustmentUpsert) UpdateBalanceDelta() *BillingAdjustmentUpsert {
 	u.SetExcluded(billingadjustment.FieldBalanceDelta)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *BillingAdjustmentUpsert) SetKind(v string) *BillingAdjustmentUpsert {
+	u.Set(billingadjustment.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsert) UpdateKind() *BillingAdjustmentUpsert {
+	u.SetExcluded(billingadjustment.FieldKind)
+	return u
+}
+
+// SetReference sets the "reference" field.
+func (u *BillingAdjustmentUpsert) SetReference(v string) *BillingAdjustmentUpsert {
+	u.Set(billingadjustment.FieldReference, v)
+	return u
+}
+
+// UpdateReference sets the "reference" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsert) UpdateReference() *BillingAdjustmentUpsert {
+	u.SetExcluded(billingadjustment.FieldReference)
+	return u
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (u *BillingAdjustmentUpsert) SetBalanceAfter(v string) *BillingAdjustmentUpsert {
+	u.Set(billingadjustment.FieldBalanceAfter, v)
+	return u
+}
+
+// UpdateBalanceAfter sets the "balance_after" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsert) UpdateBalanceAfter() *BillingAdjustmentUpsert {
+	u.SetExcluded(billingadjustment.FieldBalanceAfter)
 	return u
 }
 
@@ -442,6 +558,48 @@ func (u *BillingAdjustmentUpsertOne) UpdateBalanceDelta() *BillingAdjustmentUpse
 	})
 }
 
+// SetKind sets the "kind" field.
+func (u *BillingAdjustmentUpsertOne) SetKind(v string) *BillingAdjustmentUpsertOne {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsertOne) UpdateKind() *BillingAdjustmentUpsertOne {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetReference sets the "reference" field.
+func (u *BillingAdjustmentUpsertOne) SetReference(v string) *BillingAdjustmentUpsertOne {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.SetReference(v)
+	})
+}
+
+// UpdateReference sets the "reference" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsertOne) UpdateReference() *BillingAdjustmentUpsertOne {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.UpdateReference()
+	})
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (u *BillingAdjustmentUpsertOne) SetBalanceAfter(v string) *BillingAdjustmentUpsertOne {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.SetBalanceAfter(v)
+	})
+}
+
+// UpdateBalanceAfter sets the "balance_after" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsertOne) UpdateBalanceAfter() *BillingAdjustmentUpsertOne {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.UpdateBalanceAfter()
+	})
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (u *BillingAdjustmentUpsertOne) SetCreatedAt(v int64) *BillingAdjustmentUpsertOne {
 	return u.Update(func(s *BillingAdjustmentUpsert) {
@@ -515,6 +673,7 @@ func (_c *BillingAdjustmentCreateBulk) Save(ctx context.Context) ([]*BillingAdju
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*BillingAdjustmentMutation)
 				if !ok {
@@ -743,6 +902,48 @@ func (u *BillingAdjustmentUpsertBulk) SetBalanceDelta(v string) *BillingAdjustme
 func (u *BillingAdjustmentUpsertBulk) UpdateBalanceDelta() *BillingAdjustmentUpsertBulk {
 	return u.Update(func(s *BillingAdjustmentUpsert) {
 		s.UpdateBalanceDelta()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *BillingAdjustmentUpsertBulk) SetKind(v string) *BillingAdjustmentUpsertBulk {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsertBulk) UpdateKind() *BillingAdjustmentUpsertBulk {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetReference sets the "reference" field.
+func (u *BillingAdjustmentUpsertBulk) SetReference(v string) *BillingAdjustmentUpsertBulk {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.SetReference(v)
+	})
+}
+
+// UpdateReference sets the "reference" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsertBulk) UpdateReference() *BillingAdjustmentUpsertBulk {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.UpdateReference()
+	})
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (u *BillingAdjustmentUpsertBulk) SetBalanceAfter(v string) *BillingAdjustmentUpsertBulk {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.SetBalanceAfter(v)
+	})
+}
+
+// UpdateBalanceAfter sets the "balance_after" field to the value that was provided on create.
+func (u *BillingAdjustmentUpsertBulk) UpdateBalanceAfter() *BillingAdjustmentUpsertBulk {
+	return u.Update(func(s *BillingAdjustmentUpsert) {
+		s.UpdateBalanceAfter()
 	})
 }
 

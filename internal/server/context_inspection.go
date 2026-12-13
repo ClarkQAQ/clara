@@ -63,11 +63,14 @@ func asContextInspection(snapshot agent.ContextInspection) *v1.GetConversationCo
 			TotalTokens: usage.TotalTokens, CacheReadTokens: usage.CacheReadTokens,
 		}
 	}
-	for _, prompt := range snapshot.PromptSections {
-		out.Prompts = append(out.Prompts, &v1.ConversationContextPrompt{
-			Kind: prompt.Kind, Source: prompt.Source, Scope: prompt.Scope, Role: prompt.Role,
-			Text: prompt.Text, Characters: prompt.Characters, Truncated: prompt.Truncated,
-		})
+	out.Prompts = asContextPrompts(snapshot.PromptSections)
+	out.Injections = asContextPrompts(snapshot.Injections)
+	if prefix := snapshot.LastPrefix; prefix != nil {
+		out.LastPrefix = &v1.ConversationContextPrefix{
+			Reason: prefix.Reason, PreviousMessages: prefix.PreviousMessages, MatchingMessages: prefix.MatchingMessages,
+			MatchingTokens: prefix.MatchingTokens, AdditionalTokens: prefix.AdditionalTokens,
+			ChangedFragments: prefix.ChangedFragments, ChangedTokens: prefix.ChangedTokens,
+		}
 	}
 	for _, message := range snapshot.Messages {
 		row := &v1.ConversationContextMessage{Index: message.Index, Role: message.Role, Kind: message.Kind, Truncated: message.Truncated}
@@ -83,6 +86,18 @@ func asContextInspection(snapshot agent.ContextInspection) *v1.GetConversationCo
 		out.Tools = append(out.Tools, &v1.ConversationContextTool{
 			Name: item.Name, Description: item.Description, InputSchema: item.InputSchema, Truncated: item.Truncated,
 		})
+	}
+	return out
+}
+
+func asContextPrompts(sections []agent.ContextPromptSection) []*v1.ConversationContextPrompt {
+	out := make([]*v1.ConversationContextPrompt, len(sections))
+	for i, section := range sections {
+		out[i] = &v1.ConversationContextPrompt{
+			Kind: section.Kind, Source: section.Source, Scope: section.Scope, Role: section.Role,
+			Text: section.Text, Characters: section.Characters, Truncated: section.Truncated,
+			Group: section.Group, Operation: section.Operation, Before: positiveContextValue(section.Before),
+		}
 	}
 	return out
 }

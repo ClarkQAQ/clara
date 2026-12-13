@@ -1,0 +1,38 @@
+.subscription-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 24px;
+  min-width: 0;
+  gap: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+}
+.subscription-card[data-highlight] {
+  border-color: color-mix(in srgb,var(--accent) 85%,var(--edge));
+  background: linear-gradient(155deg,transparent 8%,color-mix(in srgb,var(--accent) 18%,transparent));
+}
+.subscription-card > header {display:flex; align-items:center; flex-wrap:wrap; min-height:36px; gap:8px;}
+.subscription-card > header h2 {font-size:1.36em; font-weight:600; margin:0;}
+.subscription-card > header span {display:flex; align-items:center; gap:4px; font-size:.86em; white-space:nowrap; border:1px solid var(--edge); border-radius:20px; padding:4px 8px;}
+.subscription-card p {margin:0; white-space:pre-line; line-height:1.6; color:var(--text-secondary);}
+.subscription-card ul {display:grid; gap:12px; padding:0; margin:4px 0 0; list-style:none;}
+.subscription-card li {display:flex; gap:10px; align-items:flex-start; line-height:1.5;}
+.subscription-card li svg {flex:none; width:18px; height:18px; margin-top:2px; color:var(--text-secondary);}
+.subscription-card[data-highlight] li svg {color:color-mix(in srgb,var(--accent) 65%,var(--foreground));}
+.subscription-periods {display:flex; flex-wrap:wrap; gap:4px; margin-left:auto; padding:4px; border-radius:18px; background:var(--raised);}
+.subscription-periods > button {min-height:28px; border:0; background:none; border-radius:16px; padding:4px 12px; font-size:.9em;}
+.subscription-periods > button[aria-pressed=true] {background:var(--base); box-shadow:0 1px 3px #0002;}
+.subscription-price {font-size:1.05em; color:var(--text-secondary);}
+.subscription-price strong {font-size:1.65em; line-height:1.3; font-weight:550; color:var(--foreground);}
+.subscription-card-action {display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+.subscription-card-action > button:only-child {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  border-radius:32px;
+  min-height:44px;
+}

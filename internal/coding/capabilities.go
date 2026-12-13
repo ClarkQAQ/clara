@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"strings"
 	"time"
@@ -110,16 +109,13 @@ func (t configuredTool) Info() model.ToolInfo {
 		info.Parallel = false
 	}
 	if info.Name == "exec_command" {
-		info.Description = "Run a shell command. A command still running after yield_time_ms returns a session_id. Use write_stdin to read more output, send input, or wait. timeout_seconds " + commandTimeout(t.exec) + "."
+		info.Description = "Run a shell command. A command still running after yield_time_ms returns a session_id. Use write_stdin to read more output, send input, or wait. See the command workflow for host defaults."
 		info.Parameters = maps.Clone(info.Parameters)
-		defaults := map[string]string{"timeout_seconds": "total runtime limit in seconds; omitted: unlimited; maximum 600"}
-		if t.exec.TimeoutSeconds != nil {
-			defaults["timeout_seconds"] = fmt.Sprintf("total runtime limit in seconds; default %d, maximum 600", *t.exec.TimeoutSeconds)
+		parameters := map[string]string{
+			"timeout_seconds": "total runtime limit in seconds; maximum 600",
+			"yield_time_ms":   "wait in milliseconds before returning a session_id; maximum 30000",
 		}
-		if t.exec.YieldSeconds > 0 {
-			defaults["yield_time_ms"] = fmt.Sprintf("wait in milliseconds before returning a session_id; default %d, maximum 30000", t.exec.YieldSeconds*1000)
-		}
-		for key, description := range defaults {
+		for key, description := range parameters {
 			if property, ok := info.Parameters[key].(map[string]any); ok {
 				property = maps.Clone(property)
 				property["description"] = description

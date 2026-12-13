@@ -193,7 +193,8 @@ function ImportBackup() {
       description: <>
         <p>将导入 {selected.map(section => backupSectionLabels[section]).join('、')}。</p>
         {overwrite && selected.includes('accounts') && <p>更新账号登录凭据会撤销该账号的现有会话。</p>}
-        {selected.includes('runtime_settings') && <p>运行设置将替换目标实例的当前设置。</p>}
+        {selected.filter(section => section === 'runtime_settings' || section === 'billing_catalog').map(section =>
+          <p key={section}>{backupSectionLabels[section]}将替换目标实例的当前配置。</p>)}
         {selected.includes('log_retention') && <p>日志保留策略将被替换，超出保留范围的日志会立即清除。</p>}
       </>,
       run: () => restore(file, preview),

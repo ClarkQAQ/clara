@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"clara/internal/agent"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/channel/wechat"
 	"clara/internal/channel/wire"
@@ -113,6 +114,11 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 			if _, err := s.database.LockAccount(ctx, tx, account); err != nil {
 				return err
 			}
+			if enabled {
+				if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+					return err
+				}
+			}
 			return tx.ChannelBinding.UpdateOneID(key).Where(channelbinding.AccountIDEQ(account), s.availableBindings()).SetEnabled(enabled).Exec(ctx)
 		})
 		return Binding{ID: key, Enabled: enabled}, err
@@ -135,6 +141,9 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 			return err
 		}
 		if _, err := s.database.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
 		row, err := s.bindingForUpdate(tx).Where(channelbinding.IDEQ(key)).Only(ctx)
@@ -198,6 +207,9 @@ func (s *Service) bindingForUpdate(tx *ent.Tx) *ent.ChannelBindingQuery {
 func (s *Service) StartWeChat(ctx context.Context, account string) (string, string, error) {
 	if s.key == nil {
 		return "", "", agent.ErrInvalid
+	}
+	if err := agent.RequirePersonalAgent(ctx, s.database.Client, account); err != nil {
+		return "", "", err
 	}
 	code, link, err := wechat.QR(ctx, s.config.WeChatAPIBase)
 	if err != nil {
@@ -351,7 +363,11 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) enabled(ctx context.Context) (map[string]Binding, error) {
-	rows, err := s.database.ChannelBinding.Query().Where(channelbinding.EnabledEQ(true), s.availableBindings()).All(ctx)
+	allowed, err := billing.PersonalAgentAccounts(ctx, s.database.Client, time.Now().UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.database.ChannelBinding.Query().Where(channelbinding.EnabledEQ(true), channelbinding.HasAccountWith(allowed), s.availableBindings()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +462,10 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	authorized, err := s.database.ChannelBinding.Query().Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
 		channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).Exist(ctx)
 	if err != nil || !authorized {
+		return err
+	}
+	rights, err := billing.ResolveRights(ctx, s.database.Client, binding.Account, time.Now().UnixMilli())
+	if err != nil || !rights.PersonalAgent {
 		return err
 	}
 	if message.Collect != nil {

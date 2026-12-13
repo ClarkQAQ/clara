@@ -66,19 +66,6 @@ func (s *Service) Files(ctx context.Context, account, alias string) (corefs.FS, 
 	return files(ctx, route)
 }
 
-func (s *Service) PinnedFiles(ctx context.Context, account, alias string) (corefs.FS, func() error, error) {
-	route, err := s.target(ctx, account, alias)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, hop := range route {
-		if hop.Fingerprint == "" {
-			return nil, nil, &connectionError{stage: "configuration", alias: hop.Alias, err: ErrHostPinRequired}
-		}
-	}
-	return files(ctx, route)
-}
-
 func files(ctx context.Context, route []endpoint) (corefs.FS, func() error, error) {
 	host := route[len(route)-1]
 	remote, err := sftp.Dial(ctx, sftp.Config{

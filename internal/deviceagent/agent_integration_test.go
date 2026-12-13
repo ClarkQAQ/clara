@@ -350,7 +350,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	remote("resume", "send", map[string]string{"session_id": planSession, "resume_plan": pendingID}, nil)
 	deviceTestWait(t, ctx, "approved plan completion", func() bool {
 		current := readHistory(planSession)
-		if current.Active != nil || current.Plan == nil || current.Plan.Status != "completed" {
+		if current.Active != nil || current.Plan == nil || current.Plan.Status != "completed" || len(current.Turns) < 3 {
 			return false
 		}
 		if len(current.Turns) != 3 || current.Turns[2].Planning || current.PendingPlan != nil ||
@@ -416,13 +416,11 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func()) {
 	var request struct {
 		Input []struct {
+			Role    string          `json:"role"`
 			Type    string          `json:"type"`
 			CallID  string          `json:"call_id"`
 			Content json.RawMessage `json:"content"`
 		} `json:"input"`
-		Tools []struct {
-			Name string `json:"name"`
-		} `json:"tools"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, "Invalid fixture model request", http.StatusBadRequest)
@@ -432,11 +430,11 @@ func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func
 	item := map[string]any{"id": "fc_fixture_write", "type": "function_call", "call_id": callID, "name": "write", "status": "completed"}
 	arguments, _ := json.Marshal(map[string]string{"path": fixtureFilename, "content": fixtureContents})
 	item["arguments"] = string(arguments)
-	var plan, continued, marked, wrote, canWrite bool
-	for _, tool := range request.Tools {
-		canWrite = canWrite || tool.Name == "write"
-	}
+	var plan, continued, marked, wrote, planning bool
 	for _, input := range request.Input {
+		if input.Role == "developer" && bytes.Contains(input.Content, []byte("Current mode:")) {
+			planning = bytes.Contains(input.Content, []byte("Current mode: plan"))
+		}
 		plan = plan || bytes.Contains(input.Content, []byte(fixturePlanPrompt))
 		continued = continued || bytes.Contains(input.Content, []byte(fixturePlanProgress))
 		marked = marked || input.Type == "function_call_output" && input.CallID == "call_fixture_plan"
@@ -445,7 +443,7 @@ func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func
 	var reply string
 	if plan {
 		switch {
-		case !canWrite:
+		case planning:
 			reply = "<proposed_plan>\n# Verify the device marker\nInspect the working directory and confirm the marker can be written.\n</proposed_plan>"
 		case marked:
 			reply = fixturePlanSummary

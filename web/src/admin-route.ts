@@ -1,9 +1,13 @@
+import { BadgeCheck, ReceiptText, Ticket, Wallet } from 'lucide-react'
 import { adminPages, canonicalPagePath } from './app-routes'
 import { ApiKeysIcon, ArchiveIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
 export const adminNavGroups=[
   {title:'账号与模型', items:[
     ['accounts','账号管理',UsersIcon],['channels','模型渠道',ApiKeysIcon],['models','模型',RobotIcon],
+  ]},
+  {title:'计费', items:[
+    ['subscriptions','订阅管理',BadgeCheck],['balances','余额管理',Wallet],['redemptionCodes','兑换码',Ticket],['orders','订单管理',ReceiptText],
   ]},
   {title:'日志与反馈', items:[
     ['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],['audit','审计记录',NotebookCheckIcon],

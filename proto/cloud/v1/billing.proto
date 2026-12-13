@@ -25,6 +25,14 @@ message SubscriptionTier {
   // Whether usage is unlimited.
   bool unlimited = 4;
   repeated SubscriptionQuotaWindow windows = 5;
+  string description = 6;
+  bool featured = 7;
+  bool published = 8;
+  bool archived = 9;
+  bool balance_only = 10;
+  repeated BillingOffer offers = 11;
+  BillingRights rights = 12;
+  bool inherit_storage = 13;
 }
 
 // BillingQuotaWindow reports the remaining allowance and next reset time.
@@ -45,6 +53,8 @@ message BillingSubscription {
   bool unlimited = 4;
   repeated BillingQuotaWindow windows = 5;
   bool active = 6;
+  string tier_id = 7;
+  bool balance_only = 8;
 }
 
 message BillingOverview {
@@ -52,6 +62,7 @@ message BillingOverview {
   // Balance available for model calls. Debt is represented by a negative value.
   string balance = 2;
   BillingSubscription subscription = 3;
+  BillingRights rights = 4;
 }
 
 message AdminQuotaWindowState {
@@ -141,4 +152,233 @@ message ListMyRequestLogsResponse {
   repeated MyRequestLog entries = 2;
   int64 next_before = 3;
   RequestStats stats = 4;
+}
+
+// A zero storage limit indicates unlimited capacity.
+message BillingRights {
+  bool personal_agent = 1;
+  int64 storage_bytes = 2;
+  repeated string model_ids = 3;
+}
+
+message BillingOffer {
+  string id = 1;
+  string name = 2;
+  string duration = 3;
+  string price = 4;
+}
+
+message BillingTopup {
+  string id = 1;
+  string price = 2;
+  string amount = 3;
+}
+
+message BillingCatalog {
+  int64 revision = 1;
+  string currency = 2;
+  BillingRights base = 3;
+  repeated SubscriptionTier tiers = 4;
+  string default_tier_id = 5;
+  repeated BillingTopup topups = 6;
+}
+
+message GetBillingCatalogRequest {
+  // Administrators may request the complete configuration.
+  bool admin = 1;
+}
+
+message GetBillingCatalogResponse {
+  BillingCatalog catalog = 1;
+}
+
+message UpdateBillingCatalogRequest {
+  BillingCatalog catalog = 1;
+}
+
+message UpdateBillingCatalogResponse {
+  BillingCatalog catalog = 1;
+}
+
+message BalanceEntry {
+  int64 created_at = 1;
+  string account_id = 2;
+  string kind = 3;
+  string delta = 4;
+  string balance_after = 5;
+  string reference = 6;
+  string model_alias = 7;
+  string currency = 8;
+}
+
+message ListBalanceEntriesRequest {
+  bool admin = 1;
+  string account_id = 2;
+  string kind = 3;
+  int64 from = 4;
+  int64 until = 5;
+  string cursor = 6;
+}
+
+message ListBalanceEntriesResponse {
+  repeated BalanceEntry entries = 1;
+  string next_cursor = 2;
+}
+
+message RedemptionCode {
+  string code = 1;
+  string tier_id = 2;
+  string duration = 3;
+  string amount = 4;
+  int64 max_uses = 5;
+  int64 per_account = 6;
+  int64 expires_at = 7;
+  bool disabled = 8;
+  int64 used = 9;
+  int64 created_at = 10;
+}
+
+message CreateRedemptionCodeRequest {
+  RedemptionCode code = 1;
+}
+
+message CreateRedemptionCodeResponse {
+  RedemptionCode code = 1;
+}
+
+message SetRedemptionCodeStatusRequest {
+  string code = 1;
+  bool disabled = 2;
+}
+
+message SetRedemptionCodeStatusResponse {
+  RedemptionCode code = 1;
+}
+
+message ListRedemptionCodesRequest {
+  int64 before = 1;
+  string search = 2;
+}
+
+message ListRedemptionCodesResponse {
+  repeated RedemptionCode codes = 1;
+  int64 next_before = 2;
+}
+
+message BillingPurchase {
+  string tier_id = 1;
+  string offer_id = 2;
+  string topup_id = 3;
+  string amount = 4;
+  string code = 5;
+}
+
+message BillingOrder {
+  string id = 1;
+  string account_id = 2;
+  // subscription, recharge or redeem.
+  string kind = 3;
+  // pending, processing, succeeded, failed, canceled or expired.
+  string state = 4;
+  string currency = 5;
+  string provider = 6;
+  string tier_id = 7;
+  string tier_name = 8;
+  string duration = 9;
+  string price = 10;
+  string amount = 11;
+  string credit = 12;
+  string due = 13;
+  string refund = 14;
+  string refund_state = 15;
+  string code = 16;
+  int64 created_at = 17;
+  int64 expires_at = 18;
+  bool automatic = 19;
+  string operation = 20;
+  string offer_id = 21;
+  int64 starts_at = 22;
+  int64 ends_at = 23;
+  repeated BillingRefund refunds = 24;
+  string topup_id = 25;
+}
+
+message BillingRefund {
+  string payment_id = 1;
+  string amount = 2;
+  string state = 3;
+}
+
+message ListBillingOrdersRequest {
+  bool admin = 1;
+  string account_id = 2;
+  string kind = 3;
+  string state = 4;
+  string code = 5;
+  int64 before = 6;
+  string id = 7;
+}
+
+message ListBillingOrdersResponse {
+  repeated BillingOrder orders = 1;
+  int64 next_before = 2;
+}
+
+message PreviewBillingOrderRequest {
+  BillingPurchase purchase = 1;
+}
+
+message PreviewBillingOrderResponse {
+  BillingOrder quote = 1;
+  string token = 2;
+}
+
+message CreateBillingOrderRequest {
+  BillingPurchase purchase = 1;
+  string token = 2;
+  string idempotency_key = 3;
+  string provider = 4;
+}
+
+message CreateBillingOrderResponse {
+  BillingOrder order = 1;
+}
+
+message ResolveDebugPaymentRequest {
+  string id = 1;
+  string result = 2;
+}
+
+message ResolveDebugPaymentResponse {
+  BillingOrder order = 1;
+}
+
+message BillingPreferences {
+  bool auto_renew = 1;
+  string offer_id = 2;
+  bool auto_topup = 3;
+  string threshold = 4;
+  string target = 5;
+  string renewal_status = 6;
+  string topup_status = 7;
+  string renewal_price = 8;
+  repeated string providers = 9;
+  string debug_result = 10;
+  string debug_refund = 11;
+}
+
+message GetBillingPreferencesRequest {}
+
+message GetBillingPreferencesResponse {
+  BillingPreferences preferences = 1;
+}
+
+message UpdateBillingPreferencesRequest {
+  BillingPreferences preferences = 1;
+  // renew, topup or debug. Omit to replace all sections.
+  string section = 2;
+}
+
+message UpdateBillingPreferencesResponse {
+  BillingPreferences preferences = 1;
 }

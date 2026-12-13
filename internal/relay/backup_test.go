@@ -107,7 +107,7 @@ func TestBackupRoutingRoundTripAcrossDeploymentKeys(t *testing.T) {
 	if len(channels) != 1 || len(models) != 1 || models[0].Active != 1 || models[0].ActiveKeyID != "key" {
 		t.Fatalf("exported invalid routing identities: %d channels, %+v models", len(channels), models)
 	}
-	if existing, _, err := target.Models(ctx); err != nil || len(existing) != 0 {
+	if existing, _, err := target.Models(ctx, "reader"); err != nil || len(existing) != 0 {
 		t.Fatalf("target catalog: %+v, %v", existing, err)
 	}
 	preview := planRouting(t, target, channels, models, false, "USD")
@@ -117,7 +117,7 @@ func TestBackupRoutingRoundTripAcrossDeploymentKeys(t *testing.T) {
 	if err := applyRouting(t, target, channels, models, false, "USD"); err != nil {
 		t.Fatal(err)
 	}
-	imported, _, err := target.Models(ctx)
+	imported, _, err := target.Models(ctx, "reader")
 	if err != nil || len(imported) != 1 {
 		t.Fatalf("catalog cache after import: %+v, %v", imported, err)
 	}

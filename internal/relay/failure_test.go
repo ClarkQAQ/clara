@@ -180,7 +180,7 @@ func TestAgentModelFailureDiagnostics(t *testing.T) {
 				t.Fatalf("fallback reply = %q, error = %v", answer, streamErr)
 			}
 			if tc.name == "successful fallback" {
-				current, err := service.model(ctx, configuration.ID, true)
+				current, err := service.model(ctx, "reader", configuration.ID, true)
 				if err != nil {
 					t.Fatal(err)
 				}

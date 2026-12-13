@@ -16,6 +16,11 @@ import (
 	"clara/internal/db/ent/automation"
 	"clara/internal/db/ent/automationmessage"
 	"clara/internal/db/ent/automationrun"
+	"clara/internal/db/ent/billingadjustment"
+	"clara/internal/db/ent/billingcatalog"
+	"clara/internal/db/ent/billingcharge"
+	"clara/internal/db/ent/billingorder"
+	"clara/internal/db/ent/billingpreference"
 	"clara/internal/db/ent/billingwindow"
 	"clara/internal/db/ent/blob"
 	"clara/internal/db/ent/blobtransfer"
@@ -53,6 +58,7 @@ import (
 	"clara/internal/db/ent/nostrchallenge"
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/questionwait"
+	"clara/internal/db/ent/redemptioncode"
 	"clara/internal/db/ent/requestbody"
 	"clara/internal/db/ent/requestlog"
 	"clara/internal/db/ent/requestsetting"
@@ -383,6 +389,100 @@ func init() {
 	automationrunDescID := automationrunFields[0].Descriptor()
 	// automationrun.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	automationrun.IDValidator = automationrunDescID.Validators[0].(func(string) error)
+	billingadjustmentFields := schema.BillingAdjustment{}.Fields()
+	_ = billingadjustmentFields
+	// billingadjustmentDescKind is the schema descriptor for kind field.
+	billingadjustmentDescKind := billingadjustmentFields[6].Descriptor()
+	// billingadjustment.DefaultKind holds the default value on creation for the kind field.
+	billingadjustment.DefaultKind = billingadjustmentDescKind.Default.(string)
+	// billingadjustmentDescReference is the schema descriptor for reference field.
+	billingadjustmentDescReference := billingadjustmentFields[7].Descriptor()
+	// billingadjustment.DefaultReference holds the default value on creation for the reference field.
+	billingadjustment.DefaultReference = billingadjustmentDescReference.Default.(string)
+	// billingadjustmentDescBalanceAfter is the schema descriptor for balance_after field.
+	billingadjustmentDescBalanceAfter := billingadjustmentFields[8].Descriptor()
+	// billingadjustment.DefaultBalanceAfter holds the default value on creation for the balance_after field.
+	billingadjustment.DefaultBalanceAfter = billingadjustmentDescBalanceAfter.Default.(string)
+	billingcatalogFields := schema.BillingCatalog{}.Fields()
+	_ = billingcatalogFields
+	// billingcatalogDescRevision is the schema descriptor for revision field.
+	billingcatalogDescRevision := billingcatalogFields[1].Descriptor()
+	// billingcatalog.DefaultRevision holds the default value on creation for the revision field.
+	billingcatalog.DefaultRevision = billingcatalogDescRevision.Default.(int64)
+	billingchargeFields := schema.BillingCharge{}.Fields()
+	_ = billingchargeFields
+	// billingchargeDescModelAlias is the schema descriptor for model_alias field.
+	billingchargeDescModelAlias := billingchargeFields[7].Descriptor()
+	// billingcharge.DefaultModelAlias holds the default value on creation for the model_alias field.
+	billingcharge.DefaultModelAlias = billingchargeDescModelAlias.Default.(string)
+	// billingchargeDescBalanceAfter is the schema descriptor for balance_after field.
+	billingchargeDescBalanceAfter := billingchargeFields[8].Descriptor()
+	// billingcharge.DefaultBalanceAfter holds the default value on creation for the balance_after field.
+	billingcharge.DefaultBalanceAfter = billingchargeDescBalanceAfter.Default.(string)
+	billingorderFields := schema.BillingOrder{}.Fields()
+	_ = billingorderFields
+	// billingorderDescCode is the schema descriptor for code field.
+	billingorderDescCode := billingorderFields[5].Descriptor()
+	// billingorder.DefaultCode holds the default value on creation for the code field.
+	billingorder.DefaultCode = billingorderDescCode.Default.(string)
+	// billingorderDescRefundState is the schema descriptor for refund_state field.
+	billingorderDescRefundState := billingorderFields[7].Descriptor()
+	// billingorder.DefaultRefundState holds the default value on creation for the refund_state field.
+	billingorder.DefaultRefundState = billingorderDescRefundState.Default.(string)
+	// billingorderDescSubscriptionID is the schema descriptor for subscription_id field.
+	billingorderDescSubscriptionID := billingorderFields[8].Descriptor()
+	// billingorder.DefaultSubscriptionID holds the default value on creation for the subscription_id field.
+	billingorder.DefaultSubscriptionID = billingorderDescSubscriptionID.Default.(int64)
+	billingpreferenceFields := schema.BillingPreference{}.Fields()
+	_ = billingpreferenceFields
+	// billingpreferenceDescSubscriptionID is the schema descriptor for subscription_id field.
+	billingpreferenceDescSubscriptionID := billingpreferenceFields[2].Descriptor()
+	// billingpreference.DefaultSubscriptionID holds the default value on creation for the subscription_id field.
+	billingpreference.DefaultSubscriptionID = billingpreferenceDescSubscriptionID.Default.(int64)
+	// billingpreferenceDescOfferID is the schema descriptor for offer_id field.
+	billingpreferenceDescOfferID := billingpreferenceFields[3].Descriptor()
+	// billingpreference.DefaultOfferID holds the default value on creation for the offer_id field.
+	billingpreference.DefaultOfferID = billingpreferenceDescOfferID.Default.(string)
+	// billingpreferenceDescRenewalPrice is the schema descriptor for renewal_price field.
+	billingpreferenceDescRenewalPrice := billingpreferenceFields[4].Descriptor()
+	// billingpreference.DefaultRenewalPrice holds the default value on creation for the renewal_price field.
+	billingpreference.DefaultRenewalPrice = billingpreferenceDescRenewalPrice.Default.(string)
+	// billingpreferenceDescRenewalDurationMs is the schema descriptor for renewal_duration_ms field.
+	billingpreferenceDescRenewalDurationMs := billingpreferenceFields[5].Descriptor()
+	// billingpreference.DefaultRenewalDurationMs holds the default value on creation for the renewal_duration_ms field.
+	billingpreference.DefaultRenewalDurationMs = billingpreferenceDescRenewalDurationMs.Default.(int64)
+	// billingpreferenceDescRenewalStatus is the schema descriptor for renewal_status field.
+	billingpreferenceDescRenewalStatus := billingpreferenceFields[6].Descriptor()
+	// billingpreference.DefaultRenewalStatus holds the default value on creation for the renewal_status field.
+	billingpreference.DefaultRenewalStatus = billingpreferenceDescRenewalStatus.Default.(string)
+	// billingpreferenceDescRenewAt is the schema descriptor for renew_at field.
+	billingpreferenceDescRenewAt := billingpreferenceFields[7].Descriptor()
+	// billingpreference.DefaultRenewAt holds the default value on creation for the renew_at field.
+	billingpreference.DefaultRenewAt = billingpreferenceDescRenewAt.Default.(int64)
+	// billingpreferenceDescThreshold is the schema descriptor for threshold field.
+	billingpreferenceDescThreshold := billingpreferenceFields[8].Descriptor()
+	// billingpreference.DefaultThreshold holds the default value on creation for the threshold field.
+	billingpreference.DefaultThreshold = billingpreferenceDescThreshold.Default.(string)
+	// billingpreferenceDescTarget is the schema descriptor for target field.
+	billingpreferenceDescTarget := billingpreferenceFields[9].Descriptor()
+	// billingpreference.DefaultTarget holds the default value on creation for the target field.
+	billingpreference.DefaultTarget = billingpreferenceDescTarget.Default.(string)
+	// billingpreferenceDescTopupStatus is the schema descriptor for topup_status field.
+	billingpreferenceDescTopupStatus := billingpreferenceFields[10].Descriptor()
+	// billingpreference.DefaultTopupStatus holds the default value on creation for the topup_status field.
+	billingpreference.DefaultTopupStatus = billingpreferenceDescTopupStatus.Default.(string)
+	// billingpreferenceDescDebugResult is the schema descriptor for debug_result field.
+	billingpreferenceDescDebugResult := billingpreferenceFields[11].Descriptor()
+	// billingpreference.DefaultDebugResult holds the default value on creation for the debug_result field.
+	billingpreference.DefaultDebugResult = billingpreferenceDescDebugResult.Default.(string)
+	// billingpreferenceDescDebugRefund is the schema descriptor for debug_refund field.
+	billingpreferenceDescDebugRefund := billingpreferenceFields[12].Descriptor()
+	// billingpreference.DefaultDebugRefund holds the default value on creation for the debug_refund field.
+	billingpreference.DefaultDebugRefund = billingpreferenceDescDebugRefund.Default.(string)
+	// billingpreferenceDescCheckBalance is the schema descriptor for check_balance field.
+	billingpreferenceDescCheckBalance := billingpreferenceFields[13].Descriptor()
+	// billingpreference.DefaultCheckBalance holds the default value on creation for the check_balance field.
+	billingpreference.DefaultCheckBalance = billingpreferenceDescCheckBalance.Default.(bool)
 	billingwindowFields := schema.BillingWindow{}.Fields()
 	_ = billingwindowFields
 	// billingwindowDescUsed is the schema descriptor for used field.
@@ -1137,6 +1237,28 @@ func init() {
 	questionwaitDescAnswers := questionwaitFields[7].Descriptor()
 	// questionwait.DefaultAnswers holds the default value on creation for the answers field.
 	questionwait.DefaultAnswers = questionwaitDescAnswers.Default.(string)
+	redemptioncodeFields := schema.RedemptionCode{}.Fields()
+	_ = redemptioncodeFields
+	// redemptioncodeDescTierID is the schema descriptor for tier_id field.
+	redemptioncodeDescTierID := redemptioncodeFields[2].Descriptor()
+	// redemptioncode.DefaultTierID holds the default value on creation for the tier_id field.
+	redemptioncode.DefaultTierID = redemptioncodeDescTierID.Default.(string)
+	// redemptioncodeDescDurationMs is the schema descriptor for duration_ms field.
+	redemptioncodeDescDurationMs := redemptioncodeFields[3].Descriptor()
+	// redemptioncode.DefaultDurationMs holds the default value on creation for the duration_ms field.
+	redemptioncode.DefaultDurationMs = redemptioncodeDescDurationMs.Default.(int64)
+	// redemptioncodeDescAmount is the schema descriptor for amount field.
+	redemptioncodeDescAmount := redemptioncodeFields[4].Descriptor()
+	// redemptioncode.DefaultAmount holds the default value on creation for the amount field.
+	redemptioncode.DefaultAmount = redemptioncodeDescAmount.Default.(string)
+	// redemptioncodeDescUsed is the schema descriptor for used field.
+	redemptioncodeDescUsed := redemptioncodeFields[7].Descriptor()
+	// redemptioncode.DefaultUsed holds the default value on creation for the used field.
+	redemptioncode.DefaultUsed = redemptioncodeDescUsed.Default.(int64)
+	// redemptioncodeDescDisabled is the schema descriptor for disabled field.
+	redemptioncodeDescDisabled := redemptioncodeFields[10].Descriptor()
+	// redemptioncode.DefaultDisabled holds the default value on creation for the disabled field.
+	redemptioncode.DefaultDisabled = redemptioncodeDescDisabled.Default.(bool)
 	requestbodyFields := schema.RequestBody{}.Fields()
 	_ = requestbodyFields
 	// requestbodyDescFormat is the schema descriptor for format field.

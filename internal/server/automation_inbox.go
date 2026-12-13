@@ -27,6 +27,8 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 	if err := s.Agents.AuthorizeAutomationInbox(r.Context(), r.PathValue("id"), token); err != nil {
 		if errors.Is(err, agent.ErrAutomationInboxUnauthorized) {
 			fail(http.StatusUnauthorized, "unauthorized")
+		} else if errors.Is(err, agent.ErrPersonalAgent) {
+			fail(http.StatusForbidden, "personal_agent_unavailable")
 		} else {
 			s.Log.ErrorContext(r.Context(), "automation inbox authorization failed", "error_type", errorType(err))
 			fail(http.StatusInternalServerError, "internal")
@@ -63,6 +65,8 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 		writeInboxJSON(w, http.StatusAccepted, map[string]string{"id": id})
 	case errors.Is(err, agent.ErrAutomationInboxUnauthorized):
 		fail(http.StatusUnauthorized, "unauthorized")
+	case errors.Is(err, agent.ErrPersonalAgent):
+		fail(http.StatusForbidden, "personal_agent_unavailable")
 	case errors.Is(err, agent.ErrAutomationPaused):
 		fail(http.StatusConflict, "paused")
 	case errors.Is(err, agent.ErrAutomationInboxConflict):

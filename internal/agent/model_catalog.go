@@ -31,7 +31,7 @@ type modelCatalogPage struct {
 	NextCursor   string               `json:"next_cursor,omitempty"`
 }
 
-func (s *Service) listModelsTool() tool.Tool {
+func (s *Service) listModelsTool(account string) tool.Tool {
 	return tool.Func(tool.Definition{
 		Name:        "list_models",
 		Description: "List the models and reasoning levels available to this account. Use the returned alias and level values with manage_conversations. Pass next_cursor as cursor to read the next page.",
@@ -56,7 +56,7 @@ func (s *Service) listModelsTool() tool.Tool {
 		if s.ListModels == nil {
 			return tool.Result{}, errors.New("model catalog is unavailable")
 		}
-		models, fallback, err := s.ListModels(ctx)
+		models, fallback, err := s.ListModels(ctx, account)
 		if err != nil {
 			return tool.Result{}, err
 		}

@@ -225,6 +225,9 @@ func (s *Service) PutTickSubscription(ctx context.Context, account string, value
 		if owner.Disabled {
 			return &ent.NotFoundError{}
 		}
+		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
+		}
 		agent, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Only(ctx)
 		if err != nil {
 			return err

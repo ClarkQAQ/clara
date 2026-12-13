@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
+	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
@@ -196,7 +198,11 @@ func (s *Server) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		return nil, err
 	}
 	tokens, bytes, err := s.Agents.Usage(ctx, account.ID)
-	msg := &v1.GetUsageResponse{Tokens: tokens, TokenQuota: s.Agents.Limits().QuotaTokensPerMonth, StorageBytes: bytes, StorageQuota: s.Blobs.StorageQuotaBytes()}
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	quota, err := s.Blobs.StorageQuotaBytes(ctx, account.ID)
+	msg := &v1.GetUsageResponse{Tokens: tokens, StorageBytes: bytes, StorageQuota: quota}
 	return response(msg, s.rpcError(ctx, err))
 }
 
@@ -280,6 +286,29 @@ func (s *Server) ListAccounts(ctx context.Context, req *connect.Request[v1.ListA
 	}
 	for _, value := range rows {
 		msg.Accounts = append(msg.Accounts, asAccount(value))
+	}
+	if input.IncludeBilling && len(rows) > 0 {
+		currency := s.billingService().Currency
+		ids := make([]string, 0, len(rows))
+		msg.Billing = make(map[string]*v1.BillingOverview, len(rows))
+		for _, row := range rows {
+			ids = append(ids, row.ID)
+			msg.Billing[row.ID] = &v1.BillingOverview{Balance: row.BillingBalance, Currency: currency}
+		}
+		at := time.Now().UnixMilli()
+		subs, err := s.Auth.DB.BillingSubscription.Query().Where(
+			billingsubscription.AccountIDIn(ids...), billingsubscription.StartsAtLTE(at),
+			billingsubscription.Or(billingsubscription.EndsAtEQ(0), billingsubscription.EndsAtGT(at)),
+		).All(ctx)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		for _, sub := range subs {
+			msg.Billing[sub.AccountID].Subscription = &v1.BillingSubscription{
+				Name: sub.TierName, TierId: sub.TierID, StartsAt: sub.StartsAt, EndsAt: sub.EndsAt,
+				Active: true, Unlimited: sub.Unlimited,
+			}
+		}
 	}
 	return connect.NewResponse(msg), nil
 }

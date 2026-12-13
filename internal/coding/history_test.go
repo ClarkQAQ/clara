@@ -1,17 +1,60 @@
 package coding
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"clara/internal/session"
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
+
+func TestContextInspectionKeepsRunningInputRules(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	started, finish := make(chan struct{}), make(chan struct{})
+	c, _ := testHost(t, t.TempDir(), fixtureModel{reply: func(model.Call) (*model.Response, error) {
+		close(started)
+		select {
+		case <-finish:
+			return demoText("Done."), nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}})
+	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "initial-rule")
+	run, err := c.Start(ctx, prompt.Plan, "Inspect the project", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "next-rule")
+	check := func(rule string) {
+		t.Helper()
+		preview, err := c.InspectContext(ctx, prompt.Plan, false)
+		if err != nil || !slices.ContainsFunc(preview.PromptSections, func(section appwire.ContextPrompt) bool {
+			return section.Group == "workspace" && strings.Contains(section.Text, rule)
+		}) {
+			t.Fatalf("inspection missing %q: %v", rule, err)
+		}
+	}
+	check("initial-rule")
+	close(finish)
+	if _, err := run.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check("next-rule")
+}
 
 func TestConversationContextAndSearchAfterFold(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
@@ -35,6 +78,18 @@ func TestConversationContextAndSearchAfterFold(t *testing.T) {
 	if snapshot.Tokens.InputTokens != snapshot.Tokens.PromptTokens+snapshot.Tokens.HistoryTokens+snapshot.Tokens.ToolTokens {
 		t.Fatalf("inconsistent token estimates: %+v", snapshot.Tokens)
 	}
+	if len(snapshot.PromptSections) == 0 || snapshot.PromptSections[0].Group != "core" ||
+		len(snapshot.Injections) == 0 || snapshot.Injections[0].Before != 1 || snapshot.Injections[0].Operation != "add" ||
+		snapshot.LastPrefix == nil || snapshot.LastPrefix.Reason != "append" || snapshot.LastPrefix.MatchingTokens == 0 {
+		t.Fatal("missing active prompts or injection anchors")
+	}
+	next, err := c.InspectContext(t.Context(), prompt.Plan, false)
+	if err != nil || next.LastPrefix == nil || *next.LastPrefix != *snapshot.LastPrefix || !slices.ContainsFunc(next.Injections, func(section appwire.ContextPrompt) bool {
+		return section.Kind == "collaboration_mode" && section.Group == "mode" && section.Operation == "replace" &&
+			section.Before == int64(len(before)+1) && strings.Contains(section.Text, "Current mode: plan")
+	}) {
+		t.Fatalf("pending mode change missing after message %d: %v", len(before), err)
+	}
 	inspected, err := c.Store.Load(t.Context(), c.Session.ID())
 	if err != nil || inspected.Revision != state.Revision {
 		t.Fatalf("inspection modified the checkpoint: revision %d, err %v", inspected.Revision, err)
@@ -43,7 +98,11 @@ func TestConversationContextAndSearchAfterFold(t *testing.T) {
 		t.Fatal(err)
 	}
 	history, window := c.Session.PromptSnapshot()
-	if len(history) >= len(before) || len(window) != 0 ||
+	restored, err := prompt.LoadWindow(window)
+	if err != nil || !restored.Matches(history) {
+		t.Fatalf("folded prompt window did not follow its transcript: %v", err)
+	}
+	if len(history) >= len(before) ||
 		history[0].Metadata == nil || history[0].Metadata.Kind != "handoff" ||
 		!strings.Contains(session.Text(history[1]), "Most recent question") {
 		t.Fatalf("unexpected folded context: %+v", history)

@@ -15,6 +15,21 @@ type Pending struct {
 	Result *model.ToolResultPart
 }
 
+// InputSnapshot anchors opaque host data to a newly accepted user input.
+// The session keeps it until preparation commits the corresponding model window.
+type InputSnapshot struct {
+	At   int
+	Data json.RawMessage
+}
+
+// QueuedInput retains a steering message or follow-up before its transcript position is known.
+type QueuedInput struct {
+	Message model.Message
+	// Mode belongs to the delivered input, not to serialized model messages.
+	PlanMode *bool           `json:",omitempty"`
+	Data     json.RawMessage `json:",omitempty"`
+}
+
 type State struct {
 	ID        string
 	Revision  uint64
@@ -23,6 +38,8 @@ type State struct {
 	Pending   []Pending
 	Staged    []model.Message
 	ActiveRun string
+	Queued    []QueuedInput   `json:",omitempty"`
+	Inputs    []InputSnapshot `json:",omitempty"`
 	// ContextState is optional host-owned model-window state, separate from Messages.
 	ContextState json.RawMessage `json:",omitempty"`
 }

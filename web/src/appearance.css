@@ -37,7 +37,8 @@
   padding: 28px 32px 48px;
   scrollbar-gutter: stable both-edges;
 }
-.settings-content.admin-content {
+.settings-content.admin-content,
+.settings-content.billing-page {
   --settings-content-max-width: 1160px;
 }
 .settings-content.admin-content.admin-compact-content {

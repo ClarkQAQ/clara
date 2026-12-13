@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,14 +8,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara/internal/accounttimezone"
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/run"
 	"clara/internal/relay"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/model/schema"
 )
 
 const (
@@ -36,16 +34,18 @@ type ContextInspection struct {
 	InputTokens, PromptTokens, ToolTokens, HistoryTokens int64
 	Active, WillCompact, HasHandoff, Truncated           bool
 	PromptSections                                       []ContextPromptSection
+	Injections                                           []ContextPromptSection
+	LastPrefix                                           *prompt.PrefixSummary
 	Messages                                             []ContextMessage
 	Tools                                                []ContextTool
 	Usage                                                *ContextUsage
-	activeState                                          string
+	running                                              bool
 }
 
 type ContextPromptSection struct {
-	Kind, Source, Scope, Role, Text string
-	Characters                      int64
-	Truncated                       bool
+	prompt.Preview
+	Characters int64
+	Truncated  bool
 }
 
 type ContextMessage struct {
@@ -89,11 +89,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if summaryOnly {
 		inspection.MessageCount = int64(len(state.History))
 	} else if before != nil {
-		zone, err := accounttimezone.Read(ctx, s.DB.Client, j.account)
-		if err != nil {
-			return ContextInspection{}, err
-		}
-		if err := inspection.setMessagePage(refs.project(state.History, zone), before); err != nil {
+		if err := inspection.setMessagePage(refs.project(state.History), before); err != nil {
 			return ContextInspection{}, err
 		}
 	}
@@ -120,32 +116,36 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	tools, cwd := s.assembleTools(j)
 	tools = newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "").appendTool(tools, language)
 	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
-	if role == residentRole && inspection.activeState == "running" && !state.Complete {
-		input, err := s.Clara.latestReplyInput(ctx, j)
-		if err != nil {
-			return ContextInspection{}, err
-		}
-		accepted, err := s.Clara.replyAccepted(ctx, j, state, input)
-		if err != nil {
-			return ContextInspection{}, err
-		}
-		if input != nil && !accepted {
-			tools = append(tools, skipReplyTool())
-		}
-	}
 	access, err := s.activeKnowledgeAccess(ctx, j)
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	p, err := s.modelPrompt(ctx, j, role, cwd(), tools, nil)
+	window, _ := prompt.LoadWindow(state.PromptWindow)
+	var previous []prompt.Fragment
+	if inspection.running {
+		previous = window.Snapshot
+		if n := len(state.PendingContext); n > 0 {
+			previous = state.PendingContext[n-1].Fragments
+		}
+	}
+	p, err := s.modelPrompt(ctx, j, role, cwd(), tools, nil, previous)
 	if err != nil {
 		return ContextInspection{}, err
 	}
 	if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 		return ContextInspection{}, err
 	}
-	p.memory = state.PendingMemory
-	if inspection.activeState != "running" {
+	p.inputs, p.memory = state.PendingContext, state.PendingMemory
+	p.privateImage = state.PrivateImage
+	if inspection.running {
+		// The task scope lives in the running worker. Keep its last projection
+		// until the worker checkpoints a change or the run ends.
+		for _, f := range window.Snapshot {
+			if f.Kind == "tasks" && f.Role == model.MessageRoleUser {
+				p.fragments = append(p.fragments, f)
+			}
+		}
+	} else {
 		change, err := s.readMemoryChange(ctx, j, state)
 		if err != nil {
 			return ContextInspection{}, err
@@ -154,7 +154,6 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 			p.memory = append(p.memory, *change)
 		}
 	}
-	window, _ := prompt.LoadWindow(state.PromptWindow)
 	p.memory, err = s.restorePromptMemory(ctx, j, &window, p.memory)
 	if err != nil {
 		return ContextInspection{}, err
@@ -163,19 +162,17 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	definitions := make([]model.ToolInfo, 0, len(p.tools))
-	for _, tool := range p.tools {
-		definitions = append(definitions, tool.Info())
-	}
+	definitions := core.ToolDefinitions(p.tools)
 	if !summaryOnly {
-		if err := inspection.setMessagePage(refs.project(state.History, p.timezone), nil); err != nil {
+		inspection.LastPrefix = window.LastPrefix()
+		if err := inspection.setMessagePage(refs.project(state.History), nil); err != nil {
 			return ContextInspection{}, err
 		}
-		if err := inspection.setPromptPreviews(p, next, definitions); err != nil {
+		if err := inspection.setPromptPreviews(p.base, next, definitions); err != nil {
 			return ContextInspection{}, err
 		}
 	}
-	if err := inspection.setUsageEstimates(p.withLive(refs.project(withoutLegacyFinishCalls(request), p.timezone)), definitions, language); err != nil {
+	if err := inspection.setUsageEstimates(p.project(request, refs), definitions, language); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil
@@ -216,13 +213,13 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 		}
 		if active != nil {
 			inspection.Active = true
-			inspection.activeState = string(active.State)
 			j.turn, j.modelAlias, j.effort = active.ID, active.ModelAlias, active.ReasoningEffort
 			j.planID = active.PlanID
 			if active.PlanMode != nil {
 				j.plan = *active.PlanMode
 			}
 			if active.State == run.StateRunning || active.State == run.StateStopping {
+				inspection.running = true
 				runningCheckpoint = active.Checkpoint
 			}
 		}
@@ -235,17 +232,17 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 	state := &checkpoint{PromptWindow: working.PromptWindow}
 	if len(runningCheckpoint) > 0 {
 		var pending struct {
+			PendingContext           []prompt.InputSnapshot
 			PendingMemory            []memoryChange
+			PrivateImage             bool `json:"Knowledge,omitempty"`
 			Temporary                bool
 			TemporaryPersonalization *bool
-			Complete                 bool
-			ReplyAcceptedFor         *int64
 		}
 		if err := json.Unmarshal(runningCheckpoint, &pending); err != nil {
 			return j, nil, err
 		}
-		state.PendingMemory = pending.PendingMemory
-		state.Complete, state.ReplyAcceptedFor = pending.Complete, pending.ReplyAcceptedFor
+		state.PendingContext, state.PendingMemory = pending.PendingContext, pending.PendingMemory
+		state.PrivateImage = pending.PrivateImage
 		if pending.Temporary {
 			j.temporary, j.temporaryPersonalization = true, pending.TemporaryPersonalization
 		}
@@ -259,9 +256,9 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 
 func (s *Service) inspectionModel(ctx context.Context, j *job, explicit bool) (model.LanguageModel, error) {
 	if s.SelectModel != nil {
-		alias, err := s.SelectModel(ctx, nil, j.modelAlias, j.effort)
+		alias, err := s.SelectModel(ctx, nil, j.account, j.modelAlias, j.effort)
 		if errors.Is(err, relay.ErrModel) && !explicit && j.effort != "" {
-			alias, err = s.SelectModel(ctx, nil, j.modelAlias, "")
+			alias, err = s.SelectModel(ctx, nil, j.account, j.modelAlias, "")
 			if err == nil {
 				j.effort = ""
 			}
@@ -287,31 +284,12 @@ func (s *Service) inspectionModel(ctx context.Context, j *job, explicit bool) (m
 	return language, nil
 }
 
-func (out *ContextInspection) setPromptPreviews(p requestPrompt, window prompt.Window, definitions []model.ToolInfo) error {
-	out.addPrompt(prompt.Fragment{Kind: "base", Source: "prompt", Role: model.MessageRoleDeveloper, Text: p.base})
-	for _, fragment := range window.Snapshot {
-		out.addPrompt(fragment)
-	}
-	for _, fragment := range p.live {
-		out.addPrompt(fragment)
-	}
+func (out *ContextInspection) setPromptPreviews(base string, window prompt.Window, definitions []model.ToolInfo) error {
+	active, injections := window.Inspect(base)
+	out.PromptSections, out.Injections = contextPrompts(active), contextPrompts(injections)
 
 	for _, info := range definitions {
-		input := info.InputSchema
-		if input == nil {
-			input = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required}
-		}
-		raw, err := json.Marshal(input)
-		if err != nil {
-			return err
-		}
-		// Normalize our copy just as core does before dispatch.
-		var normalized map[string]any
-		if err := json.Unmarshal(raw, &normalized); err != nil {
-			return err
-		}
-		schema.Normalize(normalized)
-		raw, err = json.Marshal(normalized)
+		raw, err := json.Marshal(info.InputSchema)
 		if err != nil {
 			return err
 		}
@@ -323,7 +301,6 @@ func (out *ContextInspection) setPromptPreviews(p requestPrompt, window prompt.W
 		out.Truncated = out.Truncated || detail.Truncated
 		out.Tools = append(out.Tools, detail)
 	}
-	slices.SortFunc(out.Tools, func(a, b ContextTool) int { return cmp.Compare(a.Name, b.Name) })
 	return nil
 }
 
@@ -352,20 +329,18 @@ func (out *ContextInspection) setUsageEstimates(request []model.Message, definit
 	if err != nil {
 		return err
 	}
-	out.WillCompact = out.CompactionThresholdBytes > 0 && int64(estimate.Bytes) > out.CompactionThresholdBytes ||
-		out.CompactionThresholdTokens > 0 && out.InputTokens >= out.CompactionThresholdTokens
+	out.WillCompact = budget.Reached(estimate)
 
 	return nil
 }
 
-func (out *ContextInspection) addPrompt(fragment prompt.Fragment) {
-	if fragment.Text == "" {
-		return
+func contextPrompts(previews []prompt.Preview) []ContextPromptSection {
+	sections := make([]ContextPromptSection, len(previews))
+	for i, p := range previews {
+		p.Text = strings.ToValidUTF8(p.Text, "�")
+		sections[i] = ContextPromptSection{Preview: p, Characters: int64(utf8.RuneCountInString(p.Text))}
 	}
-	out.PromptSections = append(out.PromptSections, ContextPromptSection{
-		Kind: fragment.Kind, Source: fragment.Source, Scope: fragment.Scope, Role: string(fragment.Role),
-		Text: strings.ToValidUTF8(fragment.Text, "�"), Characters: int64(utf8.RuneCountInString(fragment.Text)),
-	})
+	return sections
 }
 
 func (out *ContextInspection) setMessagePage(history []model.Message, before *int64) error {

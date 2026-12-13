@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"clara/internal/agent/prompts"
+	"clara/internal/billing"
 	"clara/internal/channel/wire"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
@@ -73,6 +74,17 @@ type ResidentRuntime struct {
 	workers sync.WaitGroup
 }
 
+func RequirePersonalAgent(ctx context.Context, client *ent.Client, account string) error {
+	rights, err := billing.ResolveRights(ctx, client, account, now())
+	if err != nil {
+		return err
+	}
+	if !rights.PersonalAgent {
+		return ErrPersonalAgent
+	}
+	return nil
+}
+
 func (r *ResidentRuntime) Ensure(ctx context.Context, account string) (*ent.Conversation, error) {
 	return r.service.Create(ctx, account, "", true)
 }
@@ -96,15 +108,19 @@ func (r *ResidentRuntime) Run(ctx context.Context) {
 
 func (r *ResidentRuntime) dispatch(ctx context.Context) error {
 	s := r.service
-	if err := s.promoteQueues(ctx); err != nil {
+	allowed, err := billing.PersonalAgentAccounts(entstore.WithoutDebugLogging(ctx), s.DB.Client, now())
+	if err != nil {
 		return err
 	}
-	if err := r.promoteEvents(ctx); err != nil {
+	if err := s.promoteQueues(ctx, conv.KindEQ(conv.KindClara), conv.HasAccountWith(allowed)); err != nil {
+		return err
+	}
+	if err := r.promoteEvents(ctx, residentagent.HasAccountWith(allowed)); err != nil {
 		return err
 	}
 	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindClara), dispatchableRunState(), run.BackgroundTickEQ(false),
 		run.HasConversationWith(conv.Not(conv.HasRunsWith(unconfirmedRun())), conv.HasResidentAgents()),
-		run.Or(run.HasResidentRetiredRuns(), run.HasConversationWith(conv.HasResidentAgentsWith(residentagent.PausedEQ(false))))).
+		run.Or(run.HasResidentRetiredRuns(), run.HasConversationWith(conv.HasAccountWith(allowed), conv.HasResidentAgentsWith(residentagent.PausedEQ(false))))).
 		WithConversation().WithResidentRetiredRuns().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
@@ -188,7 +204,7 @@ func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, 
 
 func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
 	return []tool.Tool{
-		r.service.manageTool(j), r.service.listModelsTool(),
+		r.service.manageTool(j), r.service.listModelsTool(j.account),
 		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account),
 		r.service.tickSubscriptionsTool(j.account),
 	}
@@ -276,7 +292,7 @@ func (r *ResidentRuntime) enqueue(ctx context.Context, tx *ent.Tx, account, owne
 	if !ent.IsNotFound(err) {
 		return "", err
 	}
-	if err := r.service.canSubmit(ctx, tx, account, owner); err != nil {
+	if err := r.service.canSubmit(ctx, tx, c); err != nil {
 		return "", err
 	}
 	rewriting, err := contextOperationRunning(ctx, tx.Client(), owner)
@@ -323,7 +339,7 @@ func (r *ResidentRuntime) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conve
 	}
 	alias := c.ModelAlias
 	if s.SelectModel != nil {
-		alias, err = s.SelectModel(ctx, tx, c.ModelAlias, c.ReasoningEffort)
+		alias, err = s.SelectModel(ctx, tx, c.AccountID, c.ModelAlias, c.ReasoningEffort)
 		if err != nil {
 			return "", err
 		}
@@ -367,11 +383,11 @@ func upsertResidentInput(ctx context.Context, tx *ent.Tx, conversation, key, kin
 	}).Exec(ctx)
 }
 
-func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
+func (r *ResidentRuntime) promoteEvents(ctx context.Context, filter ...predicate.ResidentAgent) error {
 	s := r.service
 	eligible := []predicate.ResidentEvent{residentevent.RunIDEQ(""), residentevent.DeliveredEQ(false), residentevent.KindNEQ("goal"),
 		residentevent.Or(residentevent.MessageIDEQ(""), residentevent.And(residentevent.KindEQ("channel"), withoutResidentSubmission()))}
-	rows, err := s.DB.ResidentAgent.Query().Where(residentagent.PausedEQ(false), residentagent.HasResidentEventsWith(eligible...),
+	rows, err := s.DB.ResidentAgent.Query().Where(filter...).Where(residentagent.PausedEQ(false), residentagent.HasResidentEventsWith(eligible...),
 		residentagent.HasConversationWith(conv.PausedEQ(false), conv.QueuePausedEQ(false),
 			conv.Not(conv.HasRunsWith(run.StateEQ(run.StateStopping))),
 			conv.Not(conv.HasContextOperationsWith(activeContextOperationState())))).
@@ -403,7 +419,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 			if err != nil || len(pending) == 0 {
 				return err
 			}
-			if err := s.canSubmit(ctx, tx, owner.AccountID, c.ID); err != nil {
+			if err := s.canSubmit(ctx, tx, c); err != nil {
 				return err
 			}
 			turn, err := r.eventRun(ctx, tx, c)
@@ -436,7 +452,7 @@ func (r *ResidentRuntime) promoteEvents(ctx context.Context) error {
 			return nil
 		})
 		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrConfirmation) &&
-			!errors.Is(err, ErrTokenQuota) && !errors.Is(err, relay.ErrModel) {
+			!errors.Is(err, ErrPersonalAgent) && !errors.Is(err, relay.ErrModel) {
 			return err
 		}
 	}

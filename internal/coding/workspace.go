@@ -249,9 +249,31 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 		}
 	}
 	slices.SortFunc(skills, func(a, b Skill) int { return strings.Compare(a.Name, b.Name) })
-	if len(paths) == 0 {
-		return skills, nil, nil
+	return skills, skillReaders(mounted, paths, resources), nil
+}
+
+// A new skill changes the input catalog, never the model's tool definitions.
+// Resolve the current reader only when a tool is actually called.
+type skillReader struct {
+	model.AgentTool
+	workspace Workspace
+	home      string
+}
+
+func (r skillReader) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
+	_, readers, err := r.workspace.skills(ctx, r.home)
+	if err != nil {
+		return model.ToolResponse{}, err
 	}
+	for _, reader := range readers {
+		if reader.Info().Name == r.Info().Name {
+			return reader.Run(ctx, call)
+		}
+	}
+	return model.ToolResponse{}, errors.New("unknown skill reader")
+}
+
+func skillReaders(mounted corefs.Reader, paths map[string]corefs.Path, resources map[string]*local.FS) []model.AgentTool {
 	resourceTool := tool.Func(tool.Definition{Name: "read_skill_resource", Description: "Read a text resource relative to an available skill directory. Use name and path from the skill instructions.", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
 		func(ctx context.Context, in struct {
 			Name string `json:"name"`
@@ -285,7 +307,7 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 			}
 			return tool.TextResult(string(body)), nil
 		})
-	return skills, []model.AgentTool{tool.ReadSkill(mounted, paths), resourceTool}, nil
+	return []model.AgentTool{tool.ReadSkill(mounted, paths), resourceTool}
 }
 
 func parseSkill(body io.Reader) (skillHeader, bool) {

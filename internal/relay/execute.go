@@ -136,7 +136,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	var effectivePrice *Price
 	var price json.RawMessage
 	if valid {
-		value, err = s.model(ctx, alias, internal)
+		value, err = s.model(ctx, account, alias, internal)
 		if value.Price != nil {
 			current := value.Price.effectiveAt(started)
 			current.Currency = s.Config.BillingCurrency
@@ -299,7 +299,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		finalize := func() error {
 			done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
-			return s.logs.FinishPriced(done, logID, state, status, attempts, usage, successful, tps, output, amount, wallet)
+			return s.logs.FinishPriced(done, logID, state, status, attempts, usage, successful, tps, output, recordAlias, amount, wallet)
 		}
 		finishErr := finalize()
 		if finishErr != nil && wallet != nil && !errors.Is(finishErr, billing.ErrCurrency) && !errors.Is(finishErr, billing.ErrInvalid) {

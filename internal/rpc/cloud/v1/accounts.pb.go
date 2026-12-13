@@ -2183,9 +2183,10 @@ type ListAccountsRequest struct {
 	// Continuation cursor from the previous page. Empty reads the first page. Use the same filters and sort order on subsequent pages.
 	Cursor string `protobuf:"bytes,7,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	// Page size. Nonpositive values use 50, and the maximum is 200.
-	Limit         int32 `protobuf:"varint,8,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Limit          int32 `protobuf:"varint,8,opt,name=limit,proto3" json:"limit,omitempty"`
+	IncludeBilling bool  `protobuf:"varint,9,opt,name=include_billing,json=includeBilling,proto3" json:"include_billing,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListAccountsRequest) Reset() {
@@ -2274,9 +2275,17 @@ func (x *ListAccountsRequest) GetLimit() int32 {
 	return 0
 }
 
+func (x *ListAccountsRequest) GetIncludeBilling() bool {
+	if x != nil {
+		return x.IncludeBilling
+	}
+	return false
+}
+
 // One page of account profiles and a continuation cursor.
 type ListAccountsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
+	state   protoimpl.MessageState      `protogen:"open.v1"`
+	Billing map[string]*BillingOverview `protobuf:"bytes,3,rep,name=billing,proto3" json:"billing,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Account profiles on the current page.
 	Accounts []*Account `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
 	// Continuation cursor. Empty on the last page.
@@ -2313,6 +2322,13 @@ func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ListAccountsResponse) GetBilling() map[string]*BillingOverview {
+	if x != nil {
+		return x.Billing
+	}
+	return nil
 }
 
 func (x *ListAccountsResponse) GetAccounts() []*Account {
@@ -2555,8 +2571,6 @@ type GetUsageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Model tokens used during the current UTC calendar month.
 	Tokens int64 `protobuf:"varint,1,opt,name=tokens,proto3" json:"tokens,omitempty"`
-	// Monthly model token quota. Zero means unlimited.
-	TokenQuota int64 `protobuf:"varint,2,opt,name=token_quota,json=tokenQuota,proto3" json:"token_quota,omitempty"`
 	// File storage usage charged to the quota, in bytes.
 	StorageBytes int64 `protobuf:"varint,3,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
 	// File storage quota in bytes. Zero means unlimited.
@@ -2598,13 +2612,6 @@ func (*GetUsageResponse) Descriptor() ([]byte, []int) {
 func (x *GetUsageResponse) GetTokens() int64 {
 	if x != nil {
 		return x.Tokens
-	}
-	return 0
-}
-
-func (x *GetUsageResponse) GetTokenQuota() int64 {
-	if x != nil {
-		return x.TokenQuota
 	}
 	return 0
 }
@@ -3058,7 +3065,7 @@ var File_cloud_v1_accounts_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\n" +
-	"\x17cloud/v1/accounts.proto\x12\bcloud.v1\"\x9f\x02\n" +
+	"\x17cloud/v1/accounts.proto\x12\bcloud.v1\x1a\x16cloud/v1/billing.proto\"\x9f\x02\n" +
 	"\aAccount\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x14\n" +
@@ -3185,7 +3192,7 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x13RotateAPIKeyRequest\"I\n" +
 	"\x14RotateAPIKeyResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1b\n" +
-	"\tlast_four\x18\x02 \x01(\tR\blastFour\"\xf8\x01\n" +
+	"\tlast_four\x18\x02 \x01(\tR\blastFour\"\xa1\x02\n" +
 	"\x13ListAccountsRequest\x12\x16\n" +
 	"\x06search\x18\x01 \x01(\tR\x06search\x12\x19\n" +
 	"\x05admin\x18\x02 \x01(\bH\x00R\x05admin\x88\x01\x01\x12\x1d\n" +
@@ -3194,14 +3201,19 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x05until\x18\x05 \x01(\x03R\x05until\x12!\n" +
 	"\foldest_first\x18\x06 \x01(\bR\voldestFirst\x12\x16\n" +
 	"\x06cursor\x18\a \x01(\tR\x06cursor\x12\x14\n" +
-	"\x05limit\x18\b \x01(\x05R\x05limitB\b\n" +
+	"\x05limit\x18\b \x01(\x05R\x05limit\x12'\n" +
+	"\x0finclude_billing\x18\t \x01(\bR\x0eincludeBillingB\b\n" +
 	"\x06_adminB\n" +
 	"\n" +
-	"\b_enabled\"f\n" +
-	"\x14ListAccountsResponse\x12-\n" +
+	"\b_enabled\"\x84\x02\n" +
+	"\x14ListAccountsResponse\x12E\n" +
+	"\abilling\x18\x03 \x03(\v2+.cloud.v1.ListAccountsResponse.BillingEntryR\abilling\x12-\n" +
 	"\baccounts\x18\x01 \x03(\v2\x11.cloud.v1.AccountR\baccounts\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\"H\n" +
+	"nextCursor\x1aU\n" +
+	"\fBillingEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12/\n" +
+	"\x05value\x18\x02 \x01(\v2\x19.cloud.v1.BillingOverviewR\x05value:\x028\x01\"H\n" +
 	"\x14CreateAccountRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"D\n" +
@@ -3210,13 +3222,11 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x14DeleteAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
 	"\x15DeleteAccountResponse\"\x11\n" +
-	"\x0fGetUsageRequest\"\x95\x01\n" +
+	"\x0fGetUsageRequest\"\x87\x01\n" +
 	"\x10GetUsageResponse\x12\x16\n" +
-	"\x06tokens\x18\x01 \x01(\x03R\x06tokens\x12\x1f\n" +
-	"\vtoken_quota\x18\x02 \x01(\x03R\n" +
-	"tokenQuota\x12#\n" +
+	"\x06tokens\x18\x01 \x01(\x03R\x06tokens\x12#\n" +
 	"\rstorage_bytes\x18\x03 \x01(\x03R\fstorageBytes\x12#\n" +
-	"\rstorage_quota\x18\x04 \x01(\x03R\fstorageQuota\"\xbf\x01\n" +
+	"\rstorage_quota\x18\x04 \x01(\x03R\fstorageQuotaJ\x04\b\x02\x10\x03R\vtoken_quota\"\xbf\x01\n" +
 	"\x12EditAccountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x14\n" +
@@ -3261,7 +3271,7 @@ func file_cloud_v1_accounts_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_accounts_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_cloud_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_cloud_v1_accounts_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
 var file_cloud_v1_accounts_proto_goTypes = []any{
 	(SessionClientType)(0),              // 0: cloud.v1.SessionClientType
 	(*Account)(nil),                     // 1: cloud.v1.Account
@@ -3320,6 +3330,8 @@ var file_cloud_v1_accounts_proto_goTypes = []any{
 	(*RedeemLoginLinkResponse)(nil),     // 54: cloud.v1.RedeemLoginLinkResponse
 	(*GetAdminAccountRequest)(nil),      // 55: cloud.v1.GetAdminAccountRequest
 	(*GetAdminAccountResponse)(nil),     // 56: cloud.v1.GetAdminAccountResponse
+	nil,                                 // 57: cloud.v1.ListAccountsResponse.BillingEntry
+	(*BillingOverview)(nil),             // 58: cloud.v1.BillingOverview
 }
 var file_cloud_v1_accounts_proto_depIdxs = []int32{
 	1,  // 0: cloud.v1.RegisterResponse.account:type_name -> cloud.v1.Account
@@ -3333,16 +3345,18 @@ var file_cloud_v1_accounts_proto_depIdxs = []int32{
 	0,  // 8: cloud.v1.TrustedDevice.client_type:type_name -> cloud.v1.SessionClientType
 	0,  // 9: cloud.v1.SecurityEvent.client_type:type_name -> cloud.v1.SessionClientType
 	33, // 10: cloud.v1.ListSecurityHistoryResponse.events:type_name -> cloud.v1.SecurityEvent
-	1,  // 11: cloud.v1.ListAccountsResponse.accounts:type_name -> cloud.v1.Account
-	1,  // 12: cloud.v1.CreateAccountResponse.account:type_name -> cloud.v1.Account
-	1,  // 13: cloud.v1.EditAccountResponse.account:type_name -> cloud.v1.Account
-	1,  // 14: cloud.v1.RedeemLoginLinkResponse.account:type_name -> cloud.v1.Account
-	1,  // 15: cloud.v1.GetAdminAccountResponse.account:type_name -> cloud.v1.Account
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	57, // 11: cloud.v1.ListAccountsResponse.billing:type_name -> cloud.v1.ListAccountsResponse.BillingEntry
+	1,  // 12: cloud.v1.ListAccountsResponse.accounts:type_name -> cloud.v1.Account
+	1,  // 13: cloud.v1.CreateAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 14: cloud.v1.EditAccountResponse.account:type_name -> cloud.v1.Account
+	1,  // 15: cloud.v1.RedeemLoginLinkResponse.account:type_name -> cloud.v1.Account
+	1,  // 16: cloud.v1.GetAdminAccountResponse.account:type_name -> cloud.v1.Account
+	58, // 17: cloud.v1.ListAccountsResponse.BillingEntry.value:type_name -> cloud.v1.BillingOverview
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_accounts_proto_init() }
@@ -3350,6 +3364,7 @@ func file_cloud_v1_accounts_proto_init() {
 	if File_cloud_v1_accounts_proto != nil {
 		return
 	}
+	file_cloud_v1_billing_proto_init()
 	file_cloud_v1_accounts_proto_msgTypes[40].OneofWrappers = []any{}
 	file_cloud_v1_accounts_proto_msgTypes[48].OneofWrappers = []any{}
 	type x struct{}
@@ -3358,7 +3373,7 @@ func file_cloud_v1_accounts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_accounts_proto_rawDesc), len(file_cloud_v1_accounts_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   56,
+			NumMessages:   57,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

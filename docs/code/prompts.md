@@ -1,33 +1,43 @@
 # Prompt and Context Architecture
 
-Clara separates reusable agent mechanisms from coding-product policy. The model
-receives stable collaboration instructions, current host policy, labelled context,
-and the durable conversation. A longer instruction string alone does not provide
-these boundaries.
+The shared runtime keeps the durable transcript, the context journal and the
+model-visible projection separate. Code, Cloud and SDK hosts use the same
+window to assemble requests. The provider receives the complete input on each
+call. New ordinary context extends the previous input prefix.
 
 ## Request composition
 
-1. The first `developer` message combines the stable base instructions with the
-   initial host policy for tools, execution mode, path semantics, permissions and
-   delegation. The base is rendered from its template. Policy sections retain
-   independent snapshot identities and render as one text block separated by
-   blank lines. Subsequent diffs emit only changed sections.
-2. Initial contextual-user content contains complete applicable AGENTS rules,
-   the initial environment and skill catalog. Child sessions identify their task.
-3. Durable conversation stays in its original order. Context changes are anchored
-   before new user input or after completed tool interactions. An unchanged AGENTS
-   block remains once near the front of every complete request; it is never moved
-   next to the latest user message. Empty plans, goals and terminal lists are omitted.
-4. Later updates replace or withdraw earlier versions explicitly. Environment
-   diffs include only changed fields: a new local date, time zone, working directory
-   or access boundary. Passing seconds and tool continuations do not produce a
-   clock update. There is no per-message sending-time context.
+The first developer message contains the base, role, capability instructions
+and applicable workflows. The current mode notice activates the listed
+workflows. A window loads the full text of each workflow on first use and after
+a revision. Switching back to an unchanged workflow only needs a mode notice.
+
+Contextual user messages contain scoped AGENTS instructions, skill catalogs
+and knowledge sources, environment fields, then task state and memory. Real
+submissions always remain separate. A change uses the original role, kind,
+source and scope to identify its predecessor. Only new changes at the same
+boundary are grouped. Rendering never moves a previously emitted entry or
+inserts text between a tool call and outstanding results.
+
+| Refresh event | Context |
+| --- | --- |
+| Window creation | Stable collaboration rules and role |
+| Capability change | Applicable tool guidance and schemas |
+| Input delivery | Mode, instructions, skills, date, time zone and memory |
+| Completed tool batch | Working directory, access, checklist, goal, tasks and terminals |
+| Request projection | Currently authorized identity, shared sources and media |
+
+Cloud resolves live fragments against their saved digests. An unchanged source
+keeps its position. Revoked or replaced material is removed from the old
+position, which can invalidate part of the prefix. Live bodies are excluded
+from the window checkpoint. Cloud timestamps retain the time zone of delivery.
+Media is associated with the originating input or completed tool batch.
 
 The initial environment contains `cwd`, a shell name such as `bash`, `current_date`,
 `timezone`, and `filesystem` with workspace roots and the actual access boundary.
-Workspace roots describe the task, not a sandbox: Agent uses `unrestricted` native
-paths under current-user OS permissions, while Plan/Review use `read_only` tool
-execution. Model identity, image support and token windows remain in model routing,
+Code uses native paths under current-user OS permissions. Agent and Plan
+share a tool catalog. Plan supports exploration with commands and SSH. The
+host authorizes individual actions and keeps standalone Review read-only. Model identity, image support and token windows remain in model routing,
 capability enforcement and budget management, not environment prose. Precise
 `timestamp` and `local_datetime` fields are not injected. Date guidance in the
 public base template explicitly forbids inferring a precise clock or sending time
@@ -65,11 +75,18 @@ JSON null resets it. `AgentStreamCall.OnContextState` observes the checkpoint;
 `Session.ContextState()` returns a copy. Failed persistence prevents dispatch and
 retains the prior window. JSON is bounded by `core.MaxContextStateBytes` (8 MiB).
 
-A window records a version, transcript fingerprint, fragment snapshot and insertion
-anchors. Its journal is bounded to 8192 entries and the Core JSON limit. Invalid
-versions or anchors fail explicitly. Transcript replacement or branching starts a
-fresh prefix. Restored sessions retain the saved fragment anchors, and request
-rendering attaches the base to the first developer message. When restoring older
+Window v2 stores ordered changes and reconstructs the active snapshot from
+them. Version 1 checkpoints upgrade at the next preparation. Invalid anchors
+and unsupported versions fail validation. The journal is bounded to 8192
+entries and the Core JSON limit. Hosts check window pressure before dispatch.
+
+A queued input carries its captured context through interruption and recovery.
+The session assigns each snapshot a transcript boundary when it consumes the
+input. The journal and pending input state are committed together before
+dispatch. A verified branch or rewind uses `Window.Cut` to recover only the
+prefix in scope. A different transcript gets a fresh window. Compression and
+folding use `Window.Remap` to transfer effective state and the boundaries of
+pending inputs. When restoring older
 Clara windows, the host removes obsolete environment
 fields (`project_root`, `model`, `image_input`, `effective_context_window`,
 `local_datetime`, `timestamp`) from a copied snapshot and journal. Empty entries
@@ -115,6 +132,16 @@ The window and replacement history are checkpointed together. Restored sessions
 can read older handoffs and rebuild missing estimates. Original terminal replay,
 attachments and fork points remain available after compaction.
 
+## Prefix diagnostics
+
+`Window.Observe` compares hashes of the model-visible messages and normalized
+tool declarations against the previous prepared request. The report records
+the matching message count, estimated prefix and additional message tokens,
+the first difference category and the changed fragments. The transcript
+fingerprint checks journal ownership. The usage signature controls whether
+to reuse a token estimate. These are separate checks. Only provider usage
+reports actual cached tokens.
+
 ## Verification
 
 Tests use deterministic models and local Responses/Completions endpoints. They
@@ -135,7 +162,7 @@ all skill bodies or promote their instructions to developer policy.
 Clara's management UI stores disabled canonical skill-file paths in its data
 directory. Discovery resolves project precedence before filtering disabled entries;
 it never falls back to a shadowed definition because the winning one is disabled.
-Each preparation refreshes availability for the catalog and `read_skill` /
-`read_skill_resource` tools. A change produces the existing catalog replacement or
-removal delta. Already-read conversation text remains historical content; toggles
+The catalog refreshes on input. The declarations of `read_skill` and
+`read_skill_resource` remain available with an empty catalog. Calls resolve
+current availability. A catalog change produces a replacement or removal delta. Already-read conversation text remains historical content; toggles
 are not a new filesystem permission boundary.

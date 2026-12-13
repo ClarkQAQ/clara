@@ -165,7 +165,7 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 		if _, err := readProject(ctx, tx.Client(), account, chat.GroupID); err != nil {
 			return err
 		}
-		if err := s.canSubmit(ctx, tx, account, conversation); err != nil && !errors.Is(err, ErrConfirmation) {
+		if err := s.canSubmit(ctx, tx, chat); err != nil && !errors.Is(err, ErrConfirmation) {
 			return err
 		}
 		model, err := s.retryModel(ctx, tx, chat, selection)
@@ -289,8 +289,8 @@ func (s *Service) applyPendingTurnEdit(ctx context.Context, tx *ent.Tx, chat *en
 			return "", err
 		}
 	}
-	if err := s.canSubmit(ctx, tx, chat.AccountID, chat.ID); err != nil {
-		if errors.Is(err, ErrConfirmation) || errors.Is(err, ErrTokenQuota) {
+	if err := s.canSubmit(ctx, tx, chat); err != nil {
+		if errors.Is(err, ErrConfirmation) {
 			return "", nil
 		}
 		return "", err

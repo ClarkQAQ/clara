@@ -44,8 +44,14 @@ type Tx struct {
 	AutomationRun *AutomationRunClient
 	// BillingAdjustment is the client for interacting with the BillingAdjustment builders.
 	BillingAdjustment *BillingAdjustmentClient
+	// BillingCatalog is the client for interacting with the BillingCatalog builders.
+	BillingCatalog *BillingCatalogClient
 	// BillingCharge is the client for interacting with the BillingCharge builders.
 	BillingCharge *BillingChargeClient
+	// BillingOrder is the client for interacting with the BillingOrder builders.
+	BillingOrder *BillingOrderClient
+	// BillingPreference is the client for interacting with the BillingPreference builders.
+	BillingPreference *BillingPreferenceClient
 	// BillingReservation is the client for interacting with the BillingReservation builders.
 	BillingReservation *BillingReservationClient
 	// BillingSubscription is the client for interacting with the BillingSubscription builders.
@@ -140,6 +146,8 @@ type Tx struct {
 	QuestionWait *QuestionWaitClient
 	// QueueOperation is the client for interacting with the QueueOperation builders.
 	QueueOperation *QueueOperationClient
+	// RedemptionCode is the client for interacting with the RedemptionCode builders.
+	RedemptionCode *RedemptionCodeClient
 	// RequestBody is the client for interacting with the RequestBody builders.
 	RequestBody *RequestBodyClient
 	// RequestChange is the client for interacting with the RequestChange builders.
@@ -357,7 +365,10 @@ func (tx *Tx) init() {
 	tx.AutomationMessage = NewAutomationMessageClient(tx.config)
 	tx.AutomationRun = NewAutomationRunClient(tx.config)
 	tx.BillingAdjustment = NewBillingAdjustmentClient(tx.config)
+	tx.BillingCatalog = NewBillingCatalogClient(tx.config)
 	tx.BillingCharge = NewBillingChargeClient(tx.config)
+	tx.BillingOrder = NewBillingOrderClient(tx.config)
+	tx.BillingPreference = NewBillingPreferenceClient(tx.config)
 	tx.BillingReservation = NewBillingReservationClient(tx.config)
 	tx.BillingSubscription = NewBillingSubscriptionClient(tx.config)
 	tx.BillingWindow = NewBillingWindowClient(tx.config)
@@ -405,6 +416,7 @@ func (tx *Tx) init() {
 	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.QuestionWait = NewQuestionWaitClient(tx.config)
 	tx.QueueOperation = NewQueueOperationClient(tx.config)
+	tx.RedemptionCode = NewRedemptionCodeClient(tx.config)
 	tx.RequestBody = NewRequestBodyClient(tx.config)
 	tx.RequestChange = NewRequestChangeClient(tx.config)
 	tx.RequestLog = NewRequestLogClient(tx.config)

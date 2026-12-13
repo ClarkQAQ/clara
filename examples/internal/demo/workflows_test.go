@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -43,10 +44,10 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 		}
 		for _, message := range call.Prompt {
 			for _, part := range message.Content {
-				if text, ok := modelapi.AsMessagePart[modelapi.TextPart](part); ok && strings.Contains(text.Text, "Plan Mode") {
-					for _, item := range call.Tools {
-						if function, ok := item.(modelapi.FunctionTool); ok && (function.Name == "write" || function.Name == "update_plan") {
-							return modelapi.Response{}, errors.New("side-effecting tool advertised in Plan Mode")
+				if text, ok := modelapi.AsMessagePart[modelapi.TextPart](part); ok && strings.Contains(text.Text, "Current mode: plan") {
+					for _, name := range []string{"write", "update_plan", "spawn_agent"} {
+						if !slices.ContainsFunc(call.Tools, func(item modelapi.Tool) bool { return item.GetName() == name }) {
+							return modelapi.Response{}, errors.New("missing Plan Mode tool definition: " + name)
 						}
 					}
 					return ToolThenText("request_user_input", `{"questions":[{"id":"choice","text":"Choose scope","options":["Small","Large"]}]}`)(ctx, call)
@@ -77,7 +78,7 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	}
 	guarded := tool.NewFiles(storage, nil).Write()
 	result, err = core.NewAgent(Model{Reply: ToolThenText("write", `{"path":"blocked","content":"test"}`)}, core.WithTools(guarded)).
-		Generate(ctx, core.AgentCall{Prompt: "try mutation", AuthorizeTool: tool.PlanOnly})
+		Generate(ctx, core.AgentCall{Prompt: "try mutation", AuthorizeTool: tool.PlanExploration})
 	if err != nil || !strings.Contains(result.Response.Content.Text(), "Plan Mode") {
 		t.Fatalf("tool execution did not enforce Plan Mode. Result %v. Error %v", result, err)
 	}
@@ -97,6 +98,33 @@ func TestPlanAndGoalUseHostHooks(t *testing.T) {
 	state := conversation.Goal.State()
 	if state.TokensUsed != 30 || state.Status != tool.GoalExhausted || state.TurnsUsed != 1 {
 		t.Fatalf("unexpected goal state: %+v", state)
+	}
+}
+
+func TestPlanDenialDoesNotPublishAnUpdate(t *testing.T) {
+	ctx := t.Context()
+	store := core.NewMemoryStore()
+	model := Model{Reply: ToolThenText("update_plan", `{"plan":[]}`)}
+	chat, err := host.Open(ctx, host.Config{Model: model, FS: memory.New(), Store: store}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer chat.Close(ctx)
+	run, err := chat.Start(ctx, prompt.Plan, "Inspect the checklist.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := run.Wait(ctx); err != nil || !strings.Contains(result.Response.Content.Text(), "Plan Mode") {
+		t.Fatalf("expected a planning denial, got %+v, %v", result, err)
+	}
+	state, err := store.Load(ctx, chat.Session.ID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range state.Events {
+		if event.Kind == "plan.updated" {
+			t.Fatal("denied tool published a checklist update")
+		}
 	}
 }
 

@@ -58,7 +58,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accountInput := expectedModelInput{channel: "web", id: first.MessageID, event: "user", timestamp: "2026-11-12T08:00:00.123Z", body: "\u8d26\u6237\u6d88\u606f"}
+	accountInput := expectedModelInput{channel: "web", id: first.MessageID, event: "user", timestamp: "2026-11-12T16:00:00.123+08:00", body: "\u8d26\u6237\u6d88\u606f"}
 	input, err := s.receive(ctx, j, state)
 	if err != nil || len(input) != 1 {
 		t.Fatalf("receive account input: %+v, %v", input, err)
@@ -80,7 +80,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	supervisorInput := expectedModelInput{
-		channel: "internal", id: steered.MessageID, event: "clara", timestamp: "2026-11-12T08:00:02.123Z",
+		channel: "internal", id: steered.MessageID, event: "clara", timestamp: "2026-11-12T16:00:02.123+08:00",
 		body: "Replying to the following message:\n\u8d26\u6237\u6d88\u606f\n\n\u4e3b Agent \u6d88\u606f",
 	}
 	input, err = s.receive(ctx, j, state)
@@ -116,7 +116,7 @@ func TestConversationAgentModelInput(t *testing.T) {
 	if err != nil || len(input) != 1 {
 		t.Fatalf("receive promoted input: %+v, %v", input, err)
 	}
-	expectedModelInput{channel: "web", id: queued.MessageID, event: "user", timestamp: "2026-11-12T08:00:01.123Z", body: "\u6392\u961f\u6d88\u606f"}.check(t, input[0])
+	expectedModelInput{channel: "web", id: queued.MessageID, event: "user", timestamp: "2026-11-12T16:00:01.123+08:00", body: "\u6392\u961f\u6d88\u606f"}.check(t, input[0])
 }
 
 func TestResidentAgentModelInput(t *testing.T) {
@@ -156,16 +156,16 @@ func TestResidentAgentModelInput(t *testing.T) {
 	if err != nil || len(input) != 3 {
 		t.Fatalf("receive resident inputs: %+v, %v", input, err)
 	}
-	webInput := expectedModelInput{channel: "web", id: web.MessageID, event: "user", timestamp: "2026-11-12T08:00:00.123Z", body: "Web message"}
+	webInput := expectedModelInput{channel: "web", id: web.MessageID, event: "user", timestamp: "2026-11-12T16:00:00.123+08:00", body: "Web message"}
 	externalID, _ := inputMessageKeys(resident.ID, "channel", "incoming", "", false)
 	externalInput := expectedModelInput{
-		channel: "telegram-binding", id: externalID, event: "channel", timestamp: "2026-11-12T08:00:00.123Z", body: "Telegram message",
+		channel: "telegram-binding", id: externalID, event: "channel", timestamp: "2026-11-12T16:00:00.123+08:00", body: "Telegram message",
 	}
 	refs, err := s.modelMessageReferences(ctx, j, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	projected := refs.project(input, time.UTC)
+	projected := refs.project(input)
 	tool := s.Clara.sendTool(j, func() string { return "local:///mnt/space" })
 	for i, want := range []expectedModelInput{webInput, externalInput} {
 		want.check(t, input[i])
@@ -210,6 +210,6 @@ func TestResidentAgentModelInput(t *testing.T) {
 	}
 	countTest(t, 1, s.DB.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ("telegram-binding")))
 	expectedModelInput{
-		channel: "internal", id: id.Derive("event", "resident", resident.ID+":tick:tick-input"), event: "tick", timestamp: "2026-11-12T08:00:01.123Z", body: "Tick event",
+		channel: "internal", id: id.Derive("event", "resident", resident.ID+":tick:tick-input"), event: "tick", timestamp: "2026-11-12T16:00:01.123+08:00", body: "Tick event",
 	}.check(t, input[2])
 }

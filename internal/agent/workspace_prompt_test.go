@@ -80,21 +80,21 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 				}
 			}
 			requirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
-			if test.plan {
-				requirePromptText(t, policy, "sftp://DEVICE/path", "saved host fingerprint", "each jump host")
-				if strings.Contains(workspace, "unpinned-fixture") || strings.Contains(policy, "ssh://DEVICE/path") {
-					t.Fatalf("planning advertised an unpinned target or remote shell: %s", workspace)
-				}
-				return
-			}
 			requirePromptText(t, workspace, "<root>sftp://unpinned-fixture/</root>")
 			requirePromptText(t, policy, "BusyBox-style", "which NAME", "Exit N", "/output/report.txt", "temporary shell mounts",
-				"ssh://DEVICE/path", "sftp://DEVICE/path", "copy({")
-			attachment := "file_send"
-			if test.resident {
-				attachment = "message_send attachments"
+				"ssh://DEVICE/path", "sftp://DEVICE/path")
+			if test.plan {
+				if strings.Contains(policy, "saved host fingerprint") || strings.Contains(policy, "copy({") {
+					t.Fatal("planning advertised a stale connection requirement or file transfer instructions")
+				}
+			} else {
+				requirePromptText(t, policy, "copy({")
+				attachment := "file_send"
+				if test.resident {
+					attachment = "message_send attachments"
+				}
+				requirePromptText(t, policy, "local:///mnt/space/output/result.txt in "+attachment)
 			}
-			requirePromptText(t, policy, "local:///mnt/space/output/result.txt in "+attachment)
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", false); err != nil {
 				t.Fatal(err)
 			}

@@ -27,7 +27,6 @@ var (
 	ErrAliasExists     = apperror.New("device_alias_exists", "Connection alias already exists")
 	ErrKeyInUse        = errors.New("SSH key is in use")
 	ErrKeyRequired     = errors.New("device needs an available SSH key")
-	ErrHostPinRequired = errors.New("SSH host fingerprint must be recorded before using this connection")
 	ErrDeviceInUse     = errors.New("jump host is in use")
 	ErrDeviceChanged   = errors.New("device configuration changed during probe")
 	ErrJumpUnavailable = errors.New("jump host is unavailable")
@@ -336,23 +335,11 @@ func (s *Service) ListWithKeys(ctx context.Context, accountID string) ([]*ent.De
 
 // EnabledAliases exposes the account's enabled SSH workspaces.
 func (s *Service) EnabledAliases(ctx context.Context, accountID string) ([]string, error) {
-	return s.enabledAliases(ctx, accountID, false)
-}
-
-// EnabledPinnedAliases only includes routes with a saved host fingerprint at every hop.
-func (s *Service) EnabledPinnedAliases(ctx context.Context, accountID string) ([]string, error) {
-	return s.enabledAliases(ctx, accountID, true)
-}
-
-func (s *Service) enabledAliases(ctx context.Context, accountID string, requirePin bool) ([]string, error) {
 	if s == nil {
 		return nil, nil
 	}
 	query := s.DB.Device.Query().Where(device.AccountIDEQ(accountID), device.EnabledEQ(true),
 		device.KeyIDNEQ(""), device.HasAccountWith(account.DisabledEQ(false)))
-	if requirePin {
-		query.Where(device.FingerprintNEQ(""))
-	}
 	devices, err := query.
 		Select(device.FieldAlias, device.FieldJumpAlias).All(ctx)
 	if err != nil {

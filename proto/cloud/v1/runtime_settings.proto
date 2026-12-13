@@ -4,8 +4,6 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
-import "cloud/v1/billing.proto";
-
 enum NostrAdmission {
   NOSTR_ADMISSION_OFF = 0;
   NOSTR_ADMISSION_CUSTODIED = 1;
@@ -26,15 +24,15 @@ message RuntimeAgentSettings {
   int64 max_concurrent_turns = 1;
   // Zero means unlimited.
   int64 quota_concurrent_turns = 2;
-  // Zero means unlimited.
-  int64 quota_tokens_per_month = 3;
+  reserved 3;
+  reserved "quota_tokens_per_month";
 }
 
-// RuntimeStorageSettings configures file limits, per-account quotas, and trash retention.
+// RuntimeStorageSettings configures file limits and trash retention.
 message RuntimeStorageSettings {
   int64 max_file_bytes = 1;
-  // Zero means unlimited.
-  int64 quota_storage_bytes = 2;
+  reserved 2;
+  reserved "quota_storage_bytes";
   // Go duration string, such as 168h.
   string trash_retention = 3;
 }
@@ -58,14 +56,6 @@ message RuntimeSpeechSettings {
   int64 max_audio_bytes = 7;
 }
 
-message RuntimeBillingSettings {
-  repeated SubscriptionTier tiers = 1;
-  // Specified by deployment configuration.
-  string currency = 2;
-  // Tier assigned to newly created accounts. Empty means no automatic subscription.
-  string default_tier_id = 3;
-}
-
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 message RuntimeSettings {
   int64 revision = 1;
@@ -75,7 +65,8 @@ message RuntimeSettings {
   RuntimeSpeechSettings speech = 5;
   // Whether the deployment has a speech service connection configured.
   bool speech_configured = 6;
-  RuntimeBillingSettings billing = 7;
+  reserved 7;
+  reserved "billing";
   // Whether the deployment has a Nostr AuthZEN gateway configured.
   bool nostr_authzen_configured = 8;
 }
@@ -92,7 +83,8 @@ message RuntimeSettingsPatch {
   RuntimeAgentSettings agent = 2;
   RuntimeStorageSettings storage = 3;
   RuntimeSpeechSettings speech = 4;
-  RuntimeBillingSettings billing = 5;
+  reserved 5;
+  reserved "billing";
 }
 
 message UpdateRuntimeSettingsRequest {

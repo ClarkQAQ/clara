@@ -97,7 +97,7 @@ func (h *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
 	call := core.AgentStreamCall{AuthorizeTool: h.config.Authorize}
 	if mode == prompt.Plan {
 		call.AuthorizeTool = func(ctx context.Context, info modelapi.ToolInfo, toolCall modelapi.ToolCall) error {
-			if err := tool.PlanOnly(ctx, info, toolCall); err != nil {
+			if err := tool.PlanExploration(ctx, info, toolCall); err != nil {
 				return err
 			}
 			if h.config.Authorize != nil {
@@ -114,6 +114,9 @@ func (h *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
 	}
 	call.PrepareStep = h.prepare(mode, "", h.items, h.plan, h.Goal, h.tasks)
 	call.OnToolResult = func(item modelapi.ToolResultContent) error {
+		if _, failed := modelapi.AsToolResultOutputType[modelapi.ToolResultOutputContentError](item.Result); failed {
+			return nil
+		}
 		switch item.ToolName {
 		case "update_plan":
 			state, err := h.plan.GetPlan(context.Background())
@@ -145,21 +148,36 @@ func (h *Conversation) Close(ctx context.Context) error {
 	return err
 }
 
-func (h *Conversation) prepare(mode prompt.Mode, role string, registered []core.AgentTool, plan *tool.MemoryPlan, goal *tool.Goal, scope *tool.TaskScope) core.PrepareStepFunction {
+func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []core.AgentTool, plan *tool.MemoryPlan, goal *tool.Goal, scope *tool.TaskScope) core.PrepareStepFunction {
 	base := prompt.Default("base")
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 		items := append([]core.AgentTool{}, registered...)
 		if role == "" && h.config.DynamicTools != nil {
 			items = append(items, h.config.DynamicTools()...)
 		}
-		if mode == prompt.Plan {
-			items = tool.PlanTools(items)
+		mode := inputMode
+		if role == "" {
+			ctx = tool.WithPlanMode(ctx, mode == prompt.Plan)
+		} else if tool.InPlanMode(ctx) {
+			mode = prompt.Plan
 		}
-		config := prompt.Config{Mode: mode, Tools: items, Role: role}
+		config := prompt.Config{Mode: mode, Tools: items, Role: role, Subagent: role != ""}
 		state := prompt.Context{Workspace: h.config.Workspace}
-		rules, err := fs.Instructions(ctx, h.storage, "/")
+		window, err := prompt.LoadWindow(step.ContextState)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
+		}
+		if window.HasInput(step.Messages) {
+			state.Rules, err = fs.Instructions(ctx, h.storage, "/")
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+		} else {
+			for _, f := range window.Snapshot {
+				if f.Kind == "workspace_instructions" {
+					state.Rules = f.Text
+				}
+			}
 		}
 		if plan != nil {
 			checklist, err := plan.GetPlan(ctx)
@@ -185,19 +203,13 @@ func (h *Conversation) prepare(mode prompt.Mode, role string, registered []core.
 				state.Tasks = asJSON(tasks)
 			}
 		}
-		fragments := append(prompt.Policy(config), []prompt.Fragment{
-			{Kind: "workspace_instructions", Source: "fs_instructions", Scope: h.config.Workspace, Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: rules},
-			{Kind: "workspace_state", Source: "example host", Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: state.Message().Content[0].(modelapi.TextPart).Text},
-		}...)
-		window, err := prompt.LoadWindow(step.ContextState)
-		if err != nil {
-			return ctx, core.PrepareStepResult{}, err
-		}
+		fragments := append(prompt.Policy(config), state.Fragments()...)
 		request, next, err := window.PrepareWithBase(step.Messages, fragments, base)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
 		compactor := h.config.Compact
+		compactor.Force = compactor.Force || next.NeedsCompaction()
 		if !compactor.Force && step.StepNumber == 0 && len(step.Messages) > 0 {
 			compactor.PendingFrom = new(prompt.ActiveTurn(step.Messages))
 		}
@@ -217,6 +229,7 @@ func (h *Conversation) prepare(mode prompt.Mode, role string, registered []core.
 				return ctx, core.PrepareStepResult{}, err
 			}
 		}
+		next.Observe(request, core.ToolDefinitions(items), base)
 		checkpoint, err := next.Marshal()
 		return ctx, core.PrepareStepResult{Tools: items, History: replacement, Messages: request, ContextState: checkpoint}, err
 	}
@@ -254,7 +267,17 @@ func (h *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	default:
 		return tool.TaskSetup{}, errors.New("unknown role. Use general, explorer, reviewer, search or image")
 	}
-	return tool.TaskSetup{Model: model, Tools: items, PrepareStep: h.prepare(prompt.Execute, role, items, plan, nil, scope)}, nil
+	var authorize core.ToolAuthorizer
+	if h.commands != nil {
+		items = append(items, h.commands.ExecCommand(), h.commands.WriteStdin())
+		authorize = func(ctx context.Context, info modelapi.ToolInfo, _ modelapi.ToolCall) error {
+			if info.Effect == tool.EffectExecute && !tool.InPlanMode(ctx) {
+				return errors.New("this role can run commands only during planning")
+			}
+			return nil
+		}
+	}
+	return tool.TaskSetup{Model: model, Tools: items, Authorize: authorize, PrepareStep: h.prepare(prompt.Execute, role, items, plan, nil, scope)}, nil
 }
 
 func asJSON(value any) string {

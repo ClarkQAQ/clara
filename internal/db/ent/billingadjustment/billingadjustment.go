@@ -22,6 +22,12 @@ const (
 	FieldCurrency = "currency"
 	// FieldBalanceDelta holds the string denoting the balance_delta field in the database.
 	FieldBalanceDelta = "balance_delta"
+	// FieldKind holds the string denoting the kind field in the database.
+	FieldKind = "kind"
+	// FieldReference holds the string denoting the reference field in the database.
+	FieldReference = "reference"
+	// FieldBalanceAfter holds the string denoting the balance_after field in the database.
+	FieldBalanceAfter = "balance_after"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -45,6 +51,9 @@ var Columns = []string{
 	FieldInputHash,
 	FieldCurrency,
 	FieldBalanceDelta,
+	FieldKind,
+	FieldReference,
+	FieldBalanceAfter,
 	FieldCreatedAt,
 }
 
@@ -57,6 +66,15 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultKind holds the default value on creation for the "kind" field.
+	DefaultKind string
+	// DefaultReference holds the default value on creation for the "reference" field.
+	DefaultReference string
+	// DefaultBalanceAfter holds the default value on creation for the "balance_after" field.
+	DefaultBalanceAfter string
+)
 
 // OrderOption defines the ordering options for the BillingAdjustment queries.
 type OrderOption func(*sql.Selector)
@@ -89,6 +107,21 @@ func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
 // ByBalanceDelta orders the results by the balance_delta field.
 func ByBalanceDelta(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBalanceDelta, opts...).ToFunc()
+}
+
+// ByKind orders the results by the kind field.
+func ByKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByReference orders the results by the reference field.
+func ByReference(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReference, opts...).ToFunc()
+}
+
+// ByBalanceAfter orders the results by the balance_after field.
+func ByBalanceAfter(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBalanceAfter, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

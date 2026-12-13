@@ -19,7 +19,7 @@ const reasons: Record<string, string> = {
   no_clues: '没有待查验的线索', no_sources: '未找到可核验的来源', no_changes: '原文没有变化', ignored: '已忽略',
   retained: '已留作参考', notified: '已生成通知', partial_source_failure: '部分来源未能读取',
   model_unavailable: '个人 Agent 的模型不可用', organization_failed: '个人 Agent 执行失败', execution_interrupted: '执行中断',
-  agent_token_quota: '模型额度已用完', token_quota: '模型额度已用完', research_failed: '查验失败',
+  personal_agent_unavailable: '当前套餐不含个人 Agent', research_failed: '查验失败',
   decision_failed: '无法生成处理决定', timeout: '执行超时', agent_paused: '个人 Agent 已暂停', paused: '个人 Agent 已暂停',
   subscription_changed: '关注已变更', notification_failed: '无法发送通知', server_restarted: '服务重启',
 }

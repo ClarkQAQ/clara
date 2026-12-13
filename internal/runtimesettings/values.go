@@ -10,7 +10,6 @@ import (
 	"unicode"
 
 	"clara/internal/apperror"
-	"clara/internal/billing"
 )
 
 var (
@@ -19,12 +18,11 @@ var (
 )
 
 type Values struct {
-	Revision int64            `json:"revision"`
-	Account  Account          `json:"account"`
-	Agent    Agent            `json:"agent"`
-	Storage  Storage          `json:"storage"`
-	Speech   Speech           `json:"speech"`
-	Billing  billing.Settings `json:"billing"`
+	Revision int64   `json:"revision"`
+	Account  Account `json:"account"`
+	Agent    Agent   `json:"agent"`
+	Storage  Storage `json:"storage"`
+	Speech   Speech  `json:"speech"`
 }
 
 type Account struct {
@@ -42,15 +40,13 @@ const (
 )
 
 type Agent struct {
-	MaxConcurrentTurns   int   `json:"max_concurrent_turns"`
-	QuotaConcurrentTurns int   `json:"quota_concurrent_turns"`
-	QuotaTokensPerMonth  int64 `json:"quota_tokens_per_month"`
+	MaxConcurrentTurns   int `json:"max_concurrent_turns"`
+	QuotaConcurrentTurns int `json:"quota_concurrent_turns"`
 }
 
 type Storage struct {
-	MaxFileBytes      int64         `json:"max_file_bytes"`
-	QuotaStorageBytes int64         `json:"quota_storage_bytes"`
-	TrashRetention    time.Duration `json:"trash_retention_ns"`
+	MaxFileBytes   int64         `json:"max_file_bytes"`
+	TrashRetention time.Duration `json:"trash_retention_ns"`
 }
 
 type Speech struct {
@@ -78,9 +74,8 @@ func Defaults() Values {
 			QuotaConcurrentTurns: 4,
 		},
 		Storage: Storage{
-			MaxFileBytes:      32 << 20,
-			QuotaStorageBytes: 256 << 20,
-			TrashRetention:    7 * 24 * time.Hour,
+			MaxFileBytes:   32 << 20,
+			TrashRetention: 7 * 24 * time.Hour,
 		},
 		Speech: Speech{
 			Instruction:    defaultSpeechInstruction,
@@ -94,7 +89,6 @@ func Defaults() Values {
 
 func (v Values) clone() Values {
 	v.Speech.Voices = slices.Clone(v.Speech.Voices)
-	v.Billing = v.Billing.Clone()
 	return v
 }
 
@@ -108,9 +102,7 @@ func (v *Values) normalize() error {
 		{v.Account.NostrAdmission < NostrAdmissionOff || v.Account.NostrAdmission > NostrAdmissionPhoneVerified, "settings_nostr_admission_invalid", "Invalid Nostr admission requirement"},
 		{v.Agent.MaxConcurrentTurns < 1, "settings_site_concurrency_invalid", "Site concurrent turn limit must be at least 1"},
 		{v.Agent.QuotaConcurrentTurns < 0, "settings_account_concurrency_invalid", "Account concurrent turn limit cannot be negative"},
-		{v.Agent.QuotaTokensPerMonth < 0, "settings_token_quota_invalid", "Monthly account token quota cannot be negative"},
 		{v.Storage.MaxFileBytes < 1, "settings_max_file_size_invalid", "Maximum file size must be at least 1 byte"},
-		{v.Storage.QuotaStorageBytes < 0, "settings_storage_quota_invalid", "Account storage quota cannot be negative"},
 		{v.Storage.TrashRetention < time.Millisecond, "settings_trash_retention_invalid", "Trash retention must be at least 1 millisecond"},
 		{math.IsNaN(v.Speech.CFGScale) || math.IsInf(v.Speech.CFGScale, 0) || v.Speech.CFGScale < 0, "settings_speech_guidance_invalid", "Speech guidance scale must be a finite nonnegative number"},
 		{v.Speech.RequestTimeout <= 0, "settings_speech_timeout_invalid", "Speech request timeout must be greater than zero"},
@@ -122,9 +114,6 @@ func (v *Values) normalize() error {
 	}
 	if err := v.Speech.normalize(); err != nil {
 		return err
-	}
-	if err := v.Billing.Normalize(); err != nil {
-		return fmt.Errorf("%w: %w", err, ErrInvalid)
 	}
 	return nil
 }

@@ -300,14 +300,15 @@ func TestPDFTaskToolLimits(t *testing.T) {
 	}
 }
 
-func TestPDFTaskGatesOnVisionAndExecutionMode(t *testing.T) {
+func TestPDFTaskGatesOnVisionInBothModes(t *testing.T) {
 	for _, test := range []struct {
-		name       string
-		modalities []string
-		plan       bool
+		name         string
+		vision, plan bool
 	}{
-		{name: "text_only", modalities: []string{"text"}},
-		{name: "vision_in_plan_mode", modalities: []string{"text", "image"}, plan: true},
+		{name: "text_only"},
+		{name: "text_only_in_plan_mode", plan: true},
+		{name: "vision", vision: true},
+		{name: "vision_in_plan_mode", vision: true, plan: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
@@ -318,14 +319,23 @@ func TestPDFTaskGatesOnVisionAndExecutionMode(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			capture := &inputImageCapture{modalities: test.modalities}
+			capture := &inputImageCapture{modalities: []string{"text"}}
+			if test.vision {
+				capture.modalities = append(capture.modalities, "image")
+				if err := s.Blobs.Write(ctx, "one", "/scan.pdf", pdfTaskFixture(t), 0600, false, false); err != nil {
+					t.Fatal(err)
+				}
+			}
 			capture.reply = func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
-				if step == 1 && !test.plan {
+				if step == 1 {
 					return knowledgeFixtureCall(t, "subagent_task", map[string]any{
 						"task_name": "read_pdf", "role": "pdf", "message": "Inspect scan.pdf",
 					}), nil
 				}
-				return residentTextStream("PDF inspection unavailable."), nil
+				if test.vision && step == 2 {
+					return knowledgeFixtureCall(t, "pdf_info", map[string]any{"path": "scan.pdf"}), nil
+				}
+				return residentTextStream("Checked PDF access."), nil
 			}
 			s.Model = capture
 			sent := submitTest(t, s, chat.ID, "Inspect the document", "steer")
@@ -333,20 +343,31 @@ func TestPDFTaskGatesOnVisionAndExecutionMode(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantCalls := 2
-			if test.plan {
-				wantCalls = 1
+			if test.vision {
+				wantCalls = 4
 			}
 			if len(capture.calls) != wantCalls {
 				t.Fatalf("expected %d model requests, got %d", wantCalls, len(capture.calls))
 			}
 			parent := capture.calls[0]
-			if promptTool(parent, "pdf_info") || promptTool(parent, "pdf_page") || promptTool(parent, "subagent_task") != !test.plan {
+			if promptTool(parent, "pdf_info") || promptTool(parent, "pdf_page") || !promptTool(parent, "subagent_task") {
 				t.Fatal("parent was offered tools outside the selected model and mode")
 			}
-			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `use subagent_task with role "pdf"`) {
-				t.Fatal("parent was directed to delegate to an unavailable PDF role")
+			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `use subagent_task with role "pdf"`) != test.vision {
+				t.Fatal("parent PDF guidance did not match vision support")
 			}
-			if !test.plan {
+			if test.vision {
+				child := capture.calls[1]
+				for _, name := range []string{"pwd", "exec_command", "read", "glob", "grep"} {
+					if promptTool(child, name) != test.plan {
+						t.Errorf("unexpected PDF child availability of %s", name)
+					}
+				}
+				if test.plan {
+					requirePromptText(t, promptLayerText(child, model.MessageRoleDeveloper), "Current mode: plan")
+				}
+				requirePromptText(t, memoryToolResult(t, capture.calls[2], "pdf_info"), "PDF pages: 2.")
+			} else {
 				result := questionTestResults(capture.calls[1])["subagent_task-fixture"]
 				failure, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](result)
 				if !ok || !strings.Contains(strings.ToLower(failure.Error.Error()), "image") {

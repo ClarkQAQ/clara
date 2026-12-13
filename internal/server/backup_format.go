@@ -25,11 +25,12 @@ const (
 	backupChannels = "model_channels"
 	backupModels   = "models"
 	backupRuntime  = "runtime_settings"
+	backupCatalog  = "billing_catalog"
 	backupLogs     = "log_retention"
 )
 
 var (
-	backupSections       = []string{backupAccounts, backupChannels, backupModels, backupRuntime, backupLogs}
+	backupSections       = []string{backupAccounts, backupChannels, backupModels, backupRuntime, backupCatalog, backupLogs}
 	errBackupFile        = apperror.New("backup_invalid_file", "The backup file is invalid")
 	errBackupVersion     = apperror.New("backup_version_unsupported", "This backup version is not supported")
 	errBackupSelection   = apperror.New("backup_invalid_selection", "Select one or more available backup sections")
@@ -46,15 +47,27 @@ type backupFile struct {
 	Channels        []relay.BackupChannel  `json:"model_channels,omitzero"`
 	Models          []relay.BackupModel    `json:"models,omitzero"`
 	Runtime         *backupRuntimeSettings `json:"runtime_settings,omitzero"`
+	Catalog         *billing.Settings      `json:"billing_catalog,omitzero"`
 	LogRetention    *logRetention          `json:"log_retention,omitzero"`
 }
 
 type backupRuntimeSettings struct {
 	Account runtimesettings.Account `json:"account"`
-	Agent   runtimesettings.Agent   `json:"agent"`
-	Storage runtimesettings.Storage `json:"storage"`
+	Agent   backupAgentSettings     `json:"agent"`
+	Storage backupStorageSettings   `json:"storage"`
 	Speech  runtimesettings.Speech  `json:"speech"`
-	Billing billing.Settings        `json:"billing"`
+	Billing *billing.Settings       `json:"billing,omitzero"`
+}
+
+// Version 1 exports before the catalog split included billing and quotas in runtime settings.
+type backupAgentSettings struct {
+	runtimesettings.Agent
+	MonthlyQuota int64 `json:"quota_tokens_per_month,omitzero"`
+}
+
+type backupStorageSettings struct {
+	runtimesettings.Storage
+	Quota *int64 `json:"quota_storage_bytes,omitzero"`
 }
 
 func (b backupFile) available() []string {
@@ -70,6 +83,9 @@ func (b backupFile) available() []string {
 	}
 	if b.Runtime != nil {
 		sections = append(sections, backupRuntime)
+	}
+	if b.Catalog != nil {
+		sections = append(sections, backupCatalog)
 	}
 	if b.LogRetention != nil {
 		sections = append(sections, backupLogs)
@@ -104,6 +120,24 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 	var file backupFile
 	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
 		return backupFile{}, errBackupFile
+	}
+	if v := file.Runtime; v != nil && file.Catalog == nil && (v.Billing != nil || v.Storage.Quota != nil) {
+		file.Catalog = v.Billing
+		if file.Catalog == nil {
+			file.Catalog = &billing.Settings{}
+		}
+		file.Catalog.Base = billing.Rights{PersonalAgent: true, StorageBytes: 256 << 20}
+		if v.Storage.Quota != nil {
+			file.Catalog.Base.StorageBytes = *v.Storage.Quota
+		}
+		for i := range file.Catalog.Tiers {
+			tier := &file.Catalog.Tiers[i]
+			tier.Rights.PersonalAgent = true
+			tier.InheritStorage = true
+		}
+		v.Billing = nil
+		v.Storage.Quota = nil
+		v.Agent.MonthlyQuota = 0
 	}
 	return file, nil
 }

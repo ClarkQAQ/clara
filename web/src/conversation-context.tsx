@@ -4,6 +4,7 @@ import { ChevronRight, File, RefreshCw } from 'lucide-react'
 import { CopyAction } from './agent-timeline'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
+import { promptGroups, promptLabel, promptTimeline } from './context-prompts'
 import { Dialog } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { PanelStatus, usePanel } from './panels'
@@ -24,17 +25,7 @@ const pair = (a?: bigint, b?: bigint) => `${number(a)} / ${number(b)}`
 const roles: Record<string, string> = { user: '用户', assistant: '助手', tool: '工具', system: '系统', developer: '开发者' }
 const runStates: Record<string, string> = { completed: '已完成', failed: '失败', interrupted: '已中断', stopped: '已停止', canceled: '已取消' }
 const toolStates: Record<string, string> = { ok: '成功', completed: '成功', failed: '失败', error: '失败', running: '运行中', unknown: '未知' }
-const promptLabels: Record<string, string> = {
-  base: '基础提示词', permissions_instructions: '权限说明', agent_role: '助手角色', context_instructions: '上下文使用规则',
-  collaboration_mode: '协作模式', tool_workflow: '工具使用流程', message_history: '消息历史规则',
-  communication_style: '沟通风格', face_expression: '表情规则', account_memory: '记忆使用规则',
-  account_memory_file: '记忆', workspace_instructions: '工作区说明', workspace_rules: '工作区规则', workspace_state: '工作区状态',
-  display_name: '名称', search: '搜索规则', coding: '编程规则', hashline: '文本编辑规则', commands: '命令运行规则',
-  checklist: '执行清单规则', plan: '计划', plan_questions: '计划提问规则', goal: '持续目标', tasks: '子任务', review: '审查规则',
-}
-const environmentLabels: Record<string, string> = {
-  cwd: '工作目录', shell: '命令行环境', current_date: '当前日期', timezone: '时区', filesystem: '文件系统权限',
-}
+const operations: Record<string, string> = {add: '新增', replace: '替换', remove: '移除'}
 
 type Metric = { label: string; value: string; note?: string }
 type Page = { source: GetConversationContextResponse; older: ConversationContextMessage[]; nextBefore?: bigint }
@@ -87,6 +78,19 @@ function usageNotes(usage: GetConversationContextResponse['recentUsage'], timezo
   return notes
 }
 
+function prefixMetrics(prefix: NonNullable<GetConversationContextResponse['lastPrefix']>): Metric[] {
+  const reasons: Record<string, string> = {
+    initial: '首次请求', append: '仅追加', context: '提示词变化', message: '消息变化', tools: '工具变化',
+    route: '模型或协议变化', truncated: '请求缩短',
+  }
+  return [
+    {label: '比较结果', value: reasons[prefix.reason] ?? prefix.reason},
+    {label: '匹配消息 / 前次消息', value: pair(prefix.matchingMessages, prefix.previousMessages)},
+    {label: '匹配 / 后续消息', value: pair(prefix.matchingTokens, prefix.additionalTokens) + ' Token'},
+    {label: '提示词变更', value: number(prefix.changedFragments) + ' 项 · ' + number(prefix.changedTokens) + ' Token'},
+  ]
+}
+
 function diagnosticSummary(snapshot: GetConversationContextResponse, timezone: string) {
   const summarize = (metrics: Metric[]) => metrics.map(({label, value, note}) => `${label}：${value}${note ? '（' + note + '）' : ''}`)
   return [
@@ -99,6 +103,7 @@ function diagnosticSummary(snapshot: GetConversationContextResponse, timezone: s
     '最近一轮用量',
     ...usageNotes(snapshot.recentUsage, timezone),
     ...(snapshot.recentUsage ? summarize(usageMetrics(snapshot.recentUsage)) : []),
+    ...(snapshot.lastPrefix ? ['', '上次请求的本地前缀估算', ...summarize(prefixMetrics(snapshot.lastPrefix))] : []),
   ].join('\n')
 }
 
@@ -114,7 +119,7 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
 
   const page = pages?.source === data ? pages : undefined
   const before = page ? page.nextBefore : data?.nextBefore
-  const messages = data ? [...(page?.older ?? []), ...data.messages] : []
+  const timeline = data ? promptTimeline([...(page?.older ?? []), ...data.messages], data.injections, data.messageCount) : []
 
   function refreshSnapshot() {
     request.current?.abort()
@@ -156,11 +161,16 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
         <ContextSection title="最近一轮用量">
           {data.recentUsage && <Metrics rows={usageMetrics(data.recentUsage)} />}
           {usageNotes(data.recentUsage, timezone).map(note => <p className="context-note" key={note}>{note}</p>)}
+          {data.lastPrefix && <div className="context-group">
+            <Disclosure label="上次请求的本地前缀估算" meta={number(data.lastPrefix.matchingTokens) + ' Token'}>
+              <Metrics rows={prefixMetrics(data.lastPrefix)} />
+            </Disclosure>
+          </div>}
         </ContextSection>
-        <PromptSections prompts={data.prompts} />
+        <PromptSections prompts={data.prompts} total={data.messageCount} />
         <ContextSection title="消息时序" meta={number(data.messageCount) + ' 条'}>
           {data.truncated && <p className="context-note">部分内容已截断。</p>}
-          {!messages.length && <p className="context-note">暂无上下文消息。</p>}
+          {!timeline.length && <p className="context-note">暂无上下文消息。</p>}
           {pageError === 'expired' ? <div className="context-page" role="status">
             <span>上下文已更新，请刷新后查看更早的消息。</span>
             <button type="button" className="chip" onClick={refreshSnapshot}>刷新</button>
@@ -169,8 +179,9 @@ export function ConversationContext({ id, choice, close }: { id: string; choice:
             <button type="button" className="chip" disabled={busy || pageBusy || !!error}
               onClick={() => void loadOlder()}>{pageBusy ? '正在加载…' : '加载更早的消息'}</button>
           </div>}
-          {messages.length > 0 && <ol className="context-timeline" role="list" aria-busy={pageBusy}>
-            {messages.map(message => <ContextMessage key={String(message.index)} message={message} />)}
+          {timeline.length > 0 && <ol className="context-timeline" role="list" aria-busy={pageBusy}>
+            {timeline.map(row => 'message' in row ? <ContextMessage key={String(row.message.index)} message={row.message} />
+              : <PromptInjection key={'prompt-' + row.before} changes={row.changes} tail={row.before > data.messageCount} />)}
           </ol>}
         </ContextSection>
         <ContextSection title="工具">
@@ -211,36 +222,53 @@ function Metrics({ rows }: { rows: Metric[] }) {
   </dl>
 }
 
-function promptLabel(prompt: ConversationContextPrompt) {
-  switch (prompt.kind) {
-    case 'environment': return environmentLabels[prompt.source] ?? '运行环境'
-    case 'skills': return prompt.source === 'prompt' ? '技能使用规则' : '技能清单'
-    case 'plan': return prompt.source === 'prompt' ? '计划模式规则' : '当前计划'
-    case 'goal': return prompt.source === 'prompt' ? '持续目标规则' : '当前持续目标'
-    case 'tasks': return prompt.source === 'prompt' ? '子任务规则' : '当前子任务'
-    default: return promptLabels[prompt.kind] ?? (prompt.source || prompt.kind || '提示词')
-  }
-}
-
-function PromptSections({prompts}: {prompts: ConversationContextPrompt[]}) {
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const allOpen = expanded.size === prompts.length
-  return <ContextSection title="系统提示词" actions={prompts.length > 1 && <button type="button" className="chip" onClick={() => {
-    setExpanded(allOpen ? new Set() : new Set(prompts.map((_, index) => index)))
+function PromptSections({prompts, total}: {prompts: ConversationContextPrompt[]; total: bigint}) {
+  const groups = promptGroups(prompts)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const allOpen = expanded.size === groups.size
+  return <ContextSection title="当前生效的提示词" actions={groups.size > 1 && <button type="button" className="chip" onClick={() => {
+    setExpanded(allOpen ? new Set() : new Set(groups.keys()))
   }}>{allOpen ? '全部折叠' : '全部展开'}</button>}>
-    {prompts.length ? <div className="context-group">
-      {prompts.map((prompt, index) => <Disclosure key={index} label={promptLabel(prompt)}
-        meta={number(prompt.characters) + ' 字'} open={expanded.has(index)} onToggle={open => setExpanded(previous => {
+    {groups.size ? <div className="context-group">
+      {Array.from(groups, ([label, sections]) => <Disclosure key={label} label={label}
+        meta={sections.length + ' 项 · ' + number(sections.reduce((sum, s) => sum + s.characters, 0n)) + ' 字'}
+        open={expanded.has(label)} onToggle={open => setExpanded(previous => {
           const next = new Set(previous)
-          if (open) next.add(index)
-          else next.delete(index)
+          if (open) next.add(label)
+          else next.delete(label)
           return next
         })}>
-        <p className="context-note">{[prompt.source, prompt.scope, roles[prompt.role] ?? prompt.role].filter(Boolean).join(' · ')}</p>
-        <DetailBody text={prompt.text} truncated={prompt.truncated} />
+        {sections.map((section, index) => <div className="context-prompt" key={index}>
+          <div className="context-prompt-label">{promptLabel(section)}
+            {section.before !== undefined && <small>{section.before > total ? '下次请求' : '消息 #' + section.before + ' 前'}</small>}
+          </div>
+          <PromptBody section={section} />
+        </div>)}
       </Disclosure>)}
-    </div> : <p className="context-note">没有系统提示词。</p>}
+    </div> : <p className="context-note">没有提示词。</p>}
   </ContextSection>
+}
+
+function PromptBody({section}: {section: ConversationContextPrompt}) {
+  return <>
+    <p className="context-note">{[roles[section.role] ?? section.role, section.source, section.scope].filter(Boolean).join(' · ')}</p>
+    <DetailBody text={section.text} truncated={section.truncated} />
+  </>
+}
+
+function PromptInjection({changes, tail}: {changes: ConversationContextPrompt[]; tail: boolean}) {
+  const first = changes[0]
+  const label = changes.length === 1 ? (operations[first.operation] ?? '') + promptLabel(first) : '提示词注入'
+  return <li className="context-injection">
+    <Disclosure label={label} meta={[tail ? '下次请求' : '', changes.length > 1 ? changes.length + ' 项' : ''].filter(Boolean).join(' · ')}>
+      {changes.length === 1 ? <PromptBody section={first} /> : <div className="context-group">
+        {changes.map((section, index) => <Disclosure key={index}
+          label={promptLabel(section)} meta={operations[section.operation] ?? section.operation}>
+          <PromptBody section={section} />
+        </Disclosure>)}
+      </div>}
+    </Disclosure>
+  </li>
 }
 
 function ContextMessage({message}: {message: ConversationContextMessage}) {

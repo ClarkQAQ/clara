@@ -128,7 +128,7 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	if err := database.ManagedModel.UpdateOneID(fixture.ID).SetConfig(string(legacy)).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := service.model(ctx, fixture.ID, false)
+	saved, err := service.model(ctx, "reader", fixture.ID, false)
 	if err != nil || !slices.Equal(saved.ReasoningLevels, fixture.ReasoningLevels) {
 		t.Fatalf("legacy reasoning levels: %+v, %v", saved.ReasoningLevels, err)
 	}
@@ -589,7 +589,7 @@ func TestCoreRelayContinuationAndAgentTransport(t *testing.T) {
 			t.Error("application logs exposed an internal model prompt")
 		}
 	}
-	route, err := service.model(ctx, "fixture", true)
+	route, err := service.model(ctx, "reader", "fixture", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -717,7 +717,7 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	if out := send(`{"model":"fixture","input":"sticky"}`); out.Code != 200 || firstHits.Load() != 2 || secondHits.Load() != 2 {
 		t.Fatalf("sticky: %d hits: %d %d", out.Code, firstHits.Load(), secondHits.Load())
 	}
-	value, err = service.model(ctx, value.ID, false)
+	value, err = service.model(ctx, "reader", value.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -742,7 +742,7 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 	if out := send(`{"model":"fixture","input":"after partial"}`); out.Code != 200 || secondHits.Load() != 3 {
 		t.Fatalf("partial failure did not switch future requests: %d %s", out.Code, out.Body)
 	}
-	value, err = service.model(ctx, value.ID, false)
+	value, err = service.model(ctx, "reader", value.ID, false)
 	if err != nil {
 		t.Fatal(err)
 	}

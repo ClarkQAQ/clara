@@ -26,9 +26,7 @@ func (RuntimeSetting) Fields() []ent.Field {
 		field.Int32("nostr_admission").Default(0),
 		field.Int("max_concurrent_turns"),
 		field.Int("quota_concurrent_turns"),
-		field.Int64("quota_tokens_per_month"),
 		field.Int64("max_file_bytes"),
-		field.Int64("quota_storage_bytes"),
 		field.Int64("trash_retention_ns"),
 		field.JSON("speech_voices", json.RawMessage{}),
 		field.String("speech_default_voice"),
@@ -37,6 +35,5 @@ func (RuntimeSetting) Fields() []ent.Field {
 		field.Int("speech_seed"),
 		field.Int64("speech_request_timeout_ns"),
 		field.Int64("speech_max_audio_bytes"),
-		field.JSON("billing", json.RawMessage{}).Optional(),
 	}
 }

@@ -11,6 +11,8 @@ import (
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/ent/billingadjustment"
 	"clara/internal/db/ent/billingcharge"
+	"clara/internal/db/ent/billingorder"
+	"clara/internal/db/ent/billingpreference"
 	"clara/internal/db/ent/billingreservation"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/calendarentry"
@@ -63,6 +65,8 @@ type AccountQuery struct {
 	withAutomationRuns             *AutomationRunQuery
 	withAutomations                *AutomationQuery
 	withBillingAdjustments         *BillingAdjustmentQuery
+	withBillingOrders              *BillingOrderQuery
+	withBillingPreferences         *BillingPreferenceQuery
 	withBillingCharges             *BillingChargeQuery
 	withBillingReservations        *BillingReservationQuery
 	withBillingSubscriptions       *BillingSubscriptionQuery
@@ -232,6 +236,50 @@ func (_q *AccountQuery) QueryBillingAdjustments() *BillingAdjustmentQuery {
 			sqlgraph.From(account.Table, account.FieldID, selector),
 			sqlgraph.To(billingadjustment.Table, billingadjustment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingAdjustmentsTable, account.BillingAdjustmentsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryBillingOrders chains the current query on the "billing_orders" edge.
+func (_q *AccountQuery) QueryBillingOrders() *BillingOrderQuery {
+	query := (&BillingOrderClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(billingorder.Table, billingorder.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingOrdersTable, account.BillingOrdersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryBillingPreferences chains the current query on the "billing_preferences" edge.
+func (_q *AccountQuery) QueryBillingPreferences() *BillingPreferenceQuery {
+	query := (&BillingPreferenceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(billingpreference.Table, billingpreference.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingPreferencesTable, account.BillingPreferencesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1074,6 +1122,8 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withAutomationRuns:             _q.withAutomationRuns.Clone(),
 		withAutomations:                _q.withAutomations.Clone(),
 		withBillingAdjustments:         _q.withBillingAdjustments.Clone(),
+		withBillingOrders:              _q.withBillingOrders.Clone(),
+		withBillingPreferences:         _q.withBillingPreferences.Clone(),
 		withBillingCharges:             _q.withBillingCharges.Clone(),
 		withBillingReservations:        _q.withBillingReservations.Clone(),
 		withBillingSubscriptions:       _q.withBillingSubscriptions.Clone(),
@@ -1162,6 +1212,28 @@ func (_q *AccountQuery) WithBillingAdjustments(opts ...func(*BillingAdjustmentQu
 		opt(query)
 	}
 	_q.withBillingAdjustments = query
+	return _q
+}
+
+// WithBillingOrders tells the query-builder to eager-load the nodes that are connected to
+// the "billing_orders" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithBillingOrders(opts ...func(*BillingOrderQuery)) *AccountQuery {
+	query := (&BillingOrderClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withBillingOrders = query
+	return _q
+}
+
+// WithBillingPreferences tells the query-builder to eager-load the nodes that are connected to
+// the "billing_preferences" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithBillingPreferences(opts ...func(*BillingPreferenceQuery)) *AccountQuery {
+	query := (&BillingPreferenceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withBillingPreferences = query
 	return _q
 }
 
@@ -1562,12 +1634,14 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	var (
 		nodes       = []*Account{}
 		_spec       = _q.querySpec()
-		loadedTypes = [34]bool{
+		loadedTypes = [36]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
 			_q.withAutomationRuns != nil,
 			_q.withAutomations != nil,
 			_q.withBillingAdjustments != nil,
+			_q.withBillingOrders != nil,
+			_q.withBillingPreferences != nil,
 			_q.withBillingCharges != nil,
 			_q.withBillingReservations != nil,
 			_q.withBillingSubscriptions != nil,
@@ -1651,6 +1725,22 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			func(n *Account) { n.Edges.BillingAdjustments = []*BillingAdjustment{} },
 			func(n *Account, e *BillingAdjustment) {
 				n.Edges.BillingAdjustments = append(n.Edges.BillingAdjustments, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withBillingOrders; query != nil {
+		if err := _q.loadBillingOrders(ctx, query, nodes,
+			func(n *Account) { n.Edges.BillingOrders = []*BillingOrder{} },
+			func(n *Account, e *BillingOrder) { n.Edges.BillingOrders = append(n.Edges.BillingOrders, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withBillingPreferences; query != nil {
+		if err := _q.loadBillingPreferences(ctx, query, nodes,
+			func(n *Account) { n.Edges.BillingPreferences = []*BillingPreference{} },
+			func(n *Account, e *BillingPreference) {
+				n.Edges.BillingPreferences = append(n.Edges.BillingPreferences, e)
 			}); err != nil {
 			return nil, err
 		}
@@ -1997,6 +2087,66 @@ func (_q *AccountQuery) loadBillingAdjustments(ctx context.Context, query *Billi
 	}
 	query.Where(predicate.BillingAdjustment(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.BillingAdjustmentsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadBillingOrders(ctx context.Context, query *BillingOrderQuery, nodes []*Account, init func(*Account), assign func(*Account, *BillingOrder)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(billingorder.FieldAccountID)
+	}
+	query.Where(predicate.BillingOrder(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.BillingOrdersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadBillingPreferences(ctx context.Context, query *BillingPreferenceQuery, nodes []*Account, init func(*Account), assign func(*Account, *BillingPreference)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(billingpreference.FieldAccountID)
+	}
+	query.Where(predicate.BillingPreference(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.BillingPreferencesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

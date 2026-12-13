@@ -602,6 +602,7 @@
 }
 .automation-list-pane { display:flex; flex-direction:column; }
 .automation-list-pane > .workspace-page-header { flex:none; margin-block-end:18px; }
+.automation-list-pane > .locked-chat-input { margin-block-end:12px; }
 .automation-list-pane > :is(.automation-rule-list, .schedule-empty) { min-height:0; overflow:auto; padding-block-end:24px; }
 .automation-empty-heading > svg { width:40px; height:40px; color:var(--muted); }
 .automation-workspace .schedule-presets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }

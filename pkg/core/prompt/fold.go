@@ -35,3 +35,14 @@ func FoldHistory(history []model.Message, notice string) ([]model.Message, error
 	handoff.Metadata = &model.MessageMetadata{Kind: "handoff"}
 	return append([]model.Message{handoff}, history[cut:]...), nil
 }
+
+// FoldedAnchors maps a successful FoldHistory operation's original boundaries
+// to the handoff and the retained active turn.
+func FoldedAnchors(history []model.Message) []int {
+	cut := ActiveTurn(history)
+	anchors := make([]int, len(history)+1)
+	for i := cut; i < len(anchors); i++ {
+		anchors[i] = 1 + i - cut
+	}
+	return anchors
+}

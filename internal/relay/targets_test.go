@@ -113,7 +113,7 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 		t.Fatalf("routing queried the shared channel %d times across two requests and three attempts", got)
 	}
 	before := modelQueries.Load()
-	current, err := service.model(ctx, value.ID, false)
+	current, err := service.model(ctx, "reader", value.ID, false)
 	if err != nil || current.ActiveKeyID != channel.Keys[1].ID {
 		t.Fatalf("sticky key: %q %v", current.ActiveKeyID, err)
 	}
@@ -163,7 +163,7 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err != nil || third.Active != 2 {
 		t.Fatalf("third target: %+v %v", third, err)
 	}
-	persisted, err := service.model(ctx, value.ID, false)
+	persisted, err := service.model(ctx, "reader", value.ID, false)
 	if err != nil || persisted.Active != third.Active || persisted.ActiveKeyID != third.ActiveKeyID || persisted.Revision != third.Revision {
 		t.Fatalf("persisted target: %+v %v", persisted, err)
 	}
@@ -194,7 +194,7 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 	if err := root.ManagedModel.Create().SetID("preexisting").SetActive(true).SetConfig(`{"ID":"preexisting","APIEnabled":true}`).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	preexisting, err := service.model(ctx, "preexisting", false)
+	preexisting, err := service.model(ctx, "reader", "preexisting", false)
 	if err != nil || preexisting.Active != 1 {
 		t.Fatalf("existing Ent active target: %+v %v", preexisting, err)
 	}
@@ -220,7 +220,7 @@ func TestSelectModelReadsItsTransaction(t *testing.T) {
 			SetConfig(`{"ID":"candidate","InternalEnabled":true,"Efforts":["low"]}`).Exec(ctx); err != nil {
 			return err
 		}
-		selected, err := service.SelectModel(ctx, tx, "", "low")
+		selected, err := service.SelectModel(ctx, tx, "reader", "", "low")
 		if selected != "candidate" || err != nil {
 			t.Errorf("selected %q from the transaction: %v", selected, err)
 		}

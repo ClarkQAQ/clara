@@ -1,13 +1,13 @@
-import { useEffect, useId, useState, type Ref } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { Heatmap } from './admin-log-calendar'
-import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels, subscriptionEndLabel } from './billing-display'
+import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels } from './billing-display'
 import { DataTable, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { usePreferences } from './preferences'
 import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
-import { SettingRow, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
+import { SettingsGroup, StatusLabel } from './settings-components'
 import './account-usage.css'
 
 async function loadOverview(signal: AbortSignal) {
@@ -37,12 +37,25 @@ export function useSidebarBilling(open: boolean) {
     }
     void refresh()
     window.addEventListener('focus',refresh)
-    return () => {request.abort();window.removeEventListener('focus',refresh)}
+    window.addEventListener('billing-changed', refresh)
+    return () => {
+      request.abort()
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('billing-changed', refresh)
+    }
   }, [open, attempt])
+  useEffect(() => {
+    const sub = overview?.subscription
+    if (!sub?.endsAt) return
+    const delay = Number(sub.endsAt) - Date.now() + (sub.active ? 100 : 6000)
+    if (!sub.active && delay <= 0) return
+    const timeout = setTimeout(() => setAttempt(n => n + 1), Math.min(2147483647, Math.max(1000, delay)))
+    return () => clearTimeout(timeout)
+  }, [overview])
   return {overview,error,retry:()=>setAttempt(value=>value+1)}
 }
 
-export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: () => void; billing:ReturnType<typeof useSidebarBilling>}) {
+export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: (to: 'subscription' | 'balance') => void; billing:ReturnType<typeof useSidebarBilling>}) {
   const {overview,error,retry}=billing
   const subscription = overview?.subscription?.active ? overview.subscription : undefined
   return <div ref={ref} id="usage-menu" className="usage-popover" role="group" aria-label="额度"
@@ -51,7 +64,7 @@ export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElem
       <PanelStatus busy={!overview && !error} error={error} refresh={retry} />
       {overview && <>
         <div className="usage-line usage-popover-source">
-          <span>额度来源</span><span>{subscription?.name ?? '账户余额'}</span>
+          <span>额度来源</span><span>{subscription && !subscription.balanceOnly ? subscription.name : '账户余额'}</span>
         </div>
         <div className="usage-popover-values">
           {subscription?.unlimited && <div className="usage-line"><span>套餐额度</span><span>不限</span></div>}
@@ -63,60 +76,16 @@ export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElem
       </>}
     </div>
     <hr />
-    <button type="button" className="nav-row" onClick={manage}>管理用量</button>
+    <button type="button" className="nav-row" onClick={() => manage('subscription')}>订阅与用量</button>
+    <button type="button" className="nav-row" onClick={() => manage('balance')}>余额与充值</button>
   </div>
-}
-
-const usageViews = [{id: 'overview', label: '概览'}, {id: 'analysis', label: '分析'}]
-
-export function AccountUsage() {
-  const id = useId()
-  const [view, setView] = useState('overview')
-  return <div className="account-usage">
-    <SettingsTabs label="用量视图" items={usageViews} value={view} onChange={setView} id={id} />
-    {usageViews.map(item => <div key={item.id} id={`${id}-${item.id}-panel`} role="tabpanel"
-      aria-labelledby={`${id}-${item.id}-tab`} hidden={view !== item.id} tabIndex={item.id === 'overview' ? 0 : undefined}>
-      {view === item.id && (item.id === 'overview' ? <UsageOverview /> : <UsageAnalysis />)}
-    </div>)}
-  </div>
-}
-
-function UsageOverview() {
-  const {timezone} = usePreferences()
-  const panel = usePanel(loadOverview)
-  const overview = panel.data
-  const subscription = overview?.subscription
-  return <>
-    <PanelStatus {...panel} />
-    {overview && <>
-      <SettingsGroup title="当前套餐">
-        <SettingRow label="套餐">{subscription?.name || '暂无生效订阅'}</SettingRow>
-        {subscription && <>
-          {!subscription.active && <SettingRow label="状态"><StatusLabel>已结束</StatusLabel></SettingRow>}
-          <SettingRow label="生效时间">{formatAccountTime(subscription.startsAt, timezone)}</SettingRow>
-          <SettingRow label="到期时间">{subscriptionEndLabel(subscription.endsAt, timezone)}</SettingRow>
-        </>}
-      </SettingsGroup>
-      {subscription?.active && (subscription.unlimited || subscription.windows.length > 0) && <SettingsGroup title="套餐额度">
-        {subscription.unlimited ? <SettingRow label="额度">不限</SettingRow> :
-          subscription.windows.map((window, index) => <div className="usage-quota" key={index}>
-            <div className="usage-line"><span>{window.name}</span><span>剩余 {remainingLabel(window.remainingPercent)}</span></div>
-            <progress aria-label={`${window.name}剩余百分比`} value={window.remainingPercent} max={100} />
-            {window.resetsAt > 0n && <small className="subtle">重置时间 {formatAccountTime(window.resetsAt, timezone)}</small>}
-          </div>)}
-      </SettingsGroup>}
-      <SettingsGroup title="余额">
-        <SettingRow label="当前余额">{billingBalanceLabel(overview.balance, overview.currency)}</SettingRow>
-      </SettingsGroup>
-    </>}
-  </>
 }
 
 const initialFilter = {from: 0n, until: 0n, model: '', state: '', source: ''}
 const cachePercent = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 1})
 type UsageRows = Awaited<ReturnType<typeof api.listMyRequestLogs>>['entries']
 
-function UsageAnalysis() {
+export function UsageAnalysis() {
   const [filter, setFilter] = useState(initialFilter)
   const [calendarEnd, setCalendarEnd] = useState('')
   const page = usePagination(0n)
@@ -125,7 +94,7 @@ function UsageAnalysis() {
   const panel = usePanel(async signal => ({ timezone, value: await api.listMyRequestLogs({filter, before: page.cursor, timezone, calendarEnd}, {signal}) }), key)
   const data = panel.data?.timezone === timezone ? panel.data.value : undefined
   const stats = data?.stats
-  return <>
+  return <div className="account-usage">
     <Filters variant="workspace" apply={form => {
       setFilter({from: timeValue(form, 'from', timezone, filter.from), until: timeValue(form, 'until', timezone, filter.until), model: field(form, 'model'),
         state: field(form, 'state'), source: field(form, 'source')})
@@ -159,7 +128,7 @@ function UsageAnalysis() {
         <Pager variant="workspace" previous={page.previous} next={data.nextBefore ? () => page.next(data.nextBefore) : undefined} />
       </SettingsGroup>
     </>}
-  </>
+  </div>
 }
 
 const requestStateTones = { running: 'neutral', succeeded: 'success', failed: 'danger', canceled: 'neutral', interrupted: 'warning' } as const

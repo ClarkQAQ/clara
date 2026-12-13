@@ -264,8 +264,9 @@ func TestImportantMemoryAfterSavingTemporaryChatAndRebuildingContext(t *testing.
 	writeTestMemory(t, s, "updated-after-branch")
 	call = run(branch.ID, "branch input")
 	requireMemoryImmediatelyBefore(t, call, "updated-after-branch", "branch input")
-	if strings.Contains(promptLayerText(call, model.MessageRoleUser), "saved-persona") {
-		t.Fatal("branch reused the source prompt journal")
+	requireMemoryImmediatelyBefore(t, call, "saved-persona", "saved input")
+	if strings.Count(promptLayerText(call, model.MessageRoleUser), "saved-persona") != 1 {
+		t.Fatal("branch did not retain exactly one copy of its historical revision")
 	}
 
 	if err := s.Fold(ctx, "one", chat.ID); err != nil {

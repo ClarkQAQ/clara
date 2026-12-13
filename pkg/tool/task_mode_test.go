@@ -1,0 +1,125 @@
+package tool
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"clara/pkg/core"
+	"clara/pkg/model"
+)
+
+type taskModeModel struct {
+	model.LanguageModel
+	start   <-chan struct{}
+	actions []string
+	modes   []bool
+}
+
+func (m *taskModeModel) Stream(ctx context.Context, _ model.Call) (model.StreamResponse, error) {
+	if m.start != nil {
+		select {
+		case <-m.start:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	i := len(m.modes)
+	m.modes = append(m.modes, InPlanMode(ctx))
+	if i < len(m.actions) && m.actions[i] != "" {
+		args := "{}"
+		if m.actions[i] == "subagent_task" {
+			args = `{"task_name":"nested","role":"general","message":"Inspect.","fork_history":true}`
+		}
+		return slices.Values([]model.StreamPart{
+			{Type: model.StreamPartTypeToolCall, ID: strconv.Itoa(i), ToolCallName: m.actions[i], ToolCallInput: args},
+			{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+		}), nil
+	}
+	return slices.Values([]model.StreamPart{{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonStop}}), nil
+}
+
+func TestTaskModeFollowsDeliveredInputAndNestedDelegation(t *testing.T) {
+	started, start := make(chan struct{}), make(chan struct{})
+	child := &taskModeModel{start: start, actions: []string{
+		"write", "write", "subagent_task", "", // Execution, then steering into Plan Mode.
+		"write", "", // Queued execution follow-up, delivered only when idle.
+		"write", "", "write", "", // Two more turns after completion.
+	}}
+	nested := &taskModeModel{actions: []string{"write", ""}}
+	var prepared, writes, sampled []bool
+	write := Func(Definition{Name: "write", Effects: []Effect{EffectWrite}}, func(ctx context.Context, _ struct{}) (Result, error) {
+		writes = append(writes, InPlanMode(ctx))
+		return TextResult("Done."), nil
+	})
+	manager := NewTaskManager(func(ctx context.Context, spec TaskSpec, scope *TaskScope) (TaskSetup, error) {
+		if spec.Name == "nested" {
+			if !InPlanMode(ctx) {
+				t.Error("nested factory missed Plan Mode")
+			}
+			return TaskSetup{Model: nested, Tools: []Tool{write}}, nil
+		}
+		return TaskSetup{Model: child, Tools: []Tool{write, RunTask(scope)},
+			CaptureInput: func(ctx context.Context, _ model.Message) (json.RawMessage, error) {
+				sampled = append(sampled, InPlanMode(ctx))
+				return nil, nil
+			},
+			PrepareStep: func(ctx context.Context, _ core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+				if len(prepared) == 0 {
+					close(started)
+				}
+				prepared = append(prepared, InPlanMode(ctx))
+				return ctx, core.PrepareStepResult{}, nil
+			}}, nil
+	}, 2, 2)
+	ctx := t.Context()
+	scope := manager.Scope(ctx, "parent", ScopeOptions{AllowedTools: []string{"write", "subagent_task"},
+		History: func() []model.Message {
+			past := model.NewUserMessage("Old instructions.")
+			past.Metadata = &model.MessageMetadata{Kind: "steering", PlanMode: new(true)}
+			return []model.Message{past}
+		}})
+	defer scope.Close(ctx)
+	task, err := scope.Spawn(ctx, TaskSpec{Name: "child", Role: "general", Message: "Begin.", Fork: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("child task did not start")
+	}
+	if err := scope.Send(WithPlanMode(ctx, true), task.ID, "Inspect.", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := scope.Send(ctx, task.ID, "Execute when idle.", true); err != nil {
+		t.Fatal(err)
+	}
+	close(start)
+	wait := func() {
+		t.Helper()
+		if info, err := scope.Wait(ctx, task.ID, 5*time.Second); err != nil || info.Status != "completed" {
+			t.Fatalf("wait: %+v, %v", info, err)
+		}
+	}
+	wait()
+	for _, planning := range []bool{true, false} {
+		if err := scope.Send(WithPlanMode(ctx, planning), task.ID, "Another turn.", true); err != nil {
+			t.Fatal(err)
+		}
+		wait()
+	}
+	want := []bool{false, true, true, true, false, false, true, true, false, false}
+	if !slices.Equal(prepared, want) || !slices.Equal(child.modes, want) || !slices.Equal(nested.modes, []bool{true, true}) {
+		t.Fatalf("prepare %v, model %v, nested %v", prepared, child.modes, nested.modes)
+	}
+	if !slices.Equal(sampled, []bool{false, true, false, true, false}) {
+		t.Fatalf("input mode snapshots: %v", sampled)
+	}
+	if !slices.Equal(writes, []bool{false, false, false}) {
+		t.Fatalf("unexpected writes: %v", writes)
+	}
+}

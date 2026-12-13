@@ -538,6 +538,9 @@ var (
 		{Name: "input_hash", Type: field.TypeString},
 		{Name: "currency", Type: field.TypeString},
 		{Name: "balance_delta", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeString, Default: "adjustment"},
+		{Name: "reference", Type: field.TypeString, Default: ""},
+		{Name: "balance_after", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "account_id", Type: field.TypeString},
 	}
@@ -549,7 +552,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_adjustments_accounts_billing_adjustments",
-				Columns:    []*schema.Column{BillingAdjustmentsColumns[6]},
+				Columns:    []*schema.Column{BillingAdjustmentsColumns[9]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -558,9 +561,31 @@ var (
 			{
 				Name:    "billingadjustment_account_id_idempotency_key",
 				Unique:  true,
-				Columns: []*schema.Column{BillingAdjustmentsColumns[6], BillingAdjustmentsColumns[1]},
+				Columns: []*schema.Column{BillingAdjustmentsColumns[9], BillingAdjustmentsColumns[1]},
+			},
+			{
+				Name:    "billingadjustment_account_id_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingAdjustmentsColumns[9], BillingAdjustmentsColumns[8], BillingAdjustmentsColumns[0]},
+			},
+			{
+				Name:    "billingadjustment_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingAdjustmentsColumns[8], BillingAdjustmentsColumns[0]},
 			},
 		},
+	}
+	// BillingCatalogColumns holds the columns for the "billing_catalog" table.
+	BillingCatalogColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "settings", Type: field.TypeJSON},
+	}
+	// BillingCatalogTable holds the schema information for the "billing_catalog" table.
+	BillingCatalogTable = &schema.Table{
+		Name:       "billing_catalog",
+		Columns:    BillingCatalogColumns,
+		PrimaryKey: []*schema.Column{BillingCatalogColumns[0]},
 	}
 	// BillingChargesColumns holds the columns for the "billing_charges" table.
 	BillingChargesColumns = []*schema.Column{
@@ -570,6 +595,8 @@ var (
 		{Name: "amount", Type: field.TypeString},
 		{Name: "quota_amount", Type: field.TypeString},
 		{Name: "balance_amount", Type: field.TypeString},
+		{Name: "model_alias", Type: field.TypeString, Default: ""},
+		{Name: "balance_after", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "account_id", Type: field.TypeString},
 	}
@@ -581,7 +608,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_charges_accounts_billing_charges",
-				Columns:    []*schema.Column{BillingChargesColumns[7]},
+				Columns:    []*schema.Column{BillingChargesColumns[9]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -590,7 +617,116 @@ var (
 			{
 				Name:    "billingcharge_account_id_created_at_request_sequence",
 				Unique:  false,
-				Columns: []*schema.Column{BillingChargesColumns[7], BillingChargesColumns[6], BillingChargesColumns[0]},
+				Columns: []*schema.Column{BillingChargesColumns[9], BillingChargesColumns[8], BillingChargesColumns[0]},
+			},
+			{
+				Name:    "billingcharge_created_at_request_sequence",
+				Unique:  false,
+				Columns: []*schema.Column{BillingChargesColumns[8], BillingChargesColumns[0]},
+			},
+		},
+	}
+	// BillingOrdersColumns holds the columns for the "billing_orders" table.
+	BillingOrdersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "number", Type: field.TypeString, Unique: true},
+		{Name: "idempotency_key", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "code", Type: field.TypeString, Default: ""},
+		{Name: "state", Type: field.TypeString},
+		{Name: "refund_state", Type: field.TypeString, Default: ""},
+		{Name: "subscription_id", Type: field.TypeInt64, Default: 0},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "snapshot", Type: field.TypeJSON},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// BillingOrdersTable holds the schema information for the "billing_orders" table.
+	BillingOrdersTable = &schema.Table{
+		Name:       "billing_orders",
+		Columns:    BillingOrdersColumns,
+		PrimaryKey: []*schema.Column{BillingOrdersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_orders_accounts_billing_orders",
+				Columns:    []*schema.Column{BillingOrdersColumns[11]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "billingorder_account_id_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{BillingOrdersColumns[11], BillingOrdersColumns[2]},
+			},
+			{
+				Name:    "billingorder_account_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingOrdersColumns[11], BillingOrdersColumns[0]},
+			},
+			{
+				Name:    "billingorder_subscription_id_state",
+				Unique:  false,
+				Columns: []*schema.Column{BillingOrdersColumns[7], BillingOrdersColumns[5]},
+			},
+			{
+				Name:    "billingorder_code_state_account_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingOrdersColumns[4], BillingOrdersColumns[5], BillingOrdersColumns[11]},
+			},
+			{
+				Name:    "billingorder_refund_state_id",
+				Unique:  false,
+				Columns: []*schema.Column{BillingOrdersColumns[6], BillingOrdersColumns[0]},
+			},
+			{
+				Name:    "billingorder_state_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{BillingOrdersColumns[5], BillingOrdersColumns[9]},
+			},
+		},
+	}
+	// BillingPreferencesColumns holds the columns for the "billing_preferences" table.
+	BillingPreferencesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "subscription_id", Type: field.TypeInt64, Default: 0},
+		{Name: "offer_id", Type: field.TypeString, Default: ""},
+		{Name: "renewal_price", Type: field.TypeString, Default: ""},
+		{Name: "renewal_duration_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "renewal_status", Type: field.TypeString, Default: ""},
+		{Name: "renew_at", Type: field.TypeInt64, Default: 0},
+		{Name: "threshold", Type: field.TypeString, Default: ""},
+		{Name: "target", Type: field.TypeString, Default: ""},
+		{Name: "topup_status", Type: field.TypeString, Default: ""},
+		{Name: "debug_result", Type: field.TypeString, Default: "succeeded"},
+		{Name: "debug_refund", Type: field.TypeString, Default: "succeeded"},
+		{Name: "check_balance", Type: field.TypeBool, Default: false},
+		{Name: "account_id", Type: field.TypeString},
+	}
+	// BillingPreferencesTable holds the schema information for the "billing_preferences" table.
+	BillingPreferencesTable = &schema.Table{
+		Name:       "billing_preferences",
+		Columns:    BillingPreferencesColumns,
+		PrimaryKey: []*schema.Column{BillingPreferencesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "billing_preferences_accounts_billing_preferences",
+				Columns:    []*schema.Column{BillingPreferencesColumns[13]},
+				RefColumns: []*schema.Column{AccountsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "billingpreference_renew_at",
+				Unique:  false,
+				Columns: []*schema.Column{BillingPreferencesColumns[6]},
+			},
+			{
+				Name:    "billingpreference_check_balance",
+				Unique:  false,
+				Columns: []*schema.Column{BillingPreferencesColumns[12]},
 			},
 		},
 	}
@@ -2292,6 +2428,26 @@ var (
 			},
 		},
 	}
+	// RedemptionCodesColumns holds the columns for the "redemption_codes" table.
+	RedemptionCodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "code", Type: field.TypeString, Unique: true},
+		{Name: "tier_id", Type: field.TypeString, Default: ""},
+		{Name: "duration_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "amount", Type: field.TypeString, Default: ""},
+		{Name: "max_uses", Type: field.TypeInt64},
+		{Name: "per_account", Type: field.TypeInt64},
+		{Name: "used", Type: field.TypeInt64, Default: 0},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "created_at", Type: field.TypeInt64},
+		{Name: "disabled", Type: field.TypeBool, Default: false},
+	}
+	// RedemptionCodesTable holds the schema information for the "redemption_codes" table.
+	RedemptionCodesTable = &schema.Table{
+		Name:       "redemption_codes",
+		Columns:    RedemptionCodesColumns,
+		PrimaryKey: []*schema.Column{RedemptionCodesColumns[0]},
+	}
 	// RequestBodiesColumns holds the columns for the "request_bodies" table.
 	RequestBodiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt64, Increment: true},
@@ -2570,9 +2726,7 @@ var (
 		{Name: "nostr_admission", Type: field.TypeInt32, Default: 0},
 		{Name: "max_concurrent_turns", Type: field.TypeInt},
 		{Name: "quota_concurrent_turns", Type: field.TypeInt},
-		{Name: "quota_tokens_per_month", Type: field.TypeInt64},
 		{Name: "max_file_bytes", Type: field.TypeInt64},
-		{Name: "quota_storage_bytes", Type: field.TypeInt64},
 		{Name: "trash_retention_ns", Type: field.TypeInt64},
 		{Name: "speech_voices", Type: field.TypeJSON},
 		{Name: "speech_default_voice", Type: field.TypeString},
@@ -2581,7 +2735,6 @@ var (
 		{Name: "speech_seed", Type: field.TypeInt},
 		{Name: "speech_request_timeout_ns", Type: field.TypeInt64},
 		{Name: "speech_max_audio_bytes", Type: field.TypeInt64},
-		{Name: "billing", Type: field.TypeJSON, Nullable: true},
 	}
 	// RuntimeSettingsTable holds the schema information for the "runtime_settings" table.
 	RuntimeSettingsTable = &schema.Table{
@@ -3569,7 +3722,10 @@ var (
 		AutomationMessagesTable,
 		AutomationRunsTable,
 		BillingAdjustmentsTable,
+		BillingCatalogTable,
 		BillingChargesTable,
+		BillingOrdersTable,
+		BillingPreferencesTable,
 		BillingReservationsTable,
 		BillingSubscriptionsTable,
 		BillingWindowsTable,
@@ -3617,6 +3773,7 @@ var (
 		PasskeysTable,
 		QuestionWaitsTable,
 		QueueOperationsTable,
+		RedemptionCodesTable,
 		RequestBodiesTable,
 		RequestChangesTable,
 		RequestLogsTable,
@@ -3720,10 +3877,18 @@ func init() {
 	BillingAdjustmentsTable.Annotation = &entsql.Annotation{
 		Table: "billing_adjustments",
 	}
+	BillingCatalogTable.Annotation = &entsql.Annotation{
+		Table: "billing_catalog",
+	}
+	BillingCatalogTable.Annotation.Checks = map[string]string{
+		"billing_catalog_singleton": "id = 1",
+	}
 	BillingChargesTable.ForeignKeys[0].RefTable = AccountsTable
 	BillingChargesTable.Annotation = &entsql.Annotation{
 		Table: "billing_charges",
 	}
+	BillingOrdersTable.ForeignKeys[0].RefTable = AccountsTable
+	BillingPreferencesTable.ForeignKeys[0].RefTable = AccountsTable
 	BillingReservationsTable.ForeignKeys[0].RefTable = AccountsTable
 	BillingReservationsTable.Annotation = &entsql.Annotation{
 		Table: "billing_reservations",

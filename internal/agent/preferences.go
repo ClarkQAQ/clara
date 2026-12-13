@@ -33,6 +33,11 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 		if err != nil {
 			return err
 		}
+		if value.Kind == "clara" {
+			if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+				return err
+			}
+		}
 		if value.Locked && (prefs.Title != nil || prefs.Color != nil || prefs.ModelAlias != nil || prefs.Effort != nil || prefs.AvatarPath != nil) {
 			return ErrLocked
 		}
@@ -95,7 +100,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 				value.ReasoningEffort = *prefs.Effort
 			}
 			if s.SelectModel != nil && (value.ModelAlias != "" || value.ReasoningEffort != "") {
-				if _, err := s.SelectModel(ctx, tx, value.ModelAlias, value.ReasoningEffort); err != nil {
+				if _, err := s.SelectModel(ctx, tx, value.AccountID, value.ModelAlias, value.ReasoningEffort); err != nil {
 					return err
 				}
 			}
@@ -185,6 +190,9 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 				return err
 			}
 		case "restart":
+			if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+				return err
+			}
 			if err := ensureNotStopping(ctx, tx, conversation); err != nil {
 				return err
 			}

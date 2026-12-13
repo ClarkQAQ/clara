@@ -138,6 +138,9 @@ func (s *Service) projectManagedReferences(ctx context.Context, account, owner s
 }
 
 func (s *Service) manage(ctx context.Context, j job, call string, in manageInput) (any, error) {
+	if err := RequirePersonalAgent(ctx, s.DB.Client, j.account); err != nil {
+		return nil, err
+	}
 	if _, err := s.DB.Client.Run.Query().Where(run.IDEQ(j.turn), run.ConversationIDEQ(j.conversation), run.KindEQ(run.KindClara),
 		run.StateEQ(run.StateRunning), run.HasConversationWith(conv.AccountIDEQ(j.account), conv.HasResidentAgents())).OnlyID(ctx); err != nil {
 		return nil, err

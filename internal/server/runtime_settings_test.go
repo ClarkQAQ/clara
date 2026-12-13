@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"clara/internal/agent"
+	"clara/internal/audit"
 	"clara/internal/auth"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent/auditentry"
@@ -104,11 +106,14 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		storageChange := &v1.UpdateRuntimeSettingsRequest{
 			Revision: accountSaved.Msg.Settings.Revision,
 			Group: &v1.UpdateRuntimeSettingsRequest_Storage{Storage: &v1.RuntimeStorageSettings{
-				MaxFileBytes: 4, QuotaStorageBytes: 6, TrashRetention: "1h",
+				MaxFileBytes: 4, TrashRetention: "1h",
 			}},
 		}
 		storageSaved, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(storageChange, adminToken))
 		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{Identity: admin.ID}, 0, billing.Settings{Base: billing.Rights{PersonalAgent: true, StorageBytes: 6}}); err != nil {
 			t.Fatal(err)
 		}
 		if err := objects.Write(ctx, member.ID, "/oversize", []byte("12345"), 0600, true, false); !errors.Is(err, fs.ErrInvalid) {
@@ -222,10 +227,10 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		patch := &v1.RuntimeSettingsPatch{
 			Account: &v1.RuntimeAccountSettings{SessionTtl: "2h"},
 			Agent: &v1.RuntimeAgentSettings{
-				MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2, QuotaTokensPerMonth: 100,
+				MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2,
 			},
 			Storage: &v1.RuntimeStorageSettings{
-				MaxFileBytes: 16, QuotaStorageBytes: 64, TrashRetention: "24h",
+				MaxFileBytes: 16, TrashRetention: "24h",
 			},
 			Speech: &v1.RuntimeSpeechSettings{
 				Voices:   []*v1.RuntimeSpeechVoice{{Alias: "\u6e29\u6696", Id: "warm_voice"}},
@@ -268,8 +273,8 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		expected := runtimesettings.Values{
 			Revision: before.Revision + 1,
 			Account:  runtimesettings.Account{SessionTTL: 2 * time.Hour},
-			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2, QuotaTokensPerMonth: 100},
-			Storage:  runtimesettings.Storage{MaxFileBytes: 16, QuotaStorageBytes: 64, TrashRetention: 24 * time.Hour},
+			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2},
+			Storage:  runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
 			Speech: runtimesettings.Speech{
 				Voices: []runtimesettings.Voice{{Alias: "\u6e29\u6696", ID: "warm_voice"}}, DefaultVoice: "\u6e29\u6696",
 				Instruction: before.Speech.Instruction, CFGScale: 1.25, Seed: 8, RequestTimeout: 2 * time.Second, MaxAudioBytes: 1024,

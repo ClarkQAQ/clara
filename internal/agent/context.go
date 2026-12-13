@@ -30,12 +30,25 @@ func foldedHistory(history []model.Message) ([]model.Message, error) {
 }
 
 func replaceAgentHistory(ctx context.Context, tx *ent.Tx, owner string, version int64, history []model.Message) error {
+	return installAgentHistory(ctx, tx, owner, version, history, prompt.Window{})
+}
+
+func installAgentHistory(ctx context.Context, tx *ent.Tx, owner string, version int64, history []model.Message, window prompt.Window) error {
 	raw, err := json.Marshal(history)
 	if err != nil {
 		return err
 	}
-	count, err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(owner), agentcontext.VersionEQ(version)).
-		SetHistory(raw).ClearPromptWindow().AddVersion(1).Save(ctx)
+	update := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(owner), agentcontext.VersionEQ(version)).SetHistory(raw).AddVersion(1)
+	if window.Version != 0 && window.Matches(history) {
+		body, err := window.Marshal()
+		if err != nil {
+			return err
+		}
+		update.SetPromptWindow(body)
+	} else {
+		update.ClearPromptWindow()
+	}
+	count, err := update.Save(ctx)
 	if err != nil {
 		return err
 	}
@@ -48,6 +61,7 @@ func replaceAgentHistory(ctx context.Context, tx *ent.Tx, owner string, version 
 // A tool schedules replacement of the observed prefix; the next step retains
 // new tool results and steering appended after that prefix.
 type contextRewrite struct {
+	Anchors   []int `json:",omitempty"`
 	History   []model.Message
 	Prefix    int
 	Operation string `json:",omitempty"`
@@ -55,7 +69,7 @@ type contextRewrite struct {
 
 type contextEditor struct {
 	persist     func(*contextRewrite) error
-	compress    func(context.Context, string, []model.Message) ([]model.Message, error)
+	compress    func(context.Context, *contextRewrite, []model.Message) ([]model.Message, error)
 	start       func(context.Context, string) (string, error)
 	fail        func(string) error
 	mu          sync.Mutex
@@ -102,8 +116,11 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 			}()
 			if action == "fold" {
 				rewrite.History, err = foldedHistory(e.observed)
+				if err == nil {
+					rewrite.Anchors = prompt.FoldedAnchors(e.observed)
+				}
 			} else if e.compress != nil {
-				rewrite.History, err = e.compress(ctx, rewrite.Operation, e.observed)
+				rewrite.History, err = e.compress(ctx, &rewrite, e.observed)
 			} else {
 				compact := modelCompactor(language)
 				compact.Force = true

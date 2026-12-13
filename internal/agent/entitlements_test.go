@@ -1,0 +1,105 @@
+package agent
+
+import (
+	"errors"
+	"testing"
+
+	"clara/internal/audit"
+	"clara/internal/billing"
+	"clara/internal/db/ent/automationrun"
+	"clara/internal/db/ent/residentagent"
+	"clara/internal/db/ent/run"
+)
+
+func TestPersonalAgentEntitlementLossAndRestoration(t *testing.T) {
+	ctx := t.Context()
+	s := testAutomationService(t)
+	chat, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cron, err := s.PutAutomation(ctx, "one", Automation{Title: "Check", Prompt: "Check", Expression: "* * * * *", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Automation.UpdateOneID(cron.ID).SetNextAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	inbox, token, err := s.PutAutomationWithCredentials(ctx, "one", Automation{Kind: AutomationInbox, Title: "Inbox", Prompt: "Read", Enabled: true}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReceiveAutomationInbox(ctx, inbox.ID, token, "before", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.PutAutomationWithCredentials(ctx, "one", Automation{Kind: AutomationIMAP, Title: "Mail", Prompt: "Read", Enabled: true, IMAPHost: "mail.example.org", IMAPUsername: "mail"}, "secret"); err != nil {
+		t.Fatal(err)
+	}
+	polls, err := s.DueAutomationIMAPPolls(ctx, now())
+	if err != nil || len(polls) != 1 {
+		t.Fatalf("polls before expiration = %v, %v", polls, err)
+	}
+	if err := s.DB.ResidentAgent.Update().Where(residentagent.AccountIDEQ("one")).SetTickNextAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, chat.ID, "pending", "steer")
+	catalog := billing.Service{DB: s.DB}
+	settings, err := catalog.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{Base: billing.Rights{PersonalAgent: false}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Clara.dispatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 1, s.DB.Run.Query().Where(run.KindEQ(run.KindClara), run.StateEQ(run.StateQueued)))
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "test"}); !errors.Is(err, ErrPersonalAgent) {
+		t.Fatalf("new personal Agent input: %v", err)
+	}
+	if _, err := s.Send(ctx, "one", chat.ID, "channel", "", "message", "channel"); !errors.Is(err, ErrPersonalAgent) {
+		t.Fatalf("channel: %v", err)
+	}
+	if _, err := s.Clara.Ensure(ctx, "two"); !errors.Is(err, ErrPersonalAgent) {
+		t.Fatalf("create agent: %v", err)
+	}
+	if saved, err := s.Clara.Ensure(ctx, "one"); err != nil || saved.ID != chat.ID {
+		t.Fatalf("existing history: %v, %v", saved, err)
+	}
+	if claim, err := s.claimAgentTick(ctx, "one", "tick", now()); err != nil || claim != nil {
+		t.Fatalf("heartbeat: %v, %v", claim, err)
+	}
+	if _, err := s.RunAutomationNow(ctx, "one", cron.ID, "manual"); !errors.Is(err, ErrPersonalAgent) {
+		t.Fatalf("manual run: %v", err)
+	}
+	if _, err := s.ReceiveAutomationInbox(ctx, inbox.ID, token, "after", "{}"); !errors.Is(err, ErrPersonalAgent) {
+		t.Fatalf("HTTP inbox: %v", err)
+	}
+	if _, err := s.AddAutomationMessage(ctx, "one", inbox.ID, "after", "", "", "body"); !errors.Is(err, ErrPersonalAgent) {
+		t.Fatalf("manual inbox: %v", err)
+	}
+	if current, err := s.DueAutomationIMAPPolls(ctx, now()); err != nil || len(current) != 0 {
+		t.Fatalf("IMAP still polling: %v, %v", current, err)
+	}
+	if err := s.CommitAutomationIMAPPoll(ctx, polls[0], 1, 9, 0, []AutomationIMAPMessage{{UID: 9, Body: "test"}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.tickAutomations(ctx); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 1, s.DB.AutomationRun.Query())
+	countTest(t, 1, s.DB.AutomationRun.Query().Where(automationrun.DeliveredEQ(false)))
+	s.QuotaConcurrentTurns = 1
+	ordinary := ordinaryTest(t, s)
+	submitTest(t, s, ordinary.ID, "still available", "steer")
+	s.QuotaConcurrentTurns = 0
+	settings.Base.PersonalAgent = true
+	if _, err := catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.tickAutomations(ctx); err != nil {
+		t.Fatal(err)
+	}
+	countTest(t, 2, s.DB.AutomationRun.Query().Where(automationrun.DeliveredEQ(true)))
+	if saved, err := s.ListAutomations(ctx, "one"); err != nil || len(saved) != 3 {
+		t.Fatalf("restored rules: %+v, %v", saved, err)
+	}
+}

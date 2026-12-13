@@ -11,6 +11,8 @@ import (
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/ent/billingadjustment"
 	"clara/internal/db/ent/billingcharge"
+	"clara/internal/db/ent/billingorder"
+	"clara/internal/db/ent/billingpreference"
 	"clara/internal/db/ent/billingreservation"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/calendarentry"
@@ -302,6 +304,36 @@ func (_u *AccountUpdate) AddBillingAdjustments(v ...*BillingAdjustment) *Account
 		ids[i] = v[i].ID
 	}
 	return _u.AddBillingAdjustmentIDs(ids...)
+}
+
+// AddBillingOrderIDs adds the "billing_orders" edge to the BillingOrder entity by IDs.
+func (_u *AccountUpdate) AddBillingOrderIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddBillingOrderIDs(ids...)
+	return _u
+}
+
+// AddBillingOrders adds the "billing_orders" edges to the BillingOrder entity.
+func (_u *AccountUpdate) AddBillingOrders(v ...*BillingOrder) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingOrderIDs(ids...)
+}
+
+// AddBillingPreferenceIDs adds the "billing_preferences" edge to the BillingPreference entity by IDs.
+func (_u *AccountUpdate) AddBillingPreferenceIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.AddBillingPreferenceIDs(ids...)
+	return _u
+}
+
+// AddBillingPreferences adds the "billing_preferences" edges to the BillingPreference entity.
+func (_u *AccountUpdate) AddBillingPreferences(v ...*BillingPreference) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingPreferenceIDs(ids...)
 }
 
 // AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by IDs.
@@ -829,6 +861,48 @@ func (_u *AccountUpdate) RemoveBillingAdjustments(v ...*BillingAdjustment) *Acco
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveBillingAdjustmentIDs(ids...)
+}
+
+// ClearBillingOrders clears all "billing_orders" edges to the BillingOrder entity.
+func (_u *AccountUpdate) ClearBillingOrders() *AccountUpdate {
+	_u.mutation.ClearBillingOrders()
+	return _u
+}
+
+// RemoveBillingOrderIDs removes the "billing_orders" edge to BillingOrder entities by IDs.
+func (_u *AccountUpdate) RemoveBillingOrderIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveBillingOrderIDs(ids...)
+	return _u
+}
+
+// RemoveBillingOrders removes "billing_orders" edges to BillingOrder entities.
+func (_u *AccountUpdate) RemoveBillingOrders(v ...*BillingOrder) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingOrderIDs(ids...)
+}
+
+// ClearBillingPreferences clears all "billing_preferences" edges to the BillingPreference entity.
+func (_u *AccountUpdate) ClearBillingPreferences() *AccountUpdate {
+	_u.mutation.ClearBillingPreferences()
+	return _u
+}
+
+// RemoveBillingPreferenceIDs removes the "billing_preferences" edge to BillingPreference entities by IDs.
+func (_u *AccountUpdate) RemoveBillingPreferenceIDs(ids ...int64) *AccountUpdate {
+	_u.mutation.RemoveBillingPreferenceIDs(ids...)
+	return _u
+}
+
+// RemoveBillingPreferences removes "billing_preferences" edges to BillingPreference entities.
+func (_u *AccountUpdate) RemoveBillingPreferences(v ...*BillingPreference) *AccountUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingPreferenceIDs(ids...)
 }
 
 // ClearBillingCharges clears all "billing_charges" edges to the BillingCharge entity.
@@ -1662,6 +1736,96 @@ func (_u *AccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingOrdersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingOrdersIDs(); len(nodes) > 0 && !_u.mutation.BillingOrdersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingOrdersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingPreferencesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingPreferencesIDs(); len(nodes) > 0 && !_u.mutation.BillingPreferencesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingPreferencesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -3190,6 +3354,36 @@ func (_u *AccountUpdateOne) AddBillingAdjustments(v ...*BillingAdjustment) *Acco
 	return _u.AddBillingAdjustmentIDs(ids...)
 }
 
+// AddBillingOrderIDs adds the "billing_orders" edge to the BillingOrder entity by IDs.
+func (_u *AccountUpdateOne) AddBillingOrderIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddBillingOrderIDs(ids...)
+	return _u
+}
+
+// AddBillingOrders adds the "billing_orders" edges to the BillingOrder entity.
+func (_u *AccountUpdateOne) AddBillingOrders(v ...*BillingOrder) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingOrderIDs(ids...)
+}
+
+// AddBillingPreferenceIDs adds the "billing_preferences" edge to the BillingPreference entity by IDs.
+func (_u *AccountUpdateOne) AddBillingPreferenceIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.AddBillingPreferenceIDs(ids...)
+	return _u
+}
+
+// AddBillingPreferences adds the "billing_preferences" edges to the BillingPreference entity.
+func (_u *AccountUpdateOne) AddBillingPreferences(v ...*BillingPreference) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBillingPreferenceIDs(ids...)
+}
+
 // AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by IDs.
 func (_u *AccountUpdateOne) AddBillingChargeIDs(ids ...int64) *AccountUpdateOne {
 	_u.mutation.AddBillingChargeIDs(ids...)
@@ -3715,6 +3909,48 @@ func (_u *AccountUpdateOne) RemoveBillingAdjustments(v ...*BillingAdjustment) *A
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveBillingAdjustmentIDs(ids...)
+}
+
+// ClearBillingOrders clears all "billing_orders" edges to the BillingOrder entity.
+func (_u *AccountUpdateOne) ClearBillingOrders() *AccountUpdateOne {
+	_u.mutation.ClearBillingOrders()
+	return _u
+}
+
+// RemoveBillingOrderIDs removes the "billing_orders" edge to BillingOrder entities by IDs.
+func (_u *AccountUpdateOne) RemoveBillingOrderIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveBillingOrderIDs(ids...)
+	return _u
+}
+
+// RemoveBillingOrders removes "billing_orders" edges to BillingOrder entities.
+func (_u *AccountUpdateOne) RemoveBillingOrders(v ...*BillingOrder) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingOrderIDs(ids...)
+}
+
+// ClearBillingPreferences clears all "billing_preferences" edges to the BillingPreference entity.
+func (_u *AccountUpdateOne) ClearBillingPreferences() *AccountUpdateOne {
+	_u.mutation.ClearBillingPreferences()
+	return _u
+}
+
+// RemoveBillingPreferenceIDs removes the "billing_preferences" edge to BillingPreference entities by IDs.
+func (_u *AccountUpdateOne) RemoveBillingPreferenceIDs(ids ...int64) *AccountUpdateOne {
+	_u.mutation.RemoveBillingPreferenceIDs(ids...)
+	return _u
+}
+
+// RemoveBillingPreferences removes "billing_preferences" edges to BillingPreference entities.
+func (_u *AccountUpdateOne) RemoveBillingPreferences(v ...*BillingPreference) *AccountUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBillingPreferenceIDs(ids...)
 }
 
 // ClearBillingCharges clears all "billing_charges" edges to the BillingCharge entity.
@@ -4578,6 +4814,96 @@ func (_u *AccountUpdateOne) sqlSave(ctx context.Context) (_node *Account, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingOrdersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingOrdersIDs(); len(nodes) > 0 && !_u.mutation.BillingOrdersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingOrdersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BillingPreferencesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBillingPreferencesIDs(); len(nodes) > 0 && !_u.mutation.BillingPreferencesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BillingPreferencesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"clara/internal/apperror"
+	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/automation"
@@ -80,6 +81,9 @@ func (s *Service) PutAutomationWithCredentials(ctx context.Context, account stri
 	inboxToken := automationInboxToken{digest: []byte{}, ciphertext: []byte{}}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+			return err
+		}
+		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
 		if value.ID == "" {
@@ -228,6 +232,9 @@ func (s *Service) RunAutomationNow(ctx context.Context, account, automationID, r
 		if owner.Disabled {
 			return &ent.NotFoundError{}
 		}
+		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
+		}
 		if rule.Kind != automation.KindCron {
 			return ErrAutomationRunRequiresCron
 		}
@@ -270,7 +277,12 @@ func (s *Service) tickAutomations(ctx context.Context) error {
 
 func (s *Service) scheduleCronAutomations(ctx context.Context) error {
 	current := time.Now().UTC()
+	allowed, err := billing.PersonalAgentAccounts(entstore.WithoutDebugLogging(ctx), s.DB.Client, current.UnixMilli())
+	if err != nil {
+		return err
+	}
 	rows, err := s.DB.Automation.Query().Where(automation.KindEQ(automation.KindCron), automation.EnabledEQ(true),
+		automation.HasAccountWith(allowed),
 		automation.NextAtGT(0), automation.NextAtLTE(current.UnixMilli())).
 		Order(ent.Asc(automation.FieldNextAt, automation.FieldID)).Limit(64).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
@@ -290,6 +302,10 @@ func (s *Service) scheduleCronAutomations(ctx context.Context) error {
 			}
 			if !rule.Enabled || rule.Kind != automation.KindCron || rule.NextAt <= 0 || rule.NextAt > current.UnixMilli() {
 				return nil
+			}
+			rights, err := billing.ResolveRights(ctx, tx.Client(), row.AccountID, now())
+			if err != nil || !rights.PersonalAgent {
+				return err
 			}
 			schedule, err := cronParser.Parse(rule.Expression)
 			if err != nil {
@@ -323,7 +339,11 @@ func pendingAutomationRuns(client *ent.Client) *ent.AutomationRunQuery {
 }
 
 func (s *Service) readyAutomationRuns(ctx context.Context, at int64) ([]*ent.AutomationRun, error) {
-	return pendingAutomationRuns(s.DB.Client).Where(automationrun.NextAttemptAtLTE(at)).
+	allowed, err := billing.PersonalAgentAccounts(ctx, s.DB.Client, at)
+	if err != nil {
+		return nil, err
+	}
+	return pendingAutomationRuns(s.DB.Client).Where(automationrun.NextAttemptAtLTE(at), automationrun.HasAccountWith(allowed)).
 		Order(ent.Asc(automationrun.FieldScheduledAt, automationrun.FieldID)).Limit(64).All(ctx)
 }
 
@@ -341,7 +361,7 @@ func (s *Service) deliverAutomationRuns(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, errAutomationAccountInactive) {
+		if !errors.Is(err, ErrBusy) && !errors.Is(err, ErrPersonalAgent) && !errors.Is(err, ErrConfirmation) && !errors.Is(err, errAutomationAccountInactive) {
 			failures = errors.Join(failures, err)
 		}
 		retryErr := s.DB.AutomationRun.Update().Where(automationrun.IDEQ(item.ID), automationrun.DeliveredEQ(false)).
@@ -401,5 +421,8 @@ func requireAutomationAccount(ctx context.Context, client *ent.Client, accountID
 	if ent.IsNotFound(err) {
 		return errAutomationAccountInactive
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return RequirePersonalAgent(ctx, client, accountID)
 }

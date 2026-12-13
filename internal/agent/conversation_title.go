@@ -206,25 +206,13 @@ func (s *Service) processConversationTitle(ctx context.Context, item conversatio
 	if !ready {
 		return nil
 	}
-	var title string
-	var usage model.Usage
-	var quotaReached bool
-	if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
-		used, err := monthUsage(work, s.DB.Client, item.AccountID)
-		if err != nil {
-			return err
-		}
-		quotaReached = used >= limit
+	request, stopRequest := context.WithTimeout(work, requestTimeout)
+	title, usage := s.requestConversationTitle(relay.WithConversationTitleRequest(request), item)
+	if errors.Is(request.Err(), context.DeadlineExceeded) && work.Err() == nil {
+		title = ""
+		s.Log.WarnContext(work, "conversation title generation timed out", "conversation_id", item.ConversationID)
 	}
-	if !quotaReached {
-		request, stopRequest := context.WithTimeout(work, requestTimeout)
-		title, usage = s.requestConversationTitle(relay.WithConversationTitleRequest(request), item)
-		if errors.Is(request.Err(), context.DeadlineExceeded) && work.Err() == nil {
-			title = ""
-			s.Log.WarnContext(work, "conversation title generation timed out", "conversation_id", item.ConversationID)
-		}
-		stopRequest()
-	}
+	stopRequest()
 	for work.Err() == nil {
 		if err := s.finishConversationTitle(work, item, title, usage); err == nil {
 			s.Log.DebugContext(work, "conversation title job finished", "conversation_id", item.ConversationID, "generated", title != "")

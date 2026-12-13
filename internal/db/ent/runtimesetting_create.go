@@ -74,21 +74,9 @@ func (_c *RuntimeSettingCreate) SetQuotaConcurrentTurns(v int) *RuntimeSettingCr
 	return _c
 }
 
-// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
-func (_c *RuntimeSettingCreate) SetQuotaTokensPerMonth(v int64) *RuntimeSettingCreate {
-	_c.mutation.SetQuotaTokensPerMonth(v)
-	return _c
-}
-
 // SetMaxFileBytes sets the "max_file_bytes" field.
 func (_c *RuntimeSettingCreate) SetMaxFileBytes(v int64) *RuntimeSettingCreate {
 	_c.mutation.SetMaxFileBytes(v)
-	return _c
-}
-
-// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
-func (_c *RuntimeSettingCreate) SetQuotaStorageBytes(v int64) *RuntimeSettingCreate {
-	_c.mutation.SetQuotaStorageBytes(v)
 	return _c
 }
 
@@ -137,12 +125,6 @@ func (_c *RuntimeSettingCreate) SetSpeechRequestTimeoutNs(v int64) *RuntimeSetti
 // SetSpeechMaxAudioBytes sets the "speech_max_audio_bytes" field.
 func (_c *RuntimeSettingCreate) SetSpeechMaxAudioBytes(v int64) *RuntimeSettingCreate {
 	_c.mutation.SetSpeechMaxAudioBytes(v)
-	return _c
-}
-
-// SetBilling sets the "billing" field.
-func (_c *RuntimeSettingCreate) SetBilling(v jsontext.Value) *RuntimeSettingCreate {
-	_c.mutation.SetBilling(v)
 	return _c
 }
 
@@ -217,14 +199,8 @@ func (_c *RuntimeSettingCreate) check() error {
 	if _, ok := _c.mutation.QuotaConcurrentTurns(); !ok {
 		return &ValidationError{Name: "quota_concurrent_turns", err: errors.New(`ent: missing required field "RuntimeSetting.quota_concurrent_turns"`)}
 	}
-	if _, ok := _c.mutation.QuotaTokensPerMonth(); !ok {
-		return &ValidationError{Name: "quota_tokens_per_month", err: errors.New(`ent: missing required field "RuntimeSetting.quota_tokens_per_month"`)}
-	}
 	if _, ok := _c.mutation.MaxFileBytes(); !ok {
 		return &ValidationError{Name: "max_file_bytes", err: errors.New(`ent: missing required field "RuntimeSetting.max_file_bytes"`)}
-	}
-	if _, ok := _c.mutation.QuotaStorageBytes(); !ok {
-		return &ValidationError{Name: "quota_storage_bytes", err: errors.New(`ent: missing required field "RuntimeSetting.quota_storage_bytes"`)}
 	}
 	if _, ok := _c.mutation.TrashRetentionNs(); !ok {
 		return &ValidationError{Name: "trash_retention_ns", err: errors.New(`ent: missing required field "RuntimeSetting.trash_retention_ns"`)}
@@ -307,17 +283,9 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 		_spec.SetField(runtimesetting.FieldQuotaConcurrentTurns, field.TypeInt, value)
 		_node.QuotaConcurrentTurns = value
 	}
-	if value, ok := _c.mutation.QuotaTokensPerMonth(); ok {
-		_spec.SetField(runtimesetting.FieldQuotaTokensPerMonth, field.TypeInt64, value)
-		_node.QuotaTokensPerMonth = value
-	}
 	if value, ok := _c.mutation.MaxFileBytes(); ok {
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
 		_node.MaxFileBytes = value
-	}
-	if value, ok := _c.mutation.QuotaStorageBytes(); ok {
-		_spec.SetField(runtimesetting.FieldQuotaStorageBytes, field.TypeInt64, value)
-		_node.QuotaStorageBytes = value
 	}
 	if value, ok := _c.mutation.TrashRetentionNs(); ok {
 		_spec.SetField(runtimesetting.FieldTrashRetentionNs, field.TypeInt64, value)
@@ -350,10 +318,6 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 	if value, ok := _c.mutation.SpeechMaxAudioBytes(); ok {
 		_spec.SetField(runtimesetting.FieldSpeechMaxAudioBytes, field.TypeInt64, value)
 		_node.SpeechMaxAudioBytes = value
-	}
-	if value, ok := _c.mutation.Billing(); ok {
-		_spec.SetField(runtimesetting.FieldBilling, field.TypeJSON, value)
-		_node.Billing = value
 	}
 	return _node, _spec
 }
@@ -509,24 +473,6 @@ func (u *RuntimeSettingUpsert) AddQuotaConcurrentTurns(v int) *RuntimeSettingUps
 	return u
 }
 
-// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
-func (u *RuntimeSettingUpsert) SetQuotaTokensPerMonth(v int64) *RuntimeSettingUpsert {
-	u.Set(runtimesetting.FieldQuotaTokensPerMonth, v)
-	return u
-}
-
-// UpdateQuotaTokensPerMonth sets the "quota_tokens_per_month" field to the value that was provided on create.
-func (u *RuntimeSettingUpsert) UpdateQuotaTokensPerMonth() *RuntimeSettingUpsert {
-	u.SetExcluded(runtimesetting.FieldQuotaTokensPerMonth)
-	return u
-}
-
-// AddQuotaTokensPerMonth adds v to the "quota_tokens_per_month" field.
-func (u *RuntimeSettingUpsert) AddQuotaTokensPerMonth(v int64) *RuntimeSettingUpsert {
-	u.Add(runtimesetting.FieldQuotaTokensPerMonth, v)
-	return u
-}
-
 // SetMaxFileBytes sets the "max_file_bytes" field.
 func (u *RuntimeSettingUpsert) SetMaxFileBytes(v int64) *RuntimeSettingUpsert {
 	u.Set(runtimesetting.FieldMaxFileBytes, v)
@@ -542,24 +488,6 @@ func (u *RuntimeSettingUpsert) UpdateMaxFileBytes() *RuntimeSettingUpsert {
 // AddMaxFileBytes adds v to the "max_file_bytes" field.
 func (u *RuntimeSettingUpsert) AddMaxFileBytes(v int64) *RuntimeSettingUpsert {
 	u.Add(runtimesetting.FieldMaxFileBytes, v)
-	return u
-}
-
-// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
-func (u *RuntimeSettingUpsert) SetQuotaStorageBytes(v int64) *RuntimeSettingUpsert {
-	u.Set(runtimesetting.FieldQuotaStorageBytes, v)
-	return u
-}
-
-// UpdateQuotaStorageBytes sets the "quota_storage_bytes" field to the value that was provided on create.
-func (u *RuntimeSettingUpsert) UpdateQuotaStorageBytes() *RuntimeSettingUpsert {
-	u.SetExcluded(runtimesetting.FieldQuotaStorageBytes)
-	return u
-}
-
-// AddQuotaStorageBytes adds v to the "quota_storage_bytes" field.
-func (u *RuntimeSettingUpsert) AddQuotaStorageBytes(v int64) *RuntimeSettingUpsert {
-	u.Add(runtimesetting.FieldQuotaStorageBytes, v)
 	return u
 }
 
@@ -686,24 +614,6 @@ func (u *RuntimeSettingUpsert) UpdateSpeechMaxAudioBytes() *RuntimeSettingUpsert
 // AddSpeechMaxAudioBytes adds v to the "speech_max_audio_bytes" field.
 func (u *RuntimeSettingUpsert) AddSpeechMaxAudioBytes(v int64) *RuntimeSettingUpsert {
 	u.Add(runtimesetting.FieldSpeechMaxAudioBytes, v)
-	return u
-}
-
-// SetBilling sets the "billing" field.
-func (u *RuntimeSettingUpsert) SetBilling(v jsontext.Value) *RuntimeSettingUpsert {
-	u.Set(runtimesetting.FieldBilling, v)
-	return u
-}
-
-// UpdateBilling sets the "billing" field to the value that was provided on create.
-func (u *RuntimeSettingUpsert) UpdateBilling() *RuntimeSettingUpsert {
-	u.SetExcluded(runtimesetting.FieldBilling)
-	return u
-}
-
-// ClearBilling clears the value of the "billing" field.
-func (u *RuntimeSettingUpsert) ClearBilling() *RuntimeSettingUpsert {
-	u.SetNull(runtimesetting.FieldBilling)
 	return u
 }
 
@@ -874,27 +784,6 @@ func (u *RuntimeSettingUpsertOne) UpdateQuotaConcurrentTurns() *RuntimeSettingUp
 	})
 }
 
-// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
-func (u *RuntimeSettingUpsertOne) SetQuotaTokensPerMonth(v int64) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetQuotaTokensPerMonth(v)
-	})
-}
-
-// AddQuotaTokensPerMonth adds v to the "quota_tokens_per_month" field.
-func (u *RuntimeSettingUpsertOne) AddQuotaTokensPerMonth(v int64) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.AddQuotaTokensPerMonth(v)
-	})
-}
-
-// UpdateQuotaTokensPerMonth sets the "quota_tokens_per_month" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertOne) UpdateQuotaTokensPerMonth() *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateQuotaTokensPerMonth()
-	})
-}
-
 // SetMaxFileBytes sets the "max_file_bytes" field.
 func (u *RuntimeSettingUpsertOne) SetMaxFileBytes(v int64) *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
@@ -913,27 +802,6 @@ func (u *RuntimeSettingUpsertOne) AddMaxFileBytes(v int64) *RuntimeSettingUpsert
 func (u *RuntimeSettingUpsertOne) UpdateMaxFileBytes() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateMaxFileBytes()
-	})
-}
-
-// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
-func (u *RuntimeSettingUpsertOne) SetQuotaStorageBytes(v int64) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetQuotaStorageBytes(v)
-	})
-}
-
-// AddQuotaStorageBytes adds v to the "quota_storage_bytes" field.
-func (u *RuntimeSettingUpsertOne) AddQuotaStorageBytes(v int64) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.AddQuotaStorageBytes(v)
-	})
-}
-
-// UpdateQuotaStorageBytes sets the "quota_storage_bytes" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertOne) UpdateQuotaStorageBytes() *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateQuotaStorageBytes()
 	})
 }
 
@@ -1081,27 +949,6 @@ func (u *RuntimeSettingUpsertOne) AddSpeechMaxAudioBytes(v int64) *RuntimeSettin
 func (u *RuntimeSettingUpsertOne) UpdateSpeechMaxAudioBytes() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateSpeechMaxAudioBytes()
-	})
-}
-
-// SetBilling sets the "billing" field.
-func (u *RuntimeSettingUpsertOne) SetBilling(v jsontext.Value) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetBilling(v)
-	})
-}
-
-// UpdateBilling sets the "billing" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertOne) UpdateBilling() *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateBilling()
-	})
-}
-
-// ClearBilling clears the value of the "billing" field.
-func (u *RuntimeSettingUpsertOne) ClearBilling() *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.ClearBilling()
 	})
 }
 
@@ -1438,27 +1285,6 @@ func (u *RuntimeSettingUpsertBulk) UpdateQuotaConcurrentTurns() *RuntimeSettingU
 	})
 }
 
-// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
-func (u *RuntimeSettingUpsertBulk) SetQuotaTokensPerMonth(v int64) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetQuotaTokensPerMonth(v)
-	})
-}
-
-// AddQuotaTokensPerMonth adds v to the "quota_tokens_per_month" field.
-func (u *RuntimeSettingUpsertBulk) AddQuotaTokensPerMonth(v int64) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.AddQuotaTokensPerMonth(v)
-	})
-}
-
-// UpdateQuotaTokensPerMonth sets the "quota_tokens_per_month" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertBulk) UpdateQuotaTokensPerMonth() *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateQuotaTokensPerMonth()
-	})
-}
-
 // SetMaxFileBytes sets the "max_file_bytes" field.
 func (u *RuntimeSettingUpsertBulk) SetMaxFileBytes(v int64) *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
@@ -1477,27 +1303,6 @@ func (u *RuntimeSettingUpsertBulk) AddMaxFileBytes(v int64) *RuntimeSettingUpser
 func (u *RuntimeSettingUpsertBulk) UpdateMaxFileBytes() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateMaxFileBytes()
-	})
-}
-
-// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
-func (u *RuntimeSettingUpsertBulk) SetQuotaStorageBytes(v int64) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetQuotaStorageBytes(v)
-	})
-}
-
-// AddQuotaStorageBytes adds v to the "quota_storage_bytes" field.
-func (u *RuntimeSettingUpsertBulk) AddQuotaStorageBytes(v int64) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.AddQuotaStorageBytes(v)
-	})
-}
-
-// UpdateQuotaStorageBytes sets the "quota_storage_bytes" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertBulk) UpdateQuotaStorageBytes() *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateQuotaStorageBytes()
 	})
 }
 
@@ -1645,27 +1450,6 @@ func (u *RuntimeSettingUpsertBulk) AddSpeechMaxAudioBytes(v int64) *RuntimeSetti
 func (u *RuntimeSettingUpsertBulk) UpdateSpeechMaxAudioBytes() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateSpeechMaxAudioBytes()
-	})
-}
-
-// SetBilling sets the "billing" field.
-func (u *RuntimeSettingUpsertBulk) SetBilling(v jsontext.Value) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetBilling(v)
-	})
-}
-
-// UpdateBilling sets the "billing" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertBulk) UpdateBilling() *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateBilling()
-	})
-}
-
-// ClearBilling clears the value of the "billing" field.
-func (u *RuntimeSettingUpsertBulk) ClearBilling() *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.ClearBilling()
 	})
 }
 

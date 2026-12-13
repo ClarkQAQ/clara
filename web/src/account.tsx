@@ -119,7 +119,7 @@ function AccountNameDialog({account, close, updateAccount}: Pick<AccountActions,
   </Dialog>
 }
 
-export function AccountDetails(props: AccountActions & {subscriptionName?: string}) {
+export function AccountDetails(props: AccountActions & {subscriptionName?: string; plans: () => void}) {
   const {account, subscriptionName, updateAccount, revokeCurrent} = props
   const {security, methods, task, notice, noticeError, openTask, closeTask, complete} = useSecurityActions(props)
   const [editing, setEditing] = useState(false)
@@ -142,7 +142,7 @@ export function AccountDetails(props: AccountActions & {subscriptionName?: strin
         {methods?.emailChangeEnabled && <button type="button" className="chip" disabled={!methods.allowChanges}
           onClick={event => openTask({kind: 'email'}, event.currentTarget)}>{account.email ? '更换邮箱' : '添加邮箱'}</button>}
       </SettingRow>
-      <SettingRow label="套餐">{subscriptionName || '未订阅'}</SettingRow>
+      <SettingRow label="套餐">{subscriptionName || '未订阅'}<button type="button" className="chip" onClick={props.plans}>管理</button></SettingRow>
     </SettingsGroup>
     <SettingsGroup>
       <PanelStatus busy={false} error={security.error} refresh={() => void security.refresh()} />

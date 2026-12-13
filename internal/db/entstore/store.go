@@ -132,8 +132,8 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		if err := store.Client.Schema.Create(ctx, options...); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
-		if err := dropLegacyHeartbeatMemory(ctx, pool, backend); err != nil {
-			return nil, fmt.Errorf("remove legacy heartbeat memory: %w", err)
+		if err := migrateLegacyColumns(ctx, pool, backend); err != nil {
+			return nil, fmt.Errorf("migrate legacy columns: %w", err)
 		}
 		if err := backfillAgentTickBaseline(ctx, pool); err != nil {
 			return nil, fmt.Errorf("initialize Agent heartbeat baseline: %w", err)
@@ -167,7 +167,7 @@ func backfillAgentTickBaseline(ctx context.Context, pool *sql.DB) error {
 	return err
 }
 
-func dropLegacyHeartbeatMemory(ctx context.Context, pool *sql.DB, backend string) error {
+func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) error {
 	tx, err := pool.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -180,7 +180,13 @@ func dropLegacyHeartbeatMemory(ctx context.Context, pool *sql.DB, backend string
 		columnExists = "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute WHERE attrelid = pg_catalog.to_regclass($1) AND attname = $2 AND NOT attisdropped)"
 		dropColumn += "IF EXISTS "
 	}
+	if err := migrateBillingCatalog(ctx, tx, columnExists, backend); err != nil {
+		return err
+	}
 	for _, field := range []struct{ table, column string }{
+		{"runtime_settings", "billing"},
+		{"runtime_settings", "quota_storage_bytes"},
+		{"runtime_settings", "quota_tokens_per_month"},
 		{"resident_agents", "tick_memory"},
 		{"resident_agents", "tick_context_version"},
 		{"agent_tick_runs", "context_version"},

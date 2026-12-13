@@ -166,8 +166,8 @@ func modelInputHeader(item model.Message) (messageHeader, string, bool) {
 	return parseMessageHeader(part.Text)
 }
 
-func (refs modelMessageReferences) project(messages []model.Message, zone *time.Location) []model.Message {
-	if refs == nil && zone == nil {
+func (refs modelMessageReferences) project(messages []model.Message) []model.Message {
+	if refs == nil {
 		return messages
 	}
 	var projected []model.Message
@@ -177,27 +177,24 @@ func (refs modelMessageReferences) project(messages []model.Message, zone *time.
 			continue
 		}
 		row := refs[header.id]
-		projectReference := refs != nil && header.id != "" && (row != nil || header.event == "channel")
-		if !projectReference && zone == nil {
+		if header.id == "" || row == nil && header.event != "channel" {
 			continue
 		}
 		if projected == nil {
 			projected = slices.Clone(messages)
 		}
-		if projectReference {
-			reference := ""
-			if row != nil {
-				reference = messageReference(row)
-				header.channelLabel = row.ChannelLabel
-				if row.ChannelSource != nil {
-					header.source = row.ChannelSource
-				}
+		reference := ""
+		if row != nil {
+			reference = messageReference(row)
+			header.channelLabel = row.ChannelLabel
+			if row.ChannelSource != nil {
+				header.source = row.ChannelSource
 			}
-			header = header.forModel(reference)
 		}
+		header = header.forModel(reference)
 		item.Content = slices.Clone(item.Content)
 		part, _ := model.AsMessagePart[model.TextPart](item.Content[0])
-		part.Text = header.prependAt(body, zone)
+		part.Text = header.prepend(body)
 		item.Content[0] = part
 		projected[index] = item
 	}
@@ -226,7 +223,7 @@ type messageSender struct {
 }
 
 func (header messageHeader) prepend(body string) string {
-	return header.prependAt(body, time.UTC)
+	return header.prependAt(body, header.zone)
 }
 
 func (header messageHeader) prependAt(body string, zone *time.Location) string {
@@ -298,7 +295,7 @@ func parseMessageHeader(text string) (messageHeader, string, bool) {
 	if !ok || err != nil {
 		return messageHeader{}, text, false
 	}
-	header.channel, header.createdAt = channel, created.UnixMilli()
+	header.channel, header.createdAt, header.zone = channel, created.UnixMilli(), created.Location()
 	source := &wire.InboundSource{}
 	if fields, present := strings.CutPrefix(tail, "platform="); present {
 		source.Platform, tail, _ = strings.Cut(fields, " ")

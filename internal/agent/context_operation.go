@@ -115,6 +115,11 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 		if err != nil {
 			return err
 		}
+		if selected.Kind == "clara" {
+			if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+				return err
+			}
+		}
 		if selected.GroupID != "" {
 			if _, err := readProject(ctx, tx.Client(), account, selected.GroupID); err != nil {
 				return err
@@ -134,13 +139,17 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 	}
 
 	var history []model.Message
+	var next prompt.Window
 	if action == "fold" {
 		history, err = foldedHistory(source.history)
+		if err == nil && source.window.Version != 0 {
+			next, err = source.window.Remap(history, prompt.FoldedAnchors(source.history))
+		}
 	} else {
 		if selected.Temporary {
 			work = relay.WithoutRequestBodyLogging(work)
 		}
-		history, err = s.compactHistory(work, selected, operation, source.history)
+		history, next, err = s.compactWindow(work, selected, operation, source.history, source.window)
 	}
 	rewriteErr := err
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
@@ -162,7 +171,7 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 			rewriteErr = work.Err()
 		}
 		if rewriteErr == nil {
-			rewriteErr = replaceAgentHistory(cleanup, tx, conversation, source.version, history)
+			rewriteErr = installAgentHistory(cleanup, tx, conversation, source.version, history, next)
 		}
 		if rewriteErr != nil {
 			state := "failed"
@@ -181,9 +190,15 @@ func (s *Service) rewriteContext(ctx context.Context, account, conversation, act
 }
 
 func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation, operation string, source []model.Message) ([]model.Message, error) {
+	history, _, err := s.compactWindow(ctx, selected, operation, source, prompt.Window{})
+	return history, err
+}
+
+func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation, operation string, source []model.Message, window prompt.Window) ([]model.Message, prompt.Window, error) {
+	var next prompt.Window
 	language, err := s.languageModel(ctx, selected.AccountID, selected.ModelAlias, selected.ReasoningEffort)
 	if err != nil || language == nil {
-		return nil, ErrInvalid
+		return nil, next, ErrInvalid
 	}
 	compactor := modelCompactor(language)
 	compactor.Force = true
@@ -196,11 +211,21 @@ func (s *Service) compactHistory(ctx context.Context, selected *ent.Conversation
 	compactor.Assemble = func(history []model.Message) ([]model.Message, error) {
 		return withoutLegacyFinishCalls(history), nil
 	}
+	if window.Version != 0 {
+		compactor.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
+			next, err = window.Remap(candidate, anchors)
+			if err != nil {
+				return nil, err
+			}
+			messages, err := next.Prefix(candidate)
+			return withoutLegacyFinishCalls(messages), err
+		}
+	}
 	history, err := compactor.Fit(ctx, language, "", source, nil)
 	if err != nil || len(history) == 0 {
-		return nil, ErrInvalid
+		return nil, next, ErrInvalid
 	}
-	return history, nil
+	return history, next, nil
 }
 
 func pauseAfterContextOperation(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, operation, state string) error {

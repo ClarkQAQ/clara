@@ -11,6 +11,7 @@ import (
 
 	"clara/internal/agent"
 	"clara/internal/apperror"
+	"clara/internal/billing"
 	"clara/internal/channel/wire"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/channelbinding"
@@ -54,6 +55,9 @@ func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pair
 		}
 		if owner.Disabled {
 			return agent.ErrInvalid
+		}
+		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
 		}
 		now := time.Now()
 		if _, err := tx.ChannelPairing.Delete().Where(channelpairing.UsedAtEQ(0), channelpairing.ExpiresAtLT(now.Add(-24*time.Hour).UnixMilli())).Exec(ctx); err != nil {
@@ -137,6 +141,10 @@ func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, ca
 		now := time.Now().UnixMilli()
 		if owner.Disabled || current.UsedAt != 0 || current.ExpiresAt <= now {
 			return nil
+		}
+		rights, err := billing.ResolveRights(ctx, tx.Client(), owner.ID, now)
+		if err != nil || !rights.PersonalAgent {
+			return err
 		}
 		occupied, err := tx.ChannelBinding.Query().Where(channelbinding.PlatformEQ(platform), channelbinding.BotIDEQ(botID), channelbinding.PeerEQ(peer)).Exist(ctx)
 		if err != nil || occupied {

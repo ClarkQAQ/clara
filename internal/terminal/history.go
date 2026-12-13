@@ -59,17 +59,75 @@ func renderContext(snapshot appwire.ContextSnapshot) string {
 	fmt.Fprintf(&out, "%s · %s\nEstimated input %s / %s tokens · Prompt %s · History %s · Tools %s\n",
 		snapshot.Model, snapshot.Mode, tokenCount(snapshot.Tokens.InputTokens), tokenCount(snapshot.ContextWindow),
 		tokenCount(snapshot.Tokens.PromptTokens), tokenCount(snapshot.Tokens.HistoryTokens), tokenCount(snapshot.Tokens.ToolTokens))
-	out.WriteString("\nPrompt\n")
-	for _, message := range snapshot.Prompt {
-		fmt.Fprintf(&out, "%s\n%s\n\n", message.Role, message.Text)
+	if prefix := snapshot.LastPrefix; prefix != nil {
+		fmt.Fprintf(&out, "Last request prefix · %s · %d/%d messages · ~%d matching tokens · ~%d additional · %d changes (~%d tokens)\n",
+			prefix.Reason, prefix.MatchingMessages, prefix.PreviousMessages, prefix.MatchingTokens, prefix.AdditionalTokens,
+			prefix.ChangedFragments, prefix.ChangedTokens)
+	}
+	out.WriteString("\nActive prompt\n")
+	group := ""
+	for _, section := range snapshot.PromptSections {
+		if group != section.Group {
+			group = section.Group
+			fmt.Fprintf(&out, "\n%s\n", promptGroup(group))
+		}
+		fmt.Fprintf(&out, "%s\n%s\n\n", promptSource(section), section.Text)
+	}
+	if len(snapshot.PromptSections) == 0 {
+		for _, message := range snapshot.Prompt {
+			fmt.Fprintf(&out, "%s\n%s\n\n", message.Role, message.Text)
+		}
 	}
 	fmt.Fprintf(&out, "History (%d of %d messages)\n", len(snapshot.History), snapshot.HistoryTotal)
-	for _, message := range snapshot.History {
-		fmt.Fprintf(&out, "%s\n%s\n\n", message.Role, message.Text)
+	changes := make(map[int64][]appwire.ContextPrompt)
+	for _, change := range snapshot.Injections {
+		changes[change.Before] = append(changes[change.Before], change)
+	}
+	for i, message := range snapshot.History {
+		index := int64(snapshot.HistoryTotal - len(snapshot.History) + i + 1)
+		for _, change := range changes[index] {
+			fmt.Fprintf(&out, "  %s · %s\n", change.Operation, promptSource(change))
+		}
+		fmt.Fprintf(&out, "#%d %s\n%s\n\n", index, message.Role, message.Text)
+	}
+	if tail := changes[int64(snapshot.HistoryTotal)+1]; len(tail) > 0 {
+		out.WriteString("Next request\n")
+		for _, change := range tail {
+			fmt.Fprintf(&out, "  %s · %s\n", change.Operation, promptSource(change))
+		}
 	}
 	fmt.Fprintf(&out, "Tools (%d)\n", len(snapshot.Tools))
 	for _, tool := range snapshot.Tools {
 		fmt.Fprintf(&out, "%s\n%s\n%s\n\n", tool.Name, tool.Description, tool.InputSchema)
 	}
 	return strings.TrimSpace(out.String())
+}
+
+func promptSource(section appwire.ContextPrompt) string {
+	label := section.Kind + " · " + section.Role + " · " + section.Source
+	if section.Scope != "" {
+		label += " · " + section.Scope
+	}
+	return label
+}
+
+func promptGroup(group string) string {
+	switch group {
+	case "core":
+		return "Core instructions"
+	case "capabilities":
+		return "Capabilities and permissions"
+	case "mode":
+		return "Collaboration mode"
+	case "workspace":
+		return "Workspace instructions"
+	case "resources":
+		return "Skills and knowledge"
+	case "environment":
+		return "Environment"
+	case "task":
+		return "Task and memory"
+	default:
+		return group
+	}
 }

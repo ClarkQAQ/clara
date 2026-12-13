@@ -64,6 +64,8 @@ type Message struct {
 type MessageMetadata struct {
 	Kind   string `json:"kind,omitempty"`
 	TurnID string `json:"turn_id,omitempty"`
+	// PlanMode follows queued child-task input until delivery within the running session.
+	PlanMode *bool `json:"-"`
 }
 
 // MessageKindInternalTurn identifies a turn started by the host.

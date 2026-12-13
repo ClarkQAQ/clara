@@ -82,8 +82,8 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 			if err != nil || working.Version != initial.Version || len(language.calls) != 0 {
 				t.Fatalf("inspection changed working context or called model: versions=%d/%d model calls=%d error=%v", initial.Version, working.Version, len(language.calls), err)
 			}
-			if slices.ContainsFunc(preview.Tools, func(item ContextTool) bool { return item.Name == skipReplyToolName }) {
-				t.Fatal("idle preview offered a skip without a received message")
+			if slices.ContainsFunc(preview.Tools, func(item ContextTool) bool { return item.Name == skipReplyToolName }) != scenario.clara {
+				t.Fatal("idle preview changed the resident tool catalog")
 			}
 
 			submitTest(t, s, c.ID, "\u4f60\u597d", "steer")
@@ -120,6 +120,96 @@ func TestContextInspectionMatchesConversationTools(t *testing.T) {
 	}
 }
 
+func TestContextInspectionKeepsRunningTaskSnapshot(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	var running ContextInspection
+	s.Model = &capturedPromptModel{reply: func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1:
+			return calendarFixtureCall("subagent_task", `{"task_name":"inspect_child","role":"researcher","message":"Inspect the project"}`), nil
+		case 2:
+			return residentTextStream("child result"), nil
+		default:
+			preview, err := s.InspectContext(ctx, "one", chat.ID, nil, nil, nil)
+			running = preview
+			return residentTextStream("done"), err
+		}
+	}}
+	submitTest(t, s, chat.ID, "inspect", "steer")
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if !running.Active || !inspectionHasPrompt(running, "tasks", "inspect_child") {
+		t.Fatal("running preview lost the checkpointed child task")
+	}
+	for _, section := range running.Injections {
+		if section.Kind == "tasks" && section.Operation == "remove" {
+			t.Fatal("running preview invented a task removal")
+		}
+	}
+	idle, err := s.InspectContext(ctx, "one", chat.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if idle.Active || inspectionHasPrompt(idle, "tasks", "inspect_child") {
+		t.Fatal("idle preview retained the previous run's child task")
+	}
+}
+
+func TestInspectionShowsModeInjectionAtOriginalInput(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	submitTest(t, s, chat.ID, "first", "steer")
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.InspectContext(ctx, "one", chat.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	before := first.MessageCount + 1
+	check := func() ContextInspection {
+		t.Helper()
+		preview, err := s.InspectContext(ctx, "one", chat.ID, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var notices []ContextPromptSection
+		for _, section := range preview.Injections {
+			if section.Kind == "collaboration_mode" {
+				notices = append(notices, section)
+			}
+		}
+		if len(notices) != 2 || notices[0].Before != 1 || notices[0].Operation != "add" ||
+			notices[1].Before != before || notices[1].Operation != "replace" || notices[1].Group != "mode" ||
+			!strings.Contains(notices[1].Text, "Current mode: plan") {
+			t.Fatalf("wrong mode anchors: %+v", notices)
+		}
+		if !inspectionHasPrompt(preview, "collaboration_mode", "Current mode: plan") || inspectionHasPrompt(preview, "collaboration_mode", "Current mode: execute") {
+			t.Fatal("active prompt includes an obsolete mode")
+		}
+		return preview
+	}
+	if preview := check(); preview.MessageCount != first.MessageCount || preview.Version != first.Version ||
+		preview.LastPrefix == nil || first.LastPrefix == nil || *preview.LastPrefix != *first.LastPrefix {
+		t.Fatal("preview of a pending change altered the transcript")
+	}
+	submitTest(t, s, chat.ID, "second", "steer")
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if preview := check(); preview.Messages[before-1].Role != "user" || preview.LastPrefix == nil ||
+		preview.LastPrefix.Reason != "append" || preview.LastPrefix.MatchingTokens == 0 {
+		t.Fatalf("mode change displaced its user input or request prefix: %+v", preview.LastPrefix)
+	}
+}
+
 type inspectionLimitModel struct{ Demo }
 
 func (inspectionLimitModel) ModelLimits() (int64, int64, []string) { return 1000, 200, nil }
@@ -134,7 +224,7 @@ func (m inspectionSelectedModel) Model() string { return m.alias }
 func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
-	s.SelectModel = func(_ context.Context, _ *ent.Tx, alias, _ string) (string, error) { return alias, nil }
+	s.SelectModel = func(_ context.Context, _ *ent.Tx, _ string, alias, _ string) (string, error) { return alias, nil }
 	s.ResolveModel = func(_ context.Context, _, alias, _ string) (model.LanguageModel, error) {
 		return inspectionSelectedModel{alias: alias}, nil
 	}
@@ -173,7 +263,7 @@ func TestContextInspectionAllowsUnavailableModelAndNeverCompacts(t *testing.T) {
 	if !preview.WillCompact || preview.ContextWindow != 1000 || preview.OutputLimit != 200 || preview.CompactionThresholdTokens != 800 {
 		t.Fatalf("bad resolved compaction threshold: %d / %d / %d over=%t", preview.ContextWindow, preview.OutputLimit, preview.CompactionThresholdTokens, preview.WillCompact)
 	}
-	s.SelectModel = func(_ context.Context, _ *ent.Tx, _, _ string) (string, error) { return "", relay.ErrModel }
+	s.SelectModel = func(_ context.Context, _ *ent.Tx, _ string, _, _ string) (string, error) { return "", relay.ErrModel }
 	preview, err = s.InspectContext(ctx, "one", c.ID, &ModelSelection{Alias: "removed"}, nil, nil)
 	if err != nil || preview.ModelAlias != "" || len(preview.PromptSections) == 0 {
 		t.Fatalf("removed model blocked inspection: model=%q prompts=%d error=%v", preview.ModelAlias, len(preview.PromptSections), err)

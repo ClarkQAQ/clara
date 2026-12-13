@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/automation"
@@ -31,8 +32,12 @@ type AutomationIMAPMessage struct {
 func automationIMAPScope(automationID string) string { return "automation.imap:" + automationID }
 
 func (s *Service) DueAutomationIMAPPolls(ctx context.Context, nowAt int64) ([]AutomationIMAPPoll, error) {
+	allowed, err := billing.PersonalAgentAccounts(ctx, s.DB.Client, nowAt)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.DB.Automation.Query().Where(automation.KindEQ(automation.KindImap), automation.EnabledEQ(true),
-		automation.ImapNextCheckAtLTE(nowAt), automation.HasAccountWith(account.DisabledEQ(false))).
+		automation.ImapNextCheckAtLTE(nowAt), automation.HasAccountWith(account.DisabledEQ(false), allowed)).
 		Order(ent.Asc(automation.FieldImapNextCheckAt, automation.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -56,6 +61,10 @@ func (s *Service) CommitAutomationIMAPPoll(ctx context.Context, poll AutomationI
 			return nil
 		}
 		if err != nil || owner.Disabled {
+			return err
+		}
+		rights, err := billing.ResolveRights(ctx, tx.Client(), poll.AccountID, now())
+		if err != nil || !rights.PersonalAgent {
 			return err
 		}
 		rule, err := ownedAutomation(ctx, tx.Client(), poll.AccountID, poll.AutomationID)

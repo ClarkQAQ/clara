@@ -71,6 +71,19 @@ export function SettingsTabs({ label, items, value, onChange, id }: {
   </div>
 }
 
+export function SettingsTabPanels({label, tabs, active, select, children}: {
+  label: string; tabs: {id: string; label: string}[]; active: string; select: (value: string) => void; children: ReactNode
+}) {
+  const id = useId()
+  return <>
+    <SettingsTabs label={label} id={id} value={active} items={tabs} onChange={select} />
+    {tabs.map(tab => <div key={tab.id} role="tabpanel" id={id + '-' + tab.id + '-panel'}
+      aria-labelledby={id + '-' + tab.id + '-tab'} hidden={tab.id !== active}>
+      {tab.id === active && children}
+    </div>)}
+  </>
+}
+
 export function StatusLabel({ children, tone = 'neutral' }: {
   children: ReactNode; tone?: 'neutral' | 'success' | 'warning' | 'danger'
 }) {

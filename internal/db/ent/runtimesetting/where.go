@@ -83,19 +83,9 @@ func QuotaConcurrentTurns(v int) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldQuotaConcurrentTurns, v))
 }
 
-// QuotaTokensPerMonth applies equality check predicate on the "quota_tokens_per_month" field. It's identical to QuotaTokensPerMonthEQ.
-func QuotaTokensPerMonth(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldQuotaTokensPerMonth, v))
-}
-
 // MaxFileBytes applies equality check predicate on the "max_file_bytes" field. It's identical to MaxFileBytesEQ.
 func MaxFileBytes(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldMaxFileBytes, v))
-}
-
-// QuotaStorageBytes applies equality check predicate on the "quota_storage_bytes" field. It's identical to QuotaStorageBytesEQ.
-func QuotaStorageBytes(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldQuotaStorageBytes, v))
 }
 
 // TrashRetentionNs applies equality check predicate on the "trash_retention_ns" field. It's identical to TrashRetentionNsEQ.
@@ -343,46 +333,6 @@ func QuotaConcurrentTurnsLTE(v int) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldLTE(FieldQuotaConcurrentTurns, v))
 }
 
-// QuotaTokensPerMonthEQ applies the EQ predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthEQ(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldQuotaTokensPerMonth, v))
-}
-
-// QuotaTokensPerMonthNEQ applies the NEQ predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthNEQ(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNEQ(FieldQuotaTokensPerMonth, v))
-}
-
-// QuotaTokensPerMonthIn applies the In predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthIn(vs ...int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldIn(FieldQuotaTokensPerMonth, vs...))
-}
-
-// QuotaTokensPerMonthNotIn applies the NotIn predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthNotIn(vs ...int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNotIn(FieldQuotaTokensPerMonth, vs...))
-}
-
-// QuotaTokensPerMonthGT applies the GT predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthGT(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldGT(FieldQuotaTokensPerMonth, v))
-}
-
-// QuotaTokensPerMonthGTE applies the GTE predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthGTE(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldGTE(FieldQuotaTokensPerMonth, v))
-}
-
-// QuotaTokensPerMonthLT applies the LT predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthLT(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldLT(FieldQuotaTokensPerMonth, v))
-}
-
-// QuotaTokensPerMonthLTE applies the LTE predicate on the "quota_tokens_per_month" field.
-func QuotaTokensPerMonthLTE(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldLTE(FieldQuotaTokensPerMonth, v))
-}
-
 // MaxFileBytesEQ applies the EQ predicate on the "max_file_bytes" field.
 func MaxFileBytesEQ(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldMaxFileBytes, v))
@@ -421,46 +371,6 @@ func MaxFileBytesLT(v int64) predicate.RuntimeSetting {
 // MaxFileBytesLTE applies the LTE predicate on the "max_file_bytes" field.
 func MaxFileBytesLTE(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldLTE(FieldMaxFileBytes, v))
-}
-
-// QuotaStorageBytesEQ applies the EQ predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesEQ(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldQuotaStorageBytes, v))
-}
-
-// QuotaStorageBytesNEQ applies the NEQ predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesNEQ(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNEQ(FieldQuotaStorageBytes, v))
-}
-
-// QuotaStorageBytesIn applies the In predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesIn(vs ...int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldIn(FieldQuotaStorageBytes, vs...))
-}
-
-// QuotaStorageBytesNotIn applies the NotIn predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesNotIn(vs ...int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNotIn(FieldQuotaStorageBytes, vs...))
-}
-
-// QuotaStorageBytesGT applies the GT predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesGT(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldGT(FieldQuotaStorageBytes, v))
-}
-
-// QuotaStorageBytesGTE applies the GTE predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesGTE(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldGTE(FieldQuotaStorageBytes, v))
-}
-
-// QuotaStorageBytesLT applies the LT predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesLT(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldLT(FieldQuotaStorageBytes, v))
-}
-
-// QuotaStorageBytesLTE applies the LTE predicate on the "quota_storage_bytes" field.
-func QuotaStorageBytesLTE(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldLTE(FieldQuotaStorageBytes, v))
 }
 
 // TrashRetentionNsEQ applies the EQ predicate on the "trash_retention_ns" field.
@@ -791,16 +701,6 @@ func SpeechMaxAudioBytesLT(v int64) predicate.RuntimeSetting {
 // SpeechMaxAudioBytesLTE applies the LTE predicate on the "speech_max_audio_bytes" field.
 func SpeechMaxAudioBytesLTE(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldLTE(FieldSpeechMaxAudioBytes, v))
-}
-
-// BillingIsNil applies the IsNil predicate on the "billing" field.
-func BillingIsNil() predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldIsNull(FieldBilling))
-}
-
-// BillingNotNil applies the NotNil predicate on the "billing" field.
-func BillingNotNil() predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNotNull(FieldBilling))
 }
 
 // And groups predicates with the AND operator between them.

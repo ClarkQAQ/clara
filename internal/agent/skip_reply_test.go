@@ -145,7 +145,7 @@ func TestResidentSkipReplyCompletesSilently(t *testing.T) {
 	}
 }
 
-func TestResidentSkipReplyHiddenOnceReplyIsAccepted(t *testing.T) {
+func TestResidentSkipReplyRejectedOnceReplyIsAccepted(t *testing.T) {
 	for _, platform := range []string{"web", "telegram"} {
 		t.Run(platform, func(t *testing.T) {
 			s, chat := newSkipReplyCase(t)
@@ -165,13 +165,19 @@ func TestResidentSkipReplyHiddenOnceReplyIsAccepted(t *testing.T) {
 					header := skipReplyTestHeader(t, call, text)
 					return skipReplyTestStep(skipReplyTestCall(t, "send", "message_send", SendOutput{Channel: header.channel, Text: "Visible reply."})), nil
 				case 2:
-					if promptTool(call, skipReplyTestTool) || !promptTool(call, "message_send") {
+					if !promptTool(call, skipReplyTestTool) || !promptTool(call, "message_send") {
 						t.Fatal("unexpected tools after Agent replied")
 					}
 					result, ok := questionTestResults(call)["send"].(model.ToolResultOutputContentText)
 					var receipt SentMessage
 					if !ok || json.Unmarshal([]byte(result.Text), &receipt) != nil || receipt.Status != wantStatus {
 						t.Fatalf("send receipt = %+v, want status %q", result, wantStatus)
+					}
+					header := skipReplyTestHeader(t, call, text)
+					return skipReplyTestStep(skipReplyTestCall(t, "late", skipReplyTestTool, map[string]string{"message_id": header.id})), nil
+				case 3:
+					if _, ok := questionTestResults(call)["late"].(model.ToolResultOutputContentError); !ok {
+						t.Fatal("skip_reply succeeded after a visible reply")
 					}
 					return residentTextStream(""), nil
 				default:
@@ -182,7 +188,7 @@ func TestResidentSkipReplyHiddenOnceReplyIsAccepted(t *testing.T) {
 			if err := s.execute(t.Context(), j, s.Clara.stream, s.Clara.checkReply); err != nil {
 				t.Fatal(err)
 			}
-			assertSkipReplyTestComplete(t, s, j, language, 2, []string{inputRole + ":" + text, "assistant:Visible reply."})
+			assertSkipReplyTestComplete(t, s, j, language, 3, []string{inputRole + ":" + text, "assistant:Visible reply."})
 		})
 	}
 }

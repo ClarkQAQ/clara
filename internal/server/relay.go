@@ -181,7 +181,7 @@ func modelPriceInput(price *v1.ModelPrice) *relay.Price {
 }
 
 func asManaged(m relay.Model, currency string, channels map[string]relay.Channel) *v1.ManagedModel {
-	out := &v1.ManagedModel{Id: m.ID, DisplayName: m.DisplayName, ApiEnabled: m.APIEnabled, InternalEnabled: m.InternalEnabled, ContextWindow: m.ContextWindow,
+	out := &v1.ManagedModel{Id: m.ID, DisplayName: m.DisplayName, ApiEnabled: m.APIEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
 		MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities, ReasoningEfforts: m.Efforts, Automatic: m.Automatic, Active: int32(m.Active), ActiveKeyId: m.ActiveKeyID,
 		Revision: m.Revision, Price: asModelPrice(m.Price, currency)}
 	for _, c := range m.Candidates {
@@ -222,7 +222,7 @@ func (s *Server) PutManagedModel(ctx context.Context, req *connect.Request[v1.Pu
 	if m == nil {
 		return nil, s.rpcError(ctx, relay.ErrRoute)
 	}
-	value := relay.Model{ID: m.Id, DisplayName: m.DisplayName, APIEnabled: m.ApiEnabled, InternalEnabled: m.InternalEnabled, ContextWindow: m.ContextWindow,
+	value := relay.Model{ID: m.Id, DisplayName: m.DisplayName, APIEnabled: m.ApiEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
 		MaxOutput: m.MaxOutputTokens, Modalities: m.Modalities, Efforts: m.ReasoningEfforts, Automatic: m.Automatic, Active: int(m.Active), ActiveKeyID: m.ActiveKeyId,
 		Revision: m.Revision, Price: modelPriceInput(m.Price)}
 	for _, c := range m.Candidates {
@@ -244,13 +244,14 @@ func (s *Server) DeleteManagedModel(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *Server) ListModels(ctx context.Context, req *connect.Request[v1.ListModelsRequest]) (*connect.Response[v1.ListModelsResponse], error) {
-	if _, err := s.account(ctx, req.Header()); err != nil {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
 		return nil, err
 	}
 	if s.Relay == nil {
 		return connect.NewResponse(&v1.ListModelsResponse{}), nil
 	}
-	options, fallback, err := s.Relay.Models(ctx)
+	options, fallback, err := s.Relay.Models(ctx, account.ID)
 	msg := &v1.ListModelsResponse{DefaultAlias: fallback}
 	for _, item := range options {
 		msg.Models = append(msg.Models, &v1.ModelOption{Alias: item.ID, DisplayName: item.DisplayName, ReasoningEfforts: item.Efforts,

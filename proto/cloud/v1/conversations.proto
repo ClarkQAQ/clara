@@ -1103,6 +1103,28 @@ message GetConversationContextResponse {
   bool has_handoff = 10;
   // Whether any returned previews were truncated by display limits.
   bool truncated = 11;
+  // Ordered prompt changes in this snapshot. Returned once, independent of message pagination.
+  repeated ConversationContextPrompt injections = 12;
+  // Local comparison of the last two prepared requests, when recorded.
+  ConversationContextPrefix last_prefix = 13;
+}
+
+// Estimated message overlap for the last request, separate from provider-reported cache usage.
+message ConversationContextPrefix {
+  // Comparison result, such as initial, append, context, message, tools, route or truncated.
+  string reason = 1;
+  // Projected message count in the preceding request.
+  int64 previous_messages = 2;
+  // Consecutive leading messages shared with the preceding request.
+  int64 matching_messages = 3;
+  // Estimated tokens in matching messages.
+  int64 matching_tokens = 4;
+  // Estimated tokens following the common prefix.
+  int64 additional_tokens = 5;
+  // Prompt fragments added, replaced or removed for this request.
+  int64 changed_fragments = 6;
+  // Estimated tokens in these changes.
+  int64 changed_tokens = 7;
 }
 
 // Current model, context capacity, and estimated input tokens.
@@ -1175,6 +1197,12 @@ message ConversationContextPrompt {
   int64 characters = 6;
   // Whether the preview was truncated.
   bool truncated = 7;
+  // Semantic group of the prompt section.
+  string group = 8;
+  // Change within the request (add, replace or remove). Empty for active sections.
+  string operation = 9;
+  // One-based index of the message following this injection. Message count plus one means the request tail.
+  optional int64 before = 10;
 }
 
 // Preview of one message from the model's working context.

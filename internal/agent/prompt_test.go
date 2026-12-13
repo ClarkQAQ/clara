@@ -1,8 +1,12 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -111,7 +115,7 @@ func TestAgentAccountIdentityUsesLatestProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy := requireDeveloperPrefix(t, model.Call{Prompt: messages})
+	policy := promptLayerText(model.Call{Prompt: messages}, model.MessageRoleDeveloper)
 	requirePromptText(t, policy, `{"name":"林 \"\u003cone\u003e\"","email":"updated@test.local"}`)
 	if strings.Count(policy, "## Identity\n") != 1 || strings.Contains(policy, "one@test.local") || strings.Contains(policy, "two@test.local") {
 		t.Fatal("current prompt includes stale, duplicated or foreign identity")
@@ -125,7 +129,11 @@ func TestAgentAccountIdentityUsesLatestProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(temporary.base, "updated@test.local") {
+	request, _, err := temporary.prepareWindow(history, window)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(promptLayerText(model.Call{Prompt: request}, model.MessageRoleDeveloper), "updated@test.local") {
 		t.Fatal("identity included with temporary personalization disabled")
 	}
 }
@@ -149,7 +157,7 @@ func TestAgentAccountTimezone(t *testing.T) {
 		switch step {
 		case 1:
 			requirePromptText(t, user, "<timezone>America/Los_Angeles</timezone>", "timestamp=2026-06-30T18:00:00-07:00")
-			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "The account calendar uses timezone America/Los_Angeles.")
+			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "latest current_date and timezone from environment_context")
 			return calendarFixtureCall("exec_command", `{"cmd":"date -d '2026-07-01T01:00:00Z' -Iseconds; date -u -d '2026-07-01T01:00:00Z' -Iseconds"}`), nil
 		case 2:
 			requirePromptText(t, memoryToolResult(t, call, "exec_command"), "2026-06-30T18:00:00-0700", "2026-07-01T01:00:00+0000")
@@ -157,18 +165,28 @@ func TestAgentAccountTimezone(t *testing.T) {
 				return nil, err
 			}
 			return calendarFixtureCall(calendarListToolName, `{"scope":"tasks"}`), nil
-		default:
-			requirePromptText(t, user, "<timezone>Asia/Shanghai</timezone>", "timestamp=2026-07-01T09:00:00+08:00")
+		case 3:
+			requirePromptText(t, user, "<timezone>America/Los_Angeles</timezone>", "timestamp=2026-06-30T18:00:00-07:00")
 			requirePromptText(t, memoryToolResult(t, call, calendarListToolName), `"timezone":"Asia/Shanghai"`)
 			return residentTextStream("Checked"), nil
+		default:
+			requirePromptText(t, user, "<timezone>Asia/Shanghai</timezone>", "timestamp=2026-06-30T18:00:00-07:00")
+			return residentTextStream("Updated"), nil
 		}
 	}}
 	s.Model = language
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if len(language.calls) != 3 {
-		t.Fatalf("got %d model calls, want 3", len(language.calls))
+	submitTest(t, s, chat.ID, "Check the time again", "steer")
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 4 {
+		t.Fatalf("got %d model calls, want 4", len(language.calls))
+	}
+	for i := 1; i < len(language.calls); i++ {
+		requireStableRequestPrefix(t, language.calls[i-1], language.calls[i])
 	}
 }
 
@@ -303,12 +321,16 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			if test.plan {
 				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "The chat interface displays approval controls",
-					"The chat interface offers the implementation choices", "read-only filesystem access")
-				if strings.Contains(policy, "# Anchored file edits") || strings.Contains(policy, "# Coding workflow") ||
-					strings.Contains(policy, "The terminal offers the implementation choices") || promptTool(call, "exec_command") ||
-					promptTool(call, "edit") || promptTool(call, "write") || promptTool(call, "spawn_agent") ||
-					strings.Contains(policy, memoryReviewInstruction) {
-					t.Fatal("Plan Mode advertises execution")
+					"# Delegation", "Current mode: plan", "go-bash", "SSH")
+				for _, name := range []string{"exec_command", "edit", "write", "spawn_agent", "update_plan", "pwd"} {
+					if !promptTool(call, name) {
+						t.Errorf("missing tool %q from the full catalog", name)
+					}
+				}
+				for _, disabled := range []string{"# Anchored file edits", "# Coding workflow", "Shell and file mutations are unavailable", memoryReviewInstruction} {
+					if strings.Contains(policy, disabled) {
+						t.Errorf("misleading Plan Mode guidance: %s", disabled)
+					}
 				}
 			} else {
 				requirePromptText(t, policy, "# Anchored file edits", "# Execution checklist", "# Delegation", "go-bash", "{\"cmd\":", "local:///mnt/space/main.go")
@@ -408,8 +430,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					t.Fatal("the model did not continue after sending its reply")
 				}
 				for _, afterReply := range language.calls[1:] {
-					if promptTool(afterReply, skipReplyToolName) {
-						t.Fatal("skip_reply was offered after a visible reply")
+					if !promptTool(afterReply, skipReplyToolName) {
+						t.Fatal("skip_reply definition changed after a visible reply")
 					}
 				}
 			} else {
@@ -492,7 +514,7 @@ func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := model.Call{Prompt: prepared.Messages}
-	policy := requireDeveloperPrefix(t, call)
+	policy := promptLayerText(call, model.MessageRoleDeveloper)
 	if strings.Count(policy, current.base) != 1 || strings.Contains(string(prepared.ContextState), "resident personal assistant") {
 		t.Fatal("Clara's base was duplicated or saved in the prompt window")
 	}
@@ -505,7 +527,7 @@ func TestClaraPromptDropsSharedInstructionsFromSavedWindow(t *testing.T) {
 	}
 }
 
-func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
+func TestAgentPromptWindowAppendsModeAfterCapabilityRefresh(t *testing.T) {
 	ctx := context.Background()
 	service := testService(t)
 	c, err := service.Create(ctx, "one", "Context window", false)
@@ -584,7 +606,7 @@ func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
 		t.Fatalf("expected a resumed execution request, got %d calls", len(language.calls))
 	}
 	resumed := language.calls[2]
-	if strings.Contains(requireDeveloperPrefix(t, resumed), "<face_expression>") || promptTool(resumed, faceExpressionToolName) {
+	if strings.Contains(promptLayerText(resumed, model.MessageRoleDeveloper), "<face_expression>") || promptTool(resumed, faceExpressionToolName) {
 		t.Fatal("the saved prompt window restored the obsolete Face capability")
 	}
 	requirePromptText(t, promptLayerText(resumed, model.MessageRoleUser), "first-run-marker", "resumed-run-marker")
@@ -599,10 +621,11 @@ func TestAgentPromptWindowUpdatesAndRemovesPriorMode(t *testing.T) {
 		t.Fatalf("expected a Plan Mode request, got %d calls", len(language.calls))
 	}
 	plan := language.calls[3]
-	policy := requireDeveloperPrefix(t, plan)
+	requireStableRequestPrefix(t, resumed, plan)
+	policy := promptLayerText(model.Call{Prompt: plan.Prompt[len(resumed.Prompt):]}, model.MessageRoleDeveloper)
 	requirePromptText(t, policy, "# Plan Mode", "Current mode: plan")
 	if strings.Contains(policy, "Current mode: execute") || strings.Contains(policy, "# Coding workflow") {
-		t.Fatal("previous execution policies remained active after switching to Plan Mode")
+		t.Fatal("new Plan Mode instructions include execution guidance")
 	}
 	requirePromptText(t, promptLayerText(plan, model.MessageRoleUser), "first-run-marker", "second-run-marker")
 }
@@ -768,7 +791,7 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 		t.Fatalf("unexpected compacted request: summary=%v, stale memory=%v, pending input=%v, requests=%d", language.summary, language.sawMemory, language.sawPending, len(language.calls))
 	}
 	call := language.calls[0]
-	requirePromptText(t, requireDeveloperPrefix(t, call), prompt.Default("base"), "# Coding workflow")
+	requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), prompt.Default("base"), "# Coding workflow")
 	requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "account-instruction-marker", "compressed handoff", "current input marker")
 	requireMemoryImmediatelyBefore(t, call, "MEMORY.md is now empty", "current input marker")
 	working, err := workingContext(ctx, service.DB.Client, c.ID)
@@ -783,5 +806,158 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	}
 	if strings.Contains(durable, "account-instruction-marker") || strings.Contains(durable, "old-context-marker") || strings.Contains(durable, "# Coding workflow") {
 		t.Fatal("compaction persisted request-only context or retained the old transcript")
+	}
+}
+
+func requireStableRequestPrefix(t *testing.T, before, after model.Call) {
+	t.Helper()
+	encode := func(value any) string {
+		t.Helper()
+		raw, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	if encode(before.Tools) != encode(after.Tools) {
+		t.Fatal("mode switch changed model tool definitions")
+	}
+	if len(after.Prompt) < len(before.Prompt) {
+		t.Fatal("mode switch shortened the prompt")
+	}
+	for i, message := range before.Prompt {
+		if encode(message) != encode(after.Prompt[i]) {
+			t.Fatalf("mode switch changed message %d in the existing prompt", i)
+		}
+	}
+}
+
+func TestModeJournalAcrossApprovalAndMemoryChanges(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	chat := ordinaryTest(t, s)
+	language := &capturedPromptModel{}
+	s.Model = language
+	run := func() {
+		t.Helper()
+		if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	input := func(text string) string {
+		t.Helper()
+		submission := submitTest(t, s, chat.ID, text, "steer")
+		run()
+		return answerMessageKey(submission.TurnID)
+	}
+	input("initial execution")
+	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	first := len(language.calls)
+	submitTest(t, s, chat.ID, "first planned input", "steer")
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	writeTestMemory(t, s, "next memory version")
+	submitTest(t, s, chat.ID, "later steering input", "steer")
+	if err := s.run(ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	call := language.calls[first]
+	requireMemoryImmediatelyBefore(t, call, "next memory version", "later steering input")
+	firstInput := slices.IndexFunc(call.Prompt, func(message model.Message) bool {
+		return strings.Contains(promptLayerText(model.Call{Prompt: []model.Message{message}}, model.MessageRoleUser), "first planned input")
+	})
+	if firstInput < 0 || !strings.Contains(promptLayerText(model.Call{Prompt: call.Prompt[:firstInput]}, model.MessageRoleDeveloper), "Current mode: plan") {
+		t.Fatal("mode change missing before the first input in a batch")
+	}
+	proposal := input("PLAN_TEST")
+	if _, err := s.ApprovePlan(ctx, "one", chat.ID, proposal, nil); err != nil {
+		t.Fatal(err)
+	}
+	run()
+	input("plan another change")
+	if err := s.SetPlanMode(ctx, "one", chat.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	input("back to execution")
+	for i := 1; i < len(language.calls); i++ {
+		requireStableRequestPrefix(t, language.calls[i-1], language.calls[i])
+	}
+	policy := promptLayerText(language.calls[len(language.calls)-1], model.MessageRoleDeveloper)
+	if strings.Count(policy, "Current mode: execute") != 3 || strings.Count(policy, "Current mode: plan") != 2 ||
+		strings.Count(policy, "<approved_plan_workflow>") != 1 || strings.Count(policy, prompt.Default("base")) != 1 {
+		t.Fatal("mode journal omitted or repeated a transition")
+	}
+}
+
+func TestModeSwitchPreservesRelayRequestPrefix(t *testing.T) {
+	for _, protocol := range []string{"responses", "completions"} {
+		t.Run(protocol, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			chat := ordinaryTest(t, s)
+			type request struct {
+				Input, Messages []json.RawMessage
+				Tools           json.RawMessage
+			}
+			frames := make(chan request, 1)
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var frame request
+				if err := json.NewDecoder(r.Body).Decode(&frame); err != nil {
+					t.Error(err)
+				}
+				if protocol == "completions" {
+					frame.Input = frame.Messages
+				}
+				select {
+				case frames <- frame:
+				default:
+					t.Error("unexpected extra request")
+				}
+				writeImageViewFixtureResponse(t, w, protocol == "completions", nil)
+			}))
+			t.Cleanup(upstream.Close)
+			useTestModelRelay(t, s, upstream.URL, protocol)
+			var previous request
+			modes := []bool{false, true, true, false, true}
+			for i, plan := range modes {
+				if err := s.SetPlanMode(ctx, "one", chat.ID, plan); err != nil {
+					t.Fatal(err)
+				}
+				submitTest(t, s, chat.ID, strings.Repeat("check", i+1), "steer")
+				if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+					t.Fatal(err)
+				}
+				var next request
+				select {
+				case next = <-frames:
+				default:
+					t.Fatal("request did not reach the relay upstream")
+				}
+				n := len(previous.Input)
+				if len(next.Input) <= n || n > 0 && !reflect.DeepEqual(previous.Input, next.Input[:n]) {
+					t.Fatalf("request %d changed prior messages", i)
+				}
+				if len(next.Tools) == 0 || i > 0 && !bytes.Equal(previous.Tools, next.Tools) {
+					t.Fatalf("request %d changed the tool catalog", i)
+				}
+				delta, err := json.Marshal(next.Input[n:])
+				want := 1
+				if i > 0 && plan == modes[i-1] {
+					want = 0
+				}
+				if err != nil || bytes.Count(delta, []byte("Current mode:")) != want {
+					t.Fatalf("request %d has a missing or repeated mode prompt", i)
+				}
+				previous = next
+			}
+		})
 	}
 }

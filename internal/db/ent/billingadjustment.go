@@ -27,6 +27,12 @@ type BillingAdjustment struct {
 	Currency string `json:"currency,omitempty"`
 	// BalanceDelta holds the value of the "balance_delta" field.
 	BalanceDelta string `json:"balance_delta,omitempty"`
+	// Kind holds the value of the "kind" field.
+	Kind string `json:"kind,omitempty"`
+	// Reference holds the value of the "reference" field.
+	Reference string `json:"reference,omitempty"`
+	// BalanceAfter holds the value of the "balance_after" field.
+	BalanceAfter string `json:"balance_after,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -62,7 +68,7 @@ func (*BillingAdjustment) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case billingadjustment.FieldID, billingadjustment.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case billingadjustment.FieldAccountID, billingadjustment.FieldIdempotencyKey, billingadjustment.FieldInputHash, billingadjustment.FieldCurrency, billingadjustment.FieldBalanceDelta:
+		case billingadjustment.FieldAccountID, billingadjustment.FieldIdempotencyKey, billingadjustment.FieldInputHash, billingadjustment.FieldCurrency, billingadjustment.FieldBalanceDelta, billingadjustment.FieldKind, billingadjustment.FieldReference, billingadjustment.FieldBalanceAfter:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -114,6 +120,24 @@ func (_m *BillingAdjustment) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field balance_delta", values[i])
 			} else if value.Valid {
 				_m.BalanceDelta = value.String
+			}
+		case billingadjustment.FieldKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field kind", values[i])
+			} else if value.Valid {
+				_m.Kind = value.String
+			}
+		case billingadjustment.FieldReference:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field reference", values[i])
+			} else if value.Valid {
+				_m.Reference = value.String
+			}
+		case billingadjustment.FieldBalanceAfter:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field balance_after", values[i])
+			} else if value.Valid {
+				_m.BalanceAfter = value.String
 			}
 		case billingadjustment.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -176,6 +200,15 @@ func (_m *BillingAdjustment) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("balance_delta=")
 	builder.WriteString(_m.BalanceDelta)
+	builder.WriteString(", ")
+	builder.WriteString("kind=")
+	builder.WriteString(_m.Kind)
+	builder.WriteString(", ")
+	builder.WriteString("reference=")
+	builder.WriteString(_m.Reference)
+	builder.WriteString(", ")
+	builder.WriteString("balance_after=")
+	builder.WriteString(_m.BalanceAfter)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

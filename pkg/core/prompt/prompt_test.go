@@ -29,12 +29,12 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 		}
 	}
 	plan := prompt.System(prompt.Config{Mode: prompt.Plan, Tools: items})
-	for _, name := range []string{ask, instructions, skill, "exec_command", stdin, "# Command workflow"} {
+	for _, name := range []string{ask, instructions, skill, "exec_command", stdin, "# Command workflow", "# Delegation", "Current mode: plan", "SSH", "SFTP"} {
 		if !strings.Contains(plan, name) {
 			t.Errorf("Plan Mode omitted %q", name)
 		}
 	}
-	for _, text := range []string{checklist, goal, "# Anchored file edits", "# Delegation"} {
+	for _, text := range []string{checklist, goal, "# Anchored file edits", "# Coding workflow"} {
 		if strings.Contains(plan, text) {
 			t.Errorf("Plan Mode enables %q", text)
 		}

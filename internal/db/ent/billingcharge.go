@@ -29,6 +29,10 @@ type BillingCharge struct {
 	QuotaAmount string `json:"quota_amount,omitempty"`
 	// BalanceAmount holds the value of the "balance_amount" field.
 	BalanceAmount string `json:"balance_amount,omitempty"`
+	// ModelAlias holds the value of the "model_alias" field.
+	ModelAlias string `json:"model_alias,omitempty"`
+	// BalanceAfter holds the value of the "balance_after" field.
+	BalanceAfter string `json:"balance_after,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt int64 `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -64,7 +68,7 @@ func (*BillingCharge) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case billingcharge.FieldID, billingcharge.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case billingcharge.FieldAccountID, billingcharge.FieldSource, billingcharge.FieldCurrency, billingcharge.FieldAmount, billingcharge.FieldQuotaAmount, billingcharge.FieldBalanceAmount:
+		case billingcharge.FieldAccountID, billingcharge.FieldSource, billingcharge.FieldCurrency, billingcharge.FieldAmount, billingcharge.FieldQuotaAmount, billingcharge.FieldBalanceAmount, billingcharge.FieldModelAlias, billingcharge.FieldBalanceAfter:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -122,6 +126,18 @@ func (_m *BillingCharge) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field balance_amount", values[i])
 			} else if value.Valid {
 				_m.BalanceAmount = value.String
+			}
+		case billingcharge.FieldModelAlias:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field model_alias", values[i])
+			} else if value.Valid {
+				_m.ModelAlias = value.String
+			}
+		case billingcharge.FieldBalanceAfter:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field balance_after", values[i])
+			} else if value.Valid {
+				_m.BalanceAfter = value.String
 			}
 		case billingcharge.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -187,6 +203,12 @@ func (_m *BillingCharge) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("balance_amount=")
 	builder.WriteString(_m.BalanceAmount)
+	builder.WriteString(", ")
+	builder.WriteString("model_alias=")
+	builder.WriteString(_m.ModelAlias)
+	builder.WriteString(", ")
+	builder.WriteString("balance_after=")
+	builder.WriteString(_m.BalanceAfter)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))

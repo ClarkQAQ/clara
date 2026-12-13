@@ -4,13 +4,34 @@ import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
 import { libraryFilePathID } from './src/library-id'
-import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPath, settingsSection, workspaceReturnPath } from './src/settings-route'
+import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath } from './src/settings-route'
 import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
 
 const fileID = 'libfile_01h2xcejqtf2nbrexx3vqjhp41'
 const folderID = 'libfile_6r4gzcb060hjssvs1vyak7f3q5'
 
 describe('direct page routes', () => {
+  test('subscription and usage links open distinct tabs on one settings page', () => {
+    for (const tab of ['subscription', 'usage'] as const) {
+      const path = '/settings/' + tab
+      expect(settingsPath(tab)).toBe(path)
+      expect(isAppPage(path)).toBe(true)
+      expect(settingsSection(path + '/')).toBe(tab)
+      expect(settingsPageSection(tab)).toBe('subscription')
+    }
+    expect(settingsPageSection('balance')).toBe('balance')
+    expect(settingsPageSection('orders')).toBe('orders')
+  })
+
+  test('billing administration pages have independent destinations', () => {
+    for (const section of ['subscriptions', 'balances', 'redemptionCodes', 'orders'] as const) {
+      const path = adminPath(section)
+      expect(adminSection(path + '/')).toBe(section)
+      expect(isAppPage(path)).toBe(true)
+      expect(isManagementPath(path)).toBe(true)
+    }
+  })
+
   test('home, calendar, admin, and knowledge spaces share route definitions', () => {
     const route = {spaceId: 'team_01', pageId: 'notes.2'}
     const page = knowledgePath(route)

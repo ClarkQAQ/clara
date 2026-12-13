@@ -42,6 +42,10 @@ const (
 	EdgeAutomations = "automations"
 	// EdgeBillingAdjustments holds the string denoting the billing_adjustments edge name in mutations.
 	EdgeBillingAdjustments = "billing_adjustments"
+	// EdgeBillingOrders holds the string denoting the billing_orders edge name in mutations.
+	EdgeBillingOrders = "billing_orders"
+	// EdgeBillingPreferences holds the string denoting the billing_preferences edge name in mutations.
+	EdgeBillingPreferences = "billing_preferences"
 	// EdgeBillingCharges holds the string denoting the billing_charges edge name in mutations.
 	EdgeBillingCharges = "billing_charges"
 	// EdgeBillingReservations holds the string denoting the billing_reservations edge name in mutations.
@@ -147,6 +151,20 @@ const (
 	BillingAdjustmentsInverseTable = "billing_adjustments"
 	// BillingAdjustmentsColumn is the table column denoting the billing_adjustments relation/edge.
 	BillingAdjustmentsColumn = "account_id"
+	// BillingOrdersTable is the table that holds the billing_orders relation/edge.
+	BillingOrdersTable = "billing_orders"
+	// BillingOrdersInverseTable is the table name for the BillingOrder entity.
+	// It exists in this package in order to avoid circular dependency with the "billingorder" package.
+	BillingOrdersInverseTable = "billing_orders"
+	// BillingOrdersColumn is the table column denoting the billing_orders relation/edge.
+	BillingOrdersColumn = "account_id"
+	// BillingPreferencesTable is the table that holds the billing_preferences relation/edge.
+	BillingPreferencesTable = "billing_preferences"
+	// BillingPreferencesInverseTable is the table name for the BillingPreference entity.
+	// It exists in this package in order to avoid circular dependency with the "billingpreference" package.
+	BillingPreferencesInverseTable = "billing_preferences"
+	// BillingPreferencesColumn is the table column denoting the billing_preferences relation/edge.
+	BillingPreferencesColumn = "account_id"
 	// BillingChargesTable is the table that holds the billing_charges relation/edge.
 	BillingChargesTable = "billing_charges"
 	// BillingChargesInverseTable is the table name for the BillingCharge entity.
@@ -505,6 +523,34 @@ func ByBillingAdjustmentsCount(opts ...sql.OrderTermOption) OrderOption {
 func ByBillingAdjustments(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newBillingAdjustmentsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByBillingOrdersCount orders the results by billing_orders count.
+func ByBillingOrdersCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBillingOrdersStep(), opts...)
+	}
+}
+
+// ByBillingOrders orders the results by billing_orders terms.
+func ByBillingOrders(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBillingOrdersStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByBillingPreferencesCount orders the results by billing_preferences count.
+func ByBillingPreferencesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBillingPreferencesStep(), opts...)
+	}
+}
+
+// ByBillingPreferences orders the results by billing_preferences terms.
+func ByBillingPreferences(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBillingPreferencesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -925,6 +971,20 @@ func newBillingAdjustmentsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(BillingAdjustmentsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, BillingAdjustmentsTable, BillingAdjustmentsColumn),
+	)
+}
+func newBillingOrdersStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BillingOrdersInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BillingOrdersTable, BillingOrdersColumn),
+	)
+}
+func newBillingPreferencesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BillingPreferencesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BillingPreferencesTable, BillingPreferencesColumn),
 	)
 }
 func newBillingChargesStep() *sqlgraph.Step {

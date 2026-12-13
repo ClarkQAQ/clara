@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/accounttimezone"
 	"clara/internal/agent/prompts"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agenttickrun"
@@ -61,19 +60,20 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 	defer func() { j.researchCleanup.finish(ctx, err) }()
 	tools, cwd := s.assembleTools(j)
 	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval))
-	zone, err := accounttimezone.Read(ctx, s.DB.Client, j.account)
-	if err != nil {
-		return result, err
-	}
-	instruction, err := renderTickPrompt(input, tools, zone)
-	if err != nil {
-		return result, err
-	}
 	state, err := readRunCheckpoint(ctx, s.DB.Client, j.conversation, nil)
 	if err != nil {
 		return result, err
 	}
 	state.discardLegacyPrompt()
+	snapshot, zone, err := s.captureInputContext(ctx, j, cwd(), len(state.History), true)
+	if err != nil {
+		return result, err
+	}
+	state.PendingContext = append(state.PendingContext, snapshot)
+	instruction, err := renderTickPrompt(input, tools, zone)
+	if err != nil {
+		return result, err
+	}
 	memory, err := s.readMemoryChange(ctx, j, state)
 	if err != nil {
 		return result, err
@@ -82,7 +82,7 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 		state.PendingMemory = append(state.PendingMemory, *memory)
 	}
 	header := messageHeader{id: input.ID, event: "tick", channel: "internal", createdAt: input.StartedAt}
-	message := model.NewUserMessage(header.prepend(instruction))
+	message := model.NewUserMessage(header.prependAt(instruction, zone))
 	message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
 	state.appendPendingInputs(message)
 	language, err := s.languageModel(ctx, j.account, j.modelAlias, j.effort)

@@ -49,7 +49,7 @@ The activity line above the composer shows waiting, execution, compaction, or re
 
 New conversations start in Plan mode by default. Switch modes with Shift+Tab, `/agent`, or `/plan`. A completed proposal appears in a **Proposed Plan** card. Use Up/Down and Enter, or press 1–3, to approve it in the current conversation, approve it in a fresh conversation, or continue planning. Esc leaves the proposal available for review. Approval starts execution of that plan and keeps the input mode enabled.
 
-In Agent mode, file tools and Shell use the current user's OS permissions and can reach outside the project. Plan mode offers read-only and interaction tools plus Shell for diagnostics, tests, and builds that preserve tracked files and task-relevant state. Plan instructions restrict command use. The Shell process itself still runs with the current user's OS permissions.
+In both modes, file tools and Shell use the current user's OS permissions and can reach outside the project. Plan mode allows file searches, read-only MCP calls, Shell, SSH and delegation for investigation. Plan instructions limit commands to exploration, including diagnostics, tests and builds that preserve source files and task state. Clara blocks dedicated write tools at dispatch. The tool catalog stays the same when switching modes.
 
 ## Model and reasoning selection
 
@@ -139,7 +139,7 @@ While opening a conversation, Clara shows the MCP server currently connecting an
 
 ## Delegated tasks
 
-Clara delegates only when authorized by the user or applicable instructions. Task names use up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. The built-in `general` role can implement and run commands. `explorer` and `reviewer` inspect files read-only without Shell.
+Clara delegates only when authorized by the user or applicable instructions. Task names use up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. Standalone `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
 
 `spawn_agent` returns a task ID for subsequent controls. `subagent_task` waits for one result and keeps the child open. Set `timeout_ms` in milliseconds. After a timeout the child keeps running, so use `list_agents` to check its state and wait again. Use `send_message` to steer running work, `followup_task` to continue finished work, and `interrupt_agent` to interrupt work while keeping the session. Read and verify the result before calling `close_agent`, which ends the task and its descendants. Filesystem changes remain shared.
 

@@ -92,7 +92,7 @@ func TestPersonalAgentNameRefreshesDuringActiveTurn(t *testing.T) {
 	}
 	first, second := language.calls[0], language.calls[1]
 	requirePromptText(t, requireDeveloperPrefix(t, first), promptJSON(oldName))
-	policy := requireDeveloperPrefix(t, second)
+	policy := promptLayerText(second, model.MessageRoleDeveloper)
 	requirePromptText(t, policy, promptJSON(newName), "A `profile.name_changed` event",
 		`You may briefly and naturally acknowledge the change`, `message_send to channel="web"`, `omit reply_to`)
 	if strings.Contains(policy, promptJSON(oldName)) || strings.Contains(policy, "</identity>") {
@@ -144,7 +144,7 @@ func TestPersonalAgentNameChangeWaitsForResumeAndModel(t *testing.T) {
 	if _, err := s.ControlClara(ctx, "one", personal.ID, "restart"); err != nil {
 		t.Fatal(err)
 	}
-	s.SelectModel = func(context.Context, *ent.Tx, string, string) (string, error) { return "", relay.ErrModel }
+	s.SelectModel = func(context.Context, *ent.Tx, string, string, string) (string, error) { return "", relay.ErrModel }
 	if err := s.Clara.promoteEvents(ctx); err != nil {
 		t.Fatal(err)
 	}

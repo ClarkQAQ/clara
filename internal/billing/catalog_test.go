@@ -1,0 +1,165 @@
+package billing_test
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"testing"
+	"time"
+
+	"clara/internal/audit"
+	"clara/internal/billing"
+	"clara/internal/db/ent/account"
+	"clara/internal/testutil/postgresfixture"
+)
+
+func TestCatalogRightsAndQuotaChanges(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkCatalog(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { checkCatalog(t, postgresfixture.DSN(t)) })
+}
+
+func checkCatalog(t *testing.T, dsn string) {
+	ctx := t.Context()
+	svc, catalog, now := newBillingFixture(t, dsn)
+	save := func() {
+		t.Helper()
+		var err error
+		catalog, err = svc.SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkRights := func(personal bool, storage int64, models ...string) {
+		t.Helper()
+		rights, err := billing.ResolveRights(ctx, svc.DB.Client, accountID, now.UnixMilli())
+		if err != nil || rights.PersonalAgent != personal || rights.StorageBytes != storage || !slices.Equal(rights.ModelIDs, models) {
+			t.Fatalf("rights = %+v, %v", rights, err)
+		}
+		pred, err := billing.PersonalAgentAccounts(ctx, svc.DB.Client, now.UnixMilli())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if enabled, err := svc.DB.Account.Query().Where(account.IDEQ(accountID), pred).Exist(ctx); err != nil || enabled != personal {
+			t.Fatalf("scheduler rights = %v, %v", enabled, err)
+		}
+	}
+	catalog.Base = billing.Rights{StorageBytes: 100}
+	catalog.Tiers[0].Rights = billing.Rights{PersonalAgent: true, StorageBytes: 500, ModelIDs: []string{"model/private"}}
+	save()
+	checkRights(false, 100)
+	initial := update(t, svc, billing.AccountUpdate{Operation: "open", TierID: "pro", IdempotencyKey: "open", BalanceDelta: "1"})
+	checkRights(true, 500, "model/private")
+	first, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish(t, svc, first, "3")
+	inFlight, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog.Base.StorageBytes = 200
+	catalog.Tiers[0].InheritStorage = true
+	catalog.Tiers[0].Rights.PersonalAgent = false
+	catalog.Tiers[0].Windows[0].Amount = "7"
+	catalog.Tiers[0].Windows[1] = billing.QuotaWindow{ID: "daily", Name: "Daily", Period: 24 * time.Hour, Amount: "6"}
+	save()
+	checkRights(false, 200, "model/private")
+	current := overview(t, svc)
+	if current.Subscription.ID != initial.Subscription.ID || len(current.Windows) != 2 || current.Windows[0].Used != "3" || current.Windows[0].Remaining != "4" || current.Windows[1].ID != "daily" || current.Windows[1].Used != "0" {
+		t.Fatalf("edited windows = %+v", current.Windows)
+	}
+	catalog.Tiers[0].Windows = nil
+	catalog.Tiers[0].BalanceOnly = true
+	save()
+	if charge := finish(t, svc, inFlight, "4"); charge.QuotaAmount != "4" || charge.BalanceAmount != "0" {
+		t.Fatalf("late charge = %+v", charge)
+	}
+	if value := overview(t, svc); !value.Subscription.BalanceOnly || len(value.Windows) != 0 || value.Balance != "1" {
+		t.Fatalf("balance only = %+v", value)
+	}
+	paid, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish(t, svc, paid, "1")
+	catalog.Tiers[0].BalanceOnly = false
+	catalog.Tiers[0].Unlimited = true
+	catalog.Tiers[0].Archived = true
+	catalog.Tiers[0].Rights.PersonalAgent = true
+	save()
+	checkRights(true, 200, "model/private")
+	unlimited, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish(t, svc, unlimited, "22")
+	*now = time.UnixMilli(initial.Subscription.EndsAt)
+	checkRights(false, 200)
+	if _, err := reserve(t, svc, *now); !errors.Is(err, billing.ErrInsufficient) {
+		t.Fatalf("expired allowance: %v", err)
+	}
+}
+
+func TestBalanceEntriesCursors(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkBalanceEntries(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { checkBalanceEntries(t, postgresfixture.DSN(t)) })
+}
+
+func checkBalanceEntries(t *testing.T, dsn string) {
+	ctx := t.Context()
+	svc, _, now := newBillingFixture(t, dsn)
+	for i := range 57 {
+		input := billing.AccountUpdate{IdempotencyKey: fmt.Sprintf("adjust_%d", i), BalanceDelta: "1.1"}
+		update(t, svc, input)
+		id, err := reserve(t, svc, *now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		finish(t, svc, id, "0.1")
+	}
+	if _, err := svc.DB.RequestLog.Delete().Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.DB.AuditEntry.Delete().Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	filter := billing.BalanceFilter{AccountID: accountID, From: now.UnixMilli()}
+	for {
+		entries, cursor, err := svc.BalanceEntries(ctx, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			key := e.Reference
+			if key == "" || seen[key] || e.BalanceAfter == "" || e.Currency != "CNY" || e.AccountID != accountID {
+				t.Fatalf("missing or duplicate balance entry = %+v", e)
+			}
+			seen[key] = true
+			if e.Kind == "model" && (e.Delta != "-0.1" || e.ModelAlias != "model") {
+				t.Fatalf("incorrect debit = %+v", e)
+			}
+			if e.Kind == "adjustment" && e.Delta != "1.1" {
+				t.Fatalf("incorrect credit = %+v", e)
+			}
+		}
+		if cursor == "" {
+			break
+		}
+		filter.Cursor = cursor
+	}
+	if len(seen) != 114 {
+		t.Fatalf("mixed-source item count = %d", len(seen))
+	}
+	entries, cursor, err := svc.BalanceEntries(ctx, billing.BalanceFilter{Kind: "model"})
+	if err != nil || len(entries) != 50 || cursor == "" || entries[0].BalanceAfter != "57" {
+		t.Fatalf("first debit page = %v, %s, %v", entries, cursor, err)
+	}
+	if entries, _, err := svc.BalanceEntries(ctx, billing.BalanceFilter{Until: now.UnixMilli()}); err != nil || len(entries) > 0 {
+		t.Fatalf("exclusive upper bound = %v, %v", entries, err)
+	}
+	if _, _, err := svc.BalanceEntries(ctx, billing.BalanceFilter{Cursor: "bad"}); !errors.Is(err, billing.ErrInvalid) {
+		t.Fatalf("invalid cursor: %v", err)
+	}
+}

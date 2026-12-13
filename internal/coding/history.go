@@ -34,37 +34,47 @@ func (c *Conversation) messageSearch() tool.Tool {
 func (c *Conversation) Fold(ctx context.Context) error {
 	c.sessionMu.RLock()
 	defer c.sessionMu.RUnlock()
-	return c.Session.RewriteHistory(ctx, func(history []model.Message) ([]model.Message, error) {
-		return prompt.FoldHistory(history, "Earlier exchanges were folded. Use message_search to retrieve their text when needed.")
-	})
+	return c.fold(ctx)
 }
 
 func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, review bool) (appwire.ContextSnapshot, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	role := ""
-	if review {
+	var preview prompt.Window
+	options := preparation{inspect: true, preview: &preview}
+	if turn := c.Store.ActiveTurn(); turn != nil && turn.PlanID != "" {
+		plan, document, err := c.Store.PlanDocument(ctx, turn.PlanID, false)
+		if err != nil {
+			return appwire.ContextSnapshot{}, err
+		}
+		options.tracked = &planRun{PlanExecution: session.PlanExecution{Plan: plan}, document: document}
+		mode = prompt.Execute
+	} else if review {
 		mode, role = prompt.Plan, "reviewer"
 	}
 	c.sessionMu.RLock()
-	history, window := c.Session.PromptSnapshot()
+	history, window, inputs := c.Session.PromptSnapshotWithInputs()
 	c.sessionMu.RUnlock()
-	prepare := c.prepare(mode, role, c.model, c.items, c.plan, true, preparation{inspect: true})
-	_, prepared, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window})
+	prepare := c.prepare(mode, role, c.model, c.items, c.plan, true, options)
+	_, prepared, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window, Inputs: inputs})
 	if err != nil {
 		return appwire.ContextSnapshot{}, err
 	}
-	definitions := toolDefinitions(prepared.Tools)
+	definitions := core.ToolDefinitions(prepared.Tools)
 	tokens, err := prompt.MeasureBreakdown(prepared.Messages, definitions)
 	if err != nil {
 		return appwire.ContextSnapshot{}, err
 	}
 	budget := c.compactor(profileOf(c.model))
+	active, injections := preview.Inspect(prompt.Default("base"))
 	snapshot := appwire.ContextSnapshot{
 		Model: c.model.Model(), Mode: string(mode), ContextWindow: budget.BudgetTokens,
 		CompactionThreshold: budget.TriggerTokens, Tokens: appwire.ContextTokens(tokens),
 		Prompt: []appwire.ContextMessage{}, History: []appwire.ContextMessage{}, Tools: []appwire.ContextTool{},
+		PromptSections: contextPrompts(active, c.Host.Config.Redact), Injections: contextPrompts(injections, c.Host.Config.Redact),
 	}
+	snapshot.LastPrefix = (*appwire.ContextPrefix)(preview.LastPrefix())
 	for _, message := range prepared.Messages {
 		entry := contextMessage(message, c.Host.Config.Redact)
 		if entry.Kind == "context" {
@@ -77,11 +87,7 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 	snapshot.HistoryTotal = len(snapshot.History)
 	snapshot.History = snapshot.History[max(0, len(snapshot.History)-historyLimit):]
 	for _, definition := range definitions {
-		schema := definition.InputSchema
-		if schema == nil {
-			schema = map[string]any{"type": "object", "properties": definition.Parameters, "required": definition.Required}
-		}
-		body, err := json.Marshal(schema)
+		body, err := json.Marshal(definition.InputSchema)
 		if err != nil {
 			return appwire.ContextSnapshot{}, err
 		}
@@ -90,6 +96,15 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 		})
 	}
 	return snapshot, nil
+}
+
+func contextPrompts(previews []prompt.Preview, redact func(string) string) []appwire.ContextPrompt {
+	sections := make([]appwire.ContextPrompt, len(previews))
+	for i, p := range previews {
+		p.Text, p.Source, p.Scope = redact(p.Text), redact(p.Source), redact(p.Scope)
+		sections[i] = appwire.ContextPrompt(p)
+	}
+	return sections
 }
 
 func contextMessage(message model.Message, redact func(string) string) appwire.ContextMessage {

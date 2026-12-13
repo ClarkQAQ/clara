@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"clara/internal/agent"
+	"clara/internal/billing"
 	"clara/internal/channel/wire"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/channelbinding"
@@ -147,6 +148,10 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 		}
 		if chat.AccountID != binding.Account {
 			return nil
+		}
+		rights, err := billing.ResolveRights(ctx, tx.Client(), binding.Account, time.Now().UnixMilli())
+		if err != nil || !rights.PersonalAgent {
+			return err
 		}
 		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
 			channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).OnlyID(ctx)
@@ -351,6 +356,9 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 		}
 		if value.Locked {
 			return agent.ErrLocked
+		}
+		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
 		}
 		if turn != "" {
 			if _, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation)).OnlyID(ctx); err != nil {

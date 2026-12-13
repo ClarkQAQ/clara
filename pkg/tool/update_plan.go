@@ -56,27 +56,28 @@ func (p *MemoryPlan) SetPlan(_ context.Context, state PlanState) error {
 	return nil
 }
 
+const GetPlanDescription = "Read the execution checklist and any active approved plan."
+
 func UpdatePlan(store PlanStore) Tool {
-	return Func(Definition{Name: "update_plan", Description: "Update the execution checklist. Keep at most one step in progress.", Effects: []Effect{EffectState}},
-		func(ctx context.Context, state PlanState) (Result, error) {
-			progress, err := validateChecklist(state)
-			if err != nil {
-				return Result{}, err
-			}
-			if progress > 1 {
-				return ErrorResult("Keep at most one step in progress."), nil
-			}
-			if err := store.SetPlan(ctx, state); err != nil {
-				return Result{}, err
-			}
-			return TextResult("Plan updated."), nil
-		})
+	return UpdateTrackedPlan(func(ctx context.Context, update PlanUpdate) error {
+		if update.Status != "" || update.Summary != "" {
+			return errs.New(errs.CodeInvalidArgument, "status and summary require an active approved plan")
+		}
+		if update.Steps == nil {
+			return errs.New(errs.CodeInvalidArgument, "provide the execution checklist in plan")
+		}
+		state, err := ValidatePlanUpdate(PlanState{}, update)
+		if err != nil {
+			return err
+		}
+		return store.SetPlan(ctx, state)
+	})
 }
 
 func UpdateTrackedPlan(apply func(context.Context, PlanUpdate) error) Tool {
 	return Func(Definition{
 		Name: "update_plan", Effects: []Effect{EffectState},
-		Description: "Track the approved plan's steps. Set status to completed only after verifying every step and providing a summary of the verification. Use blocked with a summary when progress needs input or an external change. Omit plan to keep the current checklist.",
+		Description: "Update the execution checklist in plan. Keep at most one step in progress. Only during approved plan execution, you may omit plan to keep the current checklist and report status with a summary. Use completed after verifying every step or blocked when progress needs input or an external change.",
 	}, func(ctx context.Context, update PlanUpdate) (Result, error) {
 		if err := apply(ctx, update); err != nil {
 			return Result{}, err
@@ -135,7 +136,7 @@ func validateChecklist(state PlanState) (int, error) {
 }
 
 func GetPlan(store PlanStore) Tool {
-	return Func(Definition{Name: "get_plan", Description: "Read the execution checklist.", Effects: []Effect{EffectRead}, ParallelSafe: true},
+	return Func(Definition{Name: "get_plan", Description: GetPlanDescription, Effects: []Effect{EffectRead}, ParallelSafe: true},
 		func(ctx context.Context, _ struct{}) (Result, error) {
 			state, err := store.GetPlan(ctx)
 			if err != nil {
@@ -146,7 +147,24 @@ func GetPlan(store PlanStore) Tool {
 		})
 }
 
-// PlanOnly restricts a planning turn to reads and user interaction.
+// PlanExploration authorizes investigation and delegation without enabling write tools.
+func PlanExploration(ctx context.Context, info model.ToolInfo, call model.ToolCall) error {
+	switch info.Effect {
+	case EffectExecute:
+		if info.Name == "exec_command" || info.Name == "write_stdin" {
+			return ctx.Err()
+		}
+	case EffectState:
+		switch info.Name {
+		case "pwd", "spawn_agent", "subagent_task", "send_message", "followup_task",
+			"wait_agent", "interrupt_agent", "close_agent", "list_acp_sessions":
+			return ctx.Err()
+		}
+	}
+	return PlanOnly(ctx, info, call)
+}
+
+// PlanOnly restricts a turn to reads and user interaction.
 func PlanOnly(ctx context.Context, info model.ToolInfo, _ model.ToolCall) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -157,7 +175,7 @@ func PlanOnly(ctx context.Context, info model.ToolInfo, _ model.ToolCall) error 
 	return errs.New(errs.CodeForbidden, "this tool is unavailable in Plan Mode")
 }
 
-// PlanTools selects the tools a planning step may advertise.
+// PlanTools selects the tools allowed by the strict PlanOnly policy.
 func PlanTools(items []core.AgentTool) []core.AgentTool {
 	out := make([]core.AgentTool, 0, len(items))
 	for _, tool := range items {

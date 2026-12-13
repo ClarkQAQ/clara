@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -296,14 +295,23 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	items := c.items
 	checklist := c.plan
 	if tracked != nil {
-		items = slices.DeleteFunc(slices.Clone(items), func(item modelapi.AgentTool) bool {
-			name := item.Info().Name
-			return name == "get_plan" || name == "update_plan"
-		})
-		items = append(items, c.trackedPlanTools(tracked.Plan.ID)...)
+		read, update := c.trackedPlanTools(tracked.Plan.ID)
+		items = slices.Clone(items)
+		for i, item := range items {
+			switch item.Info().Name {
+			case "get_plan":
+				items[i] = read
+			case "update_plan":
+				items[i] = update
+			}
+		}
 		checklist = nil
 	}
-	call := core.AgentStreamCall{PrepareStep: c.prepare(mode, role, c.model, items, checklist, true, preparation{compaction: &compaction, tracked: tracked})}
+	options := preparation{compaction: &compaction, tracked: tracked}
+	call := core.AgentStreamCall{
+		CaptureInput: c.captureInput(mode, role, c.model, items, true, options),
+		PrepareStep:  c.prepare(mode, role, c.model, items, checklist, true, options),
+	}
 	retries := 3
 	if n := c.CurrentConfig().Connection().RequestMaxRetries; n != nil {
 		retries = *n
@@ -368,8 +376,10 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	call.OnHistory = func([]modelapi.Message) error {
 		return c.Session.Emit(context.Background(), session.ContextCompactedKind, compaction)
 	}
-	if mode == prompt.Plan {
-		call.AuthorizeTool = planToolAuthorizer(planShellEnabled(role, true))
+	if review {
+		call.AuthorizeTool = toolapi.PlanOnly
+	} else if mode == prompt.Plan {
+		call.AuthorizeTool = toolapi.PlanExploration
 	} else if tracked != nil {
 		call.FollowUp = func() []modelapi.Message {
 			state, _, ok := c.Store.TrackedPlan(tracked.Plan.ID)
@@ -387,6 +397,9 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 		}
 		switch result.ToolName {
 		case "update_plan":
+			if _, failed := modelapi.AsToolResultOutputType[modelapi.ToolResultOutputContentError](result.Result); failed {
+				return nil
+			}
 			var plan toolapi.PlanState
 			if tracked != nil {
 				_, plan, _ = c.Store.TrackedPlan(tracked.Plan.ID)
@@ -446,73 +459,57 @@ func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) 
 
 type preparation struct {
 	inspect    bool
+	preview    *prompt.Window
 	compact    bool
 	compaction *session.Compaction
 	assignment *prompt.Fragment
 	tracked    *planRun
 }
 
-func planShellEnabled(role string, foreground bool) bool {
-	return foreground && role == ""
-}
-
-func planToolAuthorizer(allowShell bool) core.ToolAuthorizer {
-	if !allowShell {
-		return toolapi.PlanOnly
-	}
-	return func(ctx context.Context, info modelapi.ToolInfo, call modelapi.ToolCall) error {
-		if info.Effect == toolapi.EffectExecute && (info.Name == "exec_command" || info.Name == "write_stdin") {
-			return ctx.Err()
-		}
-		return toolapi.PlanOnly(ctx, info, call)
-	}
-}
-
-func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *toolapi.MemoryPlan, foreground bool, options preparation) core.PrepareStepFunction {
-	allowPlanShell := mode == prompt.Plan && planShellEnabled(role, foreground)
+func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *toolapi.MemoryPlan, foreground bool, options preparation) core.PrepareStepFunction {
 	base := prompt.Default("base")
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+		mode := inputMode
+		if foreground {
+			ctx = toolapi.WithPlanMode(ctx, mode == prompt.Plan && role != "reviewer")
+		} else if toolapi.InPlanMode(ctx) {
+			mode = prompt.Plan
+		}
+		readOnly := readOnlyRole(role) && !toolapi.InPlanMode(ctx)
 		if options.compaction != nil {
 			*options.compaction = session.Compaction{}
 		}
-		rules, err := c.Workspace.instructionFragments(ctx, c.Host.Config.Home)
+		history := step.Messages
+		window, err := prompt.LoadWindow(step.ContextState)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
-		skills, skillTools, err := c.Workspace.skills(ctx, c.Host.Config.Home)
+		window = migrateEnvironmentWindow(window)
+		inputs, err := decodeInputSnapshots(step.Inputs)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
 		profile := profileOf(model)
-		items := slices.Clone(registered)
-		if profile.Images() {
-			items = append(items, c.imageTool(profile))
-		}
-		if skillTools != nil {
-			items = append(items, skillTools...)
-		}
-		if foreground && mode == prompt.Execute {
-			items = append(items, c.mcp.Tools()...)
-		}
-		items = c.configureTools(items, profile)
-		overrides := map[string]string{}
-		overrides["tasks"] = prompt.Default("tasks") + "\n\nClara built-in roles: general can implement changes and run commands; explorer and reviewer are read-only and cannot run Shell commands. Configured external ACP roles are listed separately when available. Do not invent roles such as worker or planner. A minimal read-only delegation is spawn_agent {\"task_name\":\"repo_survey\",\"role\":\"explorer\",\"message\":\"Inspect go.mod and the top-level directories using file tools. Do not modify files. Report the module name and directory responsibilities with supporting paths.\"}. After it returns an id, wait with wait_agent {\"target\":\"<returned id>\",\"timeout_ms\":10000}. Use the returned id, not the placeholder."
-		overrides["workspace_rules"] = prompt.Default("workspace_rules") + "\nClara Code already injects global instructions and current-directory project rules. fs_instructions queries project files only; no project instructions does not mean no global instructions. For new files, query the destination path before writing."
-		if role == "reviewer" && foreground {
-			items = append(items, c.Workspace.reviewTool())
-			overrides["review"] = prompt.Default("review") + "\nCall review_changes to inspect staged, unstaged and untracked changes. " +
-				"Read untracked text with the read tool. Report actionable findings with file and line locations, or state that none were found."
-		}
-		if mode == prompt.Plan {
-			authorize := planToolAuthorizer(allowPlanShell)
-			items = slices.DeleteFunc(items, func(item modelapi.AgentTool) bool {
-				return authorize(context.Background(), item.Info(), modelapi.ToolCall{}) != nil
+		items := c.requestTools(registered, foreground, readOnly, profile)
+		var fragments []prompt.Fragment
+		switch {
+		case len(inputs) > 0:
+			if !foreground && window.Version == 0 {
+				// A child owns its initial role and policy even before copied history.
+				inputs[0].At = 0
+			}
+			fragments = slices.Clone(inputs[len(inputs)-1].Fragments)
+		case !window.Matches(history) || step.StepNumber == 0 && !options.compact && (!options.inspect || c.Store.ActiveTurn() == nil):
+			fragments, err = c.inputFragments(ctx, mode, role, items, foreground, readOnly, options)
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+		default:
+			fragments = slices.DeleteFunc(slices.Clone(window.Snapshot), func(f prompt.Fragment) bool {
+				return f.Role == modelapi.MessageRoleUser && f.Lifecycle == "step"
 			})
 		}
-		config := prompt.Config{Mode: mode, Role: role, Tools: items, Overrides: overrides, Parameters: c.promptParameters()}
-		fragments := append(c.hostPolicies(mode, role, foreground, allowPlanShell), prompt.Policy(config)...)
-		fragments = append(fragments, rules...)
-		fragments = append(fragments, c.environmentFragments(mode == prompt.Plan && !allowPlanShell)...)
+		fragments = append(fragments, c.workspaceEnvironment(readOnly)...)
 		state := prompt.Context{}
 		if plan != nil {
 			list, err := plan.GetPlan(ctx)
@@ -525,11 +522,10 @@ func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.Lan
 		}
 		if tracked := options.tracked; tracked != nil {
 			if plan, checklist, ok := c.Store.TrackedPlan(tracked.Plan.ID); ok {
-				state.Plan = tracked.document + "\n\n" + jsonText(planContext(plan, checklist)) +
-					"\nUse update_plan to record progress. Use status completed with verification evidence after all acceptance criteria are met, or blocked with the concrete blocker when progress requires outside input."
+				state.Plan = jsonText(planContext(plan, checklist))
 			}
 		}
-		if foreground && mode == prompt.Execute {
+		if foreground && !readOnly {
 			if tasks, err := c.backend.List(ctx); err == nil && len(tasks) > 0 {
 				for i := range tasks {
 					tasks[i].Result = ""
@@ -543,69 +539,52 @@ func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.Lan
 		if terminals := c.terminalSummaries(); len(terminals) > 0 {
 			fragments = append(fragments, prompt.Fragment{Kind: "background_terminals", Source: "current process", Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: jsonText(terminals)})
 		}
-		if c.Store.Meta().LegacyPathContext {
-			fragments = append(fragments, prompt.Fragment{Kind: "path_migration", Source: "host", Lifecycle: "session", Role: modelapi.MessageRoleUser, Text: "Older transcript entries used /foo to mean a file under " + c.Workspace.Root + ". That old virtual mapping no longer applies. Re-resolve the target and read it again before editing; old snapshots are invalid. New calls use native host paths."})
-		}
-		if len(skills) > 0 {
-			var catalog strings.Builder
-			for _, skill := range skills {
-				fmt.Fprintf(&catalog, "- %s: %s (source: %s)\n", skill.Name, skill.Description, skill.Source)
-			}
-			fragments = append(fragments, prompt.Fragment{Kind: "skills", Source: "skill discovery", Scope: c.Workspace.Cwd, Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: catalog.String()})
-		}
-		if foreground && mode == prompt.Execute && len(c.Host.Config.ACP) > 0 {
-			names := make([]string, 0, len(c.Host.Config.ACP))
-			for name := range c.Host.Config.ACP {
-				names = append(names, name)
-			}
-			slices.Sort(names)
-			fragments = append(fragments, prompt.Fragment{Kind: "external_agents", Source: "host configuration", Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: jsonText(names)})
-		}
-		history := step.Messages
-		if options.assignment != nil {
-			fragments = append(fragments, *options.assignment)
-		}
+		fragments = options.withApprovedPlan(history, fragments)
 		compactor := c.compactor(profile)
-		compactor.Force = options.compact
-		window, err := prompt.LoadWindow(step.ContextState)
-		if err != nil {
-			return ctx, core.PrepareStepResult{}, err
-		}
-		window = migrateEnvironmentWindow(window)
-		current := fragments
-		if compactor.Force && window.Matches(history) {
-			current = window.Snapshot
-		}
-		request, nextWindow, err := window.PrepareWithBase(history, current, base)
+		request, nextWindow, err := window.PrepareInputs(history, fragments, base, inputs)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
 		if options.inspect {
+			if options.preview != nil {
+				*options.preview = nextWindow
+			}
 			if compactor.Project != nil {
 				request = compactor.Project(request)
 			}
 			return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request}, nil
 		}
+		compactor.Force = options.compact || nextWindow.NeedsCompaction()
 		compactor.Transcript = nextWindow.Prefix
-		compactor.Assemble = func(messages []modelapi.Message) ([]modelapi.Message, error) {
-			assembled, _, err := window.Prepare(messages, current)
+		compactor.Assemble = nextWindow.Prefix
+		var compactedWindow prompt.Window
+		compactor.AssembleCompacted = func(messages []modelapi.Message, anchors []int) ([]modelapi.Message, error) {
+			mapped, err := nextWindow.Remap(messages, anchors)
+			if err != nil {
+				return nil, err
+			}
+			current := options.withApprovedPlan(messages, mapped.Snapshot)
+			var assembled []modelapi.Message
+			assembled, compactedWindow, err = mapped.Prepare(messages, current)
 			return assembled, err
 		}
-		compactor.AssembleCompacted = func(messages []modelapi.Message, _ []int) ([]modelapi.Message, error) {
-			assembled, _, err := (prompt.Window{}).Prepare(messages, fragments)
-			return assembled, err
-		}
-		definitions := toolDefinitions(items)
+		definitions := core.ToolDefinitions(items)
 		wireAPI := c.CurrentConfig().Connection().WireAPI
 		signature, err := requestSignature(model, wireAPI, profile.Images(), base, definitions)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
-		if !compactor.Force {
+		if !options.compact {
 			activeHistory, activeRequest := history, request
 			if len(step.Steps) == 0 {
 				pending := prompt.ActiveTurn(history)
+				if len(inputs) > 0 {
+					pending = min(pending, inputs[0].At)
+				}
 				compactor.PendingFrom = &pending
+				if pending == 0 {
+					compactor.Force = false
+				}
 				activeHistory = history[:pending]
 				activeRequest, err = compactor.Transcript(activeHistory)
 				if err != nil {
@@ -635,14 +614,16 @@ func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.Lan
 			return ctx, core.PrepareStepResult{}, err
 		}
 		if compacted != nil {
-			request, nextWindow, err = (prompt.Window{}).PrepareWithBase(compacted, fragments, base)
+			request, nextWindow, err = compactedWindow.PrepareWithBase(compacted, compactedWindow.Snapshot, base)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			projected := request
-			if compactor.Project != nil {
-				projected = compactor.Project(request)
-			}
+		}
+		projected := request
+		if compactor.Project != nil {
+			projected = compactor.Project(request)
+		}
+		if compacted != nil {
 			estimate, err := prompt.Measure("", projected, definitions)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
@@ -650,6 +631,7 @@ func (c *Conversation) prepare(mode prompt.Mode, role string, model modelapi.Lan
 			nextWindow.CompactedTokens = new(estimate.Tokens)
 		}
 		nextWindow.RequestSignature = signature
+		nextWindow.Observe(projected, definitions, signature)
 		checkpoint, err := nextWindow.Marshal()
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
@@ -683,7 +665,7 @@ func (c *Conversation) Compact(ctx context.Context, modes ...prompt.Mode) error 
 	if old.Active() != nil {
 		return errors.New("finish or cancel the current turn before compacting")
 	}
-	history := old.Messages()
+	history, window, inputs := old.PromptSnapshotWithInputs()
 	if len(history) == 0 {
 		return errors.New("there is no conversation to compact")
 	}
@@ -693,7 +675,7 @@ func (c *Conversation) Compact(ctx context.Context, modes ...prompt.Mode) error 
 	}
 	var compaction session.Compaction
 	prepare := c.prepare(mode, "", c.model, c.items, c.plan, true, preparation{compact: true, compaction: &compaction})
-	_, result, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: old.ContextState()})
+	_, result, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window, Inputs: inputs})
 	if err != nil {
 		return err
 	}
@@ -752,10 +734,6 @@ func (c *Conversation) QueueFiles(ctx context.Context, run *core.Run, text strin
 	if err != nil {
 		return false, err
 	}
-	attachments, err := AttachmentsFromFiles(c.Host.Config.Home, files)
-	if err != nil {
-		return false, err
-	}
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -767,5 +745,5 @@ func (c *Conversation) QueueFiles(ctx context.Context, run *core.Run, text strin
 	if err != nil {
 		return false, err
 	}
-	return true, c.Store.RecordFiles(run.ID, text, attachments)
+	return true, nil
 }

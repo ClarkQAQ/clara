@@ -62,6 +62,9 @@ func (r *ResidentRuntime) SetUserMessageReaction(ctx context.Context, account, c
 		if _, err := lockOwnedConversation(ctx, r.service.DB, tx, account, conversation); err != nil {
 			return err
 		}
+		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
+		}
 		state, err = r.setMessageReaction(ctx, tx, account, conversation, "", messageID, canonical)
 		return err
 	})

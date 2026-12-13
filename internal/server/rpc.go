@@ -70,7 +70,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, auth.ErrCredentials):
 		code = connect.CodeUnauthenticated
-	case errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
+	case errors.Is(err, agent.ErrPersonalAgent), errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
 	case errors.Is(err, authzen.ErrDenied), errors.Is(err, auth.ErrNostrDisabled):
 		code = connect.CodePermissionDenied
@@ -97,7 +97,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		errors.Is(err, auth.ErrMFAChallenge), errors.Is(err, auth.ErrMFAReauthRequired), errors.Is(err, auth.ErrAuthenticatorEnabled), errors.Is(err, auth.ErrAuthenticatorMissing),
 		errors.Is(err, auth.ErrPasskeyChallenge), errors.Is(err, auth.ErrEmailChangeUnavailable), errors.Is(err, auth.ErrOIDCProvider):
 		code = connect.CodeFailedPrecondition
-	case errors.Is(err, agent.ErrTokenQuota), errors.Is(err, blob.ErrQuota), errors.Is(err, auth.ErrEmailChangeCooldown),
+	case errors.Is(err, blob.ErrQuota), errors.Is(err, auth.ErrEmailChangeCooldown),
 		errors.Is(err, auth.ErrMFAAttempts),
 		errors.Is(err, auth.ErrPasskeyLimit), errors.Is(err, auth.ErrPasskeyBusy), errors.Is(err, auth.ErrOIDCLimit):
 		code = connect.CodeResourceExhausted

@@ -372,6 +372,9 @@ func (r *ResidentRuntime) lockResidentEffect(ctx context.Context, tx *ent.Tx, ac
 	if _, err := lockOwnedConversation(ctx, r.service.DB, tx, account, owner); err != nil {
 		return err
 	}
+	if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+		return err
+	}
 	if _, err := tx.ResidentAgent.Query().Where(residentagent.ConversationIDEQ(owner), residentagent.AccountIDEQ(account)).OnlyID(ctx); err != nil {
 		return err
 	}

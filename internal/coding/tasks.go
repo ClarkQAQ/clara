@@ -19,6 +19,10 @@ func taskTools(backend tool.TaskBackend) []modelapi.AgentTool {
 		tool.InterruptAgent(backend), tool.CloseAgent(backend)}
 }
 
+func readOnlyRole(role string) bool {
+	return role == "explorer" || role == "reviewer"
+}
+
 func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
 	meta := c.Store.Meta()
 	name, effort := meta.Model, meta.Effort
@@ -29,7 +33,7 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 		effort = spec.Reasoning
 	}
 	role := strings.ToLower(spec.Role)
-	if (role == "explorer" || role == "reviewer") && spec.Reasoning == "" {
+	if spec.Reasoning == "" && (readOnlyRole(role) || tool.InPlanMode(ctx) && spec.Model == "") {
 		effort = c.ModeEffort(prompt.Plan)
 	}
 	model, err := c.currentModel(ctx, name, effort)
@@ -37,26 +41,37 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 		return tool.TaskSetup{}, err
 	}
 	files := c.Workspace.files()
-	items := []modelapi.AgentTool{files.List(), files.Stat(), files.Instructions(), files.Read(), files.Glob(), files.Grep()}
-	mode := prompt.Execute
-	switch role {
-	case "explorer", "reviewer":
-		mode = prompt.Plan
-	case "", "general":
-		items = append(files.All(), c.command(c.commands.ExecCommand(), "task:"+spec.Name), c.command(c.commands.WriteStdin(), "task:"+spec.Name))
-		items = append(items, taskTools(scope)...)
+	var items []modelapi.AgentTool
+	switch {
+	case readOnlyRole(role):
+		items = []modelapi.AgentTool{files.List(), files.Stat(), files.Instructions(), files.Read(), files.Glob(), files.Grep()}
+	case role == "" || role == "general":
+		items = append(files.All(), taskTools(scope)...)
 	default:
 		return tool.TaskSetup{}, errs.New(errs.CodeInvalidArgument, "use general, explorer, reviewer or a configured external ACP role")
 	}
+	items = append(items, c.command(c.commands.ExecCommand(), "task:"+spec.Name), c.command(c.commands.WriteStdin(), "task:"+spec.Name))
 	items = hostPathTools(items)
 	assignment := prompt.Fragment{Kind: "task_assignment", Source: "host task manager", Scope: spec.Name, Lifecycle: "session", Role: modelapi.MessageRoleUser, Text: jsonText(struct {
 		Name, Role    string
 		ForkedHistory bool
 	}{spec.Name, role, spec.Fork})}
-	result := tool.TaskSetup{MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items, PrepareStep: c.prepare(mode, role, model, items, nil, false, preparation{assignment: &assignment})}
+	options := preparation{assignment: &assignment}
+	result := tool.TaskSetup{MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items,
+		CaptureInput: c.captureInput(prompt.Execute, role, model, items, false, options),
+		PrepareStep:  c.prepare(prompt.Execute, role, model, items, nil, false, options)}
 	result.DynamicToolNames = []string{"image_view", "read_skill", "read_skill_resource"}
-	if mode == prompt.Plan {
-		result.Authorize = tool.PlanOnly
+	if readOnlyRole(role) {
+		result.Authorize = func(ctx context.Context, info modelapi.ToolInfo, call modelapi.ToolCall) error {
+			if tool.InPlanMode(ctx) {
+				return nil
+			}
+			err := tool.PlanOnly(ctx, info, call)
+			if errs.IsCode(err, errs.CodeForbidden) {
+				return errs.New(errs.CodeForbidden, "This tool is unavailable to the read-only "+role+" role during execution.")
+			}
+			return err
+		}
 	}
 	return result, nil
 }

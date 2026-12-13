@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"clara/internal/auth"
+	"clara/internal/billing"
 	"clara/internal/cache"
 	"clara/internal/config"
 	"clara/internal/db/ent"
@@ -84,8 +85,32 @@ func (s *Service) visible(ctx context.Context, client *ent.Client, audience cata
 	return list, nil
 }
 
-func (s *Service) Models(ctx context.Context) ([]Model, string, error) {
-	values, err := s.cachedModels(ctx, catalogAgent)
+func (s *Service) accountModels(ctx context.Context, tx *ent.Tx, account string, audience catalogAudience) ([]Model, error) {
+	var values []Model
+	var err error
+	if tx != nil {
+		values, err = s.visible(ctx, tx.Client(), audience)
+	} else {
+		values, err = s.cachedModels(ctx, audience)
+	}
+	if err != nil || !slices.ContainsFunc(values, func(m Model) bool { return m.SubscriptionOnly }) {
+		return values, err
+	}
+	client := s.DB.Client
+	if tx != nil {
+		client = tx.Client()
+	}
+	rights, err := billing.ResolveRights(ctx, client, account, time.Now().UnixMilli())
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(values), func(m Model) bool {
+		return m.SubscriptionOnly && !slices.Contains(rights.ModelIDs, m.ID)
+	}), nil
+}
+
+func (s *Service) Models(ctx context.Context, account string) ([]Model, string, error) {
+	values, err := s.accountModels(ctx, nil, account, catalogAgent)
 	if err != nil {
 		return nil, "", err
 	}
@@ -99,14 +124,8 @@ func defaultModel(values []Model) string {
 	return ""
 }
 
-func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, alias, effort string) (string, error) {
-	var values []Model
-	var err error
-	if tx != nil {
-		values, err = s.visible(ctx, tx.Client(), catalogAgent)
-	} else {
-		values, err = s.cachedModels(ctx, catalogAgent)
-	}
+func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, account, alias, effort string) (string, error) {
+	values, err := s.accountModels(ctx, tx, account, catalogAgent)
 	if err != nil {
 		return "", err
 	}
@@ -122,11 +141,11 @@ func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, alias, effort str
 }
 
 func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (model.LanguageModel, error) {
-	alias, err := s.SelectModel(ctx, nil, alias, "")
+	alias, err := s.SelectModel(ctx, nil, account, alias, "")
 	if err != nil {
 		return nil, err
 	}
-	value, err := s.model(ctx, alias, true)
+	value, err := s.model(ctx, account, alias, true)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +182,7 @@ func (m *agentModel) ModelLimits() (int64, int64, []string) {
 }
 
 func (m *agentModel) Project(messages []model.Message) []model.Message {
-	projected := slices.Clone(messages)
+	projected := model.ProjectReasoning(messages, false)
 	for i, message := range projected {
 		parts := make([]model.MessagePart, 0, len(message.Content))
 		for _, part := range message.Content {
@@ -218,13 +237,22 @@ func (m *agentModel) Stream(ctx context.Context, call model.Call) (model.StreamR
 	}, nil
 }
 
-func (s *Service) model(ctx context.Context, id string, internal bool) (Model, error) {
+func (s *Service) model(ctx context.Context, account, id string, internal bool) (Model, error) {
 	value, err := s.cachedModel(ctx, id)
 	if err != nil {
 		return value, err
 	}
 	if (internal && !value.InternalEnabled) || (!internal && !value.APIEnabled) {
 		return value, ErrModel
+	}
+	if value.SubscriptionOnly {
+		rights, err := billing.ResolveRights(ctx, s.DB.Client, account, time.Now().UnixMilli())
+		if err != nil {
+			return Model{}, err
+		}
+		if !slices.Contains(rights.ModelIDs, id) {
+			return Model{}, ErrModel
+		}
 	}
 	return value, nil
 }
@@ -253,7 +281,7 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/v1/models":
 		if r.Method == http.MethodGet {
-			s.models(w, r)
+			s.models(w, r, account)
 			return
 		}
 	case "/v1/responses":
@@ -271,8 +299,8 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
-func (s *Service) models(w http.ResponseWriter, r *http.Request) {
-	list, err := s.cachedModels(r.Context(), catalogAPI)
+func (s *Service) models(w http.ResponseWriter, r *http.Request, account string) {
+	list, err := s.accountModels(r.Context(), nil, account, catalogAPI)
 	if err != nil {
 		writeError(w, 500, "catalog_error", "Could not read the model catalog")
 		return

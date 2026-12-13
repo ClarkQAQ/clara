@@ -120,6 +120,18 @@ func TestTaskToolsExposeAndExecuteDocumentedArguments(t *testing.T) {
 	}
 }
 
+func TestTaskToolsRejectModeOverrides(t *testing.T) {
+	probe := &taskProbe{}
+	for _, item := range []Tool{SpawnAgent(probe), RunTask(probe)} {
+		result, err := item.Run(WithPlanMode(t.Context(), true), model.ToolCall{
+			Input: `{"task_name":"nested","role":"general","message":"Inspect.","plan_mode":false}`,
+		})
+		if err != nil || !result.IsError || probe.calls != 0 {
+			t.Fatalf("%s accepted a model-supplied mode: %+v, %v", item.Info().Name, result, err)
+		}
+	}
+}
+
 func TestDirectTaskScopeErrorsIdentifyInvalidFields(t *testing.T) {
 	scope := NewTaskManager(nil, 1, 1).Scope(t.Context(), "parent", ScopeOptions{})
 	for _, test := range []struct {

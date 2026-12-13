@@ -118,6 +118,12 @@ func TestACPConversationSearchContextAndFold(t *testing.T) {
 	}) {
 		t.Fatal("context snapshot did not include the complete project instructions")
 	}
+	if !slices.ContainsFunc(before.PromptSections, func(section wire.ContextPrompt) bool {
+		return section.Group == "workspace" && section.Role == "user" && strings.Contains(section.Text, rules)
+	}) || len(before.Injections) == 0 || before.Injections[0].Before != 1 || before.Injections[0].Operation != "add" ||
+		before.LastPrefix == nil || before.LastPrefix.MatchingTokens == 0 {
+		t.Fatal("ACP inspection lost the active workspace rules, prompt anchors or prior request comparison")
+	}
 	if !slices.ContainsFunc(before.Tools, func(item wire.ContextTool) bool {
 		return item.Name == "message_search" && json.Valid(item.InputSchema)
 	}) {

@@ -189,6 +189,8 @@ message ManagedModel {
   string active_key_id = 15;
   // Current available targets resolved by the server. Omitted when none are available.
   RoutingOption active_target = 16;
+  // Require a subscription granting access to this model.
+  bool subscription_only = 17;
 }
 
 // ListModelChannelsRequest lists model channels as an administrator.

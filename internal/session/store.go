@@ -371,7 +371,8 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		if len(state.Messages) >= inputCount {
 			before = state.Messages[:len(state.Messages)-inputCount]
 		}
-		body, err := encodePayload(s.home, before, core.MaxStateBytes)
+		checkpoint := turnPrefix{Messages: before, ContextState: next.State.ContextState, Inputs: next.State.Inputs}
+		body, err := encodePayload(s.home, checkpoint, core.MaxStateBytes)
 		if err != nil {
 			return err
 		}
@@ -405,6 +406,18 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		turn.Cells = slices.Clone(turn.Cells)
 		turn.StreamedCells = slices.Clone(turn.StreamedCells)
 		turn.collect(state.Events)
+		if n := len(s.data.State.Queued); n < len(state.Queued) {
+			for _, queued := range state.Queued[n:] {
+				attachments, err := attachmentsFrom(s.home, queued.Message)
+				if err != nil {
+					return err
+				}
+				turn.append("user", Text(queued.Message))
+				if len(attachments) > 0 {
+					turn.Cells = append(turn.Cells, Cell{Kind: "attachments", Attachments: attachments})
+				}
+			}
+		}
 		if len(state.Staged) > 0 && !turn.Staged {
 			var text strings.Builder
 			for _, message := range state.Staged {
@@ -441,9 +454,10 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 	next.State = cloneState(state)
 	hasWindow := len(state.ContextState) > 0 && !bytes.Equal(bytes.TrimSpace(state.ContextState), []byte("null"))
 	if !bytes.Equal(s.data.State.ContextState, state.ContextState) {
-		if !hasWindow {
+		if !hasWindow || state.ActiveRun == "" && s.data.State.ActiveRun == "" {
 			next.Meta.clearContextUsage()
-		} else {
+		}
+		if hasWindow {
 			next.Meta.recordCompactedUsage(state)
 		}
 	}
@@ -544,10 +558,19 @@ func collectUsage(meta *Meta, events []core.Event) {
 func cloneState(state core.State) core.State {
 	state.ContextState = slices.Clone(state.ContextState)
 	state.Messages = slices.Clone(state.Messages)
+	state.Queued = slices.Clone(state.Queued)
+	state.Inputs = slices.Clone(state.Inputs)
 	state.Events = slices.Clone(state.Events)
 	state.Pending = slices.Clone(state.Pending)
 	state.Staged = slices.Clone(state.Staged)
 	return state
+}
+
+// The pre-turn transcript and its prompt journal must be restored together.
+type turnPrefix struct {
+	Messages     []modelapi.Message
+	ContextState json.RawMessage      `json:",omitempty"`
+	Inputs       []core.InputSnapshot `json:",omitempty"`
 }
 
 type turnStart struct {
@@ -692,6 +715,7 @@ func (s *Store) ReplaceHistory(ctx context.Context, messages []modelapi.Message,
 	}
 	state.Messages = messages
 	state.ContextState = slices.Clone(contextState)
+	state.Inputs = nil
 	state.Revision++
 	next.State = state
 	next.Meta.clearContextUsage()
@@ -811,7 +835,8 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	meta.clearContextUsage()
 	meta.TotalUsage, meta.UsageCursor, meta.UsageIncomplete = modelapi.Usage{}, 0, false
 	meta.SessionCache, meta.RoundCache, meta.CacheRunID = CacheUsage{}, CacheUsage{}, ""
-	messages, turns := s.data.State.Messages, s.data.Turns
+	prefix := turnPrefix{Messages: s.data.State.Messages, ContextState: s.data.State.ContextState, Inputs: s.data.State.Inputs}
+	turns := s.data.Turns
 	if index >= 0 {
 		if index >= len(turns) || !validRunID(turns[index]) {
 			return nil, errors.New("invalid rewind position")
@@ -823,8 +848,13 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 		if err != nil {
 			return nil, err
 		}
-		messages = nil
-		if err := decodePayload(s.home, row.BeforeMessages, core.MaxStateBytes, &messages); err != nil {
+		prefix = turnPrefix{}
+		var destination any = &prefix
+		if !bytes.HasPrefix(bytes.TrimSpace(row.BeforeMessages), []byte("{")) {
+			// Old checkpoints saved only the message array.
+			destination = &prefix.Messages
+		}
+		if err := decodePayload(s.home, row.BeforeMessages, core.MaxStateBytes, destination); err != nil {
 			return nil, err
 		}
 		turns = turns[:index]
@@ -836,7 +866,7 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 		meta.ForkPoint = &ForkPoint{AfterTurn: len(turns), Title: s.data.Meta.FirstPrompt}
 	}
 	child := New(s.home, meta)
-	if len(turns) == 0 && len(messages) == 0 {
+	if len(turns) == 0 && len(prefix.Messages) == 0 {
 		child.draft = true
 	}
 	child.data.Turns = slices.Clone(turns)
@@ -870,7 +900,29 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 			child.data.Commands[key] = interruptedCommand(value, "Terminal not resumed in this branch")
 		}
 	}
-	if err := child.Save(ctx, core.State{ID: id.New("session"), Revision: 1, Messages: messages}); err != nil {
+	state := core.State{ID: id.New("session"), Revision: 1, Messages: prefix.Messages, Inputs: prefix.Inputs}
+	if window, err := prompt.LoadWindow(prefix.ContextState); err == nil && window.Matches(prefix.Messages) {
+		window.RequestSignature, window.CompactedTokens, window.Projection = "", nil, nil
+		state.ContextState, err = window.Marshal()
+		if err != nil {
+			return nil, err
+		}
+	} else if index >= 0 && len(prefix.ContextState) == 0 {
+		// Older rewinds can reuse the parent journal only for a verified prefix.
+		if original, err := prompt.LoadWindow(s.data.State.ContextState); err == nil {
+			cut, err := original.Cut(s.data.State.Messages, prefix.Messages)
+			if err != nil {
+				return nil, err
+			}
+			if cut.Version != 0 {
+				state.ContextState, err = cut.Marshal()
+				if err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	if err := child.Save(ctx, state); err != nil {
 		return nil, errors.Join(err, child.Close())
 	}
 	return child, nil

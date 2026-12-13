@@ -188,8 +188,8 @@ func (s *Service) sendFileTool(j job, cwd func() string) tool.Tool {
 		})
 }
 
-func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool.Tool {
-	remote := j.remoteWorkspaceAllowed() && !j.inPlanMode()
+func (s *Service) workspaceTool(j job, cwd func() string, set func(string), persist bool) tool.Tool {
+	remote := j.remoteWorkspaceAllowed()
 	description := localWorkspaceDescription
 	if remote {
 		description = remoteWorkspaceDescription
@@ -238,7 +238,7 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string)) tool
 				return tool.Result{}, ErrInvalid
 			}
 			value := target.String()
-			if j.tick == nil {
+			if persist {
 				err = s.DB.Conversation.Update().Where(conv.IDEQ(j.conversation), conv.AccountIDEQ(j.account)).SetCwd(value).Exec(ctx)
 				if err != nil {
 					return tool.Result{}, err

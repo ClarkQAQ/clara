@@ -2,6 +2,7 @@ package tool
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -15,6 +16,18 @@ import (
 	"clara/pkg/util/errs"
 	"clara/pkg/util/id"
 )
+
+type planModeKey struct{}
+
+// WithPlanMode supplies the host's current mode to delegated work.
+func WithPlanMode(ctx context.Context, enabled bool) context.Context {
+	return context.WithValue(ctx, planModeKey{}, enabled)
+}
+
+func InPlanMode(ctx context.Context) bool {
+	enabled, _ := ctx.Value(planModeKey{}).(bool)
+	return enabled
+}
 
 type TaskSpec struct {
 	Name      string `json:"task_name"`
@@ -54,6 +67,7 @@ type TaskSetup struct {
 	DynamicToolNames []string
 	Instructions     string
 	PrepareStep      core.PrepareStepFunction
+	CaptureInput     func(context.Context, model.Message) (json.RawMessage, error)
 	Authorize        core.ToolAuthorizer
 }
 
@@ -181,6 +195,11 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		if !slices.Contains(child.options.AllowedTools, tool.Name) {
 			return errs.ErrForbidden
 		}
+		if InPlanMode(ctx) {
+			if err := PlanExploration(ctx, tool, call); err != nil {
+				return err
+			}
+		}
 		if s.options.Authorize != nil {
 			if err := s.options.Authorize(ctx, tool, call); err != nil {
 				return err
@@ -202,16 +221,41 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		return TaskInfo{}, err
 	}
 	child.options.History = conversation.Messages
+	var planning bool
 	call := core.AgentStreamCall{AuthorizeTool: authorize, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+		// Follow-ups wait until idle. Apply their mode only when the input reaches the model.
+		if step.StepNumber == 0 {
+			planning = InPlanMode(ctx)
+		}
+		if n := len(step.Messages); n != 0 {
+			last := step.Messages[n-1]
+			if last.Role == model.MessageRoleUser && last.Metadata != nil && last.Metadata.PlanMode != nil {
+				planning = *last.Metadata.PlanMode
+			}
+		}
+		ctx = WithPlanMode(ctx, planning)
 		if setup.PrepareStep == nil {
 			return ctx, core.PrepareStepResult{}, nil
 		}
 		stepCtx, prepared, err := setup.PrepareStep(ctx, step)
+		if stepCtx == nil {
+			stepCtx = ctx
+		} else if InPlanMode(stepCtx) != planning {
+			stepCtx = WithPlanMode(stepCtx, planning)
+		}
 		if prepared.Tools != nil {
 			prepared.Tools = child.filter(prepared.Tools)
 		}
 		return stepCtx, prepared, err
 	}}
+	if setup.CaptureInput != nil {
+		call.CaptureInput = func(ctx context.Context, input model.Message) (json.RawMessage, error) {
+			if input.Metadata != nil && input.Metadata.PlanMode != nil {
+				ctx = WithPlanMode(ctx, *input.Metadata.PlanMode)
+			}
+			return setup.CaptureInput(ctx, input)
+		}
+	}
 	// Local tasks publish only their final result, so a retry can discard partial output.
 	call.OnStreamReset = func() error { return nil }
 	if setup.OnRetry != nil {
@@ -228,7 +272,7 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 	if spec.Fork && s.options.History != nil {
 		input.Messages = s.options.History()
 	}
-	run, err := conversation.Start(lifetime, input)
+	run, err := conversation.Start(WithPlanMode(lifetime, InPlanMode(ctx)), input)
 	if err != nil {
 		return TaskInfo{}, errors.Join(err, conversation.Close(context.WithoutCancel(ctx)))
 	}
@@ -355,10 +399,12 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 		return errs.ErrBusy
 	}
 	if entry.info.Status == "running" {
+		input := model.NewUserMessage(text)
+		input.Metadata = &model.MessageMetadata{PlanMode: new(InPlanMode(ctx))}
 		if follow {
-			return entry.run.FollowUp(model.NewUserMessage(text))
+			return entry.run.FollowUp(input)
 		}
-		return entry.run.Steer(model.NewUserMessage(text))
+		return entry.run.Steer(input)
 	}
 	if !follow {
 		return errs.ErrConflict
@@ -370,7 +416,7 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	}
 	call := entry.call
 	call.Prompt = text
-	run, err := entry.session.Start(entry.child.lifetime, call)
+	run, err := entry.session.Start(WithPlanMode(entry.child.lifetime, InPlanMode(ctx)), call)
 	if err != nil {
 		<-m.slots
 		return err

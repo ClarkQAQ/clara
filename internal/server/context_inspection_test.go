@@ -80,6 +80,11 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 			return result.Msg
 		}
 		snapshot := read(request)
+		if len(snapshot.Injections) == 0 || snapshot.Injections[0].Group != "core" ||
+			snapshot.Injections[0].GetBefore() != 1 || snapshot.Injections[0].Operation != "add" ||
+			snapshot.Prompts[0].Group != "core" || snapshot.Prompts[0].Operation != "" {
+			t.Fatal("active prompt and initial injection were not returned separately")
+		}
 		if snapshot.Runtime.GetModel() != "demo" || snapshot.MessageCount != 52 ||
 			len(snapshot.Prompts) == 0 || len(snapshot.Tools) == 0 ||
 			len(snapshot.Messages) != 50 || snapshot.GetNextBefore() != 3 ||
@@ -94,7 +99,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 			!proto.Equal(summary.RecentUsage, snapshot.RecentUsage) {
 			t.Fatalf("summary metrics differ from the first page: %v", summary)
 		}
-		if len(summary.Prompts)+len(summary.Messages)+len(summary.Tools) != 0 || summary.NextBefore != nil || summary.Truncated {
+		if len(summary.Prompts)+len(summary.Injections)+len(summary.Messages)+len(summary.Tools) != 0 || summary.NextBefore != nil || summary.Truncated {
 			t.Fatalf("summary included previews or pagination: %v", summary)
 		}
 		for _, cursor := range []*v1.GetConversationContextRequest{
@@ -108,6 +113,9 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 		}
 		older := &v1.GetConversationContextRequest{Id: id, Before: snapshot.NextBefore, Version: &snapshot.Version}
 		page := read(older)
+		if len(page.Injections)+len(page.Prompts) != 0 {
+			t.Fatal("message pagination repeated the first-page prompt journal")
+		}
 		if page.NextBefore != nil || len(page.Messages) != 2 || page.Messages[0].Index != 1 || page.Messages[1].Parts[0].Text != "\u4e0a\u4e0b\u6587 #2" {
 			t.Fatalf("invalid older page: %v", page.Messages)
 		}

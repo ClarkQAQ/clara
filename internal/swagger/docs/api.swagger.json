@@ -1181,6 +1181,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/CreateBillingOrder": {
+      "post": {
+        "summary": "CreateBillingOrder places an order using a confirmed quote.",
+        "operationId": "CloudService_CreateBillingOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateBillingOrderResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateBillingOrderRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/CreateChannelPairing": {
       "post": {
         "summary": "CreateChannelPairing issues a Telegram pairing code for the current account.",
@@ -1257,6 +1284,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1CreateDownloadRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/CreateRedemptionCode": {
+      "post": {
+        "summary": "CreateRedemptionCode creates a subscription or balance code.",
+        "operationId": "CloudService_CreateRedemptionCode",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateRedemptionCodeResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1CreateRedemptionCodeRequest"
             }
           }
         ],
@@ -2238,6 +2292,60 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/GetBillingCatalog": {
+      "post": {
+        "summary": "GetBillingCatalog reads the storefront or the administrative catalog.",
+        "operationId": "CloudService_GetBillingCatalog",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetBillingCatalogResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetBillingCatalogRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/GetBillingPreferences": {
+      "post": {
+        "summary": "GetBillingPreferences lists available payment methods and automatic charges.",
+        "operationId": "CloudService_GetBillingPreferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetBillingPreferencesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetBillingPreferencesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/GetClara": {
       "post": {
         "summary": "GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.",
@@ -2942,6 +3050,60 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ListBalanceEntries": {
+      "post": {
+        "summary": "ListBalanceEntries reads account balance changes.",
+        "operationId": "CloudService_ListBalanceEntries",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBalanceEntriesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListBalanceEntriesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/ListBillingOrders": {
+      "post": {
+        "summary": "ListBillingOrders lists purchases and redemptions.",
+        "operationId": "CloudService_ListBillingOrders",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListBillingOrdersResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListBillingOrdersRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ListChannels": {
       "post": {
         "summary": "ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.",
@@ -3214,6 +3376,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ListMyRequestLogsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/ListRedemptionCodes": {
+      "post": {
+        "summary": "ListRedemptionCodes lists codes and their usage.",
+        "operationId": "CloudService_ListRedemptionCodes",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListRedemptionCodesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListRedemptionCodesRequest"
             }
           }
         ],
@@ -3620,6 +3809,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1MoveSidebarConversationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/PreviewBillingOrder": {
+      "post": {
+        "summary": "PreviewBillingOrder quotes a purchase or redemption.",
+        "operationId": "CloudService_PreviewBillingOrder",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PreviewBillingOrderResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PreviewBillingOrderRequest"
             }
           }
         ],
@@ -4124,6 +4340,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ReorderSidebarRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/ResolveDebugPayment": {
+      "post": {
+        "summary": "ResolveDebugPayment simulates a payment outcome.",
+        "operationId": "CloudService_ResolveDebugPayment",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ResolveDebugPaymentResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ResolveDebugPaymentRequest"
             }
           }
         ],
@@ -4721,6 +4964,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/SetRedemptionCodeStatus": {
+      "post": {
+        "summary": "SetRedemptionCodeStatus enables or disables a code.",
+        "operationId": "CloudService_SetRedemptionCodeStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetRedemptionCodeStatusResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SetRedemptionCodeStatusRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/SetSpeech": {
       "post": {
         "summary": "SetSpeech updates speech synthesis preferences for the current account.",
@@ -5058,6 +5328,60 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1UpdateAppearanceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/UpdateBillingCatalog": {
+      "post": {
+        "summary": "UpdateBillingCatalog saves the administrative catalog.",
+        "operationId": "CloudService_UpdateBillingCatalog",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateBillingCatalogResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateBillingCatalogRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/UpdateBillingPreferences": {
+      "post": {
+        "summary": "UpdateBillingPreferences configures automatic billing.",
+        "operationId": "CloudService_UpdateBillingPreferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1UpdateBillingPreferencesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1UpdateBillingPreferencesRequest"
             }
           }
         ],
@@ -7115,6 +7439,36 @@
       },
       "description": "A single trigger of a rule and the corresponding Agent execution status."
     },
+    "v1BalanceEntry": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "delta": {
+          "type": "string"
+        },
+        "balanceAfter": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "modelAlias": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        }
+      }
+    },
     "v1BeginAuthenticatorSetupRequest": {
       "type": "object"
     },
@@ -7190,6 +7544,145 @@
     "v1BeginPasskeyRegistrationRequest": {
       "type": "object"
     },
+    "v1BillingCatalog": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "base": {
+          "$ref": "#/definitions/v1BillingRights"
+        },
+        "tiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SubscriptionTier"
+          }
+        },
+        "defaultTierId": {
+          "type": "string"
+        },
+        "topups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BillingTopup"
+          }
+        }
+      }
+    },
+    "v1BillingOffer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "price": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BillingOrder": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "subscription, recharge or redeem."
+        },
+        "state": {
+          "type": "string",
+          "description": "pending, processing, succeeded, failed, canceled or expired."
+        },
+        "currency": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "tierId": {
+          "type": "string"
+        },
+        "tierName": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "price": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "credit": {
+          "type": "string"
+        },
+        "due": {
+          "type": "string"
+        },
+        "refund": {
+          "type": "string"
+        },
+        "refundState": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "automatic": {
+          "type": "boolean"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "offerId": {
+          "type": "string"
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "refunds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BillingRefund"
+          }
+        },
+        "topupId": {
+          "type": "string"
+        }
+      }
+    },
     "v1BillingOverview": {
       "type": "object",
       "properties": {
@@ -7202,6 +7695,70 @@
         },
         "subscription": {
           "$ref": "#/definitions/v1BillingSubscription"
+        },
+        "rights": {
+          "$ref": "#/definitions/v1BillingRights"
+        }
+      }
+    },
+    "v1BillingPreferences": {
+      "type": "object",
+      "properties": {
+        "autoRenew": {
+          "type": "boolean"
+        },
+        "offerId": {
+          "type": "string"
+        },
+        "autoTopup": {
+          "type": "boolean"
+        },
+        "threshold": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "renewalStatus": {
+          "type": "string"
+        },
+        "topupStatus": {
+          "type": "string"
+        },
+        "renewalPrice": {
+          "type": "string"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "debugResult": {
+          "type": "string"
+        },
+        "debugRefund": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BillingPurchase": {
+      "type": "object",
+      "properties": {
+        "tierId": {
+          "type": "string"
+        },
+        "offerId": {
+          "type": "string"
+        },
+        "topupId": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
         }
       }
     },
@@ -7223,6 +7780,39 @@
         }
       },
       "description": "BillingQuotaWindow reports the remaining allowance and next reset time."
+    },
+    "v1BillingRefund": {
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      }
+    },
+    "v1BillingRights": {
+      "type": "object",
+      "properties": {
+        "personalAgent": {
+          "type": "boolean"
+        },
+        "storageBytes": {
+          "type": "string",
+          "format": "int64"
+        },
+        "modelIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "A zero storage limit indicates unlimited capacity."
     },
     "v1BillingSubscription": {
       "type": "object",
@@ -7252,6 +7842,26 @@
         },
         "active": {
           "type": "boolean"
+        },
+        "tierId": {
+          "type": "string"
+        },
+        "balanceOnly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1BillingTopup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "price": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
         }
       }
     },
@@ -8165,6 +8775,46 @@
       },
       "description": "Preview of a text part, tool call, or attachment in a working context message."
     },
+    "v1ConversationContextPrefix": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "description": "Comparison result, such as initial, append, context, message, tools, route or truncated."
+        },
+        "previousMessages": {
+          "type": "string",
+          "format": "int64",
+          "description": "Projected message count in the preceding request."
+        },
+        "matchingMessages": {
+          "type": "string",
+          "format": "int64",
+          "description": "Consecutive leading messages shared with the preceding request."
+        },
+        "matchingTokens": {
+          "type": "string",
+          "format": "int64",
+          "description": "Estimated tokens in matching messages."
+        },
+        "additionalTokens": {
+          "type": "string",
+          "format": "int64",
+          "description": "Estimated tokens following the common prefix."
+        },
+        "changedFragments": {
+          "type": "string",
+          "format": "int64",
+          "description": "Prompt fragments added, replaced or removed for this request."
+        },
+        "changedTokens": {
+          "type": "string",
+          "format": "int64",
+          "description": "Estimated tokens in these changes."
+        }
+      },
+      "description": "Estimated message overlap for the last request, separate from provider-reported cache usage."
+    },
     "v1ConversationContextPrompt": {
       "type": "object",
       "properties": {
@@ -8196,6 +8846,19 @@
         "truncated": {
           "type": "boolean",
           "description": "Whether the preview was truncated."
+        },
+        "group": {
+          "type": "string",
+          "description": "Semantic group of the prompt section."
+        },
+        "operation": {
+          "type": "string",
+          "description": "Change within the request (add, replace or remove). Empty for active sections."
+        },
+        "before": {
+          "type": "string",
+          "format": "int64",
+          "description": "One-based index of the message following this injection. Message count plus one means the request tail."
         }
       },
       "description": "Preview of one section of the model prompt."
@@ -8564,6 +9227,31 @@
       },
       "description": "Result of creating an account as an administrator."
     },
+    "v1CreateBillingOrderRequest": {
+      "type": "object",
+      "properties": {
+        "purchase": {
+          "$ref": "#/definitions/v1BillingPurchase"
+        },
+        "token": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        }
+      }
+    },
+    "v1CreateBillingOrderResponse": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "$ref": "#/definitions/v1BillingOrder"
+        }
+      }
+    },
     "v1CreateCalendarEntryRequest": {
       "type": "object",
       "properties": {
@@ -8721,6 +9409,22 @@
         },
         "description": {
           "type": "string"
+        }
+      }
+    },
+    "v1CreateRedemptionCodeRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/v1RedemptionCode"
+        }
+      }
+    },
+    "v1CreateRedemptionCodeResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/v1RedemptionCode"
         }
       }
     },
@@ -9845,6 +10549,34 @@
       },
       "description": "GetAutomationInboxTokenResponse returns the token for HTTP delivery."
     },
+    "v1GetBillingCatalogRequest": {
+      "type": "object",
+      "properties": {
+        "admin": {
+          "type": "boolean",
+          "description": "Administrators may request the complete configuration."
+        }
+      }
+    },
+    "v1GetBillingCatalogResponse": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "$ref": "#/definitions/v1BillingCatalog"
+        }
+      }
+    },
+    "v1GetBillingPreferencesRequest": {
+      "type": "object"
+    },
+    "v1GetBillingPreferencesResponse": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "$ref": "#/definitions/v1BillingPreferences"
+        }
+      }
+    },
     "v1GetCalendarEntryRequest": {
       "type": "object",
       "properties": {
@@ -10086,6 +10818,22 @@
         "truncated": {
           "type": "boolean",
           "description": "Whether any returned previews were truncated by display limits."
+        },
+        "injections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ConversationContextPrompt"
+          },
+          "description": "Ordered prompt changes in this snapshot. Returned once, independent of message pagination."
+        },
+        "lastPrefix": {
+          "description": "Local comparison of the last two prepared requests, when recorded.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ConversationContextPrefix"
+            }
+          ]
         }
       },
       "description": "A current working context snapshot or a page of older messages from the same snapshot."
@@ -10538,11 +11286,6 @@
           "format": "int64",
           "description": "Model tokens used during the current UTC calendar month."
         },
-        "tokenQuota": {
-          "type": "string",
-          "format": "int64",
-          "description": "Monthly model token quota. Zero means unlimited."
-        },
         "storageBytes": {
           "type": "string",
           "format": "int64",
@@ -10942,6 +11685,9 @@
           "type": "integer",
           "format": "int32",
           "description": "Page size. Nonpositive values use 50, and the maximum is 200."
+        },
+        "includeBilling": {
+          "type": "boolean"
         }
       },
       "description": "Filters and paginates deployment accounts. Requires administrator privileges."
@@ -10949,6 +11695,12 @@
     "v1ListAccountsResponse": {
       "type": "object",
       "properties": {
+        "billing": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1BillingOverview"
+          }
+        },
         "accounts": {
           "type": "array",
           "items": {
@@ -11179,6 +11931,89 @@
         }
       },
       "description": "ListAutomationsResponse returns the current account's automation rules."
+    },
+    "v1ListBalanceEntriesRequest": {
+      "type": "object",
+      "properties": {
+        "admin": {
+          "type": "boolean"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string",
+          "format": "int64"
+        },
+        "until": {
+          "type": "string",
+          "format": "int64"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListBalanceEntriesResponse": {
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BalanceEntry"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListBillingOrdersRequest": {
+      "type": "object",
+      "properties": {
+        "admin": {
+          "type": "boolean"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "before": {
+          "type": "string",
+          "format": "int64"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListBillingOrdersResponse": {
+      "type": "object",
+      "properties": {
+        "orders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BillingOrder"
+          }
+        },
+        "nextBefore": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
     },
     "v1ListCalendarEntriesRequest": {
       "type": "object",
@@ -11606,6 +12441,34 @@
         },
         "stats": {
           "$ref": "#/definitions/v1RequestStats"
+        }
+      }
+    },
+    "v1ListRedemptionCodesRequest": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "type": "string",
+          "format": "int64"
+        },
+        "search": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ListRedemptionCodesResponse": {
+      "type": "object",
+      "properties": {
+        "codes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1RedemptionCode"
+          }
+        },
+        "nextBefore": {
+          "type": "string",
+          "format": "int64"
         }
       }
     },
@@ -12099,6 +12962,10 @@
               "$ref": "#/definitions/v1RoutingOption"
             }
           ]
+        },
+        "subscriptionOnly": {
+          "type": "boolean",
+          "description": "Require a subscription granting access to this model."
         }
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
@@ -12689,6 +13556,25 @@
       },
       "description": "Current account preferences and their independent versions."
     },
+    "v1PreviewBillingOrderRequest": {
+      "type": "object",
+      "properties": {
+        "purchase": {
+          "$ref": "#/definitions/v1BillingPurchase"
+        }
+      }
+    },
+    "v1PreviewBillingOrderResponse": {
+      "type": "object",
+      "properties": {
+        "quote": {
+          "$ref": "#/definitions/v1BillingOrder"
+        },
+        "token": {
+          "type": "string"
+        }
+      }
+    },
     "v1PreviewShareLinkRequest": {
       "type": "object",
       "properties": {
@@ -13087,6 +13973,46 @@
       },
       "description": "Session and account after redeeming the sign-in authorization."
     },
+    "v1RedemptionCode": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "tierId": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "maxUses": {
+          "type": "string",
+          "format": "int64"
+        },
+        "perAccount": {
+          "type": "string",
+          "format": "int64"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "used": {
+          "type": "string",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
     "v1RegenerateAuthenticatorRecoveryCodesRequest": {
       "type": "object",
       "properties": {
@@ -13463,6 +14389,25 @@
       },
       "description": "RequestUpstream describes the upstream model target recorded in a log."
     },
+    "v1ResolveDebugPaymentRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        }
+      }
+    },
+    "v1ResolveDebugPaymentResponse": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "$ref": "#/definitions/v1BillingOrder"
+        }
+      }
+    },
     "v1RestoreTrashRequest": {
       "type": "object",
       "properties": {
@@ -13694,34 +14639,9 @@
           "type": "string",
           "format": "int64",
           "description": "Zero means unlimited."
-        },
-        "quotaTokensPerMonth": {
-          "type": "string",
-          "format": "int64",
-          "description": "Zero means unlimited."
         }
       },
       "description": "RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas."
-    },
-    "v1RuntimeBillingSettings": {
-      "type": "object",
-      "properties": {
-        "tiers": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "$ref": "#/definitions/v1SubscriptionTier"
-          }
-        },
-        "currency": {
-          "type": "string",
-          "description": "Specified by deployment configuration."
-        },
-        "defaultTierId": {
-          "type": "string",
-          "description": "Tier assigned to newly created accounts. Empty means no automatic subscription."
-        }
-      }
     },
     "v1RuntimeSettings": {
       "type": "object",
@@ -13746,9 +14666,6 @@
           "type": "boolean",
           "description": "Whether the deployment has a speech service connection configured."
         },
-        "billing": {
-          "$ref": "#/definitions/v1RuntimeBillingSettings"
-        },
         "nostrAuthzenConfigured": {
           "type": "boolean",
           "description": "Whether the deployment has a Nostr AuthZEN gateway configured."
@@ -13770,9 +14687,6 @@
         },
         "speech": {
           "$ref": "#/definitions/v1RuntimeSpeechSettings"
-        },
-        "billing": {
-          "$ref": "#/definitions/v1RuntimeBillingSettings"
         }
       },
       "description": "RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings."
@@ -13832,17 +14746,12 @@
           "type": "string",
           "format": "int64"
         },
-        "quotaStorageBytes": {
-          "type": "string",
-          "format": "int64",
-          "description": "Zero means unlimited."
-        },
         "trashRetention": {
           "type": "string",
           "description": "Go duration string, such as 168h."
         }
       },
-      "description": "RuntimeStorageSettings configures file limits, per-account quotas, and trash retention."
+      "description": "RuntimeStorageSettings configures file limits and trash retention."
     },
     "v1SSHKey": {
       "type": "object",
@@ -14546,6 +15455,25 @@
       "type": "object",
       "description": "Confirms that plan mode was updated for the ordinary conversation."
     },
+    "v1SetRedemptionCodeStatusRequest": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1SetRedemptionCodeStatusResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/v1RedemptionCode"
+        }
+      }
+    },
     "v1SetSpeechRequest": {
       "type": "object",
       "properties": {
@@ -15104,6 +16032,34 @@
             "type": "object",
             "$ref": "#/definitions/v1SubscriptionQuotaWindow"
           }
+        },
+        "description": {
+          "type": "string"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "balanceOnly": {
+          "type": "boolean"
+        },
+        "offers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1BillingOffer"
+          }
+        },
+        "rights": {
+          "$ref": "#/definitions/v1BillingRights"
+        },
+        "inheritStorage": {
+          "type": "boolean"
         }
       },
       "description": "SubscriptionTier describes a subscription tier available for account activation."
@@ -15526,6 +16482,42 @@
         }
       },
       "description": "State after saving appearance settings."
+    },
+    "v1UpdateBillingCatalogRequest": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "$ref": "#/definitions/v1BillingCatalog"
+        }
+      }
+    },
+    "v1UpdateBillingCatalogResponse": {
+      "type": "object",
+      "properties": {
+        "catalog": {
+          "$ref": "#/definitions/v1BillingCatalog"
+        }
+      }
+    },
+    "v1UpdateBillingPreferencesRequest": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "$ref": "#/definitions/v1BillingPreferences"
+        },
+        "section": {
+          "type": "string",
+          "description": "renew, topup or debug. Omit to replace all sections."
+        }
+      }
+    },
+    "v1UpdateBillingPreferencesResponse": {
+      "type": "object",
+      "properties": {
+        "preferences": {
+          "$ref": "#/definitions/v1BillingPreferences"
+        }
+      }
     },
     "v1UpdateCalendarEntryRequest": {
       "type": "object",

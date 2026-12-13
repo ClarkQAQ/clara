@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"clara/internal/apperror"
+	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel/wire"
@@ -43,15 +44,15 @@ import (
 )
 
 var (
-	ErrTokenQuota   = apperror.New("agent_token_quota", "The Agent reached its monthly model usage quota")
-	ErrConfirmation = apperror.New("operation_confirmation_required", "Review the interrupted operation and confirm before continuing")
-	ErrInvalid      = errors.New("invalid request")
-	ErrArchived     = errors.New("conversation is archived")
-	ErrLocked       = apperror.New("conversation_locked", "Unlock this chat first")
-	ErrBusy         = errors.New("conversation has an active turn")
-	ErrNotOrdinary  = errors.New("operation requires an ordinary conversation")
-	ErrStalePlan    = apperror.New("plan_stale", "This plan is stale. Approve the latest plan in this chat.")
-	ErrGoalDisabled = apperror.New("goal_disabled", "Independent goals are retired. Approve a conversation plan to continue its execution.")
+	ErrPersonalAgent = apperror.New("personal_agent_unavailable", "The current plan does not include the personal Agent")
+	ErrConfirmation  = apperror.New("operation_confirmation_required", "Review the interrupted operation and confirm before continuing")
+	ErrInvalid       = errors.New("invalid request")
+	ErrArchived      = errors.New("conversation is archived")
+	ErrLocked        = apperror.New("conversation_locked", "Unlock this chat first")
+	ErrBusy          = errors.New("conversation has an active turn")
+	ErrNotOrdinary   = errors.New("operation requires an ordinary conversation")
+	ErrStalePlan     = apperror.New("plan_stale", "This plan is stale. Approve the latest plan in this chat.")
+	ErrGoalDisabled  = apperror.New("goal_disabled", "Independent goals are retired. Approve a conversation plan to continue its execution.")
 )
 
 type Service struct {
@@ -60,11 +61,9 @@ type Service struct {
 	AutomationSecrets     *secret.Box
 	ImageReferenceSecrets *secret.Box
 	TickInterval          time.Duration
-	QuotaTokensPerMonth   int64
-	RelayBilling          bool
 	ResolveModel          func(context.Context, string, string, string) (model.LanguageModel, error)
-	SelectModel           func(context.Context, *ent.Tx, string, string) (string, error)
-	ListModels            func(context.Context) ([]relay.Model, string, error)
+	SelectModel           func(context.Context, *ent.Tx, string, string, string) (string, error)
+	ListModels            func(context.Context, string) ([]relay.Model, string, error)
 	ChannelTyping         func(context.Context, string, string)
 	AwaitChannelDelivery  func(context.Context, string, string, string) string
 	QuotaConcurrentTurns  int
@@ -114,13 +113,10 @@ func New(database *entstore.Store, blobs *blob.Store, devices *device.Service, l
 
 func (s *Service) Limits() runtimesettings.Agent {
 	limits := runtimesettings.Agent{
-		MaxConcurrentTurns: s.MaxTurns, QuotaConcurrentTurns: s.QuotaConcurrentTurns, QuotaTokensPerMonth: s.QuotaTokensPerMonth,
+		MaxConcurrentTurns: s.MaxTurns, QuotaConcurrentTurns: s.QuotaConcurrentTurns,
 	}
 	if s.Settings != nil {
 		limits = s.Settings.Agent()
-	}
-	if s.RelayBilling {
-		limits.QuotaTokensPerMonth = 0
 	}
 	return limits
 }
@@ -247,6 +243,9 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 			if err == nil || !ent.IsNotFound(err) {
 				return err
 			}
+			if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+				return err
+			}
 		}
 		if project != "" {
 			if _, err := readProject(ctx, tx.Client(), account, project); err != nil {
@@ -257,7 +256,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 			if s.SelectModel == nil {
 				return relay.ErrModel
 			}
-			if _, err := s.SelectModel(ctx, tx, selection.Alias, selection.Effort); err != nil {
+			if _, err := s.SelectModel(ctx, tx, account, selection.Alias, selection.Effort); err != nil {
 				return err
 			}
 		}
@@ -690,13 +689,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if blocked && !value.Paused && !allowUnconfirmedQueue {
 			return ErrConfirmation
 		}
-		if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
-			used, err := monthUsage(ctx, tx.Client(), account)
-			if err != nil {
+		if value.Kind == conv.KindClara {
+			if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 				return err
-			}
-			if used >= limit {
-				return ErrTokenQuota
 			}
 		}
 		if reply != "" {
@@ -708,7 +703,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if selection != nil {
 			alias = selection.Alias
 			if s.SelectModel != nil {
-				alias, err = s.SelectModel(ctx, tx, alias, selection.Effort)
+				alias, err = s.SelectModel(ctx, tx, account, alias, selection.Effort)
 				if err != nil {
 					return err
 				}
@@ -735,9 +730,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			}
 			if selection == nil && s.SelectModel != nil {
 				var selectionErr error
-				alias, selectionErr = s.SelectModel(ctx, tx, alias, value.ReasoningEffort)
+				alias, selectionErr = s.SelectModel(ctx, tx, account, alias, value.ReasoningEffort)
 				if value.ReasoningEffort != "" && errors.Is(selectionErr, relay.ErrModel) {
-					alias, selectionErr = s.SelectModel(ctx, tx, value.ModelAlias, "")
+					alias, selectionErr = s.SelectModel(ctx, tx, account, value.ModelAlias, "")
 					if selectionErr == nil {
 						value.ReasoningEffort = ""
 						if err := tx.Conversation.UpdateOneID(conversation).SetReasoningEffort("").Exec(ctx); err != nil {
@@ -1080,7 +1075,12 @@ func ensureNotStopping(ctx context.Context, tx *ent.Tx, conversation string) err
 }
 
 func activeRunCount(ctx context.Context, client *ent.Client, account string) (int, error) {
-	return client.Run.Query().Where(run.HasConversationWith(conv.AccountIDEQ(account)), activeRunState(),
+	allowed, err := billing.PersonalAgentAccounts(ctx, client, now())
+	if err != nil {
+		return 0, err
+	}
+	return client.Run.Query().Where(run.HasConversationWith(conv.AccountIDEQ(account), conv.Or(
+		conv.KindEQ(conv.KindOrdinary), conv.HasAccountWith(allowed))), activeRunState(),
 		run.Or(run.StateEQ(run.StateStopping), withoutSynchronousQuestion())).Count(ctx)
 }
 
@@ -1177,7 +1177,7 @@ func (s *Service) Run(ctx context.Context) {
 
 func (s *Service) dispatch(ctx context.Context) error {
 	pendingEditErr := s.applyPendingTurnEdits(ctx)
-	if err := s.promoteQueues(ctx); err != nil {
+	if err := s.promoteQueues(ctx, conv.KindEQ(conv.KindOrdinary)); err != nil {
 		return errors.Join(pendingEditErr, err)
 	}
 	s.mu.Lock()

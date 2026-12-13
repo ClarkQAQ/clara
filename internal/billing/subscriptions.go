@@ -3,6 +3,7 @@ package billing
 import (
 	"context"
 	"math/big"
+	"slices"
 	"time"
 
 	"clara/internal/apperror"
@@ -55,13 +56,16 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 			return apperror.Wrap(ErrInvalid, "subscription_tier_unchanged", "Select a different subscription tier", nil)
 		}
 		tier, ok := settings.tier(input.TierID)
-		if !ok {
+		if !ok || tier.Archived {
 			return apperror.Wrap(ErrInvalid, "subscription_tier_not_found", "Subscription tier does not exist", nil)
 		}
 		if active {
 			if err := tx.BillingSubscription.UpdateOneID(latest.ID).SetEndsAt(at).Exec(ctx); err != nil {
 				return err
 			}
+		}
+		if input.Permanent {
+			tier.NoExpiration, tier.DefaultDuration = true, 0
 		}
 		return startSubscription(ctx, tx, accountID, tier, at, duration)
 	case "renew":
@@ -70,6 +74,9 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 		}
 		if latest.EndsAt == noExpiration {
 			return apperror.Wrap(ErrSubscription, "subscription_no_expiration", "This subscription does not expire", nil)
+		}
+		if input.Permanent {
+			return tx.BillingSubscription.UpdateOneID(latest.ID).SetEndsAt(noExpiration).SetDefaultDurationMs(0).Exec(ctx)
 		}
 		if duration == 0 {
 			duration = latest.DefaultDurationMs
@@ -103,13 +110,17 @@ func startSubscription(ctx context.Context, tx *ent.Tx, accountID string, tier T
 		return err
 	}
 	for position, window := range tier.Windows {
-		period := window.Period.Milliseconds()
-		if err := tx.BillingWindow.Create().SetSubscriptionID(latest.ID).SetRuleID(window.ID).SetName(window.Name).
-			SetPosition(position).SetStartsAt(at).SetPeriodMs(period).SetNextPeriodMs(period).SetAmount(window.Amount).Exec(ctx); err != nil {
+		if err := addWindow(ctx, tx, latest.ID, at, position, window); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func addWindow(ctx context.Context, tx *ent.Tx, subscriptionID, at int64, position int, window QuotaWindow) error {
+	period := window.Period.Milliseconds()
+	return tx.BillingWindow.Create().SetSubscriptionID(subscriptionID).SetRuleID(window.ID).SetName(window.Name).
+		SetPosition(position).SetStartsAt(at).SetPeriodMs(period).SetNextPeriodMs(period).SetAmount(window.Amount).Exec(ctx)
 }
 
 func currentWindows(ctx context.Context, tx *ent.Tx, subscriptionID int64) ([]*ent.BillingWindow, error) {
@@ -146,21 +157,26 @@ func windowsAt(ctx context.Context, tx *ent.Tx, subscriptionID, at int64) ([]*en
 	if err != nil {
 		return nil, err
 	}
-	for i, window := range windows {
+	result := windows[:0]
+	for _, window := range windows {
 		if at < window.StartsAt {
 			window, err = tx.BillingWindow.Query().Where(billingwindow.SubscriptionIDEQ(subscriptionID),
 				billingwindow.RuleIDEQ(window.RuleID), billingwindow.StartsAtLTE(at)).
 				Order(ent.Desc(billingwindow.FieldStartsAt)).First(ctx)
+			if ent.IsNotFound(err) {
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
 		}
-		windows[i], err = materializeWindow(ctx, tx, window, at)
+		window, err = materializeWindow(ctx, tx, window, at)
 		if err != nil {
 			return nil, err
 		}
+		result = append(result, window)
 	}
-	return windows, nil
+	return result, nil
 }
 
 func amountsRemaining(quota, used string) (amount, remaining *big.Int, err error) {
@@ -180,60 +196,76 @@ func amountsRemaining(quota, used string) (amount, remaining *big.Int, err error
 }
 
 func ApplySettings(ctx context.Context, db *entstore.Store, tx *ent.Tx, before, next Settings, now time.Time) error {
-	var tierIDs []string
-	changes := make(map[string]map[string]QuotaWindow)
+	var changed []string
 	for _, tier := range next.Tiers {
-		oldTier, _ := before.tier(tier.ID)
-		oldWindows := make(map[string]QuotaWindow, len(oldTier.Windows))
-		for _, window := range oldTier.Windows {
-			oldWindows[window.ID] = window
-		}
-		windows := make(map[string]QuotaWindow)
-		for _, window := range tier.Windows {
-			old := oldWindows[window.ID]
-			if window.Amount != old.Amount || window.Period != old.Period {
-				windows[window.ID] = window
-			}
-		}
-		if len(windows) != 0 {
-			tierIDs = append(tierIDs, tier.ID)
-			changes[tier.ID] = windows
+		old, _ := before.tier(tier.ID)
+		if old.Name != tier.Name || old.Unlimited != tier.Unlimited || !slices.Equal(old.Windows, tier.Windows) {
+			changed = append(changed, tier.ID)
 		}
 	}
-	if len(tierIDs) == 0 {
+	if len(changed) == 0 {
 		return nil
 	}
 	at := now.UnixMilli()
-	subscriptions, err := tx.BillingSubscription.Query().Where(billingsubscription.TierIDIn(tierIDs...),
-		subscriptionActiveAt(at), billingsubscription.UnlimitedEQ(false)).
+	subs, err := tx.BillingSubscription.Query().Where(billingsubscription.TierIDIn(changed...), subscriptionActiveAt(at)).
 		Order(ent.Asc(billingsubscription.FieldAccountID)).All(ctx)
 	if err != nil {
 		return err
 	}
-	for _, sub := range subscriptions {
+	for _, sub := range subs {
 		if _, err := db.LockAccount(ctx, tx, sub.AccountID); err != nil {
 			if ent.IsNotFound(err) {
 				continue
 			}
 			return err
 		}
-		windows, err := currentWindows(ctx, tx, sub.ID)
+		tier, _ := next.tier(sub.TierID)
+		if err := applyTier(ctx, tx, sub, tier, at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func applyTier(ctx context.Context, tx *ent.Tx, sub *ent.BillingSubscription, tier Tier, at int64) error {
+	if tier.Name != sub.TierName || tier.Unlimited != sub.Unlimited {
+		if err := tx.BillingSubscription.UpdateOneID(sub.ID).SetTierName(tier.Name).SetUnlimited(tier.Unlimited).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	windows, err := currentWindows(ctx, tx, sub.ID)
+	if err != nil {
+		return err
+	}
+	existing := make(map[string]*ent.BillingWindow, len(windows))
+	for _, w := range windows {
+		existing[w.RuleID] = w
+	}
+	for position, rule := range tier.Windows {
+		w, ok := existing[rule.ID]
+		if !ok {
+			if err := addWindow(ctx, tx, sub.ID, at, position, rule); err != nil {
+				return err
+			}
+			continue
+		}
+		delete(existing, rule.ID)
+		if w.Position == position && w.Name == rule.Name && w.Amount == rule.Amount && w.NextPeriodMs == rule.Period.Milliseconds() {
+			continue
+		}
+		w, err = materializeWindow(ctx, tx, w, at)
 		if err != nil {
 			return err
 		}
-		for _, window := range windows {
-			rule, ok := changes[sub.TierID][window.RuleID]
-			if !ok {
-				continue
-			}
-			window, err = materializeWindow(ctx, tx, window, at)
-			if err != nil {
-				return err
-			}
-			if err := tx.BillingWindow.UpdateOneID(window.ID).SetAmount(rule.Amount).
-				SetNextPeriodMs(rule.Period.Milliseconds()).Exec(ctx); err != nil {
-				return err
-			}
+		if err := tx.BillingWindow.UpdateOneID(w.ID).SetName(rule.Name).SetPosition(position).
+			SetAmount(rule.Amount).SetNextPeriodMs(rule.Period.Milliseconds()).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	// Reservations made before the catalog edit still settle against their original window IDs.
+	for _, w := range existing {
+		if err := tx.BillingWindow.UpdateOneID(w.ID).SetCurrent(false).Exec(ctx); err != nil {
+			return err
 		}
 	}
 	return nil

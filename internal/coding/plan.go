@@ -124,8 +124,8 @@ func continuePlan(text string) model.Message {
 	return message
 }
 
-func (c *Conversation) trackedPlanTools(id string) []model.AgentTool {
-	read := tool.Func(tool.Definition{Name: "get_plan", Description: "Read the active approved plan and its execution checklist.",
+func (c *Conversation) trackedPlanTools(id string) (model.AgentTool, model.AgentTool) {
+	read := tool.Func(tool.Definition{Name: "get_plan", Description: tool.GetPlanDescription,
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(context.Context, struct{}) (tool.Result, error) {
 		plan, checklist, ok := c.Store.TrackedPlan(id)
 		if !ok {
@@ -136,7 +136,7 @@ func (c *Conversation) trackedPlanTools(id string) []model.AgentTool {
 	update := tool.UpdateTrackedPlan(func(ctx context.Context, update tool.PlanUpdate) error {
 		return c.Store.UpdateTrackedPlan(ctx, id, update)
 	})
-	return []model.AgentTool{read, update}
+	return read, update
 }
 
 func planContext(plan session.Plan, checklist tool.PlanState) any {

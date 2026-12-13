@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"clara/internal/agent"
+	"clara/internal/audit"
+	"clara/internal/billing"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
 	"clara/internal/db/ent"
@@ -44,6 +46,40 @@ func pairingService(t *testing.T, dsn string, inbound InboundAgent) (*Service, c
 func TestSharedPairingLifecycle(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { testSharedPairing(t, "") })
 	t.Run("Postgres", func(t *testing.T) { testSharedPairing(t, postgresfixture.DSN(t)) })
+}
+
+func TestChannelBindingSuspendedWithoutPersonalAgent(t *testing.T) {
+	ctx := t.Context()
+	incoming := &pairingAgent{}
+	s, _ := pairingService(t, "", incoming)
+	link, err := s.CreatePairing(ctx, "one", "telegram")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, name, err := s.claimPairing(ctx, "123", "peer", link.Code, true); err != nil || name == "" {
+		t.Fatalf("pairing: %q, %v", name, err)
+	}
+	catalog := billing.Service{DB: s.database}
+	settings, err := catalog.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreatePairing(ctx, "one", "telegram"); !errors.Is(err, agent.ErrPersonalAgent) {
+		t.Fatalf("pairing while suspended: %v", err)
+	}
+	if bindings, err := s.enabled(ctx); err != nil || len(bindings) != 0 {
+		t.Fatalf("suspended bindings: %v, %v", bindings, err)
+	}
+	if err := s.botInbound(ctx, wire.Inbound{ID: "ignored", Peer: "peer", Text: "test"}); err != nil || len(incoming.messages) != 0 {
+		t.Fatalf("suspended channel input: %v, %v", incoming.messages, err)
+	}
+	settings.Base.PersonalAgent = true
+	if _, err := catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.botInbound(ctx, wire.Inbound{ID: "resumed", Peer: "peer", Text: "test"}); err != nil || len(incoming.messages) != 1 {
+		t.Fatalf("restored channel input: %v, %v", incoming.messages, err)
+	}
 }
 
 func testSharedPairing(t *testing.T, dsn string) {
@@ -149,8 +185,8 @@ func (*pairingAgent) Ensure(_ context.Context, account string) (*ent.Conversatio
 
 func (a *pairingAgent) SendChannel(_ context.Context, account, _ string, text, _, _, _ string, _ []byte, _ []agent.MessageAttachment, source *wire.InboundSource, _ *wire.InboundMetadata) (string, error) {
 	switch text {
-	case "quota":
-		return "", agent.ErrTokenQuota
+	case "unavailable":
+		return "", agent.ErrPersonalAgent
 	case "broken":
 		return "", errors.New("database failure")
 	}
@@ -201,7 +237,7 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	groupSource := wire.InboundSource{Chat: wire.ChatGroup, SenderKind: wire.SenderUser, SenderID: "20", SenderName: "Alice"}
 	for _, message := range []wire.Inbound{
 		{ID: "ambient", Peer: "group", Text: "ambient", Group: true},
-		{ID: "quota", Peer: "group", Text: "quota", Group: true, Directed: true},
+		{ID: "unavailable", Peer: "group", Text: "unavailable", Group: true, Directed: true},
 		{ID: "other", Peer: "private", Text: "second"},
 		{ID: "first", Peer: "group", Text: "first", Group: true, Directed: true, Source: groupSource},
 	} {
