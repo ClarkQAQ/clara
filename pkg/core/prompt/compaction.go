@@ -43,14 +43,31 @@ type Compactor struct {
 	UsageEstimate int64
 }
 
+func (c Compactor) trigger() int64 {
+	if c.TriggerTokens <= 0 || c.BudgetTokens > 0 && c.TriggerTokens > c.BudgetTokens {
+		return c.BudgetTokens
+	}
+	return c.TriggerTokens
+}
+
+// Reached evaluates only established history. Pending input still counts
+// towards the hard budget for the replacement request.
+func (c Compactor) Reached(estimate Estimate) bool {
+	tokens := estimate.Tokens
+	if c.ActiveContextTokens != nil {
+		tokens = *c.ActiveContextTokens
+	} else if c.UsageEstimate > 0 && c.UsageTokens > 0 {
+		tokens = max(0, c.UsageTokens+tokens-c.UsageEstimate)
+	}
+	trigger := c.trigger()
+	return c.Force || c.BudgetBytes > 0 && estimate.Bytes > c.BudgetBytes || trigger > 0 && tokens >= trigger
+}
+
 func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system string, history []modelapi.Message, items []core.AgentTool) ([]modelapi.Message, error) {
 	var definitions []modelapi.ToolInfo
 	measure := func(messages []modelapi.Message, anchors []int) (Estimate, error) {
 		if definitions == nil {
-			definitions = make([]modelapi.ToolInfo, 0, len(items))
-			for _, tool := range items {
-				definitions = append(definitions, tool.Info())
-			}
+			definitions = core.ToolDefinitions(items)
 		}
 		var err error
 		if anchors != nil && c.AssembleCompacted != nil {
@@ -74,27 +91,15 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 		}
 	}
 	if !c.Force {
-		trigger := c.TriggerTokens
-		if trigger <= 0 || c.BudgetTokens > 0 && trigger > c.BudgetTokens {
-			trigger = c.BudgetTokens
-		}
 		var before Estimate
-		if c.BudgetBytes > 0 || trigger > 0 && c.ActiveContextTokens == nil {
+		if c.BudgetBytes > 0 || c.trigger() > 0 && c.ActiveContextTokens == nil {
 			var err error
 			before, err = measure(history[:end], nil)
 			if err != nil {
 				return nil, err
 			}
 		}
-		tokens := before.Tokens
-		if c.ActiveContextTokens != nil {
-			tokens = *c.ActiveContextTokens
-		} else if c.UsageEstimate > 0 && c.UsageTokens > 0 {
-			tokens = max(0, c.UsageTokens+before.Tokens-c.UsageEstimate)
-		}
-		reachedBytes := c.BudgetBytes > 0 && before.Bytes > c.BudgetBytes
-		reachedTokens := trigger > 0 && tokens >= trigger
-		if !reachedBytes && !reachedTokens {
+		if !c.Reached(before) {
 			return nil, nil
 		}
 	}

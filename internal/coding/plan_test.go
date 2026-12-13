@@ -3,6 +3,7 @@ package coding
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -16,22 +17,38 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	const objective = "Verify the result with the user"
 	const document = "# Verification\n\n- Check the result with the user."
 	step := 0
+	var proposal model.Call
 	fixture := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		step++
+		if step >= 2 {
+			count := 0
+			for _, message := range call.Prompt {
+				if message.Role == model.MessageRoleUser {
+					count += strings.Count(session.Text(message), document)
+				}
+			}
+			if count != 1 {
+				return nil, errors.New("missing or duplicated approval body")
+			}
+		}
 		switch step {
 		case 1:
+			proposal = call
 			return demoText("<proposed_plan>\n" + document + "\n</proposed_plan>"), nil
 		case 2:
-			if !strings.Contains(contextText(call.Prompt), document) {
-				return nil, errors.New("approved document missing from execution")
+			if len(call.Prompt) < len(proposal.Prompt) || !reflect.DeepEqual(proposal.Prompt, call.Prompt[:len(proposal.Prompt)]) ||
+				!reflect.DeepEqual(proposal.Tools, call.Tools) {
+				return nil, errors.New("approval changed the prompt prefix or tool definitions")
+			}
+			if !strings.Contains(contextText(call.Prompt[len(proposal.Prompt):]), "Current mode: execute") {
+				return nil, errors.New("approval omitted the execution mode change")
 			}
 			return toolReply("request_user_input", map[string]any{
 				"questions": []Question{{ID: "check", Question: "Has the result been verified?"}},
 			}, step), nil
 		case 3:
 			boundary := call.Prompt[prompt.ActiveTurn(call.Prompt)].Metadata
-			if !strings.Contains(contextText(call.Prompt), document) ||
-				boundary == nil || boundary.Kind != model.MessageKindInternalTurn {
+			if boundary == nil || boundary.Kind != model.MessageKindInternalTurn {
 				return nil, errors.New("approved plan missing from resumed request")
 			}
 			return demoText("Still verifying."), nil
@@ -145,5 +162,20 @@ func TestApprovedPlanTerminalErrorBlocksContinuation(t *testing.T) {
 	}
 	if state := c.Store.Meta().Plan; state == nil || state.Status != session.PlanBlocked || state.Summary != failure.Error() || requests != 2 {
 		t.Fatalf("terminal failure produced %d requests and plan %+v", requests, state)
+	}
+}
+
+func TestApprovedPlanRestoresMissingDocumentOnce(t *testing.T) {
+	const document = "# Approved task\n\n- Verify the final result."
+	options := preparation{tracked: &planRun{document: document}}
+	history := []model.Message{model.NewUserMessage("Implement the approved plan.\n\n" + document)}
+	if len(options.withApprovedPlan(history, nil)) != 0 {
+		t.Fatal("approval message already contains the full document")
+	}
+	history = []model.Message{model.NewUserMessage("Prior conversation handoff:\nwork in progress"), continuePlan("Continue.")}
+	fragments := options.withApprovedPlan(history, nil)
+	fragments = options.withApprovedPlan(history, fragments)
+	if len(fragments) != 1 || fragments[0].Kind != "approved_plan" || fragments[0].Text != document {
+		t.Fatalf("handoff did not restore exactly one full document: %+v", fragments)
 	}
 }

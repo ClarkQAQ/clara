@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -20,6 +21,7 @@ import (
 
 	"clara/internal/session"
 	"clara/internal/setting"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -326,22 +328,20 @@ func TestSameModelAcrossProvidersAndRequestCapabilities(t *testing.T) {
 	}
 }
 
-func TestExecDefaultsAreVisibleInActualSchema(t *testing.T) {
+func TestExecDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
+	before := core.ToolDefinitions(c.configureTools(c.items, setting.Model{}))
 	c.Host.Config.Tools.Exec = setting.Exec{YieldSeconds: 2, TimeoutSeconds: new(15)}
-	tools := c.configureTools(c.items, setting.Model{})
-	for _, item := range tools {
-		info := item.Info()
-		if info.Name != "exec_command" {
-			continue
-		}
-		schema := info.InputSchema["properties"].(map[string]any)
-		for key, want := range map[string]string{"yield_time_ms": "default 2000, maximum 30000", "timeout_seconds": "default 15"} {
-			if description, _ := schema[key].(map[string]any)["description"].(string); !strings.Contains(description, want) {
-				t.Fatal("model schema disagrees with execution", key, description)
-			}
-		}
-		return
+	after := core.ToolDefinitions(c.configureTools(c.items, setting.Model{}))
+	if !reflect.DeepEqual(before, after) {
+		t.Fatal("host command defaults changed the wire declaration")
 	}
-	t.Fatal("exec_command missing")
+	_, result, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := contextText(result.Messages)
+	if !strings.Contains(text, "defaults to 2000 for exec_command") || !strings.Contains(text, "defaults to 15 seconds") {
+		t.Fatal("host command defaults missing from the command workflow")
+	}
 }

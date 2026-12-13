@@ -84,6 +84,16 @@ func BalanceAmount(v string) predicate.BillingCharge {
 	return predicate.BillingCharge(sql.FieldEQ(FieldBalanceAmount, v))
 }
 
+// ModelAlias applies equality check predicate on the "model_alias" field. It's identical to ModelAliasEQ.
+func ModelAlias(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldModelAlias, v))
+}
+
+// BalanceAfter applies equality check predicate on the "balance_after" field. It's identical to BalanceAfterEQ.
+func BalanceAfter(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldBalanceAfter, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v int64) predicate.BillingCharge {
 	return predicate.BillingCharge(sql.FieldEQ(FieldCreatedAt, v))
@@ -477,6 +487,136 @@ func BalanceAmountEqualFold(v string) predicate.BillingCharge {
 // BalanceAmountContainsFold applies the ContainsFold predicate on the "balance_amount" field.
 func BalanceAmountContainsFold(v string) predicate.BillingCharge {
 	return predicate.BillingCharge(sql.FieldContainsFold(FieldBalanceAmount, v))
+}
+
+// ModelAliasEQ applies the EQ predicate on the "model_alias" field.
+func ModelAliasEQ(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldModelAlias, v))
+}
+
+// ModelAliasNEQ applies the NEQ predicate on the "model_alias" field.
+func ModelAliasNEQ(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNEQ(FieldModelAlias, v))
+}
+
+// ModelAliasIn applies the In predicate on the "model_alias" field.
+func ModelAliasIn(vs ...string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldIn(FieldModelAlias, vs...))
+}
+
+// ModelAliasNotIn applies the NotIn predicate on the "model_alias" field.
+func ModelAliasNotIn(vs ...string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNotIn(FieldModelAlias, vs...))
+}
+
+// ModelAliasGT applies the GT predicate on the "model_alias" field.
+func ModelAliasGT(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGT(FieldModelAlias, v))
+}
+
+// ModelAliasGTE applies the GTE predicate on the "model_alias" field.
+func ModelAliasGTE(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGTE(FieldModelAlias, v))
+}
+
+// ModelAliasLT applies the LT predicate on the "model_alias" field.
+func ModelAliasLT(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLT(FieldModelAlias, v))
+}
+
+// ModelAliasLTE applies the LTE predicate on the "model_alias" field.
+func ModelAliasLTE(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLTE(FieldModelAlias, v))
+}
+
+// ModelAliasContains applies the Contains predicate on the "model_alias" field.
+func ModelAliasContains(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldContains(FieldModelAlias, v))
+}
+
+// ModelAliasHasPrefix applies the HasPrefix predicate on the "model_alias" field.
+func ModelAliasHasPrefix(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldHasPrefix(FieldModelAlias, v))
+}
+
+// ModelAliasHasSuffix applies the HasSuffix predicate on the "model_alias" field.
+func ModelAliasHasSuffix(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldHasSuffix(FieldModelAlias, v))
+}
+
+// ModelAliasEqualFold applies the EqualFold predicate on the "model_alias" field.
+func ModelAliasEqualFold(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEqualFold(FieldModelAlias, v))
+}
+
+// ModelAliasContainsFold applies the ContainsFold predicate on the "model_alias" field.
+func ModelAliasContainsFold(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldContainsFold(FieldModelAlias, v))
+}
+
+// BalanceAfterEQ applies the EQ predicate on the "balance_after" field.
+func BalanceAfterEQ(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldBalanceAfter, v))
+}
+
+// BalanceAfterNEQ applies the NEQ predicate on the "balance_after" field.
+func BalanceAfterNEQ(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNEQ(FieldBalanceAfter, v))
+}
+
+// BalanceAfterIn applies the In predicate on the "balance_after" field.
+func BalanceAfterIn(vs ...string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldIn(FieldBalanceAfter, vs...))
+}
+
+// BalanceAfterNotIn applies the NotIn predicate on the "balance_after" field.
+func BalanceAfterNotIn(vs ...string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNotIn(FieldBalanceAfter, vs...))
+}
+
+// BalanceAfterGT applies the GT predicate on the "balance_after" field.
+func BalanceAfterGT(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGT(FieldBalanceAfter, v))
+}
+
+// BalanceAfterGTE applies the GTE predicate on the "balance_after" field.
+func BalanceAfterGTE(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGTE(FieldBalanceAfter, v))
+}
+
+// BalanceAfterLT applies the LT predicate on the "balance_after" field.
+func BalanceAfterLT(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLT(FieldBalanceAfter, v))
+}
+
+// BalanceAfterLTE applies the LTE predicate on the "balance_after" field.
+func BalanceAfterLTE(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLTE(FieldBalanceAfter, v))
+}
+
+// BalanceAfterContains applies the Contains predicate on the "balance_after" field.
+func BalanceAfterContains(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldContains(FieldBalanceAfter, v))
+}
+
+// BalanceAfterHasPrefix applies the HasPrefix predicate on the "balance_after" field.
+func BalanceAfterHasPrefix(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldHasPrefix(FieldBalanceAfter, v))
+}
+
+// BalanceAfterHasSuffix applies the HasSuffix predicate on the "balance_after" field.
+func BalanceAfterHasSuffix(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldHasSuffix(FieldBalanceAfter, v))
+}
+
+// BalanceAfterEqualFold applies the EqualFold predicate on the "balance_after" field.
+func BalanceAfterEqualFold(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEqualFold(FieldBalanceAfter, v))
+}
+
+// BalanceAfterContainsFold applies the ContainsFold predicate on the "balance_after" field.
+func BalanceAfterContainsFold(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldContainsFold(FieldBalanceAfter, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

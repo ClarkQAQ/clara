@@ -37,6 +37,27 @@ type ContextTool struct {
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
+type ContextPrompt struct {
+	Group     string `json:"group"`
+	Kind      string `json:"kind"`
+	Source    string `json:"source"`
+	Scope     string `json:"scope,omitempty"`
+	Role      string `json:"role"`
+	Text      string `json:"text"`
+	Operation string `json:"operation,omitempty"`
+	Before    int64  `json:"before,omitempty"`
+}
+
+type ContextPrefix struct {
+	Reason           string `json:"reason"`
+	PreviousMessages int64  `json:"previousMessages"`
+	MatchingMessages int64  `json:"matchingMessages"`
+	MatchingTokens   int64  `json:"matchingTokens"`
+	AdditionalTokens int64  `json:"additionalTokens"`
+	ChangedFragments int64  `json:"changedFragments"`
+	ChangedTokens    int64  `json:"changedTokens"`
+}
+
 type ContextSnapshot struct {
 	Model               string           `json:"model"`
 	Mode                string           `json:"mode"`
@@ -44,6 +65,9 @@ type ContextSnapshot struct {
 	CompactionThreshold int64            `json:"compactionThreshold"`
 	Tokens              ContextTokens    `json:"tokens"`
 	Prompt              []ContextMessage `json:"prompt"`
+	PromptSections      []ContextPrompt  `json:"promptSections,omitempty"`
+	Injections          []ContextPrompt  `json:"injections,omitempty"`
+	LastPrefix          *ContextPrefix   `json:"lastPrefix,omitempty"`
 	History             []ContextMessage `json:"history"`
 	Tools               []ContextTool    `json:"tools"`
 	HistoryTotal        int              `json:"historyTotal"`

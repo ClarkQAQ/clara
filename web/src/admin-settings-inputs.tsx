@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { Switch } from './form-controls'
 import {
-  byteSizeInputValue, byteSizeUnits, durationInputValue, durationUnits, type SettingUnit,
+  byteSizeInputValue, byteSizeUnits, durationInputValue, durationUnits, unlimitedSubscriptionDuration, type SettingUnit,
 } from './admin-settings-values'
 import './admin-settings-inputs.css'
 
@@ -36,5 +37,16 @@ function MeasurementInput({name, label, initial, units, minimum = 0n, maximum}: 
     }}>
       {units.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
+  </div>
+}
+
+export function SubscriptionDuration({name, label, value}: SettingInputProps & {value: string}) {
+  const [permanent, setPermanent] = useState(value === unlimitedSubscriptionDuration)
+  return <div className="billing-duration">
+    <div className="billing-duration-label"><span>{label}</span>
+      <Switch name={name + 'Permanent'} label="永久" aria-label={label + '永久'} checked={permanent}
+        onChange={event => setPermanent(event.target.checked)} />
+    </div>
+    {!permanent && <DurationInput name={name} label={label} value={value === unlimitedSubscriptionDuration ? '720h' : value} />}
   </div>
 }

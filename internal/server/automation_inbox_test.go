@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"clara/internal/agent"
+	"clara/internal/audit"
+	"clara/internal/billing"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
@@ -124,6 +126,20 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	post(inbox.InboxToken, "", mediaType, oversized, false, http.StatusRequestEntityTooLarge)
 	post(inbox.InboxToken, "", mediaType, oversized, true, http.StatusRequestEntityTooLarge)
 
+	catalog, err := app.billingService().SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value := post(inbox.InboxToken, "first", mediaType, message, false, http.StatusForbidden); value["error"] != "personal_agent_unavailable" {
+		t.Fatalf("missing entitlement: %v", value)
+	}
+	if _, err := client.RotateAutomationInboxToken(ctx, preferenceRequest(&v1.RotateAutomationInboxTokenRequest{AutomationId: inbox.Automation.Id}, owner)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("rotated credentials after losing access: %v", err)
+	}
+	catalog.Base.PersonalAgent = true
+	if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
+		t.Fatal(err)
+	}
 	receipt := post(inbox.InboxToken, "first", mediaType, message, false, http.StatusAccepted)["id"]
 	if receipt == "" {
 		t.Fatal("event ID missing")

@@ -83,6 +83,9 @@ func (s *Service) RotateAutomationInboxToken(ctx context.Context, account, autom
 		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
+		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
+		}
 		if _, err := automationInboxQuery(tx.Client(), automationID).Where(automation.AccountIDEQ(account)).OnlyID(ctx); err != nil {
 			return err
 		}
@@ -200,6 +203,9 @@ func (s *Service) AddAutomationMessage(ctx context.Context, account, automationI
 		}
 		if owner.Disabled {
 			return &ent.NotFoundError{}
+		}
+		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+			return err
 		}
 		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, "manual:"+requestID, "a manually added inbox message", message)
 		return err

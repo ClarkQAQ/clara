@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -159,101 +160,118 @@ func translateMemoryChanges(changes []memoryChange, removed int) []memoryChange 
 	return adjusted
 }
 
-// prepareWindow inserts each memory change before the first input it belongs to.
-// Other host context can still use the normal window-wide change detection.
-func (p requestPrompt) prepareWindow(history []model.Message, window prompt.Window) ([]model.Message, prompt.Window, error) {
-	var current *prompt.Fragment
-	for i := range window.Snapshot {
-		if window.Snapshot[i].Kind == memoryFragmentKind {
-			current = &window.Snapshot[i]
-			break
+// Pending memory revisions from older checkpoints and newly captured inputs
+// share one timeline. Never move a revision across a delivery boundary.
+func (p requestPrompt) inputSnapshots() []prompt.InputSnapshot {
+	inputs := slices.Clone(p.inputs)
+	if !p.noMemory {
+		for _, change := range p.memory {
+			inputs = append(inputs, prompt.InputSnapshot{At: change.At, Role: model.MessageRoleUser, Fragments: []prompt.Fragment{change.fragment()}})
 		}
 	}
-	if !window.Matches(history) {
-		window = prompt.Window{}
-		current = nil
-	} else if !samePromptCapabilities(window.Snapshot, p.fragments) {
-		// Rebuild the capability policy while preserving memory's existing input anchors.
-		_, rebuilt, err := (prompt.Window{}).Prepare(nil, p.fragments)
-		if err != nil {
-			return nil, window, err
-		}
-		for _, entry := range window.Entries {
-			var changes []prompt.Change
-			for _, change := range entry.Changes {
-				if change.Fragment.Kind == memoryFragmentKind {
-					changes = append(changes, change)
-				}
-			}
-			if len(changes) > 0 {
-				rebuilt.Entries = append(rebuilt.Entries, prompt.ContextEntry{At: entry.At, Changes: changes})
-			}
-		}
-		if current != nil {
-			rebuilt.Snapshot = append(rebuilt.Snapshot, *current)
-		}
-		rebuilt.MessageCount, rebuilt.Fingerprint = window.MessageCount, window.Fingerprint
-		window = rebuilt
-	}
-	for _, change := range p.memory {
-		if change.At < window.MessageCount {
+	slices.SortStableFunc(inputs, func(a, b prompt.InputSnapshot) int { return cmp.Compare(a.At, b.At) })
+	merged := inputs[:0]
+	for _, input := range inputs {
+		if n := len(merged); n > 0 && input.At == merged[n-1].At && input.Role == merged[n-1].Role {
+			previous := &merged[n-1]
+			previous.Fragments = input.Apply(previous.Fragments)
+			previous.Kinds = slices.Concat(previous.Kinds, input.Kinds)
 			continue
 		}
-		fragment := change.fragment()
-		current = &fragment
-		// An initial context window places content in its prefix. Build the prefix
-		// separately when historical messages or multiple batches already exist.
-		if window.Version == 0 && change.At > 0 {
-			var err error
-			_, window, err = window.Prepare(history[:0], p.fragments)
-			if err != nil {
-				return nil, window, err
+		merged = append(merged, input)
+	}
+	return merged
+}
+
+func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
+	var currentFS string
+	var face, global bool
+	for _, f := range p.fragments {
+		if f.Kind == "environment" && f.Source == "filesystem" {
+			currentFS = f.Text
+		}
+		face = face || f.Kind == "face_expression"
+	}
+	if p.resident {
+		for _, f := range window.Snapshot {
+			if f.Kind == "permissions_instructions" && strings.Contains(f.Text, "global instructions") {
+				global = true
 			}
 		}
-		prefix := history[:min(change.At+1, len(history))]
-		var err error
-		_, window, err = window.Prepare(prefix, append(slices.Clone(p.fragments), fragment))
-		if err != nil {
-			return nil, window, err
+	}
+	return window.Without(func(f prompt.Fragment) bool {
+		switch f.Kind {
+		case memoryFragmentKind:
+			return p.noMemory
+		case "face_expression":
+			return !face
+		case "workspace_instructions":
+			return global && f.Source == "local://"+agentfs.InstructionsPath
+		case "environment":
+			if f.Source == "filesystem" && f.Text != currentFS {
+				for _, root := range strings.Split(f.Text, "<root>")[1:] {
+					value, _, _ := strings.Cut(root, "</root>")
+					if !strings.Contains(currentFS, "<root>"+value+"</root>") {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	})
+}
+
+func (p requestPrompt) approvedPlanInHistory(history []model.Message) bool {
+	if p.approvedID == "" {
+		return false
+	}
+	for _, message := range history {
+		header, body, ok := modelInputHeader(message)
+		if !ok || !isApprovalMessage(p.conversation, header.id, p.approvedID) {
+			continue
+		}
+		// Compaction may retain the message header and only part of the plan.
+		if markdown, ok := strings.CutPrefix(body, approvedPlanInstruction); ok {
+			return slices.ContainsFunc(p.fragments, func(f prompt.Fragment) bool {
+				return f.Kind == "approved_plan" && strings.HasPrefix(markdown, f.Text)
+			})
 		}
 	}
-	fragments := p.fragments
-	if current != nil {
-		fragments = append(slices.Clone(fragments), *current)
+	return false
+}
+
+func (p requestPrompt) prepareWindow(history []model.Message, window prompt.Window) ([]model.Message, prompt.Window, error) {
+	window = p.pruneWindow(window)
+	fragments := slices.Clone(p.fragments)
+	if p.approvedPlanInHistory(history) {
+		fragments = slices.DeleteFunc(fragments, func(f prompt.Fragment) bool { return f.Kind == "approved_plan" })
 	}
-	request, next, err := window.Prepare(history, fragments)
+	if memory := memoryFromWindow(window); memory.Digest != "" {
+		fragments = append(fragments, memory.fragment())
+	}
+	inputs := p.inputSnapshots()
+	for _, input := range inputs {
+		fragments = input.Apply(fragments)
+	}
+	return window.PrepareInputs(history, fragments, p.base, inputs)
+}
+
+func (p requestPrompt) prepareCompactedWindow(history []model.Message, anchors []int, window prompt.Window) ([]model.Message, prompt.Window, error) {
+	next, err := window.Remap(history, anchors)
 	if err != nil {
 		return nil, next, err
 	}
-	return p.withBase(request), next, nil
-}
-
-// Rebuild memory anchors at the positions retained by compaction.
-func (p requestPrompt) prepareCompactedWindow(history []model.Message, anchors []int, window prompt.Window) ([]model.Message, prompt.Window, error) {
-	p.memory = nil
-	for _, entry := range window.Entries {
-		for _, change := range entry.Changes {
-			if change.Fragment.Kind != memoryFragmentKind {
-				continue
-			}
-			memory := memoryFromFragment(change.Fragment)
-			memory.At = anchors[entry.At]
-			if last := len(p.memory) - 1; last >= 0 && p.memory[last].At == memory.At {
-				p.memory[last] = memory
-			} else {
-				p.memory = append(p.memory, memory)
+	fragments := next.Snapshot
+	if p.approvedID != "" && !p.approvedPlanInHistory(history) && !slices.ContainsFunc(fragments, func(f prompt.Fragment) bool { return f.Kind == "approved_plan" }) {
+		for _, f := range p.fragments {
+			if f.Kind == "approved_plan" {
+				fragments = append(slices.Clone(fragments), f)
 			}
 		}
 	}
-	return p.prepareWindow(history, prompt.Window{})
+	return next.PrepareWithBase(history, fragments, p.base)
 }
 
-func withoutWindowMemory(window prompt.Window) prompt.Window {
-	window.Entries = slices.Clone(window.Entries)
-	for i, entry := range window.Entries {
-		window.Entries[i].Changes = slices.DeleteFunc(slices.Clone(entry.Changes), func(change prompt.Change) bool {
-			return change.Fragment.Kind == memoryFragmentKind
-		})
-	}
-	return window
+func summaryWindow(window prompt.Window) prompt.Window {
+	return window.Without(func(f prompt.Fragment) bool { return f.Kind == memoryFragmentKind || f.Lifecycle == "live" })
 }

@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/requestlog"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestCalendarToolsByAgentRole(t *testing.T) {
@@ -34,14 +35,20 @@ func TestCalendarToolsByAgentRole(t *testing.T) {
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			tools, _ := s.assembleTools(mode.job)
-			seen := make(map[string]bool)
+			seen := make(map[string]model.ToolInfo)
 			for _, item := range tools {
-				seen[item.Info().Name] = true
+				seen[item.Info().Name] = item.Info()
 			}
 			for _, name := range calendarToolNames {
-				want := !mode.job.inPlanMode() || !calendarWriteTool(name)
-				if seen[name] != want {
-					t.Errorf("%s advertised = %t, want %t", name, seen[name], want)
+				info, ok := seen[name]
+				if !ok {
+					t.Fatalf("missing calendar tool %s", name)
+				}
+				if mode.job.inPlanMode() {
+					denied := tool.PlanExploration(t.Context(), info, model.ToolCall{}) != nil
+					if denied != calendarWriteTool(name) {
+						t.Errorf("incorrect planning permission for %s", name)
+					}
 				}
 			}
 		})
@@ -95,7 +102,7 @@ func TestCalendarAgentWritesAndReadsAccountEntries(t *testing.T) {
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		switch step {
 		case 1:
-			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), settings.Timezone, settings.Today)
+			requirePromptText(t, promptLayerText(call, model.MessageRoleUser), settings.Timezone, settings.Today)
 			input := "{\"kind\":\"task\",\"title\":\"\u786e\u8ba4\u5b89\u6392\",\"notes\":\"" + privateNote +
 				`","due_at":"2030-11-24T10:00:00+08:00"}`
 			return calendarFixtureCall(calendarCreateToolName, input), nil

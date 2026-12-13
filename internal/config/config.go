@@ -27,6 +27,8 @@ type Env struct {
 	WebRoot string `env:"WEB_ROOT" envDefault:""`
 	// BillingCurrency is the required three-letter currency code for model billing.
 	BillingCurrency string `env:"BILLING_CURRENCY" envDefault:"CNY"`
+	// PaymentDebugEnabled enables simulated payments and refunds for this deployment.
+	PaymentDebugEnabled bool `env:"PAYMENT_DEBUG_ENABLED" envDefault:"false"`
 	// Debug enables debug logs on the console and in the optional log file.
 	Debug bool `env:"DEBUG" envDefault:"false"`
 	// StdLogLevel is the minimum severity written to local logs.

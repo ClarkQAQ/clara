@@ -19,7 +19,7 @@ import (
 	"clara/internal/session"
 )
 
-func TestEnvironmentDateRefreshesBetweenModelStepsWithoutEnteringHistory(t *testing.T) {
+func TestEnvironmentDateRefreshesOnlyOnNewInput(t *testing.T) {
 	times := []time.Time{
 		time.Date(2026, 11, 7, 15, 59, 59, 123456789, time.UTC),
 		time.Date(2026, 11, 8, 16, 0, 1, 987654321, time.UTC),
@@ -27,7 +27,7 @@ func TestEnvironmentDateRefreshesBetweenModelStepsWithoutEnteringHistory(t *test
 	var requests, ticks atomic.Int32
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
 		step := int(requests.Add(1)) - 1
-		if step >= len(times) {
+		if step > 2 {
 			return nil, fmt.Errorf("unexpected request %d", step)
 		}
 		prefix := call.Prompt[0]
@@ -41,7 +41,10 @@ func TestEnvironmentDateRefreshesBetweenModelStepsWithoutEnteringHistory(t *test
 				clock += text
 			}
 		}
-		stamp := "<current_date>" + times[step].Local().Format(time.DateOnly) + "</current_date>"
+		stamp := "<current_date>" + times[step/2].Local().Format(time.DateOnly) + "</current_date>"
+		if strings.Count(clock, "<current_date>") != 1+step/2 {
+			return nil, fmt.Errorf("unexpected clock refresh at step %d", step)
+		}
 		if !strings.Contains(clock, stamp) || strings.Count(clock, stamp) != 1 || strings.Contains(clock, "<timestamp>") || strings.Contains(clock, "<local_datetime>") {
 			return nil, fmt.Errorf("missing current step clock: %s", clock)
 		}
@@ -54,7 +57,8 @@ func TestEnvironmentDateRefreshesBetweenModelStepsWithoutEnteringHistory(t *test
 	c.Host.now = func() time.Time { return times[int(ticks.Add(1))-1] }
 	writeTestFile(t, c.Workspace.Cwd, "clock.txt", "clock fixture")
 	finish(t, c, prompt.Execute, "Read the file timestamp.")
-	if ticks.Load() != 2 || requests.Load() != 2 {
+	finish(t, c, prompt.Execute, "Check today's date.")
+	if ticks.Load() != 2 || requests.Load() != 3 {
 		t.Fatalf("clock ticks %d, model requests %d", ticks.Load(), requests.Load())
 	}
 	for _, message := range c.Session.Messages() {

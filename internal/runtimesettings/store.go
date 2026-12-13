@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"clara/internal/audit"
-	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/runtimesetting"
 	"clara/internal/db/entstore"
@@ -90,10 +89,6 @@ func (s *Store) Speech() Speech {
 	return value
 }
 
-func (s *Store) Billing() billing.Settings {
-	return s.values.Load().Billing.Clone()
-}
-
 func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, change func(*Values) error) (Values, error) {
 	var next Values
 	err := s.db.Write(ctx, func(tx *ent.Tx) error {
@@ -159,9 +154,6 @@ func (s *Store) RestoreInTx(ctx context.Context, tx *ent.Tx, before, candidate V
 	if err := update.Exec(ctx); err != nil {
 		return Values{}, err
 	}
-	if err := billing.ApplySettings(ctx, s.db, tx, before.Billing, next.Billing, time.Now()); err != nil {
-		return Values{}, err
-	}
 	return next, nil
 }
 
@@ -185,12 +177,10 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 		Agent: Agent{
 			MaxConcurrentTurns:   row.MaxConcurrentTurns,
 			QuotaConcurrentTurns: row.QuotaConcurrentTurns,
-			QuotaTokensPerMonth:  row.QuotaTokensPerMonth,
 		},
 		Storage: Storage{
-			MaxFileBytes:      row.MaxFileBytes,
-			QuotaStorageBytes: row.QuotaStorageBytes,
-			TrashRetention:    time.Duration(row.TrashRetentionNs),
+			MaxFileBytes:   row.MaxFileBytes,
+			TrashRetention: time.Duration(row.TrashRetentionNs),
 		},
 		Speech: Speech{
 			DefaultVoice:   row.SpeechDefaultVoice,
@@ -204,11 +194,6 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 	if err := json.Unmarshal(row.SpeechVoices, &values.Speech.Voices); err != nil {
 		return Values{}, fmt.Errorf("decode speech voices: %w", err)
 	}
-	var err error
-	values.Billing, err = billing.DecodeSettings(row.Billing)
-	if err != nil {
-		return Values{}, err
-	}
 	if err := values.normalize(); err != nil {
 		return Values{}, err
 	}
@@ -220,19 +205,13 @@ func setValues(mutation *ent.RuntimeSettingMutation, values Values) error {
 	if err != nil {
 		return err
 	}
-	billingSettings, err := json.Marshal(values.Billing)
-	if err != nil {
-		return err
-	}
 	mutation.SetRevision(values.Revision)
 	mutation.SetRegistration(values.Account.Registration)
 	mutation.SetSessionTTLNs(int64(values.Account.SessionTTL))
 	mutation.SetNostrAdmission(int32(values.Account.NostrAdmission))
 	mutation.SetMaxConcurrentTurns(values.Agent.MaxConcurrentTurns)
 	mutation.SetQuotaConcurrentTurns(values.Agent.QuotaConcurrentTurns)
-	mutation.SetQuotaTokensPerMonth(values.Agent.QuotaTokensPerMonth)
 	mutation.SetMaxFileBytes(values.Storage.MaxFileBytes)
-	mutation.SetQuotaStorageBytes(values.Storage.QuotaStorageBytes)
 	mutation.SetTrashRetentionNs(int64(values.Storage.TrashRetention))
 	mutation.SetSpeechVoices(jsontext.Value(voices))
 	mutation.SetSpeechDefaultVoice(values.Speech.DefaultVoice)
@@ -241,6 +220,5 @@ func setValues(mutation *ent.RuntimeSettingMutation, values Values) error {
 	mutation.SetSpeechSeed(values.Speech.Seed)
 	mutation.SetSpeechRequestTimeoutNs(int64(values.Speech.RequestTimeout))
 	mutation.SetSpeechMaxAudioBytes(values.Speech.MaxAudioBytes)
-	mutation.SetBilling(jsontext.Value(billingSettings))
 	return nil
 }

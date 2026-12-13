@@ -257,7 +257,7 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err
 		}
-		if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
+		if err := s.canSubmit(ctx, tx, c); err != nil {
 			return err
 		}
 		target, err := latestRetryTarget(ctx, tx.Client(), c)
@@ -299,9 +299,9 @@ func (s *Service) retryModel(ctx context.Context, tx *ent.Tx, chat *ent.Conversa
 	if s.SelectModel == nil {
 		return choice, nil
 	}
-	alias, err := s.SelectModel(ctx, tx, choice.Alias, choice.Effort)
+	alias, err := s.SelectModel(ctx, tx, chat.AccountID, choice.Alias, choice.Effort)
 	if selection == nil && choice.Effort != "" && errors.Is(err, relay.ErrModel) {
-		alias, err = s.SelectModel(ctx, tx, chat.ModelAlias, "")
+		alias, err = s.SelectModel(ctx, tx, chat.AccountID, chat.ModelAlias, "")
 		choice.Effort = ""
 	}
 	choice.Alias = alias
@@ -314,7 +314,7 @@ func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conver
 	if err != nil {
 		return "", err
 	}
-	if err := replaceAgentHistory(ctx, tx, conversation, source.version, source.history); err != nil {
+	if err := installAgentHistory(ctx, tx, conversation, source.version, source.history, source.window); err != nil {
 		return "", err
 	}
 	// Keep the old run in the ordinal calculation, even when it will be removed.
@@ -349,6 +349,10 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 	if err != nil || target.neverReceived {
 		return source, err
 	}
+	cut := func(prefix []model.Message) (historySource, error) {
+		window, err := source.window.Cut(source.history, prefix)
+		return historySource{version: source.version, history: prefix, window: window}, err
+	}
 	if target.run != nil && len(target.run.Checkpoint) != 0 {
 		var saved checkpoint
 		if err := json.Unmarshal(target.run.Checkpoint, &saved); err != nil {
@@ -356,8 +360,7 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 		}
 		for i, message := range saved.History {
 			if message.Metadata != nil && message.Metadata.Kind == "user" && message.Metadata.TurnID == target.run.ID {
-				source.history = removeLegacyPrompt(saved.History[:i])
-				return source, nil
+				return cut(removeLegacyPrompt(saved.History[:i]))
 			}
 		}
 		prior, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation.ID), run.KindEQ(run.KindOrdinary),
@@ -370,8 +373,7 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 			if err := json.Unmarshal(prior.Checkpoint, &previous); err != nil {
 				return source, err
 			}
-			source.history = removeLegacyPrompt(previous.History)
-			return source, nil
+			return cut(removeLegacyPrompt(previous.History))
 		}
 	}
 
@@ -413,14 +415,14 @@ func retryHistory(ctx context.Context, tx *ent.Tx, conversation *ent.Conversatio
 		visible = append(visible, historyRow{message: row, body: body})
 	}
 	slices.Reverse(visible)
-	source.history = make([]model.Message, 0, len(visible))
+	rebuilt := make([]model.Message, 0, len(visible))
 	for _, item := range visible {
 		row := item.message
 		header := messageHeader{id: row.Key, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 		value := visibleHistoryMessage(header, item.body, files[row.Key], root)
-		source.history = append(source.history, value)
+		rebuilt = append(rebuilt, value)
 	}
-	return source, nil
+	return cut(rebuilt)
 }
 
 func earlierRunMessage(sequence int64) predicate.Message {

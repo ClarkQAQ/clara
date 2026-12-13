@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"errors"
 	"testing"
 
 	"clara/internal/audit"
@@ -27,9 +26,6 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := service.DB.UsageMonth.Create().SetAccountID("one").SetMonth(billingMonth()).SetTokens(10).Exec(ctx); err != nil {
-		t.Fatal(err)
-	}
 	first, second := ordinaryTest(t, service), ordinaryTest(t, service)
 	submitTest(t, service, first.ID, "already running", "steer")
 	current := nextJob(t, service, first.ID)
@@ -39,16 +35,13 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 	}
 	defer stopFirst()
 
-	saveLimits(runtimesettings.Agent{MaxConcurrentTurns: 3, QuotaConcurrentTurns: 1, QuotaTokensPerMonth: 10})
+	saveLimits(runtimesettings.Agent{MaxConcurrentTurns: 3, QuotaConcurrentTurns: 1})
 	queued := job{turn: "next", conversation: second.ID, account: "one"}
 	if _, stop, ok := service.acquire(ctx, queued); ok {
 		stop()
 		t.Fatal("accepted a second turn for an account at its new concurrency limit")
 	}
 	input := SubmitInput{Text: "next message", RequestID: "next-message"}
-	if _, err := service.Submit(ctx, "one", second.ID, input); !errors.Is(err, ErrTokenQuota) {
-		t.Fatalf("submission at the new token limit: %v", err)
-	}
 	other := job{turn: "other", conversation: "other-conversation", account: "two"}
 	otherRun, stopOther, ok := service.acquire(ctx, other)
 	if !ok {
@@ -56,7 +49,7 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 	}
 	defer stopOther()
 
-	saveLimits(runtimesettings.Agent{MaxConcurrentTurns: 1, QuotaConcurrentTurns: 2, QuotaTokensPerMonth: 11})
+	saveLimits(runtimesettings.Agent{MaxConcurrentTurns: 1, QuotaConcurrentTurns: 2})
 	if firstRun.Err() != nil || otherRun.Err() != nil {
 		t.Fatalf("changing concurrency canceled a running turn: %v, %v", firstRun.Err(), otherRun.Err())
 	}
@@ -65,7 +58,7 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 		t.Fatal("accepted a new turn above the new deployment concurrency limit")
 	}
 	if _, err := service.Submit(ctx, "one", second.ID, input); err != nil {
-		t.Fatalf("submission below the raised token limit: %v", err)
+		t.Fatalf("submission below the raised concurrency limit: %v", err)
 	}
 	queued = nextJob(t, service, second.ID)
 	service.release(current, stopFirst)

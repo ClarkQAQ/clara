@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"clara/internal/billing"
 	"clara/internal/cache"
 	"clara/internal/config"
 	"clara/internal/db/ent"
@@ -89,7 +90,7 @@ func New(_ context.Context, database *entstore.Store, cfg config.Env) (*Store, e
 	data := &storage{
 		db: database, backend: backend, config: cfg,
 		contents:      newContentCache(),
-		initialLimits: runtimesettings.Storage{MaxFileBytes: cfg.MaxFileBytes, QuotaStorageBytes: cfg.QuotaStorageBytes, TrashRetention: retention},
+		initialLimits: runtimesettings.Storage{MaxFileBytes: cfg.MaxFileBytes, TrashRetention: retention},
 	}
 	return &Store{ScopedStore: &ScopedStore{storage: data, kind: Space}}, nil
 }
@@ -116,7 +117,20 @@ func (s *storage) limits() runtimesettings.Storage {
 
 func (s *storage) MaxFileBytes() int64 { return s.limits().MaxFileBytes }
 
-func (s *storage) StorageQuotaBytes() int64 { return s.limits().QuotaStorageBytes }
+func (s *storage) StorageQuotaBytes(ctx context.Context, account string) (int64, error) {
+	return s.accountQuota(ctx, s.db.Client, account, time.Now().UnixMilli())
+}
+
+func (s *storage) accountQuota(ctx context.Context, client *ent.Client, account string, at int64) (int64, error) {
+	rights, err := billing.ResolveRights(ctx, client, account, at)
+	if err != nil {
+		return 0, err
+	}
+	if rights.StorageBytes < 0 {
+		return s.config.QuotaStorageBytes, nil
+	}
+	return rights.StorageBytes, nil
+}
 
 func Clean(name string) (string, error) {
 	if !strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\\") || len(name) > 4096 {
@@ -931,9 +945,12 @@ func (s *Store) Usage(ctx context.Context, account string) (int64, error) {
 }
 
 func (s *storage) checkQuota(ctx context.Context, client *ent.Client, account string, delta, now int64) error {
-	quota := s.StorageQuotaBytes()
-	if quota == 0 || delta <= 0 {
+	if delta <= 0 {
 		return nil
+	}
+	quota, err := s.accountQuota(ctx, client, account, now)
+	if err != nil || quota == 0 {
+		return err
 	}
 	used, err := storageUsage(ctx, client, account, now)
 	if err != nil {

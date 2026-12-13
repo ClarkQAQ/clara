@@ -11,6 +11,8 @@ import (
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/ent/billingadjustment"
 	"clara/internal/db/ent/billingcharge"
+	"clara/internal/db/ent/billingorder"
+	"clara/internal/db/ent/billingpreference"
 	"clara/internal/db/ent/billingreservation"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/calendarentry"
@@ -267,6 +269,36 @@ func (_c *AccountCreate) AddBillingAdjustments(v ...*BillingAdjustment) *Account
 		ids[i] = v[i].ID
 	}
 	return _c.AddBillingAdjustmentIDs(ids...)
+}
+
+// AddBillingOrderIDs adds the "billing_orders" edge to the BillingOrder entity by IDs.
+func (_c *AccountCreate) AddBillingOrderIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddBillingOrderIDs(ids...)
+	return _c
+}
+
+// AddBillingOrders adds the "billing_orders" edges to the BillingOrder entity.
+func (_c *AccountCreate) AddBillingOrders(v ...*BillingOrder) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBillingOrderIDs(ids...)
+}
+
+// AddBillingPreferenceIDs adds the "billing_preferences" edge to the BillingPreference entity by IDs.
+func (_c *AccountCreate) AddBillingPreferenceIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddBillingPreferenceIDs(ids...)
+	return _c
+}
+
+// AddBillingPreferences adds the "billing_preferences" edges to the BillingPreference entity.
+func (_c *AccountCreate) AddBillingPreferences(v ...*BillingPreference) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBillingPreferenceIDs(ids...)
 }
 
 // AddBillingChargeIDs adds the "billing_charges" edge to the BillingCharge entity by IDs.
@@ -957,6 +989,38 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(billingadjustment.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BillingOrdersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingOrdersTable,
+			Columns: []string{account.BillingOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingorder.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.BillingPreferencesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.BillingPreferencesTable,
+			Columns: []string{account.BillingPreferencesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(billingpreference.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -279,6 +279,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return ErrNotOrdinary
 		}
 		if source != nil {
+			if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+				return err
+			}
 			if err := requireSharedMemory(ctx, tx.Client(), account, conversation); err != nil {
 				return err
 			}
@@ -414,7 +417,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return err
 			}
 		}
-		if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
+		if err := s.canSubmit(ctx, tx, c); err != nil {
 			return err
 		}
 		project, err := readProject(ctx, tx.Client(), account, c.GroupID)
@@ -476,9 +479,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		}
 		if s.SelectModel != nil {
 			requested := alias
-			alias, err = s.SelectModel(ctx, tx, requested, effort)
+			alias, err = s.SelectModel(ctx, tx, c.AccountID, requested, effort)
 			if in.Selection == nil && effort != "" && errors.Is(err, relay.ErrModel) {
-				alias, err = s.SelectModel(ctx, tx, requested, "")
+				alias, err = s.SelectModel(ctx, tx, c.AccountID, requested, "")
 				if err == nil {
 					effort = ""
 					err = tx.Conversation.UpdateOneID(conversation).SetReasoningEffort("").Exec(ctx)
@@ -586,23 +589,19 @@ func checkExistingSubmission(ctx context.Context, tx *ent.Tx, existing *ent.Mess
 	return nil
 }
 
-func (s *Service) canSubmit(ctx context.Context, tx *ent.Tx, account, conversation string) error {
-	blocked, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), unconfirmedRun(),
+func (s *Service) canSubmit(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) error {
+	if chat.Kind == conv.KindClara {
+		if err := RequirePersonalAgent(ctx, tx.Client(), chat.AccountID); err != nil {
+			return err
+		}
+	}
+	blocked, err := tx.Run.Query().Where(run.ConversationIDEQ(chat.ID), unconfirmedRun(),
 		run.HasConversationWith(conv.PausedEQ(false))).Exist(ctx)
 	if err != nil {
 		return err
 	}
 	if blocked {
 		return ErrConfirmation
-	}
-	if limit := s.Limits().QuotaTokensPerMonth; limit > 0 {
-		used, err := monthUsage(ctx, tx.Client(), account)
-		if err != nil {
-			return err
-		}
-		if used >= limit {
-			return ErrTokenQuota
-		}
 	}
 	return nil
 }
@@ -759,14 +758,14 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 	return queueChanged(ctx, store, tx, j.conversation)
 }
 
-func (s *Service) promoteQueues(ctx context.Context) error {
+func (s *Service) promoteQueues(ctx context.Context, filter ...predicate.Conversation) error {
 	eligible := []predicate.Conversation{conv.ArchivedEQ(false), conv.LockedEQ(false), conv.PausedEQ(false), conv.QueuePausedEQ(false),
 		conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusQueued)),
 		conv.Not(conv.HasSubmissionsWith(sub.StatusEQ(sub.StatusPendingEdit))),
 		conv.Not(conv.HasPlansWith(conversationplan.StateEQ(planPending))),
 		conv.Not(conv.HasRunsWith(run.Or(activeRunState(), unconfirmedRun()))),
 		conv.Not(conv.HasContextOperationsWith(activeContextOperationState()))}
-	rows, err := s.DB.Conversation.Query().Where(eligible...).All(entstore.WithoutDebugLogging(ctx))
+	rows, err := s.DB.Conversation.Query().Where(filter...).Where(eligible...).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
 		return err
 	}
@@ -797,7 +796,7 @@ func (s *Service) promoteQueues(ctx context.Context) error {
 			if err != nil {
 				return ent.MaskNotFound(err)
 			}
-			if err := s.canSubmit(ctx, tx, chat.AccountID, chat.ID); err != nil {
+			if err := s.canSubmit(ctx, tx, chat); err != nil {
 				return err
 			}
 			if err := s.attachSubmission(ctx, tx, chat, next, ""); err != nil {
@@ -805,7 +804,7 @@ func (s *Service) promoteQueues(ctx context.Context) error {
 			}
 			return queueChanged(ctx, s.DB, tx, chat.ID)
 		})
-		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrTokenQuota) && !errors.Is(err, ErrConfirmation) {
+		if err != nil && !errors.Is(err, ErrBusy) && !errors.Is(err, ErrPersonalAgent) && !errors.Is(err, ErrConfirmation) {
 			return err
 		}
 	}
@@ -896,7 +895,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			if c.Paused {
 				return ErrBusy
 			}
-			if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
+			if err := s.canSubmit(ctx, tx, c); err != nil {
 				return err
 			}
 			if err := tx.Conversation.UpdateOneID(conversation).SetQueuePaused(false).Exec(ctx); err != nil {
@@ -918,7 +917,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				return apperror.Wrap(ErrInvalid, "queue_personal_agent_draft_invalid", "Personal Agent messages can only be canceled or used to steer a run", nil)
 			}
 			if action == "steer" {
-				if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
+				if err := s.canSubmit(ctx, tx, c); err != nil {
 					return err
 				}
 				if c.Paused {

@@ -55,6 +55,8 @@ type backupPlan struct {
 	routing       relay.RoutingBackupPlan
 	runtimeBefore runtimesettings.Values
 	runtimeAfter  runtimesettings.Values
+	catalogBefore billing.Settings
+	catalogAfter  billing.Settings
 	logsBefore    logRetention
 }
 
@@ -148,8 +150,16 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 		if err != nil {
 			return err
 		}
-		file.Runtime = &backupRuntimeSettings{value.Account, value.Agent, value.Storage, value.Speech, value.Billing}
+		file.Runtime = &backupRuntimeSettings{Account: value.Account, Agent: backupAgentSettings{Agent: value.Agent}, Storage: backupStorageSettings{Storage: value.Storage}, Speech: value.Speech}
 		*counts = append(*counts, backupCounts{Section: backupRuntime, Total: 1})
+	}
+	if slices.Contains(sections, backupCatalog) {
+		catalog, err := s.billingService().CatalogInTx(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		file.Catalog = &catalog
+		*counts = append(*counts, backupCounts{Section: backupCatalog, Total: 1})
 	}
 	if slices.Contains(sections, backupLogs) {
 		value, err := s.readLogRetention(ctx, tx, false)
@@ -205,6 +215,9 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 	if !slices.Contains(sections, backupRuntime) {
 		file.Runtime = nil
 	}
+	if !slices.Contains(sections, backupCatalog) {
+		file.Catalog = nil
+	}
 	if !slices.Contains(sections, backupLogs) {
 		file.LogRetention = nil
 	}
@@ -225,11 +238,14 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		if err != nil {
 			return err
 		}
-		var runtimeRevision int64
+		var runtimeRevision, catalogRevision int64
 		var defaultTier *billing.Tier
 		if file.Runtime != nil {
 			runtimeRevision = plan.runtimeBefore.Revision
-		} else if tier, ok := plan.runtimeBefore.Billing.DefaultTier(); ok && plan.accounts.Created > 0 {
+		}
+		if file.Catalog != nil {
+			catalogRevision = plan.catalogBefore.Revision
+		} else if tier, ok := plan.catalogBefore.DefaultTier(); ok && plan.accounts.Created > 0 {
 			defaultTier = &tier
 		}
 		fingerprint, err := json.Marshal(struct {
@@ -240,11 +256,12 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 			Accounts    string
 			Routing     string
 			Runtime     int64
+			Catalog     int64
 			DefaultTier *billing.Tier `json:",omitempty"`
 			Log         logRetention
 			Preview     backupPreview
 		}{fileDigest, actor, sections, upload.overwrite, plan.accounts.Fingerprint, plan.routing.Fingerprint,
-			runtimeRevision, defaultTier, plan.logsBefore, plan.preview}, json.Deterministic(true), jsonv1.FormatDurationAsNano(true))
+			runtimeRevision, catalogRevision, defaultTier, plan.logsBefore, plan.preview}, json.Deterministic(true), jsonv1.FormatDurationAsNano(true))
 		if err != nil {
 			return err
 		}
@@ -291,14 +308,20 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		if slices.ContainsFunc(plan.preview.Issues, func(issue backupIssue) bool { return issue.Blocking }) {
 			return errBackupBlocked
 		}
-		billingSettings := plan.runtimeBefore.Billing
+		billingSettings := plan.catalogBefore
 		if file.Runtime != nil {
 			var err error
 			next, err = s.Auth.Settings.RestoreInTx(ctx, tx, plan.runtimeBefore, plan.runtimeAfter)
 			if err != nil {
 				return err
 			}
-			billingSettings = next.Billing
+		}
+		if file.Catalog != nil {
+			var err error
+			billingSettings, err = s.billingService().RestoreCatalog(ctx, tx, plan.catalogBefore, plan.catalogAfter)
+			if err != nil {
+				return err
+			}
 		}
 		if file.Accounts != nil {
 			startedAt := time.Now().UnixMilli()
@@ -340,9 +363,9 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 	}
 	if file.Runtime != nil {
 		s.Auth.Settings.PublishCommitted(next)
-		if s.Agents != nil && next.Agent != plan.runtimeBefore.Agent {
-			s.Agents.NotifyLimitsChanged()
-		}
+	}
+	if s.Agents != nil && (file.Catalog != nil || file.Runtime != nil && next.Agent != plan.runtimeBefore.Agent) {
+		s.Agents.NotifyLimitsChanged()
 	}
 	if file.Accounts != nil {
 		_, err := s.Auth.Authenticate(ctx, r.Header.Get("Authorization"))
@@ -361,8 +384,14 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	var err error
 	// Request logging and runtime settings can both lock accounts for billing.
 	// Lock the settings before any account or billing writes in the import.
-	if file.Runtime != nil || (file.Accounts != nil && s.Auth.Settings != nil) {
+	if file.Runtime != nil {
 		plan.runtimeBefore, err = s.Auth.Settings.ReadInTx(ctx, tx, lock)
+		if err != nil {
+			return plan, err
+		}
+	}
+	if file.Catalog != nil || file.Accounts != nil {
+		plan.catalogBefore, err = s.billingService().CatalogInTx(ctx, tx, lock)
 		if err != nil {
 			return plan, err
 		}
@@ -409,18 +438,27 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	if file.Runtime != nil {
 		value := file.Runtime
 		candidate := runtimesettings.Values{Revision: plan.runtimeBefore.Revision,
-			Account: value.Account, Agent: value.Agent, Storage: value.Storage, Speech: value.Speech, Billing: value.Billing}
+			Account: value.Account, Agent: value.Agent.Agent, Storage: value.Storage.Storage, Speech: value.Speech}
 		plan.runtimeAfter, err = candidate.Normalized()
 		if err != nil {
 			detail, _ := apperror.Details(err)
 			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupRuntime, Reason: detail.Reason, Params: detail.Params, Blocking: true})
 		}
+		plan.preview.Sections = append(plan.preview.Sections, settingsBackupCounts(backupRuntime, reflect.DeepEqual(plan.runtimeBefore, plan.runtimeAfter)))
+	}
+	if file.Catalog != nil {
+		plan.catalogAfter = file.Catalog.Clone()
+		plan.catalogAfter.Revision = plan.catalogBefore.Revision
+		if err := plan.catalogAfter.Normalize(); err != nil {
+			detail, _ := apperror.Details(err)
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupCatalog, Reason: detail.Reason, Params: detail.Params, Blocking: true})
+		}
 		currency := s.billingService().Currency
-		if len(value.Billing.Tiers) > 0 && file.BillingCurrency != currency {
-			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupRuntime, Reason: "backup_runtime_currency_mismatch", Blocking: true,
+		if (len(file.Catalog.Tiers) > 0 || len(file.Catalog.Topups) > 0) && file.BillingCurrency != currency {
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupCatalog, Reason: "backup_runtime_currency_mismatch", Blocking: true,
 				Params: map[string]string{"source": file.BillingCurrency, "target": currency}})
 		}
-		plan.preview.Sections = append(plan.preview.Sections, settingsBackupCounts(backupRuntime, reflect.DeepEqual(plan.runtimeBefore, plan.runtimeAfter)))
+		plan.preview.Sections = append(plan.preview.Sections, settingsBackupCounts(backupCatalog, reflect.DeepEqual(plan.catalogBefore, plan.catalogAfter)))
 	}
 	if file.LogRetention != nil {
 		if !file.LogRetention.valid() {

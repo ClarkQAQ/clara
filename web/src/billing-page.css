@@ -1,0 +1,142 @@
+.billing-page:has(> .billing-toolbar) > .settings-page-heading {margin-bottom: 0;}
+.billing-page .billing-toolbar {
+  margin-block: -34px 24px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.billing-toolbar button, .redeem-button, .checkout-column > button.primary, .debug-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.billing-toolbar button svg, .redeem-button svg, .checkout-column button svg {width:17px; height:17px;}
+.current-plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: center;
+  gap: 24px;
+  padding-block-end: 24px;
+  overflow-wrap: anywhere;
+}
+.current-plan-title {display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px;}
+.current-plan-balance {margin-top:16px; padding-top:16px; border-top:1px solid var(--line);}
+.current-plan strong, .wallet-summary strong {font-size:1.6em; font-weight:550;}
+.current-plan p {margin-top:8px; color:var(--text-secondary);}
+.current-plan .usage-quota {padding: 8px 0;}
+.current-plan .usage-quota + .usage-quota {border-block-start:0;}
+.wallet-summary {display:grid; gap:8px; padding:16px 0 24px; overflow-wrap:anywhere;}
+.wallet-summary strong {font-size:2.35em; font-variant-numeric:tabular-nums;}
+.wallet-summary span {color:var(--text-secondary);}
+.storefront-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));
+  gap:16px;
+}
+.storefront-grid .subscription-card {min-height:380px;}
+@media (min-width:761px) {
+  .storefront-grid .subscription-card {display:grid;grid-row:span 5;grid-template-rows:subgrid;align-items:start;}
+  .storefront-grid .subscription-price {grid-row:3;}
+  .storefront-grid .subscription-card-action {grid-row:4;}
+  .storefront-grid ul {grid-row:5;}
+}
+.storefront-grid .subscription-card-action {margin-top:4px;}
+.storefront-grid .subscription-card li svg {margin-top:1px;}
+.billing-options, .billing-options > label:not(.field-switch) {display:grid; gap:16px;}
+.billing-options > label:not(.field-switch) {gap:8px;}
+.billing-options select {width:100%;}
+.billing-options > .field-switch {justify-content:space-between;}
+.billing-options .dialog-actions {margin-top:8px;}
+.work-dialog.checkout-screen {
+  width:100%;
+  height:var(--visible-height,100dvh);
+  max-width:none;
+  max-height:none;
+  border:0;
+  border-radius:0;
+  background:var(--base);
+  margin:0;
+}
+.checkout-screen .dialog-content {padding:0 24px 48px;}
+.checkout-screen .dialog-content > header {
+  position:sticky;
+  top:0;
+  z-index:1;
+  justify-content:flex-end;
+  margin:0;
+  padding-block:calc(12px + env(safe-area-inset-top)) 8px;
+  background:var(--base);
+}
+.checkout-screen .dialog-content > header button {width:36px;height:36px;}
+.checkout-column {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:28px;
+  width:min(100%,528px);
+  margin:clamp(8px,4vh,40px) auto;
+  padding-bottom:env(safe-area-inset-bottom);
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.checkout-column h2 {font-size:1.9rem; line-height:1.3; font-weight:600; margin:0;display:flex;align-items:center;gap:12px;}
+.checkout-column h2 svg {width:26px;height:26px; color:var(--accent);}
+.checkout-column h3 {font-size:1.18rem; font-weight:550;}
+.checkout-column section {display:grid; gap:14px;}
+.checkout-column .primary {width:100%;min-height:48px;border-radius:28px;}
+.billing-page .primary, .checkout-column .primary {
+  background:color-mix(in srgb,var(--accent) 80%,black);
+  color:white;
+}
+@supports (color: contrast-color(red)) {
+  .billing-page .primary, .checkout-column .primary {background:var(--accent);color:contrast-color(var(--accent));}
+}
+.billing-page .primary:hover, .checkout-column .primary:hover {filter:brightness(1.1);}
+.topup-options {
+  border:1px solid var(--edge);
+  display:grid;
+  border-radius:16px;
+  padding:8px;
+  gap:4px;
+}
+.topup-options button, .debug-method {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:44px;
+  text-align:left;
+  border:1px solid transparent;
+  border-radius:12px;
+  padding:10px 12px;
+}
+.topup-options button:hover {background:var(--hover);}
+.topup-options button[aria-pressed=true], .debug-method {
+  border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+}
+.topup-options button span {color:var(--text-secondary);}
+.topup-options button {flex-wrap:wrap;gap:6px 10px;}
+.topup-options button small {padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--accent) 20%,transparent);}
+.topup-options button svg, .debug-method svg:last-child {margin-left:auto;color:var(--accent);}
+.topup-options input:not([type=checkbox]) {width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:transparent;}
+.checkout-summary {display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 0; margin:0; color:var(--text-secondary);}
+.checkout-summary dd {text-align:right; margin:0; padding-inline-start:16px;}
+.checkout-total {border-block-start:1px solid var(--line);padding-top:16px;font-weight:600;font-size:1.12rem;color:var(--foreground);}
+.redeem-form, .debug-actions {display:flex; gap:8px; flex-wrap:wrap;}
+.redeem-form input {flex:1 1 120px;min-height:44px;}
+.debug-actions > .chip {flex:1;min-height:40px;}
+@media(max-width: 760px) {
+  .billing-page .billing-toolbar {margin:16px 0; justify-content:flex-start;}
+  .checkout-screen .dialog-content {padding-inline:16px;}
+  .checkout-column {margin-block:16px;gap:24px;}
+  .storefront-grid .subscription-card {min-height:0;}
+  .current-plan {gap:12px;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-reduced-motion=true]) .checkout-column {animation: checkout-in 160ms ease-out;}
+  @keyframes checkout-in {from{transform:translateY(4px);opacity:0;}}
+}

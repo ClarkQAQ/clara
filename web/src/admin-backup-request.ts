@@ -5,6 +5,7 @@ export const backupSectionLabels = {
   model_channels: '模型渠道',
   models: '模型',
   runtime_settings: '运行设置',
+  billing_catalog: '订阅与充值配置',
   log_retention: '日志保留策略',
 }
 

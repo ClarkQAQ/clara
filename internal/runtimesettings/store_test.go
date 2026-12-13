@@ -53,11 +53,10 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 		values.Account.Registration = true
 		values.Account.NostrAdmission = NostrAdmissionPhoneVerified
 		values.Agent.QuotaConcurrentTurns = 0
-		values.Storage.QuotaStorageBytes = 0
 		values.Speech.MaxAudioBytes = 0
 		return nil
 	})
-	if err != nil || updated.Revision != 1 || !updated.Account.Registration || updated.Agent.QuotaConcurrentTurns != 0 || updated.Storage.QuotaStorageBytes != 0 || updated.Speech.MaxAudioBytes != 0 {
+	if err != nil || updated.Revision != 1 || !updated.Account.Registration || updated.Agent.QuotaConcurrentTurns != 0 || updated.Speech.MaxAudioBytes != 0 {
 		t.Fatalf("unexpected updated settings: %+v, %v", updated, err)
 	}
 	if settings.Account() != updated.Account || settings.Agent() != updated.Agent || settings.Storage() != updated.Storage || !reflect.DeepEqual(settings.Speech(), updated.Speech) {
@@ -176,7 +175,6 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 	}{
 		{"session timeout", func(v *Values) { v.Account.SessionTTL = time.Millisecond - 1 }},
 		{"global concurrency", func(v *Values) { v.Agent.MaxConcurrentTurns = 0 }},
-		{"storage quota", func(v *Values) { v.Storage.QuotaStorageBytes = -1 }},
 		{"trash retention", func(v *Values) { v.Storage.TrashRetention = time.Millisecond - 1 }},
 		{"voice aliases", func(v *Values) { v.Speech.Voices = []Voice{{"\u6625", "spring"}, {" \u6625 ", "other"}} }},
 		{"voice ID", func(v *Values) { v.Speech.Voices = []Voice{{"\u6625", "invalid:voice"}} }},

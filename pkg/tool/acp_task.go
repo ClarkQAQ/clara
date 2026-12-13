@@ -15,6 +15,7 @@ import (
 	acpsdk "github.com/coder/acp-go-sdk"
 
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/util/errs"
 	"clara/pkg/util/id"
 )
@@ -35,11 +36,33 @@ type externalTask struct {
 	agent   *core.ACPExternal
 	session acpsdk.SessionId
 	run     bool
-	pending []string
+	mode    prompt.Mode
+	pending []externalInput
 	done    chan struct{}
 	ctx     context.Context
 	cancel  context.CancelFunc
 	closed  bool
+}
+
+type externalInput struct {
+	text string
+	mode prompt.Mode
+}
+
+func newExternalInput(ctx context.Context, text string) externalInput {
+	mode := prompt.Execute
+	if InPlanMode(ctx) {
+		mode = prompt.Plan
+	}
+	return externalInput{text: text, mode: mode}
+}
+
+func (in externalInput) prompt(previous prompt.Mode) string {
+	if in.mode == previous {
+		return in.text
+	}
+	policy := prompt.System(prompt.Config{Mode: in.mode, Subagent: true, Overrides: map[string]string{"base": ""}})
+	return policy + "\n\n" + in.text
 }
 
 // ListACPSessions discovers persisted sessions for a configured external role in its working directory.
@@ -136,6 +159,10 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 		},
 		agent: agent, session: sessionID, run: true, done: make(chan struct{}),
 	}
+	// Hosts that do not supply a mode keep their original prompt.
+	if ctx.Value(planModeKey{}) == nil {
+		entry.mode = prompt.Execute
+	}
 	b.mu.Lock()
 	if len(b.tasks) >= 256 || b.names[request.Name] != nil {
 		b.mu.Unlock()
@@ -147,7 +174,7 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 	b.mu.Unlock()
 	release = false
 	info := entry.info
-	go b.execute(entry, request.Message)
+	go b.execute(entry, newExternalInput(ctx, request.Message))
 	return info, nil
 }
 
@@ -189,12 +216,13 @@ func externalACPCwd(config core.ACPExternalConfig) (string, error) {
 	return os.Getwd()
 }
 
-func (b *ACPTaskBackend) execute(entry *externalTask, prompt string) {
+func (b *ACPTaskBackend) execute(entry *externalTask, input externalInput) {
 	for {
-		text, stop, err := entry.agent.Prompt(entry.ctx, entry.session, prompt)
+		text, stop, err := entry.agent.Prompt(entry.ctx, entry.session, input.prompt(entry.mode))
 		b.mu.Lock()
 		entry.info.Result = text
 		entry.info.Error = ""
+		entry.mode = ""
 		switch {
 		case entry.ctx.Err() != nil || stop == acpsdk.StopReasonCancelled:
 			entry.info.Status = "cancelled"
@@ -202,11 +230,12 @@ func (b *ACPTaskBackend) execute(entry *externalTask, prompt string) {
 			entry.info.Status, entry.info.Error = "failed", err.Error()
 		case stop == acpsdk.StopReasonEndTurn:
 			entry.info.Status = "completed"
+			entry.mode = input.mode
 		default:
 			entry.info.Status, entry.info.Error = "failed", string(stop)
 		}
 		if entry.info.Status == "completed" && len(entry.pending) > 0 && !entry.closed {
-			prompt = entry.pending[0]
+			input = entry.pending[0]
 			entry.pending = entry.pending[1:]
 			entry.info.Status = "running"
 			b.mu.Unlock()
@@ -237,6 +266,7 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 	if entry.closed {
 		return errs.ErrConflict
 	}
+	input := newExternalInput(ctx, text)
 	if entry.run {
 		if !follow {
 			return errs.ErrUnsupported
@@ -244,7 +274,7 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 		if len(entry.pending) >= 32 {
 			return errs.New(errs.CodeLimit, "external message queue is full")
 		}
-		entry.pending = append(entry.pending, text)
+		entry.pending = append(entry.pending, input)
 		return nil
 	}
 	if !follow {
@@ -258,7 +288,7 @@ func (b *ACPTaskBackend) Send(ctx context.Context, target, text string, follow b
 	entry.run = true
 	entry.info.Status = "running"
 	entry.done = make(chan struct{})
-	go b.execute(entry, text)
+	go b.execute(entry, input)
 	return nil
 }
 

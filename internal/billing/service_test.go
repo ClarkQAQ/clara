@@ -11,7 +11,6 @@ import (
 	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
-	"clara/internal/runtimesettings"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -76,16 +75,13 @@ func TestInFlightAcrossWindowAndSubscriptionChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = settings.Update(t.Context(), audit.Actor{}, 0, func(value *runtimesettings.Values) error {
-		value.Billing.Tiers[0].Windows[0].Amount = "15"
-		value.Billing.Tiers[0].Windows[0].Period = 2 * time.Hour
-		value.Billing.Tiers[0].Windows = value.Billing.Tiers[0].Windows[:1]
-		alt := value.Billing.Tiers[0]
-		alt.ID, alt.Name = "replacement", "\u5176\u4ed6\u6863\u4f4d"
-		value.Billing.Tiers = append(value.Billing.Tiers, alt)
-		return nil
-	})
-	if err != nil {
+	settings.Tiers[0].Windows[0].Amount = "15"
+	settings.Tiers[0].Windows[0].Period = 2 * time.Hour
+	alt := settings.Tiers[0]
+	alt.Windows = alt.Windows[:1]
+	alt.ID, alt.Name = "replacement", "\u5176\u4ed6\u6863\u4f4d"
+	settings.Tiers = append(settings.Tiers, alt)
+	if _, err := svc.SaveCatalog(t.Context(), audit.Actor{}, settings.Revision, settings); err != nil {
 		t.Fatal(err)
 	}
 	current := overview(t, svc)
@@ -136,11 +132,8 @@ func TestRenewalAndAdjustmentReplay(t *testing.T) {
 	if initial.Windows[0].ResetsAt != 0 || initial.Windows[1].ResetsAt != 0 {
 		t.Fatalf("reset is scheduled past subscription expiry: %+v", initial.Windows)
 	}
-	_, err := settings.Update(t.Context(), audit.Actor{}, 0, func(value *runtimesettings.Values) error {
-		value.Billing.Tiers = nil
-		return nil
-	})
-	if err != nil {
+	settings.Tiers = nil
+	if _, err := svc.SaveCatalog(t.Context(), audit.Actor{}, settings.Revision, settings); err != nil {
 		t.Fatal(err)
 	}
 	input := billing.AccountUpdate{IdempotencyKey: "renew", Operation: "renew", BalanceDelta: "2.5"}
@@ -175,18 +168,16 @@ func TestPermanentSubscriptionBilling(t *testing.T) {
 func permanentSubscriptionBilling(t *testing.T, dsn string) {
 	ctx := t.Context()
 	svc, settings, now := newBillingFixture(t, dsn)
-	values, err := settings.Update(ctx, audit.Actor{}, 0, func(value *runtimesettings.Values) error {
-		tier := &value.Billing.Tiers[0]
-		tier.DefaultDuration = 0
-		tier.NoExpiration = true
-		value.Billing.DefaultTierID = tier.ID
-		return nil
-	})
+	tier := &settings.Tiers[0]
+	tier.DefaultDuration = 0
+	tier.NoExpiration = true
+	settings.DefaultTierID = tier.ID
+	settings, err := svc.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.DB.Write(ctx, func(tx *ent.Tx) error {
-		return billing.AssignDefault(ctx, tx, values.Billing, accountID, now.UnixMilli())
+		return billing.AssignDefault(ctx, tx, settings, accountID, now.UnixMilli())
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -205,11 +196,8 @@ func permanentSubscriptionBilling(t *testing.T, dsn string) {
 	if charge := finish(t, svc, request, "4"); charge.Source != "subscription" || charge.QuotaAmount != "4" {
 		t.Fatalf("wrong permanent subscription charge: %+v", charge)
 	}
-	_, err = settings.Update(ctx, audit.Actor{}, values.Revision, func(value *runtimesettings.Values) error {
-		value.Billing.Tiers[0].Windows[0].Amount = "15"
-		return nil
-	})
-	if err != nil {
+	settings.Tiers[0].Windows[0].Amount = "15"
+	if _, err := svc.SaveCatalog(t.Context(), audit.Actor{}, settings.Revision, settings); err != nil {
 		t.Fatal(err)
 	}
 	if window := overview(t, svc).Windows[0]; window.Remaining != "11" {
@@ -246,15 +234,12 @@ func permanentSubscriptionBilling(t *testing.T, dsn string) {
 
 func TestFiniteOverrideOfPermanentTier(t *testing.T) {
 	svc, settings, now := newBillingFixture(t, "")
-	_, err := settings.Update(t.Context(), audit.Actor{}, 0, func(value *runtimesettings.Values) error {
-		tier := &value.Billing.Tiers[0]
-		tier.DefaultDuration = 0
-		tier.NoExpiration = true
-		tier.Unlimited = true
-		tier.Windows = nil
-		return nil
-	})
-	if err != nil {
+	tier := &settings.Tiers[0]
+	tier.DefaultDuration = 0
+	tier.NoExpiration = true
+	tier.Unlimited = true
+	tier.Windows = nil
+	if _, err := svc.SaveCatalog(t.Context(), audit.Actor{}, settings.Revision, settings); err != nil {
 		t.Fatal(err)
 	}
 	initial := update(t, svc, billing.AccountUpdate{IdempotencyKey: "open-finite", Operation: "open", TierID: "pro", Duration: time.Hour}).Subscription
@@ -306,7 +291,7 @@ func concurrentBalanceSettlement(t *testing.T, dsn string) {
 		go func() {
 			<-start
 			results <- svc.DB.Write(ctx, func(tx *ent.Tx) error {
-				_, err := svc.Settle(ctx, tx, id, "0.9", "CNY")
+				_, err := svc.Settle(ctx, tx, id, "0.9", "CNY", "model")
 				return err
 			})
 		}()
@@ -325,7 +310,7 @@ func concurrentBalanceSettlement(t *testing.T, dsn string) {
 	}
 }
 
-func newBillingFixture(t *testing.T, dsn string) (billing.Service, *runtimesettings.Store, *time.Time) {
+func newBillingFixture(t *testing.T, dsn string) (billing.Service, billing.Settings, *time.Time) {
 	t.Helper()
 	ctx := t.Context()
 	db, err := entstore.Initialize(ctx, entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn})
@@ -336,19 +321,18 @@ func newBillingFixture(t *testing.T, dsn string) (billing.Service, *runtimesetti
 	if err := db.Account.Create().SetID(accountID).SetEmail("billing@example.com").SetPasswordHash("").SetCreatedAt(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	defaults := runtimesettings.Defaults()
-	defaults.Billing = billing.Settings{Tiers: []billing.Tier{{
+	defaults := billing.Settings{Tiers: []billing.Tier{{
 		ID: "pro", Name: "\u9ad8\u7ea7", DefaultDuration: 48 * time.Hour,
 		Windows: []billing.QuotaWindow{{ID: "short", Name: "5 \u5c0f\u65f6", Period: 5 * time.Hour, Amount: "10"},
 			{ID: "weekly", Name: "\u6bcf\u5468", Period: 7 * 24 * time.Hour, Amount: "35"}},
 	}}}
-	settings, err := runtimesettings.OpenWithDefaults(ctx, db, defaults)
-	if err != nil {
-		t.Fatal(err)
-	}
 	now := time.Now().Truncate(time.Millisecond)
 	svc := billing.Service{DB: db, Currency: "CNY", Now: func() time.Time { return now }}
 	if err := svc.EnsureCurrency(ctx); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := svc.SaveCatalog(ctx, audit.Actor{}, 0, defaults)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return svc, settings, &now
@@ -376,7 +360,7 @@ func finish(t *testing.T, svc billing.Service, requestID int64, amount string) b
 	var charge billing.Charge
 	if err := svc.DB.Write(ctx, func(tx *ent.Tx) error {
 		var err error
-		charge, err = svc.Settle(ctx, tx, requestID, amount, "CNY")
+		charge, err = svc.Settle(ctx, tx, requestID, amount, "CNY", "model")
 		return err
 	}); err != nil {
 		t.Fatal(err)

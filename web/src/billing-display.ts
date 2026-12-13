@@ -34,6 +34,19 @@ export function billingAmountLabel(amount: string | undefined, currency: string)
   return currency ? `${amount} ${currency}` : amount
 }
 
+export function billingUnits(amount: string) {
+  const [whole, fraction = ''] = amount.split('.')
+  return BigInt(whole + fraction.padEnd(14, '0'))
+}
+
+export function topupSavings(price: string, amount: string) {
+  const paid = billingUnits(price)
+  const credited = billingUnits(amount)
+  if (credited <= paid) return ''
+  const percent = (credited - paid) * 100n / credited
+  return percent > 0n ? '节省 ' + percent + '%' : ''
+}
+
 export function billingBalanceLabel(amount: string | undefined, currency: string) {
   const decimal = amount?.match(/^(-?)(\d+)(?:\.(\d+))?$/u)
   if (!decimal) return '—'

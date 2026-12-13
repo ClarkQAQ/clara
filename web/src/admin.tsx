@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { BadgeCheck, ReceiptText, Wallet } from 'lucide-react'
 import { DisplayError } from './errors'
 import { api } from './api'
 import { accountIdentity, accountName, nostrIdentity } from './account-identity'
@@ -10,7 +11,13 @@ import { adminNav, type AdminSection } from './admin-route'
 import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
 import { AdminBackup } from './admin-backup'
 import { AdminFeedback } from './admin-feedback'
+import { AdminSubscriptions } from './admin-billing-settings'
+import { AdminBalances } from './admin-balances'
+import { AdminOrders } from './admin-billing'
+import { AdminRedemptionCodes } from './admin-redemption-codes'
 import { AccountBillingDialog } from './admin-account-billing'
+import { billingAmountLabel, subscriptionEndLabel } from './billing-display'
+import { BillingHistory } from './billing-history'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
 import { AdminRuntimeSettings } from './admin-runtime-settings'
@@ -22,7 +29,11 @@ import { PageHeading, SettingRow, SettingsGroup, StatusLabel } from './settings-
 import type { SidebarMenuItem } from './sidebar-menu'
 import { Dialog, formatBytes } from './workspace'
 
-const panels={accounts:Accounts,channels:Channels,models:Models,requests:Requests,feedback:AdminFeedback,audit:Audit,backup:AdminBackup,diagnostics:Diagnostics}
+const panels = {
+  accounts: Accounts, channels: Channels, models: Models, requests: Requests, feedback: AdminFeedback,
+  audit: Audit, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
+  balances: AdminBalances, redemptionCodes: AdminRedemptionCodes, orders: AdminOrders,
+}
 
 export function AdminPage({section,currentAccount,onAccount}: {section:AdminSection;currentAccount:string;onAccount:(account:Account)=>void}) {
   const title=adminNav.find(([key])=>key===section)![1]
@@ -35,7 +46,7 @@ export function AdminPage({section,currentAccount,onAccount}: {section:AdminSect
   </section>
 
   const Panel=panels[section]
-  return <section className={'page-content settings-content admin-content' + (section === 'diagnostics' || section === 'backup' ? ' admin-compact-content' : '')}>
+  return <section data-admin={section} className={'page-content settings-content admin-content' + (section === 'diagnostics' || section === 'backup' ? ' admin-compact-content' : '')}>
     <Panel key={section} currentAccount={currentAccount} onAccount={onAccount} heading={renderHeading} />
   </section>
 }
@@ -47,10 +58,10 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
   const page=usePagination('')
   const panel=usePanel(signal=>api.listAccounts({
     search:filter.search,admin:filter.role?filter.role==='admin':undefined,enabled:filter.status?filter.status==='enabled':undefined,
-    from:filter.from,until:filter.until,oldestFirst:filter.oldestFirst,cursor:page.cursor,
+    from:filter.from,until:filter.until,oldestFirst:filter.oldestFirst,cursor:page.cursor,includeBilling:true,
   },{signal}),[version,page.cursor].join(':'))
   const [edit,setEdit]=useState<Account|'new'>()
-  const [billing,setBilling]=useState<Account>()
+  const [billing, setBilling] = useState<{account: Account; view: 'subscription' | 'balance' | 'entries'}>()
   const [remove,setRemove]=useState<Account>()
   const [link,setLink]=useState<{url:string;expires:bigint}>()
   const [copying,setCopying]=useState(false)
@@ -92,16 +103,21 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
       <label>状态<select name="status"><option value="">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select></label>
     </Filters>
     <PanelStatus {...panel} />
-    {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','创建时间','操作']}
+    {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','当前档位','到期时间','余额','创建时间','操作']}
       rows={panel.data.accounts.map(account => {
         const name = accountName(account)
         const identity = accountIdentity(account)
         const detail = name === identity ? account.id : identity
+        const overview = panel.data?.billing[account.id]
+        const sub = overview?.subscription
         const actions: SidebarMenuItem[] = [
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
-          {id: 'billing', label: '订阅与余额', action: () => setBilling(account)},
           {id: 'link', label: '登录链接', icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
             action: () => void createLink(account)},
+          {id: 'subscription', label: '管理订阅', icon: <BadgeCheck aria-hidden="true" />, separated: true,
+            action: () => setBilling({account, view: 'subscription'})},
+          {id: 'balance', label: '调整余额', icon: <Wallet aria-hidden="true" />, action: () => setBilling({account, view: 'balance'})},
+          {id: 'entries', label: '查看流水', icon: <ReceiptText aria-hidden="true" />, action: () => setBilling({account, view: 'entries'})},
         ]
         if (account.id !== currentAccount) actions.push({
           id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
@@ -111,12 +127,20 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
           <AdminEntityButton label={name} detail={detail === name ? undefined : detail} onClick={() => setEdit(account)} />,
           <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
           <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
+          sub?.active ? <StatusLabel tone="success">{sub.name}</StatusLabel> : '未订阅',
+          sub?.active ? subscriptionEndLabel(sub.endsAt, timezone) : '—',
+          billingAmountLabel(overview?.balance, overview?.currency ?? ''),
           formatAccountTime(account.createdAt, timezone),
           <RowActions label={`${name}的操作`} items={actions} />,
         ]}
       })} />}
     <Pager variant="workspace" previous={page.previous} next={panel.data?.nextCursor?()=>page.next(panel.data!.nextCursor):undefined} />
-    {billing && <AccountBillingDialog accountId={billing.id} label={accountName(billing)} close={()=>setBilling(undefined)} />}
+    {billing && (billing.view === 'entries'
+      ? <Dialog className="billing-history-dialog" title="余额流水" description={accountName(billing.account)} close={() => setBilling(undefined)}>
+          <BillingHistory admin view="balance" accountId={billing.account.id} />
+        </Dialog>
+      : <AccountBillingDialog accountId={billing.account.id} label={accountName(billing.account)} view={billing.view}
+          close={() => setBilling(undefined)} refresh={panel.refresh} />)}
     {edit && <EditDialog title={edit==='new'?'新建账号':'编辑账号'} close={()=>setEdit(undefined)} save={async data=>{
       const email=field(data,'email'), password=String(data.get('password')??'')
       if (password && !email) throw new DisplayError('设置密码前请填写账号邮箱')

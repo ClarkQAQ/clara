@@ -54,8 +54,17 @@ type AutomationRun func(*sql.Selector)
 // BillingAdjustment is the predicate function for billingadjustment builders.
 type BillingAdjustment func(*sql.Selector)
 
+// BillingCatalog is the predicate function for billingcatalog builders.
+type BillingCatalog func(*sql.Selector)
+
 // BillingCharge is the predicate function for billingcharge builders.
 type BillingCharge func(*sql.Selector)
+
+// BillingOrder is the predicate function for billingorder builders.
+type BillingOrder func(*sql.Selector)
+
+// BillingPreference is the predicate function for billingpreference builders.
+type BillingPreference func(*sql.Selector)
 
 // BillingReservation is the predicate function for billingreservation builders.
 type BillingReservation func(*sql.Selector)
@@ -197,6 +206,9 @@ type QuestionWait func(*sql.Selector)
 
 // QueueOperation is the predicate function for queueoperation builders.
 type QueueOperation func(*sql.Selector)
+
+// RedemptionCode is the predicate function for redemptioncode builders.
+type RedemptionCode func(*sql.Selector)
 
 // RequestBody is the predicate function for requestbody builders.
 type RequestBody func(*sql.Selector)

@@ -252,3 +252,139 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 		t.Fatal("child skill flow failed", result, err)
 	}
 }
+
+func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
+	var requests [][]model.Message
+	m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
+		requests = append(requests, call.Prompt)
+		if len(requests) == 1 {
+			return toolReply("request_user_input", map[string]any{"questions": []Question{{ID: "check", Question: "Ready?"}}}, 1), nil
+		}
+		return demoText("Ready."), nil
+	}}
+	c, _ := testHost(t, t.TempDir(), m)
+	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "rule-initial")
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	run, err := c.Start(ctx, prompt.Plan, "task-initial", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case question := <-c.Questions.Requests:
+		for _, name := range []string{"later", "one", "two"} {
+			writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "rule-"+name)
+			if ok, err := c.QueueInput(ctx, run, "task-"+name, name == "later"); err != nil || !ok {
+				t.Fatal("queue", name, err)
+			}
+		}
+		writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "rule-unannounced")
+		question.Answer <- map[string]string{"check": "yes"}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if _, err := run.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(requests) != 3 {
+		t.Fatalf("unexpected requests %d", len(requests))
+	}
+	var body strings.Builder
+	for _, m := range requests[2] {
+		body.WriteString(session.Text(m))
+	}
+	text := body.String()
+	for _, name := range []string{"initial", "one", "two", "later"} {
+		for _, kind := range []string{"rule-", "task-"} {
+			marker := kind + name
+			_, rest, found := strings.Cut(text, marker)
+			if !found || strings.Count(body.String(), marker) != 1 {
+				t.Fatalf("missing or repeated %q", marker)
+			}
+			text = rest
+		}
+	}
+	if strings.Contains(body.String(), "rule-unannounced") || strings.Count(body.String(), "Current mode: plan") != 1 {
+		t.Fatal("tool continuation refreshed context without an input")
+	}
+	saved, err := c.Store.Load(ctx, c.Session.ID())
+	if err != nil || len(saved.Inputs) != 0 || len(saved.Queued) != 0 {
+		t.Fatal("queue not committed", err)
+	}
+	turn, err := c.Store.ReadTurn(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var steer []string
+	for _, cell := range turn.Cells {
+		if cell.Kind == "user" {
+			steer = append(steer, cell.Text)
+		}
+	}
+	if strings.Join(steer, ",") != "task-later,task-one,task-two" {
+		t.Fatalf("UI input order or count changed: %v", steer)
+	}
+}
+
+func TestQueuedInputSnapshotsRestoreAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	var requests [][]model.Message
+	c, host := testHost(t, t.TempDir(), fixtureModel{reply: func(call model.Call) (*model.Response, error) {
+		requests = append(requests, call.Prompt)
+		if len(requests) == 1 {
+			return toolReply("request_user_input", map[string]any{"questions": []Question{{ID: "check", Question: "Ready?"}}}, 1), nil
+		}
+		return demoText("Done."), nil
+	}})
+	run, err := c.Start(ctx, prompt.Plan, "start-planning", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-c.Questions.Requests:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	for _, item := range []string{"later", "now"} {
+		writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "saved-rule-"+item)
+		if ok, err := c.QueueInput(ctx, run, "queued-task-"+item, item == "later"); !ok || err != nil {
+			t.Fatal(item, err)
+		}
+	}
+	run.Cancel()
+	_, _ = run.Wait(ctx)
+	id, workspace := c.Session.ID(), c.Workspace
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, workspace.Cwd, "AGENTS.md", "latest-rule")
+	store, err := session.Open(host.Config.Home, id, workspace.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resumed, err := host.Open(ctx, workspace, store, NewQuestions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resumed.Close()
+	finish(t, resumed, prompt.Execute, "resume-execution")
+	if len(requests) != 2 {
+		t.Fatalf("unexpected requests: %d", len(requests))
+	}
+	var body strings.Builder
+	for _, m := range requests[1] {
+		body.WriteString(session.Text(m))
+	}
+	rest := body.String()
+	for _, marker := range []string{"Current mode: plan", "start-planning", "saved-rule-now", "queued-task-now", "saved-rule-later", "queued-task-later", "Current mode: execute", "resume-execution"} {
+		var ok bool
+		_, rest, ok = strings.Cut(rest, marker)
+		if !ok || strings.Count(body.String(), marker) != 1 {
+			t.Fatalf("resumed prompt lost, duplicated or reordered %q", marker)
+		}
+	}
+	if strings.Count(body.String(), "latest-rule") != 1 || strings.Index(body.String(), "latest-rule") < strings.Index(body.String(), "queued-task-later") {
+		t.Fatal("current workspace rules overwrote queued input snapshots")
+	}
+}

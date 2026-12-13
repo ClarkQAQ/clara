@@ -22,9 +22,11 @@ type Window struct {
 	// RequestSignature identifies the model, base instructions and tools used for this request.
 	RequestSignature string `json:",omitempty"`
 	// CompactedTokens records the estimated footprint of a newly replaced history.
-	CompactedTokens *int64 `json:",omitempty"`
-	Snapshot        []Fragment
+	CompactedTokens *int64     `json:",omitempty"`
+	Snapshot        []Fragment `json:",omitempty"`
 	Entries         []ContextEntry
+	Projection      *Projection `json:",omitempty"`
+	changes         []Change
 }
 
 type ContextEntry struct {
@@ -57,24 +59,22 @@ func LoadWindow(raw json.RawMessage) (Window, error) {
 	if err := json.Unmarshal(raw, &window); err != nil {
 		return Window{}, fmt.Errorf("invalid context window checkpoint: %w", err)
 	}
-	if window.Version != 1 {
-		return Window{}, errors.New("unsupported context window checkpoint version")
+	if err := window.validate(); err != nil {
+		return Window{}, err
 	}
-	if len(window.Entries) > 8192 || window.MessageCount < 0 {
-		return Window{}, errors.New("invalid context window journal")
-	}
-	last := 0
-	for _, entry := range window.Entries {
-		if entry.At < last || entry.At > window.MessageCount {
-			return Window{}, errors.New("invalid context window anchor")
-		}
-		last = entry.At
+	if window.Version == windowVersion {
+		window.Snapshot = window.active()
 	}
 	return window, nil
 }
 
 func (w Window) Marshal() (json.RawMessage, error) {
-	body, err := json.Marshal(w)
+	body, err := w.MarshalJSON()
+	if err == nil && len(body) > core.MaxContextStateBytes && w.Projection != nil {
+		// Optional diagnostics must never evict the journal.
+		w.Projection = nil
+		body, err = w.MarshalJSON()
+	}
 	if err == nil && len(body) > core.MaxContextStateBytes {
 		return nil, errors.New("context window checkpoint exceeds limit; compact the conversation")
 	}
@@ -82,6 +82,9 @@ func (w Window) Marshal() (json.RawMessage, error) {
 }
 
 func fingerprint(history []model.Message) (string, error) {
+	if len(history) == 0 {
+		history = []model.Message{}
+	}
 	body, err := json.Marshal(history)
 	if err != nil {
 		return "", err
@@ -90,13 +93,15 @@ func fingerprint(history []model.Message) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+var emptyLegacyFingerprint = digest("null")
+
 // Matches reports whether the checkpoint belongs to this transcript prefix.
 func (w Window) Matches(history []model.Message) bool {
-	if w.Version != 1 || w.MessageCount < 0 || w.MessageCount > len(history) {
+	if (w.Version != 1 && w.Version != windowVersion) || w.MessageCount < 0 || w.MessageCount > len(history) {
 		return false
 	}
 	digest, err := fingerprint(history[:w.MessageCount])
-	return err == nil && digest == w.Fingerprint
+	return err == nil && (digest == w.Fingerprint || w.Version == 1 && w.MessageCount == 0 && w.Fingerprint == emptyLegacyFingerprint)
 }
 
 // Prepare creates a stable initial prefix and appends changes at safe boundaries.
@@ -108,92 +113,129 @@ func (w Window) Prepare(history []model.Message, current []Fragment) ([]model.Me
 // PrepareWithBase places the base instructions in the leading developer message,
 // together with the initial host policy. The base is outside the window journal.
 func (w Window) PrepareWithBase(history []model.Message, current []Fragment, base string) ([]model.Message, Window, error) {
-	if w.MessageCount < 0 || len(w.Entries) > 8192 {
-		return nil, w, errors.New("invalid context window journal")
-	}
-	previousAnchor := 0
-	for _, entry := range w.Entries {
-		if entry.At < previousAnchor || entry.At > w.MessageCount {
-			return nil, w, errors.New("invalid context window anchor")
+	return w.PrepareInputs(history, current, base, nil)
+}
+
+// PrepareInputs replays previously committed changes verbatim. Only new
+// boundaries participate in ordering, even when two updates share an anchor.
+func (w Window) PrepareInputs(history []model.Message, current []Fragment, base string, inputs []InputSnapshot) ([]model.Message, Window, error) {
+	if w.Version != 0 {
+		if err := w.validate(); err != nil {
+			return nil, w, err
 		}
-		previousAnchor = entry.At
+		if !w.Matches(history) {
+			w = Window{}
+		}
 	}
-	if w.Version != 0 && w.Version != 1 {
-		return nil, w, errors.New("unsupported context window version")
-	}
-	if w.Version != 0 && !w.Matches(history) {
-		w = Window{}
-	}
+	w = w.resolveLive(current)
 	w.CompactedTokens = nil
-	var snapshot []Fragment
-	seen := map[fragmentKey]bool{}
-	for _, fragment := range current {
-		if strings.TrimSpace(fragment.Text) == "" {
-			continue
-		}
-		if fragment.Role != model.MessageRoleUser && fragment.Role != model.MessageRoleDeveloper {
-			return nil, w, errors.New("context requires user or developer roles")
-		}
-		if seen[key(fragment)] {
-			return nil, w, errors.New("duplicate context fragment identity")
-		}
-		seen[key(fragment)] = true
-		snapshot = append(snapshot, fragment)
-	}
-	old := map[fragmentKey]Fragment{}
-	for _, fragment := range w.Snapshot {
-		old[key(fragment)] = fragment
-	}
-	var changes []Change
-	for _, fragment := range snapshot {
-		previous, exists := old[key(fragment)]
-		if !exists {
-			changes = append(changes, Change{Fragment: fragment})
-		} else if previous != fragment {
-			changes = append(changes, Change{Fragment: fragment, Operation: "replace"})
-		}
-	}
-	for _, fragment := range w.Snapshot {
-		if !seen[key(fragment)] {
-			changes = append(changes, Change{Fragment: fragment, Operation: "remove"})
+	loaded := make(map[fragmentKey]Fragment)
+	for _, entry := range w.Entries {
+		for _, c := range entry.Changes {
+			if c.Fragment.Kind == "mode_workflow" {
+				loaded[key(c.Fragment)] = c.Fragment
+			}
 		}
 	}
 	initial := w.Version == 0
-	at := len(history)
-	if initial {
+	last := w.MessageCount
+	start := len(w.Entries)
+	w.changes = nil
+	// A new group may be coalesced only with changes from this preparation.
+	record := func(at int, next []Fragment) error {
+		if at < last || at > len(history) {
+			return errors.New("invalid context input anchor")
+		}
+		for at < len(history) && !completeTools(history[:at]) {
+			at++
+		}
+		if !completeTools(history[:at]) {
+			return errors.New("no safe context insertion boundary")
+		}
+		last = at
+		changes, snapshot, err := diff(w.Snapshot, next, loaded)
+		if err != nil {
+			return err
+		}
+		w.Snapshot = snapshot
+		if len(changes) == 0 {
+			return nil
+		}
+		idx := len(w.Entries) - 1
+		if idx >= start && w.Entries[idx].At == at {
+			w.Entries[idx].Changes = append(w.Entries[idx].Changes, changes...)
+		} else {
+			w.Entries = append(w.Entries, ContextEntry{At: at, Changes: changes})
+		}
+		return nil
+	}
+	first, lastInput := len(history), len(history)
+	for i := w.MessageCount; i < len(history); i++ {
+		m := history[i]
+		if m.Role == model.MessageRoleUser && (m.Metadata == nil || m.Metadata.Kind != "context" && m.Metadata.Kind != "handoff") {
+			first = min(first, i)
+			lastInput = i
+		}
+	}
+	// Values pinned to later inputs must not leak into the first batch.
+	managed := make(map[fragmentKey]bool)
+	for _, input := range inputs {
+		for _, f := range input.Fragments {
+			managed[key(f)] = true
+		}
+	}
+	pinned := func(f Fragment) bool {
+		return managed[key(f)] || slices.ContainsFunc(inputs, func(input InputSnapshot) bool { return input.replaces(f) })
+	}
+	if initial && len(inputs) > 0 {
+		var prefix []Fragment
+		for _, f := range current {
+			if !pinned(f) {
+				prefix = append(prefix, f)
+			}
+		}
+		if err := record(0, prefix); err != nil {
+			return nil, w, err
+		}
+	} else if !initial && first < lastInput {
+		var policy []Fragment
+		for _, f := range current {
+			if f.Role == model.MessageRoleDeveloper && !pinned(f) {
+				policy = append(policy, f)
+			}
+		}
+		for _, f := range w.Snapshot {
+			if f.Role != model.MessageRoleDeveloper || pinned(f) {
+				policy = append(policy, f)
+			}
+		}
+		if err := record(first, policy); err != nil {
+			return nil, w, err
+		}
+	}
+	for _, input := range inputs {
+		if input.At < w.MessageCount {
+			continue
+		}
+		if err := record(input.At, input.Apply(w.Snapshot)); err != nil {
+			return nil, w, err
+		}
+	}
+	at := max(last, lastInput)
+	if initial && len(inputs) == 0 {
 		at = 0
-	} else {
-		for i := len(history) - 1; i >= w.MessageCount; i-- {
-			if history[i].Role == model.MessageRoleUser {
-				at = i
-				break
-			}
-		}
 	}
-	for at < len(history) && !completeTools(history[:at]) {
-		at++
+	if err := record(at, current); err != nil {
+		return nil, w, err
 	}
-	if !completeTools(history[:at]) {
-		return nil, w, errors.New("no safe context insertion boundary")
+	for i := start; i < len(w.Entries); i++ {
+		slices.SortStableFunc(w.Entries[i].Changes, func(a, b Change) int { return compareFragments(a.Fragment, b.Fragment) })
+		w.changes = append(w.changes, w.Entries[i].Changes...)
 	}
-	w.Entries = slices.Clone(w.Entries)
-	if len(changes) > 0 {
-		if len(w.Entries) >= 8192 {
-			return nil, w, errors.New("context window journal exceeds limit; compact the conversation")
-		}
-		// Developer policy precedes contextual user data at each insertion point.
-		slices.SortStableFunc(changes, func(a, b Change) int {
-			if a.Fragment.Role == b.Fragment.Role {
-				return 0
-			}
-			if a.Fragment.Role == model.MessageRoleDeveloper {
-				return -1
-			}
-			return 1
-		})
-		w.Entries = append(w.Entries, ContextEntry{At: at, Changes: changes})
+	if len(w.Entries) > maxEntries {
+		return nil, w, errors.New("context window journal exceeds limit; compact the conversation")
 	}
-	w.Version, w.MessageCount, w.Snapshot = 1, len(history), snapshot
+	w.Version, w.MessageCount = windowVersion, len(history)
 	var err error
 	w.Fingerprint, err = fingerprint(history)
 	if err != nil {
@@ -215,6 +257,64 @@ func (w Window) PrepareWithBase(history []model.Message, current []Fragment, bas
 	return messages, w, nil
 }
 
+func diff(previous, current []Fragment, loaded map[fragmentKey]Fragment) ([]Change, []Fragment, error) {
+	old := make(map[fragmentKey]Fragment, len(previous))
+	for _, f := range previous {
+		old[key(f)] = f
+	}
+	seen := make(map[fragmentKey]bool, len(current))
+	var changes []Change
+	var snapshot []Fragment
+	for _, f := range current {
+		if strings.TrimSpace(f.Text) == "" {
+			continue
+		}
+		if f.Role != model.MessageRoleUser && f.Role != model.MessageRoleDeveloper {
+			return nil, nil, errors.New("context requires user or developer roles")
+		}
+		k := key(f)
+		if seen[k] {
+			return nil, nil, errors.New("duplicate context fragment identity")
+		}
+		seen[k] = true
+		snapshot = append(snapshot, f)
+		prior, exists := old[k]
+		if f.Kind == "mode_workflow" {
+			prior, exists = loaded[k]
+			loaded[k] = f
+		}
+		if !exists {
+			changes = append(changes, Change{Fragment: f})
+		} else if prior.Text != f.Text || prior.Lifecycle != f.Lifecycle {
+			changes = append(changes, Change{Fragment: f, Operation: "replace"})
+		}
+	}
+	for _, f := range previous {
+		if !seen[key(f)] && f.Kind != "mode_workflow" {
+			f.Text = ""
+			changes = append(changes, Change{Fragment: f, Operation: "remove"})
+		}
+	}
+	slices.SortStableFunc(snapshot, compareFragments)
+	return changes, snapshot, nil
+}
+
+// Render returns the model-facing text, without journal metadata.
+func (c Change) Render() string {
+	if c.Fragment.Kind != "environment" {
+		return renderChange(c)
+	}
+	value := c.Fragment.Text
+	if c.Operation == "remove" {
+		value = "[removed]"
+	}
+	name := c.Fragment.Source
+	if !environmentName(name) {
+		name = "value"
+	}
+	return renderEnvironmentField(name, value)
+}
+
 func renderChanges(changes []Change, base string) []model.Message {
 	var messages []model.Message
 	if strings.TrimSpace(base) != "" {
@@ -224,21 +324,16 @@ func renderChanges(changes []Change, base string) []model.Message {
 	}
 	for i := 0; i < len(changes); {
 		change := changes[i]
+		if change.Fragment.Lifecycle == "live" && change.Fragment.Text == "" {
+			i++
+			continue
+		}
 		text := renderChange(change)
 		next := i + 1
 		if change.Fragment.Kind == "environment" {
 			var fields strings.Builder
 			for next = i; next < len(changes) && changes[next].Fragment.Kind == "environment" && changes[next].Fragment.Role == change.Fragment.Role; next++ {
-				field := changes[next]
-				value := field.Fragment.Text
-				if field.Operation == "remove" {
-					value = "[removed]"
-				}
-				name := field.Fragment.Source
-				if !environmentName(name) {
-					name = "value"
-				}
-				fields.WriteString(renderEnvironmentField(name, value))
+				fields.WriteString(changes[next].Render())
 			}
 			text = "<environment_context>\n" + fields.String() + "</environment_context>"
 		}
@@ -303,7 +398,9 @@ func renderChange(change Change) string {
 	label := map[string]string{
 		"global_instructions": "global AGENTS.md instructions", "workspace_instructions": "directory AGENTS.md instructions",
 		"collaboration_mode": "collaboration mode instructions", "permissions_instructions": "permissions instructions",
-		"agent_role": "agent role instructions", "context_instructions": "context guidance", "tool_workflow": "tool workflow guidance",
+		"workspace_updates": "workspace update guidance", "knowledge_updates": "knowledge update guidance", "memory_updates": "memory update guidance",
+		"approved_plan": "approved plan",
+		"agent_role":    "agent role instructions", "context_instructions": "context guidance", "tool_workflow": "tool workflow guidance",
 		"plan": "execution plan", "goal": "goal state", "tasks": "child task state", "background_terminals": "background terminal state", "skills": "skill catalog",
 	}[f.Kind]
 	if label == "" {

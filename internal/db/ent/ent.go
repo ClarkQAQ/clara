@@ -19,7 +19,10 @@ import (
 	"clara/internal/db/ent/automationmessage"
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/ent/billingadjustment"
+	"clara/internal/db/ent/billingcatalog"
 	"clara/internal/db/ent/billingcharge"
+	"clara/internal/db/ent/billingorder"
+	"clara/internal/db/ent/billingpreference"
 	"clara/internal/db/ent/billingreservation"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/billingwindow"
@@ -67,6 +70,7 @@ import (
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/queueoperation"
+	"clara/internal/db/ent/redemptioncode"
 	"clara/internal/db/ent/requestbody"
 	"clara/internal/db/ent/requestchange"
 	"clara/internal/db/ent/requestlog"
@@ -187,7 +191,10 @@ func checkColumn(t, c string) error {
 			automationmessage.Table:           automationmessage.ValidColumn,
 			automationrun.Table:               automationrun.ValidColumn,
 			billingadjustment.Table:           billingadjustment.ValidColumn,
+			billingcatalog.Table:              billingcatalog.ValidColumn,
 			billingcharge.Table:               billingcharge.ValidColumn,
+			billingorder.Table:                billingorder.ValidColumn,
+			billingpreference.Table:           billingpreference.ValidColumn,
 			billingreservation.Table:          billingreservation.ValidColumn,
 			billingsubscription.Table:         billingsubscription.ValidColumn,
 			billingwindow.Table:               billingwindow.ValidColumn,
@@ -235,6 +242,7 @@ func checkColumn(t, c string) error {
 			passkey.Table:                     passkey.ValidColumn,
 			questionwait.Table:                questionwait.ValidColumn,
 			queueoperation.Table:              queueoperation.ValidColumn,
+			redemptioncode.Table:              redemptioncode.ValidColumn,
 			requestbody.Table:                 requestbody.ValidColumn,
 			requestchange.Table:               requestchange.ValidColumn,
 			requestlog.Table:                  requestlog.ValidColumn,

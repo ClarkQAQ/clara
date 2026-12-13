@@ -155,10 +155,13 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
 			value.Agent.MaxConcurrentTurns = 13
-			value.Billing = billing.Settings{DefaultTierID: "welcome", Tiers: []billing.Tier{
-				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true},
-			}}
 			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{DefaultTierID: "welcome", Tiers: []billing.Tier{
+			{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true},
+		},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -166,7 +169,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		const selectAll = `{"sections":["accounts","model_channels","models","runtime_settings","log_retention"]}`
+		const selectAll = `{"sections":["accounts","model_channels","models","runtime_settings","billing_catalog","log_retention"]}`
 		for token, want := range map[string]int{"": http.StatusUnauthorized, memberToken: http.StatusForbidden} {
 			response := backupPost(t, from, "export", token, "application/json", []byte(selectAll))
 			if response.Code != want {
@@ -312,21 +315,19 @@ func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
 			t.Fatal(err)
 		}
 		actor := audit.Actor{Identity: admin.ID}
-		update := func(change func(*runtimesettings.Values)) {
+		catalog := billing.Settings{DefaultTierID: "local", Tiers: []billing.Tier{
+			{ID: "local", Name: "Local", DefaultDuration: time.Hour, Unlimited: true},
+			{ID: "other", Name: "Other", DefaultDuration: time.Hour, Unlimited: true},
+		}}
+		save := func() {
 			t.Helper()
-			if _, err := app.Auth.Settings.Update(ctx, actor, app.Auth.Settings.Current().Revision, func(value *runtimesettings.Values) error {
-				change(value)
-				return nil
-			}); err != nil {
+			var err error
+			catalog, err = app.billingService().SaveCatalog(ctx, actor, catalog.Revision, catalog)
+			if err != nil {
 				t.Fatal(err)
 			}
 		}
-		update(func(value *runtimesettings.Values) {
-			value.Billing = billing.Settings{DefaultTierID: "local", Tiers: []billing.Tier{
-				{ID: "local", Name: "Local", DefaultDuration: time.Hour, Unlimited: true},
-				{ID: "other", Name: "Other", DefaultDuration: time.Hour, Unlimited: true},
-			}}
-		})
+		save()
 		sections := []string{backupAccounts}
 		preview := func() backupPreview {
 			t.Helper()
@@ -336,16 +337,13 @@ func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
 		if before.Sections[0].Created != 1 || before.Sections[0].Updated != 1 {
 			t.Fatalf("unexpected accounts-only preview: %+v", before)
 		}
-		update(func(value *runtimesettings.Values) {
-			value.Agent.MaxConcurrentTurns++
-			value.Billing.Tiers[1].DefaultDuration = 2 * time.Hour
-		})
+		catalog.Tiers[1].DefaultDuration = 2 * time.Hour
+		save()
 		if unchanged := preview(); unchanged.Fingerprint != before.Fingerprint {
 			t.Fatal("unrelated settings changed the preview fingerprint")
 		}
-		update(func(value *runtimesettings.Values) {
-			value.Billing.Tiers[0].DefaultDuration = 2 * time.Hour
-		})
+		catalog.Tiers[0].DefaultDuration = 2 * time.Hour
+		save()
 		stale := readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, before.Fingerprint), http.StatusConflict, "backup_changed")
 		if stale.Fingerprint == before.Fingerprint {
 			t.Fatal("default tier settings did not change the preview fingerprint")
@@ -403,4 +401,23 @@ func TestAdminBackupFileValidation(t *testing.T) {
 			t.Fatalf("empty selected category was lost: %+v", preview.Sections)
 		}
 	})
+}
+
+func TestLegacyBillingBackup(t *testing.T) {
+	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","billing_currency":"CNY","runtime_settings":{
+		"agent":{"quota_tokens_per_month":400},"storage":{"quota_storage_bytes":12345},
+		"billing":{"default_tier_id":"welcome","tiers":[{"id":"welcome","name":"Welcome","no_expiration":true,"unlimited":true}]}
+	}}`)
+	f, err := decodeBackupFile(raw)
+	if err != nil || !slices.Equal(f.available(), []string{backupRuntime, backupCatalog}) {
+		t.Fatalf("legacy sections = %v, %v", f.available(), err)
+	}
+	tier, ok := f.Catalog.DefaultTier()
+	if !ok || !tier.InheritStorage || !tier.Rights.PersonalAgent || !f.Catalog.Base.PersonalAgent || f.Catalog.TierRights(tier).StorageBytes != 12345 {
+		t.Fatalf("legacy catalog = %+v", f.Catalog)
+	}
+	result, err := encodeBackupFile(f)
+	if err != nil || bytes.Contains(result, []byte("quota_tokens_per_month")) || bytes.Contains(result, []byte("quota_storage_bytes")) || bytes.Contains(result, []byte(`"billing":`)) {
+		t.Fatalf("legacy field in export = %s, %v", result, err)
+	}
 }

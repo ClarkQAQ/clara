@@ -27,7 +27,10 @@ import (
 	"clara/internal/db/ent/automationmessage"
 	"clara/internal/db/ent/automationrun"
 	"clara/internal/db/ent/billingadjustment"
+	"clara/internal/db/ent/billingcatalog"
 	"clara/internal/db/ent/billingcharge"
+	"clara/internal/db/ent/billingorder"
+	"clara/internal/db/ent/billingpreference"
 	"clara/internal/db/ent/billingreservation"
 	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/billingwindow"
@@ -75,6 +78,7 @@ import (
 	"clara/internal/db/ent/passkey"
 	"clara/internal/db/ent/questionwait"
 	"clara/internal/db/ent/queueoperation"
+	"clara/internal/db/ent/redemptioncode"
 	"clara/internal/db/ent/requestbody"
 	"clara/internal/db/ent/requestchange"
 	"clara/internal/db/ent/requestlog"
@@ -154,8 +158,14 @@ type Client struct {
 	AutomationRun *AutomationRunClient
 	// BillingAdjustment is the client for interacting with the BillingAdjustment builders.
 	BillingAdjustment *BillingAdjustmentClient
+	// BillingCatalog is the client for interacting with the BillingCatalog builders.
+	BillingCatalog *BillingCatalogClient
 	// BillingCharge is the client for interacting with the BillingCharge builders.
 	BillingCharge *BillingChargeClient
+	// BillingOrder is the client for interacting with the BillingOrder builders.
+	BillingOrder *BillingOrderClient
+	// BillingPreference is the client for interacting with the BillingPreference builders.
+	BillingPreference *BillingPreferenceClient
 	// BillingReservation is the client for interacting with the BillingReservation builders.
 	BillingReservation *BillingReservationClient
 	// BillingSubscription is the client for interacting with the BillingSubscription builders.
@@ -250,6 +260,8 @@ type Client struct {
 	QuestionWait *QuestionWaitClient
 	// QueueOperation is the client for interacting with the QueueOperation builders.
 	QueueOperation *QueueOperationClient
+	// RedemptionCode is the client for interacting with the RedemptionCode builders.
+	RedemptionCode *RedemptionCodeClient
 	// RequestBody is the client for interacting with the RequestBody builders.
 	RequestBody *RequestBodyClient
 	// RequestChange is the client for interacting with the RequestChange builders.
@@ -347,7 +359,10 @@ func (c *Client) init() {
 	c.AutomationMessage = NewAutomationMessageClient(c.config)
 	c.AutomationRun = NewAutomationRunClient(c.config)
 	c.BillingAdjustment = NewBillingAdjustmentClient(c.config)
+	c.BillingCatalog = NewBillingCatalogClient(c.config)
 	c.BillingCharge = NewBillingChargeClient(c.config)
+	c.BillingOrder = NewBillingOrderClient(c.config)
+	c.BillingPreference = NewBillingPreferenceClient(c.config)
 	c.BillingReservation = NewBillingReservationClient(c.config)
 	c.BillingSubscription = NewBillingSubscriptionClient(c.config)
 	c.BillingWindow = NewBillingWindowClient(c.config)
@@ -395,6 +410,7 @@ func (c *Client) init() {
 	c.Passkey = NewPasskeyClient(c.config)
 	c.QuestionWait = NewQuestionWaitClient(c.config)
 	c.QueueOperation = NewQueueOperationClient(c.config)
+	c.RedemptionCode = NewRedemptionCodeClient(c.config)
 	c.RequestBody = NewRequestBodyClient(c.config)
 	c.RequestChange = NewRequestChangeClient(c.config)
 	c.RequestLog = NewRequestLogClient(c.config)
@@ -538,7 +554,10 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AutomationMessage:           NewAutomationMessageClient(cfg),
 		AutomationRun:               NewAutomationRunClient(cfg),
 		BillingAdjustment:           NewBillingAdjustmentClient(cfg),
+		BillingCatalog:              NewBillingCatalogClient(cfg),
 		BillingCharge:               NewBillingChargeClient(cfg),
+		BillingOrder:                NewBillingOrderClient(cfg),
+		BillingPreference:           NewBillingPreferenceClient(cfg),
 		BillingReservation:          NewBillingReservationClient(cfg),
 		BillingSubscription:         NewBillingSubscriptionClient(cfg),
 		BillingWindow:               NewBillingWindowClient(cfg),
@@ -586,6 +605,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Passkey:                     NewPasskeyClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
 		QueueOperation:              NewQueueOperationClient(cfg),
+		RedemptionCode:              NewRedemptionCodeClient(cfg),
 		RequestBody:                 NewRequestBodyClient(cfg),
 		RequestChange:               NewRequestChangeClient(cfg),
 		RequestLog:                  NewRequestLogClient(cfg),
@@ -656,7 +676,10 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AutomationMessage:           NewAutomationMessageClient(cfg),
 		AutomationRun:               NewAutomationRunClient(cfg),
 		BillingAdjustment:           NewBillingAdjustmentClient(cfg),
+		BillingCatalog:              NewBillingCatalogClient(cfg),
 		BillingCharge:               NewBillingChargeClient(cfg),
+		BillingOrder:                NewBillingOrderClient(cfg),
+		BillingPreference:           NewBillingPreferenceClient(cfg),
 		BillingReservation:          NewBillingReservationClient(cfg),
 		BillingSubscription:         NewBillingSubscriptionClient(cfg),
 		BillingWindow:               NewBillingWindowClient(cfg),
@@ -704,6 +727,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Passkey:                     NewPasskeyClient(cfg),
 		QuestionWait:                NewQuestionWaitClient(cfg),
 		QueueOperation:              NewQueueOperationClient(cfg),
+		RedemptionCode:              NewRedemptionCodeClient(cfg),
 		RequestBody:                 NewRequestBodyClient(cfg),
 		RequestChange:               NewRequestChangeClient(cfg),
 		RequestLog:                  NewRequestLogClient(cfg),
@@ -772,8 +796,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
 		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
 		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
-		c.BillingCharge, c.BillingReservation, c.BillingSubscription, c.BillingWindow,
-		c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
+		c.BillingCatalog, c.BillingCharge, c.BillingOrder, c.BillingPreference,
+		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
+		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
 		c.ChatFileUpload, c.ClaraMessageReaction, c.ClaraMessageReactionCall,
 		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
@@ -783,14 +808,15 @@ func (c *Client) Use(hooks ...Hook) {
 		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
 		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
 		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
-		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
-		c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun,
-		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
-		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
-		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile,
-		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
-		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
+		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
+		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
+		c.SidebarVersion, c.SpecialFile, c.StorageChange, c.StorageGrant,
+		c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem, c.TrustedDevice,
+		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
+		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
+		c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Use(hooks...)
 	}
@@ -804,8 +830,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AgentContextRunUsage, c.AgentTickObservation, c.AgentTickRun,
 		c.AgentTickSubscription, c.AssetChange, c.AuditEntry, c.AuditSetting,
 		c.Automation, c.AutomationMessage, c.AutomationRun, c.BillingAdjustment,
-		c.BillingCharge, c.BillingReservation, c.BillingSubscription, c.BillingWindow,
-		c.Blob, c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
+		c.BillingCatalog, c.BillingCharge, c.BillingOrder, c.BillingPreference,
+		c.BillingReservation, c.BillingSubscription, c.BillingWindow, c.Blob,
+		c.BlobTransfer, c.CalendarEntry, c.CalendarOperation, c.ChannelBinding,
 		c.ChannelBotState, c.ChannelDelivery, c.ChannelInput, c.ChannelPairing,
 		c.ChatFileUpload, c.ClaraMessageReaction, c.ClaraMessageReactionCall,
 		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
@@ -815,14 +842,15 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
 		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
 		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.QuestionWait,
-		c.QueueOperation, c.RequestBody, c.RequestChange, c.RequestLog,
-		c.RequestSetting, c.ResidentAgent, c.ResidentEvent, c.ResidentRetiredRun,
-		c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink, c.ShareLinkClaim,
-		c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion, c.SpecialFile,
-		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission, c.TrashFile,
-		c.TrashItem, c.TrustedDevice, c.TurnInput, c.UsageMonth, c.WikiAttachment,
-		c.WikiComment, c.WikiMember, c.WikiOperation, c.WikiPage, c.WikiRevision,
-		c.WikiSearchDocument, c.WikiSearchTerm, c.WikiSpace,
+		c.QueueOperation, c.RedemptionCode, c.RequestBody, c.RequestChange,
+		c.RequestLog, c.RequestSetting, c.ResidentAgent, c.ResidentEvent,
+		c.ResidentRetiredRun, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
+		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
+		c.SidebarVersion, c.SpecialFile, c.StorageChange, c.StorageGrant,
+		c.StorageTerm, c.Submission, c.TrashFile, c.TrashItem, c.TrustedDevice,
+		c.TurnInput, c.UsageMonth, c.WikiAttachment, c.WikiComment, c.WikiMember,
+		c.WikiOperation, c.WikiPage, c.WikiRevision, c.WikiSearchDocument,
+		c.WikiSearchTerm, c.WikiSpace,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -863,8 +891,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AutomationRun.mutate(ctx, m)
 	case *BillingAdjustmentMutation:
 		return c.BillingAdjustment.mutate(ctx, m)
+	case *BillingCatalogMutation:
+		return c.BillingCatalog.mutate(ctx, m)
 	case *BillingChargeMutation:
 		return c.BillingCharge.mutate(ctx, m)
+	case *BillingOrderMutation:
+		return c.BillingOrder.mutate(ctx, m)
+	case *BillingPreferenceMutation:
+		return c.BillingPreference.mutate(ctx, m)
 	case *BillingReservationMutation:
 		return c.BillingReservation.mutate(ctx, m)
 	case *BillingSubscriptionMutation:
@@ -959,6 +993,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.QuestionWait.mutate(ctx, m)
 	case *QueueOperationMutation:
 		return c.QueueOperation.mutate(ctx, m)
+	case *RedemptionCodeMutation:
+		return c.RedemptionCode.mutate(ctx, m)
 	case *RequestBodyMutation:
 		return c.RequestBody.mutate(ctx, m)
 	case *RequestChangeMutation:
@@ -1364,6 +1400,38 @@ func (c *AccountClient) QueryBillingAdjustments(_m *Account) *BillingAdjustmentQ
 			sqlgraph.From(account.Table, account.FieldID, id),
 			sqlgraph.To(billingadjustment.Table, billingadjustment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingAdjustmentsTable, account.BillingAdjustmentsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBillingOrders queries the billing_orders edge of a Account.
+func (c *AccountClient) QueryBillingOrders(_m *Account) *BillingOrderQuery {
+	query := (&BillingOrderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(billingorder.Table, billingorder.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingOrdersTable, account.BillingOrdersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBillingPreferences queries the billing_preferences edge of a Account.
+func (c *AccountClient) QueryBillingPreferences(_m *Account) *BillingPreferenceQuery {
+	query := (&BillingPreferenceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(billingpreference.Table, billingpreference.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.BillingPreferencesTable, account.BillingPreferencesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4010,6 +4078,139 @@ func (c *BillingAdjustmentClient) mutate(ctx context.Context, m *BillingAdjustme
 	}
 }
 
+// BillingCatalogClient is a client for the BillingCatalog schema.
+type BillingCatalogClient struct {
+	config
+}
+
+// NewBillingCatalogClient returns a client for the BillingCatalog from the given config.
+func NewBillingCatalogClient(c config) *BillingCatalogClient {
+	return &BillingCatalogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `billingcatalog.Hooks(f(g(h())))`.
+func (c *BillingCatalogClient) Use(hooks ...Hook) {
+	c.hooks.BillingCatalog = append(c.hooks.BillingCatalog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `billingcatalog.Intercept(f(g(h())))`.
+func (c *BillingCatalogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BillingCatalog = append(c.inters.BillingCatalog, interceptors...)
+}
+
+// Create returns a builder for creating a BillingCatalog entity.
+func (c *BillingCatalogClient) Create() *BillingCatalogCreate {
+	mutation := newBillingCatalogMutation(c.config, OpCreate)
+	return &BillingCatalogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BillingCatalog entities.
+func (c *BillingCatalogClient) CreateBulk(builders ...*BillingCatalogCreate) *BillingCatalogCreateBulk {
+	return &BillingCatalogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BillingCatalogClient) MapCreateBulk(slice any, setFunc func(*BillingCatalogCreate, int)) *BillingCatalogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BillingCatalogCreateBulk{err: fmt.Errorf("calling to BillingCatalogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BillingCatalogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BillingCatalogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BillingCatalog.
+func (c *BillingCatalogClient) Update() *BillingCatalogUpdate {
+	mutation := newBillingCatalogMutation(c.config, OpUpdate)
+	return &BillingCatalogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BillingCatalogClient) UpdateOne(_m *BillingCatalog) *BillingCatalogUpdateOne {
+	mutation := newBillingCatalogMutation(c.config, OpUpdateOne, withBillingCatalog(_m))
+	return &BillingCatalogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BillingCatalogClient) UpdateOneID(id int64) *BillingCatalogUpdateOne {
+	mutation := newBillingCatalogMutation(c.config, OpUpdateOne, withBillingCatalogID(id))
+	return &BillingCatalogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BillingCatalog.
+func (c *BillingCatalogClient) Delete() *BillingCatalogDelete {
+	mutation := newBillingCatalogMutation(c.config, OpDelete)
+	return &BillingCatalogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BillingCatalogClient) DeleteOne(_m *BillingCatalog) *BillingCatalogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BillingCatalogClient) DeleteOneID(id int64) *BillingCatalogDeleteOne {
+	builder := c.Delete().Where(billingcatalog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BillingCatalogDeleteOne{builder}
+}
+
+// Query returns a query builder for BillingCatalog.
+func (c *BillingCatalogClient) Query() *BillingCatalogQuery {
+	return &BillingCatalogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBillingCatalog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BillingCatalog entity by its id.
+func (c *BillingCatalogClient) Get(ctx context.Context, id int64) (*BillingCatalog, error) {
+	return c.Query().Where(billingcatalog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BillingCatalogClient) GetX(ctx context.Context, id int64) *BillingCatalog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *BillingCatalogClient) Hooks() []Hook {
+	return c.hooks.BillingCatalog
+}
+
+// Interceptors returns the client interceptors.
+func (c *BillingCatalogClient) Interceptors() []Interceptor {
+	return c.inters.BillingCatalog
+}
+
+func (c *BillingCatalogClient) mutate(ctx context.Context, m *BillingCatalogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BillingCatalogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BillingCatalogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BillingCatalogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BillingCatalogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BillingCatalog mutation op: %q", m.Op())
+	}
+}
+
 // BillingChargeClient is a client for the BillingCharge schema.
 type BillingChargeClient struct {
 	config
@@ -4156,6 +4357,304 @@ func (c *BillingChargeClient) mutate(ctx context.Context, m *BillingChargeMutati
 		return (&BillingChargeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown BillingCharge mutation op: %q", m.Op())
+	}
+}
+
+// BillingOrderClient is a client for the BillingOrder schema.
+type BillingOrderClient struct {
+	config
+}
+
+// NewBillingOrderClient returns a client for the BillingOrder from the given config.
+func NewBillingOrderClient(c config) *BillingOrderClient {
+	return &BillingOrderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `billingorder.Hooks(f(g(h())))`.
+func (c *BillingOrderClient) Use(hooks ...Hook) {
+	c.hooks.BillingOrder = append(c.hooks.BillingOrder, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `billingorder.Intercept(f(g(h())))`.
+func (c *BillingOrderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BillingOrder = append(c.inters.BillingOrder, interceptors...)
+}
+
+// Create returns a builder for creating a BillingOrder entity.
+func (c *BillingOrderClient) Create() *BillingOrderCreate {
+	mutation := newBillingOrderMutation(c.config, OpCreate)
+	return &BillingOrderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BillingOrder entities.
+func (c *BillingOrderClient) CreateBulk(builders ...*BillingOrderCreate) *BillingOrderCreateBulk {
+	return &BillingOrderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BillingOrderClient) MapCreateBulk(slice any, setFunc func(*BillingOrderCreate, int)) *BillingOrderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BillingOrderCreateBulk{err: fmt.Errorf("calling to BillingOrderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BillingOrderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BillingOrderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BillingOrder.
+func (c *BillingOrderClient) Update() *BillingOrderUpdate {
+	mutation := newBillingOrderMutation(c.config, OpUpdate)
+	return &BillingOrderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BillingOrderClient) UpdateOne(_m *BillingOrder) *BillingOrderUpdateOne {
+	mutation := newBillingOrderMutation(c.config, OpUpdateOne, withBillingOrder(_m))
+	return &BillingOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BillingOrderClient) UpdateOneID(id int64) *BillingOrderUpdateOne {
+	mutation := newBillingOrderMutation(c.config, OpUpdateOne, withBillingOrderID(id))
+	return &BillingOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BillingOrder.
+func (c *BillingOrderClient) Delete() *BillingOrderDelete {
+	mutation := newBillingOrderMutation(c.config, OpDelete)
+	return &BillingOrderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BillingOrderClient) DeleteOne(_m *BillingOrder) *BillingOrderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BillingOrderClient) DeleteOneID(id int64) *BillingOrderDeleteOne {
+	builder := c.Delete().Where(billingorder.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BillingOrderDeleteOne{builder}
+}
+
+// Query returns a query builder for BillingOrder.
+func (c *BillingOrderClient) Query() *BillingOrderQuery {
+	return &BillingOrderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBillingOrder},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BillingOrder entity by its id.
+func (c *BillingOrderClient) Get(ctx context.Context, id int64) (*BillingOrder, error) {
+	return c.Query().Where(billingorder.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BillingOrderClient) GetX(ctx context.Context, id int64) *BillingOrder {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a BillingOrder.
+func (c *BillingOrderClient) QueryAccount(_m *BillingOrder) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(billingorder.Table, billingorder.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, billingorder.AccountTable, billingorder.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *BillingOrderClient) Hooks() []Hook {
+	return c.hooks.BillingOrder
+}
+
+// Interceptors returns the client interceptors.
+func (c *BillingOrderClient) Interceptors() []Interceptor {
+	return c.inters.BillingOrder
+}
+
+func (c *BillingOrderClient) mutate(ctx context.Context, m *BillingOrderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BillingOrderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BillingOrderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BillingOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BillingOrderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BillingOrder mutation op: %q", m.Op())
+	}
+}
+
+// BillingPreferenceClient is a client for the BillingPreference schema.
+type BillingPreferenceClient struct {
+	config
+}
+
+// NewBillingPreferenceClient returns a client for the BillingPreference from the given config.
+func NewBillingPreferenceClient(c config) *BillingPreferenceClient {
+	return &BillingPreferenceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `billingpreference.Hooks(f(g(h())))`.
+func (c *BillingPreferenceClient) Use(hooks ...Hook) {
+	c.hooks.BillingPreference = append(c.hooks.BillingPreference, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `billingpreference.Intercept(f(g(h())))`.
+func (c *BillingPreferenceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.BillingPreference = append(c.inters.BillingPreference, interceptors...)
+}
+
+// Create returns a builder for creating a BillingPreference entity.
+func (c *BillingPreferenceClient) Create() *BillingPreferenceCreate {
+	mutation := newBillingPreferenceMutation(c.config, OpCreate)
+	return &BillingPreferenceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of BillingPreference entities.
+func (c *BillingPreferenceClient) CreateBulk(builders ...*BillingPreferenceCreate) *BillingPreferenceCreateBulk {
+	return &BillingPreferenceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BillingPreferenceClient) MapCreateBulk(slice any, setFunc func(*BillingPreferenceCreate, int)) *BillingPreferenceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BillingPreferenceCreateBulk{err: fmt.Errorf("calling to BillingPreferenceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BillingPreferenceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BillingPreferenceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for BillingPreference.
+func (c *BillingPreferenceClient) Update() *BillingPreferenceUpdate {
+	mutation := newBillingPreferenceMutation(c.config, OpUpdate)
+	return &BillingPreferenceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BillingPreferenceClient) UpdateOne(_m *BillingPreference) *BillingPreferenceUpdateOne {
+	mutation := newBillingPreferenceMutation(c.config, OpUpdateOne, withBillingPreference(_m))
+	return &BillingPreferenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BillingPreferenceClient) UpdateOneID(id int64) *BillingPreferenceUpdateOne {
+	mutation := newBillingPreferenceMutation(c.config, OpUpdateOne, withBillingPreferenceID(id))
+	return &BillingPreferenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for BillingPreference.
+func (c *BillingPreferenceClient) Delete() *BillingPreferenceDelete {
+	mutation := newBillingPreferenceMutation(c.config, OpDelete)
+	return &BillingPreferenceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BillingPreferenceClient) DeleteOne(_m *BillingPreference) *BillingPreferenceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BillingPreferenceClient) DeleteOneID(id int64) *BillingPreferenceDeleteOne {
+	builder := c.Delete().Where(billingpreference.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BillingPreferenceDeleteOne{builder}
+}
+
+// Query returns a query builder for BillingPreference.
+func (c *BillingPreferenceClient) Query() *BillingPreferenceQuery {
+	return &BillingPreferenceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBillingPreference},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a BillingPreference entity by its id.
+func (c *BillingPreferenceClient) Get(ctx context.Context, id int64) (*BillingPreference, error) {
+	return c.Query().Where(billingpreference.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BillingPreferenceClient) GetX(ctx context.Context, id int64) *BillingPreference {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAccount queries the account edge of a BillingPreference.
+func (c *BillingPreferenceClient) QueryAccount(_m *BillingPreference) *AccountQuery {
+	query := (&AccountClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(billingpreference.Table, billingpreference.FieldID, id),
+			sqlgraph.To(account.Table, account.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, billingpreference.AccountTable, billingpreference.AccountColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *BillingPreferenceClient) Hooks() []Hook {
+	return c.hooks.BillingPreference
+}
+
+// Interceptors returns the client interceptors.
+func (c *BillingPreferenceClient) Interceptors() []Interceptor {
+	return c.inters.BillingPreference
+}
+
+func (c *BillingPreferenceClient) mutate(ctx context.Context, m *BillingPreferenceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BillingPreferenceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BillingPreferenceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BillingPreferenceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BillingPreferenceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown BillingPreference mutation op: %q", m.Op())
 	}
 }
 
@@ -11532,6 +12031,139 @@ func (c *QueueOperationClient) mutate(ctx context.Context, m *QueueOperationMuta
 	}
 }
 
+// RedemptionCodeClient is a client for the RedemptionCode schema.
+type RedemptionCodeClient struct {
+	config
+}
+
+// NewRedemptionCodeClient returns a client for the RedemptionCode from the given config.
+func NewRedemptionCodeClient(c config) *RedemptionCodeClient {
+	return &RedemptionCodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `redemptioncode.Hooks(f(g(h())))`.
+func (c *RedemptionCodeClient) Use(hooks ...Hook) {
+	c.hooks.RedemptionCode = append(c.hooks.RedemptionCode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `redemptioncode.Intercept(f(g(h())))`.
+func (c *RedemptionCodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.RedemptionCode = append(c.inters.RedemptionCode, interceptors...)
+}
+
+// Create returns a builder for creating a RedemptionCode entity.
+func (c *RedemptionCodeClient) Create() *RedemptionCodeCreate {
+	mutation := newRedemptionCodeMutation(c.config, OpCreate)
+	return &RedemptionCodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of RedemptionCode entities.
+func (c *RedemptionCodeClient) CreateBulk(builders ...*RedemptionCodeCreate) *RedemptionCodeCreateBulk {
+	return &RedemptionCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *RedemptionCodeClient) MapCreateBulk(slice any, setFunc func(*RedemptionCodeCreate, int)) *RedemptionCodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &RedemptionCodeCreateBulk{err: fmt.Errorf("calling to RedemptionCodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*RedemptionCodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &RedemptionCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for RedemptionCode.
+func (c *RedemptionCodeClient) Update() *RedemptionCodeUpdate {
+	mutation := newRedemptionCodeMutation(c.config, OpUpdate)
+	return &RedemptionCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *RedemptionCodeClient) UpdateOne(_m *RedemptionCode) *RedemptionCodeUpdateOne {
+	mutation := newRedemptionCodeMutation(c.config, OpUpdateOne, withRedemptionCode(_m))
+	return &RedemptionCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *RedemptionCodeClient) UpdateOneID(id int64) *RedemptionCodeUpdateOne {
+	mutation := newRedemptionCodeMutation(c.config, OpUpdateOne, withRedemptionCodeID(id))
+	return &RedemptionCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for RedemptionCode.
+func (c *RedemptionCodeClient) Delete() *RedemptionCodeDelete {
+	mutation := newRedemptionCodeMutation(c.config, OpDelete)
+	return &RedemptionCodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *RedemptionCodeClient) DeleteOne(_m *RedemptionCode) *RedemptionCodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *RedemptionCodeClient) DeleteOneID(id int64) *RedemptionCodeDeleteOne {
+	builder := c.Delete().Where(redemptioncode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &RedemptionCodeDeleteOne{builder}
+}
+
+// Query returns a query builder for RedemptionCode.
+func (c *RedemptionCodeClient) Query() *RedemptionCodeQuery {
+	return &RedemptionCodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeRedemptionCode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a RedemptionCode entity by its id.
+func (c *RedemptionCodeClient) Get(ctx context.Context, id int64) (*RedemptionCode, error) {
+	return c.Query().Where(redemptioncode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *RedemptionCodeClient) GetX(ctx context.Context, id int64) *RedemptionCode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *RedemptionCodeClient) Hooks() []Hook {
+	return c.hooks.RedemptionCode
+}
+
+// Interceptors returns the client interceptors.
+func (c *RedemptionCodeClient) Interceptors() []Interceptor {
+	return c.inters.RedemptionCode
+}
+
+func (c *RedemptionCodeClient) mutate(ctx context.Context, m *RedemptionCodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&RedemptionCodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&RedemptionCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&RedemptionCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&RedemptionCodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown RedemptionCode mutation op: %q", m.Op())
+	}
+}
+
 // RequestBodyClient is a client for the RequestBody schema.
 type RequestBodyClient struct {
 	config
@@ -17011,46 +17643,48 @@ type (
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
 		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
 		AgentTickSubscription, AssetChange, AuditEntry, AuditSetting, Automation,
-		AutomationMessage, AutomationRun, BillingAdjustment, BillingCharge,
-		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
-		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
-		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
-		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
+		AutomationMessage, AutomationRun, BillingAdjustment, BillingCatalog,
+		BillingCharge, BillingOrder, BillingPreference, BillingReservation,
+		BillingSubscription, BillingWindow, Blob, BlobTransfer, CalendarEntry,
+		CalendarOperation, ChannelBinding, ChannelBotState, ChannelDelivery,
+		ChannelInput, ChannelPairing, ChatFileUpload, ClaraMessageReaction,
+		ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
 		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
-		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
-		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
-		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
-		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
-		Submission, TrashFile, TrashItem, TrustedDevice, TurnInput, UsageMonth,
-		WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
-		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
+		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
+		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
+		RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval,
+		SidebarGroup, SidebarVersion, SpecialFile, StorageChange, StorageGrant,
+		StorageTerm, Submission, TrashFile, TrashItem, TrustedDevice, TurnInput,
+		UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage,
+		WikiRevision, WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
 		AgentContextRunUsage, AgentTickObservation, AgentTickRun,
 		AgentTickSubscription, AssetChange, AuditEntry, AuditSetting, Automation,
-		AutomationMessage, AutomationRun, BillingAdjustment, BillingCharge,
-		BillingReservation, BillingSubscription, BillingWindow, Blob, BlobTransfer,
-		CalendarEntry, CalendarOperation, ChannelBinding, ChannelBotState,
-		ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
-		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
+		AutomationMessage, AutomationRun, BillingAdjustment, BillingCatalog,
+		BillingCharge, BillingOrder, BillingPreference, BillingReservation,
+		BillingSubscription, BillingWindow, Blob, BlobTransfer, CalendarEntry,
+		CalendarOperation, ChannelBinding, ChannelBotState, ChannelDelivery,
+		ChannelInput, ChannelPairing, ChatFileUpload, ClaraMessageReaction,
+		ClaraMessageReactionCall, ContextOperation, Conversation,
 		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
 		ConversationTitleJob, Delegation, DesktopDevice, DesktopLoginCode, Device,
 		EmailChange, EmailChangeNotice, Event, File, Goal, IndexDocument, Installation,
 		LibraryBookmark, LoginGrant, MFAChallenge, ManagedModel, Message,
 		MessageFeedback, MessageFeedbackSnapshotItem, ModelChannel, ModelPrice,
 		NostrAuthEvent, NostrChallenge, OIDCIdentity, Passkey, QuestionWait,
-		QueueOperation, RequestBody, RequestChange, RequestLog, RequestSetting,
-		ResidentAgent, ResidentEvent, ResidentRetiredRun, Run, RuntimeSetting, SSHKey,
-		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
-		SidebarVersion, SpecialFile, StorageChange, StorageGrant, StorageTerm,
-		Submission, TrashFile, TrashItem, TrustedDevice, TurnInput, UsageMonth,
-		WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage, WikiRevision,
-		WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
+		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
+		RequestSetting, ResidentAgent, ResidentEvent, ResidentRetiredRun, Run,
+		RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim, ShareLinkRemoval,
+		SidebarGroup, SidebarVersion, SpecialFile, StorageChange, StorageGrant,
+		StorageTerm, Submission, TrashFile, TrashItem, TrustedDevice, TurnInput,
+		UsageMonth, WikiAttachment, WikiComment, WikiMember, WikiOperation, WikiPage,
+		WikiRevision, WikiSearchDocument, WikiSearchTerm, WikiSpace []ent.Interceptor
 	}
 )

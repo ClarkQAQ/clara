@@ -24,15 +24,14 @@ const (
 )
 
 type Files struct {
-	CwdSource        func() string
-	Store            *blob.Store
-	Devices          *device.Service
-	Account          string
-	LocalRoot        string
-	Cwd              string
-	RemoteAllowed    bool
-	PinnedRemoteOnly bool
-	PlainMountPaths  bool
+	CwdSource       func() string
+	Store           *blob.Store
+	Devices         *device.Service
+	Account         string
+	LocalRoot       string
+	Cwd             string
+	RemoteAllowed   bool
+	PlainMountPaths bool
 	WorkspaceOptions
 }
 
@@ -182,7 +181,7 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 		value, err := local(target.Path)
 		return value, localFileError(err)
 	}
-	files, close, err := f.connectFiles(ctx, target.Alias)
+	files, close, err := f.Devices.Files(ctx, f.Account, target.Alias)
 	if err != nil {
 		return zero, err
 	}
@@ -205,13 +204,6 @@ func localFileError(err error) error {
 	default:
 		return err
 	}
-}
-
-func (f Files) connectFiles(ctx context.Context, alias string) (corefs.FS, func() error, error) {
-	if f.PinnedRemoteOnly {
-		return f.Devices.PinnedFiles(ctx, f.Account, alias)
-	}
-	return f.Devices.Files(ctx, f.Account, alias)
 }
 
 func (f Files) entry(value blob.Entry) corefs.Entry {
@@ -261,7 +253,7 @@ func (f Files) Open(ctx context.Context, value corefs.Path) (io.ReadCloser, erro
 		}
 		return io.NopCloser(bytes.NewReader(body)), nil
 	}
-	files, disconnect, err := f.connectFiles(ctx, target.Alias)
+	files, disconnect, err := f.Devices.Files(ctx, f.Account, target.Alias)
 	if err != nil {
 		return nil, err
 	}

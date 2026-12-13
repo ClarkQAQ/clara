@@ -4,6 +4,8 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
+import "cloud/v1/billing.proto";
+
 // Profile of the current account or of an account an administrator looked up.
 message Account {
   // Account ID.
@@ -288,10 +290,12 @@ message ListAccountsRequest {
   string cursor = 7;
   // Page size. Nonpositive values use 50, and the maximum is 200.
   int32 limit = 8;
+  bool include_billing = 9;
 }
 
 // One page of account profiles and a continuation cursor.
 message ListAccountsResponse {
+  map<string, BillingOverview> billing = 3;
   // Account profiles on the current page.
   repeated Account accounts = 1;
   // Continuation cursor. Empty on the last page.
@@ -328,8 +332,8 @@ message GetUsageRequest {}
 message GetUsageResponse {
   // Model tokens used during the current UTC calendar month.
   int64 tokens = 1;
-  // Monthly model token quota. Zero means unlimited.
-  int64 token_quota = 2;
+  reserved 2;
+  reserved "token_quota";
   // File storage usage charged to the quota, in bytes.
   int64 storage_bytes = 3;
   // File storage quota in bytes. Zero means unlimited.

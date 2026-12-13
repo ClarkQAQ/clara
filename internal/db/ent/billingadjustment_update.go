@@ -99,6 +99,48 @@ func (_u *BillingAdjustmentUpdate) SetNillableBalanceDelta(v *string) *BillingAd
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *BillingAdjustmentUpdate) SetKind(v string) *BillingAdjustmentUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *BillingAdjustmentUpdate) SetNillableKind(v *string) *BillingAdjustmentUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetReference sets the "reference" field.
+func (_u *BillingAdjustmentUpdate) SetReference(v string) *BillingAdjustmentUpdate {
+	_u.mutation.SetReference(v)
+	return _u
+}
+
+// SetNillableReference sets the "reference" field if the given value is not nil.
+func (_u *BillingAdjustmentUpdate) SetNillableReference(v *string) *BillingAdjustmentUpdate {
+	if v != nil {
+		_u.SetReference(*v)
+	}
+	return _u
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (_u *BillingAdjustmentUpdate) SetBalanceAfter(v string) *BillingAdjustmentUpdate {
+	_u.mutation.SetBalanceAfter(v)
+	return _u
+}
+
+// SetNillableBalanceAfter sets the "balance_after" field if the given value is not nil.
+func (_u *BillingAdjustmentUpdate) SetNillableBalanceAfter(v *string) *BillingAdjustmentUpdate {
+	if v != nil {
+		_u.SetBalanceAfter(*v)
+	}
+	return _u
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_u *BillingAdjustmentUpdate) SetCreatedAt(v int64) *BillingAdjustmentUpdate {
 	_u.mutation.ResetCreatedAt()
@@ -200,6 +242,15 @@ func (_u *BillingAdjustmentUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.BalanceDelta(); ok {
 		_spec.SetField(billingadjustment.FieldBalanceDelta, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(billingadjustment.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Reference(); ok {
+		_spec.SetField(billingadjustment.FieldReference, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BalanceAfter(); ok {
+		_spec.SetField(billingadjustment.FieldBalanceAfter, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(billingadjustment.FieldCreatedAt, field.TypeInt64, value)
@@ -324,6 +375,48 @@ func (_u *BillingAdjustmentUpdateOne) SetBalanceDelta(v string) *BillingAdjustme
 func (_u *BillingAdjustmentUpdateOne) SetNillableBalanceDelta(v *string) *BillingAdjustmentUpdateOne {
 	if v != nil {
 		_u.SetBalanceDelta(*v)
+	}
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *BillingAdjustmentUpdateOne) SetKind(v string) *BillingAdjustmentUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *BillingAdjustmentUpdateOne) SetNillableKind(v *string) *BillingAdjustmentUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetReference sets the "reference" field.
+func (_u *BillingAdjustmentUpdateOne) SetReference(v string) *BillingAdjustmentUpdateOne {
+	_u.mutation.SetReference(v)
+	return _u
+}
+
+// SetNillableReference sets the "reference" field if the given value is not nil.
+func (_u *BillingAdjustmentUpdateOne) SetNillableReference(v *string) *BillingAdjustmentUpdateOne {
+	if v != nil {
+		_u.SetReference(*v)
+	}
+	return _u
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (_u *BillingAdjustmentUpdateOne) SetBalanceAfter(v string) *BillingAdjustmentUpdateOne {
+	_u.mutation.SetBalanceAfter(v)
+	return _u
+}
+
+// SetNillableBalanceAfter sets the "balance_after" field if the given value is not nil.
+func (_u *BillingAdjustmentUpdateOne) SetNillableBalanceAfter(v *string) *BillingAdjustmentUpdateOne {
+	if v != nil {
+		_u.SetBalanceAfter(*v)
 	}
 	return _u
 }
@@ -459,6 +552,15 @@ func (_u *BillingAdjustmentUpdateOne) sqlSave(ctx context.Context) (_node *Billi
 	}
 	if value, ok := _u.mutation.BalanceDelta(); ok {
 		_spec.SetField(billingadjustment.FieldBalanceDelta, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(billingadjustment.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Reference(); ok {
+		_spec.SetField(billingadjustment.FieldReference, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BalanceAfter(); ok {
+		_spec.SetField(billingadjustment.FieldBalanceAfter, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(billingadjustment.FieldCreatedAt, field.TypeInt64, value)

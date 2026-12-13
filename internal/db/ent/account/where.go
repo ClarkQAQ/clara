@@ -709,6 +709,52 @@ func HasBillingAdjustmentsWith(preds ...predicate.BillingAdjustment) predicate.A
 	})
 }
 
+// HasBillingOrders applies the HasEdge predicate on the "billing_orders" edge.
+func HasBillingOrders() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BillingOrdersTable, BillingOrdersColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBillingOrdersWith applies the HasEdge predicate on the "billing_orders" edge with a given conditions (other predicates).
+func HasBillingOrdersWith(preds ...predicate.BillingOrder) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newBillingOrdersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBillingPreferences applies the HasEdge predicate on the "billing_preferences" edge.
+func HasBillingPreferences() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BillingPreferencesTable, BillingPreferencesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBillingPreferencesWith applies the HasEdge predicate on the "billing_preferences" edge with a given conditions (other predicates).
+func HasBillingPreferencesWith(preds ...predicate.BillingPreference) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newBillingPreferencesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasBillingCharges applies the HasEdge predicate on the "billing_charges" edge.
 func HasBillingCharges() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {

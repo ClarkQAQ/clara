@@ -56,6 +56,7 @@ func OpenSession(ctx context.Context, engine Agent, store Store, sessionID strin
 	}
 	if state.ActiveRun != "" {
 		s.resolvePending()
+		s.takeInputs(true)
 		if err := s.emitLocked("run.cancelled", map[string]string{"reason": "recovered interrupted run"}); err != nil {
 			return nil, err
 		}
@@ -88,15 +89,16 @@ func (s *Session) Messages() []model.Message {
 
 // Run is a cancellable foreground turn.
 type Run struct {
-	ID               string
-	cancel           context.CancelFunc
-	done             chan struct{}
-	step             int
-	mu               sync.Mutex
-	steering, follow []model.Message
-	sealed           bool
-	result           *AgentResult
-	err              error
+	ID      string
+	cancel  context.CancelFunc
+	done    chan struct{}
+	step    int
+	session *Session
+	ctx     context.Context
+	capture func(context.Context, model.Message) (json.RawMessage, error)
+	sealed  bool
+	result  *AgentResult
+	err     error
 }
 
 func (r *Run) Wait(ctx context.Context) (*AgentResult, error) {
@@ -112,41 +114,125 @@ func (r *Run) Cancel()                              { r.cancel() }
 func (r *Run) Steer(message model.Message) error    { return r.queue(message, false) }
 func (r *Run) FollowUp(message model.Message) error { return r.queue(message, true) }
 
+func (r *Run) sample(message model.Message) (json.RawMessage, error) {
+	if r.capture == nil || message.Role != model.MessageRoleUser {
+		return nil, nil
+	}
+	data, err := r.capture(r.ctx, message)
+	if err != nil {
+		return nil, err
+	}
+	if data != nil && (len(data) > MaxContextStateBytes || !json.Valid(data)) {
+		return nil, errors.New("invalid or oversized host input snapshot")
+	}
+	return slices.Clone(data), nil
+}
+
 func (r *Run) queue(message model.Message, follow bool) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	if message.Role != model.MessageRoleUser {
 		return errs.New(errs.CodeInvalidArgument, "queued input must be a user message")
 	}
-	if r.sealed {
+	if r.ctx.Err() != nil {
 		return errs.ErrConflict
 	}
-	if len(r.steering)+len(r.follow) >= 32 {
-		return errs.New(errs.CodeLimit, "turn input queue is full")
+	metadata := &model.MessageMetadata{Kind: "steering", TurnID: r.ID}
+	if message.Metadata != nil && message.Metadata.PlanMode != nil {
+		metadata.PlanMode = new(*message.Metadata.PlanMode)
 	}
 	if follow {
-		message.Metadata = &model.MessageMetadata{Kind: "followup", TurnID: id.New("turn")}
-		r.follow = append(r.follow, message)
-	} else {
-		message.Metadata = &model.MessageMetadata{Kind: "steering", TurnID: r.ID}
-		r.steering = append(r.steering, message)
+		metadata.Kind, metadata.TurnID = "followup", id.New("turn")
+	}
+	message.Metadata = metadata
+	data, err := r.sample(message)
+	if err != nil {
+		return err
+	}
+	s := r.session
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.sealed || s.active != r {
+		return errs.ErrConflict
+	}
+	if len(s.state.Queued) >= 32 {
+		return errs.New(errs.CodeLimit, "turn input queue is full")
+	}
+	previous := s.state.Queued
+	s.state.Queued = append(previous, QueuedInput{Message: message, Data: data, PlanMode: metadata.PlanMode})
+	persist, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
+	defer cancel()
+	if err := s.saveLocked(persist); err != nil {
+		s.state.Queued = previous
+		return err
 	}
 	return nil
 }
 
-func (r *Run) take(idle, seal bool) []model.Message {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := r.steering
-	r.steering = nil
+func (s *Session) appendInput(input QueuedInput) {
+	if input.PlanMode != nil && input.Message.Metadata != nil {
+		meta := *input.Message.Metadata
+		meta.PlanMode = new(*input.PlanMode)
+		input.Message.Metadata = &meta
+	}
+	if input.Data != nil {
+		s.state.Inputs = append(s.state.Inputs, InputSnapshot{At: len(s.state.Messages), Data: input.Data})
+	}
+	s.state.Messages = append(s.state.Messages, input.Message)
+}
+
+// Steering precedes follow-ups, even when both queues drain in the same step.
+func (s *Session) takeInputs(idle bool) {
+	var follow []QueuedInput
+	for _, input := range s.state.Queued {
+		if input.Message.Metadata != nil && input.Message.Metadata.Kind == "followup" {
+			follow = append(follow, input)
+		} else {
+			s.appendInput(input)
+		}
+	}
 	if idle {
-		out = append(out, r.follow...)
-		r.follow = nil
+		for _, input := range follow {
+			s.appendInput(input)
+		}
+		follow = nil
 	}
-	if seal && len(out) == 0 {
-		r.sealed = true
+	s.state.Queued = follow
+}
+
+func (r *Run) drain(items []model.Message, idle bool) ([]model.Message, error) {
+	inputs := make([]QueuedInput, len(items))
+	for i, message := range items {
+		if message.Metadata != nil && message.Metadata.Kind == model.MessageKindInternalTurn {
+			inputs[i].Message = message
+			continue
+		}
+		data, err := r.sample(message)
+		if err != nil {
+			return nil, err
+		}
+		inputs[i] = QueuedInput{Message: message, Data: data}
 	}
-	return out
+	s := r.session
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.state
+	for _, input := range inputs {
+		s.appendInput(input)
+	}
+	s.takeInputs(idle)
+	drained := s.state.Messages[len(previous.Messages):]
+	if len(drained) == 0 {
+		if idle {
+			r.sealed = true
+		}
+		return nil, nil
+	}
+	persist, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
+	defer cancel()
+	if err := s.saveLocked(persist); err != nil {
+		s.state = previous
+		return nil, err
+	}
+	return slices.Clone(drained), nil
 }
 
 func (s *Session) Active() *Run {
@@ -159,19 +245,12 @@ func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return nil, errs.ErrConflict
-	}
-	if s.active != nil {
-		return nil, errs.ErrBusy
-	}
 	if len(call.Messages) == 0 && call.Prompt == "" && len(call.Files) == 0 {
 		return nil, errs.New(errs.CodeInvalidArgument, "a new message is required")
 	}
 	input := slices.Clone(call.Messages)
-	if call.Prompt != "" || len(call.Files) > 0 {
+	hasPrompt := call.Prompt != "" || len(call.Files) > 0
+	if hasPrompt {
 		input = append(input, model.NewUserMessage(call.Prompt, call.Files...))
 		call.Prompt = ""
 		call.Files = nil
@@ -182,11 +261,41 @@ func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error)
 			break
 		}
 	}
+	run := &Run{ID: id.New("run"), done: make(chan struct{}), session: s, ctx: ctx, capture: call.CaptureInput}
+	// An explicit prompt follows supplied history (including a task history fork).
+	// Otherwise the trailing user messages are a single submitted batch.
+	at := len(input)
+	if hasPrompt {
+		at--
+	} else {
+		for at > 0 && input[at-1].Role == model.MessageRoleUser {
+			at--
+		}
+	}
+	var data json.RawMessage
+	if at < len(input) {
+		var err error
+		data, err = run.sample(input[at])
+		if err != nil {
+			return nil, err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, errs.ErrConflict
+	}
+	if s.active != nil {
+		return nil, errs.ErrBusy
+	}
 	call.Messages = append(slices.Clone(s.state.Messages), input...)
 	previous := s.state
+	if data != nil {
+		s.state.Inputs = append(s.state.Inputs, InputSnapshot{At: len(previous.Messages) + at, Data: data})
+	}
 	s.state.Messages = slices.Clone(call.Messages)
 	runCtx, cancel := context.WithCancel(ctx)
-	run := &Run{ID: id.New("run"), cancel: cancel, done: make(chan struct{})}
+	run.cancel, run.ctx = cancel, runCtx
 	s.state.ActiveRun = run.ID
 	if err := s.checkpointEventLocked(ctx, "run.started", input); err != nil {
 		cancel()
@@ -204,7 +313,9 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	var replacementContext json.RawMessage
 	if prepare != nil {
 		call.PrepareStep = func(ctx context.Context, step PrepareStepFunctionOptions) (context.Context, PrepareStepResult, error) {
-			step.ContextState = s.ContextState()
+			s.mu.Lock()
+			step.ContextState, step.Inputs = s.promptStateLocked()
+			s.mu.Unlock()
 			next, result, err := prepare(ctx, step)
 			replacementContext = nil
 			if err == nil && result.History != nil {
@@ -257,13 +368,13 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 		if !idle && hostSteer != nil {
 			items = hostSteer()
 		}
-		items = append(items, run.take(idle, idle && len(items) == 0)...)
-		if len(items) > 0 {
-			queueErr = errors.Join(queueErr, s.commit(ctx, func() { s.state.Messages = append(s.state.Messages, items...) }))
-			if queueErr != nil {
-				run.cancel()
-				return nil
-			}
+		if queueErr != nil {
+			return nil
+		}
+		items, queueErr = run.drain(items, idle)
+		if queueErr != nil {
+			run.cancel()
+			return nil
 		}
 		return items
 	}
@@ -364,15 +475,11 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	}
 	result, err := s.engine.Stream(ctx, call)
 	err = errors.Join(err, queueErr)
-	run.mu.Lock()
-	run.sealed = true
-	late := append(run.steering, run.follow...)
-	run.steering, run.follow = nil, nil
-	run.mu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	run.sealed = true
 	s.resolvePending()
-	s.state.Messages = append(s.state.Messages, late...)
+	s.takeInputs(true)
 	kind, detail := "run.completed", ""
 	if err != nil {
 		kind, detail = "run.failed", err.Error()
@@ -440,6 +547,14 @@ func (s *Session) checkpointEventLocked(ctx context.Context, kind string, payloa
 
 // RewriteHistory applies an idle history edit and invalidates the prompt window.
 func (s *Session) RewriteHistory(ctx context.Context, rewrite func([]model.Message) ([]model.Message, error)) error {
+	return s.RewritePrompt(ctx, func(messages []model.Message, _ json.RawMessage, _ []InputSnapshot) ([]model.Message, json.RawMessage, error) {
+		history, err := rewrite(messages)
+		return history, nil, err
+	})
+}
+
+// RewritePrompt atomically replaces idle history and its anchored host state.
+func (s *Session) RewritePrompt(ctx context.Context, rewrite func([]model.Message, json.RawMessage, []InputSnapshot) ([]model.Message, json.RawMessage, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -448,11 +563,11 @@ func (s *Session) RewriteHistory(ctx context.Context, rewrite func([]model.Messa
 	if s.active != nil {
 		return errs.ErrBusy
 	}
-	history, err := rewrite(slices.Clone(s.state.Messages))
+	history, window, err := rewrite(s.promptSnapshotLocked())
 	if err != nil {
 		return err
 	}
-	return s.checkpointPromptLocked(ctx, history, nil)
+	return s.checkpointPromptLocked(ctx, history, window)
 }
 
 // PromptSnapshot returns the transcript and its prompt window at the same revision.
@@ -460,6 +575,26 @@ func (s *Session) PromptSnapshot() ([]model.Message, json.RawMessage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.state.Messages), slices.Clone(s.state.ContextState)
+}
+
+// PromptSnapshotWithInputs also includes accepted input snapshots awaiting preparation.
+func (s *Session) PromptSnapshotWithInputs() ([]model.Message, json.RawMessage, []InputSnapshot) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.promptSnapshotLocked()
+}
+
+func (s *Session) promptSnapshotLocked() ([]model.Message, json.RawMessage, []InputSnapshot) {
+	window, inputs := s.promptStateLocked()
+	return slices.Clone(s.state.Messages), window, inputs
+}
+
+func (s *Session) promptStateLocked() (json.RawMessage, []InputSnapshot) {
+	inputs := slices.Clone(s.state.Inputs)
+	for i := range inputs {
+		inputs[i].Data = slices.Clone(inputs[i].Data)
+	}
+	return slices.Clone(s.state.ContextState), inputs
 }
 
 // checkpointPrompt installs a replacement and its window in a single store revision.
@@ -470,10 +605,10 @@ func (s *Session) checkpointPrompt(ctx context.Context, history []model.Message,
 }
 
 func (s *Session) checkpointPromptLocked(ctx context.Context, history []model.Message, window json.RawMessage) error {
-	if history == nil && bytes.Equal(window, s.state.ContextState) {
+	if history == nil && len(s.state.Inputs) == 0 && bytes.Equal(window, s.state.ContextState) {
 		return nil
 	}
-	previousHistory, previousWindow := s.state.Messages, s.state.ContextState
+	previous := s.state
 	if history != nil {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -481,10 +616,11 @@ func (s *Session) checkpointPromptLocked(ctx context.Context, history []model.Me
 		s.state.Messages = slices.Clone(history)
 	}
 	s.state.ContextState = slices.Clone(window)
+	s.state.Inputs = nil
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err := s.saveLocked(persist); err != nil {
-		s.state.Messages, s.state.ContextState = previousHistory, previousWindow
+		s.state = previous
 		return err
 	}
 	return nil

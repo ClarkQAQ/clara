@@ -23,7 +23,7 @@ func subscriptionDuration(duration time.Duration) string {
 }
 
 func (s *Server) billingService() billing.Service {
-	return billing.Service{DB: s.Auth.DB, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
+	return billing.Service{DB: s.Auth.DB, Debug: s.Auth.Config.PaymentDebugEnabled, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
 }
 
 func (s *Server) GetMyBillingOverview(ctx context.Context, req *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error) {
@@ -56,7 +56,7 @@ func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[
 	}
 	input := req.Msg
 	var duration time.Duration
-	if input.Duration != "" {
+	if input.Duration != "" && input.Duration != unlimitedSubscriptionDuration {
 		duration, err = parseRuntimeDuration(input.Duration, "subscription_duration")
 		if err != nil {
 			return nil, connectError(connect.CodeInvalidArgument, err)
@@ -64,10 +64,13 @@ func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[
 	}
 	overview, err := s.billingService().UpdateAccount(ctx, actor, input.AccountId, billing.AccountUpdate{
 		IdempotencyKey: input.IdempotencyKey, Operation: input.Operation, TierID: input.TierId,
-		Duration: duration, BalanceDelta: input.BalanceDelta,
+		Duration: duration, BalanceDelta: input.BalanceDelta, Permanent: input.Duration == unlimitedSubscriptionDuration,
 	})
 	if err != nil {
 		return nil, s.billingError(ctx, err)
+	}
+	if s.Agents != nil && input.Operation != "" {
+		s.Agents.NotifyLimitsChanged()
 	}
 	return privateBillingResponse(&v1.UpdateAccountBillingResponse{Overview: asAdminBillingOverview(overview)}), nil
 }
@@ -122,10 +125,10 @@ func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
 }
 
 func asBillingOverview(value billing.Overview) *v1.BillingOverview {
-	result := &v1.BillingOverview{Currency: value.Currency, Balance: value.Balance}
+	result := &v1.BillingOverview{Currency: value.Currency, Balance: value.Balance, Rights: asBillingRights(value.Rights)}
 	if current := value.Subscription; current != nil {
 		result.Subscription = &v1.BillingSubscription{
-			Name: current.TierName, StartsAt: current.StartsAt, EndsAt: current.EndsAt, Unlimited: current.Unlimited, Active: current.Active,
+			Name: current.TierName, TierId: current.TierID, BalanceOnly: current.BalanceOnly, StartsAt: current.StartsAt, EndsAt: current.EndsAt, Unlimited: current.Unlimited, Active: current.Active,
 		}
 		for _, window := range value.Windows {
 			result.Subscription.Windows = append(result.Subscription.Windows, &v1.BillingQuotaWindow{
@@ -153,6 +156,8 @@ func asAdminBillingOverview(value billing.Overview) *v1.AdminBillingOverview {
 
 func (s *Server) billingError(ctx context.Context, err error) error {
 	switch {
+	case errors.Is(err, billing.ErrCatalogChanged):
+		return connectError(connect.CodeAborted, err)
 	case errors.Is(err, billing.ErrInvalid):
 		return connectError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, billing.ErrConflict), errors.Is(err, billing.ErrSubscription), errors.Is(err, billing.ErrCurrency):

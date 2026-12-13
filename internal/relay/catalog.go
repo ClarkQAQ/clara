@@ -96,6 +96,7 @@ func (l *ReasoningLevel) UnmarshalJSON(raw []byte) error {
 type Model struct {
 	ID, DisplayName             string
 	APIEnabled, InternalEnabled bool
+	SubscriptionOnly            bool `json:"subscription_only,omitempty"`
 	ContextWindow, MaxOutput    int64
 	Modalities, Efforts         []string
 	ReasoningLevels             []ReasoningLevel `json:",omitempty"`

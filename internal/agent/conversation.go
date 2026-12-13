@@ -17,6 +17,7 @@ import (
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
 	"clara/internal/id"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	entsql "entgo.io/ent/dialect/sql"
@@ -111,6 +112,7 @@ func (s *Service) SetPlanMode(ctx context.Context, account, conversation string,
 }
 
 type historySource struct {
+	window  prompt.Window
 	version int64
 	history []model.Message
 }
@@ -125,6 +127,13 @@ func readHistory(ctx context.Context, tx *ent.Tx, conversation string) (historyS
 		return source, err
 	}
 	source.history = removeLegacyPrompt(source.history)
+	window, err := prompt.LoadWindow(value.PromptWindow)
+	if err != nil {
+		return historySource{}, err
+	}
+	if window.Matches(source.history) {
+		source.window = window
+	}
 	return source, nil
 }
 
@@ -172,22 +181,26 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		}
 		key := id.New("chat")
 		var through int64
-		var history historySource
 		project, err := readProject(ctx, tx.Client(), account, source.GroupID)
 		if err != nil {
 			return err
 		}
-		if messageID == "" {
-			history, err = readHistory(ctx, tx, conversation)
-		} else {
-			history.history, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project))
+		history, err := readHistory(ctx, tx, conversation)
+		if err != nil {
+			return err
+		}
+		prefix := history.history
+		if messageID != "" {
+			prefix, through, err = branchHistory(ctx, tx, conversation, messageID, workspaceRoot(project))
 			if err != nil {
 				return err
 			}
 		}
+		window, err := history.window.Cut(history.history, prefix)
 		if err != nil {
 			return err
 		}
+		history.history = prefix
 		raw, err := json.Marshal(history.history)
 		if err != nil {
 			return err
@@ -214,7 +227,22 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 			if err := tx.Conversation.UpdateOneID(key).SetSeed(raw).Exec(ctx); err != nil {
 				return err
 			}
-			if err := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(key)).SetHistory(raw).Exec(ctx); err != nil {
+		}
+		if changed || window.Version != 0 {
+			update := tx.AgentContext.Update().Where(agentcontext.ConversationIDEQ(key)).SetHistory(raw)
+			if window.Version != 0 {
+				// Only local message references changed after Cut verified the prefix.
+				window, err = window.Rebind(history.history)
+				if err != nil {
+					return err
+				}
+				body, err := window.Marshal()
+				if err != nil {
+					return err
+				}
+				update.SetPromptWindow(body)
+			}
+			if err := update.Exec(ctx); err != nil {
 				return err
 			}
 		}

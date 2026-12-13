@@ -1,0 +1,39 @@
+.billing-history {
+  min-width: 0;
+}
+
+.billing-history .billing-account-filter {
+  display: grid;
+  gap: 6px;
+  flex: 2 1 14rem;
+  min-width: 0;
+}
+
+.billing-account-filter .async-select-trigger {
+  border-color: var(--edge);
+  background: color-mix(in srgb, var(--panel) 65%, var(--base));
+}
+
+.billing-movement {
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-movement[data-credit='true'] {
+  color: light-dark(#08724c, #63d1a4);
+}
+
+.billing-pay-action {
+  margin-top: 16px;
+}
+
+@media (max-width: 700px) {
+  .billing-account-filter,
+  .billing-history .workspace-filter-main .workspace-filter-fields > label:only-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .billing-history .workspace-table td[data-column='账号'],
+  .billing-history-dialog .workspace-table td[data-column='时间'] {
+    grid-column: 1 / -1;
+  }
+}

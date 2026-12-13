@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/billing.proto.
  */
 export const file_cloud_v1_billing: GenFile = /*@__PURE__*/
-  fileDesc("ChZjbG91ZC92MS9iaWxsaW5nLnByb3RvEghjbG91ZC52MSJTChdTdWJzY3JpcHRpb25RdW90YVdpbmRvdxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnBlcmlvZBgDIAEoCRIOCgZhbW91bnQYBCABKAkijQEKEFN1YnNjcmlwdGlvblRpZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIYChBkZWZhdWx0X2R1cmF0aW9uGAMgASgJEhEKCXVubGltaXRlZBgEIAEoCBIyCgd3aW5kb3dzGAUgAygLMiEuY2xvdWQudjEuU3Vic2NyaXB0aW9uUXVvdGFXaW5kb3ciUAoSQmlsbGluZ1F1b3RhV2luZG93EgwKBG5hbWUYASABKAkSGQoRcmVtYWluaW5nX3BlcmNlbnQYAiABKAESEQoJcmVzZXRzX2F0GAMgASgDIpkBChNCaWxsaW5nU3Vic2NyaXB0aW9uEgwKBG5hbWUYASABKAkSEQoJc3RhcnRzX2F0GAIgASgDEg8KB2VuZHNfYXQYAyABKAMSEQoJdW5saW1pdGVkGAQgASgIEi0KB3dpbmRvd3MYBSADKAsyHC5jbG91ZC52MS5CaWxsaW5nUXVvdGFXaW5kb3cSDgoGYWN0aXZlGAYgASgIImkKD0JpbGxpbmdPdmVydmlldxIQCghjdXJyZW5jeRgBIAEoCRIPCgdiYWxhbmNlGAIgASgJEjMKDHN1YnNjcmlwdGlvbhgDIAEoCzIdLmNsb3VkLnYxLkJpbGxpbmdTdWJzY3JpcHRpb24ihwEKFUFkbWluUXVvdGFXaW5kb3dTdGF0ZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBmFtb3VudBgDIAEoCRIMCgR1c2VkGAQgASgJEhEKCXJlbWFpbmluZxgFIAEoCRIOCgZwZXJpb2QYBiABKAkSEwoLbmV4dF9wZXJpb2QYByABKAkiuAEKFEFkbWluQmlsbGluZ092ZXJ2aWV3EioKB2JpbGxpbmcYASABKAsyGS5jbG91ZC52MS5CaWxsaW5nT3ZlcnZpZXcSFwoPc3Vic2NyaXB0aW9uX2lkGAIgASgDEg8KB3RpZXJfaWQYAyABKAkSMAoHd2luZG93cxgEIAMoCzIfLmNsb3VkLnYxLkFkbWluUXVvdGFXaW5kb3dTdGF0ZRIYChBkZWZhdWx0X2R1cmF0aW9uGAUgASgJIh0KG0dldE15QmlsbGluZ092ZXJ2aWV3UmVxdWVzdCJLChxHZXRNeUJpbGxpbmdPdmVydmlld1Jlc3BvbnNlEisKCG92ZXJ2aWV3GAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ092ZXJ2aWV3Ii4KGEdldEFjY291bnRCaWxsaW5nUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIk0KGUdldEFjY291bnRCaWxsaW5nUmVzcG9uc2USMAoIb3ZlcnZpZXcYASABKAsyHi5jbG91ZC52MS5BZG1pbkJpbGxpbmdPdmVydmlldyKXAQobVXBkYXRlQWNjb3VudEJpbGxpbmdSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAIgASgJEhEKCW9wZXJhdGlvbhgDIAEoCRIPCgd0aWVyX2lkGAQgASgJEhAKCGR1cmF0aW9uGAUgASgJEhUKDWJhbGFuY2VfZGVsdGEYBiABKAkiUAocVXBkYXRlQWNjb3VudEJpbGxpbmdSZXNwb25zZRIwCghvdmVydmlldxgBIAEoCzIeLmNsb3VkLnYxLkFkbWluQmlsbGluZ092ZXJ2aWV3Il8KEk15UmVxdWVzdExvZ0ZpbHRlchIMCgRmcm9tGAEgASgDEg0KBXVudGlsGAIgASgDEg0KBW1vZGVsGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnNvdXJjZRgFIAEoCSLLAgoMTXlSZXF1ZXN0TG9nEhAKCHNlcXVlbmNlGAEgASgDEg0KBWFsaWFzGAIgASgJEg4KBnNvdXJjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgpzdGFydGVkX2F0GAUgASgDEhMKC2ZpbmlzaGVkX2F0GAYgASgDEhkKDGlucHV0X3Rva2VucxgHIAEoA0gAiAEBEhoKDW91dHB1dF90b2tlbnMYCCABKANIAYgBARIbCg5jYWNoZV9oaXRfcmF0ZRgJIAEoAUgCiAEBEhsKDmJhbGFuY2VfYW1vdW50GAogASgJSAOIAQESGAoQYmlsbGluZ19jdXJyZW5jeRgLIAEoCUIPCg1faW5wdXRfdG9rZW5zQhAKDl9vdXRwdXRfdG9rZW5zQhEKD19jYWNoZV9oaXRfcmF0ZUIRCg9fYmFsYW5jZV9hbW91bnQigAEKGExpc3RNeVJlcXVlc3RMb2dzUmVxdWVzdBIsCgZmaWx0ZXIYASABKAsyHC5jbG91ZC52MS5NeVJlcXVlc3RMb2dGaWx0ZXISDgoGYmVmb3JlGAIgASgDEhAKCHRpbWV6b25lGAMgASgJEhQKDGNhbGVuZGFyX2VuZBgEIAEoCSKpAQoZTGlzdE15UmVxdWVzdExvZ3NSZXNwb25zZRInCgdydW5uaW5nGAEgAygLMhYuY2xvdWQudjEuTXlSZXF1ZXN0TG9nEicKB2VudHJpZXMYAiADKAsyFi5jbG91ZC52MS5NeVJlcXVlc3RMb2cSEwoLbmV4dF9iZWZvcmUYAyABKAMSJQoFc3RhdHMYBCABKAsyFi5jbG91ZC52MS5SZXF1ZXN0U3RhdHNCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_observability]);
+  fileDesc("ChZjbG91ZC92MS9iaWxsaW5nLnByb3RvEghjbG91ZC52MSJTChdTdWJzY3JpcHRpb25RdW90YVdpbmRvdxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnBlcmlvZBgDIAEoCRIOCgZhbW91bnQYBCABKAki2QIKEFN1YnNjcmlwdGlvblRpZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIYChBkZWZhdWx0X2R1cmF0aW9uGAMgASgJEhEKCXVubGltaXRlZBgEIAEoCBIyCgd3aW5kb3dzGAUgAygLMiEuY2xvdWQudjEuU3Vic2NyaXB0aW9uUXVvdGFXaW5kb3cSEwoLZGVzY3JpcHRpb24YBiABKAkSEAoIZmVhdHVyZWQYByABKAgSEQoJcHVibGlzaGVkGAggASgIEhAKCGFyY2hpdmVkGAkgASgIEhQKDGJhbGFuY2Vfb25seRgKIAEoCBImCgZvZmZlcnMYCyADKAsyFi5jbG91ZC52MS5CaWxsaW5nT2ZmZXISJwoGcmlnaHRzGAwgASgLMhcuY2xvdWQudjEuQmlsbGluZ1JpZ2h0cxIXCg9pbmhlcml0X3N0b3JhZ2UYDSABKAgiUAoSQmlsbGluZ1F1b3RhV2luZG93EgwKBG5hbWUYASABKAkSGQoRcmVtYWluaW5nX3BlcmNlbnQYAiABKAESEQoJcmVzZXRzX2F0GAMgASgDIsABChNCaWxsaW5nU3Vic2NyaXB0aW9uEgwKBG5hbWUYASABKAkSEQoJc3RhcnRzX2F0GAIgASgDEg8KB2VuZHNfYXQYAyABKAMSEQoJdW5saW1pdGVkGAQgASgIEi0KB3dpbmRvd3MYBSADKAsyHC5jbG91ZC52MS5CaWxsaW5nUXVvdGFXaW5kb3cSDgoGYWN0aXZlGAYgASgIEg8KB3RpZXJfaWQYByABKAkSFAoMYmFsYW5jZV9vbmx5GAggASgIIpIBCg9CaWxsaW5nT3ZlcnZpZXcSEAoIY3VycmVuY3kYASABKAkSDwoHYmFsYW5jZRgCIAEoCRIzCgxzdWJzY3JpcHRpb24YAyABKAsyHS5jbG91ZC52MS5CaWxsaW5nU3Vic2NyaXB0aW9uEicKBnJpZ2h0cxgEIAEoCzIXLmNsb3VkLnYxLkJpbGxpbmdSaWdodHMihwEKFUFkbWluUXVvdGFXaW5kb3dTdGF0ZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBmFtb3VudBgDIAEoCRIMCgR1c2VkGAQgASgJEhEKCXJlbWFpbmluZxgFIAEoCRIOCgZwZXJpb2QYBiABKAkSEwoLbmV4dF9wZXJpb2QYByABKAkiuAEKFEFkbWluQmlsbGluZ092ZXJ2aWV3EioKB2JpbGxpbmcYASABKAsyGS5jbG91ZC52MS5CaWxsaW5nT3ZlcnZpZXcSFwoPc3Vic2NyaXB0aW9uX2lkGAIgASgDEg8KB3RpZXJfaWQYAyABKAkSMAoHd2luZG93cxgEIAMoCzIfLmNsb3VkLnYxLkFkbWluUXVvdGFXaW5kb3dTdGF0ZRIYChBkZWZhdWx0X2R1cmF0aW9uGAUgASgJIh0KG0dldE15QmlsbGluZ092ZXJ2aWV3UmVxdWVzdCJLChxHZXRNeUJpbGxpbmdPdmVydmlld1Jlc3BvbnNlEisKCG92ZXJ2aWV3GAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ092ZXJ2aWV3Ii4KGEdldEFjY291bnRCaWxsaW5nUmVxdWVzdBISCgphY2NvdW50X2lkGAEgASgJIk0KGUdldEFjY291bnRCaWxsaW5nUmVzcG9uc2USMAoIb3ZlcnZpZXcYASABKAsyHi5jbG91ZC52MS5BZG1pbkJpbGxpbmdPdmVydmlldyKXAQobVXBkYXRlQWNjb3VudEJpbGxpbmdSZXF1ZXN0EhIKCmFjY291bnRfaWQYASABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAIgASgJEhEKCW9wZXJhdGlvbhgDIAEoCRIPCgd0aWVyX2lkGAQgASgJEhAKCGR1cmF0aW9uGAUgASgJEhUKDWJhbGFuY2VfZGVsdGEYBiABKAkiUAocVXBkYXRlQWNjb3VudEJpbGxpbmdSZXNwb25zZRIwCghvdmVydmlldxgBIAEoCzIeLmNsb3VkLnYxLkFkbWluQmlsbGluZ092ZXJ2aWV3Il8KEk15UmVxdWVzdExvZ0ZpbHRlchIMCgRmcm9tGAEgASgDEg0KBXVudGlsGAIgASgDEg0KBW1vZGVsGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnNvdXJjZRgFIAEoCSLLAgoMTXlSZXF1ZXN0TG9nEhAKCHNlcXVlbmNlGAEgASgDEg0KBWFsaWFzGAIgASgJEg4KBnNvdXJjZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRISCgpzdGFydGVkX2F0GAUgASgDEhMKC2ZpbmlzaGVkX2F0GAYgASgDEhkKDGlucHV0X3Rva2VucxgHIAEoA0gAiAEBEhoKDW91dHB1dF90b2tlbnMYCCABKANIAYgBARIbCg5jYWNoZV9oaXRfcmF0ZRgJIAEoAUgCiAEBEhsKDmJhbGFuY2VfYW1vdW50GAogASgJSAOIAQESGAoQYmlsbGluZ19jdXJyZW5jeRgLIAEoCUIPCg1faW5wdXRfdG9rZW5zQhAKDl9vdXRwdXRfdG9rZW5zQhEKD19jYWNoZV9oaXRfcmF0ZUIRCg9fYmFsYW5jZV9hbW91bnQigAEKGExpc3RNeVJlcXVlc3RMb2dzUmVxdWVzdBIsCgZmaWx0ZXIYASABKAsyHC5jbG91ZC52MS5NeVJlcXVlc3RMb2dGaWx0ZXISDgoGYmVmb3JlGAIgASgDEhAKCHRpbWV6b25lGAMgASgJEhQKDGNhbGVuZGFyX2VuZBgEIAEoCSKpAQoZTGlzdE15UmVxdWVzdExvZ3NSZXNwb25zZRInCgdydW5uaW5nGAEgAygLMhYuY2xvdWQudjEuTXlSZXF1ZXN0TG9nEicKB2VudHJpZXMYAiADKAsyFi5jbG91ZC52MS5NeVJlcXVlc3RMb2cSEwoLbmV4dF9iZWZvcmUYAyABKAMSJQoFc3RhdHMYBCABKAsyFi5jbG91ZC52MS5SZXF1ZXN0U3RhdHMiUQoNQmlsbGluZ1JpZ2h0cxIWCg5wZXJzb25hbF9hZ2VudBgBIAEoCBIVCg1zdG9yYWdlX2J5dGVzGAIgASgDEhEKCW1vZGVsX2lkcxgDIAMoCSJJCgxCaWxsaW5nT2ZmZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghkdXJhdGlvbhgDIAEoCRINCgVwcmljZRgEIAEoCSI5CgxCaWxsaW5nVG9wdXASCgoCaWQYASABKAkSDQoFcHJpY2UYAiABKAkSDgoGYW1vdW50GAMgASgJIscBCg5CaWxsaW5nQ2F0YWxvZxIQCghyZXZpc2lvbhgBIAEoAxIQCghjdXJyZW5jeRgCIAEoCRIlCgRiYXNlGAMgASgLMhcuY2xvdWQudjEuQmlsbGluZ1JpZ2h0cxIpCgV0aWVycxgEIAMoCzIaLmNsb3VkLnYxLlN1YnNjcmlwdGlvblRpZXISFwoPZGVmYXVsdF90aWVyX2lkGAUgASgJEiYKBnRvcHVwcxgGIAMoCzIWLmNsb3VkLnYxLkJpbGxpbmdUb3B1cCIpChhHZXRCaWxsaW5nQ2F0YWxvZ1JlcXVlc3QSDQoFYWRtaW4YASABKAgiRgoZR2V0QmlsbGluZ0NhdGFsb2dSZXNwb25zZRIpCgdjYXRhbG9nGAEgASgLMhguY2xvdWQudjEuQmlsbGluZ0NhdGFsb2ciSAobVXBkYXRlQmlsbGluZ0NhdGFsb2dSZXF1ZXN0EikKB2NhdGFsb2cYASABKAsyGC5jbG91ZC52MS5CaWxsaW5nQ2F0YWxvZyJJChxVcGRhdGVCaWxsaW5nQ2F0YWxvZ1Jlc3BvbnNlEikKB2NhdGFsb2cYASABKAsyGC5jbG91ZC52MS5CaWxsaW5nQ2F0YWxvZyKkAQoMQmFsYW5jZUVudHJ5EhIKCmNyZWF0ZWRfYXQYASABKAMSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBWRlbHRhGAQgASgJEhUKDWJhbGFuY2VfYWZ0ZXIYBSABKAkSEQoJcmVmZXJlbmNlGAYgASgJEhMKC21vZGVsX2FsaWFzGAcgASgJEhAKCGN1cnJlbmN5GAggASgJInkKGUxpc3RCYWxhbmNlRW50cmllc1JlcXVlc3QSDQoFYWRtaW4YASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEgwKBGZyb20YBCABKAMSDQoFdW50aWwYBSABKAMSDgoGY3Vyc29yGAYgASgJIloKGkxpc3RCYWxhbmNlRW50cmllc1Jlc3BvbnNlEicKB2VudHJpZXMYASADKAsyFi5jbG91ZC52MS5CYWxhbmNlRW50cnkSEwoLbmV4dF9jdXJzb3IYAiABKAkiwAEKDlJlZGVtcHRpb25Db2RlEgwKBGNvZGUYASABKAkSDwoHdGllcl9pZBgCIAEoCRIQCghkdXJhdGlvbhgDIAEoCRIOCgZhbW91bnQYBCABKAkSEAoIbWF4X3VzZXMYBSABKAMSEwoLcGVyX2FjY291bnQYBiABKAMSEgoKZXhwaXJlc19hdBgHIAEoAxIQCghkaXNhYmxlZBgIIAEoCBIMCgR1c2VkGAkgASgDEhIKCmNyZWF0ZWRfYXQYCiABKAMiRQobQ3JlYXRlUmVkZW1wdGlvbkNvZGVSZXF1ZXN0EiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSJGChxDcmVhdGVSZWRlbXB0aW9uQ29kZVJlc3BvbnNlEiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSJACh5TZXRSZWRlbXB0aW9uQ29kZVN0YXR1c1JlcXVlc3QSDAoEY29kZRgBIAEoCRIQCghkaXNhYmxlZBgCIAEoCCJJCh9TZXRSZWRlbXB0aW9uQ29kZVN0YXR1c1Jlc3BvbnNlEiYKBGNvZGUYASABKAsyGC5jbG91ZC52MS5SZWRlbXB0aW9uQ29kZSI8ChpMaXN0UmVkZW1wdGlvbkNvZGVzUmVxdWVzdBIOCgZiZWZvcmUYASABKAMSDgoGc2VhcmNoGAIgASgJIlsKG0xpc3RSZWRlbXB0aW9uQ29kZXNSZXNwb25zZRInCgVjb2RlcxgBIAMoCzIYLmNsb3VkLnYxLlJlZGVtcHRpb25Db2RlEhMKC25leHRfYmVmb3JlGAIgASgDImQKD0JpbGxpbmdQdXJjaGFzZRIPCgd0aWVyX2lkGAEgASgJEhAKCG9mZmVyX2lkGAIgASgJEhAKCHRvcHVwX2lkGAMgASgJEg4KBmFtb3VudBgEIAEoCRIMCgRjb2RlGAUgASgJItUDCgxCaWxsaW5nT3JkZXISCgoCaWQYASABKAkSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhAKCGN1cnJlbmN5GAUgASgJEhAKCHByb3ZpZGVyGAYgASgJEg8KB3RpZXJfaWQYByABKAkSEQoJdGllcl9uYW1lGAggASgJEhAKCGR1cmF0aW9uGAkgASgJEg0KBXByaWNlGAogASgJEg4KBmFtb3VudBgLIAEoCRIOCgZjcmVkaXQYDCABKAkSCwoDZHVlGA0gASgJEg4KBnJlZnVuZBgOIAEoCRIUCgxyZWZ1bmRfc3RhdGUYDyABKAkSDAoEY29kZRgQIAEoCRISCgpjcmVhdGVkX2F0GBEgASgDEhIKCmV4cGlyZXNfYXQYEiABKAMSEQoJYXV0b21hdGljGBMgASgIEhEKCW9wZXJhdGlvbhgUIAEoCRIQCghvZmZlcl9pZBgVIAEoCRIRCglzdGFydHNfYXQYFiABKAMSDwoHZW5kc19hdBgXIAEoAxIoCgdyZWZ1bmRzGBggAygLMhcuY2xvdWQudjEuQmlsbGluZ1JlZnVuZBIQCgh0b3B1cF9pZBgZIAEoCSJCCg1CaWxsaW5nUmVmdW5kEhIKCnBheW1lbnRfaWQYASABKAkSDgoGYW1vdW50GAIgASgJEg0KBXN0YXRlGAMgASgJIoQBChhMaXN0QmlsbGluZ09yZGVyc1JlcXVlc3QSDQoFYWRtaW4YASABKAgSEgoKYWNjb3VudF9pZBgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEgwKBGNvZGUYBSABKAkSDgoGYmVmb3JlGAYgASgDEgoKAmlkGAcgASgJIlgKGUxpc3RCaWxsaW5nT3JkZXJzUmVzcG9uc2USJgoGb3JkZXJzGAEgAygLMhYuY2xvdWQudjEuQmlsbGluZ09yZGVyEhMKC25leHRfYmVmb3JlGAIgASgDIkkKGlByZXZpZXdCaWxsaW5nT3JkZXJSZXF1ZXN0EisKCHB1cmNoYXNlGAEgASgLMhkuY2xvdWQudjEuQmlsbGluZ1B1cmNoYXNlIlMKG1ByZXZpZXdCaWxsaW5nT3JkZXJSZXNwb25zZRIlCgVxdW90ZRgBIAEoCzIWLmNsb3VkLnYxLkJpbGxpbmdPcmRlchINCgV0b2tlbhgCIAEoCSKCAQoZQ3JlYXRlQmlsbGluZ09yZGVyUmVxdWVzdBIrCghwdXJjaGFzZRgBIAEoCzIZLmNsb3VkLnYxLkJpbGxpbmdQdXJjaGFzZRINCgV0b2tlbhgCIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAyABKAkSEAoIcHJvdmlkZXIYBCABKAkiQwoaQ3JlYXRlQmlsbGluZ09yZGVyUmVzcG9uc2USJQoFb3JkZXIYASABKAsyFi5jbG91ZC52MS5CaWxsaW5nT3JkZXIiOAoaUmVzb2x2ZURlYnVnUGF5bWVudFJlcXVlc3QSCgoCaWQYASABKAkSDgoGcmVzdWx0GAIgASgJIkQKG1Jlc29sdmVEZWJ1Z1BheW1lbnRSZXNwb25zZRIlCgVvcmRlchgBIAEoCzIWLmNsb3VkLnYxLkJpbGxpbmdPcmRlciL1AQoSQmlsbGluZ1ByZWZlcmVuY2VzEhIKCmF1dG9fcmVuZXcYASABKAgSEAoIb2ZmZXJfaWQYAiABKAkSEgoKYXV0b190b3B1cBgDIAEoCBIRCgl0aHJlc2hvbGQYBCABKAkSDgoGdGFyZ2V0GAUgASgJEhYKDnJlbmV3YWxfc3RhdHVzGAYgASgJEhQKDHRvcHVwX3N0YXR1cxgHIAEoCRIVCg1yZW5ld2FsX3ByaWNlGAggASgJEhEKCXByb3ZpZGVycxgJIAMoCRIUCgxkZWJ1Z19yZXN1bHQYCiABKAkSFAoMZGVidWdfcmVmdW5kGAsgASgJIh4KHEdldEJpbGxpbmdQcmVmZXJlbmNlc1JlcXVlc3QiUgodR2V0QmlsbGluZ1ByZWZlcmVuY2VzUmVzcG9uc2USMQoLcHJlZmVyZW5jZXMYASABKAsyHC5jbG91ZC52MS5CaWxsaW5nUHJlZmVyZW5jZXMiZQofVXBkYXRlQmlsbGluZ1ByZWZlcmVuY2VzUmVxdWVzdBIxCgtwcmVmZXJlbmNlcxgBIAEoCzIcLmNsb3VkLnYxLkJpbGxpbmdQcmVmZXJlbmNlcxIPCgdzZWN0aW9uGAIgASgJIlUKIFVwZGF0ZUJpbGxpbmdQcmVmZXJlbmNlc1Jlc3BvbnNlEjEKC3ByZWZlcmVuY2VzGAEgASgLMhwuY2xvdWQudjEuQmlsbGluZ1ByZWZlcmVuY2VzQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_cloud_v1_observability]);
 
 /**
  * SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription.
@@ -86,6 +86,46 @@ export type SubscriptionTier = Message<"cloud.v1.SubscriptionTier"> & {
    * @generated from field: repeated cloud.v1.SubscriptionQuotaWindow windows = 5;
    */
   windows: SubscriptionQuotaWindow[];
+
+  /**
+   * @generated from field: string description = 6;
+   */
+  description: string;
+
+  /**
+   * @generated from field: bool featured = 7;
+   */
+  featured: boolean;
+
+  /**
+   * @generated from field: bool published = 8;
+   */
+  published: boolean;
+
+  /**
+   * @generated from field: bool archived = 9;
+   */
+  archived: boolean;
+
+  /**
+   * @generated from field: bool balance_only = 10;
+   */
+  balanceOnly: boolean;
+
+  /**
+   * @generated from field: repeated cloud.v1.BillingOffer offers = 11;
+   */
+  offers: BillingOffer[];
+
+  /**
+   * @generated from field: cloud.v1.BillingRights rights = 12;
+   */
+  rights?: BillingRights | undefined;
+
+  /**
+   * @generated from field: bool inherit_storage = 13;
+   */
+  inheritStorage: boolean;
 };
 
 /**
@@ -165,6 +205,16 @@ export type BillingSubscription = Message<"cloud.v1.BillingSubscription"> & {
    * @generated from field: bool active = 6;
    */
   active: boolean;
+
+  /**
+   * @generated from field: string tier_id = 7;
+   */
+  tierId: string;
+
+  /**
+   * @generated from field: bool balance_only = 8;
+   */
+  balanceOnly: boolean;
 };
 
 /**
@@ -194,6 +244,11 @@ export type BillingOverview = Message<"cloud.v1.BillingOverview"> & {
    * @generated from field: cloud.v1.BillingSubscription subscription = 3;
    */
   subscription?: BillingSubscription | undefined;
+
+  /**
+   * @generated from field: cloud.v1.BillingRights rights = 4;
+   */
+  rights?: BillingRights | undefined;
 };
 
 /**
@@ -593,4 +648,1038 @@ export type ListMyRequestLogsResponse = Message<"cloud.v1.ListMyRequestLogsRespo
  */
 export const ListMyRequestLogsResponseSchema: GenMessage<ListMyRequestLogsResponse> = /*@__PURE__*/
   messageDesc(file_cloud_v1_billing, 16);
+
+/**
+ * A zero storage limit indicates unlimited capacity.
+ *
+ * @generated from message cloud.v1.BillingRights
+ */
+export type BillingRights = Message<"cloud.v1.BillingRights"> & {
+  /**
+   * @generated from field: bool personal_agent = 1;
+   */
+  personalAgent: boolean;
+
+  /**
+   * @generated from field: int64 storage_bytes = 2;
+   */
+  storageBytes: bigint;
+
+  /**
+   * @generated from field: repeated string model_ids = 3;
+   */
+  modelIds: string[];
+};
+
+/**
+ * Describes the message cloud.v1.BillingRights.
+ * Use `create(BillingRightsSchema)` to create a new message.
+ */
+export const BillingRightsSchema: GenMessage<BillingRights> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 17);
+
+/**
+ * @generated from message cloud.v1.BillingOffer
+ */
+export type BillingOffer = Message<"cloud.v1.BillingOffer"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string duration = 3;
+   */
+  duration: string;
+
+  /**
+   * @generated from field: string price = 4;
+   */
+  price: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingOffer.
+ * Use `create(BillingOfferSchema)` to create a new message.
+ */
+export const BillingOfferSchema: GenMessage<BillingOffer> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 18);
+
+/**
+ * @generated from message cloud.v1.BillingTopup
+ */
+export type BillingTopup = Message<"cloud.v1.BillingTopup"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string price = 2;
+   */
+  price: string;
+
+  /**
+   * @generated from field: string amount = 3;
+   */
+  amount: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingTopup.
+ * Use `create(BillingTopupSchema)` to create a new message.
+ */
+export const BillingTopupSchema: GenMessage<BillingTopup> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 19);
+
+/**
+ * @generated from message cloud.v1.BillingCatalog
+ */
+export type BillingCatalog = Message<"cloud.v1.BillingCatalog"> & {
+  /**
+   * @generated from field: int64 revision = 1;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: string currency = 2;
+   */
+  currency: string;
+
+  /**
+   * @generated from field: cloud.v1.BillingRights base = 3;
+   */
+  base?: BillingRights | undefined;
+
+  /**
+   * @generated from field: repeated cloud.v1.SubscriptionTier tiers = 4;
+   */
+  tiers: SubscriptionTier[];
+
+  /**
+   * @generated from field: string default_tier_id = 5;
+   */
+  defaultTierId: string;
+
+  /**
+   * @generated from field: repeated cloud.v1.BillingTopup topups = 6;
+   */
+  topups: BillingTopup[];
+};
+
+/**
+ * Describes the message cloud.v1.BillingCatalog.
+ * Use `create(BillingCatalogSchema)` to create a new message.
+ */
+export const BillingCatalogSchema: GenMessage<BillingCatalog> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 20);
+
+/**
+ * @generated from message cloud.v1.GetBillingCatalogRequest
+ */
+export type GetBillingCatalogRequest = Message<"cloud.v1.GetBillingCatalogRequest"> & {
+  /**
+   * Administrators may request the complete configuration.
+   *
+   * @generated from field: bool admin = 1;
+   */
+  admin: boolean;
+};
+
+/**
+ * Describes the message cloud.v1.GetBillingCatalogRequest.
+ * Use `create(GetBillingCatalogRequestSchema)` to create a new message.
+ */
+export const GetBillingCatalogRequestSchema: GenMessage<GetBillingCatalogRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 21);
+
+/**
+ * @generated from message cloud.v1.GetBillingCatalogResponse
+ */
+export type GetBillingCatalogResponse = Message<"cloud.v1.GetBillingCatalogResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingCatalog catalog = 1;
+   */
+  catalog?: BillingCatalog | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.GetBillingCatalogResponse.
+ * Use `create(GetBillingCatalogResponseSchema)` to create a new message.
+ */
+export const GetBillingCatalogResponseSchema: GenMessage<GetBillingCatalogResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 22);
+
+/**
+ * @generated from message cloud.v1.UpdateBillingCatalogRequest
+ */
+export type UpdateBillingCatalogRequest = Message<"cloud.v1.UpdateBillingCatalogRequest"> & {
+  /**
+   * @generated from field: cloud.v1.BillingCatalog catalog = 1;
+   */
+  catalog?: BillingCatalog | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateBillingCatalogRequest.
+ * Use `create(UpdateBillingCatalogRequestSchema)` to create a new message.
+ */
+export const UpdateBillingCatalogRequestSchema: GenMessage<UpdateBillingCatalogRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 23);
+
+/**
+ * @generated from message cloud.v1.UpdateBillingCatalogResponse
+ */
+export type UpdateBillingCatalogResponse = Message<"cloud.v1.UpdateBillingCatalogResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingCatalog catalog = 1;
+   */
+  catalog?: BillingCatalog | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateBillingCatalogResponse.
+ * Use `create(UpdateBillingCatalogResponseSchema)` to create a new message.
+ */
+export const UpdateBillingCatalogResponseSchema: GenMessage<UpdateBillingCatalogResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 24);
+
+/**
+ * @generated from message cloud.v1.BalanceEntry
+ */
+export type BalanceEntry = Message<"cloud.v1.BalanceEntry"> & {
+  /**
+   * @generated from field: int64 created_at = 1;
+   */
+  createdAt: bigint;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string delta = 4;
+   */
+  delta: string;
+
+  /**
+   * @generated from field: string balance_after = 5;
+   */
+  balanceAfter: string;
+
+  /**
+   * @generated from field: string reference = 6;
+   */
+  reference: string;
+
+  /**
+   * @generated from field: string model_alias = 7;
+   */
+  modelAlias: string;
+
+  /**
+   * @generated from field: string currency = 8;
+   */
+  currency: string;
+};
+
+/**
+ * Describes the message cloud.v1.BalanceEntry.
+ * Use `create(BalanceEntrySchema)` to create a new message.
+ */
+export const BalanceEntrySchema: GenMessage<BalanceEntry> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 25);
+
+/**
+ * @generated from message cloud.v1.ListBalanceEntriesRequest
+ */
+export type ListBalanceEntriesRequest = Message<"cloud.v1.ListBalanceEntriesRequest"> & {
+  /**
+   * @generated from field: bool admin = 1;
+   */
+  admin: boolean;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: int64 from = 4;
+   */
+  from: bigint;
+
+  /**
+   * @generated from field: int64 until = 5;
+   */
+  until: bigint;
+
+  /**
+   * @generated from field: string cursor = 6;
+   */
+  cursor: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListBalanceEntriesRequest.
+ * Use `create(ListBalanceEntriesRequestSchema)` to create a new message.
+ */
+export const ListBalanceEntriesRequestSchema: GenMessage<ListBalanceEntriesRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 26);
+
+/**
+ * @generated from message cloud.v1.ListBalanceEntriesResponse
+ */
+export type ListBalanceEntriesResponse = Message<"cloud.v1.ListBalanceEntriesResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.BalanceEntry entries = 1;
+   */
+  entries: BalanceEntry[];
+
+  /**
+   * @generated from field: string next_cursor = 2;
+   */
+  nextCursor: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListBalanceEntriesResponse.
+ * Use `create(ListBalanceEntriesResponseSchema)` to create a new message.
+ */
+export const ListBalanceEntriesResponseSchema: GenMessage<ListBalanceEntriesResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 27);
+
+/**
+ * @generated from message cloud.v1.RedemptionCode
+ */
+export type RedemptionCode = Message<"cloud.v1.RedemptionCode"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: string tier_id = 2;
+   */
+  tierId: string;
+
+  /**
+   * @generated from field: string duration = 3;
+   */
+  duration: string;
+
+  /**
+   * @generated from field: string amount = 4;
+   */
+  amount: string;
+
+  /**
+   * @generated from field: int64 max_uses = 5;
+   */
+  maxUses: bigint;
+
+  /**
+   * @generated from field: int64 per_account = 6;
+   */
+  perAccount: bigint;
+
+  /**
+   * @generated from field: int64 expires_at = 7;
+   */
+  expiresAt: bigint;
+
+  /**
+   * @generated from field: bool disabled = 8;
+   */
+  disabled: boolean;
+
+  /**
+   * @generated from field: int64 used = 9;
+   */
+  used: bigint;
+
+  /**
+   * @generated from field: int64 created_at = 10;
+   */
+  createdAt: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.RedemptionCode.
+ * Use `create(RedemptionCodeSchema)` to create a new message.
+ */
+export const RedemptionCodeSchema: GenMessage<RedemptionCode> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 28);
+
+/**
+ * @generated from message cloud.v1.CreateRedemptionCodeRequest
+ */
+export type CreateRedemptionCodeRequest = Message<"cloud.v1.CreateRedemptionCodeRequest"> & {
+  /**
+   * @generated from field: cloud.v1.RedemptionCode code = 1;
+   */
+  code?: RedemptionCode | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.CreateRedemptionCodeRequest.
+ * Use `create(CreateRedemptionCodeRequestSchema)` to create a new message.
+ */
+export const CreateRedemptionCodeRequestSchema: GenMessage<CreateRedemptionCodeRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 29);
+
+/**
+ * @generated from message cloud.v1.CreateRedemptionCodeResponse
+ */
+export type CreateRedemptionCodeResponse = Message<"cloud.v1.CreateRedemptionCodeResponse"> & {
+  /**
+   * @generated from field: cloud.v1.RedemptionCode code = 1;
+   */
+  code?: RedemptionCode | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.CreateRedemptionCodeResponse.
+ * Use `create(CreateRedemptionCodeResponseSchema)` to create a new message.
+ */
+export const CreateRedemptionCodeResponseSchema: GenMessage<CreateRedemptionCodeResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 30);
+
+/**
+ * @generated from message cloud.v1.SetRedemptionCodeStatusRequest
+ */
+export type SetRedemptionCodeStatusRequest = Message<"cloud.v1.SetRedemptionCodeStatusRequest"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: bool disabled = 2;
+   */
+  disabled: boolean;
+};
+
+/**
+ * Describes the message cloud.v1.SetRedemptionCodeStatusRequest.
+ * Use `create(SetRedemptionCodeStatusRequestSchema)` to create a new message.
+ */
+export const SetRedemptionCodeStatusRequestSchema: GenMessage<SetRedemptionCodeStatusRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 31);
+
+/**
+ * @generated from message cloud.v1.SetRedemptionCodeStatusResponse
+ */
+export type SetRedemptionCodeStatusResponse = Message<"cloud.v1.SetRedemptionCodeStatusResponse"> & {
+  /**
+   * @generated from field: cloud.v1.RedemptionCode code = 1;
+   */
+  code?: RedemptionCode | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.SetRedemptionCodeStatusResponse.
+ * Use `create(SetRedemptionCodeStatusResponseSchema)` to create a new message.
+ */
+export const SetRedemptionCodeStatusResponseSchema: GenMessage<SetRedemptionCodeStatusResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 32);
+
+/**
+ * @generated from message cloud.v1.ListRedemptionCodesRequest
+ */
+export type ListRedemptionCodesRequest = Message<"cloud.v1.ListRedemptionCodesRequest"> & {
+  /**
+   * @generated from field: int64 before = 1;
+   */
+  before: bigint;
+
+  /**
+   * @generated from field: string search = 2;
+   */
+  search: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListRedemptionCodesRequest.
+ * Use `create(ListRedemptionCodesRequestSchema)` to create a new message.
+ */
+export const ListRedemptionCodesRequestSchema: GenMessage<ListRedemptionCodesRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 33);
+
+/**
+ * @generated from message cloud.v1.ListRedemptionCodesResponse
+ */
+export type ListRedemptionCodesResponse = Message<"cloud.v1.ListRedemptionCodesResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.RedemptionCode codes = 1;
+   */
+  codes: RedemptionCode[];
+
+  /**
+   * @generated from field: int64 next_before = 2;
+   */
+  nextBefore: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.ListRedemptionCodesResponse.
+ * Use `create(ListRedemptionCodesResponseSchema)` to create a new message.
+ */
+export const ListRedemptionCodesResponseSchema: GenMessage<ListRedemptionCodesResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 34);
+
+/**
+ * @generated from message cloud.v1.BillingPurchase
+ */
+export type BillingPurchase = Message<"cloud.v1.BillingPurchase"> & {
+  /**
+   * @generated from field: string tier_id = 1;
+   */
+  tierId: string;
+
+  /**
+   * @generated from field: string offer_id = 2;
+   */
+  offerId: string;
+
+  /**
+   * @generated from field: string topup_id = 3;
+   */
+  topupId: string;
+
+  /**
+   * @generated from field: string amount = 4;
+   */
+  amount: string;
+
+  /**
+   * @generated from field: string code = 5;
+   */
+  code: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingPurchase.
+ * Use `create(BillingPurchaseSchema)` to create a new message.
+ */
+export const BillingPurchaseSchema: GenMessage<BillingPurchase> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 35);
+
+/**
+ * @generated from message cloud.v1.BillingOrder
+ */
+export type BillingOrder = Message<"cloud.v1.BillingOrder"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+
+  /**
+   * subscription, recharge or redeem.
+   *
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * pending, processing, succeeded, failed, canceled or expired.
+   *
+   * @generated from field: string state = 4;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string currency = 5;
+   */
+  currency: string;
+
+  /**
+   * @generated from field: string provider = 6;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string tier_id = 7;
+   */
+  tierId: string;
+
+  /**
+   * @generated from field: string tier_name = 8;
+   */
+  tierName: string;
+
+  /**
+   * @generated from field: string duration = 9;
+   */
+  duration: string;
+
+  /**
+   * @generated from field: string price = 10;
+   */
+  price: string;
+
+  /**
+   * @generated from field: string amount = 11;
+   */
+  amount: string;
+
+  /**
+   * @generated from field: string credit = 12;
+   */
+  credit: string;
+
+  /**
+   * @generated from field: string due = 13;
+   */
+  due: string;
+
+  /**
+   * @generated from field: string refund = 14;
+   */
+  refund: string;
+
+  /**
+   * @generated from field: string refund_state = 15;
+   */
+  refundState: string;
+
+  /**
+   * @generated from field: string code = 16;
+   */
+  code: string;
+
+  /**
+   * @generated from field: int64 created_at = 17;
+   */
+  createdAt: bigint;
+
+  /**
+   * @generated from field: int64 expires_at = 18;
+   */
+  expiresAt: bigint;
+
+  /**
+   * @generated from field: bool automatic = 19;
+   */
+  automatic: boolean;
+
+  /**
+   * @generated from field: string operation = 20;
+   */
+  operation: string;
+
+  /**
+   * @generated from field: string offer_id = 21;
+   */
+  offerId: string;
+
+  /**
+   * @generated from field: int64 starts_at = 22;
+   */
+  startsAt: bigint;
+
+  /**
+   * @generated from field: int64 ends_at = 23;
+   */
+  endsAt: bigint;
+
+  /**
+   * @generated from field: repeated cloud.v1.BillingRefund refunds = 24;
+   */
+  refunds: BillingRefund[];
+
+  /**
+   * @generated from field: string topup_id = 25;
+   */
+  topupId: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingOrder.
+ * Use `create(BillingOrderSchema)` to create a new message.
+ */
+export const BillingOrderSchema: GenMessage<BillingOrder> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 36);
+
+/**
+ * @generated from message cloud.v1.BillingRefund
+ */
+export type BillingRefund = Message<"cloud.v1.BillingRefund"> & {
+  /**
+   * @generated from field: string payment_id = 1;
+   */
+  paymentId: string;
+
+  /**
+   * @generated from field: string amount = 2;
+   */
+  amount: string;
+
+  /**
+   * @generated from field: string state = 3;
+   */
+  state: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingRefund.
+ * Use `create(BillingRefundSchema)` to create a new message.
+ */
+export const BillingRefundSchema: GenMessage<BillingRefund> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 37);
+
+/**
+ * @generated from message cloud.v1.ListBillingOrdersRequest
+ */
+export type ListBillingOrdersRequest = Message<"cloud.v1.ListBillingOrdersRequest"> & {
+  /**
+   * @generated from field: bool admin = 1;
+   */
+  admin: boolean;
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string state = 4;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string code = 5;
+   */
+  code: string;
+
+  /**
+   * @generated from field: int64 before = 6;
+   */
+  before: bigint;
+
+  /**
+   * @generated from field: string id = 7;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListBillingOrdersRequest.
+ * Use `create(ListBillingOrdersRequestSchema)` to create a new message.
+ */
+export const ListBillingOrdersRequestSchema: GenMessage<ListBillingOrdersRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 38);
+
+/**
+ * @generated from message cloud.v1.ListBillingOrdersResponse
+ */
+export type ListBillingOrdersResponse = Message<"cloud.v1.ListBillingOrdersResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.BillingOrder orders = 1;
+   */
+  orders: BillingOrder[];
+
+  /**
+   * @generated from field: int64 next_before = 2;
+   */
+  nextBefore: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.ListBillingOrdersResponse.
+ * Use `create(ListBillingOrdersResponseSchema)` to create a new message.
+ */
+export const ListBillingOrdersResponseSchema: GenMessage<ListBillingOrdersResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 39);
+
+/**
+ * @generated from message cloud.v1.PreviewBillingOrderRequest
+ */
+export type PreviewBillingOrderRequest = Message<"cloud.v1.PreviewBillingOrderRequest"> & {
+  /**
+   * @generated from field: cloud.v1.BillingPurchase purchase = 1;
+   */
+  purchase?: BillingPurchase | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.PreviewBillingOrderRequest.
+ * Use `create(PreviewBillingOrderRequestSchema)` to create a new message.
+ */
+export const PreviewBillingOrderRequestSchema: GenMessage<PreviewBillingOrderRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 40);
+
+/**
+ * @generated from message cloud.v1.PreviewBillingOrderResponse
+ */
+export type PreviewBillingOrderResponse = Message<"cloud.v1.PreviewBillingOrderResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingOrder quote = 1;
+   */
+  quote?: BillingOrder | undefined;
+
+  /**
+   * @generated from field: string token = 2;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message cloud.v1.PreviewBillingOrderResponse.
+ * Use `create(PreviewBillingOrderResponseSchema)` to create a new message.
+ */
+export const PreviewBillingOrderResponseSchema: GenMessage<PreviewBillingOrderResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 41);
+
+/**
+ * @generated from message cloud.v1.CreateBillingOrderRequest
+ */
+export type CreateBillingOrderRequest = Message<"cloud.v1.CreateBillingOrderRequest"> & {
+  /**
+   * @generated from field: cloud.v1.BillingPurchase purchase = 1;
+   */
+  purchase?: BillingPurchase | undefined;
+
+  /**
+   * @generated from field: string token = 2;
+   */
+  token: string;
+
+  /**
+   * @generated from field: string idempotency_key = 3;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string provider = 4;
+   */
+  provider: string;
+};
+
+/**
+ * Describes the message cloud.v1.CreateBillingOrderRequest.
+ * Use `create(CreateBillingOrderRequestSchema)` to create a new message.
+ */
+export const CreateBillingOrderRequestSchema: GenMessage<CreateBillingOrderRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 42);
+
+/**
+ * @generated from message cloud.v1.CreateBillingOrderResponse
+ */
+export type CreateBillingOrderResponse = Message<"cloud.v1.CreateBillingOrderResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingOrder order = 1;
+   */
+  order?: BillingOrder | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.CreateBillingOrderResponse.
+ * Use `create(CreateBillingOrderResponseSchema)` to create a new message.
+ */
+export const CreateBillingOrderResponseSchema: GenMessage<CreateBillingOrderResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 43);
+
+/**
+ * @generated from message cloud.v1.ResolveDebugPaymentRequest
+ */
+export type ResolveDebugPaymentRequest = Message<"cloud.v1.ResolveDebugPaymentRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string result = 2;
+   */
+  result: string;
+};
+
+/**
+ * Describes the message cloud.v1.ResolveDebugPaymentRequest.
+ * Use `create(ResolveDebugPaymentRequestSchema)` to create a new message.
+ */
+export const ResolveDebugPaymentRequestSchema: GenMessage<ResolveDebugPaymentRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 44);
+
+/**
+ * @generated from message cloud.v1.ResolveDebugPaymentResponse
+ */
+export type ResolveDebugPaymentResponse = Message<"cloud.v1.ResolveDebugPaymentResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingOrder order = 1;
+   */
+  order?: BillingOrder | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.ResolveDebugPaymentResponse.
+ * Use `create(ResolveDebugPaymentResponseSchema)` to create a new message.
+ */
+export const ResolveDebugPaymentResponseSchema: GenMessage<ResolveDebugPaymentResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 45);
+
+/**
+ * @generated from message cloud.v1.BillingPreferences
+ */
+export type BillingPreferences = Message<"cloud.v1.BillingPreferences"> & {
+  /**
+   * @generated from field: bool auto_renew = 1;
+   */
+  autoRenew: boolean;
+
+  /**
+   * @generated from field: string offer_id = 2;
+   */
+  offerId: string;
+
+  /**
+   * @generated from field: bool auto_topup = 3;
+   */
+  autoTopup: boolean;
+
+  /**
+   * @generated from field: string threshold = 4;
+   */
+  threshold: string;
+
+  /**
+   * @generated from field: string target = 5;
+   */
+  target: string;
+
+  /**
+   * @generated from field: string renewal_status = 6;
+   */
+  renewalStatus: string;
+
+  /**
+   * @generated from field: string topup_status = 7;
+   */
+  topupStatus: string;
+
+  /**
+   * @generated from field: string renewal_price = 8;
+   */
+  renewalPrice: string;
+
+  /**
+   * @generated from field: repeated string providers = 9;
+   */
+  providers: string[];
+
+  /**
+   * @generated from field: string debug_result = 10;
+   */
+  debugResult: string;
+
+  /**
+   * @generated from field: string debug_refund = 11;
+   */
+  debugRefund: string;
+};
+
+/**
+ * Describes the message cloud.v1.BillingPreferences.
+ * Use `create(BillingPreferencesSchema)` to create a new message.
+ */
+export const BillingPreferencesSchema: GenMessage<BillingPreferences> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 46);
+
+/**
+ * @generated from message cloud.v1.GetBillingPreferencesRequest
+ */
+export type GetBillingPreferencesRequest = Message<"cloud.v1.GetBillingPreferencesRequest"> & {
+};
+
+/**
+ * Describes the message cloud.v1.GetBillingPreferencesRequest.
+ * Use `create(GetBillingPreferencesRequestSchema)` to create a new message.
+ */
+export const GetBillingPreferencesRequestSchema: GenMessage<GetBillingPreferencesRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 47);
+
+/**
+ * @generated from message cloud.v1.GetBillingPreferencesResponse
+ */
+export type GetBillingPreferencesResponse = Message<"cloud.v1.GetBillingPreferencesResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingPreferences preferences = 1;
+   */
+  preferences?: BillingPreferences | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.GetBillingPreferencesResponse.
+ * Use `create(GetBillingPreferencesResponseSchema)` to create a new message.
+ */
+export const GetBillingPreferencesResponseSchema: GenMessage<GetBillingPreferencesResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 48);
+
+/**
+ * @generated from message cloud.v1.UpdateBillingPreferencesRequest
+ */
+export type UpdateBillingPreferencesRequest = Message<"cloud.v1.UpdateBillingPreferencesRequest"> & {
+  /**
+   * @generated from field: cloud.v1.BillingPreferences preferences = 1;
+   */
+  preferences?: BillingPreferences | undefined;
+
+  /**
+   * renew, topup or debug. Omit to replace all sections.
+   *
+   * @generated from field: string section = 2;
+   */
+  section: string;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateBillingPreferencesRequest.
+ * Use `create(UpdateBillingPreferencesRequestSchema)` to create a new message.
+ */
+export const UpdateBillingPreferencesRequestSchema: GenMessage<UpdateBillingPreferencesRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 49);
+
+/**
+ * @generated from message cloud.v1.UpdateBillingPreferencesResponse
+ */
+export type UpdateBillingPreferencesResponse = Message<"cloud.v1.UpdateBillingPreferencesResponse"> & {
+  /**
+   * @generated from field: cloud.v1.BillingPreferences preferences = 1;
+   */
+  preferences?: BillingPreferences | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.UpdateBillingPreferencesResponse.
+ * Use `create(UpdateBillingPreferencesResponseSchema)` to create a new message.
+ */
+export const UpdateBillingPreferencesResponseSchema: GenMessage<UpdateBillingPreferencesResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_billing, 50);
 

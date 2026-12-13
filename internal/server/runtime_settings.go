@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"clara/internal/apperror"
-	"clara/internal/billing"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
@@ -71,7 +70,7 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 }
 
 func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSettingsPatch) error {
-	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && patch.Speech == nil && patch.Billing == nil {
+	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && patch.Speech == nil {
 		return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_empty_patch", "Select the settings to save", nil)
 	}
 	if value := patch.Account; value != nil {
@@ -92,7 +91,6 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 		}
 		next.Agent = runtimesettings.Agent{
 			MaxConcurrentTurns: int(value.MaxConcurrentTurns), QuotaConcurrentTurns: int(value.QuotaConcurrentTurns),
-			QuotaTokensPerMonth: value.QuotaTokensPerMonth,
 		}
 	}
 	if value := patch.Storage; value != nil {
@@ -101,7 +99,7 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			return err
 		}
 		next.Storage = runtimesettings.Storage{
-			MaxFileBytes: value.MaxFileBytes, QuotaStorageBytes: value.QuotaStorageBytes, TrashRetention: duration,
+			MaxFileBytes: value.MaxFileBytes, TrashRetention: duration,
 		}
 	}
 	if value := patch.Speech; value != nil {
@@ -120,30 +118,6 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			Voices: voices, DefaultVoice: value.DefaultVoice, Instruction: value.Instruction,
 			CFGScale: value.CfgScale, Seed: int(value.Seed), RequestTimeout: duration, MaxAudioBytes: value.MaxAudioBytes,
 		}
-	}
-	if value := patch.Billing; value != nil {
-		tiers := make([]billing.Tier, 0, len(value.Tiers))
-		for _, input := range value.Tiers {
-			tier := billing.Tier{ID: input.GetId(), Name: input.GetName(), Unlimited: input.GetUnlimited()}
-			if strings.TrimSpace(input.GetDefaultDuration()) == unlimitedSubscriptionDuration {
-				tier.NoExpiration = true
-			} else {
-				duration, err := parseRuntimeDuration(input.GetDefaultDuration(), "subscription_duration")
-				if err != nil {
-					return err
-				}
-				tier.DefaultDuration = duration
-			}
-			for _, window := range input.GetWindows() {
-				period, err := parseRuntimeDuration(window.GetPeriod(), "quota_reset_period")
-				if err != nil {
-					return err
-				}
-				tier.Windows = append(tier.Windows, billing.QuotaWindow{ID: window.GetId(), Name: window.GetName(), Period: period, Amount: window.GetAmount()})
-			}
-			tiers = append(tiers, tier)
-		}
-		next.Billing = billing.Settings{Tiers: tiers, DefaultTierID: value.DefaultTierId}
 	}
 	return nil
 }
@@ -165,10 +139,9 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 		},
 		Agent: &v1.RuntimeAgentSettings{
 			MaxConcurrentTurns: int64(value.Agent.MaxConcurrentTurns), QuotaConcurrentTurns: int64(value.Agent.QuotaConcurrentTurns),
-			QuotaTokensPerMonth: value.Agent.QuotaTokensPerMonth,
 		},
 		Storage: &v1.RuntimeStorageSettings{
-			MaxFileBytes: value.Storage.MaxFileBytes, QuotaStorageBytes: value.Storage.QuotaStorageBytes,
+			MaxFileBytes:   value.Storage.MaxFileBytes,
 			TrashRetention: value.Storage.TrashRetention.String(),
 		},
 		Speech: &v1.RuntimeSpeechSettings{
@@ -176,20 +149,10 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 			Seed: int64(value.Speech.Seed), RequestTimeout: value.Speech.RequestTimeout.String(), MaxAudioBytes: value.Speech.MaxAudioBytes,
 		},
 		SpeechConfigured:       strings.TrimSpace(s.Auth.Config.SpeechHTTPURL) != "",
-		Billing:                &v1.RuntimeBillingSettings{Currency: s.billingService().Currency, DefaultTierId: value.Billing.DefaultTierID},
 		NostrAuthzenConfigured: s.Auth.Config.NostrAuthZENConfigured(),
 	}
 	for _, voice := range value.Speech.Voices {
 		result.Speech.Voices = append(result.Speech.Voices, &v1.RuntimeSpeechVoice{Alias: voice.Alias, Id: voice.ID})
-	}
-	for _, tier := range value.Billing.Tiers {
-		wire := &v1.SubscriptionTier{Id: tier.ID, Name: tier.Name, DefaultDuration: subscriptionDuration(tier.DefaultDuration), Unlimited: tier.Unlimited}
-		for _, window := range tier.Windows {
-			wire.Windows = append(wire.Windows, &v1.SubscriptionQuotaWindow{
-				Id: window.ID, Name: window.Name, Period: window.Period.String(), Amount: window.Amount,
-			})
-		}
-		result.Billing.Tiers = append(result.Billing.Tiers, wire)
 	}
 	return result
 }

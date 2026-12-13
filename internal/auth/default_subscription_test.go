@@ -38,10 +38,7 @@ func TestNewAccountDefaultSubscription(t *testing.T) {
 		tier := billing.Tier{ID: "welcome", Name: "Welcome", DefaultDuration: 48 * time.Hour, Windows: []billing.QuotaWindow{
 			{ID: "daily", Name: "Daily", Period: 24 * time.Hour, Amount: "10"},
 		}}
-		if _, err := settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
-			value.Billing = billing.Settings{Tiers: []billing.Tier{tier}, DefaultTierID: tier.ID}
-			return nil
-		}); err != nil {
+		if _, err := (billing.Service{DB: db}).SaveCatalog(ctx, actor, 0, billing.Settings{Tiers: []billing.Tier{tier}, DefaultTierID: tier.ID}); err != nil {
 			t.Fatal(err)
 		}
 

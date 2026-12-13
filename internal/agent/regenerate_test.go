@@ -172,7 +172,7 @@ func TestRegenerateReplacesLatestRunAndModelContext(t *testing.T) {
 	if _, err := s.ChangeQueue(ctx, "one", c.ID, queued.MessageID, "remove", queueTest(t, s, c.ID).Version); err != nil {
 		t.Fatal(err)
 	}
-	s.SelectModel = func(_ context.Context, _ *ent.Tx, alias, effort string) (string, error) {
+	s.SelectModel = func(_ context.Context, _ *ent.Tx, _ string, alias, effort string) (string, error) {
 		if alias != "selected-model" || effort != "high" {
 			return "", relay.ErrModel
 		}

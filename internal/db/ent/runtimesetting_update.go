@@ -149,27 +149,6 @@ func (_u *RuntimeSettingUpdate) AddQuotaConcurrentTurns(v int) *RuntimeSettingUp
 	return _u
 }
 
-// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
-func (_u *RuntimeSettingUpdate) SetQuotaTokensPerMonth(v int64) *RuntimeSettingUpdate {
-	_u.mutation.ResetQuotaTokensPerMonth()
-	_u.mutation.SetQuotaTokensPerMonth(v)
-	return _u
-}
-
-// SetNillableQuotaTokensPerMonth sets the "quota_tokens_per_month" field if the given value is not nil.
-func (_u *RuntimeSettingUpdate) SetNillableQuotaTokensPerMonth(v *int64) *RuntimeSettingUpdate {
-	if v != nil {
-		_u.SetQuotaTokensPerMonth(*v)
-	}
-	return _u
-}
-
-// AddQuotaTokensPerMonth adds value to the "quota_tokens_per_month" field.
-func (_u *RuntimeSettingUpdate) AddQuotaTokensPerMonth(v int64) *RuntimeSettingUpdate {
-	_u.mutation.AddQuotaTokensPerMonth(v)
-	return _u
-}
-
 // SetMaxFileBytes sets the "max_file_bytes" field.
 func (_u *RuntimeSettingUpdate) SetMaxFileBytes(v int64) *RuntimeSettingUpdate {
 	_u.mutation.ResetMaxFileBytes()
@@ -188,27 +167,6 @@ func (_u *RuntimeSettingUpdate) SetNillableMaxFileBytes(v *int64) *RuntimeSettin
 // AddMaxFileBytes adds value to the "max_file_bytes" field.
 func (_u *RuntimeSettingUpdate) AddMaxFileBytes(v int64) *RuntimeSettingUpdate {
 	_u.mutation.AddMaxFileBytes(v)
-	return _u
-}
-
-// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
-func (_u *RuntimeSettingUpdate) SetQuotaStorageBytes(v int64) *RuntimeSettingUpdate {
-	_u.mutation.ResetQuotaStorageBytes()
-	_u.mutation.SetQuotaStorageBytes(v)
-	return _u
-}
-
-// SetNillableQuotaStorageBytes sets the "quota_storage_bytes" field if the given value is not nil.
-func (_u *RuntimeSettingUpdate) SetNillableQuotaStorageBytes(v *int64) *RuntimeSettingUpdate {
-	if v != nil {
-		_u.SetQuotaStorageBytes(*v)
-	}
-	return _u
-}
-
-// AddQuotaStorageBytes adds value to the "quota_storage_bytes" field.
-func (_u *RuntimeSettingUpdate) AddQuotaStorageBytes(v int64) *RuntimeSettingUpdate {
-	_u.mutation.AddQuotaStorageBytes(v)
 	return _u
 }
 
@@ -357,24 +315,6 @@ func (_u *RuntimeSettingUpdate) AddSpeechMaxAudioBytes(v int64) *RuntimeSettingU
 	return _u
 }
 
-// SetBilling sets the "billing" field.
-func (_u *RuntimeSettingUpdate) SetBilling(v jsontext.Value) *RuntimeSettingUpdate {
-	_u.mutation.SetBilling(v)
-	return _u
-}
-
-// AppendBilling appends value to the "billing" field.
-func (_u *RuntimeSettingUpdate) AppendBilling(v jsontext.Value) *RuntimeSettingUpdate {
-	_u.mutation.AppendBilling(v)
-	return _u
-}
-
-// ClearBilling clears the value of the "billing" field.
-func (_u *RuntimeSettingUpdate) ClearBilling() *RuntimeSettingUpdate {
-	_u.mutation.ClearBilling()
-	return _u
-}
-
 // Mutation returns the RuntimeSettingMutation object of the builder.
 func (_u *RuntimeSettingUpdate) Mutation() *RuntimeSettingMutation {
 	return _u.mutation
@@ -455,23 +395,11 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.AddedQuotaConcurrentTurns(); ok {
 		_spec.AddField(runtimesetting.FieldQuotaConcurrentTurns, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.QuotaTokensPerMonth(); ok {
-		_spec.SetField(runtimesetting.FieldQuotaTokensPerMonth, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedQuotaTokensPerMonth(); ok {
-		_spec.AddField(runtimesetting.FieldQuotaTokensPerMonth, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.MaxFileBytes(); ok {
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedMaxFileBytes(); ok {
 		_spec.AddField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.QuotaStorageBytes(); ok {
-		_spec.SetField(runtimesetting.FieldQuotaStorageBytes, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedQuotaStorageBytes(); ok {
-		_spec.AddField(runtimesetting.FieldQuotaStorageBytes, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.TrashRetentionNs(); ok {
 		_spec.SetField(runtimesetting.FieldTrashRetentionNs, field.TypeInt64, value)
@@ -516,17 +444,6 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.AddedSpeechMaxAudioBytes(); ok {
 		_spec.AddField(runtimesetting.FieldSpeechMaxAudioBytes, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.Billing(); ok {
-		_spec.SetField(runtimesetting.FieldBilling, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedBilling(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, runtimesetting.FieldBilling, value)
-		})
-	}
-	if _u.mutation.BillingCleared() {
-		_spec.ClearField(runtimesetting.FieldBilling, field.TypeJSON)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -669,27 +586,6 @@ func (_u *RuntimeSettingUpdateOne) AddQuotaConcurrentTurns(v int) *RuntimeSettin
 	return _u
 }
 
-// SetQuotaTokensPerMonth sets the "quota_tokens_per_month" field.
-func (_u *RuntimeSettingUpdateOne) SetQuotaTokensPerMonth(v int64) *RuntimeSettingUpdateOne {
-	_u.mutation.ResetQuotaTokensPerMonth()
-	_u.mutation.SetQuotaTokensPerMonth(v)
-	return _u
-}
-
-// SetNillableQuotaTokensPerMonth sets the "quota_tokens_per_month" field if the given value is not nil.
-func (_u *RuntimeSettingUpdateOne) SetNillableQuotaTokensPerMonth(v *int64) *RuntimeSettingUpdateOne {
-	if v != nil {
-		_u.SetQuotaTokensPerMonth(*v)
-	}
-	return _u
-}
-
-// AddQuotaTokensPerMonth adds value to the "quota_tokens_per_month" field.
-func (_u *RuntimeSettingUpdateOne) AddQuotaTokensPerMonth(v int64) *RuntimeSettingUpdateOne {
-	_u.mutation.AddQuotaTokensPerMonth(v)
-	return _u
-}
-
 // SetMaxFileBytes sets the "max_file_bytes" field.
 func (_u *RuntimeSettingUpdateOne) SetMaxFileBytes(v int64) *RuntimeSettingUpdateOne {
 	_u.mutation.ResetMaxFileBytes()
@@ -708,27 +604,6 @@ func (_u *RuntimeSettingUpdateOne) SetNillableMaxFileBytes(v *int64) *RuntimeSet
 // AddMaxFileBytes adds value to the "max_file_bytes" field.
 func (_u *RuntimeSettingUpdateOne) AddMaxFileBytes(v int64) *RuntimeSettingUpdateOne {
 	_u.mutation.AddMaxFileBytes(v)
-	return _u
-}
-
-// SetQuotaStorageBytes sets the "quota_storage_bytes" field.
-func (_u *RuntimeSettingUpdateOne) SetQuotaStorageBytes(v int64) *RuntimeSettingUpdateOne {
-	_u.mutation.ResetQuotaStorageBytes()
-	_u.mutation.SetQuotaStorageBytes(v)
-	return _u
-}
-
-// SetNillableQuotaStorageBytes sets the "quota_storage_bytes" field if the given value is not nil.
-func (_u *RuntimeSettingUpdateOne) SetNillableQuotaStorageBytes(v *int64) *RuntimeSettingUpdateOne {
-	if v != nil {
-		_u.SetQuotaStorageBytes(*v)
-	}
-	return _u
-}
-
-// AddQuotaStorageBytes adds value to the "quota_storage_bytes" field.
-func (_u *RuntimeSettingUpdateOne) AddQuotaStorageBytes(v int64) *RuntimeSettingUpdateOne {
-	_u.mutation.AddQuotaStorageBytes(v)
 	return _u
 }
 
@@ -877,24 +752,6 @@ func (_u *RuntimeSettingUpdateOne) AddSpeechMaxAudioBytes(v int64) *RuntimeSetti
 	return _u
 }
 
-// SetBilling sets the "billing" field.
-func (_u *RuntimeSettingUpdateOne) SetBilling(v jsontext.Value) *RuntimeSettingUpdateOne {
-	_u.mutation.SetBilling(v)
-	return _u
-}
-
-// AppendBilling appends value to the "billing" field.
-func (_u *RuntimeSettingUpdateOne) AppendBilling(v jsontext.Value) *RuntimeSettingUpdateOne {
-	_u.mutation.AppendBilling(v)
-	return _u
-}
-
-// ClearBilling clears the value of the "billing" field.
-func (_u *RuntimeSettingUpdateOne) ClearBilling() *RuntimeSettingUpdateOne {
-	_u.mutation.ClearBilling()
-	return _u
-}
-
 // Mutation returns the RuntimeSettingMutation object of the builder.
 func (_u *RuntimeSettingUpdateOne) Mutation() *RuntimeSettingMutation {
 	return _u.mutation
@@ -1005,23 +862,11 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	if value, ok := _u.mutation.AddedQuotaConcurrentTurns(); ok {
 		_spec.AddField(runtimesetting.FieldQuotaConcurrentTurns, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.QuotaTokensPerMonth(); ok {
-		_spec.SetField(runtimesetting.FieldQuotaTokensPerMonth, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedQuotaTokensPerMonth(); ok {
-		_spec.AddField(runtimesetting.FieldQuotaTokensPerMonth, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.MaxFileBytes(); ok {
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedMaxFileBytes(); ok {
 		_spec.AddField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.QuotaStorageBytes(); ok {
-		_spec.SetField(runtimesetting.FieldQuotaStorageBytes, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedQuotaStorageBytes(); ok {
-		_spec.AddField(runtimesetting.FieldQuotaStorageBytes, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.TrashRetentionNs(); ok {
 		_spec.SetField(runtimesetting.FieldTrashRetentionNs, field.TypeInt64, value)
@@ -1066,17 +911,6 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	}
 	if value, ok := _u.mutation.AddedSpeechMaxAudioBytes(); ok {
 		_spec.AddField(runtimesetting.FieldSpeechMaxAudioBytes, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.Billing(); ok {
-		_spec.SetField(runtimesetting.FieldBilling, field.TypeJSON, value)
-	}
-	if value, ok := _u.mutation.AppendedBilling(); ok {
-		_spec.AddModifier(func(u *sql.UpdateBuilder) {
-			sqljson.Append(u, runtimesetting.FieldBilling, value)
-		})
-	}
-	if _u.mutation.BillingCleared() {
-		_spec.ClearField(runtimesetting.FieldBilling, field.TypeJSON)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &RuntimeSetting{config: _u.config}

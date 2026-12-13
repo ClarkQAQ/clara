@@ -131,10 +131,10 @@ func (s Store) Finish(ctx context.Context, id int64, state string, status int, a
 }
 
 func (s Store) FinishObserved(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body) error {
-	return s.FinishPriced(ctx, id, state, status, attempts, usage, upstream, tps, output, nil, nil)
+	return s.FinishPriced(ctx, id, state, status, attempts, usage, upstream, tps, output, "", nil, nil)
 }
 
-func (s Store) FinishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, amount *string, wallet *billing.Service) error {
+func (s Store) FinishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, modelAlias string, amount *string, wallet *billing.Service) error {
 	if attempts == nil {
 		attempts = []Attempt{}
 	}
@@ -203,7 +203,7 @@ func (s Store) FinishPriced(ctx context.Context, id int64, state string, status 
 					return err
 				}
 			} else {
-				charge, err := wallet.Settle(ctx, tx, id, *amount, wallet.Currency)
+				charge, err := wallet.Settle(ctx, tx, id, *amount, wallet.Currency, modelAlias)
 				if err != nil {
 					return err
 				}

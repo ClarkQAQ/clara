@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/agenttickrun"
@@ -93,8 +94,12 @@ func (s *Service) dispatchAgentTicks(ctx context.Context, at int64, workers *syn
 	if err := s.initializeAgentTickSchedules(ctx, at); err != nil {
 		return err
 	}
+	allowed, err := billing.PersonalAgentAccounts(ctx, s.DB.Client, at)
+	if err != nil {
+		return err
+	}
 	rows, err := s.DB.ResidentAgent.Query().Where(residentagent.TickNextAtGT(0), residentagent.TickNextAtLTE(at),
-		residentagent.PausedEQ(false), residentagent.HasAccountWith(account.DisabledEQ(false)),
+		residentagent.PausedEQ(false), residentagent.HasAccountWith(account.DisabledEQ(false), allowed),
 		residentagent.Not(residentagent.HasTickRunsWith(agenttickrun.StateEQ(agenttickrun.StateRunning)))).
 		Order(ent.Asc(residentagent.FieldTickNextAt, residentagent.FieldID)).Limit(tickDispatchBatch).All(ctx)
 	if err != nil {
@@ -162,6 +167,10 @@ func (s *Service) claimAgentTick(ctx context.Context, accountID, key string, at 
 			return nil
 		}
 		if err != nil || owner.Disabled {
+			return err
+		}
+		rights, err := billing.ResolveRights(ctx, tx.Client(), accountID, at)
+		if err != nil || !rights.PersonalAgent {
 			return err
 		}
 		agent, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(accountID)).Only(ctx)
@@ -241,11 +250,7 @@ func tickConversationReady(ctx context.Context, tx *ent.Tx, agentID int64, conve
 func (s *Service) executeAgentTick(ctx, active context.Context, claim *tickClaim) {
 	ctx = logging.WithRunID(ctx, claim.input.ID)
 	work, cancel := context.WithTimeout(active, tickExecutionTimeout)
-	var result tickResidentResult
-	runErr := s.checkAgentTickQuota(work, claim.input.AccountID)
-	if runErr == nil {
-		result, runErr = s.runTickResident(work, claim.input)
-	}
+	result, runErr := s.runTickResident(work, claim.input)
 	cancel()
 	finishedAt := now()
 	for ctx.Err() == nil {
@@ -260,21 +265,6 @@ func (s *Service) executeAgentTick(ctx, active context.Context, claim *tickClaim
 		case <-time.After(tickPollInterval):
 		}
 	}
-}
-
-func (s *Service) checkAgentTickQuota(ctx context.Context, account string) error {
-	limit := s.Limits().QuotaTokensPerMonth
-	if limit <= 0 {
-		return nil
-	}
-	used, err := monthUsage(ctx, s.DB.Client, account)
-	if err != nil {
-		return err
-	}
-	if used >= limit {
-		return ErrTokenQuota
-	}
-	return nil
 }
 
 func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result tickResidentResult, runErr error, at int64) error {
@@ -356,8 +346,8 @@ func tickFailureReason(err error) string {
 		return "timeout"
 	case errors.Is(err, relay.ErrModel):
 		return "model_unavailable"
-	case errors.Is(err, ErrTokenQuota):
-		return "token_quota"
+	case errors.Is(err, ErrPersonalAgent):
+		return "personal_agent_unavailable"
 	default:
 		return "organization_failed"
 	}

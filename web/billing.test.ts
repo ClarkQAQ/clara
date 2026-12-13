@@ -1,9 +1,19 @@
 import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
 import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './src/admin-model-pricing-values'
-import { billingDurationSetting, billingSettingsInput } from './src/admin-settings-values'
-import { billingAmountLabel, billingBalanceLabel, subscriptionEndLabel } from './src/billing-display'
+import { billingDurationSetting } from './src/admin-settings-values'
+import { inputTerm, moveTier, saveTier, subscriptionInput, validateSubscription } from './src/admin-billing-values'
+import { BillingCatalogSchema, SubscriptionTierSchema } from './src/rpc/cloud/v1/billing_pb'
+import { billingAmountLabel, billingBalanceLabel, billingUnits, subscriptionEndLabel, topupSavings } from './src/billing-display'
 import { ModelPriceSchema } from './src/rpc/cloud/v1/models_pb'
+
+test('top-up comparisons preserve exact amounts and never overstate a discount', () => {
+  expect(billingUnits('9007199254740993.00000000000001') - billingUnits('9007199254740993')).toBe(1n)
+  expect(topupSavings('90', '100')).toBe('节省 10%')
+  expect(topupSavings('0.00000000000002', '0.00000000000003')).toBe('节省 33%')
+  expect(topupSavings('1', '1')).toBe('')
+  expect(topupSavings('2', '1')).toBe('')
+})
 
 test('legacy model pricing shows interval names and saves custom names', () => {
   const draft = createModelPriceDraft(create(ModelPriceSchema, {
@@ -54,56 +64,72 @@ test('all-day model pricing does not save the time range draft', () => {
   expect(modelPriceInput(draft)?.weeklySchedule?.rules[0].timeRanges).toEqual(timeRanges)
 })
 
-test('subscription tiers preserve stable IDs, reset periods, and amount precision', () => {
-  const form = new FormData()
-  form.append('billingTier', 'pro')
-  form.set('tier:pro:name', '\u4E13\u4E1A\u7248')
-  form.set('tier:pro:duration', '30')
-  form.set('tier:pro:durationUnit', 'd')
-  form.append('tier:pro:window', 'short')
-  form.set('tier:pro:window:short:name', '\u77ED\u5468\u671F')
-  form.set('tier:pro:window:short:period', '5')
-  form.set('tier:pro:window:short:periodUnit', 'h')
-  form.set('tier:pro:window:short:amount', '0.00000000000001')
-  form.append('tier:pro:window', 'weekly')
-  form.set('tier:pro:window:weekly:name', '\u6BCF\u5468')
-  form.set('tier:pro:window:weekly:period', '7')
-  form.set('tier:pro:window:weekly:periodUnit', 'd')
-  form.set('tier:pro:window:weekly:amount', '9007199254740993.50')
-
-  expect(billingSettingsInput(form, 'USD')).toEqual({
-    currency: 'USD',
-    defaultTierId: '',
-    tiers: [{
-      id: 'pro', name: '\u4E13\u4E1A\u7248', defaultDuration: '2592000000000000ns', unlimited: false,
-      windows: [
-        {id: 'short', name: '\u77ED\u5468\u671F', period: '18000000000000ns', amount: '0.00000000000001'},
-        {id: 'weekly', name: '\u6BCF\u5468', period: '604800000000000ns', amount: '9007199254740993.50'},
-      ],
-    }],
+test('tier editing preserves IDs and exact amounts with independent reset periods and purchase terms', () => {
+  const draft = create(SubscriptionTierSchema, {
+    id: 'pro', name: ' 专业版 ', published: true,
+    offers: [{id: 'month', name: '月付', price: '19.90'}, {id: 'forever', name: '终身', price: '300'}],
+    windows: [
+      {id: 'short', name: '短周期', amount: '0.00000000000001'},
+      {id: 'weekly', name: '每周', amount: '9007199254740993.50'},
+    ],
+    rights: {personalAgent: true, modelIds: ['private']},
   })
+  const form = new FormData()
+  for (const [name, amount, unit] of [
+    ['duration', '30', 'd'], ['monthTerm', '31', 'd'], ['shortPeriod', '5', 'h'], ['weeklyPeriod', '7', 'd'], ['storage', '1.5', 'G'],
+  ]) {
+    form.set(name, amount)
+    form.set(name + 'Unit', unit)
+  }
+  form.set('foreverTermPermanent', 'on')
+  const input = subscriptionInput(draft, form)
+  validateSubscription(input)
+  expect(input).toMatchObject({
+    id: 'pro', name: '专业版', defaultDuration: '2592000000000000ns', published: true,
+    offers: [
+      {id: 'month', name: '月付', duration: '2678400000000000ns', price: '19.90'},
+      {id: 'forever', name: '终身', duration: 'unlimited', price: '300'},
+    ],
+    windows: [
+      {id: 'short', name: '短周期', period: '18000000000000ns', amount: '0.00000000000001'},
+      {id: 'weekly', name: '每周', period: '604800000000000ns', amount: '9007199254740993.50'},
+    ],
+    rights: {personalAgent: true, storageBytes: 1610612736n, modelIds: ['private']},
+  })
+  expect(draft.name).toBe(' 专业版 ')
 })
 
-test('default subscription tier can use an unlimited term with a recurring quota', () => {
+test('permanent terms and unlimited or balance-only model usage stay independent', () => {
+  const draft = create(SubscriptionTierSchema, {id: 'basic', name: '标准版', windows: [{id: 'week', name: '每周', amount: '10'}]})
   const form = new FormData()
-  form.set('defaultTierId', 'standard')
-  form.append('billingTier', 'standard')
-  form.set('tier:standard:name', '标准版')
-  form.set('tier:standard:noExpiration', 'on')
-  form.append('tier:standard:window', 'weekly')
-  form.set('tier:standard:window:weekly:name', '每周')
-  form.set('tier:standard:window:weekly:period', '7')
-  form.set('tier:standard:window:weekly:periodUnit', 'd')
-  form.set('tier:standard:window:weekly:amount', '10')
-
-  expect(billingSettingsInput(form, 'USD')).toEqual({
-    currency: 'USD',
-    defaultTierId: 'standard',
-    tiers: [{
-      id: 'standard', name: '标准版', defaultDuration: 'unlimited', unlimited: false,
-      windows: [{id: 'weekly', name: '每周', period: '604800000000000ns', amount: '10'}],
-    }],
+  form.set('durationPermanent', 'on')
+  form.set('weekPeriod', '7')
+  form.set('weekPeriodUnit', 'd')
+  expect(inputTerm(form, 'duration', '订阅时长')).toBe('unlimited')
+  expect(subscriptionInput(draft, form)).toMatchObject({
+    defaultDuration: 'unlimited', unlimited: false,
+    windows: [{id: 'week', name: '每周', period: '604800000000000ns', amount: '10'}],
   })
+  expect(subscriptionInput({...draft, balanceOnly: true}, form).windows).toEqual([])
+  expect(subscriptionInput({...draft, unlimited: true}, form).windows).toEqual([])
+  expect(() => validateSubscription({...draft, published: true})).toThrow('上架前请添加售价')
+  expect(() => validateSubscription({...draft, windows: []})).toThrow('请添加周期额度')
+})
+
+test('moving and archiving a default tier preserves unrelated catalog entries', () => {
+  const catalog = create(BillingCatalogSchema, {
+    revision: 7n, defaultTierId: 'pro', topups: [{id: 'credit', price: '50', amount: '60'}],
+    tiers: [{id: 'basic'}, {id: 'legacy', archived: true}, {id: 'pro'}],
+  })
+  const moved = moveTier(catalog, catalog.tiers[2], -1)
+  expect(moved.tiers.map(item => item.id)).toEqual(['pro', 'legacy', 'basic'])
+  expect(moved.defaultTierId).toBe('pro')
+  const archived = saveTier(moved, {...moved.tiers[0], archived: true})
+  expect(archived.defaultTierId).toBe('')
+  expect(archived.topups).toEqual(catalog.topups)
+  expect(archived.revision).toBe(7n)
+  expect(catalog.tiers[2].archived).toBe(false)
+  expect(catalog.defaultTierId).toBe('pro')
 })
 
 test('billing expiry shows a permanent term and keeps finite times in the account timezone', () => {

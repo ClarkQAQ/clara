@@ -40,6 +40,8 @@ func (Account) Edges() []ent.Edge {
 		edge.To("automation_runs", AutomationRun.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("automations", Automation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("billing_adjustments", BillingAdjustment.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("billing_orders", BillingOrder.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("billing_preferences", BillingPreference.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("billing_charges", BillingCharge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("billing_reservations", BillingReservation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("billing_subscriptions", BillingSubscription.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

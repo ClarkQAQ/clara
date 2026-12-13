@@ -16,6 +16,8 @@ type Fragment struct {
 	Lifecycle string            `json:"lifecycle"`
 	Role      model.MessageRole `json:"role"`
 	Text      string            `json:"text,omitempty"`
+	Revision  string            `json:"revision,omitempty"`
+	Workflows string            `json:"workflows,omitempty"`
 }
 
 func (f Fragment) Message() model.Message {
@@ -35,13 +37,39 @@ func Instructions(config Config) (string, model.Message) {
 // Policy returns independently replaceable capability instructions below the base.
 func Policy(config Config) []Fragment {
 	var fragments []Fragment
-	for _, name := range sections(config) {
-		if name == "base" {
-			continue
+	add := func(kind, text string) {
+		if text != "" {
+			fragments = append(fragments, Fragment{Kind: kind, Source: "prompt", Lifecycle: "window", Role: model.MessageRoleDeveloper, Text: text})
 		}
-		if text := render(name, config); text != "" {
-			fragments = append(fragments, Fragment{Kind: name, Source: "prompt", Lifecycle: "window", Role: model.MessageRoleDeveloper, Text: text})
+	}
+	stable, workflow := sections(config)
+	if config.Mode == "" {
+		stable = append(stable, workflow...)
+	}
+	for _, name := range stable {
+		add(name, render(name, config))
+	}
+	if config.Mode != "" {
+		mode := config.Mode
+		if !config.Subagent && strings.EqualFold(config.Role, "reviewer") {
+			mode = "review"
 		}
+		var names []string
+		for _, name := range workflow {
+			if body := render(name, config); body != "" {
+				names = append(names, name)
+				add("mode_workflow", "<mode_workflow name=\""+name+"\">\nApply only while listed in the latest collaboration mode.\n"+body+"\n</mode_workflow>")
+				fragments[len(fragments)-1].Scope = name
+			}
+		}
+		active := strings.Join(names, ", ")
+		notice := "Current mode: " + string(mode) + ". Only the host changes modes. Follow the latest mode and its instructions."
+		if active != "" {
+			notice += "\nActive workflows: " + active + "."
+		}
+		add("collaboration_mode", "<collaboration_mode>\n"+notice+"\n</collaboration_mode>")
+		fragments[len(fragments)-1].Workflows = active
+		fragments[len(fragments)-1].Lifecycle = "input"
 	}
 	return fragments
 }

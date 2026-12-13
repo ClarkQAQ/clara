@@ -242,8 +242,12 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, l
 	v.startStep(step)
 	var budget *inputImageBudget
 	var out []model.Message
-	var images []model.MessagePart
+	var batches map[int][]model.MessagePart
+	end := len(messages)
 	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role != model.MessageRoleTool {
+			end = i
+		}
 		var parts []model.MessagePart
 		for n := len(messages[i].Content) - 1; n >= 0; n-- {
 			result, ok := model.AsMessagePart[model.ToolResultPart](messages[i].Content[n])
@@ -266,7 +270,10 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, l
 			lifetime, key, ref := parseImageViewResult(value)
 			image, reason := v.resolve(entstore.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
 			if reason == "" {
-				images = append(images, image.part, model.TextPart{Text: image.caption(result.ToolCallID)})
+				if batches == nil {
+					batches = make(map[int][]model.MessagePart)
+				}
+				batches[end] = append(batches[end], image.part, model.TextPart{Text: image.caption(result.ToolCallID)})
 			}
 			result.Output = projectedImageResult(result.Output, reason, ref)
 			result.ClientMetadata = ""
@@ -285,13 +292,20 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, l
 	if out == nil {
 		return messages, false
 	}
-	if len(images) == 0 {
+	if len(batches) == 0 {
 		return out, false
 	}
 
-	// Append the images after all tool results, preserving every protocol's call/result pairing.
-	slices.Reverse(images)
-	return append(out, model.Message{Role: model.MessageRoleUser, Content: images}), true
+	// Keep each image after the complete parallel result batch that produced it.
+	projected := make([]model.Message, 0, len(out)+len(batches))
+	for i, message := range out {
+		projected = append(projected, message)
+		if images := batches[i+1]; len(images) != 0 {
+			slices.Reverse(images)
+			projected = append(projected, model.Message{Role: model.MessageRoleUser, Content: images, Metadata: &model.MessageMetadata{Kind: "context"}})
+		}
+	}
+	return projected, true
 }
 
 func (i imageViewResult) caption(callID string) string {

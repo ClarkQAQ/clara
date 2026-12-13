@@ -3,7 +3,6 @@ package core
 
 import (
 	modelapi "clara/pkg/model"
-	"clara/pkg/model/schema"
 	"cmp"
 	"context"
 	"encoding/base64"
@@ -101,6 +100,7 @@ type PrepareStepFunctionOptions struct {
 	Model        LanguageModel
 	Messages     []Message
 	ContextState json.RawMessage
+	Inputs       []InputSnapshot
 }
 
 // PrepareStepResult contains the result of preparing a step in an agent execution.
@@ -306,8 +306,10 @@ type AgentStreamCall struct {
 	RepairToolCall RepairToolCallFunction
 	AuthorizeTool  ToolAuthorizer
 
-	Steer    func() []Message
-	FollowUp func() []Message
+	// CaptureInput samples host context when a Session accepts a user input.
+	CaptureInput func(context.Context, Message) (json.RawMessage, error)
+	Steer        func() []Message
+	FollowUp     func() []Message
 
 	// Agent-level callbacks
 	OnAgentStart    OnAgentStartFunc      // Called when agent starts
@@ -1014,17 +1016,11 @@ func (a *agent) prepareTools(tools []AgentTool, providerDefinedTools []ProviderD
 		if activeTools != nil && !slices.Contains(activeTools, tool.Info().Name) {
 			continue
 		}
-		info := tool.Info()
-		inputSchema := info.InputSchema
-		if inputSchema == nil {
-			inputSchema = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required}
-		}
-		inputSchema = cloneSchema(inputSchema)
-		schema.Normalize(inputSchema)
+		info := toolDefinition(tool)
 		preparedTools = append(preparedTools, FunctionTool{
 			Name:            info.Name,
 			Description:     info.Description,
-			InputSchema:     inputSchema,
+			InputSchema:     info.InputSchema,
 			ProviderOptions: tool.ProviderOptions(),
 		})
 	}

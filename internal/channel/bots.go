@@ -169,7 +169,7 @@ func channelInputRejection(err error) string {
 		return "channel route or account no longer available"
 	}
 	for _, reason := range []error{agent.ErrInvalid, agent.ErrLocked, agent.ErrArchived, agent.ErrBusy, agent.ErrConfirmation,
-		agent.ErrTokenQuota, blob.ErrQuota, relay.ErrModel} {
+		agent.ErrPersonalAgent, blob.ErrQuota, relay.ErrModel} {
 		if errors.Is(err, reason) {
 			return reason.Error()
 		}

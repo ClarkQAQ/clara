@@ -102,16 +102,30 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		patch := &v1.UpdateRuntimeSettingsRequest{
-			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{Billing: &v1.RuntimeBillingSettings{
-				Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "\u6807\u51c6", DefaultDuration: "720h", Windows: []*v1.SubscriptionQuotaWindow{
+		patch := &v1.UpdateBillingCatalogRequest{Catalog: &v1.BillingCatalog{
+			Base: &v1.BillingRights{PersonalAgent: true, StorageBytes: 256}, DefaultTierId: "standard",
+			Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "\u6807\u51c6", DefaultDuration: "720h", Published: true, InheritStorage: true, Rights: &v1.BillingRights{ModelIds: []string{"private-model"}},
+				Offers: []*v1.BillingOffer{{Id: "month", Name: "Month", Duration: "720h", Price: "10"}}, Windows: []*v1.SubscriptionQuotaWindow{
 					{Id: "weekly", Name: "\u6bcf\u5468", Period: "168h", Amount: "12.345"},
 				}}},
-			}}},
-		}
-		result, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(patch, adminToken))
-		if err != nil || result.Msg.Settings.Billing.Currency != "CNY" {
+		}}
+		result, err := app.UpdateBillingCatalog(ctx, preferenceRequest(patch, adminToken))
+		if err != nil || result.Msg.Catalog.Currency != "CNY" {
 			t.Fatalf("save tiers: %v, %v", result, err)
+		}
+		if _, err := app.UpdateBillingCatalog(ctx, preferenceRequest(patch, adminToken)); connect.CodeOf(err) != connect.CodeAborted {
+			t.Fatalf("stale catalog edit: %v", err)
+		}
+		if _, err := app.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("member accessed admin catalog: %v", err)
+		}
+		public, err := app.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{}, memberToken))
+		if err != nil || len(public.Msg.Catalog.Tiers) != 1 || public.Msg.Catalog.DefaultTierId != "" {
+			t.Fatalf("public catalog: %v %v", public, err)
+		}
+		item := public.Msg.Catalog.Tiers[0]
+		if item.Windows[0].Amount != "" || item.Windows[0].Id != "" || item.Rights.StorageBytes != 256 || item.Rights.PersonalAgent {
+			t.Fatalf("public rights or quota projection: %v", item)
 		}
 		update := &v1.UpdateAccountBillingRequest{
 			AccountId: member.ID, IdempotencyKey: "test-open-billing", Operation: "open", TierId: "standard", BalanceDelta: "7.5",
@@ -131,6 +145,13 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 			resultMember.Msg.Overview.Subscription.Windows[0].RemainingPercent != 100 {
 			t.Fatalf("member billing: %v, %v", resultMember, err)
 		}
+		entries, err := app.ListBalanceEntries(ctx, preferenceRequest(&v1.ListBalanceEntriesRequest{AccountId: admin.ID}, memberToken))
+		if err != nil || len(entries.Msg.Entries) != 1 || entries.Msg.Entries[0].AccountId != member.ID || entries.Msg.Entries[0].BalanceAfter != "7.5" {
+			t.Fatalf("member balance history: %v, %v", entries, err)
+		}
+		if _, err := app.ListBalanceEntries(ctx, preferenceRequest(&v1.ListBalanceEntriesRequest{Admin: true}, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("member read admin history: %v", err)
+		}
 		body, err := protojson.Marshal(resultMember.Msg)
 		if err != nil || strings.Contains(string(body), "12.345") {
 			t.Fatalf("member received quota amount: %s, %v", body, err)
@@ -138,7 +159,7 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 	})
 }
 
-func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
+func TestDefaultSubscriptionCatalog(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
 		settings, err := runtimesettings.Open(ctx, store)
@@ -151,13 +172,11 @@ func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
 			t.Fatal(err)
 		}
 		var revision int64
-		save := func(value *v1.RuntimeBillingSettings) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error) {
-			return app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
-				Revision: revision,
-				Group:    &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{Billing: value}},
-			}, admin.Msg.Token))
+		save := func(value *v1.BillingCatalog) (*connect.Response[v1.UpdateBillingCatalogResponse], error) {
+			value.Revision = revision
+			return app.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: value}, admin.Msg.Token))
 		}
-		if _, err := save(&v1.RuntimeBillingSettings{DefaultTierId: "missing"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := save(&v1.BillingCatalog{DefaultTierId: "missing"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("dangling default: %v", err)
 		} else {
 			requireErrorDetail(t, err, "billing_default_tier_not_found")
@@ -165,7 +184,7 @@ func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
 		tier := &v1.SubscriptionTier{Id: "standard", Name: "Standard", DefaultDuration: "0s", Windows: []*v1.SubscriptionQuotaWindow{
 			{Id: "weekly", Name: "Weekly", Period: "168h", Amount: "12.345"},
 		}}
-		billing := &v1.RuntimeBillingSettings{DefaultTierId: tier.Id, Tiers: []*v1.SubscriptionTier{tier}}
+		billing := &v1.BillingCatalog{DefaultTierId: tier.Id, Tiers: []*v1.SubscriptionTier{tier}}
 		if _, err := save(billing); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid finite duration: %v", err)
 		}
@@ -174,16 +193,16 @@ func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		revision = saved.Msg.Settings.Revision
+		revision = saved.Msg.Catalog.Revision
 		app.Auth.Settings, err = runtimesettings.Open(ctx, store)
 		if err != nil {
 			t.Fatal(err)
 		}
-		read, err := app.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, admin.Msg.Token))
+		read, err := app.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, admin.Msg.Token))
 		if err != nil {
 			t.Fatal(err)
 		}
-		configured := read.Msg.Settings.Billing
+		configured := read.Msg.Catalog
 		if configured.DefaultTierId != tier.Id || configured.Tiers[0].DefaultDuration != "unlimited" || configured.Tiers[0].Unlimited {
 			t.Fatalf("unexpected settings: %v", configured)
 		}
@@ -203,7 +222,7 @@ func TestDefaultSubscriptionRuntimeBilling(t *testing.T) {
 		if !sub.GetActive() || sub.EndsAt != 0 || sub.Unlimited || len(sub.Windows) != 1 || sub.Windows[0].ResetsAt <= sub.StartsAt {
 			t.Fatalf("unexpected permanent subscription: %v", sub)
 		}
-		if _, err := save(&v1.RuntimeBillingSettings{Tiers: []*v1.SubscriptionTier{tier}}); err != nil {
+		if _, err := save(&v1.BillingCatalog{Tiers: []*v1.SubscriptionTier{tier}}); err != nil {
 			t.Fatal(err)
 		}
 		if _, sub := register("after-clear"); sub != nil {

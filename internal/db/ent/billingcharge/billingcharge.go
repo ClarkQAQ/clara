@@ -24,6 +24,10 @@ const (
 	FieldQuotaAmount = "quota_amount"
 	// FieldBalanceAmount holds the string denoting the balance_amount field in the database.
 	FieldBalanceAmount = "balance_amount"
+	// FieldModelAlias holds the string denoting the model_alias field in the database.
+	FieldModelAlias = "model_alias"
+	// FieldBalanceAfter holds the string denoting the balance_after field in the database.
+	FieldBalanceAfter = "balance_after"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -50,6 +54,8 @@ var Columns = []string{
 	FieldAmount,
 	FieldQuotaAmount,
 	FieldBalanceAmount,
+	FieldModelAlias,
+	FieldBalanceAfter,
 	FieldCreatedAt,
 }
 
@@ -62,6 +68,13 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultModelAlias holds the default value on creation for the "model_alias" field.
+	DefaultModelAlias string
+	// DefaultBalanceAfter holds the default value on creation for the "balance_after" field.
+	DefaultBalanceAfter string
+)
 
 // OrderOption defines the ordering options for the BillingCharge queries.
 type OrderOption func(*sql.Selector)
@@ -99,6 +112,16 @@ func ByQuotaAmount(opts ...sql.OrderTermOption) OrderOption {
 // ByBalanceAmount orders the results by the balance_amount field.
 func ByBalanceAmount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBalanceAmount, opts...).ToFunc()
+}
+
+// ByModelAlias orders the results by the model_alias field.
+func ByModelAlias(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldModelAlias, opts...).ToFunc()
+}
+
+// ByBalanceAfter orders the results by the balance_after field.
+func ByBalanceAfter(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBalanceAfter, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

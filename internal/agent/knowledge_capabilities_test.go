@@ -62,21 +62,26 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 			for _, read := range []string{"list", "stat", "search", "read", "list_trash"} {
 				knowledgeFixtureTool(t, tools, read)
 			}
-			writable := name != "plan" && name != "researcher"
-			foundWrite := false
 			for _, item := range tools {
 				if isKnowledgeTool(item.Info().Name) {
 					t.Fatalf("legacy knowledge tool %s is advertised", item.Info().Name)
 				}
-				foundWrite = foundWrite || item.Info().Name == "mkdir" || item.Info().Name == "restore_trash"
+				if item.Info().Name == "mkdir" || item.Info().Name == "restore_trash" {
+					if name == "researcher" {
+						t.Fatalf("researcher received %s", item.Info().Name)
+					}
+					if j.inPlanMode() && tool.PlanExploration(ctx, item.Info(), model.ToolCall{}) == nil {
+						t.Fatalf("planning authorized %s", item.Info().Name)
+					}
+				}
 			}
-			if foundWrite != writable {
-				t.Fatalf("write capability: got %v want %v", foundWrite, writable)
-			}
-			if !writable {
+			if name == "researcher" {
 				return
 			}
 			writer := knowledgeFixtureTool(t, tools, "mkdir")
+			if j.inPlanMode() {
+				return
+			}
 			input, _ := json.Marshal(map[string]any{"path": "local://" + agentfs.WikiRoot + "/" + space.ID + "/pages/auto-created"})
 			result, err := writer.Run(ctx, model.ToolCall{ID: "create", Name: "mkdir", Input: string(input)})
 			if err != nil || result.IsError {

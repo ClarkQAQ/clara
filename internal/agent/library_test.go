@@ -224,13 +224,21 @@ func TestSkillPackPromptPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := sharefixture.Create(t, ctx, service.Blobs, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
-	owned, shared, err := service.promptSkills(ctx, "one")
+	owned, err := service.promptSkillCatalog(ctx, "one", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err := service.promptSkillCatalog(ctx, "one", true)
 	if err != nil || !strings.Contains(owned.Text, `"brief" from "writing" (source: local:///mnt/skill-packs/writing/brief/SKILL.md)`) ||
 		strings.Contains(owned.Text, "lazy-loaded inline marker") || shared.Text != "" {
 		t.Fatalf("owner catalog = %q, %q, %v", owned.Text, shared.Text, err)
 	}
 	sharefixture.Accept(t, ctx, service.Blobs, "two", link)
-	owned, shared, err = service.promptSkills(ctx, "two")
+	owned, err = service.promptSkillCatalog(ctx, "two", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err = service.promptSkillCatalog(ctx, "two", true)
 	expected := "local:///mnt/shared/" + pack.ID + "/brief/SKILL.md"
 	if err != nil || owned.Text != "" || !strings.Contains(shared.Text, expected) || strings.Contains(shared.Text, "lazy-loaded inline marker") {
 		t.Fatalf("recipient catalog = %q, %q, %v", owned.Text, shared.Text, err)

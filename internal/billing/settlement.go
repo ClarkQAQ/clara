@@ -73,7 +73,7 @@ func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requ
 		SetWindowIds(windowIDs).Exec(ctx)
 }
 
-func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount, currency string) (Charge, error) {
+func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount, currency, modelAlias string) (Charge, error) {
 	reservation, err := tx.BillingReservation.Get(ctx, requestID)
 	if ent.IsNotFound(err) {
 		return Charge{}, nil
@@ -101,11 +101,7 @@ func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount
 	}
 	charge := Charge{Source: string(reservation.Source), QuotaAmount: "0", BalanceAmount: "0"}
 	if reservation.Source == billingreservation.SourceBalance {
-		balance, err := parseAmount(account.BillingBalance)
-		if err != nil {
-			return Charge{}, err
-		}
-		if err := tx.Account.UpdateOneID(account.ID).SetBillingBalance(FormatAmount(balance.Sub(balance, fee))).Exec(ctx); err != nil {
+		if err := applyDelta(ctx, tx, account, new(big.Int).Neg(fee)); err != nil {
 			return Charge{}, err
 		}
 		charge.BalanceAmount = FormatAmount(fee)
@@ -118,7 +114,7 @@ func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount
 	}
 	if err := tx.BillingCharge.Create().SetID(requestID).SetAccountID(account.ID).SetSource(charge.Source).
 		SetCurrency(currency).SetAmount(FormatAmount(fee)).SetQuotaAmount(charge.QuotaAmount).
-		SetBalanceAmount(charge.BalanceAmount).SetCreatedAt(s.timeNow()).Exec(ctx); err != nil {
+		SetBalanceAmount(charge.BalanceAmount).SetModelAlias(modelAlias).SetBalanceAfter(account.BillingBalance).SetCreatedAt(s.timeNow()).Exec(ctx); err != nil {
 		return Charge{}, err
 	}
 	return charge, nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,8 +33,20 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	var last string
 	var lastToolOutput string
 	var ranTool bool
+	var approved bool
 	toolResults := make(map[string]bool)
 	for _, message := range call.Prompt {
+		if message.Role == model.MessageRoleDeveloper {
+			for _, part := range message.Content {
+				text, _ := model.AsMessagePart[model.TextPart](part)
+				if start := strings.LastIndex(text.Text, "<collaboration_mode>"); start >= 0 {
+					mode, _, _ := strings.Cut(text.Text[start:], "</collaboration_mode>")
+					_, active, _ := strings.Cut(mode, "Active workflows: ")
+					names := strings.Split(strings.TrimSuffix(strings.TrimSpace(active), "."), ", ")
+					approved = slices.Contains(names, "approved_plan") || strings.Contains(mode, "<approved_plan_workflow>")
+				}
+			}
+		}
 		if message.Role == model.MessageRoleTool {
 			ranTool = true
 			for _, part := range message.Content {
@@ -69,15 +82,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if body == "FAIL_RUN_TEST" {
 		return nil, errors.New("fixture run failure")
 	}
-	for _, info := range call.Tools {
-		function, ok := info.(model.FunctionTool)
-		if !ok || function.Name != "update_plan" {
-			continue
-		}
-		properties, _ := function.InputSchema["properties"].(map[string]any)
-		if _, tracked := properties["status"]; !tracked {
-			continue
-		}
+	if approved {
 		if toolResults["demo-plan-complete"] {
 			return demoText("Implemented the demo plan."), nil
 		}
@@ -85,9 +90,6 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			model.ToolCallContent{ToolCallID: "demo-plan-complete", ToolName: "update_plan",
 				Input: `{"plan":[{"step":"Implement and check the demo plan","status":"completed"}],"status":"completed","summary":"Verified the demo plan."}`},
 		}, FinishReason: model.FinishReasonToolCalls}, nil
-	}
-	if strings.HasPrefix(body, approvedPlanInstruction) || strings.HasPrefix(body, legacyApprovalText+"\n\n"+approvedPlanInstruction) {
-		return demoText("Implemented the demo plan."), nil
 	}
 	if strings.Contains(body, "QUESTION_UI_TEST") || strings.Contains(body, "QUEUE_HOLD_TEST") {
 		return demoQuestions(body, toolResults), nil

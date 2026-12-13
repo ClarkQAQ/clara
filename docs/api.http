@@ -1100,6 +1100,7 @@ Authorization: Bearer {{token}}
 # oldestFirst (bool) — True sorts by creation time and ID ascending. False sorts descending.
 # cursor (string) — Continuation cursor from the previous page. Empty reads the first page. Use the same filters and sort order on subsequent pages.
 # limit (int32) — Page size. Nonpositive values use 50, and the maximum is 200.
+# includeBilling (bool)
 # @name ListAccounts
 POST {{host}}/cloud.v1.CloudService/ListAccounts
 Content-Type: application/json
@@ -1113,7 +1114,8 @@ Authorization: Bearer {{token}}
   "until": "0",
   "oldestFirst": false,
   "cursor": "<cursor>",
-  "limit": 0
+  "limit": 0,
+  "includeBilling": false
 }
 
 ### CreateAccount
@@ -1232,6 +1234,253 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {}
+
+### GetBillingCatalog
+# GetBillingCatalog reads the storefront or the administrative catalog.
+# admin (bool) — Administrators may request the complete configuration.
+# @name GetBillingCatalog
+POST {{host}}/cloud.v1.CloudService/GetBillingCatalog
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "admin": false
+}
+
+### UpdateBillingCatalog
+# UpdateBillingCatalog saves the administrative catalog.
+# catalog (cloud.v1.BillingCatalog)
+# @name UpdateBillingCatalog
+POST {{host}}/cloud.v1.CloudService/UpdateBillingCatalog
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "catalog": {
+    "revision": "0",
+    "currency": "<currency>",
+    "base": {
+      "personalAgent": false,
+      "storageBytes": "0",
+      "modelIds": []
+    },
+    "tiers": [],
+    "defaultTierId": "<defaultTierId>",
+    "topups": []
+  }
+}
+
+### ListBalanceEntries
+# ListBalanceEntries reads account balance changes.
+# admin (bool)
+# accountId (string)
+# kind (string)
+# from (int64)
+# until (int64)
+# cursor (string)
+# @name ListBalanceEntries
+POST {{host}}/cloud.v1.CloudService/ListBalanceEntries
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "admin": false,
+  "accountId": "<accountId>",
+  "kind": "<kind>",
+  "from": "0",
+  "until": "0",
+  "cursor": "<cursor>"
+}
+
+### CreateRedemptionCode
+# CreateRedemptionCode creates a subscription or balance code.
+# code (cloud.v1.RedemptionCode)
+# @name CreateRedemptionCode
+POST {{host}}/cloud.v1.CloudService/CreateRedemptionCode
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "code": {
+    "code": "<code>",
+    "tierId": "<tierId>",
+    "duration": "<duration>",
+    "amount": "<amount>",
+    "maxUses": "0",
+    "perAccount": "0",
+    "expiresAt": "0",
+    "disabled": false,
+    "used": "0",
+    "createdAt": "0"
+  }
+}
+
+### SetRedemptionCodeStatus
+# SetRedemptionCodeStatus enables or disables a code.
+# code (string)
+# disabled (bool)
+# @name SetRedemptionCodeStatus
+POST {{host}}/cloud.v1.CloudService/SetRedemptionCodeStatus
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "code": "<code>",
+  "disabled": false
+}
+
+### ListRedemptionCodes
+# ListRedemptionCodes lists codes and their usage.
+# before (int64)
+# search (string)
+# @name ListRedemptionCodes
+POST {{host}}/cloud.v1.CloudService/ListRedemptionCodes
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "before": "0",
+  "search": "<search>"
+}
+
+### ListBillingOrders
+# ListBillingOrders lists purchases and redemptions.
+# admin (bool)
+# accountId (string)
+# kind (string)
+# state (string)
+# code (string)
+# before (int64)
+# id (string)
+# @name ListBillingOrders
+POST {{host}}/cloud.v1.CloudService/ListBillingOrders
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "admin": false,
+  "accountId": "<accountId>",
+  "kind": "<kind>",
+  "state": "<state>",
+  "code": "<code>",
+  "before": "0",
+  "id": "<id>"
+}
+
+### PreviewBillingOrder
+# PreviewBillingOrder quotes a purchase or redemption.
+# purchase (cloud.v1.BillingPurchase)
+# @name PreviewBillingOrder
+POST {{host}}/cloud.v1.CloudService/PreviewBillingOrder
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "purchase": {
+    "tierId": "<tierId>",
+    "offerId": "<offerId>",
+    "topupId": "<topupId>",
+    "amount": "<amount>",
+    "code": "<code>"
+  }
+}
+
+### CreateBillingOrder
+# CreateBillingOrder places an order using a confirmed quote.
+# purchase (cloud.v1.BillingPurchase)
+# token (string)
+# idempotencyKey (string)
+# provider (string)
+# @name CreateBillingOrder
+POST {{host}}/cloud.v1.CloudService/CreateBillingOrder
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "purchase": {
+    "tierId": "<tierId>",
+    "offerId": "<offerId>",
+    "topupId": "<topupId>",
+    "amount": "<amount>",
+    "code": "<code>"
+  },
+  "token": "<token>",
+  "idempotencyKey": "<idempotencyKey>",
+  "provider": "<provider>"
+}
+
+### ResolveDebugPayment
+# ResolveDebugPayment simulates a payment outcome.
+# id (string)
+# result (string)
+# @name ResolveDebugPayment
+POST {{host}}/cloud.v1.CloudService/ResolveDebugPayment
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "result": "<result>"
+}
+
+### GetBillingPreferences
+# GetBillingPreferences lists available payment methods and automatic charges.
+# @name GetBillingPreferences
+POST {{host}}/cloud.v1.CloudService/GetBillingPreferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateBillingPreferences
+# UpdateBillingPreferences configures automatic billing.
+# preferences (cloud.v1.BillingPreferences)
+# section (string) — renew, topup or debug. Omit to replace all sections.
+# @name UpdateBillingPreferences
+POST {{host}}/cloud.v1.CloudService/UpdateBillingPreferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "preferences": {
+    "autoRenew": false,
+    "offerId": "<offerId>",
+    "autoTopup": false,
+    "threshold": "<threshold>",
+    "target": "<target>",
+    "renewalStatus": "<renewalStatus>",
+    "topupStatus": "<topupStatus>",
+    "renewalPrice": "<renewalPrice>",
+    "providers": [],
+    "debugResult": "<debugResult>",
+    "debugRefund": "<debugRefund>"
+  },
+  "section": "<section>"
+}
 
 ### GetMyBillingOverview
 # GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
@@ -2987,7 +3236,8 @@ Authorization: Bearer {{token}}
       "channelName": "<channelName>",
       "keyName": "<keyName>",
       "labelKind": "<labelKind>"
-    }
+    },
+    "subscriptionOnly": false
   }
 }
 

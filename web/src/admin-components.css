@@ -2,6 +2,54 @@
   min-width: 0;
 }
 
+[data-admin='accounts'] > .workspace-table {
+  container: account-list / inline-size;
+}
+
+@container account-list (min-width: 61rem) {
+  td:is([data-column='角色'], [data-column='状态']) { white-space: nowrap; }
+  td:is([data-column='到期时间'], [data-column='创建时间']) { min-width: 8rem; }
+  td:is([data-column='余额'], [data-column='当前档位']) { min-width: 6rem; }
+}
+
+@container account-list (width < 61rem) {
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody { display: grid; }
+  .workspace-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace-table tbody tr:last-child { border-bottom: 0; }
+  .panel-table.workspace-table tbody td {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .admin-content[data-admin='accounts'] .panel-table.workspace-table tr > td[data-column='账号']:first-child {
+    grid-area: 1 / 1 / 2 / -1;
+    padding-inline-end: 44px;
+  }
+  .admin-content .panel-table.workspace-table td:last-child[data-column='操作'] {
+    grid-area: 1 / -2;
+    justify-self: end;
+  }
+  tbody td:not(:first-child, :last-child)::before {
+    content: attr(data-column);
+    display: block;
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 0.7857rem;
+  }
+}
+
+@container account-list (38rem <= width < 61rem) {
+  .workspace-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 .admin-detail .settings-group + .settings-group {
   margin-block-start: 0;
 }

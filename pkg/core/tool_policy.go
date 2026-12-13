@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"slices"
+
+	"clara/pkg/model/schema"
 )
 
 // ToolAuthorizer can deny a validated call before it reaches the tool.
@@ -48,4 +50,26 @@ func cloneSchema(input map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+// ToolDefinitions returns exactly the function declarations used for model
+// requests, without local dispatch properties such as parallelism and timeout.
+func ToolDefinitions(items []AgentTool) []ToolInfo {
+	tools := filterAgentTools(items, nil, false)
+	out := make([]ToolInfo, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, toolDefinition(t))
+	}
+	return out
+}
+
+func toolDefinition(t AgentTool) ToolInfo {
+	info := t.Info()
+	input := info.InputSchema
+	if input == nil {
+		input = map[string]any{"type": "object", "properties": info.Parameters, "required": info.Required}
+	}
+	input = cloneSchema(input)
+	schema.Normalize(input)
+	return ToolInfo{Name: info.Name, Description: info.Description, InputSchema: input}
 }

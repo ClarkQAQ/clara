@@ -95,15 +95,13 @@ func TestPlanImplementationPTY(t *testing.T) {
 			p.await(t, 0, "Plan mode (Shift+Tab to cycle)")
 			p.send(t, "Original planning context\r")
 			planRequest := nextRequest()
-			for _, name := range []string{"exec_command", "write_stdin"} {
+			for _, name := range []string{"exec_command", "write_stdin", "spawn_agent", "subagent_task"} {
 				if !strings.Contains(planRequest, `"name":"`+name+`"`) {
 					t.Errorf("Plan mode omitted %s", name)
 				}
 			}
-			for _, name := range []string{"write", "update_plan"} {
-				if strings.Contains(planRequest, `"name":"`+name+`"`) {
-					t.Errorf("Plan mode exposed %s", name)
-				}
+			if !strings.Contains(planRequest, "Current mode: plan") {
+				t.Fatal("planning request omitted the active mode")
 			}
 			p.await(t, 0, "# Example plan")
 			if output := p.output(); strings.Contains(output, "Implement this plan?") || strings.Contains(output, "<proposed_") {
@@ -146,7 +144,8 @@ func TestPlanImplementationPTY(t *testing.T) {
 				p.send(t, "\r")
 			}
 			request := nextRequest()
-			if !strings.Contains(request, `"name":"write"`) || !strings.Contains(request, "Implement the approved plan") {
+			if !strings.Contains(request, `"name":"write"`) || !strings.Contains(request, "Implement the approved plan") ||
+				strings.LastIndex(request, "Current mode: execute") <= strings.LastIndex(request, "Current mode: plan") {
 				t.Fatal("approval did not start an Agent turn")
 			}
 			if strings.Contains(request, "Original planning context") == fresh || !strings.Contains(request, "# Revised plan") {

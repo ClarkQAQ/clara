@@ -253,7 +253,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 		if err := ensureIdle(ctx, tx, conversation); err != nil {
 			return err
 		}
-		if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
+		if err := s.canSubmit(ctx, tx, chat); err != nil {
 			return err
 		}
 		candidate, err := continueCandidate(ctx, tx, chat)
@@ -287,7 +287,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 		if selection != nil {
 			alias := selection.Alias
 			if s.SelectModel != nil {
-				alias, err = s.SelectModel(ctx, tx, alias, selection.Effort)
+				alias, err = s.SelectModel(ctx, tx, account, alias, selection.Effort)
 				if err != nil {
 					return err
 				}

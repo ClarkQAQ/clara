@@ -43,11 +43,11 @@ func catalogCacheFixture(t *testing.T) (*Service, Channel) {
 func TestVisibleCatalogCache(t *testing.T) {
 	ctx := t.Context()
 	service, channel := catalogCacheFixture(t)
-	values, defaultAlias, err := service.Models(ctx)
+	values, defaultAlias, err := service.Models(ctx, "reader")
 	if err != nil || len(values) != 0 || defaultAlias != "" {
 		t.Fatalf("empty agent catalog: %+v, %q (%v)", values, defaultAlias, err)
 	}
-	if _, err := service.SelectModel(ctx, nil, "", ""); !errors.Is(err, ErrModel) {
+	if _, err := service.SelectModel(ctx, nil, "reader", "", ""); !errors.Is(err, ErrModel) {
 		t.Fatalf("select from an empty agent catalog: %v", err)
 	}
 	target := Candidate{ChannelID: channel.ID, Model: "primary"}
@@ -111,7 +111,7 @@ func TestVisibleCatalogCache(t *testing.T) {
 	if out := request(""); out.Code != http.StatusUnauthorized {
 		t.Fatalf("cached API directory bypassed authorization: %d", out.Code)
 	}
-	values, defaultAlias, err = service.Models(ctx)
+	values, defaultAlias, err = service.Models(ctx, "reader")
 	if err != nil || len(values) != 2 || values[0].ID != "agent" || values[1].ID != "shared" || defaultAlias != "agent" {
 		t.Fatalf("agent models: %+v, %q (%v)", values, defaultAlias, err)
 	}
@@ -123,13 +123,13 @@ func TestVisibleCatalogCache(t *testing.T) {
 	values[0].Price.WeeklySchedule.Rules[0].Weekdays[0] = 7
 	values[0].Price.WeeklySchedule.Rules[0].Input = "modified"
 	values[0].Price.WeeklySchedule.Rules[0].TimeRanges[0].StartTime = "modified"
-	values, _, err = service.Models(ctx)
+	values, _, err = service.Models(ctx, "reader")
 	if err != nil || values[0].Modalities[0] != "text" || values[0].Efforts[0] != "high" || values[0].ReasoningLevels[0].DisplayName != "High" ||
 		values[0].Candidates[0].Model != "primary" || values[0].Price.Input != "1" || values[0].Price.WeeklySchedule.Rules[0].Weekdays[0] != 1 ||
 		values[0].Price.WeeklySchedule.Rules[0].Input != "2" || values[0].Price.WeeklySchedule.Rules[0].TimeRanges[0].StartTime != "08:00" || queries.Load() != 2 {
 		t.Fatalf("cache was altered by a caller or did not retain both audiences: %+v (queries %d, error %v)", values, queries.Load(), err)
 	}
-	if selected, err := service.SelectModel(ctx, nil, "", "high"); err != nil || selected != "agent" || queries.Load() != 2 {
+	if selected, err := service.SelectModel(ctx, nil, "reader", "", "high"); err != nil || selected != "agent" || queries.Load() != 2 {
 		t.Fatalf("selection missed the agent catalog cache: %q (%v), queries: %d", selected, err, queries.Load())
 	}
 	language, err := service.AgentModel(ctx, "reader", "agent", "high")
@@ -138,7 +138,7 @@ func TestVisibleCatalogCache(t *testing.T) {
 	}
 	_, _, modalities := language.(*agentModel).ModelLimits()
 	modalities[0] = "modified"
-	if routed, err := service.model(ctx, "agent", true); err != nil || routed.Modalities[0] != "text" {
+	if routed, err := service.model(ctx, "reader", "agent", true); err != nil || routed.Modalities[0] != "text" {
 		t.Fatalf("model limits exposed the cached route: %+v (%v)", routed, err)
 	}
 
@@ -147,7 +147,7 @@ func TestVisibleCatalogCache(t *testing.T) {
 		if err := tx.ManagedModel.DeleteOneID(agentEntry.ID).Exec(ctx); err != nil {
 			return err
 		}
-		if _, err := service.SelectModel(ctx, tx, agentEntry.ID, "high"); !errors.Is(err, ErrModel) {
+		if _, err := service.SelectModel(ctx, tx, "reader", agentEntry.ID, "high"); !errors.Is(err, ErrModel) {
 			return errors.New("selection missed the uncommitted change")
 		}
 		return rollback
@@ -167,7 +167,7 @@ func TestVisibleCatalogCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertAPI("agent", "api", "shared")
-	values, defaultAlias, err = service.Models(ctx)
+	values, defaultAlias, err = service.Models(ctx, "reader")
 	if err != nil || len(values) != 1 || values[0].ID != "shared" || defaultAlias != "shared" {
 		t.Fatalf("agent directory remained stale after commit: %+v, %q (%v)", values, defaultAlias, err)
 	}
@@ -185,19 +185,19 @@ func TestDemoModelCatalog(t *testing.T) {
 		Candidates: []Candidate{{ChannelID: channel.ID, Model: "primary"}}}); err != nil {
 		t.Fatal(err)
 	}
-	values, defaultAlias, err := service.Models(ctx)
+	values, defaultAlias, err := service.Models(ctx, "reader")
 	if err != nil || len(values) != 1 || values[0].ID != "demo" || defaultAlias != "demo" ||
 		!slices.Equal(values[0].Efforts, []string{"low", "medium", "high"}) {
 		t.Fatalf("demo agent catalog: %+v, %q (%v)", values, defaultAlias, err)
 	}
-	if selected, err := service.SelectModel(ctx, nil, "", "medium"); err != nil || selected != "demo" {
+	if selected, err := service.SelectModel(ctx, nil, "reader", "", "medium"); err != nil || selected != "demo" {
 		t.Fatalf("demo model selection: %q (%v)", selected, err)
 	}
 	values, err = service.cachedModels(ctx, catalogAPI)
 	if err != nil || len(values) != 1 || values[0].ID != "managed" {
 		t.Fatalf("API catalog in demo mode: %+v (%v)", values, err)
 	}
-	if _, err := service.model(ctx, "demo", false); !ent.IsNotFound(err) {
+	if _, err := service.model(ctx, "reader", "demo", false); !ent.IsNotFound(err) {
 		t.Fatalf("demo unexpectedly resolved for the API: %v", err)
 	}
 }
@@ -231,7 +231,7 @@ func TestVisibleCatalogCacheFillAndRoutingWrite(t *testing.T) {
 	}))
 	read := make(chan error, 1)
 	go func() {
-		_, _, err := service.Models(ctx)
+		_, _, err := service.Models(ctx, "reader")
 		read <- err
 	}()
 	select {
@@ -255,7 +255,7 @@ func TestVisibleCatalogCacheFillAndRoutingWrite(t *testing.T) {
 	if err := <-written; err != nil {
 		t.Fatal(err)
 	}
-	models, _, err := service.Models(ctx)
+	models, _, err := service.Models(ctx, "reader")
 	if err != nil || len(models) != 1 || models[0].ID != value.ID || models[0].Active != 1 {
 		t.Fatalf("routing commit left a stale cached model: %+v (%v)", models, err)
 	}

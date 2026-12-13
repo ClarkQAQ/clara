@@ -85,16 +85,8 @@ func TestApprovedPlanContinuesInTheSameTurnUntilVerified(t *testing.T) {
 		t.Fatalf("approval changed conversation mode: %v", err)
 	}
 	fixture := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		var text strings.Builder
-		for _, msg := range call.Prompt {
-			for _, part := range msg.Content {
-				if value, ok := model.AsMessagePart[model.TextPart](part); ok {
-					text.WriteString(value.Text)
-				}
-			}
-		}
-		if !strings.Contains(text.String(), "Verified delivery") {
-			t.Error("approved plan is missing from execution context")
+		if strings.Count(promptLayerText(call, model.MessageRoleUser), "Verified delivery") != 1 {
+			t.Error("approved plan is missing or duplicated in execution context")
 		}
 		return func(yield func(model.StreamPart) bool) {
 			if step == 2 {

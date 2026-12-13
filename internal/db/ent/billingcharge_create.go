@@ -58,6 +58,34 @@ func (_c *BillingChargeCreate) SetBalanceAmount(v string) *BillingChargeCreate {
 	return _c
 }
 
+// SetModelAlias sets the "model_alias" field.
+func (_c *BillingChargeCreate) SetModelAlias(v string) *BillingChargeCreate {
+	_c.mutation.SetModelAlias(v)
+	return _c
+}
+
+// SetNillableModelAlias sets the "model_alias" field if the given value is not nil.
+func (_c *BillingChargeCreate) SetNillableModelAlias(v *string) *BillingChargeCreate {
+	if v != nil {
+		_c.SetModelAlias(*v)
+	}
+	return _c
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (_c *BillingChargeCreate) SetBalanceAfter(v string) *BillingChargeCreate {
+	_c.mutation.SetBalanceAfter(v)
+	return _c
+}
+
+// SetNillableBalanceAfter sets the "balance_after" field if the given value is not nil.
+func (_c *BillingChargeCreate) SetNillableBalanceAfter(v *string) *BillingChargeCreate {
+	if v != nil {
+		_c.SetBalanceAfter(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *BillingChargeCreate) SetCreatedAt(v int64) *BillingChargeCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -82,6 +110,7 @@ func (_c *BillingChargeCreate) Mutation() *BillingChargeMutation {
 
 // Save creates the BillingCharge in the database.
 func (_c *BillingChargeCreate) Save(ctx context.Context) (*BillingCharge, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -107,6 +136,18 @@ func (_c *BillingChargeCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *BillingChargeCreate) defaults() {
+	if _, ok := _c.mutation.ModelAlias(); !ok {
+		v := billingcharge.DefaultModelAlias
+		_c.mutation.SetModelAlias(v)
+	}
+	if _, ok := _c.mutation.BalanceAfter(); !ok {
+		v := billingcharge.DefaultBalanceAfter
+		_c.mutation.SetBalanceAfter(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *BillingChargeCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
@@ -126,6 +167,12 @@ func (_c *BillingChargeCreate) check() error {
 	}
 	if _, ok := _c.mutation.BalanceAmount(); !ok {
 		return &ValidationError{Name: "balance_amount", err: errors.New(`ent: missing required field "BillingCharge.balance_amount"`)}
+	}
+	if _, ok := _c.mutation.ModelAlias(); !ok {
+		return &ValidationError{Name: "model_alias", err: errors.New(`ent: missing required field "BillingCharge.model_alias"`)}
+	}
+	if _, ok := _c.mutation.BalanceAfter(); !ok {
+		return &ValidationError{Name: "balance_after", err: errors.New(`ent: missing required field "BillingCharge.balance_after"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "BillingCharge.created_at"`)}
@@ -185,6 +232,14 @@ func (_c *BillingChargeCreate) createSpec() (*BillingCharge, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.BalanceAmount(); ok {
 		_spec.SetField(billingcharge.FieldBalanceAmount, field.TypeString, value)
 		_node.BalanceAmount = value
+	}
+	if value, ok := _c.mutation.ModelAlias(); ok {
+		_spec.SetField(billingcharge.FieldModelAlias, field.TypeString, value)
+		_node.ModelAlias = value
+	}
+	if value, ok := _c.mutation.BalanceAfter(); ok {
+		_spec.SetField(billingcharge.FieldBalanceAfter, field.TypeString, value)
+		_node.BalanceAfter = value
 	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(billingcharge.FieldCreatedAt, field.TypeInt64, value)
@@ -328,6 +383,30 @@ func (u *BillingChargeUpsert) SetBalanceAmount(v string) *BillingChargeUpsert {
 // UpdateBalanceAmount sets the "balance_amount" field to the value that was provided on create.
 func (u *BillingChargeUpsert) UpdateBalanceAmount() *BillingChargeUpsert {
 	u.SetExcluded(billingcharge.FieldBalanceAmount)
+	return u
+}
+
+// SetModelAlias sets the "model_alias" field.
+func (u *BillingChargeUpsert) SetModelAlias(v string) *BillingChargeUpsert {
+	u.Set(billingcharge.FieldModelAlias, v)
+	return u
+}
+
+// UpdateModelAlias sets the "model_alias" field to the value that was provided on create.
+func (u *BillingChargeUpsert) UpdateModelAlias() *BillingChargeUpsert {
+	u.SetExcluded(billingcharge.FieldModelAlias)
+	return u
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (u *BillingChargeUpsert) SetBalanceAfter(v string) *BillingChargeUpsert {
+	u.Set(billingcharge.FieldBalanceAfter, v)
+	return u
+}
+
+// UpdateBalanceAfter sets the "balance_after" field to the value that was provided on create.
+func (u *BillingChargeUpsert) UpdateBalanceAfter() *BillingChargeUpsert {
+	u.SetExcluded(billingcharge.FieldBalanceAfter)
 	return u
 }
 
@@ -481,6 +560,34 @@ func (u *BillingChargeUpsertOne) UpdateBalanceAmount() *BillingChargeUpsertOne {
 	})
 }
 
+// SetModelAlias sets the "model_alias" field.
+func (u *BillingChargeUpsertOne) SetModelAlias(v string) *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetModelAlias(v)
+	})
+}
+
+// UpdateModelAlias sets the "model_alias" field to the value that was provided on create.
+func (u *BillingChargeUpsertOne) UpdateModelAlias() *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateModelAlias()
+	})
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (u *BillingChargeUpsertOne) SetBalanceAfter(v string) *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetBalanceAfter(v)
+	})
+}
+
+// UpdateBalanceAfter sets the "balance_after" field to the value that was provided on create.
+func (u *BillingChargeUpsertOne) UpdateBalanceAfter() *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateBalanceAfter()
+	})
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (u *BillingChargeUpsertOne) SetCreatedAt(v int64) *BillingChargeUpsertOne {
 	return u.Update(func(s *BillingChargeUpsert) {
@@ -554,6 +661,7 @@ func (_c *BillingChargeCreateBulk) Save(ctx context.Context) ([]*BillingCharge, 
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*BillingChargeMutation)
 				if !ok {
@@ -796,6 +904,34 @@ func (u *BillingChargeUpsertBulk) SetBalanceAmount(v string) *BillingChargeUpser
 func (u *BillingChargeUpsertBulk) UpdateBalanceAmount() *BillingChargeUpsertBulk {
 	return u.Update(func(s *BillingChargeUpsert) {
 		s.UpdateBalanceAmount()
+	})
+}
+
+// SetModelAlias sets the "model_alias" field.
+func (u *BillingChargeUpsertBulk) SetModelAlias(v string) *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetModelAlias(v)
+	})
+}
+
+// UpdateModelAlias sets the "model_alias" field to the value that was provided on create.
+func (u *BillingChargeUpsertBulk) UpdateModelAlias() *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateModelAlias()
+	})
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (u *BillingChargeUpsertBulk) SetBalanceAfter(v string) *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetBalanceAfter(v)
+	})
+}
+
+// UpdateBalanceAfter sets the "balance_after" field to the value that was provided on create.
+func (u *BillingChargeUpsertBulk) UpdateBalanceAfter() *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateBalanceAfter()
 	})
 }
 

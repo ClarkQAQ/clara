@@ -42,12 +42,7 @@ type questionInput struct {
 }
 
 func (s *Service) questionTool(ctx context.Context, j job, usage *model.Usage) tool.Tool {
-	description := "Ask one to three related questions, with or without choices. Set a positive timeout_ms to post asynchronously. Use 1 for the shortest wait. The answer arrives as a regular user message that quotes the question."
-	if j.inPlanMode() {
-		description += " Omit timeout_ms or set it to 0 only for a blocking decision. The synchronous tool result maps question IDs to answers. Skipped questions are omitted."
-	} else {
-		description += " Execution Mode requires a positive timeout_ms."
-	}
+	const description = "Ask one to three related questions, with or without choices. Set a positive timeout_ms to post asynchronously. Use 1 for the shortest wait. The answer arrives as a regular user message that quotes the question. Execution Mode requires a positive timeout_ms. In Plan Mode only, omit timeout_ms or set it to 0 for a blocking decision. The synchronous tool result maps question IDs to answers. Skipped questions are omitted."
 	definition := tool.Definition{Name: questionToolName, Description: description, Effects: []tool.Effect{tool.EffectInteraction}}
 	base := tool.Func(definition, func(context.Context, questionInput) (tool.Result, error) { return tool.Result{}, nil })
 	return callTool{Tool: base, invoke: func(toolCtx context.Context, call model.ToolCall) (tool.Result, error) {

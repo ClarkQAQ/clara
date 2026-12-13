@@ -207,7 +207,7 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 			if pending != nil {
 				return ErrStalePlan
 			}
-			if err := s.canSubmit(ctx, tx, account, conversation); err != nil {
+			if err := s.canSubmit(ctx, tx, chat); err != nil {
 				return err
 			}
 			if chat.Paused {
@@ -224,7 +224,7 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 			}
 			alias, effort := chat.ModelAlias, chat.ReasoningEffort
 			if s.SelectModel != nil {
-				alias, err = s.SelectModel(ctx, tx, alias, effort)
+				alias, err = s.SelectModel(ctx, tx, chat.AccountID, alias, effort)
 				if err != nil {
 					return err
 				}

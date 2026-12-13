@@ -967,9 +967,11 @@ type ManagedModel struct {
 	// Key ID selected in manual mode.
 	ActiveKeyId string `protobuf:"bytes,15,opt,name=active_key_id,json=activeKeyId,proto3" json:"active_key_id,omitempty"`
 	// Current available targets resolved by the server. Omitted when none are available.
-	ActiveTarget  *RoutingOption `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ActiveTarget *RoutingOption `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
+	// Require a subscription granting access to this model.
+	SubscriptionOnly bool `protobuf:"varint,17,opt,name=subscription_only,json=subscriptionOnly,proto3" json:"subscription_only,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ManagedModel) Reset() {
@@ -1112,6 +1114,13 @@ func (x *ManagedModel) GetActiveTarget() *RoutingOption {
 		return x.ActiveTarget
 	}
 	return nil
+}
+
+func (x *ManagedModel) GetSubscriptionOnly() bool {
+	if x != nil {
+		return x.SubscriptionOnly
+	}
+	return false
 }
 
 // ListModelChannelsRequest lists model channels as an administrator.
@@ -2356,7 +2365,7 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"cache_read\x18\x03 \x01(\tR\tcacheRead\x12\x16\n" +
 	"\x06output\x18\x04 \x01(\tR\x06output\x12K\n" +
 	"\x0fweekly_schedule\x18\x05 \x01(\v2\".cloud.v1.WeeklyModelPriceScheduleR\x0eweeklySchedule\x12\x12\n" +
-	"\x04name\x18\x06 \x01(\tR\x04name\"\x8c\x05\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\"\xb9\x05\n" +
 	"\fManagedModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1f\n" +
@@ -2379,7 +2388,8 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\brevision\x18\r \x01(\x03R\brevision\x12C\n" +
 	"\x10reasoning_levels\x18\x0e \x03(\v2\x18.cloud.v1.ReasoningLevelR\x0freasoningLevels\x12\"\n" +
 	"\ractive_key_id\x18\x0f \x01(\tR\vactiveKeyId\x12<\n" +
-	"\ractive_target\x18\x10 \x01(\v2\x17.cloud.v1.RoutingOptionR\factiveTarget\"\x1a\n" +
+	"\ractive_target\x18\x10 \x01(\v2\x17.cloud.v1.RoutingOptionR\factiveTarget\x12+\n" +
+	"\x11subscription_only\x18\x11 \x01(\bR\x10subscriptionOnly\"\x1a\n" +
 	"\x18ListModelChannelsRequest\"O\n" +
 	"\x19ListModelChannelsResponse\x122\n" +
 	"\bchannels\x18\x01 \x03(\v2\x16.cloud.v1.ModelChannelR\bchannels\"J\n" +

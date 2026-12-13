@@ -130,52 +130,45 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				t.Fatalf("foreign device exposed to the Agent: %+v", foreign)
 			}
 			if test.plan {
-				for _, tool := range []string{"exec_command", "write", "copy", "edit", "pwd"} {
-					if items[tool] != nil {
-						t.Fatalf("planning advertised %s", tool)
-					}
-				}
-				unknown, err := invoke("read", map[string]any{"path": remote("unverified", name)})
-				if err == nil && !unknown.IsError {
-					t.Fatalf("planning read from an unverified device: %+v", unknown)
-				}
+				check("read", map[string]any{"path": remote("unverified", name)}, "remote agent fixture")
+				check("glob", map[string]any{"path": remote("unverified", remoteRoot), "pattern": "*.txt"}, "workspace.txt")
+				check("grep", map[string]any{"path": remote("unverified", remoteRoot), "query": "remote agent"}, "remote agent fixture")
 				connections, _, err := s.Devices.ListWithKeys(ctx, "one")
 				if err != nil {
 					t.Fatal(err)
 				}
 				for _, item := range connections {
-					if item.Alias == "unverified" && item.Fingerprint != "" {
-						t.Fatal("planning recorded a host fingerprint")
+					if item.Alias == "unverified" && item.Fingerprint != fingerprint {
+						t.Fatal("planning did not capture the device fingerprint")
 					}
 				}
-			} else {
-				location := remote("fixture", remoteRoot)
-				check("pwd", map[string]any{"path": location}, location)
-				if cwd() != location {
-					t.Fatalf("active workspace: %q, want %q", cwd(), location)
+			}
+			location := remote("fixture", remoteRoot)
+			check("pwd", map[string]any{"path": location}, location)
+			if cwd() != location {
+				t.Fatalf("active workspace: %q, want %q", cwd(), location)
+			}
+			check("read", map[string]any{"path": "workspace.txt"}, "remote agent fixture")
+			if test.name == "ordinary" {
+				file := filepath.Join(remoteRoot, "anchor-fixture.txt")
+				if err := os.WriteFile(file, []byte("first\n"), 0600); err != nil {
+					t.Fatal(err)
 				}
-				check("read", map[string]any{"path": "workspace.txt"}, "remote agent fixture")
-				if test.name == "ordinary" {
-					file := filepath.Join(remoteRoot, "anchor-fixture.txt")
-					if err := os.WriteFile(file, []byte("first\n"), 0600); err != nil {
-						t.Fatal(err)
-					}
-					initial := check("read", map[string]any{"path": "anchor-fixture.txt", "anchored": true}, "\n1:first")
-					header, _, _ := strings.Cut(initial, "\n")
-					added := check("edit", map[string]any{"input": header + "\nPUT >1:\n+added"}, "\n2:added")
-					header, _, _ = strings.Cut(added, "\n")
-					check("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+updated"}, "\n1:updated")
-					if body, err := os.ReadFile(file); err != nil || string(body) != "updated\nadded\n" {
-						t.Fatalf("unexpected remote file body: %q, %v", body, err)
-					}
+				initial := check("read", map[string]any{"path": "anchor-fixture.txt", "anchored": true}, "\n1:first")
+				header, _, _ := strings.Cut(initial, "\n")
+				added := check("edit", map[string]any{"input": header + "\nPUT >1:\n+added"}, "\n2:added")
+				header, _, _ = strings.Cut(added, "\n")
+				check("edit", map[string]any{"input": header + "\nPUT 1.=1:\n+updated"}, "\n1:updated")
+				if body, err := os.ReadFile(file); err != nil || string(body) != "updated\nadded\n" {
+					t.Fatalf("unexpected remote file body: %q, %v", body, err)
 				}
-				check("exec_command", map[string]any{"cmd": "echo fixture"}, "fixture SSH exec")
-				check("exec_command", map[string]any{"workdir": "local:///mnt/space", "cmd": "cat workspace.txt"}, test.localText)
-				if !test.resident {
-					destination := "local:///mnt/space/copied-" + test.name + ".txt"
-					check("copy", map[string]any{"from": remote("fixture", name), "to": destination}, "Copied ")
-					check("read", map[string]any{"path": destination}, "remote agent fixture")
-				}
+			}
+			check("exec_command", map[string]any{"cmd": "echo fixture"}, "fixture SSH exec")
+			check("exec_command", map[string]any{"workdir": "local:///mnt/space", "cmd": "cat workspace.txt"}, test.localText)
+			if !test.resident && !test.plan {
+				destination := "local:///mnt/space/copied-" + test.name + ".txt"
+				check("copy", map[string]any{"from": remote("fixture", name), "to": destination}, "Copied ")
+				check("read", map[string]any{"path": destination}, "remote agent fixture")
 			}
 			text := check("read", map[string]any{"path": "/mnt/space/workspace.txt", "anchored": true}, test.localText)
 			if !test.resident && !strings.HasPrefix(text, "[/mnt/space/workspace.txt#") {
@@ -183,6 +176,71 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			}
 		})
 	}
+	t.Run("delegated-exploration-in-plan", func(t *testing.T) {
+		chat := ordinaryTest(t, s)
+		if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		location := remote("fixture", remoteRoot)
+		capture := &capturedPromptModel{}
+		capture.reply = func(ctx context.Context, call model.Call, step int) (model.StreamResponse, error) {
+			if !tool.InPlanMode(ctx) {
+				t.Errorf("model call %d lost the parent plan mode", step)
+			}
+			switch step {
+			case 1:
+				return knowledgeFixtureCall(t, "pwd", map[string]any{"path": location}), nil
+			case 2:
+				requirePromptText(t, memoryToolResult(t, call, "pwd"), location)
+				return knowledgeFixtureCall(t, "subagent_task", map[string]any{
+					"task_name": "inspect", "role": "researcher", "message": "Inspect this workspace.",
+				}), nil
+			case 3:
+				return nil, &model.ProviderError{StatusCode: 502, ResponseHeaders: map[string]string{"retry-after-ms": "1"}}
+			case 4:
+				requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Current mode: plan")
+				requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "<cwd>"+location+"</cwd>")
+				return knowledgeFixtureCall(t, "read", map[string]any{"path": "workspace.txt"}), nil
+			case 5:
+				return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "echo fixture"}), nil
+			case 6:
+				return knowledgeFixtureCall(t, "pwd", map[string]any{"path": "local:///mnt/space"}), nil
+			case 7:
+				return residentTextStream("Research finished."), nil
+			case 8:
+				return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "echo fixture"}), nil
+			case 9:
+				return knowledgeFixtureCall(t, "write", map[string]any{"path": "blocked.txt", "content": "blocked"}), nil
+			case 10:
+				denied, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](questionTestResults(call)["write-fixture"])
+				if !ok || denied.Error == nil || !strings.Contains(denied.Error.Error(), "Plan Mode") {
+					t.Errorf("planning write did not hit the tool authorizer: %+v", denied)
+				}
+				return residentTextStream("Ready."), nil
+			}
+			return nil, errors.New("unexpected model call")
+		}
+		s.Model = capture
+		submitTest(t, s, chat.ID, "Delegate the inspection", "steer")
+		if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+		if len(capture.calls) != 10 {
+			t.Fatalf("model received %d calls, want 10", len(capture.calls))
+		}
+		requirePromptText(t, memoryToolResult(t, capture.calls[4], "read"), "remote agent fixture")
+		requirePromptText(t, memoryToolResult(t, capture.calls[5], "exec_command"), "fixture SSH exec")
+		requirePromptText(t, memoryToolResult(t, capture.calls[6], "pwd"), "local:///mnt/space")
+		requirePromptText(t, memoryToolResult(t, capture.calls[7], "subagent_task"), "Research finished.")
+		requirePromptText(t, memoryToolResult(t, capture.calls[8], "exec_command"), "fixture SSH exec")
+		saved, err := s.Get(ctx, "one", chat.ID)
+		if err != nil || saved.Cwd != location {
+			t.Fatalf("delegation lost the parent's persistent working directory: %+v, %v", saved, err)
+		}
+		if _, err := os.Stat(filepath.Join(remoteRoot, "blocked.txt")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("plan wrote a remote file: %v", err)
+		}
+	})
 	t.Run("image-view-in-plan", func(t *testing.T) {
 		ctx := t.Context()
 		const filename = "\u622a\u56fe.png"
@@ -211,11 +269,11 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				if !promptTool(call, imageViewToolName) {
 					t.Fatal("planning did not advertise image_view")
 				}
-				return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": remote("unverified", name)}), nil
+				return knowledgeFixtureCall(t, imageViewToolName, map[string]any{"path": remote("foreign", name)}), nil
 			case 2:
 				denied, ok := model.AsToolResultOutputType[model.ToolResultOutputContentError](questionTestResults(call)[imageViewToolName+"-fixture"])
 				if len(imageParts(call.Prompt)) != 0 || !ok || denied.Error == nil || !strings.Contains(denied.Error.Error(), "cannot be opened") {
-					t.Fatal("planning opened an image from an unverified device")
+					t.Fatal("planning opened an image from a foreign device")
 				}
 				return residentPartsStream(
 					model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "pinned-fixture", ToolCallName: imageViewToolName, ToolCallInput: `{"path":"` + filename + `"}`},

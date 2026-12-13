@@ -139,10 +139,8 @@ type RuntimeAgentSettings struct {
 	MaxConcurrentTurns int64                  `protobuf:"varint,1,opt,name=max_concurrent_turns,json=maxConcurrentTurns,proto3" json:"max_concurrent_turns,omitempty"`
 	// Zero means unlimited.
 	QuotaConcurrentTurns int64 `protobuf:"varint,2,opt,name=quota_concurrent_turns,json=quotaConcurrentTurns,proto3" json:"quota_concurrent_turns,omitempty"`
-	// Zero means unlimited.
-	QuotaTokensPerMonth int64 `protobuf:"varint,3,opt,name=quota_tokens_per_month,json=quotaTokensPerMonth,proto3" json:"quota_tokens_per_month,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *RuntimeAgentSettings) Reset() {
@@ -189,19 +187,10 @@ func (x *RuntimeAgentSettings) GetQuotaConcurrentTurns() int64 {
 	return 0
 }
 
-func (x *RuntimeAgentSettings) GetQuotaTokensPerMonth() int64 {
-	if x != nil {
-		return x.QuotaTokensPerMonth
-	}
-	return 0
-}
-
-// RuntimeStorageSettings configures file limits, per-account quotas, and trash retention.
+// RuntimeStorageSettings configures file limits and trash retention.
 type RuntimeStorageSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	MaxFileBytes int64                  `protobuf:"varint,1,opt,name=max_file_bytes,json=maxFileBytes,proto3" json:"max_file_bytes,omitempty"`
-	// Zero means unlimited.
-	QuotaStorageBytes int64 `protobuf:"varint,2,opt,name=quota_storage_bytes,json=quotaStorageBytes,proto3" json:"quota_storage_bytes,omitempty"`
 	// Go duration string, such as 168h.
 	TrashRetention string `protobuf:"bytes,3,opt,name=trash_retention,json=trashRetention,proto3" json:"trash_retention,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -241,13 +230,6 @@ func (*RuntimeStorageSettings) Descriptor() ([]byte, []int) {
 func (x *RuntimeStorageSettings) GetMaxFileBytes() int64 {
 	if x != nil {
 		return x.MaxFileBytes
-	}
-	return 0
-}
-
-func (x *RuntimeStorageSettings) GetQuotaStorageBytes() int64 {
-	if x != nil {
-		return x.QuotaStorageBytes
 	}
 	return 0
 }
@@ -407,68 +389,6 @@ func (x *RuntimeSpeechSettings) GetMaxAudioBytes() int64 {
 	return 0
 }
 
-type RuntimeBillingSettings struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Tiers []*SubscriptionTier    `protobuf:"bytes,1,rep,name=tiers,proto3" json:"tiers,omitempty"`
-	// Specified by deployment configuration.
-	Currency string `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	// Tier assigned to newly created accounts. Empty means no automatic subscription.
-	DefaultTierId string `protobuf:"bytes,3,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RuntimeBillingSettings) Reset() {
-	*x = RuntimeBillingSettings{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RuntimeBillingSettings) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RuntimeBillingSettings) ProtoMessage() {}
-
-func (x *RuntimeBillingSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RuntimeBillingSettings.ProtoReflect.Descriptor instead.
-func (*RuntimeBillingSettings) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *RuntimeBillingSettings) GetTiers() []*SubscriptionTier {
-	if x != nil {
-		return x.Tiers
-	}
-	return nil
-}
-
-func (x *RuntimeBillingSettings) GetCurrency() string {
-	if x != nil {
-		return x.Currency
-	}
-	return ""
-}
-
-func (x *RuntimeBillingSettings) GetDefaultTierId() string {
-	if x != nil {
-		return x.DefaultTierId
-	}
-	return ""
-}
-
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 type RuntimeSettings struct {
 	state    protoimpl.MessageState  `protogen:"open.v1"`
@@ -478,8 +398,7 @@ type RuntimeSettings struct {
 	Storage  *RuntimeStorageSettings `protobuf:"bytes,4,opt,name=storage,proto3" json:"storage,omitempty"`
 	Speech   *RuntimeSpeechSettings  `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
 	// Whether the deployment has a speech service connection configured.
-	SpeechConfigured bool                    `protobuf:"varint,6,opt,name=speech_configured,json=speechConfigured,proto3" json:"speech_configured,omitempty"`
-	Billing          *RuntimeBillingSettings `protobuf:"bytes,7,opt,name=billing,proto3" json:"billing,omitempty"`
+	SpeechConfigured bool `protobuf:"varint,6,opt,name=speech_configured,json=speechConfigured,proto3" json:"speech_configured,omitempty"`
 	// Whether the deployment has a Nostr AuthZEN gateway configured.
 	NostrAuthzenConfigured bool `protobuf:"varint,8,opt,name=nostr_authzen_configured,json=nostrAuthzenConfigured,proto3" json:"nostr_authzen_configured,omitempty"`
 	unknownFields          protoimpl.UnknownFields
@@ -488,7 +407,7 @@ type RuntimeSettings struct {
 
 func (x *RuntimeSettings) Reset() {
 	*x = RuntimeSettings{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -500,7 +419,7 @@ func (x *RuntimeSettings) String() string {
 func (*RuntimeSettings) ProtoMessage() {}
 
 func (x *RuntimeSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -513,7 +432,7 @@ func (x *RuntimeSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeSettings.ProtoReflect.Descriptor instead.
 func (*RuntimeSettings) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{6}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RuntimeSettings) GetRevision() int64 {
@@ -558,13 +477,6 @@ func (x *RuntimeSettings) GetSpeechConfigured() bool {
 	return false
 }
 
-func (x *RuntimeSettings) GetBilling() *RuntimeBillingSettings {
-	if x != nil {
-		return x.Billing
-	}
-	return nil
-}
-
 func (x *RuntimeSettings) GetNostrAuthzenConfigured() bool {
 	if x != nil {
 		return x.NostrAuthzenConfigured
@@ -580,7 +492,7 @@ type GetRuntimeSettingsRequest struct {
 
 func (x *GetRuntimeSettingsRequest) Reset() {
 	*x = GetRuntimeSettingsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +504,7 @@ func (x *GetRuntimeSettingsRequest) String() string {
 func (*GetRuntimeSettingsRequest) ProtoMessage() {}
 
 func (x *GetRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +517,7 @@ func (x *GetRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRuntimeSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetRuntimeSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{7}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{6}
 }
 
 type GetRuntimeSettingsResponse struct {
@@ -617,7 +529,7 @@ type GetRuntimeSettingsResponse struct {
 
 func (x *GetRuntimeSettingsResponse) Reset() {
 	*x = GetRuntimeSettingsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -629,7 +541,7 @@ func (x *GetRuntimeSettingsResponse) String() string {
 func (*GetRuntimeSettingsResponse) ProtoMessage() {}
 
 func (x *GetRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +554,7 @@ func (x *GetRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRuntimeSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetRuntimeSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
@@ -659,14 +571,13 @@ type RuntimeSettingsPatch struct {
 	Agent         *RuntimeAgentSettings   `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	Storage       *RuntimeStorageSettings `protobuf:"bytes,3,opt,name=storage,proto3" json:"storage,omitempty"`
 	Speech        *RuntimeSpeechSettings  `protobuf:"bytes,4,opt,name=speech,proto3" json:"speech,omitempty"`
-	Billing       *RuntimeBillingSettings `protobuf:"bytes,5,opt,name=billing,proto3" json:"billing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RuntimeSettingsPatch) Reset() {
 	*x = RuntimeSettingsPatch{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +589,7 @@ func (x *RuntimeSettingsPatch) String() string {
 func (*RuntimeSettingsPatch) ProtoMessage() {}
 
 func (x *RuntimeSettingsPatch) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +602,7 @@ func (x *RuntimeSettingsPatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeSettingsPatch.ProtoReflect.Descriptor instead.
 func (*RuntimeSettingsPatch) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RuntimeSettingsPatch) GetAccount() *RuntimeAccountSettings {
@@ -722,13 +633,6 @@ func (x *RuntimeSettingsPatch) GetSpeech() *RuntimeSpeechSettings {
 	return nil
 }
 
-func (x *RuntimeSettingsPatch) GetBilling() *RuntimeBillingSettings {
-	if x != nil {
-		return x.Billing
-	}
-	return nil
-}
-
 type UpdateRuntimeSettingsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Revision int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
@@ -746,7 +650,7 @@ type UpdateRuntimeSettingsRequest struct {
 
 func (x *UpdateRuntimeSettingsRequest) Reset() {
 	*x = UpdateRuntimeSettingsRequest{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -758,7 +662,7 @@ func (x *UpdateRuntimeSettingsRequest) String() string {
 func (*UpdateRuntimeSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -771,7 +675,7 @@ func (x *UpdateRuntimeSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRuntimeSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRuntimeSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateRuntimeSettingsRequest) GetRevision() int64 {
@@ -876,7 +780,7 @@ type UpdateRuntimeSettingsResponse struct {
 
 func (x *UpdateRuntimeSettingsResponse) Reset() {
 	*x = UpdateRuntimeSettingsResponse{}
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[11]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -888,7 +792,7 @@ func (x *UpdateRuntimeSettingsResponse) String() string {
 func (*UpdateRuntimeSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[11]
+	mi := &file_cloud_v1_runtime_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -901,7 +805,7 @@ func (x *UpdateRuntimeSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRuntimeSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRuntimeSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
@@ -915,21 +819,19 @@ var File_cloud_v1_runtime_settings_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\x1a\x16cloud/v1/billing.proto\"\xb9\x01\n" +
+	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\"\xb9\x01\n" +
 	"\x16RuntimeAccountSettings\x12\"\n" +
 	"\fregistration\x18\x01 \x01(\bR\fregistration\x12\x1f\n" +
 	"\vsession_ttl\x18\x02 \x01(\tR\n" +
 	"sessionTtl\x12F\n" +
 	"\x0fnostr_admission\x18\x03 \x01(\x0e2\x18.cloud.v1.NostrAdmissionH\x00R\x0enostrAdmission\x88\x01\x01B\x12\n" +
-	"\x10_nostr_admission\"\xb3\x01\n" +
+	"\x10_nostr_admission\"\x9c\x01\n" +
 	"\x14RuntimeAgentSettings\x120\n" +
 	"\x14max_concurrent_turns\x18\x01 \x01(\x03R\x12maxConcurrentTurns\x124\n" +
-	"\x16quota_concurrent_turns\x18\x02 \x01(\x03R\x14quotaConcurrentTurns\x123\n" +
-	"\x16quota_tokens_per_month\x18\x03 \x01(\x03R\x13quotaTokensPerMonth\"\x97\x01\n" +
+	"\x16quota_concurrent_turns\x18\x02 \x01(\x03R\x14quotaConcurrentTurnsJ\x04\b\x03\x10\x04R\x16quota_tokens_per_month\"\x82\x01\n" +
 	"\x16RuntimeStorageSettings\x12$\n" +
-	"\x0emax_file_bytes\x18\x01 \x01(\x03R\fmaxFileBytes\x12.\n" +
-	"\x13quota_storage_bytes\x18\x02 \x01(\x03R\x11quotaStorageBytes\x12'\n" +
-	"\x0ftrash_retention\x18\x03 \x01(\tR\x0etrashRetention\":\n" +
+	"\x0emax_file_bytes\x18\x01 \x01(\x03R\fmaxFileBytes\x12'\n" +
+	"\x0ftrash_retention\x18\x03 \x01(\tR\x0etrashRetentionJ\x04\b\x02\x10\x03R\x13quota_storage_bytes\":\n" +
 	"\x12RuntimeSpeechVoice\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x96\x02\n" +
@@ -940,29 +842,23 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\tcfg_scale\x18\x04 \x01(\x01R\bcfgScale\x12\x12\n" +
 	"\x04seed\x18\x05 \x01(\x03R\x04seed\x12'\n" +
 	"\x0frequest_timeout\x18\x06 \x01(\tR\x0erequestTimeout\x12&\n" +
-	"\x0fmax_audio_bytes\x18\a \x01(\x03R\rmaxAudioBytes\"\x8e\x01\n" +
-	"\x16RuntimeBillingSettings\x120\n" +
-	"\x05tiers\x18\x01 \x03(\v2\x1a.cloud.v1.SubscriptionTierR\x05tiers\x12\x1a\n" +
-	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12&\n" +
-	"\x0fdefault_tier_id\x18\x03 \x01(\tR\rdefaultTierId\"\xb7\x03\n" +
+	"\x0fmax_audio_bytes\x18\a \x01(\x03R\rmaxAudioBytes\"\x8a\x03\n" +
 	"\x0fRuntimeSettings\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12:\n" +
 	"\aaccount\x18\x02 \x01(\v2 .cloud.v1.RuntimeAccountSettingsR\aaccount\x124\n" +
 	"\x05agent\x18\x03 \x01(\v2\x1e.cloud.v1.RuntimeAgentSettingsR\x05agent\x12:\n" +
 	"\astorage\x18\x04 \x01(\v2 .cloud.v1.RuntimeStorageSettingsR\astorage\x127\n" +
 	"\x06speech\x18\x05 \x01(\v2\x1f.cloud.v1.RuntimeSpeechSettingsR\x06speech\x12+\n" +
-	"\x11speech_configured\x18\x06 \x01(\bR\x10speechConfigured\x12:\n" +
-	"\abilling\x18\a \x01(\v2 .cloud.v1.RuntimeBillingSettingsR\abilling\x128\n" +
-	"\x18nostr_authzen_configured\x18\b \x01(\bR\x16nostrAuthzenConfigured\"\x1b\n" +
+	"\x11speech_configured\x18\x06 \x01(\bR\x10speechConfigured\x128\n" +
+	"\x18nostr_authzen_configured\x18\b \x01(\bR\x16nostrAuthzenConfiguredJ\x04\b\a\x10\bR\abilling\"\x1b\n" +
 	"\x19GetRuntimeSettingsRequest\"S\n" +
 	"\x1aGetRuntimeSettingsResponse\x125\n" +
-	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\xb9\x02\n" +
+	"\bsettings\x18\x01 \x01(\v2\x19.cloud.v1.RuntimeSettingsR\bsettings\"\x8c\x02\n" +
 	"\x14RuntimeSettingsPatch\x12:\n" +
 	"\aaccount\x18\x01 \x01(\v2 .cloud.v1.RuntimeAccountSettingsR\aaccount\x124\n" +
 	"\x05agent\x18\x02 \x01(\v2\x1e.cloud.v1.RuntimeAgentSettingsR\x05agent\x12:\n" +
 	"\astorage\x18\x03 \x01(\v2 .cloud.v1.RuntimeStorageSettingsR\astorage\x127\n" +
-	"\x06speech\x18\x04 \x01(\v2\x1f.cloud.v1.RuntimeSpeechSettingsR\x06speech\x12:\n" +
-	"\abilling\x18\x05 \x01(\v2 .cloud.v1.RuntimeBillingSettingsR\abilling\"\xea\x02\n" +
+	"\x06speech\x18\x04 \x01(\v2\x1f.cloud.v1.RuntimeSpeechSettingsR\x06speechJ\x04\b\x05\x10\x06R\abilling\"\xea\x02\n" +
 	"\x1cUpdateRuntimeSettingsRequest\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12<\n" +
 	"\aaccount\x18\x02 \x01(\v2 .cloud.v1.RuntimeAccountSettingsH\x00R\aaccount\x126\n" +
@@ -991,7 +887,7 @@ func file_cloud_v1_runtime_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_runtime_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_cloud_v1_runtime_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_cloud_v1_runtime_settings_proto_goTypes = []any{
 	(NostrAdmission)(0),                   // 0: cloud.v1.NostrAdmission
 	(*RuntimeAccountSettings)(nil),        // 1: cloud.v1.RuntimeAccountSettings
@@ -999,41 +895,36 @@ var file_cloud_v1_runtime_settings_proto_goTypes = []any{
 	(*RuntimeStorageSettings)(nil),        // 3: cloud.v1.RuntimeStorageSettings
 	(*RuntimeSpeechVoice)(nil),            // 4: cloud.v1.RuntimeSpeechVoice
 	(*RuntimeSpeechSettings)(nil),         // 5: cloud.v1.RuntimeSpeechSettings
-	(*RuntimeBillingSettings)(nil),        // 6: cloud.v1.RuntimeBillingSettings
-	(*RuntimeSettings)(nil),               // 7: cloud.v1.RuntimeSettings
-	(*GetRuntimeSettingsRequest)(nil),     // 8: cloud.v1.GetRuntimeSettingsRequest
-	(*GetRuntimeSettingsResponse)(nil),    // 9: cloud.v1.GetRuntimeSettingsResponse
-	(*RuntimeSettingsPatch)(nil),          // 10: cloud.v1.RuntimeSettingsPatch
-	(*UpdateRuntimeSettingsRequest)(nil),  // 11: cloud.v1.UpdateRuntimeSettingsRequest
-	(*UpdateRuntimeSettingsResponse)(nil), // 12: cloud.v1.UpdateRuntimeSettingsResponse
-	(*SubscriptionTier)(nil),              // 13: cloud.v1.SubscriptionTier
+	(*RuntimeSettings)(nil),               // 6: cloud.v1.RuntimeSettings
+	(*GetRuntimeSettingsRequest)(nil),     // 7: cloud.v1.GetRuntimeSettingsRequest
+	(*GetRuntimeSettingsResponse)(nil),    // 8: cloud.v1.GetRuntimeSettingsResponse
+	(*RuntimeSettingsPatch)(nil),          // 9: cloud.v1.RuntimeSettingsPatch
+	(*UpdateRuntimeSettingsRequest)(nil),  // 10: cloud.v1.UpdateRuntimeSettingsRequest
+	(*UpdateRuntimeSettingsResponse)(nil), // 11: cloud.v1.UpdateRuntimeSettingsResponse
 }
 var file_cloud_v1_runtime_settings_proto_depIdxs = []int32{
 	0,  // 0: cloud.v1.RuntimeAccountSettings.nostr_admission:type_name -> cloud.v1.NostrAdmission
 	4,  // 1: cloud.v1.RuntimeSpeechSettings.voices:type_name -> cloud.v1.RuntimeSpeechVoice
-	13, // 2: cloud.v1.RuntimeBillingSettings.tiers:type_name -> cloud.v1.SubscriptionTier
-	1,  // 3: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
-	2,  // 4: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	3,  // 5: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	5,  // 6: cloud.v1.RuntimeSettings.speech:type_name -> cloud.v1.RuntimeSpeechSettings
-	6,  // 7: cloud.v1.RuntimeSettings.billing:type_name -> cloud.v1.RuntimeBillingSettings
-	7,  // 8: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	1,  // 9: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
-	2,  // 10: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	3,  // 11: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	5,  // 12: cloud.v1.RuntimeSettingsPatch.speech:type_name -> cloud.v1.RuntimeSpeechSettings
-	6,  // 13: cloud.v1.RuntimeSettingsPatch.billing:type_name -> cloud.v1.RuntimeBillingSettings
-	1,  // 14: cloud.v1.UpdateRuntimeSettingsRequest.account:type_name -> cloud.v1.RuntimeAccountSettings
-	2,  // 15: cloud.v1.UpdateRuntimeSettingsRequest.agent:type_name -> cloud.v1.RuntimeAgentSettings
-	3,  // 16: cloud.v1.UpdateRuntimeSettingsRequest.storage:type_name -> cloud.v1.RuntimeStorageSettings
-	5,  // 17: cloud.v1.UpdateRuntimeSettingsRequest.speech:type_name -> cloud.v1.RuntimeSpeechSettings
-	10, // 18: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
-	7,  // 19: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	1,  // 2: cloud.v1.RuntimeSettings.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 3: cloud.v1.RuntimeSettings.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 4: cloud.v1.RuntimeSettings.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	5,  // 5: cloud.v1.RuntimeSettings.speech:type_name -> cloud.v1.RuntimeSpeechSettings
+	6,  // 6: cloud.v1.GetRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
+	1,  // 7: cloud.v1.RuntimeSettingsPatch.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 8: cloud.v1.RuntimeSettingsPatch.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 9: cloud.v1.RuntimeSettingsPatch.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	5,  // 10: cloud.v1.RuntimeSettingsPatch.speech:type_name -> cloud.v1.RuntimeSpeechSettings
+	1,  // 11: cloud.v1.UpdateRuntimeSettingsRequest.account:type_name -> cloud.v1.RuntimeAccountSettings
+	2,  // 12: cloud.v1.UpdateRuntimeSettingsRequest.agent:type_name -> cloud.v1.RuntimeAgentSettings
+	3,  // 13: cloud.v1.UpdateRuntimeSettingsRequest.storage:type_name -> cloud.v1.RuntimeStorageSettings
+	5,  // 14: cloud.v1.UpdateRuntimeSettingsRequest.speech:type_name -> cloud.v1.RuntimeSpeechSettings
+	9,  // 15: cloud.v1.UpdateRuntimeSettingsRequest.patch:type_name -> cloud.v1.RuntimeSettingsPatch
+	6,  // 16: cloud.v1.UpdateRuntimeSettingsResponse.settings:type_name -> cloud.v1.RuntimeSettings
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_runtime_settings_proto_init() }
@@ -1041,9 +932,8 @@ func file_cloud_v1_runtime_settings_proto_init() {
 	if File_cloud_v1_runtime_settings_proto != nil {
 		return
 	}
-	file_cloud_v1_billing_proto_init()
 	file_cloud_v1_runtime_settings_proto_msgTypes[0].OneofWrappers = []any{}
-	file_cloud_v1_runtime_settings_proto_msgTypes[10].OneofWrappers = []any{
+	file_cloud_v1_runtime_settings_proto_msgTypes[9].OneofWrappers = []any{
 		(*UpdateRuntimeSettingsRequest_Account)(nil),
 		(*UpdateRuntimeSettingsRequest_Agent)(nil),
 		(*UpdateRuntimeSettingsRequest_Storage)(nil),
@@ -1056,7 +946,7 @@ func file_cloud_v1_runtime_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_runtime_settings_proto_rawDesc), len(file_cloud_v1_runtime_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   12,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

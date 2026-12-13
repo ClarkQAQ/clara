@@ -113,6 +113,34 @@ func (_u *BillingChargeUpdate) SetNillableBalanceAmount(v *string) *BillingCharg
 	return _u
 }
 
+// SetModelAlias sets the "model_alias" field.
+func (_u *BillingChargeUpdate) SetModelAlias(v string) *BillingChargeUpdate {
+	_u.mutation.SetModelAlias(v)
+	return _u
+}
+
+// SetNillableModelAlias sets the "model_alias" field if the given value is not nil.
+func (_u *BillingChargeUpdate) SetNillableModelAlias(v *string) *BillingChargeUpdate {
+	if v != nil {
+		_u.SetModelAlias(*v)
+	}
+	return _u
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (_u *BillingChargeUpdate) SetBalanceAfter(v string) *BillingChargeUpdate {
+	_u.mutation.SetBalanceAfter(v)
+	return _u
+}
+
+// SetNillableBalanceAfter sets the "balance_after" field if the given value is not nil.
+func (_u *BillingChargeUpdate) SetNillableBalanceAfter(v *string) *BillingChargeUpdate {
+	if v != nil {
+		_u.SetBalanceAfter(*v)
+	}
+	return _u
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_u *BillingChargeUpdate) SetCreatedAt(v int64) *BillingChargeUpdate {
 	_u.mutation.ResetCreatedAt()
@@ -217,6 +245,12 @@ func (_u *BillingChargeUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.BalanceAmount(); ok {
 		_spec.SetField(billingcharge.FieldBalanceAmount, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ModelAlias(); ok {
+		_spec.SetField(billingcharge.FieldModelAlias, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BalanceAfter(); ok {
+		_spec.SetField(billingcharge.FieldBalanceAfter, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(billingcharge.FieldCreatedAt, field.TypeInt64, value)
@@ -359,6 +393,34 @@ func (_u *BillingChargeUpdateOne) SetNillableBalanceAmount(v *string) *BillingCh
 	return _u
 }
 
+// SetModelAlias sets the "model_alias" field.
+func (_u *BillingChargeUpdateOne) SetModelAlias(v string) *BillingChargeUpdateOne {
+	_u.mutation.SetModelAlias(v)
+	return _u
+}
+
+// SetNillableModelAlias sets the "model_alias" field if the given value is not nil.
+func (_u *BillingChargeUpdateOne) SetNillableModelAlias(v *string) *BillingChargeUpdateOne {
+	if v != nil {
+		_u.SetModelAlias(*v)
+	}
+	return _u
+}
+
+// SetBalanceAfter sets the "balance_after" field.
+func (_u *BillingChargeUpdateOne) SetBalanceAfter(v string) *BillingChargeUpdateOne {
+	_u.mutation.SetBalanceAfter(v)
+	return _u
+}
+
+// SetNillableBalanceAfter sets the "balance_after" field if the given value is not nil.
+func (_u *BillingChargeUpdateOne) SetNillableBalanceAfter(v *string) *BillingChargeUpdateOne {
+	if v != nil {
+		_u.SetBalanceAfter(*v)
+	}
+	return _u
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_u *BillingChargeUpdateOne) SetCreatedAt(v int64) *BillingChargeUpdateOne {
 	_u.mutation.ResetCreatedAt()
@@ -493,6 +555,12 @@ func (_u *BillingChargeUpdateOne) sqlSave(ctx context.Context) (_node *BillingCh
 	}
 	if value, ok := _u.mutation.BalanceAmount(); ok {
 		_spec.SetField(billingcharge.FieldBalanceAmount, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ModelAlias(); ok {
+		_spec.SetField(billingcharge.FieldModelAlias, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BalanceAfter(); ok {
+		_spec.SetField(billingcharge.FieldBalanceAfter, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(billingcharge.FieldCreatedAt, field.TypeInt64, value)

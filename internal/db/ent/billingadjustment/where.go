@@ -79,6 +79,21 @@ func BalanceDelta(v string) predicate.BillingAdjustment {
 	return predicate.BillingAdjustment(sql.FieldEQ(FieldBalanceDelta, v))
 }
 
+// Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
+func Kind(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEQ(FieldKind, v))
+}
+
+// Reference applies equality check predicate on the "reference" field. It's identical to ReferenceEQ.
+func Reference(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEQ(FieldReference, v))
+}
+
+// BalanceAfter applies equality check predicate on the "balance_after" field. It's identical to BalanceAfterEQ.
+func BalanceAfter(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEQ(FieldBalanceAfter, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v int64) predicate.BillingAdjustment {
 	return predicate.BillingAdjustment(sql.FieldEQ(FieldCreatedAt, v))
@@ -407,6 +422,201 @@ func BalanceDeltaEqualFold(v string) predicate.BillingAdjustment {
 // BalanceDeltaContainsFold applies the ContainsFold predicate on the "balance_delta" field.
 func BalanceDeltaContainsFold(v string) predicate.BillingAdjustment {
 	return predicate.BillingAdjustment(sql.FieldContainsFold(FieldBalanceDelta, v))
+}
+
+// KindEQ applies the EQ predicate on the "kind" field.
+func KindEQ(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEQ(FieldKind, v))
+}
+
+// KindNEQ applies the NEQ predicate on the "kind" field.
+func KindNEQ(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldNEQ(FieldKind, v))
+}
+
+// KindIn applies the In predicate on the "kind" field.
+func KindIn(vs ...string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldIn(FieldKind, vs...))
+}
+
+// KindNotIn applies the NotIn predicate on the "kind" field.
+func KindNotIn(vs ...string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// KindGT applies the GT predicate on the "kind" field.
+func KindGT(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldGT(FieldKind, v))
+}
+
+// KindGTE applies the GTE predicate on the "kind" field.
+func KindGTE(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldGTE(FieldKind, v))
+}
+
+// KindLT applies the LT predicate on the "kind" field.
+func KindLT(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldLT(FieldKind, v))
+}
+
+// KindLTE applies the LTE predicate on the "kind" field.
+func KindLTE(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldLTE(FieldKind, v))
+}
+
+// KindContains applies the Contains predicate on the "kind" field.
+func KindContains(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldContains(FieldKind, v))
+}
+
+// KindHasPrefix applies the HasPrefix predicate on the "kind" field.
+func KindHasPrefix(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldHasPrefix(FieldKind, v))
+}
+
+// KindHasSuffix applies the HasSuffix predicate on the "kind" field.
+func KindHasSuffix(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldHasSuffix(FieldKind, v))
+}
+
+// KindEqualFold applies the EqualFold predicate on the "kind" field.
+func KindEqualFold(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEqualFold(FieldKind, v))
+}
+
+// KindContainsFold applies the ContainsFold predicate on the "kind" field.
+func KindContainsFold(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldContainsFold(FieldKind, v))
+}
+
+// ReferenceEQ applies the EQ predicate on the "reference" field.
+func ReferenceEQ(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEQ(FieldReference, v))
+}
+
+// ReferenceNEQ applies the NEQ predicate on the "reference" field.
+func ReferenceNEQ(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldNEQ(FieldReference, v))
+}
+
+// ReferenceIn applies the In predicate on the "reference" field.
+func ReferenceIn(vs ...string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldIn(FieldReference, vs...))
+}
+
+// ReferenceNotIn applies the NotIn predicate on the "reference" field.
+func ReferenceNotIn(vs ...string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldNotIn(FieldReference, vs...))
+}
+
+// ReferenceGT applies the GT predicate on the "reference" field.
+func ReferenceGT(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldGT(FieldReference, v))
+}
+
+// ReferenceGTE applies the GTE predicate on the "reference" field.
+func ReferenceGTE(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldGTE(FieldReference, v))
+}
+
+// ReferenceLT applies the LT predicate on the "reference" field.
+func ReferenceLT(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldLT(FieldReference, v))
+}
+
+// ReferenceLTE applies the LTE predicate on the "reference" field.
+func ReferenceLTE(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldLTE(FieldReference, v))
+}
+
+// ReferenceContains applies the Contains predicate on the "reference" field.
+func ReferenceContains(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldContains(FieldReference, v))
+}
+
+// ReferenceHasPrefix applies the HasPrefix predicate on the "reference" field.
+func ReferenceHasPrefix(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldHasPrefix(FieldReference, v))
+}
+
+// ReferenceHasSuffix applies the HasSuffix predicate on the "reference" field.
+func ReferenceHasSuffix(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldHasSuffix(FieldReference, v))
+}
+
+// ReferenceEqualFold applies the EqualFold predicate on the "reference" field.
+func ReferenceEqualFold(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEqualFold(FieldReference, v))
+}
+
+// ReferenceContainsFold applies the ContainsFold predicate on the "reference" field.
+func ReferenceContainsFold(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldContainsFold(FieldReference, v))
+}
+
+// BalanceAfterEQ applies the EQ predicate on the "balance_after" field.
+func BalanceAfterEQ(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEQ(FieldBalanceAfter, v))
+}
+
+// BalanceAfterNEQ applies the NEQ predicate on the "balance_after" field.
+func BalanceAfterNEQ(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldNEQ(FieldBalanceAfter, v))
+}
+
+// BalanceAfterIn applies the In predicate on the "balance_after" field.
+func BalanceAfterIn(vs ...string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldIn(FieldBalanceAfter, vs...))
+}
+
+// BalanceAfterNotIn applies the NotIn predicate on the "balance_after" field.
+func BalanceAfterNotIn(vs ...string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldNotIn(FieldBalanceAfter, vs...))
+}
+
+// BalanceAfterGT applies the GT predicate on the "balance_after" field.
+func BalanceAfterGT(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldGT(FieldBalanceAfter, v))
+}
+
+// BalanceAfterGTE applies the GTE predicate on the "balance_after" field.
+func BalanceAfterGTE(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldGTE(FieldBalanceAfter, v))
+}
+
+// BalanceAfterLT applies the LT predicate on the "balance_after" field.
+func BalanceAfterLT(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldLT(FieldBalanceAfter, v))
+}
+
+// BalanceAfterLTE applies the LTE predicate on the "balance_after" field.
+func BalanceAfterLTE(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldLTE(FieldBalanceAfter, v))
+}
+
+// BalanceAfterContains applies the Contains predicate on the "balance_after" field.
+func BalanceAfterContains(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldContains(FieldBalanceAfter, v))
+}
+
+// BalanceAfterHasPrefix applies the HasPrefix predicate on the "balance_after" field.
+func BalanceAfterHasPrefix(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldHasPrefix(FieldBalanceAfter, v))
+}
+
+// BalanceAfterHasSuffix applies the HasSuffix predicate on the "balance_after" field.
+func BalanceAfterHasSuffix(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldHasSuffix(FieldBalanceAfter, v))
+}
+
+// BalanceAfterEqualFold applies the EqualFold predicate on the "balance_after" field.
+func BalanceAfterEqualFold(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldEqualFold(FieldBalanceAfter, v))
+}
+
+// BalanceAfterContainsFold applies the ContainsFold predicate on the "balance_after" field.
+func BalanceAfterContainsFold(v string) predicate.BillingAdjustment {
+	return predicate.BillingAdjustment(sql.FieldContainsFold(FieldBalanceAfter, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

@@ -15,7 +15,7 @@ import (
 
 func readModelCatalog(t *testing.T, service *Service, input string) modelCatalogPage {
 	t.Helper()
-	result, err := service.listModelsTool().Run(context.Background(), model.ToolCall{Name: "list_models", Input: input})
+	result, err := service.listModelsTool("one").Run(context.Background(), model.ToolCall{Name: "list_models", Input: input})
 	if err != nil || result.IsError {
 		t.Fatalf("list_models(%s): %+v, %v", input, result, err)
 	}
@@ -80,7 +80,7 @@ func TestListModelsLimitAndInvalidCursor(t *testing.T) {
 	for i := range models {
 		models[i].ID = fmt.Sprintf("model-%02d", i)
 	}
-	service := &Service{ListModels: func(context.Context) ([]relay.Model, string, error) { return models, "", nil }}
+	service := &Service{ListModels: func(context.Context, string) ([]relay.Model, string, error) { return models, "", nil }}
 	for _, test := range []struct {
 		input string
 		count int
@@ -94,7 +94,7 @@ func TestListModelsLimitAndInvalidCursor(t *testing.T) {
 			t.Fatalf("list_models(%s) returned %d entries and cursor %q", test.input, len(page.Models), page.NextCursor)
 		}
 	}
-	_, err := service.listModelsTool().Run(context.Background(), model.ToolCall{Name: "list_models", Input: `{"cursor":"invalid!"}`})
+	_, err := service.listModelsTool("one").Run(context.Background(), model.ToolCall{Name: "list_models", Input: `{"cursor":"invalid!"}`})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("malformed cursor returned %v", err)
 	}

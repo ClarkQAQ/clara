@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -23,15 +24,21 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 	type echo struct {
 		Text string `json:"text"`
 	}
-	sdk.AddTool(server, &sdk.Tool{Name: "echo", Description: "Echo input"},
+	sdk.AddTool(server, &sdk.Tool{Name: "echo", Description: "Echo input", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}},
 		func(_ context.Context, _ *sdk.CallToolRequest, input echo) (*sdk.CallToolResult, echo, error) {
 			return nil, input, nil
 		})
 	endpoint := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
 	defer endpoint.Close()
 
+	var catalog []modelapi.Tool
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
-		for _, message := range call.Prompt {
+		if catalog == nil {
+			catalog = call.Tools
+		} else if !reflect.DeepEqual(catalog, call.Tools) {
+			return nil, fmt.Errorf("MCP catalog changed between requests")
+		}
+		for _, message := range call.Prompt[prompt.ActiveTurn(call.Prompt):] {
 			if message.Role == modelapi.MessageRoleTool {
 				body, _ := json.Marshal(message)
 				if !strings.Contains(string(body), "MCP probe") {
@@ -58,8 +65,10 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 	if len(statuses) != 2 || statuses[0].OK || !statuses[1].OK || statuses[1].ToolCount != 1 {
 		t.Fatalf("MCP statuses %+v", statuses)
 	}
-	if result := finish(t, conversation, prompt.Execute, "Call MCP.").Response.Content.Text(); result != "MCP worked." {
-		t.Fatalf("MCP response %q", result)
+	for _, mode := range []prompt.Mode{prompt.Execute, prompt.Plan} {
+		if result := finish(t, conversation, mode, "Call MCP.").Response.Content.Text(); result != "MCP worked." {
+			t.Fatalf("MCP response in %s: %q", mode, result)
+		}
 	}
 }
 
@@ -73,6 +82,9 @@ func TestReviewChangesAreReadOnlyAndCoverWorktree(t *testing.T) {
 	kinds := []string{"staged", "unstaged", "untracked"}
 	expect := []string{"+staged change", "+unstaged change", "untracked.txt"}
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
+		if policy := contextText(call.Prompt); !strings.Contains(policy, "Current mode: review") || strings.Contains(policy, "<proposed_plan>") {
+			return nil, fmt.Errorf("review inherited planning instructions")
+		}
 		for _, tool := range call.Tools {
 			switch tool.GetName() {
 			case "exec_command", "write_stdin", "edit":

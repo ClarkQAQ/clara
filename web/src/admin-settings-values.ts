@@ -59,34 +59,6 @@ export function billingDurationSetting(form: FormData, name: string, label: stri
   return `${nanoseconds}ns`
 }
 
-export function billingSettingsInput(form: FormData, currency: string) {
-  const text = (key: string) => String(form.get(key) ?? '').trim()
-  const tiers = form.getAll('billingTier').map(value => {
-    const id = String(value)
-    const tier = `tier:${id}`
-    const name = text(`${tier}:name`)
-    if (!name) throw new DisplayError('请填写档位名称')
-    const unlimited = form.has(`${tier}:unlimited`)
-    const windows = form.getAll(`${tier}:window`).map(value => {
-      const id = String(value)
-      const window = `${tier}:window:${id}`
-      const name = text(`${window}:name`)
-      const amount = text(`${window}:amount`)
-      if (!name) throw new DisplayError('请填写额度名称')
-      return {
-        id, name, amount,
-        period: billingDurationSetting(form, `${window}:period`, '重置周期'),
-      }
-    })
-    if (!unlimited && windows.length === 0) throw new DisplayError(`请为「${name}」添加额度`)
-    return {
-      id, name, unlimited, windows,
-      defaultDuration: form.has(`${tier}:noExpiration`) ? unlimitedSubscriptionDuration : billingDurationSetting(form, `${tier}:duration`, '订阅时长'),
-    }
-  })
-  return {currency, tiers, defaultTierId: text('defaultTierId')}
-}
-
 export function byteSizeSetting(form: FormData, name: string, label: string, minimum = 0n, maximum = maxInt64) {
   return readQuantity(form, name, label, byteSizeUnits, '字节', minimum, maximum)
 }

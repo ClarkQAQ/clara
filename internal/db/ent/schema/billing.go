@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"encoding/json"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -8,6 +10,20 @@ import (
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
+
+type BillingCatalog struct{ ent.Schema }
+
+func (BillingCatalog) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Table("billing_catalog"), entsql.Checks(map[string]string{"billing_catalog_singleton": "id = 1"})}
+}
+
+func (BillingCatalog) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int64("id"),
+		field.Int64("revision").Default(0),
+		field.JSON("settings", json.RawMessage{}),
+	}
+}
 
 type BillingSubscription struct{ ent.Schema }
 
@@ -111,6 +127,9 @@ func (BillingAdjustment) Fields() []ent.Field {
 		field.String("input_hash"),
 		field.String("currency"),
 		field.String("balance_delta"),
+		field.String("kind").Default("adjustment"),
+		field.String("reference").Default(""),
+		field.String("balance_after").Default(""),
 		field.Int64("created_at"),
 	}
 }
@@ -124,6 +143,8 @@ func (BillingAdjustment) Edges() []ent.Edge {
 func (BillingAdjustment) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("account_id", "idempotency_key").Unique(),
+		index.Fields("account_id", "created_at", "id"),
+		index.Fields("created_at", "id"),
 	}
 }
 
@@ -142,6 +163,8 @@ func (BillingCharge) Fields() []ent.Field {
 		field.String("amount"),
 		field.String("quota_amount"),
 		field.String("balance_amount"),
+		field.String("model_alias").Default(""),
+		field.String("balance_after").Default(""),
 		field.Int64("created_at"),
 	}
 }
@@ -155,5 +178,6 @@ func (BillingCharge) Edges() []ent.Edge {
 func (BillingCharge) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("account_id", "created_at", "id"),
+		index.Fields("created_at", "id"),
 	}
 }

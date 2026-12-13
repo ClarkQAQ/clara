@@ -88,6 +88,7 @@ func requireImageViewPrivacy(t *testing.T, s *Service, conversation, turn, sourc
 		t.Fatal(err)
 	}
 	check("working history", working.History)
+	check("prompt window", working.PromptWindow)
 	events, err := s.DB.Event.Query().Where(event.ConversationIDEQ(conversation), event.TurnIDEQ(turn),
 		event.KindIn("tool.call", "tool.result")).All(ctx)
 	if err != nil {

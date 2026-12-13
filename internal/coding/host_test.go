@@ -41,8 +41,12 @@ func TestACPDiscoveryToolScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer withACP.Close()
-	if !hasDiscovery(withACP.items) || hasDiscovery(toolapi.PlanTools(withACP.items)) {
-		t.Fatal("ACP discovery should be available only in execution")
+	for _, mode := range []prompt.Mode{prompt.Execute, prompt.Plan} {
+		call := withACP.Call(mode, false)
+		_, prepared, err := call.PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+		if err != nil || !hasDiscovery(prepared.Tools) || !strings.Contains(contextText(prepared.Messages), "helper") {
+			t.Fatalf("ACP discovery unavailable in %s: %v", mode, err)
+		}
 	}
 	_, err = withACP.backend.Spawn(t.Context(), toolapi.TaskSpec{
 		Role: "general", Name: "local", Message: "continue", ResumeSessionID: "remote-id",
@@ -211,13 +215,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 				return nil, fmt.Errorf("unexpected context %s", hidden)
 			}
 		}
-		for _, tool := range call.Tools {
-			switch tool.GetName() {
-			case "write", "edit", "update_plan", "update_goal", "spawn_agent", "subagent_task":
-				return nil, fmt.Errorf("%s is visible in Plan mode", tool.GetName())
-			}
-		}
-		for _, expected := range []string{"# Command workflow", "without an additional read-only sandbox"} {
+		for _, expected := range []string{"# Command workflow", "without an additional read-only sandbox", "Current mode: plan", "SSH", "# Delegation"} {
 			if !strings.Contains(dynamic, expected) {
 				return nil, fmt.Errorf("missing Plan Mode guidance: %s", expected)
 			}
@@ -243,11 +241,11 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 	for _, item := range c.items {
 		info := item.Info()
 		switch info.Name {
-		case "write", "edit", "update_plan", "update_goal", "spawn_agent", "subagent_task":
+		case "write", "edit", "update_plan", "update_goal":
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); !errs.IsCode(err, errs.CodeForbidden) {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
-		case "exec_command", "write_stdin":
+		case "exec_command", "write_stdin", "spawn_agent", "subagent_task", "followup_task", "send_message", "wait_agent", "interrupt_agent", "close_agent":
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); err != nil {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
@@ -683,7 +681,7 @@ func TestActiveTurnCompactionContinuesWithoutReplayingTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	estimate, err := prompt.Measure("", prepared.Messages, toolDefinitions(prepared.Tools))
+	estimate, err := prompt.Measure("", prepared.Messages, core.ToolDefinitions(prepared.Tools))
 	if err != nil {
 		t.Fatal(err)
 	}

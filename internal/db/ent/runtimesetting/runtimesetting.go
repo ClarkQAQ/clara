@@ -23,12 +23,8 @@ const (
 	FieldMaxConcurrentTurns = "max_concurrent_turns"
 	// FieldQuotaConcurrentTurns holds the string denoting the quota_concurrent_turns field in the database.
 	FieldQuotaConcurrentTurns = "quota_concurrent_turns"
-	// FieldQuotaTokensPerMonth holds the string denoting the quota_tokens_per_month field in the database.
-	FieldQuotaTokensPerMonth = "quota_tokens_per_month"
 	// FieldMaxFileBytes holds the string denoting the max_file_bytes field in the database.
 	FieldMaxFileBytes = "max_file_bytes"
-	// FieldQuotaStorageBytes holds the string denoting the quota_storage_bytes field in the database.
-	FieldQuotaStorageBytes = "quota_storage_bytes"
 	// FieldTrashRetentionNs holds the string denoting the trash_retention_ns field in the database.
 	FieldTrashRetentionNs = "trash_retention_ns"
 	// FieldSpeechVoices holds the string denoting the speech_voices field in the database.
@@ -45,8 +41,6 @@ const (
 	FieldSpeechRequestTimeoutNs = "speech_request_timeout_ns"
 	// FieldSpeechMaxAudioBytes holds the string denoting the speech_max_audio_bytes field in the database.
 	FieldSpeechMaxAudioBytes = "speech_max_audio_bytes"
-	// FieldBilling holds the string denoting the billing field in the database.
-	FieldBilling = "billing"
 	// Table holds the table name of the runtimesetting in the database.
 	Table = "runtime_settings"
 )
@@ -60,9 +54,7 @@ var Columns = []string{
 	FieldNostrAdmission,
 	FieldMaxConcurrentTurns,
 	FieldQuotaConcurrentTurns,
-	FieldQuotaTokensPerMonth,
 	FieldMaxFileBytes,
-	FieldQuotaStorageBytes,
 	FieldTrashRetentionNs,
 	FieldSpeechVoices,
 	FieldSpeechDefaultVoice,
@@ -71,7 +63,6 @@ var Columns = []string{
 	FieldSpeechSeed,
 	FieldSpeechRequestTimeoutNs,
 	FieldSpeechMaxAudioBytes,
-	FieldBilling,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -129,19 +120,9 @@ func ByQuotaConcurrentTurns(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuotaConcurrentTurns, opts...).ToFunc()
 }
 
-// ByQuotaTokensPerMonth orders the results by the quota_tokens_per_month field.
-func ByQuotaTokensPerMonth(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldQuotaTokensPerMonth, opts...).ToFunc()
-}
-
 // ByMaxFileBytes orders the results by the max_file_bytes field.
 func ByMaxFileBytes(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMaxFileBytes, opts...).ToFunc()
-}
-
-// ByQuotaStorageBytes orders the results by the quota_storage_bytes field.
-func ByQuotaStorageBytes(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldQuotaStorageBytes, opts...).ToFunc()
 }
 
 // ByTrashRetentionNs orders the results by the trash_retention_ns field.

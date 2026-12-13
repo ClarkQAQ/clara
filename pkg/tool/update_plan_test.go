@@ -31,3 +31,35 @@ func TestTrackedPlanCompletion(t *testing.T) {
 		t.Fatalf("completed plan = %+v, result = %+v, %v", state, result, err)
 	}
 }
+
+func TestOrdinaryChecklistRejectsOutcomeOnlyFields(t *testing.T) {
+	ctx := t.Context()
+	store := &MemoryPlan{}
+	update := UpdatePlan(store)
+	result, err := update.Run(ctx, model.ToolCall{Input: `{"plan":[{"step":"Check","status":"in_progress"}]}`})
+	if err != nil || result.IsError {
+		t.Fatalf("checklist update = %+v, %v", result, err)
+	}
+	for _, input := range []string{`{}`, `{"plan":[],"summary":"Done"}`, `{"status":"completed","summary":"Verified"}`} {
+		if result, err := update.Run(ctx, model.ToolCall{Input: input}); err == nil && !result.IsError {
+			t.Errorf("ordinary checklist accepted %s", input)
+		}
+	}
+	if state, _ := store.GetPlan(ctx); len(state.Steps) != 1 || state.Steps[0].Step != "Check" {
+		t.Fatalf("invalid update changed the checklist: %+v", state)
+	}
+}
+
+func TestPlanExplorationAuthorizesOnlyReadOnlyMCP(t *testing.T) {
+	server := MCPTools{Server: "fixture"}
+	items := append(server.resourceTools(),
+		server.remoteTool(MCPTool{Server: "fixture", Name: "inspect", ReadOnly: true}),
+		server.remoteTool(MCPTool{Server: "fixture", Name: "change"}))
+	for _, item := range items {
+		info := item.Info()
+		err := PlanExploration(t.Context(), info, model.ToolCall{})
+		if (err != nil) != (info.Name == "mcp__fixture__change") {
+			t.Errorf("unexpected authorization for %s: %v", info.Name, err)
+		}
+	}
+}

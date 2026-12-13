@@ -205,7 +205,7 @@ export function Models({heading}: {heading: AdminHeading}) {
       const name = model.displayName || model.id
       return {id:model.id,cells:[
         <AdminEntityButton label={name} detail={name === model.id ? undefined : model.id} onClick={() => setEdit(model)} />,
-        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
+        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : '', model.subscriptionOnly && (model.apiEnabled || model.internalEnabled) ? '订阅专属' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
         <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
         model.price?<span>{model.price.name || '默认价格'}<small>{model.price.input} / {model.price.output} 每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}{cycleCount > 0 && ` · ${cycleCount} 个计价区间`}</small></span>:'—',
         <RowActions label={`${name}的操作`} items={[
@@ -260,7 +260,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
     const target=candidates[active]
     const same=target?.channelId===originalActive?.channelId && target?.upstreamModel===originalActive?.upstreamModel && target?.keyId===originalActive?.keyId
     await api.putManagedModel({model:{
-      id:field(data,'id'),displayName:field(data,'displayName'),apiEnabled:data.has('api'),internalEnabled:data.has('internal'),
+      id:field(data,'id'),displayName:field(data,'displayName'),apiEnabled:data.has('api'),internalEnabled:data.has('internal'),subscriptionOnly:data.has('subscriptionOnly'),
       contextWindow:BigInt(field(data,'context')||'0'),maxOutputTokens:BigInt(field(data,'outputLimit')||'0'),
       modalities,reasoningLevels:reasoning?levels.map(({level,displayName})=>({level,displayName})):[],
       automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
@@ -279,6 +279,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
       <div className="config-grid">
         <Switch label="对 API 可用" name="api" defaultChecked={value?.apiEnabled??true} />
         <Switch label="在应用内可用" name="internal" defaultChecked={value?.internalEnabled??true} />
+        <Switch label="仅指定订阅可用" name="subscriptionOnly" defaultChecked={value?.subscriptionOnly??false} />
       </div>
       <ChipSelect label="输入模态" options={modalityOptions} value={modalities} change={setModalities} />
     </SettingsGroup>

@@ -4,15 +4,13 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { SubscriptionTier } from "./billing_pb";
-import { file_cloud_v1_billing } from "./billing_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file cloud/v1/runtime_settings.proto.
  */
 export const file_cloud_v1_runtime_settings: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSKPAQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSEwoLc2Vzc2lvbl90dGwYAiABKAkSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBAUISChBfbm9zdHJfYWRtaXNzaW9uInQKFFJ1bnRpbWVBZ2VudFNldHRpbmdzEhwKFG1heF9jb25jdXJyZW50X3R1cm5zGAEgASgDEh4KFnF1b3RhX2NvbmN1cnJlbnRfdHVybnMYAiABKAMSHgoWcXVvdGFfdG9rZW5zX3Blcl9tb250aBgDIAEoAyJmChZSdW50aW1lU3RvcmFnZVNldHRpbmdzEhYKDm1heF9maWxlX2J5dGVzGAEgASgDEhsKE3F1b3RhX3N0b3JhZ2VfYnl0ZXMYAiABKAMSFwoPdHJhc2hfcmV0ZW50aW9uGAMgASgJIi8KElJ1bnRpbWVTcGVlY2hWb2ljZRINCgVhbGlhcxgBIAEoCRIKCgJpZBgCIAEoCSLEAQoVUnVudGltZVNwZWVjaFNldHRpbmdzEiwKBnZvaWNlcxgBIAMoCzIcLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hWb2ljZRIVCg1kZWZhdWx0X3ZvaWNlGAIgASgJEhMKC2luc3RydWN0aW9uGAMgASgJEhEKCWNmZ19zY2FsZRgEIAEoARIMCgRzZWVkGAUgASgDEhcKD3JlcXVlc3RfdGltZW91dBgGIAEoCRIXCg9tYXhfYXVkaW9fYnl0ZXMYByABKAMibgoWUnVudGltZUJpbGxpbmdTZXR0aW5ncxIpCgV0aWVycxgBIAMoCzIaLmNsb3VkLnYxLlN1YnNjcmlwdGlvblRpZXISEAoIY3VycmVuY3kYAiABKAkSFwoPZGVmYXVsdF90aWVyX2lkGAMgASgJItkCCg9SdW50aW1lU2V0dGluZ3MSEAoIcmV2aXNpb24YASABKAMSMQoHYWNjb3VudBgCIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIvCgZzcGVlY2gYBSABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSGQoRc3BlZWNoX2NvbmZpZ3VyZWQYBiABKAgSMQoHYmlsbGluZxgHIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVCaWxsaW5nU2V0dGluZ3MSIAoYbm9zdHJfYXV0aHplbl9jb25maWd1cmVkGAggASgIIhsKGUdldFJ1bnRpbWVTZXR0aW5nc1JlcXVlc3QiSQoaR2V0UnVudGltZVNldHRpbmdzUmVzcG9uc2USKwoIc2V0dGluZ3MYASABKAsyGS5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3MijwIKFFJ1bnRpbWVTZXR0aW5nc1BhdGNoEjEKB2FjY291bnQYASABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzEi0KBWFnZW50GAIgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3MSMQoHc3RvcmFnZRgDIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3MSLwoGc3BlZWNoGAQgASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzEjEKB2JpbGxpbmcYBSABKAsyIC5jbG91ZC52MS5SdW50aW1lQmlsbGluZ1NldHRpbmdzIrgCChxVcGRhdGVSdW50aW1lU2V0dGluZ3NSZXF1ZXN0EhAKCHJldmlzaW9uGAEgASgDEjMKB2FjY291bnQYAiABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzSAASLwoFYWdlbnQYAyABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5nc0gAEjMKB3N0b3JhZ2UYBCABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzSAASMQoGc3BlZWNoGAUgASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzSAASLwoFcGF0Y2gYBiABKAsyHi5jbG91ZC52MS5SdW50aW1lU2V0dGluZ3NQYXRjaEgAQgcKBWdyb3VwIkwKHVVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzKmwKDk5vc3RyQWRtaXNzaW9uEhcKE05PU1RSX0FETUlTU0lPTl9PRkYQABIdChlOT1NUUl9BRE1JU1NJT05fQ1VTVE9ESUVEEAESIgoeTk9TVFJfQURNSVNTSU9OX1BIT05FX1ZFUklGSUVEEAJCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_billing]);
+  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSKPAQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSEwoLc2Vzc2lvbl90dGwYAiABKAkSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBAUISChBfbm9zdHJfYWRtaXNzaW9uInIKFFJ1bnRpbWVBZ2VudFNldHRpbmdzEhwKFG1heF9jb25jdXJyZW50X3R1cm5zGAEgASgDEh4KFnF1b3RhX2NvbmN1cnJlbnRfdHVybnMYAiABKANKBAgDEARSFnF1b3RhX3Rva2Vuc19wZXJfbW9udGgiZAoWUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIWCg5tYXhfZmlsZV9ieXRlcxgBIAEoAxIXCg90cmFzaF9yZXRlbnRpb24YAyABKAlKBAgCEANSE3F1b3RhX3N0b3JhZ2VfYnl0ZXMiLwoSUnVudGltZVNwZWVjaFZvaWNlEg0KBWFsaWFzGAEgASgJEgoKAmlkGAIgASgJIsQBChVSdW50aW1lU3BlZWNoU2V0dGluZ3MSLAoGdm9pY2VzGAEgAygLMhwuY2xvdWQudjEuUnVudGltZVNwZWVjaFZvaWNlEhUKDWRlZmF1bHRfdm9pY2UYAiABKAkSEwoLaW5zdHJ1Y3Rpb24YAyABKAkSEQoJY2ZnX3NjYWxlGAQgASgBEgwKBHNlZWQYBSABKAMSFwoPcmVxdWVzdF90aW1lb3V0GAYgASgJEhcKD21heF9hdWRpb19ieXRlcxgHIAEoAyK1AgoPUnVudGltZVNldHRpbmdzEhAKCHJldmlzaW9uGAEgASgDEjEKB2FjY291bnQYAiABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzEi0KBWFnZW50GAMgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3MSMQoHc3RvcmFnZRgEIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3MSLwoGc3BlZWNoGAUgASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzEhkKEXNwZWVjaF9jb25maWd1cmVkGAYgASgIEiAKGG5vc3RyX2F1dGh6ZW5fY29uZmlndXJlZBgIIAEoCEoECAcQCFIHYmlsbGluZyIbChlHZXRSdW50aW1lU2V0dGluZ3NSZXF1ZXN0IkkKGkdldFJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzIusBChRSdW50aW1lU2V0dGluZ3NQYXRjaBIxCgdhY2NvdW50GAEgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5ncxItCgVhZ2VudBgCIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzEjEKB3N0b3JhZ2UYAyABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzEi8KBnNwZWVjaBgEIAEoCzIfLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hTZXR0aW5nc0oECAUQBlIHYmlsbGluZyK4AgocVXBkYXRlUnVudGltZVNldHRpbmdzUmVxdWVzdBIQCghyZXZpc2lvbhgBIAEoAxIzCgdhY2NvdW50GAIgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5nc0gAEi8KBWFnZW50GAMgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3NIABIzCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5nc0gAEjEKBnNwZWVjaBgFIAEoCzIfLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hTZXR0aW5nc0gAEi8KBXBhdGNoGAYgASgLMh4uY2xvdWQudjEuUnVudGltZVNldHRpbmdzUGF0Y2hIAEIHCgVncm91cCJMCh1VcGRhdGVSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncypsCg5Ob3N0ckFkbWlzc2lvbhIXChNOT1NUUl9BRE1JU1NJT05fT0ZGEAASHQoZTk9TVFJfQURNSVNTSU9OX0NVU1RPRElFRBABEiIKHk5PU1RSX0FETUlTU0lPTl9QSE9ORV9WRVJJRklFRBACQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
 
 /**
  * RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
@@ -64,13 +62,6 @@ export type RuntimeAgentSettings = Message<"cloud.v1.RuntimeAgentSettings"> & {
    * @generated from field: int64 quota_concurrent_turns = 2;
    */
   quotaConcurrentTurns: bigint;
-
-  /**
-   * Zero means unlimited.
-   *
-   * @generated from field: int64 quota_tokens_per_month = 3;
-   */
-  quotaTokensPerMonth: bigint;
 };
 
 /**
@@ -81,7 +72,7 @@ export const RuntimeAgentSettingsSchema: GenMessage<RuntimeAgentSettings> = /*@_
   messageDesc(file_cloud_v1_runtime_settings, 1);
 
 /**
- * RuntimeStorageSettings configures file limits, per-account quotas, and trash retention.
+ * RuntimeStorageSettings configures file limits and trash retention.
  *
  * @generated from message cloud.v1.RuntimeStorageSettings
  */
@@ -90,13 +81,6 @@ export type RuntimeStorageSettings = Message<"cloud.v1.RuntimeStorageSettings"> 
    * @generated from field: int64 max_file_bytes = 1;
    */
   maxFileBytes: bigint;
-
-  /**
-   * Zero means unlimited.
-   *
-   * @generated from field: int64 quota_storage_bytes = 2;
-   */
-  quotaStorageBytes: bigint;
 
   /**
    * Go duration string, such as 168h.
@@ -191,37 +175,6 @@ export const RuntimeSpeechSettingsSchema: GenMessage<RuntimeSpeechSettings> = /*
   messageDesc(file_cloud_v1_runtime_settings, 4);
 
 /**
- * @generated from message cloud.v1.RuntimeBillingSettings
- */
-export type RuntimeBillingSettings = Message<"cloud.v1.RuntimeBillingSettings"> & {
-  /**
-   * @generated from field: repeated cloud.v1.SubscriptionTier tiers = 1;
-   */
-  tiers: SubscriptionTier[];
-
-  /**
-   * Specified by deployment configuration.
-   *
-   * @generated from field: string currency = 2;
-   */
-  currency: string;
-
-  /**
-   * Tier assigned to newly created accounts. Empty means no automatic subscription.
-   *
-   * @generated from field: string default_tier_id = 3;
-   */
-  defaultTierId: string;
-};
-
-/**
- * Describes the message cloud.v1.RuntimeBillingSettings.
- * Use `create(RuntimeBillingSettingsSchema)` to create a new message.
- */
-export const RuntimeBillingSettingsSchema: GenMessage<RuntimeBillingSettings> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 5);
-
-/**
  * RuntimeSettings is a complete snapshot of the current deployment settings.
  *
  * @generated from message cloud.v1.RuntimeSettings
@@ -260,11 +213,6 @@ export type RuntimeSettings = Message<"cloud.v1.RuntimeSettings"> & {
   speechConfigured: boolean;
 
   /**
-   * @generated from field: cloud.v1.RuntimeBillingSettings billing = 7;
-   */
-  billing?: RuntimeBillingSettings | undefined;
-
-  /**
    * Whether the deployment has a Nostr AuthZEN gateway configured.
    *
    * @generated from field: bool nostr_authzen_configured = 8;
@@ -277,7 +225,7 @@ export type RuntimeSettings = Message<"cloud.v1.RuntimeSettings"> & {
  * Use `create(RuntimeSettingsSchema)` to create a new message.
  */
 export const RuntimeSettingsSchema: GenMessage<RuntimeSettings> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 6);
+  messageDesc(file_cloud_v1_runtime_settings, 5);
 
 /**
  * @generated from message cloud.v1.GetRuntimeSettingsRequest
@@ -290,7 +238,7 @@ export type GetRuntimeSettingsRequest = Message<"cloud.v1.GetRuntimeSettingsRequ
  * Use `create(GetRuntimeSettingsRequestSchema)` to create a new message.
  */
 export const GetRuntimeSettingsRequestSchema: GenMessage<GetRuntimeSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 7);
+  messageDesc(file_cloud_v1_runtime_settings, 6);
 
 /**
  * @generated from message cloud.v1.GetRuntimeSettingsResponse
@@ -307,7 +255,7 @@ export type GetRuntimeSettingsResponse = Message<"cloud.v1.GetRuntimeSettingsRes
  * Use `create(GetRuntimeSettingsResponseSchema)` to create a new message.
  */
 export const GetRuntimeSettingsResponseSchema: GenMessage<GetRuntimeSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 8);
+  messageDesc(file_cloud_v1_runtime_settings, 7);
 
 /**
  * RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
@@ -334,11 +282,6 @@ export type RuntimeSettingsPatch = Message<"cloud.v1.RuntimeSettingsPatch"> & {
    * @generated from field: cloud.v1.RuntimeSpeechSettings speech = 4;
    */
   speech?: RuntimeSpeechSettings | undefined;
-
-  /**
-   * @generated from field: cloud.v1.RuntimeBillingSettings billing = 5;
-   */
-  billing?: RuntimeBillingSettings | undefined;
 };
 
 /**
@@ -346,7 +289,7 @@ export type RuntimeSettingsPatch = Message<"cloud.v1.RuntimeSettingsPatch"> & {
  * Use `create(RuntimeSettingsPatchSchema)` to create a new message.
  */
 export const RuntimeSettingsPatchSchema: GenMessage<RuntimeSettingsPatch> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 9);
+  messageDesc(file_cloud_v1_runtime_settings, 8);
 
 /**
  * @generated from message cloud.v1.UpdateRuntimeSettingsRequest
@@ -398,7 +341,7 @@ export type UpdateRuntimeSettingsRequest = Message<"cloud.v1.UpdateRuntimeSettin
  * Use `create(UpdateRuntimeSettingsRequestSchema)` to create a new message.
  */
 export const UpdateRuntimeSettingsRequestSchema: GenMessage<UpdateRuntimeSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 10);
+  messageDesc(file_cloud_v1_runtime_settings, 9);
 
 /**
  * @generated from message cloud.v1.UpdateRuntimeSettingsResponse
@@ -415,7 +358,7 @@ export type UpdateRuntimeSettingsResponse = Message<"cloud.v1.UpdateRuntimeSetti
  * Use `create(UpdateRuntimeSettingsResponseSchema)` to create a new message.
  */
 export const UpdateRuntimeSettingsResponseSchema: GenMessage<UpdateRuntimeSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 11);
+  messageDesc(file_cloud_v1_runtime_settings, 10);
 
 /**
  * @generated from enum cloud.v1.NostrAdmission

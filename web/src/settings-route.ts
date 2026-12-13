@@ -21,6 +21,10 @@ export function settingsPath(section: SettingsSection) {
   return settingsPages[section]
 }
 
+export function settingsPageSection(section: SettingsSection) {
+  return section === 'usage' ? 'subscription' : section
+}
+
 export function settingsSection(path: string): SettingsSection | undefined {
   const pathname = canonicalPagePath(path)
   if (pathname === appPages.settings) return 'general'

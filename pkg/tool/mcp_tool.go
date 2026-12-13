@@ -113,7 +113,7 @@ func (s *MCPTools) resourceTools() []Tool {
 		Func(Definition{
 			Name:        "mcp__" + sanitize(serverName) + "__list_resources",
 			Description: "List resources published by the " + serverName + " MCP server.",
-			Effects:     []Effect{EffectNetwork}, ParallelSafe: true,
+			Effects:     []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
 		}, func(ctx context.Context, _ struct{}) (Result, error) {
 			resources, err := s.Caller.ListResources(ctx, serverName)
 			if err != nil {
@@ -140,7 +140,7 @@ func (s *MCPTools) resourceTools() []Tool {
 		Func(Definition{
 			Name:        "mcp__" + sanitize(serverName) + "__list_prompts",
 			Description: "List prompt templates published by the " + serverName + " MCP server.",
-			Effects:     []Effect{EffectNetwork}, ParallelSafe: true,
+			Effects:     []Effect{EffectNetwork, EffectRead}, ParallelSafe: true,
 		}, func(ctx context.Context, _ struct{}) (Result, error) {
 			prompts, err := s.Caller.ListPrompts(ctx, serverName)
 			if err != nil {

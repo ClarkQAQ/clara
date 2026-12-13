@@ -112,6 +112,52 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 	}
 }
 
+func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	submitTest(t, s, chat.ID, "Inspect the workspace", "steer")
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.receive(ctx, j, state); err != nil {
+		t.Fatal(err)
+	}
+	work, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tools, cwd := s.assembleTools(j)
+	shell := knowledgeFixtureTool(t, tools, "exec_command")
+	interrupted := callTool{Tool: shell, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
+		result, err := shell.Run(ctx, call)
+		if err != nil || !strings.Contains(result.Content, "Exit 0") || !strings.Contains(result.Content, "fixture") {
+			t.Errorf("plan shell invocation: %+v, %v", result, err)
+		}
+		cancel()
+		return result, err
+	}}
+	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		if step > 1 {
+			return nil, errors.New("plan shell never started")
+		}
+		return knowledgeFixtureCall(t, "exec_command", map[string]any{"cmd": "printf fixture"}), nil
+	}}
+	if err := s.streamModel(work, j, state, language, []tool.Tool{interrupted}, cwd, codingRole); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected interruption before saving the result: %v", err)
+	}
+	recovered, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recovered.Effects["exec_command-fixture"] || !recovered.recoverPending() {
+		t.Fatal("lost plan command outcome was treated as an undispatched tool")
+	}
+}
+
 func TestStoppedParallelReadResultsDoNotRequireConfirmation(t *testing.T) {
 	s := testService(t)
 	ctx, timeout := context.WithTimeout(t.Context(), 10*time.Second)

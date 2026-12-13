@@ -1,7 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { api } from './api'
-import { BillingSettingsFields } from './admin-billing-settings'
 import { ConfirmAction } from './dialog'
 import { DisplayError, errorMessage } from './errors'
 import { RoundedTextarea, Switch } from './form-controls'
@@ -11,7 +10,7 @@ import { usePwaUpdateGuard } from './pwa'
 import { SettingRow, SettingsGroup } from './settings-components'
 import { NostrAdmission, type RuntimeSettings, type RuntimeSpeechSettings } from './rpc/cloud/v1/runtime_settings_pb'
 import { ByteSizeInput, DurationInput } from './admin-settings-inputs'
-import { billingSettingsInput, byteSizeSetting, durationNanoseconds, durationSetting, settingInteger } from './admin-settings-values'
+import { byteSizeSetting, durationNanoseconds, durationSetting, settingInteger } from './admin-settings-values'
 import './admin-runtime-settings.css'
 
 const millisecond = 1000000n
@@ -29,7 +28,6 @@ function completeSettings(settings?: RuntimeSettings) {
     revision: settings.revision, account: settings.account, agent: settings.agent,
     storage: settings.storage, speech: settings.speech, speechConfigured: settings.speechConfigured,
     nostrAuthzenConfigured: settings.nostrAuthzenConfigured,
-    billing: settings.billing ?? {currency: '', tiers: [], defaultTierId: ''},
   }
 }
 
@@ -98,7 +96,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
     if (busy || conflict) return
     setFeedback(undefined)
     try {
-      const patch = runtimePatch(new FormData(event.currentTarget), settings.billing.currency)
+      const patch = runtimePatch(new FormData(event.currentTarget))
       const previous = durationNanoseconds(settings.storage.trashRetention)
       const next = durationNanoseconds(patch.storage.trashRetention)
       if (previous !== undefined && next !== undefined && next < previous) {
@@ -116,7 +114,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
     if (feedback && !feedback.error) setFeedback(undefined)
   }
 
-  const {account, agent, storage, speech, billing} = settings
+  const {account, agent, storage, speech} = settings
   const nostrAdmission = account.nostrAdmission ?? NostrAdmission.OFF
   return <form className="admin-runtime-settings" aria-label="运行设置" onSubmit={submit} onChange={edited}>
     <fieldset className="runtime-groups" key={reset} disabled={Boolean(busy)}>
@@ -137,22 +135,14 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
         </SettingRow>}
       </SettingsGroup>
 
-      <SettingsGroup title="Agent 并发与配额" variant="card">
+      <SettingsGroup title="Agent 并发" variant="card">
         <IntegerSetting name="maxConcurrentTurns" label="部署并发轮数" value={agent.maxConcurrentTurns} positive />
         <IntegerSetting name="quotaConcurrentTurns" label="账号并发轮数" value={agent.quotaConcurrentTurns} unlimited />
-        <IntegerSetting name="quotaTokensPerMonth" label="账号每月令牌配额" value={agent.quotaTokensPerMonth} unlimited />
-      </SettingsGroup>
-
-      <SettingsGroup title="订阅档位" variant="card">
-        <BillingSettingsFields settings={billing} edited={edited} />
       </SettingsGroup>
 
       <SettingsGroup title="文件与存储" variant="card">
         <SettingRow label="单文件上限" className="runtime-setting-field">
           <ByteSizeInput name="maxFileBytes" label="单文件上限" value={storage.maxFileBytes} minimum={1n} />
-        </SettingRow>
-        <SettingRow label="账号存储配额" description="不限填 0" className="runtime-setting-field">
-          <ByteSizeInput name="quotaStorageBytes" label="账号存储配额" value={storage.quotaStorageBytes} />
         </SettingRow>
         <SettingRow label="回收站保留时长" className="runtime-setting-field">
           <DurationInput name="trashRetention" label="回收站保留时长" value={storage.trashRetention} />
@@ -196,7 +186,7 @@ function IntegerSetting({name, label, value, positive, signed, unlimited}: {
   </SettingRow>
 }
 
-function runtimePatch(form: FormData, currency: string) {
+function runtimePatch(form: FormData) {
   return {
     account: {
       registration: form.has('registration'),
@@ -206,15 +196,12 @@ function runtimePatch(form: FormData, currency: string) {
     agent: {
       maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), '部署并发轮数', 1n),
       quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), '账号并发轮数', 0n),
-      quotaTokensPerMonth: settingInteger(field(form, 'quotaTokensPerMonth'), '账号每月令牌配额', 0n),
     },
     storage: {
       maxFileBytes: byteSizeSetting(form, 'maxFileBytes', '单文件上限', 1n),
-      quotaStorageBytes: byteSizeSetting(form, 'quotaStorageBytes', '账号存储配额'),
       trashRetention: durationSetting(form, 'trashRetention', '回收站保留时长', millisecond),
     },
     speech: speechValues(form),
-    billing: billingSettingsInput(form, currency),
   }
 }
 

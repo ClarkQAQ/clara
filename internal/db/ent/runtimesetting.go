@@ -30,12 +30,8 @@ type RuntimeSetting struct {
 	MaxConcurrentTurns int `json:"max_concurrent_turns,omitempty"`
 	// QuotaConcurrentTurns holds the value of the "quota_concurrent_turns" field.
 	QuotaConcurrentTurns int `json:"quota_concurrent_turns,omitempty"`
-	// QuotaTokensPerMonth holds the value of the "quota_tokens_per_month" field.
-	QuotaTokensPerMonth int64 `json:"quota_tokens_per_month,omitempty"`
 	// MaxFileBytes holds the value of the "max_file_bytes" field.
 	MaxFileBytes int64 `json:"max_file_bytes,omitempty"`
-	// QuotaStorageBytes holds the value of the "quota_storage_bytes" field.
-	QuotaStorageBytes int64 `json:"quota_storage_bytes,omitempty"`
 	// TrashRetentionNs holds the value of the "trash_retention_ns" field.
 	TrashRetentionNs int64 `json:"trash_retention_ns,omitempty"`
 	// SpeechVoices holds the value of the "speech_voices" field.
@@ -52,9 +48,7 @@ type RuntimeSetting struct {
 	SpeechRequestTimeoutNs int64 `json:"speech_request_timeout_ns,omitempty"`
 	// SpeechMaxAudioBytes holds the value of the "speech_max_audio_bytes" field.
 	SpeechMaxAudioBytes int64 `json:"speech_max_audio_bytes,omitempty"`
-	// Billing holds the value of the "billing" field.
-	Billing      jsontext.Value `json:"billing,omitempty"`
-	selectValues sql.SelectValues
+	selectValues        sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -62,13 +56,13 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case runtimesetting.FieldSpeechVoices, runtimesetting.FieldBilling:
+		case runtimesetting.FieldSpeechVoices:
 			values[i] = new([]byte)
 		case runtimesetting.FieldRegistration:
 			values[i] = new(sql.NullBool)
 		case runtimesetting.FieldSpeechCfgScale:
 			values[i] = new(sql.NullFloat64)
-		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldQuotaTokensPerMonth, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldQuotaStorageBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
+		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
 			values[i] = new(sql.NullInt64)
 		case runtimesetting.FieldSpeechDefaultVoice, runtimesetting.FieldSpeechInstruction:
 			values[i] = new(sql.NullString)
@@ -129,23 +123,11 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.QuotaConcurrentTurns = int(value.Int64)
 			}
-		case runtimesetting.FieldQuotaTokensPerMonth:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field quota_tokens_per_month", values[i])
-			} else if value.Valid {
-				_m.QuotaTokensPerMonth = value.Int64
-			}
 		case runtimesetting.FieldMaxFileBytes:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field max_file_bytes", values[i])
 			} else if value.Valid {
 				_m.MaxFileBytes = value.Int64
-			}
-		case runtimesetting.FieldQuotaStorageBytes:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field quota_storage_bytes", values[i])
-			} else if value.Valid {
-				_m.QuotaStorageBytes = value.Int64
 			}
 		case runtimesetting.FieldTrashRetentionNs:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -196,14 +178,6 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field speech_max_audio_bytes", values[i])
 			} else if value.Valid {
 				_m.SpeechMaxAudioBytes = value.Int64
-			}
-		case runtimesetting.FieldBilling:
-			if value, ok := values[i].(*[]byte); !ok {
-				return fmt.Errorf("unexpected type %T for field billing", values[i])
-			} else if value != nil && len(*value) > 0 {
-				if err := json.Unmarshal(*value, &_m.Billing); err != nil {
-					return fmt.Errorf("unmarshal field billing: %w", err)
-				}
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -259,14 +233,8 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString("quota_concurrent_turns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.QuotaConcurrentTurns))
 	builder.WriteString(", ")
-	builder.WriteString("quota_tokens_per_month=")
-	builder.WriteString(fmt.Sprintf("%v", _m.QuotaTokensPerMonth))
-	builder.WriteString(", ")
 	builder.WriteString("max_file_bytes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MaxFileBytes))
-	builder.WriteString(", ")
-	builder.WriteString("quota_storage_bytes=")
-	builder.WriteString(fmt.Sprintf("%v", _m.QuotaStorageBytes))
 	builder.WriteString(", ")
 	builder.WriteString("trash_retention_ns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TrashRetentionNs))
@@ -291,9 +259,6 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("speech_max_audio_bytes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SpeechMaxAudioBytes))
-	builder.WriteString(", ")
-	builder.WriteString("billing=")
-	builder.WriteString(fmt.Sprintf("%v", _m.Billing))
 	builder.WriteByte(')')
 	return builder.String()
 }
