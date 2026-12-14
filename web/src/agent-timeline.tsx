@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowRight, Brain, FaceSlightlySmilingPlus, Infinity as InfinityIcon, ListEnd, ScanText, Volume2, Wrench } from 'lucide-react'
+import { ArrowRight, Brain, FaceSlightlySmilingPlus, Infinity as InfinityIcon, ListEnd, Mic, ScanText, Volume2, Wrench } from 'lucide-react'
 import { LiveStatus, TeamActivity, teamControl } from './team-activity'
 import { DisplayError } from './errors'
 import { api } from './api'
@@ -36,6 +36,7 @@ const toolCategories = {
   web: {icon: GlobeIcon, label: '搜索了网页', item: '已访问网页'},
   document: {icon: ScanText, label: '识别了文档', item: '已识别'},
   pdf: {icon: BookOpenIcon, label: '使用了内置 PDF 备用工具', item: '已读取 PDF'},
+  asr: {icon: Mic, label: '识别了语音', item: '已识别语音'},
   speech: {icon: Volume2, label: '合成了语音', item: '已合成语音'},
   shell: {icon: TerminalIcon, label: '运行了命令', item: '已运行'},
   tool: {icon: Wrench, label: '调用了工具', item: '已调用'},

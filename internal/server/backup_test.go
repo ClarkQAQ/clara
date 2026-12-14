@@ -31,6 +31,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil/postgresfixture"
+	"clara/internal/toolchannel"
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
 )
@@ -155,7 +156,6 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
 			value.Agent.MaxConcurrentTurns = 13
-			value.Tools.Document = true
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -164,9 +164,16 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{Base: billing.Rights{Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}}, DefaultTierID: "welcome", Tiers: []billing.Tier{
-			{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true},
-		},
+		asr, err := source.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: &v1.ToolChannel{Name: "asr", Kind: "asr", Provider: "deepseek", Enabled: true, Secret: proto.String("backup-asr-key"), Price: "2.5"}}, sourceToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{
+			Base:          billing.Rights{Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}, ASR: &billing.ToolRight{ChannelID: asr.Msg.Channel.Id}},
+			DefaultTierID: "welcome",
+			Tiers: []billing.Tier{
+				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true, Rights: billing.Rights{ASR: &billing.ToolRight{}}},
+			},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -191,9 +198,12 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil || !slices.Equal(file.available(), backupSections) {
 			t.Fatalf("decode export = %v, %v", file.available(), err)
 		}
-		if len(file.Tools) != 1 || file.Tools[0].Key != "backup-ocr-key" || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
+		if len(file.Tools) != 2 || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
 			bytes.Contains(data, []byte(sourceToken)) || bytes.Contains(data, []byte(source.Auth.Config.SecretsConfigKey)) {
 			t.Fatal("backup did not preserve the selected credential values or included deployment credentials")
+		}
+		if bytes.Contains(data, []byte(`"tools":`)) {
+			t.Fatal("export included legacy tool switches")
 		}
 
 		targetCfg := entstore.Config{DataRoot: t.TempDir()}
@@ -281,6 +291,12 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		recovered, err := tools.Resolve(ctx, targetAdmin.ID, "document")
 		if err != nil || recovered.Secret != "backup-ocr-key" || recovered.Price != "1.5" {
 			t.Fatalf("tool channel not restored: %v", err)
+		}
+		if c, err := tools.Resolve(ctx, targetAdmin.ID, "asr"); err != nil || c.Secret != "backup-asr-key" || c.Price != "2.5" {
+			t.Fatalf("ASR channel not restored: %v", err)
+		}
+		if _, err := tools.Resolve(ctx, member.ID, "asr"); !errors.Is(err, toolchannel.ErrUnavailable) {
+			t.Fatalf("explicitly disabled ASR was not restored: %v", err)
 		}
 
 		catalogPreview := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, catalogOnly, false, ""), http.StatusOK, "")
@@ -436,6 +452,7 @@ func TestAdminBackupFileValidation(t *testing.T) {
 func TestLegacyBillingBackup(t *testing.T) {
 	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","billing_currency":"CNY","runtime_settings":{
 		"agent":{"quota_tokens_per_month":400},"storage":{"quota_storage_bytes":12345},
+		"tools":{"search":false,"speech":true,"document":false},
 		"billing":{"default_tier_id":"welcome","tiers":[{"id":"welcome","name":"Welcome","no_expiration":true,"unlimited":true}]}
 	}}`)
 	f, err := decodeBackupFile(raw)
@@ -447,7 +464,8 @@ func TestLegacyBillingBackup(t *testing.T) {
 		t.Fatalf("legacy catalog = %+v", f.Catalog)
 	}
 	result, err := encodeBackupFile(f)
-	if err != nil || bytes.Contains(result, []byte("quota_tokens_per_month")) || bytes.Contains(result, []byte("quota_storage_bytes")) || bytes.Contains(result, []byte(`"billing":`)) {
+	if err != nil || bytes.Contains(result, []byte("quota_tokens_per_month")) || bytes.Contains(result, []byte("quota_storage_bytes")) ||
+		bytes.Contains(result, []byte(`"billing":`)) || bytes.Contains(result, []byte(`"tools":`)) {
 		t.Fatalf("legacy field in export = %s, %v", result, err)
 	}
 }

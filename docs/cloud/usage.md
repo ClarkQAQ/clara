@@ -10,7 +10,7 @@ The `delegations` table stores delegation-to-execution relationships. Completed,
 
 The `messages` table stores permanent message history. The `agent_contexts` table stores the separate working context. Compressing, folding, restarting, or resetting affects only the context. Explicitly deleting a conversation or account deletes its data. `compress_context` stores a summary, and `fold_context` keeps a retrieval hint and the current exchange. `message_search` supports body searches, reading more of the original text in segments, and paginating neighboring messages. It omits reasoning and tool calls. Ordinary conversations keep branch checkpoints. The personal Agent releases its recovery checkpoint after finishing a run and reads the persistent context on its next run.
 
-In **Settings → Account**, edit the name used by the personal Agent and the conversation Agent. In **Settings → Account security**, set up an authenticator app and save the single-use recovery codes. The same page lets you copy or rotate the model relay API key. Active sessions lists signed-in devices and provides sign-out and device trust controls. Signing out of all sessions includes the current device. Security history uses the account time zone and the deployment's audit retention period.
+In **Settings → Account**, edit the name used by the personal Agent and the conversation Agent. In **Settings → Security**, set up an authenticator app and save the single-use recovery codes. The same page lets you copy the model API base URL and copy or rotate the API key. Active sessions lists signed-in devices and provides sign-out and device trust controls. Signing out of all sessions includes the current device. Security history uses the account time zone and the deployment's audit retention period.
 
 Saved ordinary conversations and personal Agent chats support feedback on replies. In ordinary conversations, the first manual feedback saves an administrative snapshot through the rated reply, including recorded tool calls and their inputs and outputs. Administrators can still view the snapshot after a feedback change or withdrawal, reply regeneration, or conversation deletion. Each failed ordinary turn automatically records execution-error feedback with structured error details and the conversation and turn IDs. Account deletion removes that account's feedback and snapshots.
 
@@ -38,9 +38,29 @@ Older messages whose source cannot be confirmed show an unknown historical chann
 
 Available tools depend on the account’s [tool channels](configuration.md#tool-channels). The Agent can search the web with `web_search` and read a page with `web_fetch` when fetching is enabled. Message playback and the Agent’s `speech_generate` tool use the same speech channel and voice list. Replaying a cached recording does not synthesize it again.
 
+To dictate, click the microphone beside Send or press **Ctrl+Shift+D**. Allow microphone access in the browser over HTTPS or localhost. Stop with the square button or **Esc** to insert the transcript at the cursor or replace the selection. The arrow transcribes and sends the combined message. Recording stops after 120 seconds and inserts the text into the draft. You can dictate again to continue. Cancel during recording to discard the audio before upload. After upload, a successful recognition is billed even if you dismiss the result. An empty transcript leaves the draft unchanged and sends nothing.
+
+The Agent can use `speech_recognize(path)` on a workspace file or attachment. [DeepSeek speech recognition](https://api-docs.deepseek.com/zh-cn/guides/asr/) accepts 16-bit PCM WAV and Ogg Opus recordings up to 8 MiB and 120 seconds. It detects the language automatically and uses the left channel for stereo input. Repeat reads of the same file version through the same channel in a run share the result with child tasks.
+
 Ask the Agent to read an attachment or workspace file with `document_ocr`. It accepts PDF, Word, PowerPoint, and image files. Use `text_recognition` for text or `rich_layout_recognition` for layout and coordinates. The first request processes the entire file. To continue, use `next_page` as `start_page` with the same file version and purpose during the same run. A page with `finish_reason` set to `length` has incomplete text.
 
 With a vision model, `pdf_read` is a separate built-in fallback for PDFs only. It can inspect rendered pages and answer a specific question even when document recognition is off. It incurs model usage charges and no OCR page charge.
+
+## Audio and video in local Bash
+
+The Agent can inspect a file with `ffprobe` and use `ffmpeg` to trim a recording, extract audio or save a video frame. Both commands run offline in [go-bash](../../pkg/go-bash/README.md#media-commands) and are [enabled by default](configuration.md#local-media-commands). Use a workspace file or attachment path. Files in `/mnt/space` persist across commands, while `/tmp` lasts for one `exec_command` call. SSH commands use the tools installed on the remote host.
+
+These commands inspect a video, save a thumbnail and prepare the first two minutes of audio for speech recognition.
+
+```sh
+ffprobe -v error -show_streams -show_format -of json recording.mp4
+ffmpeg -v error -ss 1 -i recording.mp4 -frames:v 1 thumbnail.png
+ffmpeg -v error -ss 0 -i recording.mp4 -t 120 -vn -ac 1 -ar 16000 -c:a pcm_s16le part-001.wav
+```
+
+For longer recordings, repeat the last command with `-ss 120`, `-ss 240` and so on, using a new filename each time. The Agent can call `speech_recognize` on the saved parts in order. Local media processing has no tool channel charge. Each recognition request uses the account's speech recognition channel and its billing rules.
+
+Local commands have a five-minute timeout and a 64 KiB output limit. Save media to files and keep probe output short. Workspace file size and storage limits still apply.
 
 ## Plan mode
 
@@ -54,6 +74,7 @@ Approve a proposal to let the Agent carry it through execution and verification.
 
 - The Agent works in `local:///mnt/space` by default. File tools and local go-bash share the file tree. go-bash has no network access. Use `which` to check sandbox commands. To create a project, select a working folder from **Library → Files**. The conversation Agent mounts it at `/mnt/space` and can browse the account library through the read-only `/mnt/account` mount. Project rules are stored at `/mnt/project/AGENTS.md`. Existing projects with access to the entire library require a folder selection in their project settings.
 - In a regular conversation, use **Add → Add from Library** to browse folders and packs or search across the library for files, pages, and skills. Use **Select multiple** to attach entries from different folders in one message. Project conversations open their working folder in the file picker.
+- To preview an audio or video attachment in the library, select the filename in the chat player. Playback pauses when you open the preview.
 - The Agent opens attachments by stable file ID at `/mnt/files/libfile_…/<name>` or finds them through `message_search`. Renaming or editing a library file keeps existing messages linked to its current content. Temporary chat files stay private until the conversation is saved. Vision-capable models can use `image_view` to open a path or reopen an `image://` reference. Set `lifetime` to `turn` for the next model step, `loop` for the current Agent execution (the default), or `persistent` to load the image in later requests while its reference is in context. Image bytes are loaded for model requests and history holds the reference.
 - New accounts receive separate default instructions for the personal Agent and the conversation Agent. Existing accounts keep their current instructions. In **Settings → Personalization → Custom instructions**, edit them under the personal Agent's name or **Conversation**. Each workspace's `/mnt/AGENTS.md` points to the appropriate file. Saved changes take effect on the next model request. Clear and save an instruction file to disable its rules.
 - The **Library** heading shows used storage and the account quota. Use the Skills, Stickers, Memory, Media, and Documents categories or browse the folder hierarchy in **All**. Use **Create → Upload files** to add files. Open a skill or sticker pack to see its members and import or download a ZIP. The skill editor shows the file tree beside the selected member. Edit the name, description, and instructions in `SKILL.md`, create a text file, or upload a supporting asset. **Save changes** applies the draft to the skill. Imports ask before replacing existing items. Pack contents count toward the owner's storage quota.

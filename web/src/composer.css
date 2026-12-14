@@ -437,6 +437,25 @@
 .composer-model-tools .model-trigger {
   max-width: min(100%, 45vw);
 }
+.composer .composer-mic {
+  border-radius: 50%;
+}
+.composer-mic svg {
+  width: 20px;
+  height: 20px;
+}
+.composer .dictation-bar {
+  margin-top: auto;
+}
+.composer[data-dictating]:has(textarea[hidden]) {
+  min-height: 50px;
+  padding-block: 6px;
+  padding-inline: 8px;
+  border-radius: 26px;
+}
+[data-reduced-motion='false'] .composer:has(.composer-mic, .dictation-bar) {
+  transition: min-height 150ms ease, padding-block 150ms ease;
+}
 .composer-plan-mode {
   display: inline-flex;
   align-items: center;

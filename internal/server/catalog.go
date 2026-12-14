@@ -67,14 +67,24 @@ func asBillingRights(value billing.Rights) *v1.BillingRights {
 	tool := func(r billing.ToolRight) *v1.ToolRight {
 		return &v1.ToolRight{ChannelId: r.ChannelID, Inherit: r.Inherit, Enabled: r.ChannelID != ""}
 	}
-	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, ModelIds: value.ModelIDs}
+	asr := &v1.ToolRight{}
+	if value.ASR != nil {
+		asr = tool(*value.ASR)
+	}
+	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), Asr: asr,
+		PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, ModelIds: value.ModelIDs}
 }
 
 func billingRights(value *v1.BillingRights) billing.Rights {
 	tool := func(r *v1.ToolRight) billing.ToolRight {
 		return billing.ToolRight{ChannelID: r.GetChannelId(), Inherit: r.GetInherit()}
 	}
-	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), ModelIDs: value.GetModelIds()}
+	var asr *billing.ToolRight
+	if value.GetAsr() != nil {
+		asr = new(tool(value.GetAsr()))
+	}
+	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), ASR: asr,
+		PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), ModelIDs: value.GetModelIds()}
 }
 
 func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v1.BillingCatalog {

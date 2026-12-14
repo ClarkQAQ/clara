@@ -49,14 +49,28 @@ func EncodeWAV(pcm []byte, sampleRate int) ([]byte, error) {
 	return output, nil
 }
 
-// WAV is one supported mono 16-bit PCM recording.
+// WAV holds signed 16-bit interleaved PCM.
 type WAV struct {
 	PCM        []byte
 	SampleRate int
+	Channels   int
 }
 
 // DecodeWAV reads the mono 16-bit PCM Clara accepts for voice messages.
 func DecodeWAV(data []byte) (WAV, error) {
+	wav, err := InspectWAV(data)
+	if err != nil {
+		return WAV{}, err
+	}
+	if wav.Channels != 1 {
+		return WAV{}, errors.New("voice WAV must be mono 16-bit PCM")
+	}
+	wav.PCM = bytes.Clone(wav.PCM)
+	return wav, nil
+}
+
+// InspectWAV reads mono or stereo PCM without copying the sample data.
+func InspectWAV(data []byte) (WAV, error) {
 	if len(data) < 12 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
 		return WAV{}, errors.New("not a RIFF WAVE file")
 	}
@@ -72,7 +86,7 @@ func DecodeWAV(data []byte) (WAV, error) {
 		id := string(data[offset : offset+4])
 		size := int(binary.LittleEndian.Uint32(data[offset+4 : offset+8]))
 		offset += 8
-		if size < 0 || offset+size > len(data) {
+		if size < 0 || size > len(data)-offset {
 			return WAV{}, errors.New("truncated WAV chunk")
 		}
 		chunk := data[offset : offset+size]
@@ -97,8 +111,8 @@ func DecodeWAV(data []byte) (WAV, error) {
 	if !foundFormat {
 		return WAV{}, errors.New("WAV has no format chunk")
 	}
-	if format != 1 || channels != 1 || bits != 16 {
-		return WAV{}, errors.New("voice WAV must be mono 16-bit PCM")
+	if format != 1 || channels < 1 || channels > 2 || bits != 16 {
+		return WAV{}, errors.New("WAV must be mono or stereo 16-bit PCM")
 	}
 	if sampleRate == 0 {
 		return WAV{}, errors.New("WAV has an invalid sample rate")
@@ -106,8 +120,8 @@ func DecodeWAV(data []byte) (WAV, error) {
 	if pcm == nil {
 		return WAV{}, errors.New("WAV has no data chunk")
 	}
-	if len(pcm)%2 != 0 {
-		return WAV{}, errors.New("WAV data is not 16-bit aligned")
+	if len(pcm)%(2*int(channels)) != 0 {
+		return WAV{}, errors.New("WAV data is not frame aligned")
 	}
-	return WAV{PCM: bytes.Clone(pcm), SampleRate: int(sampleRate)}, nil
+	return WAV{PCM: pcm, SampleRate: int(sampleRate), Channels: int(channels)}, nil
 }

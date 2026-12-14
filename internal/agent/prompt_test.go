@@ -276,6 +276,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			policy := requireDeveloperPrefix(t, call)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
+			requirePromptText(t, policy, "ffmpeg, ffprobe")
 			requirePromptText(t, policy, `{"name":"one","email":"one@test.local"}`)
 			if test.resident {
 				requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
@@ -304,6 +305,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			if strings.Contains(child.base, "one@test.local") {
 				t.Fatal("read-only child received account identity")
+			}
+			if slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Kind == "local_commands" }) {
+				t.Fatal("child without shell access received a local command list")
 			}
 			if !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+ownRules }) ||
 				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+otherRules }) {
@@ -462,6 +466,55 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatalf("request-only layers leaked into durable history: %s", history)
 			}
 		})
+	}
+}
+
+func TestFFmpegCommandListIsAppendOnly(t *testing.T) {
+	s := testService(t)
+	for _, test := range []struct {
+		kind string
+		role agentRole
+	}{
+		{"ordinary", codingRole},
+		{"ordinary", generalRole},
+		{"clara", residentRole},
+	} {
+		chat, err := s.Create(t.Context(), "one", "Media", test.kind == "clara")
+		if err != nil {
+			t.Fatal(err)
+		}
+		j := job{account: "one", conversation: chat.ID, kind: test.kind}
+		var window prompt.Window
+		var history []model.Message
+		var previous model.Call
+		states := []bool{true, false, false, true}
+		for i, enabled := range states {
+			s.FFmpegEnabled = enabled
+			_, shell := s.shellWorkspace(j, agentfs.DefaultCwd, false)
+			p, err := s.modelPrompt(t.Context(), j, test.role, agentfs.DefaultCwd, shell, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			history = append(history, model.NewUserMessage("Inspect the workspace"))
+			messages, next, err := p.prepareWindow(history, window)
+			if err != nil {
+				t.Fatal(err)
+			}
+			call := model.Call{Prompt: messages}
+			if i > 0 {
+				requireStableRequestPrefix(t, previous, call)
+			}
+			policy := promptLayerText(model.Call{Prompt: messages[len(previous.Prompt):]}, model.MessageRoleDeveloper)
+			if i > 0 && enabled == states[i-1] {
+				if strings.Contains(policy, "local_commands") {
+					t.Errorf("%s repeated unchanged command availability", test.role)
+				}
+			} else if strings.Count(policy, "Local go-bash commands include") != 1 ||
+				strings.Contains(policy, "ffmpeg") != enabled || strings.Contains(policy, "ffprobe") != enabled {
+				t.Errorf("%s appended incorrect commands with FFmpeg enabled = %t", test.role, enabled)
+			}
+			previous, window = call, next
+		}
 	}
 }
 

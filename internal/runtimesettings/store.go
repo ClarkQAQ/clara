@@ -73,8 +73,6 @@ func (s *Store) Agent() Agent {
 	return s.values.Load().Agent
 }
 
-func (s *Store) Tools() Tools { return s.values.Load().Tools }
-
 func (s *Store) Storage() Storage {
 	return s.values.Load().Storage
 }
@@ -114,7 +112,6 @@ func (s *Store) ReadInTx(ctx context.Context, tx *ent.Tx, lock bool) (Values, er
 	}
 	row, err := query.Select(
 		runtimesetting.FieldRevision, runtimesetting.FieldRegistration,
-		runtimesetting.FieldSearchEnabled, runtimesetting.FieldSpeechEnabled, runtimesetting.FieldDocumentEnabled,
 		runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission,
 		runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
 		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs,
@@ -162,7 +159,6 @@ func (s *Store) PublishCommitted(value Values) {
 func readValues(row *ent.RuntimeSetting) (Values, error) {
 	values := Values{
 		Revision: row.Revision,
-		Tools:    Tools{Search: row.SearchEnabled, Speech: row.SpeechEnabled, Document: row.DocumentEnabled},
 		Account: Account{
 			Registration:   row.Registration,
 			SessionTTL:     time.Duration(row.SessionTTLNs),
@@ -182,9 +178,6 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 
 func setValues(mutation *ent.RuntimeSettingMutation, values Values) {
 	mutation.SetRevision(values.Revision)
-	mutation.SetSearchEnabled(values.Tools.Search)
-	mutation.SetSpeechEnabled(values.Tools.Speech)
-	mutation.SetDocumentEnabled(values.Tools.Document)
 	mutation.SetRegistration(values.Account.Registration)
 	mutation.SetSessionTTLNs(int64(values.Account.SessionTTL))
 	mutation.SetNostrAdmission(int32(values.Account.NostrAdmission))

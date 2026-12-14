@@ -9,20 +9,23 @@ import (
 	"clara/pkg/tool"
 )
 
-// prepareTools shares a single capability snapshot and OCR cache with this run's children.
+// prepareTools shares a single capability snapshot and recognition caches with this run's children.
 // Each external call resolves the account's current channel again before charging.
 func (s *Service) prepareTools(ctx context.Context, j *job, checkpoints ...*checkpoint) ([]tool.Tool, func() string, error) {
 	channels, err := s.ToolChannels.Available(ctx, j.account)
 	if err != nil {
 		return nil, nil, err
 	}
-	j.web, j.documents = nil, nil
+	j.web, j.documents, j.asr = nil, nil, nil
 	if selected, ok := channels[toolchannel.Search]; ok {
 		search := accountSearch{channels: s.ToolChannels, account: j.account, provider: selected.Provider}
 		j.web = tool.NewSearch(search).Tools(selected.FetchEnabled)
 	}
 	if _, ok := channels[toolchannel.Document]; ok {
 		j.documents = newDocumentSession(s.ToolChannels, j.account)
+	}
+	if _, ok := channels[toolchannel.ASR]; ok {
+		j.asr = newASRSession(s.ToolChannels, j.account)
 	}
 	tools, cwd := s.assembleTools(*j, checkpoints...)
 	if selected, ok := channels[toolchannel.Speech]; ok {

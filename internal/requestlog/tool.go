@@ -21,7 +21,8 @@ type ToolCharge struct {
 	upstream Upstream
 	kind     string
 	unit     string
-	perUnit  *big.Int
+	price    *big.Int
+	per      int64
 }
 
 func (s Store) StartTool(ctx context.Context, wallet billing.Service, account, kind, channelID, channelName, provider, price string, revision int64) (*ToolCharge, error) {
@@ -36,10 +37,8 @@ func (s Store) StartTool(ctx context.Context, wallet billing.Service, account, k
 	if err != nil {
 		return nil, err
 	}
-	// Eight fractional price digits and a divisor of at most 10,000 fit exactly.
-	rate.Quo(rate, big.NewInt(per))
 	charge := &ToolCharge{
-		store: s, started: time.Now(), kind: kind, unit: unit, perUnit: rate,
+		store: s, started: time.Now(), kind: kind, unit: unit, price: rate, per: per,
 		upstream: Upstream{Channel: channelID, ChannelName: channelName, Protocol: provider},
 	}
 	if rate.Sign() > 0 {
@@ -109,7 +108,10 @@ func (c *ToolCharge) Finish(ctx context.Context, quantity int64, callErr error) 
 	attempt.Status, attempt.Result = status, state
 	var amount *string
 	if callErr == nil || quantity > 0 {
-		value := billing.FormatAmount(new(big.Int).Mul(c.perUnit, big.NewInt(quantity)))
+		// Round once after multiplying, since an hourly price may not divide evenly into seconds.
+		total := new(big.Int).Mul(c.price, big.NewInt(quantity))
+		total.Add(total, big.NewInt(c.per/2)).Quo(total, big.NewInt(c.per))
+		value := billing.FormatAmount(total)
 		amount = &value
 	}
 	usage := &Usage{Unit: c.unit, Quantity: &quantity}

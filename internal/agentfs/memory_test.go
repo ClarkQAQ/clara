@@ -67,7 +67,7 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 		t.Fatalf("project rules from fs_instructions: %+v", rules)
 	}
 
-	shell := CommandToolWithNamespace(namespace, nil, func() string { return DefaultCwd }, false)
+	shell := CommandToolWithNamespace(namespace, nil, func() string { return DefaultCwd }, CommandOptions{})
 	result := invoke(t, shell, Command{Script: "printf '\u4e00\u6bb5\u957f\u671f\u8bb0\u5fc6' > /mnt/index/note.md && cat /mnt/project/AGENTS.md"})
 	if result.IsError || !strings.HasPrefix(result.Content, "Exit 0\nupdated-project-rule") {
 		t.Fatalf("shell could not write memory or read project rules: %+v", result)
@@ -102,7 +102,7 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 			t.Errorf("isolated file read %s: %v", name, err)
 		}
 	}
-	privateShell := CommandToolWithNamespace(private.namespace(), nil, func() string { return DefaultCwd }, false)
+	privateShell := CommandToolWithNamespace(private.namespace(), nil, func() string { return DefaultCwd }, CommandOptions{})
 	result = invoke(t, privateShell, Command{Script: `test ! -e /mnt/MEMORY.md && test ! -e /mnt/index && test ! -e /mnt/project`})
 	if result.IsError || result.Content != "Exit 0\n" {
 		t.Fatalf("isolated shell exposed memory: %+v", result)

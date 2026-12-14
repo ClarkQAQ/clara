@@ -12,6 +12,7 @@ test('tool usage is shown with its own units and keeps model token counts separa
   expect(requestUsageLabel({kind: 'web_search', quantity: 0n})).toBe('0 次')
   expect(requestUsageLabel({kind: 'web_fetch', quantity: 1n})).toBe('1 次')
   expect(requestUsageLabel({kind: 'speech', quantity: 89n})).toBe('89 计费字符')
+  expect(requestUsageLabel({kind: 'asr', quantity: 120n})).toBe('120 秒')
   expect(toolQuantityLabel('document_ocr', 2n)).toBe('2 页')
   expect(requestUsageLabel({kind: 'document_ocr'})).toBe('—')
   expect(requestUsageLabel({kind: 'model', inputTokens: 12n, outputTokens: 2n})).toBe('12 / 2')

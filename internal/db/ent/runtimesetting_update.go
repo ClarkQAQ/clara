@@ -65,48 +65,6 @@ func (_u *RuntimeSettingUpdate) SetNillableRegistration(v *bool) *RuntimeSetting
 	return _u
 }
 
-// SetSearchEnabled sets the "search_enabled" field.
-func (_u *RuntimeSettingUpdate) SetSearchEnabled(v bool) *RuntimeSettingUpdate {
-	_u.mutation.SetSearchEnabled(v)
-	return _u
-}
-
-// SetNillableSearchEnabled sets the "search_enabled" field if the given value is not nil.
-func (_u *RuntimeSettingUpdate) SetNillableSearchEnabled(v *bool) *RuntimeSettingUpdate {
-	if v != nil {
-		_u.SetSearchEnabled(*v)
-	}
-	return _u
-}
-
-// SetSpeechEnabled sets the "speech_enabled" field.
-func (_u *RuntimeSettingUpdate) SetSpeechEnabled(v bool) *RuntimeSettingUpdate {
-	_u.mutation.SetSpeechEnabled(v)
-	return _u
-}
-
-// SetNillableSpeechEnabled sets the "speech_enabled" field if the given value is not nil.
-func (_u *RuntimeSettingUpdate) SetNillableSpeechEnabled(v *bool) *RuntimeSettingUpdate {
-	if v != nil {
-		_u.SetSpeechEnabled(*v)
-	}
-	return _u
-}
-
-// SetDocumentEnabled sets the "document_enabled" field.
-func (_u *RuntimeSettingUpdate) SetDocumentEnabled(v bool) *RuntimeSettingUpdate {
-	_u.mutation.SetDocumentEnabled(v)
-	return _u
-}
-
-// SetNillableDocumentEnabled sets the "document_enabled" field if the given value is not nil.
-func (_u *RuntimeSettingUpdate) SetNillableDocumentEnabled(v *bool) *RuntimeSettingUpdate {
-	if v != nil {
-		_u.SetDocumentEnabled(*v)
-	}
-	return _u
-}
-
 // SetSessionTTLNs sets the "session_ttl_ns" field.
 func (_u *RuntimeSettingUpdate) SetSessionTTLNs(v int64) *RuntimeSettingUpdate {
 	_u.mutation.ResetSessionTTLNs()
@@ -413,15 +371,6 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.SearchEnabled(); ok {
-		_spec.SetField(runtimesetting.FieldSearchEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SpeechEnabled(); ok {
-		_spec.SetField(runtimesetting.FieldSpeechEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.DocumentEnabled(); ok {
-		_spec.SetField(runtimesetting.FieldDocumentEnabled, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.SessionTTLNs(); ok {
 		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
 	}
@@ -549,48 +498,6 @@ func (_u *RuntimeSettingUpdateOne) SetRegistration(v bool) *RuntimeSettingUpdate
 func (_u *RuntimeSettingUpdateOne) SetNillableRegistration(v *bool) *RuntimeSettingUpdateOne {
 	if v != nil {
 		_u.SetRegistration(*v)
-	}
-	return _u
-}
-
-// SetSearchEnabled sets the "search_enabled" field.
-func (_u *RuntimeSettingUpdateOne) SetSearchEnabled(v bool) *RuntimeSettingUpdateOne {
-	_u.mutation.SetSearchEnabled(v)
-	return _u
-}
-
-// SetNillableSearchEnabled sets the "search_enabled" field if the given value is not nil.
-func (_u *RuntimeSettingUpdateOne) SetNillableSearchEnabled(v *bool) *RuntimeSettingUpdateOne {
-	if v != nil {
-		_u.SetSearchEnabled(*v)
-	}
-	return _u
-}
-
-// SetSpeechEnabled sets the "speech_enabled" field.
-func (_u *RuntimeSettingUpdateOne) SetSpeechEnabled(v bool) *RuntimeSettingUpdateOne {
-	_u.mutation.SetSpeechEnabled(v)
-	return _u
-}
-
-// SetNillableSpeechEnabled sets the "speech_enabled" field if the given value is not nil.
-func (_u *RuntimeSettingUpdateOne) SetNillableSpeechEnabled(v *bool) *RuntimeSettingUpdateOne {
-	if v != nil {
-		_u.SetSpeechEnabled(*v)
-	}
-	return _u
-}
-
-// SetDocumentEnabled sets the "document_enabled" field.
-func (_u *RuntimeSettingUpdateOne) SetDocumentEnabled(v bool) *RuntimeSettingUpdateOne {
-	_u.mutation.SetDocumentEnabled(v)
-	return _u
-}
-
-// SetNillableDocumentEnabled sets the "document_enabled" field if the given value is not nil.
-func (_u *RuntimeSettingUpdateOne) SetNillableDocumentEnabled(v *bool) *RuntimeSettingUpdateOne {
-	if v != nil {
-		_u.SetDocumentEnabled(*v)
 	}
 	return _u
 }
@@ -930,15 +837,6 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	}
 	if value, ok := _u.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SearchEnabled(); ok {
-		_spec.SetField(runtimesetting.FieldSearchEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.SpeechEnabled(); ok {
-		_spec.SetField(runtimesetting.FieldSpeechEnabled, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.DocumentEnabled(); ok {
-		_spec.SetField(runtimesetting.FieldDocumentEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.SessionTTLNs(); ok {
 		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)

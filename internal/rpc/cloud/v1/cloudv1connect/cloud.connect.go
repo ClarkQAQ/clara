@@ -425,6 +425,9 @@ const (
 	// CloudServiceSynthesizeSpeechProcedure is the fully-qualified name of the CloudService's
 	// SynthesizeSpeech RPC.
 	CloudServiceSynthesizeSpeechProcedure = "/cloud.v1.CloudService/SynthesizeSpeech"
+	// CloudServiceRecognizeSpeechProcedure is the fully-qualified name of the CloudService's
+	// RecognizeSpeech RPC.
+	CloudServiceRecognizeSpeechProcedure = "/cloud.v1.CloudService/RecognizeSpeech"
 	// CloudServiceListAutomationsProcedure is the fully-qualified name of the CloudService's
 	// ListAutomations RPC.
 	CloudServiceListAutomationsProcedure = "/cloud.v1.CloudService/ListAutomations"
@@ -900,6 +903,8 @@ type CloudServiceClient interface {
 	StreamMessageSpeech(context.Context, *connect.Request[v1.StreamMessageSpeechRequest]) (*connect.ServerStreamForClient[v1.StreamMessageSpeechResponse], error)
 	// SynthesizeSpeech synthesizes text with the current or specified voice.
 	SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error)
+	// RecognizeSpeech transcribes a recording using the account's speech recognition channel.
+	RecognizeSpeech(context.Context, *connect.Request[v1.RecognizeSpeechRequest]) (*connect.Response[v1.RecognizeSpeechResponse], error)
 	// ListAutomations lists the current account's automation rules.
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
 	// PutAutomation creates or updates an automation rule on the current account.
@@ -1910,6 +1915,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("SynthesizeSpeech")),
 			connect.WithClientOptions(opts...),
 		),
+		recognizeSpeech: connect.NewClient[v1.RecognizeSpeechRequest, v1.RecognizeSpeechResponse](
+			httpClient,
+			baseURL+CloudServiceRecognizeSpeechProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RecognizeSpeech")),
+			connect.WithClientOptions(opts...),
+		),
 		listAutomations: connect.NewClient[v1.ListAutomationsRequest, v1.ListAutomationsResponse](
 			httpClient,
 			baseURL+CloudServiceListAutomationsProcedure,
@@ -2366,6 +2377,7 @@ type cloudServiceClient struct {
 	setSpeech                            *connect.Client[v1.SetSpeechRequest, v1.SetSpeechResponse]
 	streamMessageSpeech                  *connect.Client[v1.StreamMessageSpeechRequest, v1.StreamMessageSpeechResponse]
 	synthesizeSpeech                     *connect.Client[v1.SynthesizeSpeechRequest, v1.SynthesizeSpeechResponse]
+	recognizeSpeech                      *connect.Client[v1.RecognizeSpeechRequest, v1.RecognizeSpeechResponse]
 	listAutomations                      *connect.Client[v1.ListAutomationsRequest, v1.ListAutomationsResponse]
 	putAutomation                        *connect.Client[v1.PutAutomationRequest, v1.PutAutomationResponse]
 	deleteAutomation                     *connect.Client[v1.DeleteAutomationRequest, v1.DeleteAutomationResponse]
@@ -3118,6 +3130,11 @@ func (c *cloudServiceClient) SynthesizeSpeech(ctx context.Context, req *connect.
 	return c.synthesizeSpeech.CallUnary(ctx, req)
 }
 
+// RecognizeSpeech calls cloud.v1.CloudService.RecognizeSpeech.
+func (c *cloudServiceClient) RecognizeSpeech(ctx context.Context, req *connect.Request[v1.RecognizeSpeechRequest]) (*connect.Response[v1.RecognizeSpeechResponse], error) {
+	return c.recognizeSpeech.CallUnary(ctx, req)
+}
+
 // ListAutomations calls cloud.v1.CloudService.ListAutomations.
 func (c *cloudServiceClient) ListAutomations(ctx context.Context, req *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error) {
 	return c.listAutomations.CallUnary(ctx, req)
@@ -3698,6 +3715,8 @@ type CloudServiceHandler interface {
 	StreamMessageSpeech(context.Context, *connect.Request[v1.StreamMessageSpeechRequest], *connect.ServerStream[v1.StreamMessageSpeechResponse]) error
 	// SynthesizeSpeech synthesizes text with the current or specified voice.
 	SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error)
+	// RecognizeSpeech transcribes a recording using the account's speech recognition channel.
+	RecognizeSpeech(context.Context, *connect.Request[v1.RecognizeSpeechRequest]) (*connect.Response[v1.RecognizeSpeechResponse], error)
 	// ListAutomations lists the current account's automation rules.
 	ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error)
 	// PutAutomation creates or updates an automation rule on the current account.
@@ -4704,6 +4723,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("SynthesizeSpeech")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceRecognizeSpeechHandler := connect.NewUnaryHandler(
+		CloudServiceRecognizeSpeechProcedure,
+		svc.RecognizeSpeech,
+		connect.WithSchema(cloudServiceMethods.ByName("RecognizeSpeech")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListAutomationsHandler := connect.NewUnaryHandler(
 		CloudServiceListAutomationsProcedure,
 		svc.ListAutomations,
@@ -5296,6 +5321,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceStreamMessageSpeechHandler.ServeHTTP(w, r)
 		case CloudServiceSynthesizeSpeechProcedure:
 			cloudServiceSynthesizeSpeechHandler.ServeHTTP(w, r)
+		case CloudServiceRecognizeSpeechProcedure:
+			cloudServiceRecognizeSpeechHandler.ServeHTTP(w, r)
 		case CloudServiceListAutomationsProcedure:
 			cloudServiceListAutomationsHandler.ServeHTTP(w, r)
 		case CloudServicePutAutomationProcedure:
@@ -5963,6 +5990,10 @@ func (UnimplementedCloudServiceHandler) StreamMessageSpeech(context.Context, *co
 
 func (UnimplementedCloudServiceHandler) SynthesizeSpeech(context.Context, *connect.Request[v1.SynthesizeSpeechRequest]) (*connect.Response[v1.SynthesizeSpeechResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SynthesizeSpeech is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RecognizeSpeech(context.Context, *connect.Request[v1.RecognizeSpeechRequest]) (*connect.Response[v1.RecognizeSpeechResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RecognizeSpeech is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListAutomations(context.Context, *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error) {

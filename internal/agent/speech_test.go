@@ -178,11 +178,12 @@ func TestSpeechToolBillsCompletedSegmentsAndRechecksAvailability(t *testing.T) {
 	if err != nil || len(files) != 0 {
 		t.Fatalf("partial output files = %v, error = %v", files, err)
 	}
-	settings := s.ToolChannels.Settings
-	if _, err := settings.Update(ctx, audit.Actor{Identity: "one"}, settings.Current().Revision, func(v *runtimesettings.Values) error {
-		v.Tools.Speech = false
-		return nil
-	}); err != nil {
+	channel, err := s.ToolChannels.Resolve(ctx, "one", toolchannel.Speech)
+	if err != nil {
+		t.Fatal(err)
+	}
+	channel.Enabled = false
+	if _, err := s.ToolChannels.Put(ctx, audit.Actor{Identity: "one"}, channel, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := generate.Run(ctx, call); !errors.Is(err, speech.ErrNotConfigured) || calls.Load() != 2 {

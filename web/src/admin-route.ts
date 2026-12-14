@@ -7,7 +7,7 @@ export const adminNavGroups=[
     ['accounts','账号管理',UsersIcon],
   ]},
   {title:'模型', items:[
-    ['channels','渠道',ApiKeysIcon],['models','模型',RobotIcon],['toolChannels','工具渠道',Wrench],['requests','日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],
+    ['channels','渠道管理',ApiKeysIcon],['models','模型管理',RobotIcon],['toolChannels','工具管理',Wrench],['requests','请求日志',HistoryIcon],['feedback','回复评价',FeedbackIcon],
   ]},
   {title:'计费', items:[
     ['subscriptions','订阅管理',BadgeCheck],['balances','余额管理',Wallet],['redemptionCodes','兑换码',Ticket],['orders','订单管理',ReceiptText],

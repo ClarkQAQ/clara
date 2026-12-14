@@ -45,6 +45,7 @@ export function executionStatus(events: ModelEvent[], tools: Iterable<ExecutionT
     if (tool.name === 'wait_agent' || tool.name === 'subagent_task') return {label: '正在等待子代理'}
     if (tool.name === 'document_ocr') activity = '正在识别文档'
     if (tool.name === 'pdf_read') activity = '正在读取 PDF'
+    if (tool.name === 'speech_recognize') activity = '正在识别语音'
     if (tool.name === 'speech_generate') activity = '正在合成语音'
     executing = true
   }

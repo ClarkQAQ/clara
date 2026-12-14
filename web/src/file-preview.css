@@ -15,7 +15,6 @@
 }
 .message-file:has(> .file-audio) { width: 380px; }
 .message-file:has(> :is(.file-video-player, .file-video-lightbox)) { width: 440px; }
-.message-media-preview { justify-self: end; }
 .message-file-card {
   min-width: 0;
   max-width: 100%;
@@ -71,6 +70,9 @@ button.message-file-details-row:is(:hover, :focus-visible) { background: var(--h
 .message-file .file-image { max-height: 320px; }
 .file-player-heading { display: flex; align-items: center; min-width: 0; gap: 4px; }
 .file-player-heading > .file-preview-name { margin-inline-end: auto; font-size: 0.9em; }
+.file-player-heading > button.file-preview-name { padding: 0; border-radius: 4px; }
+button:is(.file-preview-name, .file-video-title):is(:hover, :focus-visible) { text-decoration: underline; }
+button.file-video-title:focus-visible { outline-color: white; }
 
 .file-audio {
   display: flex;

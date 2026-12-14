@@ -32,7 +32,6 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	initial := Defaults()
 	initial.Account.Registration = false
 	initial.Account.SessionTTL = 21*time.Hour + 15*time.Minute
-	initial.Tools = Tools{Search: true}
 	settings, err := OpenWithDefaults(ctx, db, initial)
 	if err != nil {
 		t.Fatal(err)
@@ -49,24 +48,22 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 		values.Account.Registration = true
 		values.Account.NostrAdmission = NostrAdmissionPhoneVerified
 		values.Agent.QuotaConcurrentTurns = 0
-		values.Tools = Tools{Speech: true, Document: true}
 		return nil
 	})
-	if err != nil || updated.Revision != 1 || !updated.Account.Registration || updated.Agent.QuotaConcurrentTurns != 0 || updated.Tools != (Tools{Speech: true, Document: true}) {
+	if err != nil || updated.Revision != 1 || !updated.Account.Registration || updated.Agent.QuotaConcurrentTurns != 0 {
 		t.Fatalf("unexpected updated settings: %+v, %v", updated, err)
 	}
-	if settings.Account() != updated.Account || settings.Agent() != updated.Agent || settings.Storage() != updated.Storage || settings.Tools() != updated.Tools {
+	if settings.Account() != updated.Account || settings.Agent() != updated.Agent || settings.Storage() != updated.Storage {
 		t.Fatalf("group accessors returned inconsistent settings: %+v", settings.Current())
 	}
 	if account, revision := settings.AccountRevision(); account.NostrAdmission != NostrAdmissionPhoneVerified || revision != updated.Revision {
 		t.Fatalf("incorrect admission snapshot: %+v (revision %d)", account, revision)
 	}
 	current := settings.Current()
-	current.Tools.Search = true
-	updated.Tools.Speech = false
-	callbackValue.Tools.Document = false
+	current.Agent.QuotaConcurrentTurns = 3
+	updated.Account.SessionTTL = time.Hour
 	callbackValue.Account.Registration = false
-	if snapshot := settings.Current(); snapshot.Tools != (Tools{Speech: true, Document: true}) || !snapshot.Account.Registration {
+	if snapshot := settings.Current(); snapshot.Agent.QuotaConcurrentTurns != 0 || snapshot.Account.SessionTTL != initial.Account.SessionTTL || !snapshot.Account.Registration {
 		t.Fatalf("caller modified the published settings: %+v", snapshot)
 	}
 
@@ -183,7 +180,7 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 		})
 	}
 	if updated, err := settings.Update(ctx, actor, 0, func(v *Values) error {
-		v.Tools = Tools{}
+		v.Agent = Defaults().Agent
 		return nil
 	}); err != nil || updated.Revision != 0 {
 		t.Fatalf("no-op should retain its revision: %+v, %v", updated, err)
@@ -255,13 +252,13 @@ func TestLegacySpeechColumnsAreIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, 0, func(v *Values) error {
-		v.Tools.Speech = true
+		v.Account.Registration = false
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	row, err := db.RuntimeSetting.Get(ctx, singletonID)
-	if err != nil || !row.SpeechEnabled || string(row.SpeechVoices) != legacy || row.SpeechDefaultVoice != "old" || row.SpeechRequestTimeoutNs != 10 {
+	if err != nil || row.Registration || string(row.SpeechVoices) != legacy || row.SpeechDefaultVoice != "old" || row.SpeechRequestTimeoutNs != 10 {
 		t.Fatalf("unexpected runtime settings = %+v, error = %v", row, err)
 	}
 }

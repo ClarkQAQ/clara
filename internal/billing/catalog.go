@@ -131,6 +131,9 @@ func (s Settings) TierRights(tier Tier) Rights {
 	if rights.Document.Inherit {
 		rights.Document = s.Base.Document
 	}
+	if rights.ASR == nil || rights.ASR.Inherit {
+		rights.ASR = s.Base.ASR
+	}
 	if tier.InheritStorage {
 		rights.StorageBytes = s.Base.StorageBytes
 	}

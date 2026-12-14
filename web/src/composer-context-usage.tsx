@@ -9,30 +9,32 @@ const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFracti
 const label = '上下文用量'
 const tokens = (value?: bigint) => value === undefined ? '—' : count.format(value)
 
-type Summary = { key: string; data?: GetConversationContextResponse }
+type Summary = { key: string; data: GetConversationContextResponse }
 
 export function ComposerContextUsage({ conversation, choice, homeLimit, revision, onPin }: {
   conversation?: string; choice: ModelChoice; homeLimit?: bigint; revision?: string; onPin: () => void
 }) {
   const {alias, effort, runtimeMode} = choice
-  const key = JSON.stringify([conversation, alias, effort, runtimeMode])
+  const key = JSON.stringify([conversation, alias])
   const [summary, setSummary] = useState<Summary>()
+  const [failedKey, setFailedKey] = useState<string>()
   const [retry, setRetry] = useState(0)
-  const current = summary?.key === key ? summary : undefined
-  const used = current?.data?.runtime?.estimatedInputTokens
-  const limitValue = conversation ? current?.data?.runtime?.contextLimit : homeLimit
+  const current = summary?.key === key ? summary.data : undefined
+  const used = current?.runtime?.estimatedInputTokens
+  const limitValue = conversation ? current?.runtime?.contextLimit : homeLimit
   const limit = limitValue && limitValue > 0n ? limitValue : undefined
   const ratio = used !== undefined && limit ? Number(used) / Number(limit) : undefined
   const fill = ratio === undefined ? 0 : Math.min(100, ratio * 100)
   const remaining = used !== undefined && limit ? (limit > used ? limit - used : 0n) : undefined
-  const failure = current && !current.data
+  const failure = failedKey === key
 
   useEffect(() => {
     if (!conversation || revision === undefined) return
     const request = new AbortController()
+    setFailedKey(undefined)
     void api.getConversationContext({id: conversation, modelSelection: {alias, effort, runtimeMode}, summaryOnly: true}, {signal: request.signal})
       .then(data => { if (!request.signal.aborted) setSummary({key, data}) })
-      .catch(() => { if (!request.signal.aborted) setSummary({key}) })
+      .catch(() => { if (!request.signal.aborted) setFailedKey(key) })
     return () => request.abort()
   }, [conversation, alias, effort, runtimeMode, key, revision, retry])
 
@@ -153,13 +155,12 @@ export function ComposerContextUsage({ conversation, choice, homeLimit, revision
           aria-valuetext={percent.format(ratio)} />
         <div className="composer-context-caption"><span>已用 {percent.format(ratio)}</span><span>剩余 {tokens(remaining)}</span></div>
       </>}
-      {conversation && !current && <p className="composer-context-status" role="status">正在读取…</p>}
+      {conversation && !current && !failure && <p className="composer-context-status" role="status">正在读取…</p>}
       {failure && <p className="composer-context-status" role="status">读取失败 <button type="button" onClick={() => {
         trigger.current?.focus({preventScroll: true})
-        setSummary(undefined)
         setRetry(value => value + 1)
       }}>重试</button></p>}
-      {current?.data?.recentUsage && <RecentUsage usage={current.data.recentUsage} />}
+      {current?.recentUsage && <RecentUsage usage={current.recentUsage} />}
     </div>
   </div>
 }

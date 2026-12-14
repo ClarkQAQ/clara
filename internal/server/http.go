@@ -18,6 +18,7 @@ import (
 
 	"clara/internal/apipath"
 	"clara/internal/apperror"
+	"clara/internal/asr"
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
@@ -78,7 +79,17 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	nostr.POST("/reauth/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrReauth)))
 	nostr.POST("/reauth", echo.WrapHandler(s.finishNostrAction(auth.NostrReauth)))
 	nostr.POST("/unlink", echo.WrapHandler(http.HandlerFunc(s.unlinkNostr)))
-	options := []connect.HandlerOption{connect.WithReadMaxBytes(1 << 20), connect.WithInterceptors(rpcLog{logger})}
+	options := []connect.HandlerOption{
+		connect.WithReadMaxBytes(1 << 20),
+		connect.WithConditionalHandlerOptions(func(spec connect.Spec) []connect.HandlerOption {
+			if spec.Procedure == cloudv1connect.CloudServiceRecognizeSpeechProcedure {
+				// Allow for the base64 envelope of a JSON request. The recognizer checks the decoded size.
+				return []connect.HandlerOption{connect.WithReadMaxBytes((asr.MaxFileBytes+2)/3*4 + 1024)}
+			}
+			return nil
+		}),
+		connect.WithInterceptors(rpcLog{logger}),
+	}
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(withSecurityAudit(handler)), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
 	prefix, handler = cloudv1connect.NewKnowledgeSpacesServiceHandler(s, options...)

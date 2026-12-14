@@ -5,8 +5,9 @@ import '@videojs/react/i18n/locales/zh-CN/register'
 import { Video, VideoPlayer } from '@videojs/react/video'
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import type { FileMediaPlaybackEvents } from './file-media'
+import { FileMediaTitle } from './file-media-title'
 
-export default function FileVideoPlayer({name, src, onError, onMetadata, onActivity}: FileMediaPlaybackEvents & {
+export default function FileVideoPlayer({name, src, onPreview, onError, onMetadata, onActivity}: FileMediaPlaybackEvents & {
   name: string; src: string
 }) {
   const [hasStarted, setHasStarted] = useState(false)
@@ -75,7 +76,7 @@ export default function FileVideoPlayer({name, src, onError, onMetadata, onActiv
     <BufferingIndicator className="file-video-buffering" aria-hidden="true" />
     <Controls.Root>
       <Controls.Content className="file-video-controls">
-        <div className="file-video-title" title={name} aria-hidden="true">{name}</div>
+        <FileMediaTitle video name={name} onPreview={onPreview} />
         {!hasStarted && <PlayButton ref={startButton} className="file-video-control file-video-start" render={props =>
           <button {...props} tabIndex={-1}><Play aria-hidden="true" /></button>} />}
         <div className="file-video-panel">

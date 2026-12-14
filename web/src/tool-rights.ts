@@ -3,6 +3,7 @@ import type { BillingRights } from './rpc/cloud/v1/billing_pb'
 export const toolKinds = [
   {id: 'search', label: '网页搜索'},
   {id: 'speech', label: '语音合成'},
+  {id: 'asr', label: '语音识别'},
   {id: 'document', label: '文档识别'},
 ] as const
 

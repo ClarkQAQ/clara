@@ -19,12 +19,14 @@ type ToolRight struct {
 }
 
 type Rights struct {
-	Search        ToolRight `json:"search,omitzero"`
-	Speech        ToolRight `json:"speech,omitzero"`
-	Document      ToolRight `json:"document,omitzero"`
-	PersonalAgent bool      `json:"personal_agent"`
-	StorageBytes  int64     `json:"storage_bytes"`
-	ModelIDs      []string  `json:"model_ids,omitempty"`
+	Search   ToolRight `json:"search,omitzero"`
+	Speech   ToolRight `json:"speech,omitzero"`
+	Document ToolRight `json:"document,omitzero"`
+	// Omitted ASR inherits on a tier. An explicit empty right disables it.
+	ASR           *ToolRight `json:"asr,omitzero"`
+	PersonalAgent bool       `json:"personal_agent"`
+	StorageBytes  int64      `json:"storage_bytes"`
+	ModelIDs      []string   `json:"model_ids,omitempty"`
 }
 
 type Offer struct {
@@ -89,19 +91,33 @@ var (
 	currency = regexp.MustCompile(`^[A-Z]{3}$`)
 )
 
+func (r Rights) clone() Rights {
+	r.ModelIDs = slices.Clone(r.ModelIDs)
+	if r.ASR != nil {
+		r.ASR = new(*r.ASR)
+	}
+	return r
+}
+
 func (s Settings) Clone() Settings {
-	s.Base.ModelIDs = slices.Clone(s.Base.ModelIDs)
+	s.Base = s.Base.clone()
 	s.Topups = slices.Clone(s.Topups)
 	s.Tiers = slices.Clone(s.Tiers)
 	for i := range s.Tiers {
 		s.Tiers[i].Windows = slices.Clone(s.Tiers[i].Windows)
 		s.Tiers[i].Offers = slices.Clone(s.Tiers[i].Offers)
-		s.Tiers[i].Rights.ModelIDs = slices.Clone(s.Tiers[i].Rights.ModelIDs)
+		s.Tiers[i].Rights = s.Tiers[i].Rights.clone()
 	}
 	return s
 }
 
-func (r *Rights) normalize() error {
+func (r *Rights) normalize(base bool) error {
+	if base && r.ASR != nil && *r.ASR == (ToolRight{}) {
+		r.ASR = nil
+	}
+	if !base && r.ASR == nil {
+		r.ASR = &ToolRight{Inherit: true}
+	}
 	if r.StorageBytes < 0 {
 		return apperror.Wrap(ErrInvalid, "settings_storage_quota_invalid", "Account storage quota cannot be negative", nil)
 	}
@@ -128,7 +144,7 @@ func normalizePositive(raw *string) bool {
 }
 
 func (s *Settings) Normalize() error {
-	if err := s.Base.normalize(); err != nil {
+	if err := s.Base.normalize(true); err != nil {
 		return err
 	}
 	topupIDs := make(map[string]bool, len(s.Topups))
@@ -156,7 +172,7 @@ func (s *Settings) Normalize() error {
 		}
 		ids[tier.ID] = true
 		tier.Description = strings.TrimSpace(tier.Description)
-		if err := tier.Rights.normalize(); err != nil {
+		if err := tier.Rights.normalize(false); err != nil {
 			return err
 		}
 		if tier.Archived {

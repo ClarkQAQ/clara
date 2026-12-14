@@ -484,7 +484,7 @@ func TestAccountInstructionMountUsesAgentScope(t *testing.T) {
 	if body, err := clara.Read(ctx, InstructionsPath); err != nil || len(body) != 0 {
 		t.Fatalf("Clara started with another Agent's instructions: %q, %v", body, err)
 	}
-	shell := CommandToolWithNamespace(clara, nil, func() string { return DefaultCwd }, false)
+	shell := CommandToolWithNamespace(clara, nil, func() string { return DefaultCwd }, CommandOptions{})
 	write := invoke(t, shell, Command{Script: "printf %s " + claraRules + " > " + InstructionsPath})
 	if write.IsError || write.Content != "Exit 0\n" {
 		t.Fatalf("shell could not save Clara's rules: %+v", write)

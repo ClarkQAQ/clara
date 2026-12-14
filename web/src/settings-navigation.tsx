@@ -14,7 +14,7 @@ export const settingsNavGroups = [
   ]},
   {title: '账号', items: [
     ['account', '账号', UserRound],
-    ['security', '账号安全', ShieldLockIcon],
+    ['security', '安全', ShieldLockIcon],
     ['subscription', '订阅与用量', Layers],
   ]},
   {title: '数据与隐私', items: [

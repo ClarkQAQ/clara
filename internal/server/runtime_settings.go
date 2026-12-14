@@ -36,7 +36,6 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 			Account: req.Msg.GetAccount(),
 			Agent:   req.Msg.GetAgent(),
 			Storage: req.Msg.GetStorage(),
-			Tools:   req.Msg.GetTools(),
 		}
 	}
 	var agentChanged bool
@@ -70,7 +69,7 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 }
 
 func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSettingsPatch) error {
-	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && patch.Tools == nil {
+	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil {
 		return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_empty_patch", "Select the settings to save", nil)
 	}
 	if value := patch.Account; value != nil {
@@ -102,9 +101,6 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			MaxFileBytes: value.MaxFileBytes, TrashRetention: duration,
 		}
 	}
-	if value := patch.Tools; value != nil {
-		next.Tools = runtimesettings.Tools{Search: value.Search, Speech: value.Speech, Document: value.Document}
-	}
 	return nil
 }
 
@@ -130,7 +126,6 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 			MaxFileBytes:   value.Storage.MaxFileBytes,
 			TrashRetention: value.Storage.TrashRetention.String(),
 		},
-		Tools:                  &v1.RuntimeToolSettings{Search: value.Tools.Search, Speech: value.Tools.Speech, Document: value.Tools.Document},
 		NostrAuthzenConfigured: s.Auth.Config.NostrAuthZENConfigured(),
 	}
 	return result

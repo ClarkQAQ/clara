@@ -22,7 +22,7 @@ Import model channels alongside models unless the required channels and keys alr
 
 The billing catalog includes base entitlements, subscription tiers and offers, the default tier for new accounts, and top-up options. Importing a catalog with tiers or top-up options requires the same billing currency. Catalog changes apply to active subscriptions that reference matching tier IDs. Newly imported accounts receive the default tier from the imported catalog or, when that section is omitted, from the destination. Existing accounts keep their subscriptions. Older JSON files that include subscription settings or storage quotas expose a separate billing catalog section in the import preview.
 
-Account exports store `/v1` API key digests. A key restored from a digest continues to authenticate existing clients when the owner opens Account security. The page uses `GetAPIKey` with `readOnly` enabled. Explicit rotation or a call to `GetAPIKey` without `readOnly` issues a copyable replacement and invalidates the restored key. Importing an older account record without a key issues a new key and replaces any key on the overwritten account.
+Account exports store `/v1` API key digests. A key restored from a digest continues to authenticate existing clients when the owner opens **Settings → Security**. The page uses `GetAPIKey` with `readOnly` enabled. Explicit rotation or a call to `GetAPIKey` without `readOnly` issues a copyable replacement and invalidates the restored key. Importing an older account record without a key issues a new key and replaces any key on the overwritten account.
 
 The installation backup preserves authenticator enrollment and keeps previously saved recovery codes usable. Account JSON imports for new accounts require setting up the authenticator app on the destination. For existing accounts, imports retain the current authenticator enrollment.
 
@@ -34,7 +34,11 @@ If the new release changes persisted data in a way the previous binary cannot re
 
 ### Search, speech, and document recognition
 
-Recreate previous Cloud search and Breeze configurations as [tool channels](configuration.md#tool-channels). Cloud does not import the previous environment variables or global voice settings. Enable the features, set prices, and assign channels to base entitlements and subscription tiers. Earlier backup files remain readable. Importing their runtime settings preserves the destination's tool switches.
+Cloud now checks the account entitlement and the selected [tool channel](configuration.md#tool-channels) instance. The deployment-wide switches have been removed. An enabled instance assigned to an account becomes available immediately on upgrade, even if its previous deployment switch was off. Earlier backups remain readable and their old switches are ignored. Existing instance settings and assignments are preserved.
+
+Speech recognition starts disabled in base entitlements. New tiers and tiers without a speech recognition setting inherit the base selection. An explicit tier override stays in effect when the base selection changes.
+
+For deployments that still use environment variables for search or global Breeze settings, recreate those channels, set prices, and assign them to base entitlements and subscription tiers.
 
 ### Subscription tiers and balance history
 

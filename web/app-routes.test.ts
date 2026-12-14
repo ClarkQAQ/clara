@@ -28,6 +28,7 @@ describe('direct page routes', () => {
       ['accounts'], ['channels', 'models', 'toolChannels', 'requests', 'feedback'],
       ['subscriptions', 'balances', 'redemptionCodes', 'orders'], ['settings', 'backup', 'diagnostics', 'audit'],
     ])
+    expect(adminNavGroups[1].items.map(([, label]) => label)).toEqual(['渠道管理', '模型管理', '工具管理', '请求日志', '回复评价'])
   })
 
   test('billing administration pages have independent destinations', () => {

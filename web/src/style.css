@@ -591,9 +591,6 @@ small, .subtle { color: var(--muted); }
 .upstream-candidates { border-top:1px solid var(--line); }
 .upstream-candidate { grid-template-columns:repeat(3,minmax(0,1fr)) auto; border-bottom:1px solid var(--line); }
 .upstream-candidates>.chip { margin:7px; }
-.active-upstream { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.active-upstream>span { min-width:0; }
-.active-upstream>.error { flex-basis:100%; }
 @media(max-width:520px) {
   .credential-line { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto; gap:4px; padding:4px; }
   .credential-actions { gap:0; }

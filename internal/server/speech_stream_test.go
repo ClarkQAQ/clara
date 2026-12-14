@@ -293,7 +293,6 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 			Instruction: "Read steadily.", RequestTimeout: 5 * time.Second,
 		},
 	})
-	app.Auth.Settings = app.Agents.ToolChannels.Settings
 
 	chat, err := app.Agents.Create(ctx, "one", "\u8bed\u97f3\u9a8c\u6536", false)
 	if err != nil {

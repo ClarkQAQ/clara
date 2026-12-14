@@ -25,6 +25,8 @@ func ToolUnit(kind string) (string, int64) {
 		return "request", 1000
 	case "speech":
 		return "character", 10000
+	case "asr":
+		return "second", 3600
 	case "document_ocr":
 		return "page", 1000
 	default:

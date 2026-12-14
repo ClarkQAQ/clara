@@ -19,7 +19,7 @@ func (s *Server) toolChannelService() (*toolchannel.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &toolchannel.Service{Wallet: s.billingService(), Settings: s.Auth.Settings, Secrets: box}, nil
+	return &toolchannel.Service{Wallet: s.billingService(), Secrets: box}, nil
 }
 
 func (s *Server) toolChannelError(ctx context.Context, err error) error {
@@ -133,30 +133,23 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 
 // Account views and the public catalog only expose effective availability.
 func (s *Server) publicToolRights(ctx context.Context, rights ...*v1.BillingRights) error {
-	var flags runtimesettings.Tools
-	if s.Auth.Settings != nil {
-		flags = s.Auth.Settings.Tools()
-	}
 	var ids []string
-	add := func(r *v1.ToolRight, on bool) {
-		if on && r.ChannelId != "" {
-			ids = append(ids, r.ChannelId)
-		}
-	}
+	var selected []*v1.ToolRight
 	for _, r := range rights {
-		add(r.Search, flags.Search)
-		add(r.Speech, flags.Speech)
-		add(r.Document, flags.Document)
+		for _, tool := range []*v1.ToolRight{r.Search, r.Speech, r.Document, r.Asr} {
+			if tool.GetChannelId() != "" {
+				ids = append(ids, tool.ChannelId)
+				selected = append(selected, tool)
+			}
+		}
 	}
 	active, err := toolchannel.Enabled(ctx, s.Auth.DB.Client, ids)
 	if err != nil {
 		return err
 	}
-	for _, r := range rights {
-		for _, tool := range []*v1.ToolRight{r.Search, r.Speech, r.Document} {
-			tool.Enabled = active[tool.ChannelId]
-			tool.ChannelId = ""
-		}
+	for _, tool := range selected {
+		tool.Enabled = active[tool.ChannelId]
+		tool.ChannelId = ""
 	}
 	return nil
 }

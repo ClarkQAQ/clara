@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test'
 import { executionStatus, isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels, turnActivity } from './src/agent-execution'
 
+test('speech recognition has a distinct activity from speech synthesis', () => {
+  expect(executionStatus([], [{name: 'speech_recognize', status: 'running'}], false)?.label).toBe('正在识别语音')
+  expect(executionStatus([], [{name: 'speech_generate', status: 'running'}], false)?.label).toBe('正在合成语音')
+})
+
 test('only a blocking question overrides the current runtime phase', () => {
   const events = [{kind: 'question.async', text: '[]'}]
   expect(turnActivity(events, false)).toBe('working')

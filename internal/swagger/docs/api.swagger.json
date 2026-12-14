@@ -4206,6 +4206,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/RecognizeSpeech": {
+      "post": {
+        "summary": "RecognizeSpeech transcribes a recording using the account's speech recognition channel.",
+        "operationId": "CloudService_RecognizeSpeech",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RecognizeSpeechResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RecognizeSpeechRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/RedeemLoginLink": {
       "post": {
         "summary": "RedeemLoginLink exchanges single-use sign-in authorization for a session token.",
@@ -7932,6 +7959,9 @@
           "$ref": "#/definitions/v1ToolRight"
         },
         "document": {
+          "$ref": "#/definitions/v1ToolRight"
+        },
+        "asr": {
           "$ref": "#/definitions/v1ToolRight"
         }
       },
@@ -13649,7 +13679,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "model, web_search, web_fetch, speech, or document_ocr."
+          "description": "model, web_search, web_fetch, speech, asr, or document_ocr."
         }
       }
     },
@@ -14205,6 +14235,29 @@
       },
       "description": "ReasoningLevel describes one available reasoning setting."
     },
+    "v1RecognizeSpeechRequest": {
+      "type": "object",
+      "properties": {
+        "audio": {
+          "type": "string",
+          "format": "byte",
+          "description": "Complete PCM16 WAV or Ogg Opus file, up to 8 MiB and 120 seconds."
+        }
+      }
+    },
+    "v1RecognizeSpeechResponse": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "durationMs": {
+          "type": "string",
+          "format": "int64",
+          "description": "Original duration before billing rounds up to whole seconds."
+        }
+      }
+    },
     "v1RedeemLoginLinkRequest": {
       "type": "object",
       "properties": {
@@ -14564,7 +14617,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "model, web_search, web_fetch, speech, or document_ocr."
+          "description": "model, web_search, web_fetch, speech, asr, or document_ocr."
         },
         "quantity": {
           "type": "string",
@@ -14928,9 +14981,6 @@
         "storage": {
           "$ref": "#/definitions/v1RuntimeStorageSettings"
         },
-        "tools": {
-          "$ref": "#/definitions/v1RuntimeToolSettings"
-        },
         "nostrAuthzenConfigured": {
           "type": "boolean",
           "description": "Whether the deployment has a Nostr AuthZEN gateway configured."
@@ -14949,9 +14999,6 @@
         },
         "storage": {
           "$ref": "#/definitions/v1RuntimeStorageSettings"
-        },
-        "tools": {
-          "$ref": "#/definitions/v1RuntimeToolSettings"
         }
       },
       "description": "RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings."
@@ -15017,21 +15064,6 @@
         }
       },
       "description": "RuntimeStorageSettings configures file limits and trash retention."
-    },
-    "v1RuntimeToolSettings": {
-      "type": "object",
-      "properties": {
-        "search": {
-          "type": "boolean"
-        },
-        "speech": {
-          "type": "boolean"
-        },
-        "document": {
-          "type": "boolean"
-        }
-      },
-      "description": "RuntimeToolSettings controls deployment-wide access to tool channels."
     },
     "v1SSHKey": {
       "type": "object",
@@ -16495,7 +16527,7 @@
         },
         "kind": {
           "type": "string",
-          "description": "search, speech or document."
+          "description": "search, speech, asr or document."
         },
         "provider": {
           "type": "string",
@@ -16516,7 +16548,7 @@
         },
         "price": {
           "type": "string",
-          "description": "Decimal price per thousand searches or pages, or ten thousand speech characters."
+          "description": "Price per thousand searches or pages, ten thousand speech characters, or hour of recognized audio."
         },
         "fetchEnabled": {
           "type": "boolean"
@@ -16534,7 +16566,7 @@
           "type": "boolean"
         }
       },
-      "description": "ToolChannel is a single independently priced search, speech or document provider instance."
+      "description": "ToolChannel is an independently priced tool provider instance."
     },
     "v1ToolRight": {
       "type": "object",
@@ -17147,9 +17179,6 @@
         },
         "storage": {
           "$ref": "#/definitions/v1RuntimeStorageSettings"
-        },
-        "tools": {
-          "$ref": "#/definitions/v1RuntimeToolSettings"
         },
         "patch": {
           "$ref": "#/definitions/v1RuntimeSettingsPatch"

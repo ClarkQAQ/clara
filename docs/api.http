@@ -1286,6 +1286,11 @@ Authorization: Bearer {{token}}
         "channelId": "<channelId>",
         "inherit": false,
         "enabled": false
+      },
+      "asr": {
+        "channelId": "<channelId>",
+        "inherit": false,
+        "enabled": false
       }
     },
     "tiers": [],
@@ -2625,6 +2630,20 @@ Authorization: Bearer {{token}}
   "conversationId": "<conversationId>"
 }
 
+### RecognizeSpeech
+# RecognizeSpeech transcribes a recording using the account's speech recognition channel.
+# audio (bytes) — Complete PCM16 WAV or Ogg Opus file, up to 8 MiB and 120 seconds.
+# @name RecognizeSpeech
+POST {{host}}/cloud.v1.CloudService/RecognizeSpeech
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "audio": ""
+}
+
 ### ListAutomations
 # ListAutomations lists the current account's automation rules.
 # @name ListAutomations
@@ -2998,7 +3017,6 @@ Authorization: Bearer {{token}}
 # account (cloud.v1.RuntimeAccountSettings) [group]
 # agent (cloud.v1.RuntimeAgentSettings) [group]
 # storage (cloud.v1.RuntimeStorageSettings) [group]
-# tools (cloud.v1.RuntimeToolSettings) [group]
 # patch (cloud.v1.RuntimeSettingsPatch) [group]
 # @name UpdateRuntimeSettings
 POST {{host}}/cloud.v1.CloudService/UpdateRuntimeSettings

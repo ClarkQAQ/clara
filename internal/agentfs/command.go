@@ -35,6 +35,11 @@ var (
 	remoteCommandDescription = renderCommandDescription(true)
 )
 
+type CommandOptions struct {
+	Remote        bool
+	FFmpegEnabled bool
+}
+
 type Command struct {
 	Script  string `json:"cmd" description:"Shell script. Use regular filesystem paths inside the script."`
 	Workdir string `json:"workdir,omitempty" description:"Working directory, defaulting to the active workspace and directory."`
@@ -55,19 +60,34 @@ func renderCommandDescription(remote bool) string {
 	})
 }
 
+func (opts CommandOptions) localCommands() []command.Name {
+	if opts.FFmpegEnabled {
+		return nil
+	}
+	builtins := command.DefaultBuiltins()
+	names := make([]command.Name, 0, len(builtins))
+	for _, builtin := range builtins {
+		if name := builtin.Name(); name != "ffmpeg" && name != "ffprobe" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 func CommandTool(store *blob.Store, devices *device.Service, account string, cwd func() string, remote bool) tool.Tool {
 	return CommandToolInWorkspace(store, devices, account, "", cwd, remote)
 }
 
 func CommandToolInWorkspace(store *blob.Store, devices *device.Service, account, root string, cwd func() string, remote bool) tool.Tool {
-	return CommandToolWithNamespace(Namespace{Store: store, Account: account, Root: root}, devices, cwd, remote)
+	return CommandToolWithNamespace(Namespace{Store: store, Account: account, Root: root}, devices, cwd, CommandOptions{Remote: remote, FFmpegEnabled: true})
 }
 
-func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd func() string, remote bool) tool.Tool {
+func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd func() string, opts CommandOptions) tool.Tool {
 	description := localCommandDescription
-	if remote {
+	if opts.Remote {
 		description = remoteCommandDescription
 	}
+	commands := opts.localCommands()
 	return tool.Func(tool.Definition{Name: "exec_command", Description: description, Effects: []tool.Effect{tool.EffectExecute}, Timeout: commandTimeout},
 		func(ctx context.Context, in Command) (tool.Result, error) {
 			workdir := cwd()
@@ -84,9 +104,9 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 			}
 			switch target.Scheme {
 			case "local":
-				return runBash(ctx, namespace, target.Path, in.Script, env)
+				return runBash(ctx, namespace, target.Path, in.Script, env, commands)
 			case "ssh":
-				if !remote {
+				if !opts.Remote {
 					return tool.Result{}, fmt.Errorf("SSH commands are unavailable in this workspace")
 				}
 				runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
@@ -117,7 +137,7 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 		})
 }
 
-func runBash(ctx context.Context, namespace Namespace, cwd, script string, env map[string]string) (tool.Result, error) {
+func runBash(ctx context.Context, namespace Namespace, cwd, script string, env map[string]string, commands []command.Name) (tool.Result, error) {
 	base := BashFS{Context: ctx, Namespace: namespace}
 	workspace, err := mountfs.New(mountfs.Options{Base: base})
 	if err != nil {
@@ -144,6 +164,7 @@ func runBash(ctx context.Context, namespace Namespace, cwd, script string, env m
 	}
 	runner, err := gobash.New(gobash.BashOptions{FS: shellWorkspace{FileSystem: workspace, namespace: base.Namespace, ctx: ctx},
 		Env:             shellEnv,
+		Commands:        commands,
 		CustomCommands:  []command.Command{safeMove(), safeLink()},
 		ExecutionLimits: &gobash.ExecutionLimits{MaxOutputSize: &outputLimit, MaxCommandCount: &commandLimit}})
 	if err != nil {

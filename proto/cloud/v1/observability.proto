@@ -157,7 +157,7 @@ message RequestLog {
   // Exact decimal request amount as text. Omitted when settlement data is unavailable.
   optional string amount = 21;
   string billing_currency = 22;
-  // model, web_search, web_fetch, speech, or document_ocr.
+  // model, web_search, web_fetch, speech, asr, or document_ocr.
   string kind = 23;
   // Successful requests, billable characters, or recognized pages, depending on kind.
   optional int64 quantity = 24;

@@ -192,7 +192,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
 	agents := agent.New(database, objects, devices, nil, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings
-	agents.ToolChannels = &toolchannel.Service{Wallet: accountBilling, Settings: settings, Secrets: credentials}
+	agents.ToolChannels = &toolchannel.Service{Wallet: accountBilling, Secrets: credentials}
 	personalCalendar := calendar.New(database)
 	agents.Calendar = personalCalendar
 	spaces := knowledge.New(database, objects)
@@ -200,6 +200,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.AutomationSecrets = credentials
 	agents.ImageReferenceSecrets = credentials
 	agents.TickInterval = cfg.AgentTickInterval
+	agents.FFmpegEnabled = cfg.FFmpegEnabled
 	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
 	if err != nil {
 		return err
@@ -257,7 +258,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		return err
 	}
 	logger.Debug("services initialized", "model_demo", demo,
-		"oidc_enabled", cfg.OIDCProviders != "", "speech_enabled", settings.Tools().Speech, "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
+		"oidc_enabled", cfg.OIDCProviders != "", "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
 	app := &server.Server{
 		Relay: relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
 		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Calendar: personalCalendar,

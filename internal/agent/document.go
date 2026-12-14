@@ -4,12 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"clara/internal/agentfs"
-	"clara/internal/db/entstore"
 	"clara/internal/document"
 	"clara/internal/toolchannel"
 	"clara/pkg/tool"
@@ -17,26 +14,12 @@ import (
 
 const documentToolName = "document_ocr"
 
-type documentKey struct {
-	channel, path, revision, purpose string
-}
-
-type documentRead struct {
-	done  chan struct{}
-	pages []document.Page
-	err   error
-}
-
 type documentSession struct {
-	channels    *toolchannel.Service
-	account     string
-	privateUsed atomic.Bool
-	mu          sync.Mutex
-	reads       map[documentKey]*documentRead
+	recognitionSession[[]document.Page]
 }
 
 func newDocumentSession(channels *toolchannel.Service, account string) *documentSession {
-	return &documentSession{channels: channels, account: account, reads: make(map[documentKey]*documentRead)}
+	return &documentSession{newRecognitionSession[[]document.Page](channels, account, toolchannel.Document, document.MaxFileBytes)}
 }
 
 type documentInput struct {
@@ -61,7 +44,7 @@ func (s *documentSession) tool(files agentfs.Files) tool.Tool {
 		if in.Limit == 0 {
 			in.Limit = 5
 		}
-		pages, err := s.read(entstore.WithoutDebugLogging(ctx), files, in)
+		pages, err := s.read(ctx, files, in)
 		if err != nil {
 			return tool.Result{}, err
 		}
@@ -84,60 +67,18 @@ func (s *documentSession) tool(files agentfs.Files) tool.Tool {
 }
 
 func (s *documentSession) read(ctx context.Context, files agentfs.Files, in documentInput) ([]document.Page, error) {
-	source, err := files.ReadFileSource(ctx, in.Path, document.MaxFileBytes)
-	if err != nil {
-		return nil, err
-	}
-	if source.Sensitive {
-		s.privateUsed.Store(true)
-	}
-	channel, err := s.channels.Resolve(ctx, s.account, toolchannel.Document)
-	if err != nil {
-		return nil, err
-	}
-	key := documentKey{channel.ID, source.Canonical, source.Revision, in.Purpose}
-	s.mu.Lock()
-	read := s.reads[key]
-	if read == nil {
-		read = &documentRead{done: make(chan struct{})}
-		s.reads[key] = read
-		go s.recognize(ctx, key, read, channel, document.Request{Name: source.Name, Data: source.Data, Purpose: in.Purpose})
-	}
-	s.mu.Unlock()
-	source.Data = nil
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-read.done:
-	}
-	if read.err != nil {
-		return nil, read.err
-	}
-	if err := files.ValidateFileSource(ctx, source, document.MaxFileBytes); err != nil {
-		return nil, err
-	}
-	return read.pages, nil
+	return s.readFile(ctx, files, in.Path, in.Purpose, s.recognize)
 }
 
-func (s *documentSession) recognize(ctx context.Context, key documentKey, read *documentRead, channel toolchannel.Channel, request document.Request) {
-	defer func() {
-		if read.err != nil {
-			s.mu.Lock()
-			delete(s.reads, key)
-			s.mu.Unlock()
-		}
-		close(read.done)
-	}()
+func (s *documentSession) recognize(ctx context.Context, channel toolchannel.Channel, source agentfs.FileSource, purpose string) ([]document.Page, error) {
 	provider, err := document.New(channel.Provider, channel.Endpoint, channel.Secret)
 	if err != nil {
-		read.err = err
-		return
+		return nil, err
 	}
 	charge, err := s.channels.Start(ctx, s.account, channel, documentToolName)
 	if err != nil {
-		read.err = err
-		return
+		return nil, err
 	}
-	read.pages, err = provider.Recognize(ctx, request)
-	read.err = errors.Join(err, charge.Finish(ctx, int64(len(read.pages)), err))
+	pages, err := provider.Recognize(ctx, document.Request{Name: source.Name, Data: source.Data, Purpose: purpose})
+	return pages, errors.Join(err, charge.Finish(ctx, int64(len(pages)), err))
 }

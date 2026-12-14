@@ -1,6 +1,6 @@
 # Cloud HTTP and Connect APIs
 
-After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. Each account has one model relay API key. Copy it from account security settings or retrieve it with `GetAPIKey`. By default, `GetAPIKey` replaces a digest-only key and returns the new key. Set `readOnly` to `true` to preserve the existing key and receive only its metadata when the token is unavailable.
+After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. Each account has one model relay API key. Copy the key and the base URL (`<origin>/api/v1`) from **Settings → Security**. You can also retrieve the key with `GetAPIKey`. By default, `GetAPIKey` replaces a digest-only key and returns the new key. Set `readOnly` to `true` to preserve the existing key and receive only its metadata when the token is unavailable.
 
 Open [docs/api.http](../api.http) in an editor that supports HTTP request files. Enter a local test account's email and password, run `Login`, and copy the returned `token` into `@token`. Use `GetAuthMethods` to verify anonymous access and `GetAccount` to verify the session. Use a Connect client for streaming methods. Each method documents its cursors and response events.
 
@@ -10,9 +10,11 @@ RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cm
 
 ## Tool channels
 
-Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Use the `tools` group in `UpdateRuntimeSettings` to save all three deployment switches together.
+Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Each instance has its own `enabled` flag.
 
 Use `UpdateBillingCatalog` to select a channel by ID or disable each tool. Tier entitlements also accept `inherit`. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
+
+`RecognizeSpeech` accepts one complete recording in `audio` and returns `text` and `durationMs`. The account needs an active `asr` channel. Use binary Connect for the WebUI or base64 for the JSON representation of the bytes. Allow up to 8 MiB of audio plus encoding overhead on this route when configuring a reverse proxy. The RPC creates no conversation or attachment.
 
 ## Reverse proxies and the WebUI
 

@@ -36,8 +36,8 @@ In **Administration → Runtime settings**, configure account registration, sess
 
 ## Model gateway and billing
 
-- Open **Administration** from the settings sidebar. Create a model channel and configure Responses, Chat Completions, or both. Then create an exposed model and order its candidates. Each candidate may use one key or all enabled keys. Automatic mode tries candidates in order. Manual mode tries keys only for the selected candidate. The gateway passes matching protocols through and uses `clara/pkg/model/relay` to convert between protocols. It supports Responses compaction and WebSockets. Cached continuation context is isolated by account. Clients must resend context if the cache is lost.
-- Each account has one model relay API key. Users can copy or rotate it in **Settings → Account security**. Clara encrypts readable keys with `SECRETS_CONFIG_KEY`. If only a digest is available, the page shows the key suffix. Rotating the key issues a copyable replacement and immediately invalidates the old key.
+- Open **Administration → Channel management** from the account menu. Create a model channel and configure Responses, Chat Completions, or both. In **Model management**, create an exposed model and order its candidates. Each candidate may use one key or all enabled keys. Automatic mode tries candidates in order. Manual mode tries keys only for the selected candidate. The gateway passes matching protocols through and uses `clara/pkg/model/relay` to convert between protocols. It supports Responses compaction and WebSockets. Cached continuation context is isolated by account. Clients must resend context if the cache is lost.
+- Each account has one model relay API key. In **Settings → Security**, users can copy the model API base URL and copy or rotate their key. Clara encrypts readable keys with `SECRETS_CONFIG_KEY`. If only a digest is available, the page shows the key suffix. Rotating the key issues a copyable replacement and immediately invalidates the old key.
 - Channel keys, custom headers, and JSON parameters are encrypted with `SECRETS_CONFIG_KEY`. Custom headers override default authorization and are also used when fetching upstream `/v1/models`. A model can have a fixed reasoning effort and a display name. The Agent sends the fixed reasoning effort to the upstream, and an empty display name uses the default name. Request-level reasoning settings take precedence over channel parameters.
 - Set `BILLING_CURRENCY` before startup. The example uses `CNY`. The ledger currency is saved when the database is initialized. Model prices are per million tokens. The default price and each pricing period have a name. Administrative request logs retain the price selected when the request began and its final amount.
 - When editing a model in Administration, configure recurring prices for whole weekdays or time ranges in the model's time zone. For example, use one price all day Monday, Wednesday, and Friday, and another from 17:00 to 22:00 on Tuesday, Thursday, and Saturday. A period includes its start time and excludes its end. If it ends earlier than it starts, it continues into the next day. Periods cannot overlap. Other times use the base price. Request logs record the price selected at the request start time.
@@ -66,7 +66,7 @@ A member can opt into renewal of a finite term at expiration or automatic top-up
 
 ## Tool channels
 
-1. In **Administration → Tool channels** (`/admin/tool-channels`), open Search, Speech, or Document recognition and enable the feature.
+1. In **Administration → Tool management** (`/admin/tool-channels`), open Search, Speech synthesis, Speech recognition, or Document recognition.
 2. Create and enable a channel. Each instance has its own name, provider, endpoint, credentials, and fixed prices in `BILLING_CURRENCY`. Multiple channels can use the same provider. A price of zero makes the operation free. DeepSeek keys are encrypted with `SECRETS_CONFIG_KEY`. Leave key replacement off to keep the saved key.
 3. In **Administration → Subscriptions**, assign one channel per feature in the base entitlements or leave it off. Each tier can inherit that choice, disable the feature, or select another instance. Disabling an assigned channel suspends access. Remove all assignments before deleting it.
 
@@ -74,11 +74,16 @@ A member can opt into renewal of a finite term at expiration or automatic top-up
 | --- | --- | --- |
 | Web search | DeepSeek, OpenSERP | Per 1,000 calls returning results. Web fetch has a separate switch and price per 1,000 calls returning page content. |
 | Speech synthesis | DeepSeek, Breeze | Per 10,000 billable characters. Each Han character counts twice. Only completed segments count, including those completed before an interruption. |
+| Speech recognition | DeepSeek | Per audio hour. Each successful request rounds the reported duration up to whole seconds, including recordings with no transcribed words. |
 | Document recognition | DeepSeek | Per 1,000 pages in successful OCR responses. Reading further pages of the same result is free. |
 
 For DeepSeek, use the API base URL and the key for that instance. For OpenSERP, enter the service URL. For Breeze, configure the HTTP URL, optional WebSocket URL, voice mappings, and generation parameters. Tool charges share the model allowance windows and account balance. Request logs retain the selected channel, rate, quantity, and amount.
 
-On upgrade, recreate the channels and assign entitlements manually. Cloud no longer reads `WEB_SEARCH_*`, `SPEECH_HTTP_URL`, `SPEECH_WS_URL`, or deployment-wide Breeze settings. All three feature switches start off. For backup transfers, include tool channels with a catalog that refers to them unless the destination already has the referenced instances.
+For [upgrades](upgrades.md#search-speech-and-document-recognition), Cloud no longer reads `WEB_SEARCH_*`, `SPEECH_HTTP_URL`, `SPEECH_WS_URL`, or deployment-wide Breeze settings. For backup transfers, include tool channels with a catalog that refers to them unless the destination already has the referenced instances.
+
+## Local media commands
+
+Cloud enables `ffmpeg` and `ffprobe` by default. Set `FFMPEG_ENABLED=false` and restart Cloud to remove both commands from the Agent's local Bash shell. Existing conversations receive the updated command list on their next request and retain earlier context. The WebAssembly module remains embedded in the binary. This setting leaves standalone go-bash, Clara Code, remote SSH commands and speech recognition unchanged.
 
 ## Service logs
 

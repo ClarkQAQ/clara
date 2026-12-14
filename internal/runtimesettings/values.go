@@ -16,14 +16,7 @@ var (
 	ErrInvalid  = apperror.New("settings_invalid", "Invalid settings")
 )
 
-type Tools struct {
-	Search   bool `json:"search"`
-	Speech   bool `json:"speech"`
-	Document bool `json:"document"`
-}
-
 type Values struct {
-	Tools    Tools   `json:"tools"`
 	Revision int64   `json:"revision"`
 	Account  Account `json:"account"`
 	Agent    Agent   `json:"agent"`

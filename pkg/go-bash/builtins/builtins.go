@@ -92,6 +92,7 @@ import (
 	_ "clara/pkg/go-bash/builtins/sed"
 
 	// Phase 10 Wave E: data formats.
+	_ "clara/pkg/go-bash/builtins/media"
 	_ "clara/pkg/go-bash/builtins/sqlite3"
 	_ "clara/pkg/go-bash/builtins/xan"
 	_ "clara/pkg/go-bash/builtins/yq"

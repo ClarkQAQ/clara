@@ -713,7 +713,7 @@ type RequestLog struct {
 	// Exact decimal request amount as text. Omitted when settlement data is unavailable.
 	Amount          *string `protobuf:"bytes,21,opt,name=amount,proto3,oneof" json:"amount,omitempty"`
 	BillingCurrency string  `protobuf:"bytes,22,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
-	// model, web_search, web_fetch, speech, or document_ocr.
+	// model, web_search, web_fetch, speech, asr, or document_ocr.
 	Kind string `protobuf:"bytes,23,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Successful requests, billable characters, or recognized pages, depending on kind.
 	Quantity      *int64 `protobuf:"varint,24,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`

@@ -6,10 +6,10 @@ claiming success. There is no interactive terminal or process ID.
 
 Local commands run in go-bash, a fresh account-scoped Bash sandbox with a
 BusyBox-style collection of built-in commands. Use which NAME to find a sandbox
-command and NAME --help or a small run to verify its behavior. Available commands
-include ls, cat, find, rg, grep, sed, awk, jq, tar, and gzip. The sandbox has no
-host binaries or network. Git, Go, Python, Node, and package managers are
-unavailable. curl cannot access the network and the sqlite3 runtime is disabled.
+command and NAME --help or a small run to verify its behavior.
+The sandbox has no host binaries or network. Git, Go, Python, Node, and package
+managers are unavailable. curl cannot access the network and the sqlite3 runtime
+is disabled.
 The local limit is {{.LocalCommandLimit}} commands, {{.OutputKiB}} KiB of combined
 output, and {{.LocalMinutes}} minutes per call.
 
@@ -25,6 +25,10 @@ calls when workdir is relative or omitted. Probe dependencies on the device
 before using them. The remote command has {{.RemoteMinutes}} minutes of execution
 time and at most {{.OutputKiB}} KiB of captured output.
 {{end}}
+{{end}}
+
+{{define "local-commands"}}
+Local go-bash commands include ls, cat, find, rg, grep, sed, awk, jq, {{if .}}ffmpeg, ffprobe, {{end}}tar, and gzip.
 {{end}}
 
 {{define "tool-pwd"}}
@@ -128,6 +132,12 @@ leaves a retrieval pointer.
 
 {{define "tool-file_send"}}
 Send a file as its own message in this conversation. Use the returned Markdown link when referring to the file in your reply. Send stickers from /mnt/sticker-packs or an accepted sticker pack under /mnt/shared.
+{{end}}
+
+{{define "tool-speech_recognize"}}
+Transcribe a workspace file or attachment. Accepts 16-bit PCM WAV or Ogg Opus up to
+8 MiB and 120 seconds. Stereo uses only the left channel. Returns text and duration_ms.
+Each successful recognition is billed by audio duration, rounded up to seconds.
 {{end}}
 
 {{define "tool-speech_generate"}}

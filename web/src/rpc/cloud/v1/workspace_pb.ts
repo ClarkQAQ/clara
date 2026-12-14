@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/workspace.proto.
  */
 export const file_cloud_v1_workspace: GenFile = /*@__PURE__*/
-  fileDesc("ChhjbG91ZC92MS93b3Jrc3BhY2UucHJvdG8SCGNsb3VkLnYxImgKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAxIQCghlbnRyeV9pZBgFIAEoCRIKCgJpZBgGIAEoCSKEAgoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCBIOCgZrZXlfaWQYCCABKAkSFwoKanVtcF9hbGlhcxgJIAEoCUgAiAEBEhUKDXByb2JlX2ZhaWx1cmUYCyABKAkSGwoTcHJvYmVfZmFpbHVyZV9hbGlhcxgMIAEoCUINCgtfanVtcF9hbGlhc0oECAoQC1IJanVtcF9vbmx5Il8KBlNTSEtleRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnB1YmxpY19rZXkYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAyIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsb3VkLnYxLkZpbGUirwEKEENvbnZlcnNhdGlvbkZpbGUSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHNpemUYBCABKAMSEgoKY3JlYXRlZF9hdBgFIAEoAxIXCg9jb252ZXJzYXRpb25faWQYBiABKAkSGgoSY29udmVyc2F0aW9uX3RpdGxlGAcgASgJEhwKFGNvbnZlcnNhdGlvbl9kZWxldGVkGAggASgIIkAKHExpc3RDb252ZXJzYXRpb25GaWxlc1JlcXVlc3QSDAoEdGVybRgBIAEoCRISCgpwYWdlX3Rva2VuGAIgASgJImMKHUxpc3RDb252ZXJzYXRpb25GaWxlc1Jlc3BvbnNlEikKBWZpbGVzGAEgAygLMhouY2xvdWQudjEuQ29udmVyc2F0aW9uRmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiSwoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJEhEKCXBhY2tfbmFtZRgEIAEoCSITChFMaXN0U2tpbGxzUmVxdWVzdCI1ChJMaXN0U2tpbGxzUmVzcG9uc2USHwoGc2tpbGxzGAEgAygLMg8uY2xvdWQudjEuU2tpbGwiFAoSTGlzdERldmljZXNSZXF1ZXN0InAKE0xpc3REZXZpY2VzUmVzcG9uc2USIQoHZGV2aWNlcxgBIAMoCzIQLmNsb3VkLnYxLkRldmljZRISCgpwdWJsaWNfa2V5GAIgASgJEiIKCHNzaF9rZXlzGAMgAygLMhAuY2xvdWQudjEuU1NIS2V5IkkKEFB1dERldmljZVJlcXVlc3QSIAoGZGV2aWNlGAEgASgLMhAuY2xvdWQudjEuRGV2aWNlEhMKC2NyZWF0ZV9vbmx5GAIgASgIIhMKEVB1dERldmljZVJlc3BvbnNlIjkKF1NldERldmljZUVuYWJsZWRSZXF1ZXN0Eg0KBWFsaWFzGAEgASgJEg8KB2VuYWJsZWQYAiABKAgiGgoYU2V0RGV2aWNlRW5hYmxlZFJlc3BvbnNlIiQKE0RlbGV0ZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiFgoURGVsZXRlRGV2aWNlUmVzcG9uc2UiIwoTQ3JlYXRlU1NIS2V5UmVxdWVzdBIMCgRuYW1lGAEgASgJIjUKFENyZWF0ZVNTSEtleVJlc3BvbnNlEh0KA2tleRgBIAEoCzIQLmNsb3VkLnYxLlNTSEtleSIhChNEZWxldGVTU0hLZXlSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFERlbGV0ZVNTSEtleVJlc3BvbnNlIhIKEEdldFNwZWVjaFJlcXVlc3QiTQoRR2V0U3BlZWNoUmVzcG9uc2USDgoGdm9pY2VzGAEgAygJEhAKCHNlbGVjdGVkGAIgASgJEhYKDmNhY2hlX3JldmlzaW9uGAMgASgJIiEKEFNldFNwZWVjaFJlcXVlc3QSDQoFdm9pY2UYASABKAkiEwoRU2V0U3BlZWNoUmVzcG9uc2UiSQoaU3RyZWFtTWVzc2FnZVNwZWVjaFJlcXVlc3QSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiVwobU3RyZWFtTWVzc2FnZVNwZWVjaFJlc3BvbnNlEgsKA3BjbRgBIAEoDBITCgtzYW1wbGVfcmF0ZRgCIAEoDRIWCg5jYWNoZV9yZXZpc2lvbhgDIAEoCSJAChdTeW50aGVzaXplU3BlZWNoUmVxdWVzdBIMCgR0ZXh0GAEgASgJEhcKD2NvbnZlcnNhdGlvbl9pZBgCIAEoCSIoChhTeW50aGVzaXplU3BlZWNoUmVzcG9uc2USDAoEcGF0aBgBIAEoCSIlChVDcmVhdGVEb3dubG9hZFJlcXVlc3QSDAoEcGF0aBgBIAEoCSI5ChZDcmVhdGVEb3dubG9hZFJlc3BvbnNlEgsKA3VybBgBIAEoCRISCgpleHBpcmVzX2F0GAIgASgDIiQKFE1ha2VEaXJlY3RvcnlSZXF1ZXN0EgwKBHBhdGgYASABKAkiFwoVTWFrZURpcmVjdG9yeVJlc3BvbnNlIisKD01vdmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIhIKEE1vdmVGaWxlUmVzcG9uc2UiKwoPQ29weUZpbGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkiEgoQQ29weUZpbGVSZXNwb25zZSI0ChFEZWxldGVGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJEhEKCXJlY3Vyc2l2ZRgCIAEoCCIUChJEZWxldGVGaWxlUmVzcG9uc2UiWgoQRGVsZXRlRmlsZVRhcmdldBIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJEhEKCXJlY3Vyc2l2ZRgDIAEoCBIZChFjb252ZXJzYXRpb25fZmlsZRgEIAEoCCI/ChJEZWxldGVGaWxlc1JlcXVlc3QSKQoFZmlsZXMYASADKAsyGi5jbG91ZC52MS5EZWxldGVGaWxlVGFyZ2V0IhUKE0RlbGV0ZUZpbGVzUmVzcG9uc2UinwEKCVRyYXNoSXRlbRIKCgJpZBgBIAEoCRIMCgRwYXRoGAIgASgJEhEKCWRpcmVjdG9yeRgDIAEoCBIMCgRzaXplGAQgASgDEhIKCmRlbGV0ZWRfYXQYBSABKAMSEgoKZXhwaXJlc19hdBgGIAEoAxIZChFjb252ZXJzYXRpb25fZmlsZRgHIAEoCBIUCgxsaWJyYXJ5X2tpbmQYCCABKAkiNQoQTGlzdFRyYXNoUmVxdWVzdBISCgpwYWdlX3Rva2VuGAEgASgJEg0KBXF1ZXJ5GAIgASgJImoKEUxpc3RUcmFzaFJlc3BvbnNlEiIKBWl0ZW1zGAEgAygLMhMuY2xvdWQudjEuVHJhc2hJdGVtEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIYChByZXRlbnRpb25fbWlsbGlzGAMgASgDIiEKE1Jlc3RvcmVUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFgoUUmVzdG9yZVRyYXNoUmVzcG9uc2UiHwoRUHVyZ2VUcmFzaFJlcXVlc3QSCgoCaWQYASABKAkiFAoSUHVyZ2VUcmFzaFJlc3BvbnNlIhMKEUNsZWFyVHJhc2hSZXF1ZXN0IhQKEkNsZWFyVHJhc2hSZXNwb25zZSIjChJQcm9iZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiUAoTUHJvYmVEZXZpY2VSZXNwb25zZRIRCgljb25uZWN0ZWQYASABKAgSDwoHZmFpbHVyZRgCIAEoCRIVCg1mYWlsdXJlX2FsaWFzGAMgASgJQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
+  fileDesc("ChhjbG91ZC92MS93b3Jrc3BhY2UucHJvdG8SCGNsb3VkLnYxImgKBEZpbGUSDAoEcGF0aBgBIAEoCRIRCglkaXJlY3RvcnkYAiABKAgSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAxIQCghlbnRyeV9pZBgFIAEoCRIKCgJpZBgGIAEoCSKEAgoGRGV2aWNlEg0KBWFsaWFzGAEgASgJEg8KB2FkZHJlc3MYAiABKAkSEAoIdXNlcm5hbWUYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSDwoHZW5hYmxlZBgFIAEoCBISCgpjaGVja2VkX2F0GAYgASgDEhEKCWNvbm5lY3RlZBgHIAEoCBIOCgZrZXlfaWQYCCABKAkSFwoKanVtcF9hbGlhcxgJIAEoCUgAiAEBEhUKDXByb2JlX2ZhaWx1cmUYCyABKAkSGwoTcHJvYmVfZmFpbHVyZV9hbGlhcxgMIAEoCUINCgtfanVtcF9hbGlhc0oECAoQC1IJanVtcF9vbmx5Il8KBlNTSEtleRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCnB1YmxpY19rZXkYAyABKAkSEwoLZmluZ2VycHJpbnQYBCABKAkSEgoKY3JlYXRlZF9hdBgFIAEoAyIuChBMaXN0RmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEdGVybRgCIAEoCSIyChFMaXN0RmlsZXNSZXNwb25zZRIdCgVmaWxlcxgBIAMoCzIOLmNsb3VkLnYxLkZpbGUirwEKEENvbnZlcnNhdGlvbkZpbGUSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHNpemUYBCABKAMSEgoKY3JlYXRlZF9hdBgFIAEoAxIXCg9jb252ZXJzYXRpb25faWQYBiABKAkSGgoSY29udmVyc2F0aW9uX3RpdGxlGAcgASgJEhwKFGNvbnZlcnNhdGlvbl9kZWxldGVkGAggASgIIkAKHExpc3RDb252ZXJzYXRpb25GaWxlc1JlcXVlc3QSDAoEdGVybRgBIAEoCRISCgpwYWdlX3Rva2VuGAIgASgJImMKHUxpc3RDb252ZXJzYXRpb25GaWxlc1Jlc3BvbnNlEikKBWZpbGVzGAEgAygLMhouY2xvdWQudjEuQ29udmVyc2F0aW9uRmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiSwoFU2tpbGwSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIMCgRwYXRoGAMgASgJEhEKCXBhY2tfbmFtZRgEIAEoCSITChFMaXN0U2tpbGxzUmVxdWVzdCI1ChJMaXN0U2tpbGxzUmVzcG9uc2USHwoGc2tpbGxzGAEgAygLMg8uY2xvdWQudjEuU2tpbGwiFAoSTGlzdERldmljZXNSZXF1ZXN0InAKE0xpc3REZXZpY2VzUmVzcG9uc2USIQoHZGV2aWNlcxgBIAMoCzIQLmNsb3VkLnYxLkRldmljZRISCgpwdWJsaWNfa2V5GAIgASgJEiIKCHNzaF9rZXlzGAMgAygLMhAuY2xvdWQudjEuU1NIS2V5IkkKEFB1dERldmljZVJlcXVlc3QSIAoGZGV2aWNlGAEgASgLMhAuY2xvdWQudjEuRGV2aWNlEhMKC2NyZWF0ZV9vbmx5GAIgASgIIhMKEVB1dERldmljZVJlc3BvbnNlIjkKF1NldERldmljZUVuYWJsZWRSZXF1ZXN0Eg0KBWFsaWFzGAEgASgJEg8KB2VuYWJsZWQYAiABKAgiGgoYU2V0RGV2aWNlRW5hYmxlZFJlc3BvbnNlIiQKE0RlbGV0ZURldmljZVJlcXVlc3QSDQoFYWxpYXMYASABKAkiFgoURGVsZXRlRGV2aWNlUmVzcG9uc2UiIwoTQ3JlYXRlU1NIS2V5UmVxdWVzdBIMCgRuYW1lGAEgASgJIjUKFENyZWF0ZVNTSEtleVJlc3BvbnNlEh0KA2tleRgBIAEoCzIQLmNsb3VkLnYxLlNTSEtleSIhChNEZWxldGVTU0hLZXlSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFERlbGV0ZVNTSEtleVJlc3BvbnNlIhIKEEdldFNwZWVjaFJlcXVlc3QiTQoRR2V0U3BlZWNoUmVzcG9uc2USDgoGdm9pY2VzGAEgAygJEhAKCHNlbGVjdGVkGAIgASgJEhYKDmNhY2hlX3JldmlzaW9uGAMgASgJIiEKEFNldFNwZWVjaFJlcXVlc3QSDQoFdm9pY2UYASABKAkiEwoRU2V0U3BlZWNoUmVzcG9uc2UiSQoaU3RyZWFtTWVzc2FnZVNwZWVjaFJlcXVlc3QSFwoPY29udmVyc2F0aW9uX2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkiVwobU3RyZWFtTWVzc2FnZVNwZWVjaFJlc3BvbnNlEgsKA3BjbRgBIAEoDBITCgtzYW1wbGVfcmF0ZRgCIAEoDRIWCg5jYWNoZV9yZXZpc2lvbhgDIAEoCSInChZSZWNvZ25pemVTcGVlY2hSZXF1ZXN0Eg0KBWF1ZGlvGAEgASgMIjwKF1JlY29nbml6ZVNwZWVjaFJlc3BvbnNlEgwKBHRleHQYASABKAkSEwoLZHVyYXRpb25fbXMYAiABKAMiQAoXU3ludGhlc2l6ZVNwZWVjaFJlcXVlc3QSDAoEdGV4dBgBIAEoCRIXCg9jb252ZXJzYXRpb25faWQYAiABKAkiKAoYU3ludGhlc2l6ZVNwZWVjaFJlc3BvbnNlEgwKBHBhdGgYASABKAkiJQoVQ3JlYXRlRG93bmxvYWRSZXF1ZXN0EgwKBHBhdGgYASABKAkiOQoWQ3JlYXRlRG93bmxvYWRSZXNwb25zZRILCgN1cmwYASABKAkSEgoKZXhwaXJlc19hdBgCIAEoAyIkChRNYWtlRGlyZWN0b3J5UmVxdWVzdBIMCgRwYXRoGAEgASgJIhcKFU1ha2VEaXJlY3RvcnlSZXNwb25zZSIrCg9Nb3ZlRmlsZVJlcXVlc3QSDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSISChBNb3ZlRmlsZVJlc3BvbnNlIisKD0NvcHlGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIhIKEENvcHlGaWxlUmVzcG9uc2UiNAoRRGVsZXRlRmlsZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRIRCglyZWN1cnNpdmUYAiABKAgiFAoSRGVsZXRlRmlsZVJlc3BvbnNlIloKEERlbGV0ZUZpbGVUYXJnZXQSCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglyZWN1cnNpdmUYAyABKAgSGQoRY29udmVyc2F0aW9uX2ZpbGUYBCABKAgiPwoSRGVsZXRlRmlsZXNSZXF1ZXN0EikKBWZpbGVzGAEgAygLMhouY2xvdWQudjEuRGVsZXRlRmlsZVRhcmdldCIVChNEZWxldGVGaWxlc1Jlc3BvbnNlIp8BCglUcmFzaEl0ZW0SCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglkaXJlY3RvcnkYAyABKAgSDAoEc2l6ZRgEIAEoAxISCgpkZWxldGVkX2F0GAUgASgDEhIKCmV4cGlyZXNfYXQYBiABKAMSGQoRY29udmVyc2F0aW9uX2ZpbGUYByABKAgSFAoMbGlicmFyeV9raW5kGAggASgJIjUKEExpc3RUcmFzaFJlcXVlc3QSEgoKcGFnZV90b2tlbhgBIAEoCRINCgVxdWVyeRgCIAEoCSJqChFMaXN0VHJhc2hSZXNwb25zZRIiCgVpdGVtcxgBIAMoCzITLmNsb3VkLnYxLlRyYXNoSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSGAoQcmV0ZW50aW9uX21pbGxpcxgDIAEoAyIhChNSZXN0b3JlVHJhc2hSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFFJlc3RvcmVUcmFzaFJlc3BvbnNlIh8KEVB1cmdlVHJhc2hSZXF1ZXN0EgoKAmlkGAEgASgJIhQKElB1cmdlVHJhc2hSZXNwb25zZSITChFDbGVhclRyYXNoUmVxdWVzdCIUChJDbGVhclRyYXNoUmVzcG9uc2UiIwoSUHJvYmVEZXZpY2VSZXF1ZXN0Eg0KBWFsaWFzGAEgASgJIlAKE1Byb2JlRGV2aWNlUmVzcG9uc2USEQoJY29ubmVjdGVkGAEgASgIEg8KB2ZhaWx1cmUYAiABKAkSFQoNZmFpbHVyZV9hbGlhcxgDIAEoCUIlWiNjbGFyYS9pbnRlcm5hbC9ycGMvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z");
 
 /**
  * File describes a file or directory in the account workspace.
@@ -803,6 +803,49 @@ export const StreamMessageSpeechResponseSchema: GenMessage<StreamMessageSpeechRe
   messageDesc(file_cloud_v1_workspace, 28);
 
 /**
+ * @generated from message cloud.v1.RecognizeSpeechRequest
+ */
+export type RecognizeSpeechRequest = Message<"cloud.v1.RecognizeSpeechRequest"> & {
+  /**
+   * Complete PCM16 WAV or Ogg Opus file, up to 8 MiB and 120 seconds.
+   *
+   * @generated from field: bytes audio = 1;
+   */
+  audio: Uint8Array;
+};
+
+/**
+ * Describes the message cloud.v1.RecognizeSpeechRequest.
+ * Use `create(RecognizeSpeechRequestSchema)` to create a new message.
+ */
+export const RecognizeSpeechRequestSchema: GenMessage<RecognizeSpeechRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_workspace, 29);
+
+/**
+ * @generated from message cloud.v1.RecognizeSpeechResponse
+ */
+export type RecognizeSpeechResponse = Message<"cloud.v1.RecognizeSpeechResponse"> & {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text: string;
+
+  /**
+   * Original duration before billing rounds up to whole seconds.
+   *
+   * @generated from field: int64 duration_ms = 2;
+   */
+  durationMs: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.RecognizeSpeechResponse.
+ * Use `create(RecognizeSpeechResponseSchema)` to create a new message.
+ */
+export const RecognizeSpeechResponseSchema: GenMessage<RecognizeSpeechResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_workspace, 30);
+
+/**
  * SynthesizeSpeechRequest specifies the text to synthesize.
  *
  * @generated from message cloud.v1.SynthesizeSpeechRequest
@@ -828,7 +871,7 @@ export type SynthesizeSpeechRequest = Message<"cloud.v1.SynthesizeSpeechRequest"
  * Use `create(SynthesizeSpeechRequestSchema)` to create a new message.
  */
 export const SynthesizeSpeechRequestSchema: GenMessage<SynthesizeSpeechRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 29);
+  messageDesc(file_cloud_v1_workspace, 31);
 
 /**
  * SynthesizeSpeechResponse returns the workspace location of the synthesized audio.
@@ -849,7 +892,7 @@ export type SynthesizeSpeechResponse = Message<"cloud.v1.SynthesizeSpeechRespons
  * Use `create(SynthesizeSpeechResponseSchema)` to create a new message.
  */
 export const SynthesizeSpeechResponseSchema: GenMessage<SynthesizeSpeechResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 30);
+  messageDesc(file_cloud_v1_workspace, 32);
 
 /**
  * CreateDownloadRequest identifies the file to issue a temporary download link for.
@@ -870,7 +913,7 @@ export type CreateDownloadRequest = Message<"cloud.v1.CreateDownloadRequest"> & 
  * Use `create(CreateDownloadRequestSchema)` to create a new message.
  */
 export const CreateDownloadRequestSchema: GenMessage<CreateDownloadRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 31);
+  messageDesc(file_cloud_v1_workspace, 33);
 
 /**
  * CreateDownloadResponse returns a signed link bound to the current file contents.
@@ -898,7 +941,7 @@ export type CreateDownloadResponse = Message<"cloud.v1.CreateDownloadResponse"> 
  * Use `create(CreateDownloadResponseSchema)` to create a new message.
  */
 export const CreateDownloadResponseSchema: GenMessage<CreateDownloadResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 32);
+  messageDesc(file_cloud_v1_workspace, 34);
 
 /**
  * MakeDirectoryRequest identifies the workspace directory to create.
@@ -919,7 +962,7 @@ export type MakeDirectoryRequest = Message<"cloud.v1.MakeDirectoryRequest"> & {
  * Use `create(MakeDirectoryRequestSchema)` to create a new message.
  */
 export const MakeDirectoryRequestSchema: GenMessage<MakeDirectoryRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 33);
+  messageDesc(file_cloud_v1_workspace, 35);
 
 /**
  * MakeDirectoryResponse confirms that the directory was created.
@@ -934,7 +977,7 @@ export type MakeDirectoryResponse = Message<"cloud.v1.MakeDirectoryResponse"> & 
  * Use `create(MakeDirectoryResponseSchema)` to create a new message.
  */
 export const MakeDirectoryResponseSchema: GenMessage<MakeDirectoryResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 34);
+  messageDesc(file_cloud_v1_workspace, 36);
 
 /**
  * MoveFileRequest identifies a workspace entry to move or rename.
@@ -962,7 +1005,7 @@ export type MoveFileRequest = Message<"cloud.v1.MoveFileRequest"> & {
  * Use `create(MoveFileRequestSchema)` to create a new message.
  */
 export const MoveFileRequestSchema: GenMessage<MoveFileRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 35);
+  messageDesc(file_cloud_v1_workspace, 37);
 
 /**
  * MoveFileResponse confirms that the entry was moved.
@@ -977,7 +1020,7 @@ export type MoveFileResponse = Message<"cloud.v1.MoveFileResponse"> & {
  * Use `create(MoveFileResponseSchema)` to create a new message.
  */
 export const MoveFileResponseSchema: GenMessage<MoveFileResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 36);
+  messageDesc(file_cloud_v1_workspace, 38);
 
 /**
  * CopyFileRequest identifies the workspace entry to copy.
@@ -1005,7 +1048,7 @@ export type CopyFileRequest = Message<"cloud.v1.CopyFileRequest"> & {
  * Use `create(CopyFileRequestSchema)` to create a new message.
  */
 export const CopyFileRequestSchema: GenMessage<CopyFileRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 37);
+  messageDesc(file_cloud_v1_workspace, 39);
 
 /**
  * CopyFileResponse confirms that the entry was copied.
@@ -1020,7 +1063,7 @@ export type CopyFileResponse = Message<"cloud.v1.CopyFileResponse"> & {
  * Use `create(CopyFileResponseSchema)` to create a new message.
  */
 export const CopyFileResponseSchema: GenMessage<CopyFileResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 38);
+  messageDesc(file_cloud_v1_workspace, 40);
 
 /**
  * DeleteFileRequest identifies the workspace entry to move to the trash.
@@ -1048,7 +1091,7 @@ export type DeleteFileRequest = Message<"cloud.v1.DeleteFileRequest"> & {
  * Use `create(DeleteFileRequestSchema)` to create a new message.
  */
 export const DeleteFileRequestSchema: GenMessage<DeleteFileRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 39);
+  messageDesc(file_cloud_v1_workspace, 41);
 
 /**
  * DeleteFileResponse confirms that deletion succeeded.
@@ -1063,7 +1106,7 @@ export type DeleteFileResponse = Message<"cloud.v1.DeleteFileResponse"> & {
  * Use `create(DeleteFileResponseSchema)` to create a new message.
  */
 export const DeleteFileResponseSchema: GenMessage<DeleteFileResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 40);
+  messageDesc(file_cloud_v1_workspace, 42);
 
 /**
  * DeleteFileTarget identifies a file or directory by ID. An optional workspace path must still match.
@@ -1097,7 +1140,7 @@ export type DeleteFileTarget = Message<"cloud.v1.DeleteFileTarget"> & {
  * Use `create(DeleteFileTargetSchema)` to create a new message.
  */
 export const DeleteFileTargetSchema: GenMessage<DeleteFileTarget> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 41);
+  messageDesc(file_cloud_v1_workspace, 43);
 
 /**
  * DeleteFilesRequest moves the selected entries to the trash as a batch.
@@ -1116,7 +1159,7 @@ export type DeleteFilesRequest = Message<"cloud.v1.DeleteFilesRequest"> & {
  * Use `create(DeleteFilesRequestSchema)` to create a new message.
  */
 export const DeleteFilesRequestSchema: GenMessage<DeleteFilesRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 42);
+  messageDesc(file_cloud_v1_workspace, 44);
 
 /**
  * @generated from message cloud.v1.DeleteFilesResponse
@@ -1129,7 +1172,7 @@ export type DeleteFilesResponse = Message<"cloud.v1.DeleteFilesResponse"> & {
  * Use `create(DeleteFilesResponseSchema)` to create a new message.
  */
 export const DeleteFilesResponseSchema: GenMessage<DeleteFilesResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 43);
+  messageDesc(file_cloud_v1_workspace, 45);
 
 /**
  * TrashItem describes a restorable entry in the current account's trash.
@@ -1199,7 +1242,7 @@ export type TrashItem = Message<"cloud.v1.TrashItem"> & {
  * Use `create(TrashItemSchema)` to create a new message.
  */
 export const TrashItemSchema: GenMessage<TrashItem> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 44);
+  messageDesc(file_cloud_v1_workspace, 46);
 
 /**
  * ListTrashRequest lists the current account's trashed entries with pagination.
@@ -1227,7 +1270,7 @@ export type ListTrashRequest = Message<"cloud.v1.ListTrashRequest"> & {
  * Use `create(ListTrashRequestSchema)` to create a new message.
  */
 export const ListTrashRequestSchema: GenMessage<ListTrashRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 45);
+  messageDesc(file_cloud_v1_workspace, 47);
 
 /**
  * ListTrashResponse returns restorable trash entries and pagination data.
@@ -1262,7 +1305,7 @@ export type ListTrashResponse = Message<"cloud.v1.ListTrashResponse"> & {
  * Use `create(ListTrashResponseSchema)` to create a new message.
  */
 export const ListTrashResponseSchema: GenMessage<ListTrashResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 46);
+  messageDesc(file_cloud_v1_workspace, 48);
 
 /**
  * RestoreTrashRequest identifies the entries to restore to their original paths.
@@ -1283,7 +1326,7 @@ export type RestoreTrashRequest = Message<"cloud.v1.RestoreTrashRequest"> & {
  * Use `create(RestoreTrashRequestSchema)` to create a new message.
  */
 export const RestoreTrashRequestSchema: GenMessage<RestoreTrashRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 47);
+  messageDesc(file_cloud_v1_workspace, 49);
 
 /**
  * RestoreTrashResponse confirms that the entries were restored.
@@ -1298,7 +1341,7 @@ export type RestoreTrashResponse = Message<"cloud.v1.RestoreTrashResponse"> & {
  * Use `create(RestoreTrashResponseSchema)` to create a new message.
  */
 export const RestoreTrashResponseSchema: GenMessage<RestoreTrashResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 48);
+  messageDesc(file_cloud_v1_workspace, 50);
 
 /**
  * PurgeTrashRequest identifies the trash entries to delete permanently.
@@ -1319,7 +1362,7 @@ export type PurgeTrashRequest = Message<"cloud.v1.PurgeTrashRequest"> & {
  * Use `create(PurgeTrashRequestSchema)` to create a new message.
  */
 export const PurgeTrashRequestSchema: GenMessage<PurgeTrashRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 49);
+  messageDesc(file_cloud_v1_workspace, 51);
 
 /**
  * PurgeTrashResponse confirms permanent deletion.
@@ -1334,7 +1377,7 @@ export type PurgeTrashResponse = Message<"cloud.v1.PurgeTrashResponse"> & {
  * Use `create(PurgeTrashResponseSchema)` to create a new message.
  */
 export const PurgeTrashResponseSchema: GenMessage<PurgeTrashResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 50);
+  messageDesc(file_cloud_v1_workspace, 52);
 
 /**
  * ClearTrashRequest permanently deletes all workspace entries in the current account's trash.
@@ -1349,7 +1392,7 @@ export type ClearTrashRequest = Message<"cloud.v1.ClearTrashRequest"> & {
  * Use `create(ClearTrashRequestSchema)` to create a new message.
  */
 export const ClearTrashRequestSchema: GenMessage<ClearTrashRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 51);
+  messageDesc(file_cloud_v1_workspace, 53);
 
 /**
  * ClearTrashResponse confirms that the trash was emptied.
@@ -1364,7 +1407,7 @@ export type ClearTrashResponse = Message<"cloud.v1.ClearTrashResponse"> & {
  * Use `create(ClearTrashResponseSchema)` to create a new message.
  */
 export const ClearTrashResponseSchema: GenMessage<ClearTrashResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 52);
+  messageDesc(file_cloud_v1_workspace, 54);
 
 /**
  * ProbeDeviceRequest identifies the SSH connection to test.
@@ -1385,7 +1428,7 @@ export type ProbeDeviceRequest = Message<"cloud.v1.ProbeDeviceRequest"> & {
  * Use `create(ProbeDeviceRequestSchema)` to create a new message.
  */
 export const ProbeDeviceRequestSchema: GenMessage<ProbeDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 53);
+  messageDesc(file_cloud_v1_workspace, 55);
 
 /**
  * ProbeDeviceResponse returns the result of an SFTP probe to the destination.
@@ -1420,5 +1463,5 @@ export type ProbeDeviceResponse = Message<"cloud.v1.ProbeDeviceResponse"> & {
  * Use `create(ProbeDeviceResponseSchema)` to create a new message.
  */
 export const ProbeDeviceResponseSchema: GenMessage<ProbeDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_workspace, 54);
+  messageDesc(file_cloud_v1_workspace, 56);
 
