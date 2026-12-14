@@ -29,6 +29,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
+	"clara/internal/speech"
 	"connectrpc.com/connect"
 )
 
@@ -139,7 +140,7 @@ func asConversation(value *ent.Conversation) *v1.Conversation {
 	result := &v1.Conversation{
 		Id: value.ID, Title: value.Title, Clara: clara, Archived: value.Archived, HideDetails: value.HideDetails,
 		UpdatedAt: value.UpdatedAt, PlanMode: value.Kind == conversation.KindOrdinary && value.PlanMode, Pinned: value.Pinned, Color: value.Color,
-		Paused: value.Paused, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, GroupId: value.GroupID,
+		Paused: value.Paused, ModelAlias: value.ModelAlias, ReasoningEffort: value.ReasoningEffort, RuntimeMode: value.RuntimeMode, GroupId: value.GroupID,
 		ManualOrder: value.ManualOrder, AvatarPath: avatarPath, Locked: value.Locked, Temporary: value.Temporary,
 		BranchSourceId: value.BranchSourceID, BranchSourceTitle: value.BranchSourceTitle, BranchAfterMessageSequence: value.BranchAfterMessageSequence,
 		Meta: asConversationMeta(value.Meta),
@@ -363,7 +364,7 @@ func asModelSelection(selection *v1.ModelSelection) *agent.ModelSelection {
 	if selection == nil {
 		return nil
 	}
-	return &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort}
+	return &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort, RuntimeMode: selection.RuntimeMode}
 }
 
 func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
@@ -473,7 +474,7 @@ func (s *Server) drainTimelineEvents(ctx context.Context, account, owner string,
 			}
 			floor, kind = row.StreamFloor, row.Kind
 			if *cursor >= floor {
-				events, err = tx.Event.Query().Where(event.ConversationIDEQ(owner), event.IDGT(*cursor)).
+				events, err = tx.Event.Query().Where(event.ConversationIDEQ(owner), event.IDGT(*cursor), event.KindNEQ("team.detail")).
 					Order(ent.Asc(event.FieldID)).Limit(128).All(ctx)
 			}
 			return err
@@ -598,13 +599,17 @@ func (s *Server) GetSpeech(ctx context.Context, req *connect.Request[v1.GetSpeec
 	if err != nil {
 		return nil, err
 	}
-	msg := &v1.GetSpeechResponse{Selected: account.SpeechVoice}
-	if client := s.Agents.SpeechClient(); client.Enabled() {
-		msg.Voices = client.Aliases()
-		msg.Selected = client.SelectedAlias(account.SpeechVoice)
-		msg.CacheRevision = client.CacheRevision(msg.Selected)
+	session, err := s.Agents.SpeechSession(ctx, account.ID)
+	if errors.Is(err, speech.ErrNotConfigured) {
+		return connect.NewResponse(&v1.GetSpeechResponse{}), nil
 	}
-	return connect.NewResponse(msg), nil
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	selected := session.SelectedAlias(account.SpeechVoice)
+	return connect.NewResponse(&v1.GetSpeechResponse{
+		Voices: session.Aliases(), Selected: selected, CacheRevision: session.CacheRevision(selected),
+	}), nil
 }
 
 func (s *Server) SetSpeech(ctx context.Context, req *connect.Request[v1.SetSpeechRequest]) (*connect.Response[v1.SetSpeechResponse], error) {
@@ -612,11 +617,11 @@ func (s *Server) SetSpeech(ctx context.Context, req *connect.Request[v1.SetSpeec
 	if err != nil {
 		return nil, err
 	}
-	client := s.Agents.SpeechClient()
-	if !client.Enabled() {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+	session, err := s.Agents.SpeechSession(ctx, account.ID)
+	if err != nil {
+		return nil, s.speechError(ctx, err)
 	}
-	if _, err := client.Resolve(req.Msg.Voice); err != nil {
+	if _, err := session.Resolve(req.Msg.Voice); err != nil {
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
 	err = s.Auth.DB.Account.UpdateOneID(account.ID).SetSpeechVoice(req.Msg.Voice).Exec(ctx)
@@ -629,5 +634,5 @@ func (s *Server) SynthesizeSpeech(ctx context.Context, req *connect.Request[v1.S
 		return nil, err
 	}
 	path, err := s.Agents.Synthesize(ctx, account.ID, req.Msg.ConversationId, "", req.Msg.Text)
-	return response(&v1.SynthesizeSpeechResponse{Path: path}, s.rpcError(ctx, err))
+	return response(&v1.SynthesizeSpeechResponse{Path: path}, s.speechError(ctx, err))
 }

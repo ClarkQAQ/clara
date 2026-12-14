@@ -19,6 +19,7 @@ const taskInputSchema = `{
  "type":"object",
  "properties":{
   "task_name":{"type":"string","pattern":"^[a-z0-9_]{1,100}$","minLength":1,"maxLength":100,"description":"Unique task name in this parent scope: lowercase ASCII letters, digits and underscores only, 1-100 characters. Example: repo_survey. Hyphens, spaces and uppercase are invalid."},
+  "display_name":{"type":"string","description":"Short human-readable responsibility, e.g. Backend."},
   "role":{"type":"string","minLength":1,"pattern":"\\S","description":"Required host-supported role. Use a role advertised by the host; roles and tool permissions are host-specific."},
   "message":{"type":"string","minLength":1,"pattern":"\\S","description":"Required self-contained task brief, at most 262144 UTF-8 bytes (256 KiB). Include objective, paths, boundaries and expected result. Whitespace-only is invalid."},
   "model":{"type":"string","description":"Optional host model override. Omit to use the host default; only override when explicitly requested or instructed."},

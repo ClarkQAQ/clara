@@ -222,6 +222,20 @@ func (_c *ConversationCreate) SetNillableReasoningEffort(v *string) *Conversatio
 	return _c
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_c *ConversationCreate) SetRuntimeMode(v string) *ConversationCreate {
+	_c.mutation.SetRuntimeMode(v)
+	return _c
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillableRuntimeMode(v *string) *ConversationCreate {
+	if v != nil {
+		_c.SetRuntimeMode(*v)
+	}
+	return _c
+}
+
 // SetGroupID sets the "group_id" field.
 func (_c *ConversationCreate) SetGroupID(v string) *ConversationCreate {
 	_c.mutation.SetGroupID(v)
@@ -740,6 +754,10 @@ func (_c *ConversationCreate) defaults() {
 		v := conversation.DefaultReasoningEffort
 		_c.mutation.SetReasoningEffort(v)
 	}
+	if _, ok := _c.mutation.RuntimeMode(); !ok {
+		v := conversation.DefaultRuntimeMode
+		_c.mutation.SetRuntimeMode(v)
+	}
 	if _, ok := _c.mutation.GroupID(); !ok {
 		v := conversation.DefaultGroupID
 		_c.mutation.SetGroupID(v)
@@ -849,6 +867,9 @@ func (_c *ConversationCreate) check() error {
 	}
 	if _, ok := _c.mutation.ReasoningEffort(); !ok {
 		return &ValidationError{Name: "reasoning_effort", err: errors.New(`ent: missing required field "Conversation.reasoning_effort"`)}
+	}
+	if _, ok := _c.mutation.RuntimeMode(); !ok {
+		return &ValidationError{Name: "runtime_mode", err: errors.New(`ent: missing required field "Conversation.runtime_mode"`)}
 	}
 	if _, ok := _c.mutation.GroupID(); !ok {
 		return &ValidationError{Name: "group_id", err: errors.New(`ent: missing required field "Conversation.group_id"`)}
@@ -992,6 +1013,10 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.ReasoningEffort(); ok {
 		_spec.SetField(conversation.FieldReasoningEffort, field.TypeString, value)
 		_node.ReasoningEffort = value
+	}
+	if value, ok := _c.mutation.RuntimeMode(); ok {
+		_spec.SetField(conversation.FieldRuntimeMode, field.TypeString, value)
+		_node.RuntimeMode = value
 	}
 	if value, ok := _c.mutation.GroupID(); ok {
 		_spec.SetField(conversation.FieldGroupID, field.TypeString, value)
@@ -1562,6 +1587,18 @@ func (u *ConversationUpsert) UpdateReasoningEffort() *ConversationUpsert {
 	return u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *ConversationUpsert) SetRuntimeMode(v string) *ConversationUpsert {
+	u.Set(conversation.FieldRuntimeMode, v)
+	return u
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdateRuntimeMode() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldRuntimeMode)
+	return u
+}
+
 // SetGroupID sets the "group_id" field.
 func (u *ConversationUpsert) SetGroupID(v string) *ConversationUpsert {
 	u.Set(conversation.FieldGroupID, v)
@@ -2060,6 +2097,20 @@ func (u *ConversationUpsertOne) SetReasoningEffort(v string) *ConversationUpsert
 func (u *ConversationUpsertOne) UpdateReasoningEffort() *ConversationUpsertOne {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateReasoningEffort()
+	})
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *ConversationUpsertOne) SetRuntimeMode(v string) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetRuntimeMode(v)
+	})
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdateRuntimeMode() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateRuntimeMode()
 	})
 }
 
@@ -2761,6 +2812,20 @@ func (u *ConversationUpsertBulk) SetReasoningEffort(v string) *ConversationUpser
 func (u *ConversationUpsertBulk) UpdateReasoningEffort() *ConversationUpsertBulk {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateReasoningEffort()
+	})
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *ConversationUpsertBulk) SetRuntimeMode(v string) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetRuntimeMode(v)
+	})
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdateRuntimeMode() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateRuntimeMode()
 	})
 }
 

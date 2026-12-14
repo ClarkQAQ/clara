@@ -1,10 +1,10 @@
-import { useId, useRef, type ReactNode, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { ChevronRightIcon } from './openai-icons'
 import './settings-components.css'
 
-export function PageHeading({ title, headingRef, actions }: {
-  title: string; headingRef?: Ref<HTMLHeadingElement>; actions?: ReactNode
-}) {
+export type PageHeadingProps = {title: string; headingRef?: Ref<HTMLHeadingElement>; actions?: ReactNode}
+
+export function PageHeading({ title, headingRef, actions }: PageHeadingProps) {
   return <header className="settings-page-heading">
     <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
     {actions && <div className="settings-page-actions">{actions}</div>}
@@ -52,10 +52,16 @@ export function SettingRow({ label, description, children, controlId, className,
   </div>
 }
 
-export function SettingsTabs({ label, items, value, onChange, id }: {
-  label: string; items: readonly {id: string; label: string}[]; value: string; onChange: (id: string) => void; id: string
+export function SettingsTabs<T extends string>({ label, items, value, onChange, id }: {
+  label: string; items: readonly {id: T; label: string}[]; value: T; onChange: (id: T) => void; id: string
 }) {
   const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const tabs = list.current
+    if (tabs && tabs.scrollWidth > tabs.clientWidth) {
+      tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
+    }
+  }, [value])
   return <div ref={list} className="settings-tabs" role="tablist" aria-label={label}>
     {items.map((item, index) => <button key={item.id} type="button" role="tab"
       id={`${id}-${item.id}-tab`} aria-controls={`${id}-${item.id}-panel`} aria-selected={item.id === value}
@@ -71,8 +77,8 @@ export function SettingsTabs({ label, items, value, onChange, id }: {
   </div>
 }
 
-export function SettingsTabPanels({label, tabs, active, select, children}: {
-  label: string; tabs: {id: string; label: string}[]; active: string; select: (value: string) => void; children: ReactNode
+export function SettingsTabPanels<T extends string>({label, tabs, active, select, children}: {
+  label: string; tabs: readonly {id: T; label: string}[]; active: T; select: (value: T) => void; children: ReactNode
 }) {
   const id = useId()
   return <>

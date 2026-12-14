@@ -1,3 +1,4 @@
+import { toolLabels } from './tool-rights'
 import { useRef, useState } from 'react'
 import { api } from './api'
 import { SubscriptionDuration } from './admin-settings-inputs'
@@ -98,6 +99,7 @@ function SubscriptionEditor({label, overview, tiers, close, save}: {
     {rights && <>
       <dt>存储空间</dt><dd>{rights.storageBytes ? formatBytes(rights.storageBytes) : '不限'}</dd>
       <dt>个人 Agent 与自动化</dt><dd>{rights.personalAgent ? '可用' : '不可用'}</dd>
+      {toolLabels(rights) && <><dt>工具</dt><dd>{toolLabels(rights)}</dd></>}
       {rights.modelIds.length > 0 && <><dt>专属模型</dt><dd>{rights.modelIds.join('、')}</dd></>}
     </>}
   </dl>

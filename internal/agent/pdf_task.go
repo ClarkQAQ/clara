@@ -4,16 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync/atomic"
+	"time"
 
 	"clara/internal/agentfs"
 	"clara/internal/db/entstore"
+	"clara/internal/id"
 	"clara/internal/pdfrender"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
 const (
+	pdfReadToolName   = "pdf_read"
 	pdfInfoToolName   = "pdf_info"
 	pdfPageToolName   = "pdf_page"
 	maxPDFSourceBytes = 32 << 20
@@ -21,6 +25,49 @@ const (
 	pdfDefaultWidth   = 1200
 	pdfMinWidth       = 800
 )
+
+func (v *imageViewSession) pdfReadTool(tasks *tool.TaskScope) tool.Tool {
+	type input struct {
+		Path     string `json:"path" description:"PDF path in the Cloud workspace."`
+		Question string `json:"question,omitempty" description:"What to inspect, including any requested page numbers or ranges."`
+	}
+	return tool.Func(tool.Definition{
+		Name: pdfReadToolName, Description: "Built-in PDF-only visual fallback. Read a PDF when document recognition is unavailable, incomplete or fails, or inspect figures and layout. Returns a report with page references.",
+		Effects: []tool.Effect{tool.EffectRead}, Timeout: 10 * time.Minute,
+	}, func(ctx context.Context, in input) (tool.Result, error) {
+		source, err := v.readPDFSource(ctx, in.Path)
+		if err != nil {
+			return pdfToolError(ctx, err)
+		}
+		pages, err := pdfrender.PageCount(ctx, source.Data)
+		if err != nil {
+			return pdfToolError(ctx, err)
+		}
+		if strings.TrimSpace(in.Question) == "" {
+			in.Question = "Summarize the relevant text, tables and figures."
+		}
+		task, err := tasks.Spawn(ctx, tool.TaskSpec{
+			Name: id.New("pdf"), Role: string(pdfRole), DisplayName: "PDF",
+			Message: fmt.Sprintf("Read the PDF at %q (%d pages). %s", source.Canonical, pages, in.Question),
+		})
+		if err != nil {
+			return tool.Result{}, err
+		}
+		defer func() {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			_ = tasks.CloseTask(cleanup, task.ID)
+		}()
+		result, err := tasks.Wait(ctx, task.ID, 9*time.Minute)
+		if err != nil {
+			return tool.Result{}, err
+		}
+		if result.Error != "" {
+			return tool.ErrorResult(result.Error), nil
+		}
+		return tool.TextResult(result.Result), nil
+	})
+}
 
 func (v *imageViewSession) pdfTools(pageRenders *atomic.Int32) []tool.Tool {
 	type infoInput struct {

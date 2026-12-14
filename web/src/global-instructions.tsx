@@ -130,7 +130,7 @@ export function GlobalInstructions() {
 }
 
 export function ImportantMemory() {
-  return <SettingsGroup>
+  return <SettingsGroup title="记忆">
     <MarkdownSettingsEditor resource="memory" title="重要记忆（MEMORY.md）" label="重要记忆" dialog
       placeholder="写下角色设定、称呼、偏好等重要记忆" saveLabel="保存重要记忆" />
   </SettingsGroup>

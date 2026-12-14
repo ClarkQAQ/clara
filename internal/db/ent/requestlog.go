@@ -20,6 +20,8 @@ type RequestLog struct {
 	ID int64 `json:"id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
+	// Kind holds the value of the "kind" field.
+	Kind string `json:"kind,omitempty"`
 	// Alias holds the value of the "alias" field.
 	Alias string `json:"alias,omitempty"`
 	// Protocol holds the value of the "protocol" field.
@@ -93,7 +95,7 @@ func (*RequestLog) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case requestlog.FieldID, requestlog.FieldStatus, requestlog.FieldCreatedAt, requestlog.FieldFinishedAt, requestlog.FieldTokens, requestlog.FieldPriceVersion:
 			values[i] = new(sql.NullInt64)
-		case requestlog.FieldAccountID, requestlog.FieldAlias, requestlog.FieldProtocol, requestlog.FieldState, requestlog.FieldPriceName, requestlog.FieldBillingCurrency, requestlog.FieldAmount, requestlog.FieldBalanceAmount, requestlog.FieldAccountName, requestlog.FieldInboundProtocol:
+		case requestlog.FieldAccountID, requestlog.FieldKind, requestlog.FieldAlias, requestlog.FieldProtocol, requestlog.FieldState, requestlog.FieldPriceName, requestlog.FieldBillingCurrency, requestlog.FieldAmount, requestlog.FieldBalanceAmount, requestlog.FieldAccountName, requestlog.FieldInboundProtocol:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -121,6 +123,12 @@ func (_m *RequestLog) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field account_id", values[i])
 			} else if value.Valid {
 				_m.AccountID = value.String
+			}
+		case requestlog.FieldKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field kind", values[i])
+			} else if value.Valid {
+				_m.Kind = value.String
 			}
 		case requestlog.FieldAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -291,6 +299,9 @@ func (_m *RequestLog) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
+	builder.WriteString(", ")
+	builder.WriteString("kind=")
+	builder.WriteString(_m.Kind)
 	builder.WriteString(", ")
 	builder.WriteString("alias=")
 	builder.WriteString(_m.Alias)

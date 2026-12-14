@@ -63,6 +63,19 @@ func TestCustomDeploymentEffortReachesBothProtocols(t *testing.T) {
 			finish(t, c, prompt.Plan, "Plan effort")
 			expected.Store("high")
 			finish(t, c, prompt.Execute, "Agent effort still high")
+			if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "low", "low", "ultra"); err != nil {
+				t.Fatal(err)
+			}
+			finish(t, c, prompt.Execute, "Ultra effort")
+			if err := c.Store.SetRuntimeMode("persistent"); err != nil {
+				t.Fatal(err)
+			}
+			finish(t, c, prompt.Plan, "Persistent planning effort")
+			if err := c.Store.SetRuntimeMode(""); err != nil {
+				t.Fatal(err)
+			}
+			expected.Store("low")
+			finish(t, c, prompt.Execute, "Restored effort")
 		})
 	}
 }

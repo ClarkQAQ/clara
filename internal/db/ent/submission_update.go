@@ -301,6 +301,20 @@ func (_u *SubmissionUpdate) SetNillableReasoningEffort(v *string) *SubmissionUpd
 	return _u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_u *SubmissionUpdate) SetRuntimeMode(v string) *SubmissionUpdate {
+	_u.mutation.SetRuntimeMode(v)
+	return _u
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_u *SubmissionUpdate) SetNillableRuntimeMode(v *string) *SubmissionUpdate {
+	if v != nil {
+		_u.SetRuntimeMode(*v)
+	}
+	return _u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_u *SubmissionUpdate) SetPlanMode(v bool) *SubmissionUpdate {
 	_u.mutation.SetPlanMode(v)
@@ -536,6 +550,9 @@ func (_u *SubmissionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.ReasoningEffort(); ok {
 		_spec.SetField(submission.FieldReasoningEffort, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RuntimeMode(); ok {
+		_spec.SetField(submission.FieldRuntimeMode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PlanMode(); ok {
 		_spec.SetField(submission.FieldPlanMode, field.TypeBool, value)
@@ -876,6 +893,20 @@ func (_u *SubmissionUpdateOne) SetNillableReasoningEffort(v *string) *Submission
 	return _u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_u *SubmissionUpdateOne) SetRuntimeMode(v string) *SubmissionUpdateOne {
+	_u.mutation.SetRuntimeMode(v)
+	return _u
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_u *SubmissionUpdateOne) SetNillableRuntimeMode(v *string) *SubmissionUpdateOne {
+	if v != nil {
+		_u.SetRuntimeMode(*v)
+	}
+	return _u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_u *SubmissionUpdateOne) SetPlanMode(v bool) *SubmissionUpdateOne {
 	_u.mutation.SetPlanMode(v)
@@ -1141,6 +1172,9 @@ func (_u *SubmissionUpdateOne) sqlSave(ctx context.Context) (_node *Submission, 
 	}
 	if value, ok := _u.mutation.ReasoningEffort(); ok {
 		_spec.SetField(submission.FieldReasoningEffort, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RuntimeMode(); ok {
+		_spec.SetField(submission.FieldRuntimeMode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PlanMode(); ok {
 		_spec.SetField(submission.FieldPlanMode, field.TypeBool, value)

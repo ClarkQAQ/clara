@@ -217,6 +217,26 @@ func (s *Store) TrackedPlan(id string) (Plan, tool.PlanState, bool) {
 	return *s.data.Meta.Plan, checklist, true
 }
 
+func (s *Store) ReviewPlan(ctx context.Context, id, phase, detail string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.data
+	if next.Meta.Plan == nil || next.Meta.Plan.ID != id || next.Active == nil || next.Active.PlanID != id {
+		return errs.ErrConflict
+	}
+	plan := *next.Meta.Plan
+	switch phase {
+	case "needs_work", "waiting":
+		plan.Status, plan.Summary = PlanActive, ""
+	case "blocked":
+		plan.Status, plan.Summary = PlanBlocked, detail
+	default:
+		return nil
+	}
+	next.Meta.Plan = &plan
+	return s.saveCheckpoint(ctx, next, false, turnChanges{})
+}
+
 func (s *Store) UpdateTrackedPlan(ctx context.Context, id string, update tool.PlanUpdate) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

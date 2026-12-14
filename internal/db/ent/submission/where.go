@@ -119,6 +119,11 @@ func ReasoningEffort(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldReasoningEffort, v))
 }
 
+// RuntimeMode applies equality check predicate on the "runtime_mode" field. It's identical to RuntimeModeEQ.
+func RuntimeMode(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldRuntimeMode, v))
+}
+
 // PlanMode applies equality check predicate on the "plan_mode" field. It's identical to PlanModeEQ.
 func PlanMode(v bool) predicate.Submission {
 	return predicate.Submission(sql.FieldEQ(FieldPlanMode, v))
@@ -992,6 +997,71 @@ func ReasoningEffortEqualFold(v string) predicate.Submission {
 // ReasoningEffortContainsFold applies the ContainsFold predicate on the "reasoning_effort" field.
 func ReasoningEffortContainsFold(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldContainsFold(FieldReasoningEffort, v))
+}
+
+// RuntimeModeEQ applies the EQ predicate on the "runtime_mode" field.
+func RuntimeModeEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEQ(FieldRuntimeMode, v))
+}
+
+// RuntimeModeNEQ applies the NEQ predicate on the "runtime_mode" field.
+func RuntimeModeNEQ(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldNEQ(FieldRuntimeMode, v))
+}
+
+// RuntimeModeIn applies the In predicate on the "runtime_mode" field.
+func RuntimeModeIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldIn(FieldRuntimeMode, vs...))
+}
+
+// RuntimeModeNotIn applies the NotIn predicate on the "runtime_mode" field.
+func RuntimeModeNotIn(vs ...string) predicate.Submission {
+	return predicate.Submission(sql.FieldNotIn(FieldRuntimeMode, vs...))
+}
+
+// RuntimeModeGT applies the GT predicate on the "runtime_mode" field.
+func RuntimeModeGT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGT(FieldRuntimeMode, v))
+}
+
+// RuntimeModeGTE applies the GTE predicate on the "runtime_mode" field.
+func RuntimeModeGTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldGTE(FieldRuntimeMode, v))
+}
+
+// RuntimeModeLT applies the LT predicate on the "runtime_mode" field.
+func RuntimeModeLT(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLT(FieldRuntimeMode, v))
+}
+
+// RuntimeModeLTE applies the LTE predicate on the "runtime_mode" field.
+func RuntimeModeLTE(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldLTE(FieldRuntimeMode, v))
+}
+
+// RuntimeModeContains applies the Contains predicate on the "runtime_mode" field.
+func RuntimeModeContains(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContains(FieldRuntimeMode, v))
+}
+
+// RuntimeModeHasPrefix applies the HasPrefix predicate on the "runtime_mode" field.
+func RuntimeModeHasPrefix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasPrefix(FieldRuntimeMode, v))
+}
+
+// RuntimeModeHasSuffix applies the HasSuffix predicate on the "runtime_mode" field.
+func RuntimeModeHasSuffix(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldHasSuffix(FieldRuntimeMode, v))
+}
+
+// RuntimeModeEqualFold applies the EqualFold predicate on the "runtime_mode" field.
+func RuntimeModeEqualFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldEqualFold(FieldRuntimeMode, v))
+}
+
+// RuntimeModeContainsFold applies the ContainsFold predicate on the "runtime_mode" field.
+func RuntimeModeContainsFold(v string) predicate.Submission {
+	return predicate.Submission(sql.FieldContainsFold(FieldRuntimeMode, v))
 }
 
 // PlanModeEQ applies the EQ predicate on the "plan_mode" field.

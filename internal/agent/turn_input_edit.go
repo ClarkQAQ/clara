@@ -185,7 +185,7 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 			SetRole("user").SetBody(body).SetDraft(edit.Text).SetReplyTo(original.Key).SetAttachments(files).
 			SetKnowledgeReferences(original.KnowledgeReferences).SetKnowledgeContext(original.KnowledgeContext).
 			SetMode(submission.ModeSteer).SetStatus(submission.StatusPendingEdit).SetFingerprint(fingerprint).
-			SetModelAlias(model.Alias).SetReasoningEffort(model.Effort).SetPlanMode(chat.PlanMode).SetCreatedAt(now())
+			SetModelAlias(model.Alias).SetReasoningEffort(model.Effort).SetRuntimeMode(model.RuntimeMode).SetPlanMode(chat.PlanMode).SetCreatedAt(now())
 		if input.receipt != nil {
 			create.SetSkills(input.receipt.Skills)
 		}
@@ -332,7 +332,7 @@ func (s *Service) applyPendingTurnEdit(ctx context.Context, tx *ent.Tx, chat *en
 	if len(target.input) != 1 || target.input[0].Key != pending.ReplyTo {
 		return "", ErrStaleRetry
 	}
-	selection := ModelSelection{Alias: pending.ModelAlias, Effort: pending.ReasoningEffort}
+	selection := ModelSelection{Alias: pending.ModelAlias, Effort: pending.ReasoningEffort, RuntimeMode: pending.RuntimeMode}
 	replacement, err := s.replaceReply(ctx, tx, chat, target, selection, pending.PlanMode)
 	if err != nil {
 		return "", err

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/runtime_settings.proto.
  */
 export const file_cloud_v1_runtime_settings: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSKPAQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSEwoLc2Vzc2lvbl90dGwYAiABKAkSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBAUISChBfbm9zdHJfYWRtaXNzaW9uInIKFFJ1bnRpbWVBZ2VudFNldHRpbmdzEhwKFG1heF9jb25jdXJyZW50X3R1cm5zGAEgASgDEh4KFnF1b3RhX2NvbmN1cnJlbnRfdHVybnMYAiABKANKBAgDEARSFnF1b3RhX3Rva2Vuc19wZXJfbW9udGgiZAoWUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIWCg5tYXhfZmlsZV9ieXRlcxgBIAEoAxIXCg90cmFzaF9yZXRlbnRpb24YAyABKAlKBAgCEANSE3F1b3RhX3N0b3JhZ2VfYnl0ZXMiLwoSUnVudGltZVNwZWVjaFZvaWNlEg0KBWFsaWFzGAEgASgJEgoKAmlkGAIgASgJIsQBChVSdW50aW1lU3BlZWNoU2V0dGluZ3MSLAoGdm9pY2VzGAEgAygLMhwuY2xvdWQudjEuUnVudGltZVNwZWVjaFZvaWNlEhUKDWRlZmF1bHRfdm9pY2UYAiABKAkSEwoLaW5zdHJ1Y3Rpb24YAyABKAkSEQoJY2ZnX3NjYWxlGAQgASgBEgwKBHNlZWQYBSABKAMSFwoPcmVxdWVzdF90aW1lb3V0GAYgASgJEhcKD21heF9hdWRpb19ieXRlcxgHIAEoAyK1AgoPUnVudGltZVNldHRpbmdzEhAKCHJldmlzaW9uGAEgASgDEjEKB2FjY291bnQYAiABKAsyIC5jbG91ZC52MS5SdW50aW1lQWNjb3VudFNldHRpbmdzEi0KBWFnZW50GAMgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3MSMQoHc3RvcmFnZRgEIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVTdG9yYWdlU2V0dGluZ3MSLwoGc3BlZWNoGAUgASgLMh8uY2xvdWQudjEuUnVudGltZVNwZWVjaFNldHRpbmdzEhkKEXNwZWVjaF9jb25maWd1cmVkGAYgASgIEiAKGG5vc3RyX2F1dGh6ZW5fY29uZmlndXJlZBgIIAEoCEoECAcQCFIHYmlsbGluZyIbChlHZXRSdW50aW1lU2V0dGluZ3NSZXF1ZXN0IkkKGkdldFJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzIusBChRSdW50aW1lU2V0dGluZ3NQYXRjaBIxCgdhY2NvdW50GAEgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5ncxItCgVhZ2VudBgCIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzEjEKB3N0b3JhZ2UYAyABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzEi8KBnNwZWVjaBgEIAEoCzIfLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hTZXR0aW5nc0oECAUQBlIHYmlsbGluZyK4AgocVXBkYXRlUnVudGltZVNldHRpbmdzUmVxdWVzdBIQCghyZXZpc2lvbhgBIAEoAxIzCgdhY2NvdW50GAIgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5nc0gAEi8KBWFnZW50GAMgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3NIABIzCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5nc0gAEjEKBnNwZWVjaBgFIAEoCzIfLmNsb3VkLnYxLlJ1bnRpbWVTcGVlY2hTZXR0aW5nc0gAEi8KBXBhdGNoGAYgASgLMh4uY2xvdWQudjEuUnVudGltZVNldHRpbmdzUGF0Y2hIAEIHCgVncm91cCJMCh1VcGRhdGVSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncypsCg5Ob3N0ckFkbWlzc2lvbhIXChNOT1NUUl9BRE1JU1NJT05fT0ZGEAASHQoZTk9TVFJfQURNSVNTSU9OX0NVU1RPRElFRBABEiIKHk5PU1RSX0FETUlTU0lPTl9QSE9ORV9WRVJJRklFRBACQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
+  fileDesc("Ch9jbG91ZC92MS9ydW50aW1lX3NldHRpbmdzLnByb3RvEghjbG91ZC52MSKPAQoWUnVudGltZUFjY291bnRTZXR0aW5ncxIUCgxyZWdpc3RyYXRpb24YASABKAgSEwoLc2Vzc2lvbl90dGwYAiABKAkSNgoPbm9zdHJfYWRtaXNzaW9uGAMgASgOMhguY2xvdWQudjEuTm9zdHJBZG1pc3Npb25IAIgBAUISChBfbm9zdHJfYWRtaXNzaW9uInIKFFJ1bnRpbWVBZ2VudFNldHRpbmdzEhwKFG1heF9jb25jdXJyZW50X3R1cm5zGAEgASgDEh4KFnF1b3RhX2NvbmN1cnJlbnRfdHVybnMYAiABKANKBAgDEARSFnF1b3RhX3Rva2Vuc19wZXJfbW9udGgiZAoWUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIWCg5tYXhfZmlsZV9ieXRlcxgBIAEoAxIXCg90cmFzaF9yZXRlbnRpb24YAyABKAlKBAgCEANSE3F1b3RhX3N0b3JhZ2VfYnl0ZXMiLwoSUnVudGltZVNwZWVjaFZvaWNlEg0KBWFsaWFzGAEgASgJEgoKAmlkGAIgASgJIsQBChVSdW50aW1lU3BlZWNoU2V0dGluZ3MSLAoGdm9pY2VzGAEgAygLMhwuY2xvdWQudjEuUnVudGltZVNwZWVjaFZvaWNlEhUKDWRlZmF1bHRfdm9pY2UYAiABKAkSEwoLaW5zdHJ1Y3Rpb24YAyABKAkSEQoJY2ZnX3NjYWxlGAQgASgBEgwKBHNlZWQYBSABKAMSFwoPcmVxdWVzdF90aW1lb3V0GAYgASgJEhcKD21heF9hdWRpb19ieXRlcxgHIAEoAyJHChNSdW50aW1lVG9vbFNldHRpbmdzEg4KBnNlYXJjaBgBIAEoCBIOCgZzcGVlY2gYAiABKAgSEAoIZG9jdW1lbnQYAyABKAgivgIKD1J1bnRpbWVTZXR0aW5ncxIQCghyZXZpc2lvbhgBIAEoAxIxCgdhY2NvdW50GAIgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5ncxItCgVhZ2VudBgDIAEoCzIeLmNsb3VkLnYxLlJ1bnRpbWVBZ2VudFNldHRpbmdzEjEKB3N0b3JhZ2UYBCABKAsyIC5jbG91ZC52MS5SdW50aW1lU3RvcmFnZVNldHRpbmdzEiwKBXRvb2xzGAkgASgLMh0uY2xvdWQudjEuUnVudGltZVRvb2xTZXR0aW5ncxIgChhub3N0cl9hdXRoemVuX2NvbmZpZ3VyZWQYCCABKAhKBAgFEAZKBAgGEAdKBAgHEAhSBnNwZWVjaFIRc3BlZWNoX2NvbmZpZ3VyZWRSB2JpbGxpbmciGwoZR2V0UnVudGltZVNldHRpbmdzUmVxdWVzdCJJChpHZXRSdW50aW1lU2V0dGluZ3NSZXNwb25zZRIrCghzZXR0aW5ncxgBIAEoCzIZLmNsb3VkLnYxLlJ1bnRpbWVTZXR0aW5ncyL2AQoUUnVudGltZVNldHRpbmdzUGF0Y2gSMQoHYWNjb3VudBgBIAEoCzIgLmNsb3VkLnYxLlJ1bnRpbWVBY2NvdW50U2V0dGluZ3MSLQoFYWdlbnQYAiABKAsyHi5jbG91ZC52MS5SdW50aW1lQWdlbnRTZXR0aW5ncxIxCgdzdG9yYWdlGAMgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5ncxIsCgV0b29scxgGIAEoCzIdLmNsb3VkLnYxLlJ1bnRpbWVUb29sU2V0dGluZ3NKBAgEEAVKBAgFEAZSBnNwZWVjaFIHYmlsbGluZyLDAgocVXBkYXRlUnVudGltZVNldHRpbmdzUmVxdWVzdBIQCghyZXZpc2lvbhgBIAEoAxIzCgdhY2NvdW50GAIgASgLMiAuY2xvdWQudjEuUnVudGltZUFjY291bnRTZXR0aW5nc0gAEi8KBWFnZW50GAMgASgLMh4uY2xvdWQudjEuUnVudGltZUFnZW50U2V0dGluZ3NIABIzCgdzdG9yYWdlGAQgASgLMiAuY2xvdWQudjEuUnVudGltZVN0b3JhZ2VTZXR0aW5nc0gAEi4KBXRvb2xzGAcgASgLMh0uY2xvdWQudjEuUnVudGltZVRvb2xTZXR0aW5nc0gAEi8KBXBhdGNoGAYgASgLMh4uY2xvdWQudjEuUnVudGltZVNldHRpbmdzUGF0Y2hIAEIHCgVncm91cEoECAUQBlIGc3BlZWNoIkwKHVVwZGF0ZVJ1bnRpbWVTZXR0aW5nc1Jlc3BvbnNlEisKCHNldHRpbmdzGAEgASgLMhkuY2xvdWQudjEuUnVudGltZVNldHRpbmdzIsQCCgtUb29sQ2hhbm5lbBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoAxIMCgRuYW1lGAMgASgJEgwKBGtpbmQYBCABKAkSEAoIcHJvdmlkZXIYBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSDwoHZW5hYmxlZBgHIAEoCBISCgpoYXNfc2VjcmV0GAggASgIEhMKBnNlY3JldBgJIAEoCUgAiAEBEg0KBXByaWNlGAogASgJEhUKDWZldGNoX2VuYWJsZWQYCyABKAgSEwoLZmV0Y2hfcHJpY2UYDCABKAkSLgoFdm9pY2UYDSABKAsyHy5jbG91ZC52MS5SdW50aW1lU3BlZWNoU2V0dGluZ3MSDgoGd3NfdXJsGA4gASgJEhcKD2ZpbHRlcl9tYXJrZG93bhgPIAEoCEIJCgdfc2VjcmV0IhkKF0xpc3RUb29sQ2hhbm5lbHNSZXF1ZXN0Il0KGExpc3RUb29sQ2hhbm5lbHNSZXNwb25zZRInCghjaGFubmVscxgBIAMoCzIVLmNsb3VkLnYxLlRvb2xDaGFubmVsEhgKEGJpbGxpbmdfY3VycmVuY3kYAiABKAkiPwoVUHV0VG9vbENoYW5uZWxSZXF1ZXN0EiYKB2NoYW5uZWwYASABKAsyFS5jbG91ZC52MS5Ub29sQ2hhbm5lbCJAChZQdXRUb29sQ2hhbm5lbFJlc3BvbnNlEiYKB2NoYW5uZWwYASABKAsyFS5jbG91ZC52MS5Ub29sQ2hhbm5lbCI4ChhEZWxldGVUb29sQ2hhbm5lbFJlcXVlc3QSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAMiGwoZRGVsZXRlVG9vbENoYW5uZWxSZXNwb25zZSpsCg5Ob3N0ckFkbWlzc2lvbhIXChNOT1NUUl9BRE1JU1NJT05fT0ZGEAASHQoZTk9TVFJfQURNSVNTSU9OX0NVU1RPRElFRBABEiIKHk5PU1RSX0FETUlTU0lPTl9QSE9ORV9WRVJJRklFRBACQiVaI2NsYXJhL2ludGVybmFsL3JwYy9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM");
 
 /**
  * RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
@@ -175,6 +175,35 @@ export const RuntimeSpeechSettingsSchema: GenMessage<RuntimeSpeechSettings> = /*
   messageDesc(file_cloud_v1_runtime_settings, 4);
 
 /**
+ * RuntimeToolSettings controls deployment-wide access to tool channels.
+ *
+ * @generated from message cloud.v1.RuntimeToolSettings
+ */
+export type RuntimeToolSettings = Message<"cloud.v1.RuntimeToolSettings"> & {
+  /**
+   * @generated from field: bool search = 1;
+   */
+  search: boolean;
+
+  /**
+   * @generated from field: bool speech = 2;
+   */
+  speech: boolean;
+
+  /**
+   * @generated from field: bool document = 3;
+   */
+  document: boolean;
+};
+
+/**
+ * Describes the message cloud.v1.RuntimeToolSettings.
+ * Use `create(RuntimeToolSettingsSchema)` to create a new message.
+ */
+export const RuntimeToolSettingsSchema: GenMessage<RuntimeToolSettings> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 5);
+
+/**
  * RuntimeSettings is a complete snapshot of the current deployment settings.
  *
  * @generated from message cloud.v1.RuntimeSettings
@@ -201,16 +230,9 @@ export type RuntimeSettings = Message<"cloud.v1.RuntimeSettings"> & {
   storage?: RuntimeStorageSettings | undefined;
 
   /**
-   * @generated from field: cloud.v1.RuntimeSpeechSettings speech = 5;
+   * @generated from field: cloud.v1.RuntimeToolSettings tools = 9;
    */
-  speech?: RuntimeSpeechSettings | undefined;
-
-  /**
-   * Whether the deployment has a speech service connection configured.
-   *
-   * @generated from field: bool speech_configured = 6;
-   */
-  speechConfigured: boolean;
+  tools?: RuntimeToolSettings | undefined;
 
   /**
    * Whether the deployment has a Nostr AuthZEN gateway configured.
@@ -225,7 +247,7 @@ export type RuntimeSettings = Message<"cloud.v1.RuntimeSettings"> & {
  * Use `create(RuntimeSettingsSchema)` to create a new message.
  */
 export const RuntimeSettingsSchema: GenMessage<RuntimeSettings> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 5);
+  messageDesc(file_cloud_v1_runtime_settings, 6);
 
 /**
  * @generated from message cloud.v1.GetRuntimeSettingsRequest
@@ -238,7 +260,7 @@ export type GetRuntimeSettingsRequest = Message<"cloud.v1.GetRuntimeSettingsRequ
  * Use `create(GetRuntimeSettingsRequestSchema)` to create a new message.
  */
 export const GetRuntimeSettingsRequestSchema: GenMessage<GetRuntimeSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 6);
+  messageDesc(file_cloud_v1_runtime_settings, 7);
 
 /**
  * @generated from message cloud.v1.GetRuntimeSettingsResponse
@@ -255,7 +277,7 @@ export type GetRuntimeSettingsResponse = Message<"cloud.v1.GetRuntimeSettingsRes
  * Use `create(GetRuntimeSettingsResponseSchema)` to create a new message.
  */
 export const GetRuntimeSettingsResponseSchema: GenMessage<GetRuntimeSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 7);
+  messageDesc(file_cloud_v1_runtime_settings, 8);
 
 /**
  * RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
@@ -279,9 +301,9 @@ export type RuntimeSettingsPatch = Message<"cloud.v1.RuntimeSettingsPatch"> & {
   storage?: RuntimeStorageSettings | undefined;
 
   /**
-   * @generated from field: cloud.v1.RuntimeSpeechSettings speech = 4;
+   * @generated from field: cloud.v1.RuntimeToolSettings tools = 6;
    */
-  speech?: RuntimeSpeechSettings | undefined;
+  tools?: RuntimeToolSettings | undefined;
 };
 
 /**
@@ -289,7 +311,7 @@ export type RuntimeSettingsPatch = Message<"cloud.v1.RuntimeSettingsPatch"> & {
  * Use `create(RuntimeSettingsPatchSchema)` to create a new message.
  */
 export const RuntimeSettingsPatchSchema: GenMessage<RuntimeSettingsPatch> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 8);
+  messageDesc(file_cloud_v1_runtime_settings, 9);
 
 /**
  * @generated from message cloud.v1.UpdateRuntimeSettingsRequest
@@ -323,10 +345,10 @@ export type UpdateRuntimeSettingsRequest = Message<"cloud.v1.UpdateRuntimeSettin
     case: "storage";
   } | {
     /**
-     * @generated from field: cloud.v1.RuntimeSpeechSettings speech = 5;
+     * @generated from field: cloud.v1.RuntimeToolSettings tools = 7;
      */
-    value: RuntimeSpeechSettings;
-    case: "speech";
+    value: RuntimeToolSettings;
+    case: "tools";
   } | {
     /**
      * @generated from field: cloud.v1.RuntimeSettingsPatch patch = 6;
@@ -341,7 +363,7 @@ export type UpdateRuntimeSettingsRequest = Message<"cloud.v1.UpdateRuntimeSettin
  * Use `create(UpdateRuntimeSettingsRequestSchema)` to create a new message.
  */
 export const UpdateRuntimeSettingsRequestSchema: GenMessage<UpdateRuntimeSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 9);
+  messageDesc(file_cloud_v1_runtime_settings, 10);
 
 /**
  * @generated from message cloud.v1.UpdateRuntimeSettingsResponse
@@ -358,7 +380,208 @@ export type UpdateRuntimeSettingsResponse = Message<"cloud.v1.UpdateRuntimeSetti
  * Use `create(UpdateRuntimeSettingsResponseSchema)` to create a new message.
  */
 export const UpdateRuntimeSettingsResponseSchema: GenMessage<UpdateRuntimeSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_runtime_settings, 10);
+  messageDesc(file_cloud_v1_runtime_settings, 11);
+
+/**
+ * ToolChannel is a single independently priced search, speech or document provider instance.
+ *
+ * @generated from message cloud.v1.ToolChannel
+ */
+export type ToolChannel = Message<"cloud.v1.ToolChannel"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * search, speech or document.
+   *
+   * @generated from field: string kind = 4;
+   */
+  kind: string;
+
+  /**
+   * deepseek, openserp or breeze.
+   *
+   * @generated from field: string provider = 5;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string endpoint = 6;
+   */
+  endpoint: string;
+
+  /**
+   * @generated from field: bool enabled = 7;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: bool has_secret = 8;
+   */
+  hasSecret: boolean;
+
+  /**
+   * Write only. Omit to preserve the saved key.
+   *
+   * @generated from field: optional string secret = 9;
+   */
+  secret?: string | undefined;
+
+  /**
+   * Decimal price per thousand searches or pages, or ten thousand speech characters.
+   *
+   * @generated from field: string price = 10;
+   */
+  price: string;
+
+  /**
+   * @generated from field: bool fetch_enabled = 11;
+   */
+  fetchEnabled: boolean;
+
+  /**
+   * @generated from field: string fetch_price = 12;
+   */
+  fetchPrice: string;
+
+  /**
+   * @generated from field: cloud.v1.RuntimeSpeechSettings voice = 13;
+   */
+  voice?: RuntimeSpeechSettings | undefined;
+
+  /**
+   * @generated from field: string ws_url = 14;
+   */
+  wsUrl: string;
+
+  /**
+   * @generated from field: bool filter_markdown = 15;
+   */
+  filterMarkdown: boolean;
+};
+
+/**
+ * Describes the message cloud.v1.ToolChannel.
+ * Use `create(ToolChannelSchema)` to create a new message.
+ */
+export const ToolChannelSchema: GenMessage<ToolChannel> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 12);
+
+/**
+ * @generated from message cloud.v1.ListToolChannelsRequest
+ */
+export type ListToolChannelsRequest = Message<"cloud.v1.ListToolChannelsRequest"> & {
+};
+
+/**
+ * Describes the message cloud.v1.ListToolChannelsRequest.
+ * Use `create(ListToolChannelsRequestSchema)` to create a new message.
+ */
+export const ListToolChannelsRequestSchema: GenMessage<ListToolChannelsRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 13);
+
+/**
+ * @generated from message cloud.v1.ListToolChannelsResponse
+ */
+export type ListToolChannelsResponse = Message<"cloud.v1.ListToolChannelsResponse"> & {
+  /**
+   * @generated from field: repeated cloud.v1.ToolChannel channels = 1;
+   */
+  channels: ToolChannel[];
+
+  /**
+   * @generated from field: string billing_currency = 2;
+   */
+  billingCurrency: string;
+};
+
+/**
+ * Describes the message cloud.v1.ListToolChannelsResponse.
+ * Use `create(ListToolChannelsResponseSchema)` to create a new message.
+ */
+export const ListToolChannelsResponseSchema: GenMessage<ListToolChannelsResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 14);
+
+/**
+ * @generated from message cloud.v1.PutToolChannelRequest
+ */
+export type PutToolChannelRequest = Message<"cloud.v1.PutToolChannelRequest"> & {
+  /**
+   * @generated from field: cloud.v1.ToolChannel channel = 1;
+   */
+  channel?: ToolChannel | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.PutToolChannelRequest.
+ * Use `create(PutToolChannelRequestSchema)` to create a new message.
+ */
+export const PutToolChannelRequestSchema: GenMessage<PutToolChannelRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 15);
+
+/**
+ * @generated from message cloud.v1.PutToolChannelResponse
+ */
+export type PutToolChannelResponse = Message<"cloud.v1.PutToolChannelResponse"> & {
+  /**
+   * @generated from field: cloud.v1.ToolChannel channel = 1;
+   */
+  channel?: ToolChannel | undefined;
+};
+
+/**
+ * Describes the message cloud.v1.PutToolChannelResponse.
+ * Use `create(PutToolChannelResponseSchema)` to create a new message.
+ */
+export const PutToolChannelResponseSchema: GenMessage<PutToolChannelResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 16);
+
+/**
+ * @generated from message cloud.v1.DeleteToolChannelRequest
+ */
+export type DeleteToolChannelRequest = Message<"cloud.v1.DeleteToolChannelRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message cloud.v1.DeleteToolChannelRequest.
+ * Use `create(DeleteToolChannelRequestSchema)` to create a new message.
+ */
+export const DeleteToolChannelRequestSchema: GenMessage<DeleteToolChannelRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 17);
+
+/**
+ * @generated from message cloud.v1.DeleteToolChannelResponse
+ */
+export type DeleteToolChannelResponse = Message<"cloud.v1.DeleteToolChannelResponse"> & {
+};
+
+/**
+ * Describes the message cloud.v1.DeleteToolChannelResponse.
+ * Use `create(DeleteToolChannelResponseSchema)` to create a new message.
+ */
+export const DeleteToolChannelResponseSchema: GenMessage<DeleteToolChannelResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_runtime_settings, 18);
 
 /**
  * @generated from enum cloud.v1.NostrAdmission

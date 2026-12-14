@@ -55,6 +55,8 @@ type Conversation struct {
 	ModelAlias string `json:"model_alias,omitempty"`
 	// ReasoningEffort holds the value of the "reasoning_effort" field.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	// RuntimeMode holds the value of the "runtime_mode" field.
+	RuntimeMode string `json:"runtime_mode,omitempty"`
 	// GroupID holds the value of the "group_id" field.
 	GroupID string `json:"group_id,omitempty"`
 	// ManualOrder holds the value of the "manual_order" field.
@@ -284,7 +286,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case conversation.FieldStreamFloor, conversation.FieldUpdatedAt, conversation.FieldContextFloor, conversation.FieldManualOrder, conversation.FieldQueueVersion, conversation.FieldReadSequence, conversation.FieldBranchAfterMessageSequence:
 			values[i] = new(sql.NullInt64)
-		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle, conversation.FieldKnowledgeSpaceID, conversation.FieldKnowledgePageID:
+		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle, conversation.FieldKnowledgeSpaceID, conversation.FieldKnowledgePageID:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -402,6 +404,12 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field reasoning_effort", values[i])
 			} else if value.Valid {
 				_m.ReasoningEffort = value.String
+			}
+		case conversation.FieldRuntimeMode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field runtime_mode", values[i])
+			} else if value.Valid {
+				_m.RuntimeMode = value.String
 			}
 		case conversation.FieldGroupID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -654,6 +662,9 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reasoning_effort=")
 	builder.WriteString(_m.ReasoningEffort)
+	builder.WriteString(", ")
+	builder.WriteString("runtime_mode=")
+	builder.WriteString(_m.RuntimeMode)
 	builder.WriteString(", ")
 	builder.WriteString("group_id=")
 	builder.WriteString(_m.GroupID)

@@ -222,7 +222,7 @@ func (c *Conversation) ChangeSelection(ctx context.Context, provider, name, effo
 }
 
 // ChangeReasoningSelection commits Agent and Plan settings together.
-func (c *Conversation) ChangeReasoningSelection(ctx context.Context, provider, name, agent, plan string) error {
+func (c *Conversation) ChangeReasoningSelection(ctx context.Context, provider, name, agent, plan string, runtime ...string) error {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	if c.Session.Active() != nil {
@@ -236,10 +236,10 @@ func (c *Conversation) ChangeReasoningSelection(ctx context.Context, provider, n
 			return err
 		}
 	}
-	return c.setReasoningSelection(ctx, config, name, agent, plan)
+	return c.setReasoningSelection(ctx, config, name, agent, plan, runtime...)
 }
 
-func (c *Conversation) setReasoningSelection(ctx context.Context, config setting.Config, name, agent, plan string) error {
+func (c *Conversation) setReasoningSelection(ctx context.Context, config setting.Config, name, agent, plan string, runtime ...string) error {
 	profile, ok := config.Models[name]
 	if !ok {
 		return errors.New("model is not configured")
@@ -253,7 +253,7 @@ func (c *Conversation) setReasoningSelection(ctx context.Context, config setting
 	if err != nil {
 		return err
 	}
-	if err := c.Store.SetSelection(config.ModelProvider, name, agent, plan); err != nil {
+	if err := c.Store.SetSelection(config.ModelProvider, name, agent, plan, runtime...); err != nil {
 		return err
 	}
 	c.model = next

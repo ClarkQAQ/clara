@@ -49,6 +49,9 @@ type Conversation struct {
 	external          *toolapi.ACPTaskBackend
 	cancel            context.CancelFunc
 	activities        *activityLog
+	compacting        atomic.Bool
+	joining           atomic.Bool
+	retrying          atomic.Pointer[session.RetryStatus]
 	commandSequence   atomic.Uint64
 	backgroundUpdates chan struct{}
 	monitorDone       chan struct{}
@@ -74,6 +77,11 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	if meta.Provider != "" && len(h.Config.Providers) > 0 {
 		h.Config, err = h.Config.SelectProvider(meta.Provider)
 		if err != nil {
+			return nil, errors.Join(err, store.Close())
+		}
+	}
+	if meta.ID == "" {
+		if err := store.SetRuntimeMode(h.Config.RuntimeMode); err != nil {
 			return nil, errors.Join(err, store.Close())
 		}
 	}
@@ -160,10 +168,17 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	allowed = append(allowed, "image_view", "read_skill", "read_skill_resource")
 	c.tasks = manager.Scope(lifetime, "", toolapi.ScopeOptions{
 		AllowedTools: allowed,
+		OnJoin:       c.joining.Store,
 		History: func() []modelapi.Message {
 			c.sessionMu.RLock()
 			defer c.sessionMu.RUnlock()
 			return c.Session.Messages()
+		},
+		Event: c.recordTask,
+		Usage: func(ctx context.Context, usage modelapi.Usage) error {
+			c.sessionMu.RLock()
+			defer c.sessionMu.RUnlock()
+			return c.Session.Emit(ctx, "task.usage", modelapi.Response{Usage: usage})
 		},
 		Publish: func(ctx context.Context, info toolapi.TaskInfo) error {
 			c.sessionMu.RLock()
@@ -186,6 +201,10 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			configs[name] = core.ACPExternalConfig{Command: executable, Args: args, Cwd: workspace.Cwd, Env: config.Env}
 		}
 		c.external = toolapi.NewACPTaskBackend(configs, 2)
+		c.external.Event = func(ctx context.Context, e toolapi.TaskEvent) error {
+			e.RuntimeMode = c.Store.Meta().RuntimeMode
+			return c.recordTask(ctx, e)
+		}
 		backend = &taskRouter{local: c.tasks, external: c.external}
 	}
 	c.backend = backend
@@ -259,6 +278,23 @@ func (h Host) model(ctx context.Context, name, effort string) (modelapi.Language
 	return capabilityModel{LanguageModel: model, profile: profile}, nil
 }
 
+func (c *Conversation) recordTask(ctx context.Context, e toolapi.TaskEvent) error {
+	c.sessionMu.RLock()
+	defer c.sessionMu.RUnlock()
+	e.Text = c.Host.Config.Redact(e.Text)
+	if e.Change != nil {
+		e.Change.Diff = c.Host.Config.Redact(e.Change.Diff)
+	}
+	if err := c.Store.RecordTask(ctx, e); err != nil {
+		return err
+	}
+	summary, ok := e.Summary()
+	if !ok {
+		return nil
+	}
+	return c.Session.CheckpointEvent(ctx, "team", summary)
+}
+
 type effortModel struct {
 	modelapi.LanguageModel
 	effort modelapi.ReasoningEffort
@@ -307,29 +343,61 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 		}
 		checklist = nil
 	}
-	options := preparation{compaction: &compaction, tracked: tracked}
+	runtime := c.turnRuntime(mode, review, tracked)
+	language := c.model
+	if runtime.Mode != "" {
+		if m, ok := language.(capabilityModel); ok {
+			if wrapped, ok := m.LanguageModel.(effortModel); ok {
+				m.LanguageModel = wrapped.LanguageModel
+				language = m
+			}
+		}
+	}
+	if runtime.Mode == core.Persistent && !runtime.Planning {
+		items = append(slices.Clone(items), runtime.Sleep())
+	}
+	options := preparation{runtime: runtime, compaction: &compaction, tracked: tracked}
 	call := core.AgentStreamCall{
-		CaptureInput: c.captureInput(mode, role, c.model, items, true, options),
-		PrepareStep:  c.prepare(mode, role, c.model, items, checklist, true, options),
+		CaptureInput: c.captureInput(mode, role, language, items, true, options),
+		PrepareStep:  c.prepare(mode, role, language, items, checklist, true, options),
 	}
 	retries := 3
 	if n := c.CurrentConfig().Connection().RequestMaxRetries; n != nil {
 		retries = *n
 	}
 	call.MaxRetries = new(retries)
+	runtime.Bind(&call)
+	if runtime.Mode == core.Persistent && !runtime.Planning {
+		call.RestUntil = func() time.Time {
+			wake := runtime.State.WakeAt
+			runtime.State.WakeAt = 0
+			return time.UnixMilli(wake)
+		}
+	}
 	effort := modelapi.ReasoningEffort(c.ModeEffort(mode))
+	if runtime.Mode != "" {
+		effort = modelapi.ReasoningEffort(core.HighestEffort(profileOf(language).SupportedReasoningLevels))
+	}
 	if effort != "" {
 		call.ProviderOptions.ReasoningEffort = &effort
 	}
 	attempt := 0
 	responseStarted := false
 	call.OnStepStart = func(step int) error {
+		if runtime.State.Phase == "waiting" && runtime.State.WakeAt == 0 {
+			runtime.State.Phase, runtime.State.Detail = "running", ""
+			if err := c.Session.CheckpointEvent(context.Background(), "runtime", toolapi.RuntimeState{Phase: "running", Round: runtime.State.Round}); err != nil {
+				return err
+			}
+		}
 		attempt = 0
+		c.retrying.Store(nil)
 		responseStarted = false
 		return c.Session.Emit(context.Background(), "model.started", map[string]int{"step": step})
 	}
 	call.OnChunk = func(part modelapi.StreamPart) error {
 		if !responseStarted && part.Type != modelapi.StreamPartTypeWarnings && part.Type != modelapi.StreamPartTypeError {
+			c.retrying.Store(nil)
 			responseStarted = true
 			if err := c.Session.Emit(context.Background(), "model.responding", nil); err != nil {
 				return err
@@ -352,7 +420,9 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 			failure = session.DescribeFailure(err)
 		}
 		failure.Message = c.Host.Config.Redact(failure.Message)
-		_ = c.Session.Emit(context.Background(), "model.retry", session.RetryStatus{Attempt: attempt, Limit: retries, DelayMS: delay.Milliseconds(), Kind: failure.Kind, Message: failure.Message})
+		status := session.RetryStatus{Attempt: attempt, Limit: retries, DelayMS: delay.Milliseconds(), Kind: failure.Kind, Message: failure.Message}
+		c.retrying.Store(&status)
+		_ = c.Session.Emit(context.Background(), "model.retry", status)
 	}
 	call.OnToolCall = func(call modelapi.ToolCallContent) error {
 		if call.ToolName == "exec_command" || call.ToolName == "write_stdin" {
@@ -361,6 +431,10 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 		return c.activities.start(call)
 	}
 	call.OnError = func(err error) {
+		c.retrying.Store(nil)
+		if runtime.Mode != "" {
+			c.tasks.CancelRunning()
+		}
 		c.activities.finish(err)
 		failure := session.DescribeFailure(err)
 		if responseStarted && failure.Kind == "connection" {
@@ -458,10 +532,12 @@ func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) 
 }
 
 type preparation struct {
+	runtime    *toolapi.Runtime
 	inspect    bool
 	preview    *prompt.Window
 	compact    bool
 	compaction *session.Compaction
+	task       *toolapi.TaskScope
 	assignment *prompt.Fragment
 	tracked    *planRun
 }
@@ -539,6 +615,11 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		if terminals := c.terminalSummaries(); len(terminals) > 0 {
 			fragments = append(fragments, prompt.Fragment{Kind: "background_terminals", Source: "current process", Lifecycle: "step", Role: modelapi.MessageRoleUser, Text: jsonText(terminals)})
 		}
+		if options.inspect {
+			fragments = options.runtime.WithClock(fragments)
+		} else {
+			fragments = options.runtime.Step(fragments, history)
+		}
 		fragments = options.withApprovedPlan(history, fragments)
 		compactor := c.compactor(profile)
 		request, nextWindow, err := window.PrepareInputs(history, fragments, base, inputs)
@@ -555,6 +636,11 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request}, nil
 		}
 		compactor.Force = options.compact || nextWindow.NeedsCompaction()
+		if foreground {
+			compactor.OnCompaction = c.compacting.Store
+		} else {
+			compactor.OnCompaction = options.task.ReportCompaction
+		}
 		compactor.Transcript = nextWindow.Prefix
 		compactor.Assemble = nextWindow.Prefix
 		var compactedWindow prompt.Window

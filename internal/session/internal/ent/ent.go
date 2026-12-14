@@ -5,6 +5,7 @@ package ent
 import (
 	"clara/internal/session/internal/ent/session"
 	"clara/internal/session/internal/ent/sessionturn"
+	"clara/internal/session/internal/ent/taskrecord"
 	"clara/internal/session/internal/ent/turn"
 	"context"
 	"errors"
@@ -77,6 +78,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			session.Table:     session.ValidColumn,
 			sessionturn.Table: sessionturn.ValidColumn,
+			taskrecord.Table:  taskrecord.ValidColumn,
 			turn.Table:        turn.ValidColumn,
 		})
 	})

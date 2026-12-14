@@ -18,7 +18,8 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/ent/run"
-	"clara/internal/websearch"
+	"clara/internal/testutil/toolfixture"
+	"clara/internal/toolchannel"
 	"clara/pkg/model"
 )
 
@@ -167,13 +168,8 @@ func TestTickResidentHeartbeatToolHints(t *testing.T) {
 					}
 				}))
 				defer upstream.Close()
-				var err error
-				s.WebSearch, err = websearch.New(websearch.Config{Provider: websearch.ProviderOpenSERP, OpenSERPBaseURL: upstream.URL})
-				if err != nil {
-					t.Fatal(err)
-				}
+				s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{Kind: toolchannel.Search, Provider: "openserp", Endpoint: upstream.URL, FetchEnabled: test.fetch})
 			}
-			s.WebFetchEnabled = test.fetch
 			if _, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: "Clara release"}); err != nil {
 				t.Fatal(err)
 			}

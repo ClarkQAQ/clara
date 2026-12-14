@@ -86,6 +86,9 @@ and revision. Use set_project_instructions with project_id, revision and the
 complete instructions text to save it. Use an empty instructions string to
 clear the file.
 
+create and configure accept runtime_mode. Choose standard for normal execution,
+ultra for proactive parallel delegation, or persistent for Ultra's parallel
+delegation with independent verification and continued execution.
 create accepts an optional model_alias and reasoning_effort. Use list_models to
 find available aliases and reasoning levels. A nonempty reasoning_effort requires
 a model_alias. Leave both empty to use the default model. configure changes
@@ -128,7 +131,7 @@ Send a file as its own message in this conversation. Use the returned Markdown l
 {{end}}
 
 {{define "tool-speech_generate"}}
-Save a voice clip to this conversation and return its read-only local path.
+Save a voice clip to this conversation and return its read-only local path. Choose a voice from {{.Voices}} or omit it to use the account preference.
 {{if .Resident -}}
 Pass the local path in a message_send attachment with type voice when the destination supports native voice messages. Use type file for a downloadable recording.
 {{else -}}

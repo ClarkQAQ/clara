@@ -156,7 +156,7 @@ func (s *Server) updatePreference(ctx context.Context, account string, apply fun
 func (s *Server) savePreference(ctx context.Context, account, field string, version int64, value proto.Message) (*v1.Preferences, error) {
 	return s.updatePreference(ctx, account, func(tx *ent.Tx, update *ent.AccountPreferenceUpdate) error {
 		saved := value
-		if composer, ok := value.(*v1.ComposerSettings); ok && (composer.ShowContextUsage == nil || composer.DefaultPlanMode == nil) {
+		if composer, ok := value.(*v1.ComposerSettings); ok {
 			current, err := readPreferences(ctx, tx.Client(), account)
 			if err != nil {
 				return err
@@ -165,14 +165,8 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 				return errPreferencesConflict
 			}
 			if current.Composer != nil {
-				merged := proto.CloneOf(composer)
-				if merged.ShowContextUsage == nil {
-					merged.ShowContextUsage = current.Composer.ShowContextUsage
-				}
-				if merged.DefaultPlanMode == nil {
-					merged.DefaultPlanMode = current.Composer.DefaultPlanMode
-				}
-				saved = merged
+				proto.Merge(current.Composer, composer)
+				saved = current.Composer
 			}
 		}
 		raw, err := protojson.Marshal(saved)

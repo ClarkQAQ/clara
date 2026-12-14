@@ -25,7 +25,7 @@ type Env struct {
 	DatabaseURL string `env:"DATABASE_URL" envDefault:""`
 	// WebRoot overrides embedded browser assets with a directory.
 	WebRoot string `env:"WEB_ROOT" envDefault:""`
-	// BillingCurrency is the required three-letter currency code for model billing.
+	// BillingCurrency is the required three-letter currency code for model and tool billing.
 	BillingCurrency string `env:"BILLING_CURRENCY" envDefault:"CNY"`
 	// PaymentDebugEnabled enables simulated payments and refunds for this deployment.
 	PaymentDebugEnabled bool `env:"PAYMENT_DEBUG_ENABLED" envDefault:"false"`
@@ -76,22 +76,6 @@ type Env struct {
 	// BlobGrace is the minimum age of an unreferenced object before removal.
 	BlobGrace time.Duration `env:"BLOB_GRACE" envDefault:"24h"`
 
-	// SpeechHTTPURL is the Breeze TTS HTTP base URL; empty disables speech generation.
-	SpeechHTTPURL string `env:"SPEECH_HTTP_URL" envDefault:""`
-
-	// SpeechWSURL is the Breeze TTS WebSocket URL (http, https, ws, or wss); empty discovers the port from the HTTP health endpoint.
-	SpeechWSURL string `env:"SPEECH_WS_URL" envDefault:""`
-
-	// WebSearchProvider selects openserp or deepseek. Leave empty to disable the web tools.
-	WebSearchProvider string `env:"WEB_SEARCH_PROVIDER" envDefault:""`
-	// WebSearchOpenSERPBaseURL is the OpenSERP base URL, required when openserp is selected.
-	WebSearchOpenSERPBaseURL string `env:"WEB_SEARCH_OPENSERP_BASE_URL" envDefault:""`
-	// WebSearchDeepSeekBaseURL is the base URL of the DeepSeek Search and Fetch API.
-	WebSearchDeepSeekBaseURL string `env:"WEB_SEARCH_DEEPSEEK_API_BASE_URL" envDefault:"https://api.deepseek.com"`
-	// WebSearchDeepSeekAPIKey is the Bearer token used by the DeepSeek Search and Fetch API.
-	WebSearchDeepSeekAPIKey string `env:"WEB_SEARCH_DEEPSEEK_API_KEY" envDefault:""`
-	// WebSearchFetchEnabled enables web_fetch for the selected provider.
-	WebSearchFetchEnabled bool `env:"WEB_SEARCH_FETCH_ENABLE" envDefault:"false"`
 	// AgentTickInterval is the default delay between background checks by the personal Agent.
 	AgentTickInterval time.Duration `env:"AGENT_TICK_INTERVAL" envDefault:"2h"`
 
@@ -137,18 +121,11 @@ type Env struct {
 	WebSessionKey string `env:"WEB_SESSION_KEY" envDefault:""`
 
 	// Programmatic defaults for services constructed without a runtime settings store.
-	Registration         bool
-	SessionTTL           time.Duration
-	TrashRetention       time.Duration
-	MaxFileBytes         int64
-	QuotaStorageBytes    int64
-	SpeechVoices         []string
-	SpeechDefaultVoice   string
-	SpeechInstruction    string
-	SpeechCFGScale       float64
-	SpeechSeed           int
-	SpeechRequestTimeout time.Duration
-	SpeechMaxAudioBytes  int64
+	Registration      bool
+	SessionTTL        time.Duration
+	TrashRetention    time.Duration
+	MaxFileBytes      int64
+	QuotaStorageBytes int64
 }
 
 func (e Env) NostrAuthZENConfigured() bool {

@@ -89,6 +89,39 @@ var (
 			},
 		},
 	}
+	// TaskRecordsColumns holds the columns for the "task_records" table.
+	TaskRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "task_id", Type: field.TypeString},
+		{Name: "body", Type: field.TypeString},
+		{Name: "turn_id", Type: field.TypeString},
+	}
+	// TaskRecordsTable holds the schema information for the "task_records" table.
+	TaskRecordsTable = &schema.Table{
+		Name:       "task_records",
+		Columns:    TaskRecordsColumns,
+		PrimaryKey: []*schema.Column{TaskRecordsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "task_records_turns_turn",
+				Columns:    []*schema.Column{TaskRecordsColumns[3]},
+				RefColumns: []*schema.Column{TurnsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "taskrecord_task_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{TaskRecordsColumns[1], TaskRecordsColumns[0]},
+			},
+			{
+				Name:    "taskrecord_turn_id",
+				Unique:  false,
+				Columns: []*schema.Column{TaskRecordsColumns[3]},
+			},
+		},
+	}
 	// TurnsColumns holds the columns for the "turns" table.
 	TurnsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -105,6 +138,7 @@ var (
 	Tables = []*schema.Table{
 		SessionsTable,
 		SessionTurnsTable,
+		TaskRecordsTable,
 		TurnsTable,
 	}
 )
@@ -115,4 +149,5 @@ func init() {
 	SessionTurnsTable.Annotation = &entsql.Annotation{
 		Check: "position >= 0",
 	}
+	TaskRecordsTable.ForeignKeys[0].RefTable = TurnsTable
 }

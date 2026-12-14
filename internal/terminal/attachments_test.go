@@ -98,7 +98,7 @@ func TestNoReasoningModelStillHasSelectableDefault(t *testing.T) {
 	a.host.Config.Models["text"] = setting.Model{ID: "text", SupportedReasoningLevels: []model.ReasoningEffort{}}
 	a.picker = &picker{kind: "model", items: []choice{{id: "text", label: "text"}}}
 	a.handle(key{code: "enter"})
-	if a.picker == nil || a.picker.kind != "effort" || len(a.picker.items) != 1 || a.picker.items[0].id != "" {
+	if a.picker == nil || a.picker.kind != "effort" || len(a.picker.items) != 3 || a.picker.items[0].id != "" || a.picker.items[1].id != "ultra" || a.picker.items[2].id != "persistent" {
 		t.Fatal("model with no reasoning could not be selected")
 	}
 }

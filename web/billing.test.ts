@@ -4,8 +4,18 @@ import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './
 import { billingDurationSetting } from './src/admin-settings-values'
 import { inputTerm, moveTier, saveTier, subscriptionInput, validateSubscription } from './src/admin-billing-values'
 import { BillingCatalogSchema, SubscriptionTierSchema } from './src/rpc/cloud/v1/billing_pb'
-import { billingAmountLabel, billingBalanceLabel, billingUnits, subscriptionEndLabel, topupSavings } from './src/billing-display'
+import { billingAmountLabel, billingBalanceLabel, billingUnits, requestSourceLabel, requestUsageLabel, subscriptionEndLabel, toolQuantityLabel, topupSavings } from './src/billing-display'
 import { ModelPriceSchema } from './src/rpc/cloud/v1/models_pb'
+
+test('tool usage is shown with its own units and keeps model token counts separate', () => {
+  expect(requestSourceLabel('tool')).toBe('工具')
+  expect(requestUsageLabel({kind: 'web_search', quantity: 0n})).toBe('0 次')
+  expect(requestUsageLabel({kind: 'web_fetch', quantity: 1n})).toBe('1 次')
+  expect(requestUsageLabel({kind: 'speech', quantity: 89n})).toBe('89 计费字符')
+  expect(toolQuantityLabel('document_ocr', 2n)).toBe('2 页')
+  expect(requestUsageLabel({kind: 'document_ocr'})).toBe('—')
+  expect(requestUsageLabel({kind: 'model', inputTokens: 12n, outputTokens: 2n})).toBe('12 / 2')
+})
 
 test('top-up comparisons preserve exact amounts and never overstate a discount', () => {
   expect(billingUnits('9007199254740993.00000000000001') - billingUnits('9007199254740993')).toBe(1n)

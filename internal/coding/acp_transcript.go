@@ -37,7 +37,7 @@ func turnView(t session.Turn, redact func(string) string) wire.Turn {
 	if status == "" {
 		status = "completed"
 	}
-	out := wire.Turn{ID: t.ID, Prompt: t.Prompt, Planning: t.Planning, Status: status, Cells: []wire.Cell{}, Attachments: attachmentsView(t.Attachments)}
+	out := wire.Turn{RuntimeMode: t.RuntimeMode, ID: t.ID, Prompt: t.Prompt, Planning: t.Planning, Status: status, Cells: []wire.Cell{}, Attachments: attachmentsView(t.Attachments)}
 	if !t.StartedAt.IsZero() && !t.FinishedAt.IsZero() {
 		out.DurationMS = new(max(0, t.FinishedAt.Sub(t.StartedAt).Milliseconds()))
 	}
@@ -67,7 +67,7 @@ func sessionView(meta session.Meta) wire.Session {
 	return wire.Session{
 		ID: meta.ID, Root: meta.Project, Cwd: meta.Cwd, Title: meta.FirstPrompt,
 		Updated:   meta.Updated.Format(time.RFC3339Nano),
-		Selection: wire.Selection{Provider: meta.Provider, Model: meta.Model, Effort: meta.Effort, PlanEffort: meta.PlanEffort},
+		Selection: wire.Selection{RuntimeMode: meta.RuntimeMode, Provider: meta.Provider, Model: meta.Model, Effort: meta.Effort, PlanEffort: meta.PlanEffort},
 		PlanMode:  meta.PlanMode,
 	}
 }

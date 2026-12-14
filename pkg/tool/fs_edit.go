@@ -41,6 +41,18 @@ func (s *Files) Edit() Tool {
 			}
 		}
 		result, err := s.editor.Apply(ctx, in.Input)
+		for _, f := range result.Files {
+			change := taskEdit{from: string(f.Path), to: string(f.Path), before: f.Original, after: f.Text}
+			switch {
+			case f.Remove:
+				change.to, change.after = "", ""
+			case f.MoveTo != "":
+				change.to = string(f.MoveTo)
+			case f.NoChange:
+				continue
+			}
+			trackTaskEdit(ctx, change)
+		}
 		rendered := hashline.Render(result)
 		if err != nil {
 			message := err.Error()

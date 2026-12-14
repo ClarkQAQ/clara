@@ -14,8 +14,8 @@ type Summary = { key: string; data?: GetConversationContextResponse }
 export function ComposerContextUsage({ conversation, choice, homeLimit, revision, onPin }: {
   conversation?: string; choice: ModelChoice; homeLimit?: bigint; revision?: string; onPin: () => void
 }) {
-  const {alias, effort} = choice
-  const key = JSON.stringify([conversation, alias, effort])
+  const {alias, effort, runtimeMode} = choice
+  const key = JSON.stringify([conversation, alias, effort, runtimeMode])
   const [summary, setSummary] = useState<Summary>()
   const [retry, setRetry] = useState(0)
   const current = summary?.key === key ? summary : undefined
@@ -30,11 +30,11 @@ export function ComposerContextUsage({ conversation, choice, homeLimit, revision
   useEffect(() => {
     if (!conversation || revision === undefined) return
     const request = new AbortController()
-    void api.getConversationContext({id: conversation, modelSelection: {alias, effort}, summaryOnly: true}, {signal: request.signal})
+    void api.getConversationContext({id: conversation, modelSelection: {alias, effort, runtimeMode}, summaryOnly: true}, {signal: request.signal})
       .then(data => { if (!request.signal.aborted) setSummary({key, data}) })
       .catch(() => { if (!request.signal.aborted) setSummary({key}) })
     return () => request.abort()
-  }, [conversation, alias, effort, key, revision, retry])
+  }, [conversation, alias, effort, runtimeMode, key, revision, retry])
 
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)

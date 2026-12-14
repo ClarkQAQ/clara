@@ -2,13 +2,14 @@
 package appwire
 
 const (
-	Version        = 1
-	Namespace      = "dev.claracode/"
-	Prefix         = "_" + Namespace
-	Capability     = Namespace + "extensions"
-	PlanCapability = Namespace + "planWorkflow"
-	ApprovePlan    = Namespace + "approvePlan"
-	ResumePlan     = Namespace + "resumePlan"
+	Version           = 1
+	Namespace         = "dev.claracode/"
+	Prefix            = "_" + Namespace
+	Capability        = Namespace + "extensions"
+	PlanCapability    = Namespace + "planWorkflow"
+	RuntimeCapability = Namespace + "runtimeMode"
+	ApprovePlan       = Namespace + "approvePlan"
+	ResumePlan        = Namespace + "resumePlan"
 )
 
 type Workspace struct {
@@ -19,10 +20,11 @@ type Workspace struct {
 }
 
 type Selection struct {
-	Provider   string `json:"provider"`
-	Model      string `json:"model"`
-	Effort     string `json:"effort"`
-	PlanEffort string `json:"planEffort"`
+	RuntimeMode string `json:"runtimeMode,omitempty"`
+	Provider    string `json:"provider"`
+	Model       string `json:"model"`
+	Effort      string `json:"effort"`
+	PlanEffort  string `json:"planEffort"`
 }
 
 type Model struct {
@@ -104,6 +106,7 @@ type Cell struct {
 }
 
 type Turn struct {
+	RuntimeMode string       `json:"runtimeMode,omitempty"`
 	ID          string       `json:"id"`
 	Prompt      string       `json:"prompt"`
 	Attachments []Attachment `json:"attachments,omitempty"`
@@ -114,6 +117,7 @@ type Turn struct {
 }
 
 type History struct {
+	Activity    []Cell        `json:"activity,omitempty"`
 	Session     Session       `json:"session"`
 	Turns       []Turn        `json:"turns"`
 	Before      int           `json:"before"`
@@ -152,6 +156,9 @@ type DiffPage struct {
 
 // Request contains the parameters shared by the Clara ACP extension methods.
 type Request struct {
+	TaskID      string       `json:"taskId,omitempty"`
+	TaskBefore  int64        `json:"taskBefore,omitempty"`
+	TaskAfter   int64        `json:"taskAfter,omitempty"`
 	Search      SearchQuery  `json:"search,omitzero"`
 	Cwd         string       `json:"cwd,omitempty"`
 	SessionID   string       `json:"sessionId,omitempty"`

@@ -1,6 +1,25 @@
 import { formatAccountTime } from './account-time'
 
-const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', other: '其他'}
+const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', tool: '工具', other: '其他'}
+
+export const toolKindLabels: Record<string, string> = {
+  web_search: '网页搜索', web_fetch: '网页抓取', speech: '语音合成', document_ocr: '文档识别',
+}
+export const requestKindLabels = {model: '模型', ...toolKindLabels}
+
+const toolUnits: Record<string, string> = {
+  web_search: '次', web_fetch: '次', speech: '计费字符', document_ocr: '页',
+}
+
+export function toolQuantityLabel(kind: string, quantity?: bigint) {
+  const unit = toolUnits[kind]
+  return quantity === undefined || !unit ? '—' : `${quantity.toLocaleString()} ${unit}`
+}
+
+export function requestUsageLabel(item: {kind: string; quantity?: bigint; inputTokens?: bigint; outputTokens?: bigint}) {
+  if (toolKindLabels[item.kind]) return toolQuantityLabel(item.kind, item.quantity)
+  return `${item.inputTokens?.toLocaleString() ?? '—'} / ${item.outputTokens?.toLocaleString() ?? '—'}`
+}
 
 export function requestSourceLabel(source: string) {
   return requestSources[source] ?? requestSources.other

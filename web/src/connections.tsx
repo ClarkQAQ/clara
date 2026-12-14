@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Clipboard, KeyRound, Pencil, Plus, Terminal } from 'lucide-react'
 import { api } from './api'
 import { formatAccountTime, shortDateTime } from './account-time'
@@ -8,7 +8,7 @@ import { Switch } from './form-controls'
 import { claraBrandName } from './personal-agent-name'
 import { usePreferences } from './preferences'
 import type { Device, ListDevicesResponse, SSHKey } from './rpc/cloud/v1/workspace_pb'
-import { SettingRow, SettingsDisclosure, SettingsGroup, SettingsTabs, StatusLabel } from './settings-components'
+import { PageHeading, type PageHeadingProps, SettingRow, SettingsDisclosure, SettingsGroup, SettingsTabPanels, StatusLabel } from './settings-components'
 import { TooltipButton } from './tooltip'
 import './connections.css'
 
@@ -204,9 +204,8 @@ function KeyForm({ busy, close, save }: { busy: boolean; close: () => void; save
   </Dialog>
 }
 
-export function Connections({ report }: { report: Report }) {
+export function Connections({ report, heading }: { report: Report; heading: PageHeadingProps }) {
   const {timezone} = usePreferences()
-  const id = useId()
   const add = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const request = useRef<AbortController>(undefined)
@@ -294,15 +293,14 @@ export function Connections({ report }: { report: Report }) {
     }
   }
 
-  return <div className="connections">
-    <SettingsTabs label="连接类型" items={views} value={view} id={id}
-      onChange={value => { if (value === 'ssh' || value === 'keys') setView(value) }} />
-    <section id={`${id}-${view}-panel`} role="tabpanel" aria-labelledby={`${id}-${view}-tab`}>
-      <SettingsGroup className="connection-list" actions={
-        <button ref={add} type="button" className="primary connection-add" disabled={blocked} onClick={addItem}>
-          <Plus />{snapshot && !keys.length ? '创建 SSH 密钥' : current.add}
-        </button>
-      }>
+  return <>
+    <PageHeading {...heading} actions={
+      <button ref={add} type="button" className="primary" disabled={blocked} onClick={addItem}>
+        <Plus />{snapshot && !keys.length ? '创建 SSH 密钥' : current.add}
+      </button>
+    } />
+    <SettingsTabPanels label="连接类型" tabs={views} active={view} select={setView}>
+      <SettingsGroup>
         {issue && <div className="connections-feedback" role="alert">
           <p>{issue}</p><button type="button" className="chip" onClick={() => void read()}>重新读取</button>
         </div>}
@@ -341,9 +339,7 @@ export function Connections({ report }: { report: Report }) {
           </SettingRow>)}
         </>)}
       </SettingsGroup>
-    </section>
-    {views.filter(item => item.id !== view).map(item => <div key={item.id} role="tabpanel" hidden
-      id={`${id}-${item.id}-panel`} aria-labelledby={`${id}-${item.id}-tab`} />)}
+    </SettingsTabPanels>
 
     {overlay?.kind === 'device-form' && <DeviceForm device={device} keys={keys} devices={deviceIndex}
       close={close} busy={busy} report={report} save={input => change('save', () => api.putDevice({ device: input, createOnly: !device }))} />}
@@ -398,5 +394,5 @@ export function Connections({ report }: { report: Report }) {
       label: '删除', danger: true,
       run: () => change('remove', () => api.deleteSSHKey({ id: key.id })),
     }} />}
-  </div>
+  </>
 }

@@ -242,6 +242,16 @@ func (a *app) submit(line string) bool {
 		a.setPlanMode(false)
 	case "/review":
 		a.start(line, true)
+	case "/ultra", "/persistent":
+		mode := strings.TrimPrefix(command, "/")
+		if a.conv.Store.Meta().RuntimeMode == mode {
+			mode = ""
+		}
+		if err := a.conv.Store.SetRuntimeMode(mode); err != nil {
+			a.notice(err)
+		} else {
+			a.view.message("notice", "Model set to "+modelLabel(a.conv.Store.Meta()))
+		}
 	case "/model":
 		a.chooseModel(arg)
 	case "/search":
@@ -285,7 +295,11 @@ func (a *app) submit(line string) bool {
 	case "/discard-plan":
 		a.discardPlan()
 	case "/continue":
-		a.continuePlan()
+		if a.mode != prompt.Plan && a.conv.Store.Meta().RuntimeMode == "persistent" {
+			a.start("Continue the unfinished task from this session. Check the previous progress and verify the result.", false)
+		} else {
+			a.continuePlan()
+		}
 	case "/mcp":
 		var lines []string
 		for _, status := range a.conv.MCPStatuses() {

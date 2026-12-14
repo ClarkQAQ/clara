@@ -207,7 +207,7 @@ func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversati
 		}
 		out, err = createConversationRecord(ctx, tx, key, account, title, conv.KindOrdinary, source.GroupID,
 			func(create *ent.ConversationCreate) {
-				create.SetSeed(raw).SetBranchSourceID(source.ID).SetBranchSourceTitle(source.Title).SetMeta(slices.Clone(source.Meta))
+				create.SetModelAlias(source.ModelAlias).SetReasoningEffort(source.ReasoningEffort).SetRuntimeMode(source.RuntimeMode).SetSeed(raw).SetBranchSourceID(source.ID).SetBranchSourceTitle(source.Title).SetMeta(slices.Clone(source.Meta))
 			})
 		if err != nil {
 			return err

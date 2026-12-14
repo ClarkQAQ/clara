@@ -41,6 +41,7 @@ func (Submission) Fields() []ent.Field {
 		field.String("fingerprint").Default(""),
 		field.String("model_alias").Default(""),
 		field.String("reasoning_effort").Default(""),
+		field.String("runtime_mode").Default(""),
 		field.Bool("plan_mode").Default(false),
 		field.Int64("created_at"),
 		field.String("source_agent_id").Default(""),

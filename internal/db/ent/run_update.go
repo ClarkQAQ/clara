@@ -172,6 +172,41 @@ func (_u *RunUpdate) SetNillableReasoningEffort(v *string) *RunUpdate {
 	return _u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_u *RunUpdate) SetRuntimeMode(v string) *RunUpdate {
+	_u.mutation.SetRuntimeMode(v)
+	return _u
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_u *RunUpdate) SetNillableRuntimeMode(v *string) *RunUpdate {
+	if v != nil {
+		_u.SetRuntimeMode(*v)
+	}
+	return _u
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (_u *RunUpdate) SetWakeAt(v int64) *RunUpdate {
+	_u.mutation.ResetWakeAt()
+	_u.mutation.SetWakeAt(v)
+	return _u
+}
+
+// SetNillableWakeAt sets the "wake_at" field if the given value is not nil.
+func (_u *RunUpdate) SetNillableWakeAt(v *int64) *RunUpdate {
+	if v != nil {
+		_u.SetWakeAt(*v)
+	}
+	return _u
+}
+
+// AddWakeAt adds value to the "wake_at" field.
+func (_u *RunUpdate) AddWakeAt(v int64) *RunUpdate {
+	_u.mutation.AddWakeAt(v)
+	return _u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_u *RunUpdate) SetPlanMode(v bool) *RunUpdate {
 	_u.mutation.SetPlanMode(v)
@@ -514,6 +549,15 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ReasoningEffort(); ok {
 		_spec.SetField(run.FieldReasoningEffort, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RuntimeMode(); ok {
+		_spec.SetField(run.FieldRuntimeMode, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.WakeAt(); ok {
+		_spec.SetField(run.FieldWakeAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWakeAt(); ok {
+		_spec.AddField(run.FieldWakeAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)
@@ -928,6 +972,41 @@ func (_u *RunUpdateOne) SetNillableReasoningEffort(v *string) *RunUpdateOne {
 	return _u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_u *RunUpdateOne) SetRuntimeMode(v string) *RunUpdateOne {
+	_u.mutation.SetRuntimeMode(v)
+	return _u
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_u *RunUpdateOne) SetNillableRuntimeMode(v *string) *RunUpdateOne {
+	if v != nil {
+		_u.SetRuntimeMode(*v)
+	}
+	return _u
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (_u *RunUpdateOne) SetWakeAt(v int64) *RunUpdateOne {
+	_u.mutation.ResetWakeAt()
+	_u.mutation.SetWakeAt(v)
+	return _u
+}
+
+// SetNillableWakeAt sets the "wake_at" field if the given value is not nil.
+func (_u *RunUpdateOne) SetNillableWakeAt(v *int64) *RunUpdateOne {
+	if v != nil {
+		_u.SetWakeAt(*v)
+	}
+	return _u
+}
+
+// AddWakeAt adds value to the "wake_at" field.
+func (_u *RunUpdateOne) AddWakeAt(v int64) *RunUpdateOne {
+	_u.mutation.AddWakeAt(v)
+	return _u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_u *RunUpdateOne) SetPlanMode(v bool) *RunUpdateOne {
 	_u.mutation.SetPlanMode(v)
@@ -1300,6 +1379,15 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 	}
 	if value, ok := _u.mutation.ReasoningEffort(); ok {
 		_spec.SetField(run.FieldReasoningEffort, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RuntimeMode(); ok {
+		_spec.SetField(run.FieldRuntimeMode, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.WakeAt(); ok {
+		_spec.SetField(run.FieldWakeAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedWakeAt(); ok {
+		_spec.AddField(run.FieldWakeAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)

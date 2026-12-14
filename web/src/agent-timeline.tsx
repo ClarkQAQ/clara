@@ -1,12 +1,14 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowRight, Brain, FaceSlightlySmilingPlus, ListEnd, Wrench } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowRight, Brain, FaceSlightlySmilingPlus, Infinity as InfinityIcon, ListEnd, ScanText, Volume2, Wrench } from 'lucide-react'
+import { LiveStatus, TeamActivity, teamControl } from './team-activity'
 import { DisplayError } from './errors'
 import { api } from './api'
 import { formatAccountDateTime } from './account-time'
-import { isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels } from './agent-execution'
+import { executionStatus, isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels, type TurnActivity } from './agent-execution'
 import type { TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
+import { useStreamingScroll } from './chat-scroll'
 import { usePreferences } from './preferences'
 import { ToolOutput } from './diff-code'
 import { DownloadFileButton } from './file-preview'
@@ -15,7 +17,7 @@ import { MessageSpeechButton, type MessageSpeechAction } from './message-speech-
 import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
 import {
-  BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon, EditIcon,
+  ArrowDownIcon, BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon, EditIcon,
   GlobeIcon, RegenerateIcon, ReplyIcon, SearchIcon, TerminalIcon, ThumbDownFilledIcon,
   ThumbDownIcon, ThumbUpFilledIcon, ThumbUpIcon,
 } from './openai-icons'
@@ -32,6 +34,9 @@ const toolCategories = {
   read: {icon: BookOpenIcon, label: '读取了文件', item: '已读取'},
   search: {icon: SearchIcon, label: '搜索了内容', item: '已搜索'},
   web: {icon: GlobeIcon, label: '搜索了网页', item: '已访问网页'},
+  document: {icon: ScanText, label: '识别了文档', item: '已识别'},
+  pdf: {icon: BookOpenIcon, label: '使用了内置 PDF 备用工具', item: '已读取 PDF'},
+  speech: {icon: Volume2, label: '合成了语音', item: '已合成语音'},
   shell: {icon: TerminalIcon, label: '运行了命令', item: '已运行'},
   tool: {icon: Wrench, label: '调用了工具', item: '已调用'},
 } as const
@@ -45,6 +50,7 @@ function toolCategory(event: Event): Category {
 type ReasoningItem = {kind: 'reasoning'; step: bigint; text: string; streaming: boolean; revision?: number}
 
 type ProcessItem =
+  | {kind: 'team'; events: Event[]}
   | {kind: 'tools'; events: Event[]}
   | {kind: 'question'; event: Event; resolution?: ReturnType<typeof readQuestionResolution>}
   | {kind: 'activity'; event: Event}
@@ -53,11 +59,11 @@ type ProcessItem =
 function processItems(events: Event[], active: boolean, finalText?: string) {
   const ordered: Event[] = []
   const results = new Map<bigint, Event>()
+  const pendingTools = new Map<bigint, NonNullable<Event['tool']>>()
   const reasoningSteps = new Map<bigint, bigint>()
   let preview: ReasoningItem | undefined
   let stepStart = 0
   let modelStep = 0n
-  let waiting = true
   let liveText = ''
   for (const event of events) {
     switch (event.kind) {
@@ -69,15 +75,14 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
         preview = undefined
         stepStart = ordered.length
         liveText = ''
-        waiting = true
+        pendingTools.clear()
         break
       case 'model.end':
         preview = undefined
-        waiting = false
         break
       case 'step':
         if (event.text !== 'final') liveText = ''
-        waiting = false
+        pendingTools.clear()
         stepStart = ordered.length
         break
       case 'step.text':
@@ -89,11 +94,18 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
       case 'resume':
         preview = undefined
         liveText = ''
-        waiting = event.kind === 'resume'
+        if (event.kind === 'resume') pendingTools.clear()
+        ordered.push(event)
+        break
+      case 'tool.call':
+        if (active && event.tool) pendingTools.set(event.sequence, event.tool)
         ordered.push(event)
         break
       case 'tool.result':
-        if (event.tool) results.set(event.tool.callSequence, event)
+        if (event.tool) {
+          results.set(event.tool.callSequence, event)
+          pendingTools.delete(event.tool.callSequence)
+        }
         break
       case 'reasoning.preview':
         if (active) {
@@ -109,18 +121,18 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
       case 'reasoning.summary':
         preview = undefined
         reasoningSteps.set(event.sequence, modelStep || event.sequence)
-        waiting = false
         ordered.push(event)
         break
       case 'tool':
-      case 'tool.call':
       case 'question':
       case 'question.async':
       case 'question.answered':
       case 'question.canceled':
+      case 'team':
+      case 'task.message':
+      case 'runtime':
       case 'task':
       case 'plan':
-        waiting = false
         ordered.push(event)
         break
     }
@@ -129,7 +141,19 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
   const questions = new Map<bigint, Extract<ProcessItem, {kind: 'question'}>>()
   let legacyQuestion: Extract<ProcessItem, {kind: 'question'}> | undefined
   const repeatedFinal = finalText ? ordered.findLast(event => (event.kind === 'step.text' || event.kind === 'progress') && event.text === finalText) : undefined
+  const hasTeam = ordered.some(event=>event.kind==='team')
+  let team: Extract<ProcessItem,{kind:'team'}> | undefined
   for (const event of ordered) {
+    if (hasTeam && (event.kind==='task' || teamControl(event.tool?.name) && results.get(event.sequence)?.tool?.status!=='failed')) continue
+    if (event.kind==='team' || event.kind==='runtime') {
+      if (!team) {
+        team={kind:'team',events:[]}
+        items.push(team)
+      }
+      team.events.push(event)
+      continue
+    }
+    if (event.kind==='resume') team=undefined
     if (event === repeatedFinal) continue
     if (isQuestionEvent(event)) {
       const item = {kind: 'question', event} as const
@@ -155,8 +179,9 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
       items.push({kind: 'activity', event})
     }
   }
-  if (preview) items.push({...preview, streaming: preview.streaming && !liveText})
-  return {items, results, liveText, waiting, modelStep}
+  const streamingReasoning = !!preview?.streaming && !liveText
+  if (preview) items.push({...preview, streaming: streamingReasoning})
+  return {items, results, liveText, streamingReasoning, pendingTools, modelStep}
 }
 
 function elapsedTime(milliseconds: number) {
@@ -166,18 +191,63 @@ function elapsedTime(milliseconds: number) {
   return [hours ? `${hours} 小时` : '', minutes ? `${minutes} 分钟` : '', `${seconds % 60} 秒`].filter(Boolean).join(' ')
 }
 
-function useElapsedTime(startedAt: bigint, finishedAt: bigint, running: boolean) {
+function useElapsedTime(startedAt: bigint | number, finishedAt: bigint, running: boolean) {
   const [now, setNow] = useState(Date.now)
   const ticking = running && !!startedAt
   useEffect(() => {
     if (!ticking) return
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [ticking])
+    let timer: number
+    function tick() {
+      const time = Date.now()
+      setNow(time)
+      timer = window.setTimeout(tick, 1000 - (time - Number(startedAt)) % 1000)
+    }
+    tick()
+    return () => window.clearTimeout(timer)
+  }, [ticking, startedAt])
   return startedAt && (finishedAt || ticking)
     ? elapsedTime(Number(finishedAt || now) - Number(startedAt))
     : ''
+}
+
+const activityLabels: Record<TurnActivity, string> = {working: '运行中', sleeping: '休眠中', question: '等待回答'}
+
+function PersistentTimer({startedAt, activity, leaving}: {startedAt: number; activity: TurnActivity; leaving: boolean}) {
+  const elapsed = useElapsedTime(startedAt, 0n, true)
+  return <div className="persistent-timer" role="timer" data-activity={activity} aria-hidden={leaving || undefined}>
+    <span className="persistent-symbol" aria-hidden="true"><InfinityIcon /><InfinityIcon /></span>
+    {activityLabels[activity]}
+    {elapsed && <span>{elapsed}</span>}
+  </div>
+}
+
+export function TimelineControls({away, activity, runtimeMode, startedAt, personal, onJump}: {
+  away: boolean; activity?: TurnActivity; runtimeMode?: string; startedAt?: number | bigint; personal?: boolean
+  onJump: React.MouseEventHandler<HTMLButtonElement>
+}) {
+  const {reducedMotion} = usePreferences()
+  const current = useMemo(() => activity && !personal && runtimeMode === 'persistent'
+    ? {activity, startedAt: Number(startedAt ?? 0)} : undefined, [activity, personal, runtimeMode, startedAt])
+  const [previous, setPrevious] = useState(current)
+  useEffect(() => {
+    if (current || reducedMotion) {
+      setPrevious(current)
+      return
+    }
+    if (!previous) return
+    const timer = window.setTimeout(() => setPrevious(undefined), 120)
+    return () => window.clearTimeout(timer)
+  }, [current, previous, reducedMotion])
+  const timer = current ?? (reducedMotion ? undefined : previous)
+  if (!away && !timer) return null
+  return <div className="timeline-controls">
+    {away && <TooltipButton className="icon jump-latest" label={personal ? '回到底部' : '返回最新消息'}
+      side="above" data-working={activity === 'working'} onClick={onJump}>
+      <ArrowDownIcon />
+      <span className="jump-dots" aria-hidden="true"><i /><i /><i /></span>
+    </TooltipButton>}
+    {timer && <PersistentTimer key={timer.startedAt} {...timer} leaving={!current} />}
+  </div>
 }
 
 function TurnTime({ turn, expanded, toggle, waitingForQuestion }: {turn: Turn; expanded?: boolean; toggle?: () => void; waitingForQuestion?: boolean}) {
@@ -212,7 +282,9 @@ export function ContextOperationStatus({operation, retry}: {operation: Pick<Cont
   return <section className="agent-turn context-operation" data-action={operation.action} data-state={operation.state} aria-label={action + '上下文'}>
     {active && elapsed && <div className="turn-time">已处理 {elapsed}</div>}
     <div className="turn-process"><div className="turn-activity" role="status"><ListEnd aria-hidden="true" />
-      {operation.state === 'running' && retry ? `${action}上下文 · ${retry}` : status}</div></div>
+      <span className={operation.state === 'running' && !retry ? 'thinking-status' : undefined}>
+        {operation.state === 'running' && retry ? `${action}上下文 · ${retry}` : status}
+      </span></div></div>
   </section>
 }
 
@@ -243,32 +315,37 @@ export function ModelPartialReply({turn, events, files, report}: {turn: Turn; ev
   return text && <div className="turn-progress turn-partial" role="group" aria-label="未完成的回复"><Markdown text={text} files={files} report={report} /></div>
 }
 
-export function TaskRetryStatus({events}: {events: Event[]}) {
-  return [...modelRetryLabels(events, 'task')].map(([task, label]) =>
+export function TaskRetryStatus({events, fallback}: {events: Event[]; fallback?: ReactNode}) {
+  const retries = modelRetryLabels(events, 'task')
+  if (!retries.size) return fallback
+  return [...retries].map(([task, label]) =>
     <p key={task} className="turn-retry-status" role="status">{task} · {label}</p>)
 }
 
-export function TurnProcess({ turn, events, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action }: {
-  turn: Turn; events: Event[]; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
+export type InlineTools = Map<bigint, Pick<GetToolCallDetailsResponse, 'input' | 'output' | 'inputTruncated' | 'outputTruncated' | 'status'>>
+
+export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action }: {
+  turn: Turn; events: Event[]; inlineTools?: InlineTools; inlineMessages?: Map<bigint, ReactNode>; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
   pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; action?: ReactNode
 }) {
   const active = isActiveTurn(turn)
   const planning = turn.mode === TurnMode.PLAN
-  const [override, setOverride] = useState<{active: boolean; open: boolean}>()
-  if (override && override.active !== active) setOverride(undefined)
-  const open = override?.active === active ? override.open : active
-  const {items, results, liveText, waiting, modelStep} = processItems(events, active, finalText)
+  const [override, setOverride] = useState<{active?: boolean; open: boolean}>()
+  if (override?.active !== undefined && override.active !== active) setOverride(undefined)
+  const open = override && (override.active === undefined || override.active === active) ? override.open : active
+  const retry = turn.state === 'running' ? modelRetryLabels(events, 'main').get('') : undefined
+  const running = turn.state === 'running' && !retry && !contextOperationRunning
+  const {items, results, liveText, streamingReasoning, pendingTools, modelStep} = processItems(events, running, finalText)
   const lastResume = events.findLast(event => event.kind === 'resume')?.sequence ?? 0n
-  const hasDetails = items.length > 0 || (active && !!liveText)
+  const hasDetails = items.some(item=>item.kind !== 'activity' || item.event.kind !== 'task.message') || (active && !!liveText)
   const waitingForQuestion = turn.state === 'running' && items.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence))
   const target = active ? liveText : finalText ?? ''
   const playbackEnabled = active || (turn.state === 'completed' && !!renderFinal && !structured)
   const {text: shown, reveals} = useReplyPlayback(target, modelStep, epoch, playbackEnabled, animateInitial, !active)
   const showingFinalDraft = !active && playbackEnabled && shown !== target
-  const hasReasoning = items.some(item => item.kind === 'reasoning' && item.step === modelStep)
-  const retry = turn.state === 'running' ? modelRetryLabels(events, 'main').get('') : undefined
-  const thinking = turn.state === 'running' && !retry && !contextOperationRunning && !waitingForQuestion && !hasReasoning && !shown && (waiting || !!liveText)
+  const streaming = open && (streamingReasoning || !!(liveText && shown))
+  const status = running && !waitingForQuestion ? executionStatus(events, pendingTools.values(), streaming) : undefined
   const wasPlaying = useRef(false)
   useLayoutEffect(() => {
     if (active || showingFinalDraft || wasPlaying.current) onReveal()
@@ -279,15 +356,19 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
       toggle={hasDetails ? () => setOverride({active, open: !open}) : undefined} />}
     <FoldContent open={open}><div className="turn-process">
       {items.map(item => {
+        if (item.kind === 'team') return <TeamActivity key={String(item.events[0].sequence)} events={item.events} liveWait={status?.wait}
+          active={active && item.events[0].sequence>lastResume} onInspect={()=>setOverride({open:true})} />
         if (item.kind === 'tools') {
-          return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} conversation={conversation}
+          return <ToolGroup key={String(item.events[0].sequence)} events={item.events} results={results} inlineTools={inlineTools} conversation={conversation}
             active={active && item.events[0].sequence > lastResume} report={report} />
         }
         if (item.kind === 'reasoning') {
-          return <Reasoning key={'reasoning:' + item.step} item={item} epoch={epoch} animateInitial={animateInitial} onReveal={onReveal} />
+          const reasoning = item.streaming && (status || waitingForQuestion) ? {...item, streaming: false} : item
+          return <Reasoning key={'reasoning:' + item.step} item={reasoning} epoch={epoch} animateInitial={animateInitial} />
         }
         const key = String(item.event.sequence)
         if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
+        if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
           return <div className="turn-progress" key={key}><Markdown text={item.event.text} files={files} report={report} /></div>
         }
@@ -295,25 +376,26 @@ export function TurnProcess({ turn, events, finalText, renderFinal, structured, 
       })}
       {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} /></div>}
     </div></FoldContent>
-    {thinking && <p className="thinking-status" role="status">正在思考</p>}
+    {!open && inlineMessages && [...inlineMessages.values()]}
     {retry && <p className="turn-retry-status" role="status">{retry}</p>}
-    {turn.state === 'running' && <TaskRetryStatus events={events} />}
+    {turn.state === 'running' && <TaskRetryStatus events={events} fallback={<LiveStatus status={status} />} />}
     <ModelPartialReply turn={turn} events={events} files={files} report={report} />
     {notices}
-    {!outputs && action}
-  </section>{outputs}{outputs && action}{renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}</>
+  </section>
+    {outputs}
+    {renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}
+    {action}
+  </>
 }
 
-function Reasoning({ item, epoch, animateInitial, onReveal }: {
-  item: ReasoningItem; epoch: number; animateInitial: boolean; onReveal: () => void
+function Reasoning({ item, epoch, animateInitial }: {
+  item: ReasoningItem; epoch: number; animateInitial: boolean
 }) {
   const [override, setOverride] = useState<{streaming: boolean; open: boolean}>()
   const open = override?.streaming === item.streaming ? override.open : item.streaming
   const {text: shown, reveals} = useReplyPlayback(item.text, item.step, epoch, item.streaming, animateInitial, !item.streaming, item.revision)
   const show = useFoldContent(open)
-  useLayoutEffect(() => {
-    if (open && item.streaming) onReveal()
-  }, [open, shown, item.streaming, onReveal])
+  const scroll = useStreamingScroll(open, item.streaming)
   return <details className="tool-group reasoning-summary" open={open}>
     <summary onClick={event => {
       event.preventDefault()
@@ -324,29 +406,32 @@ function Reasoning({ item, epoch, animateInitial, onReveal }: {
       <ChevronRightIcon className="disclosure-chevron" />
     </summary>
     <div className="timeline-fold-clip" inert={!open}>
-      {show && <div className="tool-rows turn-progress" tabIndex={0} aria-label="思考内容"><Markdown text={shown} reveals={reveals} /></div>}
+      {show && <div ref={scroll} className="tool-rows turn-progress" tabIndex={0} aria-label="思考内容">
+        <div><Markdown text={shown} reveals={reveals} /></div>
+      </div>}
     </div>
   </details>
 }
 
-function ToolGroup({ events, results, conversation, active, report }: {
-  events: Event[]; results: Map<bigint, Event>; conversation: string; active: boolean; report: Report
+function ToolGroup({ events, results, inlineTools, conversation, active, report }: {
+  events: Event[]; results: Map<bigint, Event>; inlineTools?: InlineTools; conversation: string; active: boolean; report: Report
 }) {
   const categories = [...new Set(events.map(toolCategory))]
   const Icon = toolCategories[categories[0]].icon
   return <details className="tool-group">
     <summary><Icon /><span>{categories.map(category => toolCategories[category].label).join('、')}</span><ChevronRightIcon className="disclosure-chevron" /></summary>
     <div className="timeline-fold-clip"><div className="tool-rows" tabIndex={0} aria-label="工具调用列表">
-      {events.map(event => <ToolRow key={String(event.sequence)} event={event} result={results.get(event.sequence)} conversation={conversation} active={active} report={report} />)}
+      {events.map(event => <ToolRow key={String(event.sequence)} event={event} result={results.get(event.sequence)} inlineTools={inlineTools} conversation={conversation} active={active} report={report} />)}
     </div></div>
   </details>
 }
 
-function ToolRow({ event, result, conversation, active, report }: {
-  event: Event; result?: Event; conversation: string; active: boolean; report: Report
+function ToolRow({ event, result, inlineTools, conversation, active, report }: {
+  event: Event; result?: Event; inlineTools?: InlineTools; conversation: string; active: boolean; report: Report
 }) {
   const [open, setOpen] = useState(false)
-  const [details, setDetails] = useState<GetToolCallDetailsResponse>()
+  const [remote, setDetails] = useState<GetToolCallDetailsResponse>()
+  const details = inlineTools ? inlineTools.get(event.sequence) : remote
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const {icon: Icon, item} = toolCategories[toolCategory(event)]
@@ -354,7 +439,7 @@ function ToolRow({ event, result, conversation, active, report }: {
   const status = result?.tool?.status || event.tool?.status
   const label = event.tool?.label || event.tool?.name || event.text
   useEffect(() => {
-    if (!open || !sequence) return
+    if (!open || !sequence || inlineTools) return
     const controller = new AbortController()
     setFailed(false)
     void api.getToolCallDetails({id: conversation, callSequence: sequence}, {signal: controller.signal})
@@ -366,7 +451,7 @@ function ToolRow({ event, result, conversation, active, report }: {
         }
       })
     return () => controller.abort()
-  }, [open, sequence, result?.sequence, conversation, retry])
+  }, [open, sequence, result?.sequence, conversation, retry, inlineTools])
   if (!sequence) return <div className="tool-row"><Icon /><span title={label}>{label}</span></div>
   return <div>
     <button type="button" className="tool-row" aria-expanded={open} onClick={() => setOpen(!open)}>

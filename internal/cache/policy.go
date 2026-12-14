@@ -36,5 +36,5 @@ var policies = [...]limits{
 	Channel:       {ttl: time.Minute, size: 128},
 	Discovery:     {ttl: 5 * time.Minute, size: 24},
 	Blob:          {ttl: 5 * time.Minute, weight: 32 << 20},
-	SpeechAddress: {ttl: time.Minute, size: 1},
+	SpeechAddress: {ttl: time.Minute, size: 128},
 }

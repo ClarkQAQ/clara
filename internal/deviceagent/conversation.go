@@ -15,17 +15,21 @@ import (
 )
 
 type callParams struct {
-	WorkspaceID string `json:"workspace_id"`
-	SessionID   string `json:"session_id"`
-	Cursor      string `json:"cursor"`
-	Before      *int   `json:"before"`
-	Text        string `json:"text"`
-	Model       string `json:"model"`
-	Effort      string `json:"effort"`
-	Plan        *bool  `json:"plan"`
-	PlanID      string `json:"plan_id"`
-	ApprovePlan string `json:"approve_plan"`
-	ResumePlan  string `json:"resume_plan"`
+	TaskID      string  `json:"task_id"`
+	TaskBefore  int64   `json:"task_before,string"`
+	TaskAfter   int64   `json:"task_after,string"`
+	RuntimeMode *string `json:"runtime_mode"`
+	WorkspaceID string  `json:"workspace_id"`
+	SessionID   string  `json:"session_id"`
+	Cursor      string  `json:"cursor"`
+	Before      *int    `json:"before"`
+	Text        string  `json:"text"`
+	Model       string  `json:"model"`
+	Effort      string  `json:"effort"`
+	Plan        *bool   `json:"plan"`
+	PlanID      string  `json:"plan_id"`
+	ApprovePlan string  `json:"approve_plan"`
+	ResumePlan  string  `json:"resume_plan"`
 	Images      []struct {
 		Data      string `json:"data"`
 		MediaType string `json:"mediaType"`
@@ -75,7 +79,7 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 		}{folders}, nil
 	}
 	switch method {
-	case "sessions", "history", "stop", "answer", "create", "send", "plan_mode", "discard_plan":
+	case "sessions", "history", "task_history", "stop", "answer", "create", "send", "plan_mode", "discard_plan":
 	default:
 		return nil, errInvalid
 	}
@@ -138,6 +142,10 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 		return nil, errSession
 	}
 	switch method {
+	case "task_history":
+		var page appwire.TaskPage
+		err := active.extension(ctx, "session/task_history", appwire.Request{SessionID: input.SessionID, TaskID: input.TaskID, TaskBefore: input.TaskBefore, TaskAfter: input.TaskAfter}, &page)
+		return page, err
 	case "history":
 		result := historySnapshot{Session: snapshot, Turns: history.Turns, Before: history.Before, Plan: history.Plan, PendingPlan: history.PendingPlan}
 		active.mu.Lock()
@@ -145,6 +153,7 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 			(!run.done || (run.Error != "" && !slices.ContainsFunc(history.Turns, func(turn appwire.Turn) bool { return turn.Status == "failed" && turn.Prompt == run.Prompt }))) {
 			current := run.activeTurn
 			current.Tools = slices.Clone(current.Tools)
+			current.Activity = history.Activity
 			result.Active = &current
 		}
 		active.mu.Unlock()
@@ -327,11 +336,18 @@ func (p *profile) send(ctx context.Context, active *worker, session appwire.Sess
 	if _, err := p.sendReceipt(key, true); err != nil {
 		return err
 	}
+	mode := session.Selection.RuntimeMode
+	if input.RuntimeMode != nil {
+		mode = *input.RuntimeMode
+	}
 	promptCtx, cancel := context.WithCancel(active.ctx)
 	active.mu.Lock()
 	active.runs[session.ID] = &execution{
-		activeTurn: activeTurn{ID: requestID, Prompt: input.Text, Tools: []appwire.Activity{}},
-		ready:      make(chan struct{}), cancel: cancel,
+		activeTurn: activeTurn{
+			ID: requestID, RuntimeMode: mode, StartedAt: time.Now().UnixMilli(),
+			Prompt: input.Text, Tools: []appwire.Activity{},
+		},
+		ready: make(chan struct{}), cancel: cancel,
 	}
 	active.mu.Unlock()
 	go active.prompt(promptCtx, session.ID, input, requestID)

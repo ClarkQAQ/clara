@@ -36,6 +36,8 @@ type Compactor struct {
 	Transcript   func([]modelapi.Message) ([]modelapi.Message, error)
 	Instructions string
 	Force        bool
+	// OnCompaction brackets actual compaction, including retries and failures.
+	OnCompaction func(active bool)
 	// OnRetry reports a scheduled retry and reports attempt zero when its request starts.
 	OnRetry func(context.Context, int, *core.ProviderError, time.Duration)
 	// UsageTokens and UsageEstimate calibrate estimates for callers without ActiveContextTokens.
@@ -125,6 +127,10 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 		if err != nil {
 			return nil, err
 		}
+	}
+	if c.OnCompaction != nil {
+		c.OnCompaction(true)
+		defer c.OnCompaction(false)
 	}
 	summary, err := c.summarize(ctx, model, system, transcript)
 	if err != nil {

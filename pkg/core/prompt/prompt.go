@@ -24,13 +24,14 @@ const (
 )
 
 type Config struct {
-	Mode       Mode
-	Subagent   bool
-	Approved   bool
-	Role       string
-	Tools      []core.AgentTool
-	Overrides  map[string]string
-	Parameters *Parameters
+	RuntimeMode string
+	Mode        Mode
+	Subagent    bool
+	Approved    bool
+	Role        string
+	Tools       []core.AgentTool
+	Overrides   map[string]string
+	Parameters  *Parameters
 }
 
 // Parameters describe the host's actual tool semantics.
@@ -116,6 +117,12 @@ func sections(config Config) (stable, workflow []string) {
 		stable = append(stable, "review")
 		if !config.Subagent {
 			return stable, nil
+		}
+	}
+	if !config.Subagent && (config.RuntimeMode == core.Ultra || config.RuntimeMode == core.Persistent) {
+		workflow = append(workflow, core.Ultra)
+		if config.RuntimeMode == core.Persistent {
+			workflow = append(workflow, core.Persistent)
 		}
 	}
 	if config.Mode == Plan {

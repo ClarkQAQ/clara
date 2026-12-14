@@ -13,6 +13,7 @@ import (
 
 	"clara/internal/session/internal/ent/session"
 	"clara/internal/session/internal/ent/sessionturn"
+	"clara/internal/session/internal/ent/taskrecord"
 	"clara/internal/session/internal/ent/turn"
 
 	"entgo.io/ent"
@@ -32,6 +33,8 @@ type Client struct {
 	Session *SessionClient
 	// SessionTurn is the client for interacting with the SessionTurn builders.
 	SessionTurn *SessionTurnClient
+	// TaskRecord is the client for interacting with the TaskRecord builders.
+	TaskRecord *TaskRecordClient
 	// Turn is the client for interacting with the Turn builders.
 	Turn *TurnClient
 }
@@ -47,6 +50,7 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Session = NewSessionClient(c.config)
 	c.SessionTurn = NewSessionTurnClient(c.config)
+	c.TaskRecord = NewTaskRecordClient(c.config)
 	c.Turn = NewTurnClient(c.config)
 }
 
@@ -142,6 +146,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:      cfg,
 		Session:     NewSessionClient(cfg),
 		SessionTurn: NewSessionTurnClient(cfg),
+		TaskRecord:  NewTaskRecordClient(cfg),
 		Turn:        NewTurnClient(cfg),
 	}, nil
 }
@@ -164,6 +169,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:      cfg,
 		Session:     NewSessionClient(cfg),
 		SessionTurn: NewSessionTurnClient(cfg),
+		TaskRecord:  NewTaskRecordClient(cfg),
 		Turn:        NewTurnClient(cfg),
 	}, nil
 }
@@ -195,6 +201,7 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	c.Session.Use(hooks...)
 	c.SessionTurn.Use(hooks...)
+	c.TaskRecord.Use(hooks...)
 	c.Turn.Use(hooks...)
 }
 
@@ -203,6 +210,7 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	c.Session.Intercept(interceptors...)
 	c.SessionTurn.Intercept(interceptors...)
+	c.TaskRecord.Intercept(interceptors...)
 	c.Turn.Intercept(interceptors...)
 }
 
@@ -213,6 +221,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Session.mutate(ctx, m)
 	case *SessionTurnMutation:
 		return c.SessionTurn.mutate(ctx, m)
+	case *TaskRecordMutation:
+		return c.TaskRecord.mutate(ctx, m)
 	case *TurnMutation:
 		return c.Turn.mutate(ctx, m)
 	default:
@@ -501,6 +511,155 @@ func (c *SessionTurnClient) mutate(ctx context.Context, m *SessionTurnMutation) 
 	}
 }
 
+// TaskRecordClient is a client for the TaskRecord schema.
+type TaskRecordClient struct {
+	config
+}
+
+// NewTaskRecordClient returns a client for the TaskRecord from the given config.
+func NewTaskRecordClient(c config) *TaskRecordClient {
+	return &TaskRecordClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `taskrecord.Hooks(f(g(h())))`.
+func (c *TaskRecordClient) Use(hooks ...Hook) {
+	c.hooks.TaskRecord = append(c.hooks.TaskRecord, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `taskrecord.Intercept(f(g(h())))`.
+func (c *TaskRecordClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TaskRecord = append(c.inters.TaskRecord, interceptors...)
+}
+
+// Create returns a builder for creating a TaskRecord entity.
+func (c *TaskRecordClient) Create() *TaskRecordCreate {
+	mutation := newTaskRecordMutation(c.config, OpCreate)
+	return &TaskRecordCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TaskRecord entities.
+func (c *TaskRecordClient) CreateBulk(builders ...*TaskRecordCreate) *TaskRecordCreateBulk {
+	return &TaskRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TaskRecordClient) MapCreateBulk(slice any, setFunc func(*TaskRecordCreate, int)) *TaskRecordCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TaskRecordCreateBulk{err: fmt.Errorf("calling to TaskRecordClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TaskRecordCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TaskRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TaskRecord.
+func (c *TaskRecordClient) Update() *TaskRecordUpdate {
+	mutation := newTaskRecordMutation(c.config, OpUpdate)
+	return &TaskRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TaskRecordClient) UpdateOne(_m *TaskRecord) *TaskRecordUpdateOne {
+	mutation := newTaskRecordMutation(c.config, OpUpdateOne, withTaskRecord(_m))
+	return &TaskRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TaskRecordClient) UpdateOneID(id int64) *TaskRecordUpdateOne {
+	mutation := newTaskRecordMutation(c.config, OpUpdateOne, withTaskRecordID(id))
+	return &TaskRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TaskRecord.
+func (c *TaskRecordClient) Delete() *TaskRecordDelete {
+	mutation := newTaskRecordMutation(c.config, OpDelete)
+	return &TaskRecordDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TaskRecordClient) DeleteOne(_m *TaskRecord) *TaskRecordDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TaskRecordClient) DeleteOneID(id int64) *TaskRecordDeleteOne {
+	builder := c.Delete().Where(taskrecord.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TaskRecordDeleteOne{builder}
+}
+
+// Query returns a query builder for TaskRecord.
+func (c *TaskRecordClient) Query() *TaskRecordQuery {
+	return &TaskRecordQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTaskRecord},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TaskRecord entity by its id.
+func (c *TaskRecordClient) Get(ctx context.Context, id int64) (*TaskRecord, error) {
+	return c.Query().Where(taskrecord.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TaskRecordClient) GetX(ctx context.Context, id int64) *TaskRecord {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryTurn queries the turn edge of a TaskRecord.
+func (c *TaskRecordClient) QueryTurn(_m *TaskRecord) *TurnQuery {
+	query := (&TurnClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(taskrecord.Table, taskrecord.FieldID, id),
+			sqlgraph.To(turn.Table, turn.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, taskrecord.TurnTable, taskrecord.TurnColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TaskRecordClient) Hooks() []Hook {
+	return c.hooks.TaskRecord
+}
+
+// Interceptors returns the client interceptors.
+func (c *TaskRecordClient) Interceptors() []Interceptor {
+	return c.inters.TaskRecord
+}
+
+func (c *TaskRecordClient) mutate(ctx context.Context, m *TaskRecordMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TaskRecordCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TaskRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TaskRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TaskRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TaskRecord mutation op: %q", m.Op())
+	}
+}
+
 // TurnClient is a client for the Turn schema.
 type TurnClient struct {
 	config
@@ -653,10 +812,10 @@ func (c *TurnClient) mutate(ctx context.Context, m *TurnMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Session, SessionTurn, Turn []ent.Hook
+		Session, SessionTurn, TaskRecord, Turn []ent.Hook
 	}
 	inters struct {
-		Session, SessionTurn, Turn []ent.Interceptor
+		Session, SessionTurn, TaskRecord, Turn []ent.Interceptor
 	}
 )
 

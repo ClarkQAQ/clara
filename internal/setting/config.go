@@ -141,6 +141,7 @@ func (i Images) ExceedsTotalBytes(size int) bool {
 func Enabled(value *bool) bool { return value == nil || *value }
 
 type Config struct {
+	RuntimeMode               string                `toml:"runtime_mode"`
 	Home                      string                `toml:"-"`
 	DefaultModel              string                `toml:"model"`
 	ModelProvider             string                `toml:"model_provider"`

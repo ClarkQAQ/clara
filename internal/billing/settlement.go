@@ -18,6 +18,12 @@ type Charge struct {
 	BalanceAmount string
 }
 
+type ChargeUsage struct {
+	Kind       string
+	ModelAlias string
+	Quantity   int64
+}
+
 func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requestID, startAt int64) error {
 	if !currency.MatchString(s.Currency) {
 		return ErrCurrency
@@ -74,6 +80,10 @@ func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requ
 }
 
 func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount, currency, modelAlias string) (Charge, error) {
+	return s.SettleUsage(ctx, tx, requestID, amount, currency, ChargeUsage{Kind: "model", ModelAlias: modelAlias})
+}
+
+func (s Service) SettleUsage(ctx context.Context, tx *ent.Tx, requestID int64, amount, currency string, usage ChargeUsage) (Charge, error) {
 	reservation, err := tx.BillingReservation.Get(ctx, requestID)
 	if ent.IsNotFound(err) {
 		return Charge{}, nil
@@ -114,7 +124,8 @@ func (s Service) Settle(ctx context.Context, tx *ent.Tx, requestID int64, amount
 	}
 	if err := tx.BillingCharge.Create().SetID(requestID).SetAccountID(account.ID).SetSource(charge.Source).
 		SetCurrency(currency).SetAmount(FormatAmount(fee)).SetQuotaAmount(charge.QuotaAmount).
-		SetBalanceAmount(charge.BalanceAmount).SetModelAlias(modelAlias).SetBalanceAfter(account.BillingBalance).SetCreatedAt(s.timeNow()).Exec(ctx); err != nil {
+		SetBalanceAmount(charge.BalanceAmount).SetKind(usage.Kind).SetQuantity(usage.Quantity).SetModelAlias(usage.ModelAlias).
+		SetBalanceAfter(account.BillingBalance).SetCreatedAt(s.timeNow()).Exec(ctx); err != nil {
 		return Charge{}, err
 	}
 	return charge, nil

@@ -30,7 +30,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	var err error
 	server, err = core.NewACPServer(core.ACPServerConfig{
 		Name: "clara-code", Version: version, LoadSession: true, Images: true, MCPHTTP: true,
-		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true},
+		Meta: map[string]any{wire.Capability: wire.Version, wire.PlanCapability: true, wire.RuntimeCapability: true},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
 			return h.acpExtension(ctx, server, &live, method, params)
 		},

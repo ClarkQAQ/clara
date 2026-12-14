@@ -6,7 +6,7 @@ In an ACP-compatible editor, configure `clara-code acp` as the stdio agent comma
 
 `session/list` lists persisted sessions in the Clara data directory, optionally filtered to an exact working directory. Pass the returned `nextCursor` to fetch the next page. `session/load` replays history. `session/resume` restores the original session in its working directory without replaying it.
 
-Clara exposes Agent, Plan, Git review, model selection, and reasoning effort through ACP session configuration options. Clients that advertise form elicitation can answer `request_user_input` over the same connection. Local clients may opt in to the versioned `dev.claracode/extensions` capability for rich transcript pages, input steering, local setup, attachments, and diff pages. See [pkg/appwire](../../pkg/appwire) for the Go request and response types.
+Clara exposes Agent, Plan, Git review, model selection, runtime mode and reasoning effort through ACP session configuration options. Clients that advertise form elicitation can answer `request_user_input` over the same connection. Local clients may opt in to the versioned `dev.claracode/extensions` capability for rich transcript pages, input steering, local setup, attachments, and diff pages. See [pkg/appwire](../../pkg/appwire) for the Go request and response types.
 
 ### Conversation search and context
 
@@ -29,3 +29,9 @@ Configure an external ACP role using the [configuration example](../../cmd/clara
 ## Integrate from Go
 
 Go hosts can opt into session discovery and resuming through the `core.ACPServerConfig.List` and `Resume` callbacks. `core.ACPExternal.ListSessions` and `ResumeSession` check the negotiated capabilities before sending requests. See [Public Go Packages](core.md) for general host assembly.
+
+## Runtime selection and activity
+
+The `runtime_mode` session option accepts `standard`, `ultra` and `persistent`. The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn snapshots store `runtimeMode` independently of `effort` and `planEffort`. An empty value represents standard execution.
+
+Session history includes live `activity` while a turn runs. Completed turns retain the same `team` and `runtime` cells. Team cells carry task identity, timing and status. The Clara extension `session/task_history` reads the selected task’s transcript from the local session store. Pass `sessionId` and `taskId` to fetch the latest page. Use the first sequence as `taskBefore` for older records or the last sequence as `taskAfter` for live updates. Pages return events in ascending sequence order. Each event’s `text` contains a JSON task record. Inline records from older sessions remain readable.

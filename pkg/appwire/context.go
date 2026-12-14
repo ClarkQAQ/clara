@@ -59,6 +59,7 @@ type ContextPrefix struct {
 }
 
 type ContextSnapshot struct {
+	RuntimeMode         string           `json:"runtimeMode,omitempty"`
 	Model               string           `json:"model"`
 	Mode                string           `json:"mode"`
 	ContextWindow       int64            `json:"contextWindow"`

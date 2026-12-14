@@ -15,6 +15,7 @@ import (
 type OrderFilter struct {
 	AccountID, Kind, State, Code, Number string
 	Before                               int64
+	ExcludeRedemptions                   bool
 }
 
 func (s Service) ListOrders(ctx context.Context, filter OrderFilter) ([]Order, int64, error) {
@@ -24,6 +25,9 @@ func (s Service) ListOrders(ctx context.Context, filter OrderFilter) ([]Order, i
 	}
 	if filter.Kind != "" {
 		q.Where(bo.KindEQ(filter.Kind))
+	}
+	if filter.ExcludeRedemptions {
+		q.Where(bo.KindNEQ("redeem"))
 	}
 	if filter.State == payment.Pending {
 		q.Where(bo.StateIn(payment.Pending, scheduled))

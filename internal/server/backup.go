@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -22,6 +23,7 @@ import (
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 )
 
@@ -53,6 +55,7 @@ type backupPlan struct {
 	preview       backupPreview
 	accounts      auth.AccountBackupPlan
 	routing       relay.RoutingBackupPlan
+	tools         toolchannel.ImportPlan
 	runtimeBefore runtimesettings.Values
 	runtimeAfter  runtimesettings.Values
 	catalogBefore billing.Settings
@@ -142,6 +145,17 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 			*counts = append(*counts, backupCounts{Section: backupModels, Total: len(exportModels)})
 		}
 	}
+	if slices.Contains(sections, backupTools) {
+		svc, err := s.toolChannelService()
+		if err != nil {
+			return err
+		}
+		file.Tools, err = svc.Export(ctx, tx)
+		if err != nil {
+			return err
+		}
+		*counts = append(*counts, backupCounts{Section: backupTools, Total: len(file.Tools)})
+	}
 	if slices.Contains(sections, backupRuntime) {
 		if s.Auth.Settings == nil {
 			return errBackupUnavailable
@@ -150,7 +164,7 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 		if err != nil {
 			return err
 		}
-		file.Runtime = &backupRuntimeSettings{Account: value.Account, Agent: backupAgentSettings{Agent: value.Agent}, Storage: backupStorageSettings{Storage: value.Storage}, Speech: value.Speech}
+		file.Runtime = &backupRuntimeSettings{Account: value.Account, Agent: backupAgentSettings{Agent: value.Agent}, Storage: backupStorageSettings{Storage: value.Storage}, Tools: &value.Tools}
 		*counts = append(*counts, backupCounts{Section: backupRuntime, Total: 1})
 	}
 	if slices.Contains(sections, backupCatalog) {
@@ -212,6 +226,9 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 	if !slices.Contains(sections, backupModels) {
 		file.Models = nil
 	}
+	if !slices.Contains(sections, backupTools) {
+		file.Tools = nil
+	}
 	if !slices.Contains(sections, backupRuntime) {
 		file.Runtime = nil
 	}
@@ -255,12 +272,13 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 			Overwrite   bool
 			Accounts    string
 			Routing     string
+			Tools       map[string]int64
 			Runtime     int64
 			Catalog     int64
 			DefaultTier *billing.Tier `json:",omitempty"`
 			Log         logRetention
 			Preview     backupPreview
-		}{fileDigest, actor, sections, upload.overwrite, plan.accounts.Fingerprint, plan.routing.Fingerprint,
+		}{fileDigest, actor, sections, upload.overwrite, plan.accounts.Fingerprint, plan.routing.Fingerprint, plan.tools.Existing,
 			runtimeRevision, catalogRevision, defaultTier, plan.logsBefore, plan.preview}, json.Deterministic(true), jsonv1.FormatDurationAsNano(true))
 		if err != nil {
 			return err
@@ -307,6 +325,9 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		}
 		if slices.ContainsFunc(plan.preview.Issues, func(issue backupIssue) bool { return issue.Blocking }) {
 			return errBackupBlocked
+		}
+		if err := plan.tools.Apply(ctx, tx, box); err != nil {
+			return err
 		}
 		billingSettings := plan.catalogBefore
 		if file.Runtime != nil {
@@ -435,10 +456,27 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 			})
 		}
 	}
+	if file.Tools != nil {
+		plan.tools, err = toolchannel.PlanImport(ctx, tx, file.Tools, overwrite)
+		if err != nil {
+			detail, ok := apperror.Details(err)
+			if !ok {
+				return plan, err
+			}
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupTools, Reason: detail.Reason, Blocking: true})
+		}
+		if len(file.Tools) > 0 && file.BillingCurrency != s.billingService().Currency {
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupTools, Reason: "backup_runtime_currency_mismatch", Blocking: true, Params: map[string]string{"source": file.BillingCurrency, "target": s.billingService().Currency}})
+		}
+		plan.preview.Sections = append(plan.preview.Sections, backupCounts{Section: backupTools, Total: len(file.Tools), Created: plan.tools.Created, Updated: plan.tools.Updated, Skipped: plan.tools.Skipped})
+	}
 	if file.Runtime != nil {
 		value := file.Runtime
 		candidate := runtimesettings.Values{Revision: plan.runtimeBefore.Revision,
-			Account: value.Account, Agent: value.Agent.Agent, Storage: value.Storage.Storage, Speech: value.Speech}
+			Account: value.Account, Agent: value.Agent.Agent, Storage: value.Storage.Storage, Tools: plan.runtimeBefore.Tools}
+		if value.Tools != nil {
+			candidate.Tools = *value.Tools
+		}
 		plan.runtimeAfter, err = candidate.Normalized()
 		if err != nil {
 			detail, _ := apperror.Details(err)
@@ -452,6 +490,18 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 		if err := plan.catalogAfter.Normalize(); err != nil {
 			detail, _ := apperror.Details(err)
 			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupCatalog, Reason: detail.Reason, Params: detail.Params, Blocking: true})
+		}
+		referenced, err := plan.catalogAfter.ValidateToolChannels(ctx, tx, plan.tools.Pending)
+		if err != nil {
+			if !errors.Is(err, billing.ErrToolChannel) {
+				return plan, err
+			}
+			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupCatalog, Reason: "billing_tool_channel_invalid", Blocking: true})
+		}
+		if plan.tools.Existing == nil {
+			plan.tools.Existing = referenced
+		} else {
+			maps.Copy(plan.tools.Existing, referenced)
 		}
 		currency := s.billingService().Currency
 		if (len(file.Catalog.Tiers) > 0 || len(file.Catalog.Topups) > 0) && file.BillingCurrency != currency {

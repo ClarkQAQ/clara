@@ -23,6 +23,7 @@ type worker struct {
 	done         chan struct{}
 	conn         *acp.ClientSideConnection
 	planWorkflow bool
+	runtimeModes bool
 
 	opMu    sync.Mutex
 	created map[string]sessionSnapshot
@@ -32,13 +33,17 @@ type worker struct {
 }
 
 type activeTurn struct {
-	ID        string             `json:"id"`
-	Prompt    string             `json:"prompt"`
-	Text      string             `json:"text"`
-	Thought   string             `json:"thought"`
-	Tools     []appwire.Activity `json:"tools"`
-	Questions []appwire.Question `json:"questions,omitempty"`
-	Error     string             `json:"error,omitempty"`
+	Activity    []appwire.Cell     `json:"activity,omitempty"`
+	ID          string             `json:"id"`
+	RuntimeMode string             `json:"runtimeMode"`
+	StartedAt   int64              `json:"startedAt"`
+	Prompt      string             `json:"prompt"`
+	Text        string             `json:"text"`
+	Streaming   bool               `json:"streaming"`
+	Thought     string             `json:"thought"`
+	Tools       []appwire.Activity `json:"tools"`
+	Questions   []appwire.Question `json:"questions,omitempty"`
+	Error       string             `json:"error,omitempty"`
 }
 
 type execution struct {
@@ -86,7 +91,7 @@ func startWorker(ctx, parent context.Context, binary, home, managed string, env 
 	response, err := worker.conn.Initialize(initializeCtx, acp.InitializeRequest{
 		ProtocolVersion: acp.ProtocolVersionNumber,
 		ClientCapabilities: acp.ClientCapabilities{
-			Meta:        map[string]any{appwire.Capability: appwire.Version, appwire.PlanCapability: true},
+			Meta:        map[string]any{appwire.Capability: appwire.Version, appwire.PlanCapability: true, appwire.RuntimeCapability: true},
 			Elicitation: &acp.ElicitationCapabilities{Form: &acp.ElicitationFormCapabilities{}},
 		},
 		ClientInfo: &acp.Implementation{Name: "clara-device-agent", Version: "1"},
@@ -101,6 +106,7 @@ func startWorker(ctx, parent context.Context, binary, home, managed string, env 
 		return nil, errors.New("missing required ACP extensions in Clara Code")
 	}
 	worker.planWorkflow, _ = response.AgentCapabilities.Meta[appwire.PlanCapability].(bool)
+	worker.runtimeModes, _ = response.AgentCapabilities.Meta[appwire.RuntimeCapability].(bool)
 	return worker, nil
 }
 
@@ -137,9 +143,12 @@ func (w *worker) SessionUpdate(_ context.Context, note acp.SessionNotification) 
 	switch {
 	case update.AgentMessageChunk != nil && update.AgentMessageChunk.Content.Text != nil:
 		run.Text += update.AgentMessageChunk.Content.Text.Text
+		run.Streaming = true
 	case update.AgentThoughtChunk != nil && update.AgentThoughtChunk.Content.Text != nil:
 		run.Thought += update.AgentThoughtChunk.Content.Text.Text
+		run.Streaming = false
 	case update.ToolCall != nil:
+		run.Streaming = false
 		item := update.ToolCall
 		title, _ := item.Meta[appwire.Namespace+"title"].(string)
 		detail, _ := item.Meta[appwire.Namespace+"detail"].(string)
@@ -148,7 +157,7 @@ func (w *worker) SessionUpdate(_ context.Context, note acp.SessionNotification) 
 		})
 	case update.ToolCallUpdate != nil:
 		item := update.ToolCallUpdate
-		for i := range run.Tools {
+		for i := len(run.Tools) - 1; i >= 0; i-- {
 			tool := &run.Tools[i]
 			if tool.ID != string(item.ToolCallId) {
 				continue
@@ -288,6 +297,18 @@ func (w *worker) configure(ctx context.Context, session appwire.Session, input c
 		encoded, _ := json.Marshal([2]string{"cloud", input.Model})
 		if err := set("model", base64.RawURLEncoding.EncodeToString(encoded)); err != nil {
 			return fail("model_unavailable", "The selected model is unavailable")
+		}
+	}
+	if input.RuntimeMode != nil && *input.RuntimeMode != session.Selection.RuntimeMode {
+		if !w.runtimeModes {
+			return fail("runtime_unavailable", "This version of Clara Code does not support runtime modes")
+		}
+		mode := *input.RuntimeMode
+		if mode == "" {
+			mode = "standard"
+		}
+		if err := set("runtime_mode", mode); err != nil {
+			return fail("runtime_unavailable", "The selected runtime mode is unavailable")
 		}
 	}
 	if input.Effort != "" {

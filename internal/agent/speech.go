@@ -3,7 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
-	"fmt"
+	"errors"
 	"regexp"
 	"strings"
 	"time"
@@ -16,23 +16,53 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
+	"clara/internal/runtimesettings"
 	"clara/internal/speech"
+	"clara/internal/toolchannel"
 	"clara/pkg/tool"
 )
 
 const maxSpeechTextBytes = 16000
 
-var (
-	ordinarySpeechDescription = prompts.MustRender("tool-speech_generate", toolRolePromptData{})
-	residentSpeechDescription = prompts.MustRender("tool-speech_generate", toolRolePromptData{Resident: true})
-	speechAttachmentLink      = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?attachment:[^>\s)]+>?\s*\)|<attachment:[^>\s]+>`)
-)
+var speechAttachmentLink = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?attachment:[^>\s)]+>?\s*\)|<attachment:[^>\s]+>`)
 
-func (s *Service) SpeechClient() *speech.Client {
-	if s.SpeechRuntime != nil {
-		return s.SpeechRuntime.Client()
+// SpeechSession pins the account, channel, voice configuration and rate for
+// a single request, including synthesis that spans several upstream calls.
+type SpeechSession struct {
+	*speech.Client
+	service *Service
+	account string
+	channel toolchannel.Channel
+}
+
+func (s *Service) SpeechSession(ctx context.Context, account string) (*SpeechSession, error) {
+	if s == nil {
+		return nil, speech.ErrNotConfigured
 	}
-	return s.Speech
+	ch, err := s.ToolChannels.Resolve(ctx, account, toolchannel.Speech)
+	if errors.Is(err, toolchannel.ErrUnavailable) {
+		return nil, speech.ErrNotConfigured
+	}
+	if err != nil {
+		return nil, err
+	}
+	client := speech.New(ch)
+	if !client.Enabled() {
+		return nil, speech.ErrNotConfigured
+	}
+	return &SpeechSession{Client: client, service: s, account: account, channel: ch}, nil
+}
+
+func (s *SpeechSession) generate(ctx context.Context, voice, text string, emit func(int, []byte) error) error {
+	if _, err := s.Resolve(voice); err != nil {
+		return err
+	}
+	charge, err := s.service.ToolChannels.Start(ctx, s.account, s.channel, "speech")
+	if err != nil {
+		return err
+	}
+	characters, err := s.StreamPCM(ctx, voice, text, emit)
+	return errors.Join(err, charge.Finish(ctx, characters, err))
 }
 
 func (s *Service) Synthesize(ctx context.Context, account, conversation, voice, text string) (string, error) {
@@ -40,13 +70,13 @@ func (s *Service) Synthesize(ctx context.Context, account, conversation, voice, 
 }
 
 // StreamMessageSpeech relays audio for a saved assistant message without creating a file.
-func (s *Service) StreamMessageSpeech(ctx context.Context, client *speech.Client, accountID, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte) error) error {
+func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte) error) error {
 	if conversationID == "" || messageID == "" {
 		return ErrInvalid
 	}
-	row, err := s.DB.Message.Query().Where(
+	row, err := s.service.DB.Message.Query().Where(
 		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
-		message.HasConversationWith(conversation.AccountIDEQ(accountID)),
+		message.HasConversationWith(conversation.AccountIDEQ(s.account)),
 	).Select(message.FieldRole, message.FieldBody, message.FieldPlanProposal, message.FieldAttachment).Only(ctx)
 	if err != nil {
 		return err
@@ -55,7 +85,7 @@ func (s *Service) StreamMessageSpeech(ctx context.Context, client *speech.Client
 	if text == "" {
 		return ErrInvalid
 	}
-	return client.StreamPCM(ctx, client.SelectedAlias(voice), text, speech.Options{}, emit)
+	return s.generate(ctx, s.SelectedAlias(voice), text, emit)
 }
 
 // MessageSpeechText returns the assistant's readable text without attachment cards.
@@ -77,11 +107,13 @@ func MessageSpeechText(row *ent.Message) string {
 }
 
 func (s *Service) synthesize(ctx context.Context, account, conversation, turn, voice, text string) (string, error) {
-	client := s.SpeechClient()
-	if !client.Enabled() || conversation == "" || len(text) == 0 || len(text) > maxSpeechTextBytes {
+	if conversation == "" || strings.TrimSpace(text) == "" || len(text) > maxSpeechTextBytes || !utf8.ValidString(text) {
 		return "", ErrInvalid
 	}
-	_, err := s.Get(ctx, account, conversation)
+	if _, err := s.Get(ctx, account, conversation); err != nil {
+		return "", err
+	}
+	session, err := s.SpeechSession(ctx, account)
 	if err != nil {
 		return "", err
 	}
@@ -90,13 +122,15 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 		if err != nil {
 			return "", err
 		}
-		voice = client.SelectedAlias(owner.SpeechVoice)
+		voice = session.SelectedAlias(owner.SpeechVoice)
 	}
 	var pcm bytes.Buffer
 	fileLimit := s.Blobs.MaxFileBytes()
-	metadata, err := client.SynthesizeLive(ctx, voice, text, speech.Options{}, func(chunk []byte) error {
+	var sampleRate int
+	err = session.generate(ctx, voice, text, func(rate int, chunk []byte) error {
+		sampleRate = rate
 		if int64(pcm.Len())+int64(len(chunk))+64 > fileLimit {
-			return fmt.Errorf("synthesized audio exceeds file limit")
+			return errors.New("synthesized audio exceeds file limit")
 		}
 		_, err := pcm.Write(chunk)
 		return err
@@ -104,7 +138,7 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	if err != nil {
 		return "", err
 	}
-	wav, err := speech.EncodeWAV(pcm.Bytes(), metadata.SampleRate)
+	wav, err := speech.EncodeWAV(pcm.Bytes(), sampleRate)
 	if err != nil {
 		return "", err
 	}
@@ -120,11 +154,15 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	return file.Path, err
 }
 
-func (s *Service) speechTool(j job) tool.Tool {
-	description := ordinarySpeechDescription
-	if j.kind == "clara" {
-		description = residentSpeechDescription
+func (s *Service) speechTool(j job, voices []runtimesettings.Voice) tool.Tool {
+	aliases := make([]string, len(voices))
+	for i, voice := range voices {
+		aliases[i] = voice.Alias
 	}
+	description := prompts.MustRender("tool-speech_generate", struct {
+		Resident bool
+		Voices   string
+	}{j.kind == "clara", strings.Join(aliases, ", ")})
 	return tool.Func(tool.Definition{Name: "speech_generate", Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: 3 * time.Minute},
 		func(ctx context.Context, in struct {
 			Text  string `json:"text"`

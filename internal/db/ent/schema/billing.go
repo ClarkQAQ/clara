@@ -163,6 +163,8 @@ func (BillingCharge) Fields() []ent.Field {
 		field.String("amount"),
 		field.String("quota_amount"),
 		field.String("balance_amount"),
+		field.String("kind").Default("model"),
+		field.Int64("quantity").Default(0),
 		field.String("model_alias").Default(""),
 		field.String("balance_after").Default(""),
 		field.Int64("created_at"),

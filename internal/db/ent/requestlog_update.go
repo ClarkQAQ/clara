@@ -45,6 +45,20 @@ func (_u *RequestLogUpdate) SetNillableAccountID(v *string) *RequestLogUpdate {
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *RequestLogUpdate) SetKind(v string) *RequestLogUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillableKind(v *string) *RequestLogUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
 // SetAlias sets the "alias" field.
 func (_u *RequestLogUpdate) SetAlias(v string) *RequestLogUpdate {
 	_u.mutation.SetAlias(v)
@@ -473,6 +487,9 @@ func (_u *RequestLogUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if value, ok := _u.mutation.AccountID(); ok {
 		_spec.SetField(requestlog.FieldAccountID, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(requestlog.FieldKind, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Alias(); ok {
 		_spec.SetField(requestlog.FieldAlias, field.TypeString, value)
 	}
@@ -666,6 +683,20 @@ func (_u *RequestLogUpdateOne) SetAccountID(v string) *RequestLogUpdateOne {
 func (_u *RequestLogUpdateOne) SetNillableAccountID(v *string) *RequestLogUpdateOne {
 	if v != nil {
 		_u.SetAccountID(*v)
+	}
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *RequestLogUpdateOne) SetKind(v string) *RequestLogUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillableKind(v *string) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
 	}
 	return _u
 }
@@ -1127,6 +1158,9 @@ func (_u *RequestLogUpdateOne) sqlSave(ctx context.Context) (_node *RequestLog, 
 	}
 	if value, ok := _u.mutation.AccountID(); ok {
 		_spec.SetField(requestlog.FieldAccountID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(requestlog.FieldKind, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Alias(); ok {
 		_spec.SetField(requestlog.FieldAlias, field.TypeString, value)

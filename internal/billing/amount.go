@@ -18,6 +18,20 @@ func ValidTokenPrice(value string) bool {
 	return tokenPricePattern.MatchString(value)
 }
 
+// ToolUnit returns the billing unit and number of units covered by one price.
+func ToolUnit(kind string) (string, int64) {
+	switch kind {
+	case "web_search", "web_fetch":
+		return "request", 1000
+	case "speech":
+		return "character", 10000
+	case "document_ocr":
+		return "page", 1000
+	default:
+		return "", 0
+	}
+}
+
 // ParseAmount converts a decimal currency amount to units of 10^-14.
 func ParseAmount(value string) (*big.Int, error) {
 	whole, _, _ := strings.Cut(strings.TrimPrefix(value, "-"), ".")

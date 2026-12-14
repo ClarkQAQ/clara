@@ -1,6 +1,6 @@
 import { apiURL, authorizedRequest } from './api'
 import { checkHttpResponse } from './errors'
-import type { ModelChoice } from './reasoning'
+import { runtimeMode, type ModelChoice } from './reasoning'
 
 declare const desktopWorkspaceID: unique symbol
 export type DesktopWorkspaceID = string & {readonly [desktopWorkspaceID]: true}
@@ -16,7 +16,7 @@ export type DesktopSession = {
   root?: string
   cwd?: string
   workspace_id?: DesktopWorkspaceID
-  selection?: {model: string; effort: string; planEffort?: string}
+  selection?: {model: string; effort: string; planEffort?: string; runtimeMode?: string}
   planMode?: boolean
 }
 export type DesktopTool = {id: string; name: string; title: string; detail: string; output: string; error: string; status: string}
@@ -29,6 +29,10 @@ export type DesktopTurn = {
 }
 export type DesktopQuestion = {id: string; header: string; text: string; options?: {label: string; description: string}[]}
 export type DesktopActive = {
+  runtimeMode?: string
+  startedAt?: number
+  activity?: DesktopTurn['cells']
+  streaming?: boolean
   id: string; prompt: string; text: string; thought?: string; tools?: DesktopTool[]; questions?: DesktopQuestion[]; error?: string
 }
 export type DesktopPlan = {id: string; status: string; summary?: string}
@@ -40,8 +44,9 @@ type Calls = {
   workspaces: [{}, {workspaces: DesktopWorkspace[]}]
   sessions: [{workspace_id?: DesktopWorkspaceID; cursor?: string}, {sessions: DesktopSession[]; cursor?: string}]
   create: [{workspace_id: DesktopWorkspaceID; plan?: boolean}, {session: DesktopSession}]
+  task_history: [{session_id: string; task_id: string; task_before?: string; task_after?: string}, {events: {sequence: string; text: string}[]; more: boolean}]
   history: [{session_id: string; before?: number}, DesktopHistory]
-  send: [{session_id: string; text: string; model?: string; effort?: string; plan?: boolean; images?: DesktopImage[];
+  send: [{session_id: string; text: string; model?: string; effort?: string; runtime_mode?: string; plan?: boolean; images?: DesktopImage[];
     approve_plan?: string; resume_plan?: string}, {}]
   plan_mode: [{session_id: string; plan: boolean}, {}]
   discard_plan: [{session_id: string; plan_id: string}, {}]
@@ -77,5 +82,5 @@ export function desktopCall<M extends keyof Calls>(deviceId: string,
 }
 
 export function savedDesktopModel(session?: DesktopSession): ModelChoice | undefined {
-  return session?.selection?.model ? {alias: session.selection.model, effort: session.selection.effort} : undefined
+  return session?.selection?.model ? {alias: session.selection.model, effort: session.selection.effort, runtimeMode: runtimeMode(session.selection.runtimeMode)} : undefined
 }

@@ -23,6 +23,7 @@ func (RequestLog) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id").StorageKey("sequence"),
 		field.String("account_id"),
+		field.String("kind").Default("model"),
 		field.String("alias"),
 		field.String("protocol"),
 		field.String("state"),

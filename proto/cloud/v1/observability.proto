@@ -67,6 +67,8 @@ message LogFilter {
   string actor = 6;
   // Audit operation name. Empty includes all operations.
   string action = 7;
+  // Request kind. Empty includes models and all tool kinds.
+  string kind = 8;
 }
 
 // ListAuditRequest reads audit records visible to administrators with pagination.
@@ -96,7 +98,7 @@ message AccountReference {
   bool label_is_placeholder = 4;
 }
 
-// RequestUpstream describes the upstream model target recorded in a log.
+// RequestUpstream describes the upstream model or tool target recorded in a log.
 message RequestUpstream {
   // Upstream channel ID.
   string channel_id = 1;
@@ -110,11 +112,11 @@ message RequestUpstream {
   string key_name = 5;
 }
 
-// RequestLog records a model request's execution state, usage, and upstream details.
+// RequestLog records a model or tool request's execution state, usage, and upstream details.
 message RequestLog {
   // Request log sequence number for pagination or reading the body.
   int64 sequence = 1;
-  // ID of the account that made the model request.
+  // ID of the account that made the request.
   string account = 2;
   // Model alias requested by the client.
   string alias = 3;
@@ -130,7 +132,7 @@ message RequestLog {
   int64 finished_at = 8;
   // Upstream attempts as JSON text.
   string attempts_json = 9;
-  // Model usage as JSON text. Empty when unavailable.
+  // Model or tool usage as JSON text. Empty when unavailable.
   string usage_json = 10;
   // Pricing version used by the request. Zero when pricing is not configured.
   int64 price_version = 11;
@@ -155,6 +157,10 @@ message RequestLog {
   // Exact decimal request amount as text. Omitted when settlement data is unavailable.
   optional string amount = 21;
   string billing_currency = 22;
+  // model, web_search, web_fetch, speech, or document_ocr.
+  string kind = 23;
+  // Successful requests, billable characters, or recognized pages, depending on kind.
+  optional int64 quantity = 24;
 }
 
 // UsageHour represents request usage for one UTC clock hour.

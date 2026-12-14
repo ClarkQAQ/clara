@@ -42,6 +42,10 @@ func NewDeepSeek(config DeepSeekConfig) (*DeepSeek, error) {
 	return &DeepSeek{provider: provider}, nil
 }
 
+const DeepSeekSearchSyntax = "DeepSeek supports site:example.com, -site:example.com, -keyword, \"exact phrase\", -\"exact phrase\", lang:zh,en, after:YYYY[-MM-DD], before:YYYY[-MM-DD], and OR between site: filters."
+
+func (*DeepSeek) SearchSyntax() string { return DeepSeekSearchSyntax }
+
 func (d *DeepSeek) Search(ctx context.Context, request Request) (Response, error) {
 	if d.provider.apiKey == "" {
 		return Response{}, errors.New("search: API key is not configured")

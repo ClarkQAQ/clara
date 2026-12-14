@@ -1,26 +1,33 @@
 import { describe, expect, test } from 'bun:test'
-import { adminPath, adminSection } from './src/admin-route'
+import { adminNavGroups, adminPath, adminSection } from './src/admin-route'
 import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
 import { libraryFilePathID } from './src/library-id'
-import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath } from './src/settings-route'
+import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, subscriptionTabs, workspaceReturnPath } from './src/settings-route'
 import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
 
 const fileID = 'libfile_01h2xcejqtf2nbrexx3vqjhp41'
 const folderID = 'libfile_6r4gzcb060hjssvs1vyak7f3q5'
 
 describe('direct page routes', () => {
-  test('subscription and usage links open distinct tabs on one settings page', () => {
-    for (const tab of ['subscription', 'usage'] as const) {
+  test('all five billing links open distinct tabs on one settings page', () => {
+    expect(subscriptionTabs.map(tab => tab.id)).toEqual(['subscription', 'usage', 'balance', 'orders', 'redemptions'])
+    for (const {id: tab} of subscriptionTabs) {
       const path = '/settings/' + tab
       expect(settingsPath(tab)).toBe(path)
       expect(isAppPage(path)).toBe(true)
       expect(settingsSection(path + '/')).toBe(tab)
       expect(settingsPageSection(tab)).toBe('subscription')
     }
-    expect(settingsPageSection('balance')).toBe('balance')
-    expect(settingsPageSection('orders')).toBe('orders')
+    expect(settingsPageSection('devices')).toBe('devices')
+  })
+
+  test('model feedback and logs share a section, audit belongs to system', () => {
+    expect(adminNavGroups.map(group => group.items.map(([key]) => key))).toEqual([
+      ['accounts'], ['channels', 'models', 'toolChannels', 'requests', 'feedback'],
+      ['subscriptions', 'balances', 'redemptionCodes', 'orders'], ['settings', 'backup', 'diagnostics', 'audit'],
+    ])
   })
 
   test('billing administration pages have independent destinations', () => {
@@ -82,7 +89,6 @@ describe('direct page routes', () => {
       ['securityPasskeys', '/settings/security/passkeys'],
       ['securitySessions', '/settings/security/sessions'],
       ['securityHistory', '/settings/security/history'],
-      ['securityApiKey', '/settings/security/api-key'],
     ] as const) {
       expect(settingsSection(path + '/')).toBe(section)
       expect(settingsPath(section)).toBe(path)
@@ -92,6 +98,8 @@ describe('direct page routes', () => {
       expect(securityPageTitles[section]).toBeTruthy()
     }
     expect(isSecuritySubpage('security')).toBe(false)
+    expect(settingsSection('/settings/security/api-key/')).toBe('security')
+    expect(isAppPage('/settings/security/api-key')).toBe(true)
   })
 
   test('serves the invitation and its shared storage destinations as app pages', () => {

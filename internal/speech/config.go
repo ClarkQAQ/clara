@@ -14,68 +14,53 @@ import (
 	"time"
 
 	"clara/internal/cache"
-	"clara/internal/config"
 	"clara/internal/runtimesettings"
+	"clara/internal/toolchannel"
 )
 
 var (
-	// ErrNotConfigured reports that speech was not enabled for this deployment.
+	// ErrNotConfigured reports that speech is unavailable to this account.
 	ErrNotConfigured = errors.New("speech is not configured")
-	// ErrBusy reports that every Breeze generation slot is occupied.
-	ErrBusy = errors.New("speech service is busy")
-	// ErrUnknownVoice reports that the configured alias has no Breeze voice.
+	// ErrBusy reports that every generation slot is occupied.
+	ErrBusy   = errors.New("speech service is busy")
+	ErrNoText = errors.New("the text cannot be synthesized")
+	// ErrUnknownVoice reports that the configured alias has no matching voice.
 	ErrUnknownVoice = errors.New("speech voice is unknown")
-	// ErrUnavailable reports that Breeze could not be reached or answered badly.
+	// ErrUnavailable reports that the provider could not be reached or answered badly.
 	ErrUnavailable = errors.New("speech service is unavailable")
 )
 
 var cacheRevisionKey = []byte(rand.Text())
+var discoveredWS = cache.New[string, string](cache.SpeechAddress)
 
-// Client is the deployment's shared view of one Breeze server.
+// Client uses a single speech channel snapshot for the whole request.
 type Client struct {
-	httpBase    *url.URL
-	explicitWS  string
-	voices      map[string]string
-	aliases     []string
-	defaultName string
-	instruction string
-	cfgScale    float64
-	seed        int
-	timeout     time.Duration
-	maxAudio    int64
-	http        *http.Client
-	configErr   error
-
-	discoveredWS *cache.Cache[struct{}, string]
+	channelID      string
+	revision       int64
+	provider       string
+	secret         string
+	filterMarkdown bool
+	httpBase       *url.URL
+	explicitWS     string
+	voices         map[string]string
+	aliases        []string
+	defaultName    string
+	instruction    string
+	cfgScale       float64
+	seed           int
+	timeout        time.Duration
+	maxAudio       int64
+	http           *http.Client
+	configErr      error
 }
 
-// New builds a speech client without making network requests. A malformed
-// optional configuration disables speech and is reported by Error.
-func New(cfg config.Env) *Client {
-	settings := runtimesettings.Speech{
-		DefaultVoice: cfg.SpeechDefaultVoice, Instruction: cfg.SpeechInstruction,
-		CFGScale: cfg.SpeechCFGScale, Seed: cfg.SpeechSeed,
-		RequestTimeout: cfg.SpeechRequestTimeout, MaxAudioBytes: cfg.SpeechMaxAudioBytes,
-	}
-	for _, item := range cfg.SpeechVoices {
-		for entry := range strings.SplitSeq(item, ",") {
-			entry = strings.TrimSpace(entry)
-			if entry == "" {
-				continue
-			}
-			alias, target, ok := strings.Cut(entry, ":")
-			if !ok {
-				return &Client{configErr: fmt.Errorf("SPEECH_VOICES: %q must be alias:voice_id", entry)}
-			}
-			settings.Voices = append(settings.Voices, runtimesettings.Voice{Alias: strings.TrimSpace(alias), ID: strings.TrimSpace(target)})
-		}
-	}
-	return newClient(cfg.SpeechHTTPURL, cfg.SpeechWSURL, settings)
-}
-
-func newClient(httpURL, wsURL string, settings runtimesettings.Speech) *Client {
+// New builds a speech client without making network requests.
+func New(ch toolchannel.Channel) *Client {
+	settings := ch.Voice
 	c := &Client{
-		explicitWS: strings.TrimSpace(wsURL), voices: make(map[string]string, len(settings.Voices)),
+		channelID: ch.ID, revision: ch.Revision, provider: ch.Provider,
+		secret: ch.Secret, filterMarkdown: ch.FilterMarkdown,
+		explicitWS: strings.TrimSpace(ch.WSURL), voices: make(map[string]string, len(settings.Voices)),
 		instruction: strings.TrimSpace(settings.Instruction), cfgScale: settings.CFGScale, seed: settings.Seed,
 		timeout: settings.RequestTimeout, maxAudio: settings.MaxAudioBytes,
 	}
@@ -85,21 +70,21 @@ func newClient(httpURL, wsURL string, settings runtimesettings.Speech) *Client {
 	if c.timeout <= 0 {
 		c.timeout = 10 * time.Minute
 	}
-	c.http = newHTTPClient(c.timeout)
+	c.http = &http.Client{Timeout: c.timeout}
 
-	rawURL := strings.TrimSpace(httpURL)
+	rawURL := strings.TrimSpace(ch.Endpoint)
 	if rawURL == "" {
 		return c
 	}
 	base, err := url.Parse(rawURL)
 	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" {
-		c.configErr = errors.New("SPEECH_HTTP_URL: invalid HTTP URL")
+		c.configErr = errors.New("invalid speech HTTP URL")
 		return c
 	}
 	if c.explicitWS != "" {
 		ws, err := url.Parse(c.explicitWS)
 		if err != nil || ws.Hostname() == "" {
-			c.configErr = errors.New("SPEECH_WS_URL: invalid WebSocket URL")
+			c.configErr = errors.New("invalid speech WebSocket URL")
 			return c
 		}
 		switch ws.Scheme {
@@ -109,7 +94,7 @@ func newClient(httpURL, wsURL string, settings runtimesettings.Speech) *Client {
 			ws.Scheme = "wss"
 		case "ws", "wss":
 		default:
-			c.configErr = errors.New("SPEECH_WS_URL: expected http, https, ws, or wss")
+			c.configErr = errors.New("invalid speech WebSocket URL scheme")
 			return c
 		}
 		c.explicitWS = ws.String()
@@ -139,23 +124,14 @@ func newClient(httpURL, wsURL string, settings runtimesettings.Speech) *Client {
 		c.defaultName = c.aliases[0]
 	}
 	if _, ok := c.voices[c.defaultName]; !ok {
-		c.configErr = fmt.Errorf("SPEECH_DEFAULT_VOICE: %q is not configured", c.defaultName)
+		c.configErr = fmt.Errorf("default voice %q is not configured", c.defaultName)
 		return c
 	}
 	base.Path = strings.TrimRight(base.Path, "/")
 	base.RawQuery = ""
 	base.Fragment = ""
 	c.httpBase = base
-	if c.explicitWS == "" {
-		c.discoveredWS = cache.New[struct{}, string](cache.SpeechAddress)
-	}
 	return c
-}
-
-func (c *Client) Close() {
-	if c != nil && c.discoveredWS != nil {
-		c.discoveredWS.Close()
-	}
 }
 
 // Enabled reports whether synthesis has a configured endpoint and voice.
@@ -169,7 +145,7 @@ func (c *Client) Error() string {
 	return c.configErr.Error()
 }
 
-// Aliases returns the configured account-facing names in deployment order.
+// Aliases returns the account-facing names in configured order.
 func (c *Client) Aliases() []string {
 	if c == nil {
 		return nil
@@ -177,7 +153,7 @@ func (c *Client) Aliases() []string {
 	return append([]string(nil), c.aliases...)
 }
 
-// Resolve turns an account alias into the Breeze voice id.
+// Resolve turns an account alias into the provider voice ID.
 func (c *Client) Resolve(alias string) (string, error) {
 	if c == nil || !c.Enabled() {
 		if c != nil && c.configErr != nil {
@@ -208,13 +184,6 @@ func (c *Client) SelectedAlias(alias string) string {
 	return c.defaultName
 }
 
-func (c *Client) Timeout() time.Duration {
-	if c == nil || c.timeout <= 0 {
-		return 10 * time.Minute
-	}
-	return c.timeout
-}
-
 // CacheRevision identifies the effective generation parameters in this process.
 func (c *Client) CacheRevision(voice string) string {
 	target, err := c.Resolve(voice)
@@ -223,21 +192,17 @@ func (c *Client) CacheRevision(voice string) string {
 	}
 	digest := hmac.New(sha256.New, cacheRevisionKey)
 	payload := struct {
-		Target      string
-		Instruction string
-		CFGScale    float64
-		Seed        int
-	}{target, c.instruction, c.cfgScale, c.seed}
+		ChannelID      string
+		Revision       int64
+		Provider       string
+		FilterMarkdown bool
+		Target         string
+		Instruction    string
+		CFGScale       float64
+		Seed           int
+	}{c.channelID, c.revision, c.provider, c.filterMarkdown, target, c.instruction, c.cfgScale, c.seed}
 	if err := json.NewEncoder(digest).Encode(payload); err != nil {
 		return ""
 	}
 	return hex.EncodeToString(digest.Sum(nil))
-}
-
-// Instruction is the deployment's default delivery direction.
-func (c *Client) Instruction() string {
-	if c == nil {
-		return ""
-	}
-	return c.instruction
 }

@@ -105,7 +105,7 @@ func (state *checkpoint) interruptedToolResult(call model.ToolCallPart) (model.T
 	detail := toolNotDispatched
 	unknown := false
 	switch {
-	case localTaskTool(call.ToolName), call.ToolName == questionToolName,
+	case localTaskTool(call.ToolName), call.ToolName == "sleep", call.ToolName == questionToolName,
 		call.ToolName == "compress_context", call.ToolName == "fold_context", call.ToolName == faceExpressionToolName,
 		call.ToolName == finishSilentlyToolName, call.ToolName == skipReplyToolName:
 		detail = toolResultLost
@@ -127,6 +127,9 @@ func (state *checkpoint) recoverPending() bool {
 	var finalText strings.Builder
 	hasLocalCalls := false
 	for _, message := range pairedProviderTools(state.Staged) {
+		if message.Role == model.MessageRoleUser && message.Metadata != nil && message.Metadata.Kind == "context" {
+			state.History = append(state.History, message)
+		}
 		if message.Role != model.MessageRoleAssistant {
 			continue
 		}

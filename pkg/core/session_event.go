@@ -38,6 +38,16 @@ func (s *Session) Emit(ctx context.Context, kind string, payload any) error {
 	return s.emitLocked(kind, payload)
 }
 
+// CheckpointEvent persists activity that can arrive while the main model waits.
+func (s *Session) CheckpointEvent(ctx context.Context, kind string, payload any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.checkpointEventLocked(ctx, kind, payload)
+}
+
 func (s *Session) emitLocked(kind string, payload any) error {
 	raw, err := json.Marshal(payload)
 	if err != nil {

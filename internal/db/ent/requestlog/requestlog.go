@@ -16,6 +16,8 @@ const (
 	FieldID = "sequence"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
+	// FieldKind holds the string denoting the kind field in the database.
+	FieldKind = "kind"
 	// FieldAlias holds the string denoting the alias field in the database.
 	FieldAlias = "alias"
 	// FieldProtocol holds the string denoting the protocol field in the database.
@@ -73,6 +75,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldAccountID,
+	FieldKind,
 	FieldAlias,
 	FieldProtocol,
 	FieldState,
@@ -105,6 +108,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultKind holds the default value on creation for the "kind" field.
+	DefaultKind string
 	// DefaultStatus holds the default value on creation for the "status" field.
 	DefaultStatus int64
 	// DefaultFinishedAt holds the default value on creation for the "finished_at" field.
@@ -134,6 +139,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByAccountID orders the results by the account_id field.
 func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAccountID, opts...).ToFunc()
+}
+
+// ByKind orders the results by the kind field.
+func ByKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKind, opts...).ToFunc()
 }
 
 // ByAlias orders the results by the alias field.

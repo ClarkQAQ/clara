@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"clara/pkg/core"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -13,6 +14,9 @@ func (c Config) invalid(path, reason string) error {
 	return fmt.Errorf("configuration %s: %s: %s", originFor(c.Origins, path), path, reason)
 }
 func (c Config) validate() error {
+	if !core.ValidRuntime(c.RuntimeMode) {
+		return c.invalid("runtime_mode", "expected ultra, persistent or an empty string")
+	}
 	if c.AutoCompactContextPercent < 1 || c.AutoCompactContextPercent > 100 {
 		return c.invalid("auto_compact_context_percent", "must be between 1 and 100")
 	}

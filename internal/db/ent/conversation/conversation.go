@@ -47,6 +47,8 @@ const (
 	FieldModelAlias = "model_alias"
 	// FieldReasoningEffort holds the string denoting the reasoning_effort field in the database.
 	FieldReasoningEffort = "reasoning_effort"
+	// FieldRuntimeMode holds the string denoting the runtime_mode field in the database.
+	FieldRuntimeMode = "runtime_mode"
 	// FieldGroupID holds the string denoting the group_id field in the database.
 	FieldGroupID = "group_id"
 	// FieldManualOrder holds the string denoting the manual_order field in the database.
@@ -243,6 +245,7 @@ var Columns = []string{
 	FieldContextFloor,
 	FieldModelAlias,
 	FieldReasoningEffort,
+	FieldRuntimeMode,
 	FieldGroupID,
 	FieldManualOrder,
 	FieldAvatarPath,
@@ -293,6 +296,8 @@ var (
 	DefaultModelAlias string
 	// DefaultReasoningEffort holds the default value on creation for the "reasoning_effort" field.
 	DefaultReasoningEffort string
+	// DefaultRuntimeMode holds the default value on creation for the "runtime_mode" field.
+	DefaultRuntimeMode string
 	// DefaultGroupID holds the default value on creation for the "group_id" field.
 	DefaultGroupID string
 	// DefaultManualOrder holds the default value on creation for the "manual_order" field.
@@ -429,6 +434,11 @@ func ByModelAlias(opts ...sql.OrderTermOption) OrderOption {
 // ByReasoningEffort orders the results by the reasoning_effort field.
 func ByReasoningEffort(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReasoningEffort, opts...).ToFunc()
+}
+
+// ByRuntimeMode orders the results by the runtime_mode field.
+func ByRuntimeMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRuntimeMode, opts...).ToFunc()
 }
 
 // ByGroupID orders the results by the group_id field.

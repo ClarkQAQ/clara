@@ -11,7 +11,8 @@
     "space": "/spaces/:spaceId",
     "spacePage": "/spaces/:spaceId/pages/:pageId",
     "admin": "/admin",
-    "settings": "/settings"
+    "settings": "/settings",
+    "legacySecurityApiKey": "/settings/security/api-key"
   },
   "settings": {
     "account": "/settings/account",
@@ -19,10 +20,10 @@
     "securityPasskeys": "/settings/security/passkeys",
     "securitySessions": "/settings/security/sessions",
     "securityHistory": "/settings/security/history",
-    "securityApiKey": "/settings/security/api-key",
     "subscription": "/settings/subscription",
     "balance": "/settings/balance",
     "orders": "/settings/orders",
+    "redemptions": "/settings/redemptions",
     "usage": "/settings/usage",
     "general": "/settings/general",
     "appearance": "/settings/appearance",
@@ -34,6 +35,7 @@
   "admin": {
     "accounts": "/admin/accounts",
     "channels": "/admin/channels",
+    "toolChannels": "/admin/tool-channels",
     "models": "/admin/models",
     "subscriptions": "/admin/subscriptions",
     "balances": "/admin/balances",

@@ -163,7 +163,11 @@ func (s *Server) GetAPIKey(ctx context.Context, req *connect.Request[v1.GetAPIKe
 	if err != nil {
 		return nil, err
 	}
-	value, err := s.Auth.APIKey(ctx, account.ID)
+	getKey := s.Auth.APIKey
+	if req.Msg.ReadOnly {
+		getKey = s.Auth.LookupAPIKey
+	}
+	value, err := getKey(ctx, account.ID)
 	return securityResponse(&v1.GetAPIKeyResponse{LastFour: value.LastFour, CreatedAt: value.CreatedAt, Token: value.Token}, s.rpcError(ctx, err))
 }
 

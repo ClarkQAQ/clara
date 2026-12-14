@@ -177,6 +177,8 @@ type agentModel struct {
 	efforts           []string
 }
 
+func (m *agentModel) ReasoningLevels() []string { return slices.Clone(m.efforts) }
+
 func (m *agentModel) ModelLimits() (int64, int64, []string) {
 	return m.window, m.maxOutput, m.modalities
 }

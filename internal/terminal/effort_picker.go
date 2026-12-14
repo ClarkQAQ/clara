@@ -47,6 +47,10 @@ func (a *app) showEfforts(provider, name string, mode prompt.Mode, stagedAgent s
 	if same && profile.Allows(model.ReasoningEffort(current)) {
 		selected = current
 	}
+	if mode == prompt.Execute && meta.RuntimeMode != "" {
+		current = meta.RuntimeMode
+		selected = current
+	}
 	if mode == prompt.Execute && restoreAgent {
 		selected = stagedAgent
 	}
@@ -71,6 +75,20 @@ func (a *app) showEfforts(provider, name string, mode prompt.Mode, stagedAgent s
 			p.selected = i
 		}
 		p.items = append(p.items, choice{id: string(level), label: text, description: description})
+	}
+	if mode == prompt.Execute {
+		for _, item := range []choice{
+			{id: "ultra", label: "Ultra", description: "Parallel delegation"},
+			{id: "persistent", label: "Persistent ∞", description: "Ultra + checks and fixes"},
+		} {
+			if item.id == current {
+				item.label += " (current)"
+			}
+			if item.id == selected {
+				p.selected = len(p.items)
+			}
+			p.items = append(p.items, item)
+		}
 	}
 	a.picker = p
 }

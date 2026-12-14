@@ -89,6 +89,7 @@ func (s *Session) Messages() []model.Message {
 
 // Run is a cancellable foreground turn.
 type Run struct {
+	wake    chan struct{}
 	ID      string
 	cancel  context.CancelFunc
 	done    chan struct{}
@@ -163,6 +164,10 @@ func (r *Run) queue(message model.Message, follow bool) error {
 	if err := s.saveLocked(persist); err != nil {
 		s.state.Queued = previous
 		return err
+	}
+	select {
+	case r.wake <- struct{}{}:
+	default:
 	}
 	return nil
 }
@@ -261,7 +266,7 @@ func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error)
 			break
 		}
 	}
-	run := &Run{ID: id.New("run"), done: make(chan struct{}), session: s, ctx: ctx, capture: call.CaptureInput}
+	run := &Run{wake: make(chan struct{}, 1), ID: id.New("run"), done: make(chan struct{}), session: s, ctx: ctx, capture: call.CaptureInput}
 	// An explicit prompt follows supplied history (including a task history fork).
 	// Otherwise the trailing user messages are a single submitted batch.
 	at := len(input)
@@ -358,6 +363,29 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 		}
 		return nil
 	}
+	if review := call.BeforeFinish; review != nil {
+		pending := func() bool {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			for _, in := range s.state.Queued {
+				if in.Message.Metadata != nil && in.Message.Metadata.Kind == "steering" {
+					return true
+				}
+			}
+			return false
+		}
+		call.BeforeFinish = func(ctx context.Context, history []Message, candidate string) (FinishDecision, error) {
+			recheck := FinishDecision{Feedback: "New instructions arrived. Reconcile them before finishing."}
+			if pending() {
+				return recheck, nil
+			}
+			result, err := review(ctx, history, candidate)
+			if pending() {
+				return recheck, nil
+			}
+			return result, err
+		}
+	}
 	hostSteer, hostFollow := call.Steer, call.FollowUp
 	var queueErr error
 	drain := func(idle bool) []model.Message {
@@ -378,7 +406,24 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 		}
 		return items
 	}
-	call.Steer = func() []model.Message { return drain(false) }
+	call.Steer = func() []model.Message {
+		if call.RestUntil != nil {
+			if delay := time.Until(call.RestUntil()); delay > 0 {
+				timer := time.NewTimer(delay)
+				select {
+				case <-ctx.Done():
+				case <-timer.C:
+				case <-run.wake:
+				}
+				timer.Stop()
+			}
+			select {
+			case <-run.wake:
+			default:
+			}
+		}
+		return drain(false)
+	}
 	call.FollowUp = func() []model.Message { return drain(true) }
 	hostChunk, hostDelivery := call.OnChunk, call.deliveredChunk
 	call.chunkDelivery = func(part model.StreamPart) chunkDelivery {

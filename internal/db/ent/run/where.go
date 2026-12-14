@@ -104,6 +104,16 @@ func ReasoningEffort(v string) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldReasoningEffort, v))
 }
 
+// RuntimeMode applies equality check predicate on the "runtime_mode" field. It's identical to RuntimeModeEQ.
+func RuntimeMode(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldRuntimeMode, v))
+}
+
+// WakeAt applies equality check predicate on the "wake_at" field. It's identical to WakeAtEQ.
+func WakeAt(v int64) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldWakeAt, v))
+}
+
 // PlanMode applies equality check predicate on the "plan_mode" field. It's identical to PlanModeEQ.
 func PlanMode(v bool) predicate.Run {
 	return predicate.Run(sql.FieldEQ(FieldPlanMode, v))
@@ -542,6 +552,111 @@ func ReasoningEffortEqualFold(v string) predicate.Run {
 // ReasoningEffortContainsFold applies the ContainsFold predicate on the "reasoning_effort" field.
 func ReasoningEffortContainsFold(v string) predicate.Run {
 	return predicate.Run(sql.FieldContainsFold(FieldReasoningEffort, v))
+}
+
+// RuntimeModeEQ applies the EQ predicate on the "runtime_mode" field.
+func RuntimeModeEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldRuntimeMode, v))
+}
+
+// RuntimeModeNEQ applies the NEQ predicate on the "runtime_mode" field.
+func RuntimeModeNEQ(v string) predicate.Run {
+	return predicate.Run(sql.FieldNEQ(FieldRuntimeMode, v))
+}
+
+// RuntimeModeIn applies the In predicate on the "runtime_mode" field.
+func RuntimeModeIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldIn(FieldRuntimeMode, vs...))
+}
+
+// RuntimeModeNotIn applies the NotIn predicate on the "runtime_mode" field.
+func RuntimeModeNotIn(vs ...string) predicate.Run {
+	return predicate.Run(sql.FieldNotIn(FieldRuntimeMode, vs...))
+}
+
+// RuntimeModeGT applies the GT predicate on the "runtime_mode" field.
+func RuntimeModeGT(v string) predicate.Run {
+	return predicate.Run(sql.FieldGT(FieldRuntimeMode, v))
+}
+
+// RuntimeModeGTE applies the GTE predicate on the "runtime_mode" field.
+func RuntimeModeGTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldGTE(FieldRuntimeMode, v))
+}
+
+// RuntimeModeLT applies the LT predicate on the "runtime_mode" field.
+func RuntimeModeLT(v string) predicate.Run {
+	return predicate.Run(sql.FieldLT(FieldRuntimeMode, v))
+}
+
+// RuntimeModeLTE applies the LTE predicate on the "runtime_mode" field.
+func RuntimeModeLTE(v string) predicate.Run {
+	return predicate.Run(sql.FieldLTE(FieldRuntimeMode, v))
+}
+
+// RuntimeModeContains applies the Contains predicate on the "runtime_mode" field.
+func RuntimeModeContains(v string) predicate.Run {
+	return predicate.Run(sql.FieldContains(FieldRuntimeMode, v))
+}
+
+// RuntimeModeHasPrefix applies the HasPrefix predicate on the "runtime_mode" field.
+func RuntimeModeHasPrefix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasPrefix(FieldRuntimeMode, v))
+}
+
+// RuntimeModeHasSuffix applies the HasSuffix predicate on the "runtime_mode" field.
+func RuntimeModeHasSuffix(v string) predicate.Run {
+	return predicate.Run(sql.FieldHasSuffix(FieldRuntimeMode, v))
+}
+
+// RuntimeModeEqualFold applies the EqualFold predicate on the "runtime_mode" field.
+func RuntimeModeEqualFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldEqualFold(FieldRuntimeMode, v))
+}
+
+// RuntimeModeContainsFold applies the ContainsFold predicate on the "runtime_mode" field.
+func RuntimeModeContainsFold(v string) predicate.Run {
+	return predicate.Run(sql.FieldContainsFold(FieldRuntimeMode, v))
+}
+
+// WakeAtEQ applies the EQ predicate on the "wake_at" field.
+func WakeAtEQ(v int64) predicate.Run {
+	return predicate.Run(sql.FieldEQ(FieldWakeAt, v))
+}
+
+// WakeAtNEQ applies the NEQ predicate on the "wake_at" field.
+func WakeAtNEQ(v int64) predicate.Run {
+	return predicate.Run(sql.FieldNEQ(FieldWakeAt, v))
+}
+
+// WakeAtIn applies the In predicate on the "wake_at" field.
+func WakeAtIn(vs ...int64) predicate.Run {
+	return predicate.Run(sql.FieldIn(FieldWakeAt, vs...))
+}
+
+// WakeAtNotIn applies the NotIn predicate on the "wake_at" field.
+func WakeAtNotIn(vs ...int64) predicate.Run {
+	return predicate.Run(sql.FieldNotIn(FieldWakeAt, vs...))
+}
+
+// WakeAtGT applies the GT predicate on the "wake_at" field.
+func WakeAtGT(v int64) predicate.Run {
+	return predicate.Run(sql.FieldGT(FieldWakeAt, v))
+}
+
+// WakeAtGTE applies the GTE predicate on the "wake_at" field.
+func WakeAtGTE(v int64) predicate.Run {
+	return predicate.Run(sql.FieldGTE(FieldWakeAt, v))
+}
+
+// WakeAtLT applies the LT predicate on the "wake_at" field.
+func WakeAtLT(v int64) predicate.Run {
+	return predicate.Run(sql.FieldLT(FieldWakeAt, v))
+}
+
+// WakeAtLTE applies the LTE predicate on the "wake_at" field.
+func WakeAtLTE(v int64) predicate.Run {
+	return predicate.Run(sql.FieldLTE(FieldWakeAt, v))
 }
 
 // PlanModeEQ applies the EQ predicate on the "plan_mode" field.

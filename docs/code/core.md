@@ -204,6 +204,14 @@ throughout a local day; do not add precision to trigger a new delta every step.
 Other existing Fragment/Window and string-based prompt APIs remain available.
 
 
+## Runtime modes
+
+`prompt.Config.RuntimeMode` selects workflows independently of the model provider. The main agent loads the `ultra` workflow for parallel delegation in both Ultra and Persistent. Persistent also loads the `persistent` workflow for continued execution and independent verification. Child agents and standalone reviewers do not load either workflow.
+
+`tool.Runtime.Bind` installs a finish review on `core.AgentStreamCall`. Both modes collect local child results before delivery. Persistent then runs independent verification during execution. Hosts include `Runtime.Step` in prompt preparation, expose `Runtime.Sleep` during persistent execution and checkpoint `RuntimeState` with the turn.
+
+Core buffers candidate text until review. A finish decision can accept the answer, supply private feedback for the next step, or replace the answer with a blocker. Each independent verifier starts with a fresh task context and reports `passed`, `needs_work`, `waiting` or `blocked` with evidence. The parent can continue without creating a new user turn. The 24-hour work window refreshes every 12 hours. A waiting Cloud turn releases its worker until a saved wake time or steering input. Code uses a cancellable in-process timer.
+
 ## Delegated task contracts
 
 `tool.SpawnAgent` starts a child asynchronously; `tool.RunTask` starts one and

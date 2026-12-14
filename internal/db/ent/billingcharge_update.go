@@ -113,6 +113,41 @@ func (_u *BillingChargeUpdate) SetNillableBalanceAmount(v *string) *BillingCharg
 	return _u
 }
 
+// SetKind sets the "kind" field.
+func (_u *BillingChargeUpdate) SetKind(v string) *BillingChargeUpdate {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *BillingChargeUpdate) SetNillableKind(v *string) *BillingChargeUpdate {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetQuantity sets the "quantity" field.
+func (_u *BillingChargeUpdate) SetQuantity(v int64) *BillingChargeUpdate {
+	_u.mutation.ResetQuantity()
+	_u.mutation.SetQuantity(v)
+	return _u
+}
+
+// SetNillableQuantity sets the "quantity" field if the given value is not nil.
+func (_u *BillingChargeUpdate) SetNillableQuantity(v *int64) *BillingChargeUpdate {
+	if v != nil {
+		_u.SetQuantity(*v)
+	}
+	return _u
+}
+
+// AddQuantity adds value to the "quantity" field.
+func (_u *BillingChargeUpdate) AddQuantity(v int64) *BillingChargeUpdate {
+	_u.mutation.AddQuantity(v)
+	return _u
+}
+
 // SetModelAlias sets the "model_alias" field.
 func (_u *BillingChargeUpdate) SetModelAlias(v string) *BillingChargeUpdate {
 	_u.mutation.SetModelAlias(v)
@@ -245,6 +280,15 @@ func (_u *BillingChargeUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.BalanceAmount(); ok {
 		_spec.SetField(billingcharge.FieldBalanceAmount, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(billingcharge.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Quantity(); ok {
+		_spec.SetField(billingcharge.FieldQuantity, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedQuantity(); ok {
+		_spec.AddField(billingcharge.FieldQuantity, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.ModelAlias(); ok {
 		_spec.SetField(billingcharge.FieldModelAlias, field.TypeString, value)
@@ -390,6 +434,41 @@ func (_u *BillingChargeUpdateOne) SetNillableBalanceAmount(v *string) *BillingCh
 	if v != nil {
 		_u.SetBalanceAmount(*v)
 	}
+	return _u
+}
+
+// SetKind sets the "kind" field.
+func (_u *BillingChargeUpdateOne) SetKind(v string) *BillingChargeUpdateOne {
+	_u.mutation.SetKind(v)
+	return _u
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_u *BillingChargeUpdateOne) SetNillableKind(v *string) *BillingChargeUpdateOne {
+	if v != nil {
+		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetQuantity sets the "quantity" field.
+func (_u *BillingChargeUpdateOne) SetQuantity(v int64) *BillingChargeUpdateOne {
+	_u.mutation.ResetQuantity()
+	_u.mutation.SetQuantity(v)
+	return _u
+}
+
+// SetNillableQuantity sets the "quantity" field if the given value is not nil.
+func (_u *BillingChargeUpdateOne) SetNillableQuantity(v *int64) *BillingChargeUpdateOne {
+	if v != nil {
+		_u.SetQuantity(*v)
+	}
+	return _u
+}
+
+// AddQuantity adds value to the "quantity" field.
+func (_u *BillingChargeUpdateOne) AddQuantity(v int64) *BillingChargeUpdateOne {
+	_u.mutation.AddQuantity(v)
 	return _u
 }
 
@@ -555,6 +634,15 @@ func (_u *BillingChargeUpdateOne) sqlSave(ctx context.Context) (_node *BillingCh
 	}
 	if value, ok := _u.mutation.BalanceAmount(); ok {
 		_spec.SetField(billingcharge.FieldBalanceAmount, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Kind(); ok {
+		_spec.SetField(billingcharge.FieldKind, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Quantity(); ok {
+		_spec.SetField(billingcharge.FieldQuantity, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedQuantity(); ok {
+		_spec.AddField(billingcharge.FieldQuantity, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.ModelAlias(); ok {
 		_spec.SetField(billingcharge.FieldModelAlias, field.TypeString, value)

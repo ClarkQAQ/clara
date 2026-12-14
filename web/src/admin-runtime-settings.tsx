@@ -1,15 +1,14 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { api } from './api'
 import { ConfirmAction } from './dialog'
 import { DisplayError, errorMessage } from './errors'
-import { RoundedTextarea, Switch } from './form-controls'
-import { PlusIcon, TrashIcon } from './openai-icons'
+import { Switch } from './form-controls'
 import { field, PanelStatus, usePanel } from './panels'
 import { usePwaUpdateGuard } from './pwa'
 import { SettingRow, SettingsGroup } from './settings-components'
-import { NostrAdmission, type RuntimeSettings, type RuntimeSpeechSettings } from './rpc/cloud/v1/runtime_settings_pb'
-import { ByteSizeInput, DurationInput } from './admin-settings-inputs'
+import { NostrAdmission, type RuntimeSettings } from './rpc/cloud/v1/runtime_settings_pb'
+import { ByteSizeInput, DurationInput, IntegerSetting } from './admin-settings-inputs'
 import { byteSizeSetting, durationNanoseconds, durationSetting, settingInteger } from './admin-settings-values'
 import './admin-runtime-settings.css'
 
@@ -21,12 +20,12 @@ const nostrAdmissions = [
 ] as const
 
 function completeSettings(settings?: RuntimeSettings) {
-  if (!settings?.account || !settings.agent || !settings.storage || !settings.speech) {
+  if (!settings?.account || !settings.agent || !settings.storage) {
     throw new DisplayError('运行设置响应不完整')
   }
   return {
     revision: settings.revision, account: settings.account, agent: settings.agent,
-    storage: settings.storage, speech: settings.speech, speechConfigured: settings.speechConfigured,
+    storage: settings.storage,
     nostrAuthzenConfigured: settings.nostrAuthzenConfigured,
   }
 }
@@ -114,7 +113,7 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
     if (feedback && !feedback.error) setFeedback(undefined)
   }
 
-  const {account, agent, storage, speech} = settings
+  const {account, agent, storage} = settings
   const nostrAdmission = account.nostrAdmission ?? NostrAdmission.OFF
   return <form className="admin-runtime-settings" aria-label="运行设置" onSubmit={submit} onChange={edited}>
     <fieldset className="runtime-groups" key={reset} disabled={Boolean(busy)}>
@@ -148,11 +147,6 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
           <DurationInput name="trashRetention" label="回收站保留时长" value={storage.trashRetention} />
         </SettingRow>
       </SettingsGroup>
-
-      <SettingsGroup title="语音输出" variant="card">
-        {!settings.speechConfigured && <p role="status" className="subtle runtime-speech-status">语音服务未配置</p>}
-        <SpeechFields settings={speech} edited={edited} />
-      </SettingsGroup>
     </fieldset>
 
     <div className="runtime-actions">
@@ -176,16 +170,6 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   </form>
 }
 
-function IntegerSetting({name, label, value, positive, signed, unlimited}: {
-  name: string; label: string; value: bigint; positive?: boolean; signed?: boolean; unlimited?: boolean
-}) {
-  const id = useId()
-  return <SettingRow label={label} controlId={id} description={unlimited ? '不限填 0' : undefined} className="runtime-setting-field">
-    <input id={id} name={name} type="number" inputMode={signed ? undefined : 'numeric'} step="1"
-      min={signed ? undefined : positive ? 1 : 0} required defaultValue={String(value)} />
-  </SettingRow>
-}
-
 function runtimePatch(form: FormData) {
   return {
     account: {
@@ -201,81 +185,5 @@ function runtimePatch(form: FormData) {
       maxFileBytes: byteSizeSetting(form, 'maxFileBytes', '单文件上限', 1n),
       trashRetention: durationSetting(form, 'trashRetention', '回收站保留时长', millisecond),
     },
-    speech: speechValues(form),
   }
-}
-
-function speechValues(form: FormData) {
-  const aliases = form.getAll('voiceAlias')
-  const ids = form.getAll('voiceId')
-  const voices = aliases.map((alias, index) => ({alias: String(alias).trim(), id: String(ids[index]).trim()}))
-  const seenAliases = new Set<string>()
-  for (const [index, {alias, id}] of voices.entries()) {
-    if (!/^[\p{L}\p{N}\p{M}_-]{1,64}$/u.test(alias) || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
-      throw new DisplayError(`第 ${index + 1} 个音色的别名或 ID 格式无效`)
-    }
-    if (seenAliases.has(alias)) throw new DisplayError(`音色别名「${alias}」重复`)
-    seenAliases.add(alias)
-  }
-  const cfgScale = Number(field(form, 'cfgScale'))
-  if (!Number.isFinite(cfgScale) || cfgScale < 0) throw new DisplayError('引导强度须为非负有限数值')
-  return {
-    voices, defaultVoice: voices[Number(field(form, 'defaultVoice'))]?.alias ?? '',
-    instruction: field(form, 'instruction'), cfgScale,
-    seed: settingInteger(field(form, 'seed'), '采样种子', -9223372036854775808n),
-    requestTimeout: durationSetting(form, 'requestTimeout', '请求超时'),
-    maxAudioBytes: byteSizeSetting(form, 'maxAudioBytes', '单段音频上限'),
-  }
-}
-
-function SpeechFields({settings, edited}: {settings: RuntimeSpeechSettings; edited: () => void}) {
-  const id = useId()
-  const [voices, setVoices] = useState(() => settings.voices.map((voice, key) => ({alias: voice.alias, id: voice.id, key})))
-  const [defaultKey, setDefaultKey] = useState(() => voices.find(voice => voice.alias === settings.defaultVoice)?.key)
-  const nextKey = useRef(voices.length)
-  const defaultIndex = Math.max(0, voices.findIndex(voice => voice.key === defaultKey))
-
-  function rename(key: number, alias: string) {
-    setVoices(current => current.map(voice => voice.key === key ? {...voice, alias} : voice))
-  }
-
-  return <>
-    <div className="runtime-voices">
-      <div className="runtime-voices-heading">
-        <h3>音色</h3>
-        <button type="button" className="chip" onClick={() => {
-          const key = nextKey.current++
-          setVoices(current => [...current, {alias: '', id: '', key}])
-          edited()
-        }}><PlusIcon />添加音色</button>
-      </div>
-      {voices.map((voice, index) => <div className="runtime-voice-row" key={voice.key}>
-        <label>别名<input name="voiceAlias" required value={voice.alias} onChange={event => rename(voice.key, event.target.value)} /></label>
-        <label>音色 ID<input name="voiceId" required defaultValue={voice.id} /></label>
-        <button type="button" className="icon" aria-label={`移除音色 ${voice.alias || index + 1}`}
-          onClick={() => {
-            setVoices(current => current.filter(item => item.key !== voice.key))
-            edited()
-          }}><TrashIcon /></button>
-      </div>)}
-    </div>
-    {voices.length > 0 && <SettingRow label="默认音色" controlId={`${id}-voice`} className="runtime-setting-field">
-      <select id={`${id}-voice`} name="defaultVoice" value={defaultIndex} onChange={event => setDefaultKey(voices[Number(event.target.value)].key)}>
-        {voices.map((voice, index) => <option key={voice.key} value={index}>{voice.alias || `音色 ${index + 1}`}</option>)}
-      </select>
-    </SettingRow>}
-    <SettingRow label="朗读指令" controlId={`${id}-instruction`} className="runtime-setting-field">
-      <RoundedTextarea id={`${id}-instruction`} name="instruction" rows={2} defaultValue={settings.instruction} />
-    </SettingRow>
-    <SettingRow label="引导强度（CFG）" controlId={`${id}-cfg`} className="runtime-setting-field">
-      <input id={`${id}-cfg`} name="cfgScale" type="number" step="any" min="0" required defaultValue={settings.cfgScale} />
-    </SettingRow>
-    <IntegerSetting name="seed" label="采样种子" value={settings.seed} signed />
-    <SettingRow label="请求超时" className="runtime-setting-field">
-      <DurationInput name="requestTimeout" label="请求超时" value={settings.requestTimeout} />
-    </SettingRow>
-    <SettingRow label="单段音频上限" description="不限填 0" className="runtime-setting-field">
-      <ByteSizeInput name="maxAudioBytes" label="单段音频上限" value={settings.maxAudioBytes} />
-    </SettingRow>
-  </>
 }

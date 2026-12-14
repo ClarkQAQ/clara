@@ -14,15 +14,15 @@ When testing a restore, use a separate database and blob location with the origi
 
 ## Move selected administration settings
 
-Open **Administration → Backup and restore** to download selected accounts, model channels, models and their prices, runtime settings, the billing catalog, or log retention settings as JSON. The file stores account password hashes and channel credentials in plaintext. Keep it with your other deployment credentials. Export and import support files up to 32 MiB.
+Open **Administration → Backup and restore** to download selected accounts, model channels, models and their prices, tool channels, runtime settings, the billing catalog, or log retention settings as JSON. The file stores account password hashes and channel credentials in plaintext. Keep it with your other deployment credentials. Export and import support files up to 32 MiB.
 
 On the destination, sign in as an administrator, select the file and sections, and review the preview before importing. To keep both the destination bootstrap administrator and the source administrator, create the bootstrap account with a different email address. Accounts, channels, and models match by ID. Enable overwrite to replace matching records. Importing runtime settings, the billing catalog, or log retention settings replaces the selected configuration. New retention rules can prune existing logs immediately.
 
-Import model channels alongside models unless the required channels and keys already exist at the destination. OIDC sign-in requires the same issuer, and passkeys require the same relying party ID. The destination uses its own deployment key to encrypt imported credentials. Use the installation backup above to recover conversations, files, sessions, subscriptions, balances, redemption codes, payment preferences, orders, and billing history.
+Import model channels alongside models unless the required channels and keys already exist at the destination. A billing catalog requires its referenced tool channels on the destination or in the same import. Tool channel imports require a matching billing currency. OIDC sign-in requires the same issuer, and passkeys require the same relying party ID. The destination uses its own deployment key to encrypt imported credentials. Use the installation backup above to recover conversations, files, sessions, subscriptions, balances, redemption codes, payment preferences, orders, and billing history.
 
 The billing catalog includes base entitlements, subscription tiers and offers, the default tier for new accounts, and top-up options. Importing a catalog with tiers or top-up options requires the same billing currency. Catalog changes apply to active subscriptions that reference matching tier IDs. Newly imported accounts receive the default tier from the imported catalog or, when that section is omitted, from the destination. Existing accounts keep their subscriptions. Older JSON files that include subscription settings or storage quotas expose a separate billing catalog section in the import preview.
 
-Account exports store `/v1` API key digests. A key restored from a digest authenticates existing clients until the owner opens the API key settings or calls `GetAPIKey`. That first read issues a copyable replacement and invalidates the restored key. Importing an older account record without a key issues a new key and replaces any key on the overwritten account.
+Account exports store `/v1` API key digests. A key restored from a digest continues to authenticate existing clients when the owner opens Account security. The page uses `GetAPIKey` with `readOnly` enabled. Explicit rotation or a call to `GetAPIKey` without `readOnly` issues a copyable replacement and invalidates the restored key. Importing an older account record without a key issues a new key and replaces any key on the overwritten account.
 
 The installation backup preserves authenticator enrollment and keeps previously saved recovery codes usable. Account JSON imports for new accounts require setting up the authenticator app on the destination. For existing accounts, imports retain the current authenticator enrollment.
 
@@ -31,6 +31,10 @@ The installation backup preserves authenticator enrollment and keeps previously 
 Cloud initializes the current Ent schema on startup and applies supported schema changes. Follow any separate data migration procedure listed in the release notes. Older prerelease storage layouts require the intermediate releases that support them.
 
 If the new release changes persisted data in a way the previous binary cannot read, restore the matching database, blobs, and configuration before restarting the previous version.
+
+### Search, speech, and document recognition
+
+Recreate previous Cloud search and Breeze configurations as [tool channels](configuration.md#tool-channels). Cloud does not import the previous environment variables or global voice settings. Enable the features, set prices, and assign channels to base entitlements and subscription tiers. Earlier backup files remain readable. Importing their runtime settings preserves the destination's tool switches.
 
 ### Subscription tiers and balance history
 

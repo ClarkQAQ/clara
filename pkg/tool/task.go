@@ -30,23 +30,27 @@ func InPlanMode(ctx context.Context) bool {
 }
 
 type TaskSpec struct {
-	Name      string `json:"task_name"`
-	Role      string `json:"role"`
-	Message   string `json:"message"`
-	Model     string `json:"model,omitempty"`
-	Reasoning string `json:"reasoning,omitempty"`
-	Fork      bool   `json:"fork_history,omitempty"`
+	DisplayName  string `json:"display_name,omitempty"`
+	verification *Verification
+	Name         string `json:"task_name"`
+	Role         string `json:"role"`
+	Message      string `json:"message"`
+	Model        string `json:"model,omitempty"`
+	Reasoning    string `json:"reasoning,omitempty"`
+	Fork         bool   `json:"fork_history,omitempty"`
 	// ResumeSessionID identifies an existing session for a configured external ACP role.
 	ResumeSessionID string `json:"resume_session_id,omitempty"`
 }
 
 type TaskInfo struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Role   string `json:"role"`
-	Status string `json:"status"`
-	Result string `json:"result,omitempty"`
-	Error  string `json:"error,omitempty"`
+	DisplayName string `json:"display_name,omitempty"`
+	Path        string `json:"path,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Role        string `json:"role"`
+	Status      string `json:"status"`
+	Result      string `json:"result,omitempty"`
+	Error       string `json:"error,omitempty"`
 }
 
 type TaskBackend interface {
@@ -59,10 +63,12 @@ type TaskBackend interface {
 }
 
 type TaskSetup struct {
-	MaxRetries *int
-	OnRetry    func(context.Context, *core.ProviderError, time.Duration)
-	Model      model.LanguageModel
-	Tools      []Tool
+	ModelName, RuntimeMode string
+	Effort                 string
+	MaxRetries             *int
+	OnRetry                func(context.Context, *core.ProviderError, time.Duration)
+	Model                  model.LanguageModel
+	Tools                  []Tool
 	// DynamicToolNames permits preparation-time tools, bounded by the parent scope.
 	DynamicToolNames []string
 	Instructions     string
@@ -82,6 +88,9 @@ type TaskManager struct {
 }
 
 type ScopeOptions struct {
+	Event        func(context.Context, TaskEvent) error
+	OnJoin       func(active bool)
+	Usage        func(context.Context, model.Usage) error
 	AllowedTools []string
 	History      func() []model.Message
 	Authorize    core.ToolAuthorizer
@@ -89,6 +98,11 @@ type ScopeOptions struct {
 }
 
 type TaskScope struct {
+	trace    *taskTrace
+	path     string
+	parent   *TaskScope
+	wake     chan struct{}
+	mail     []TaskInfo
 	manager  *TaskManager
 	lifetime context.Context
 	cancel   context.CancelFunc
@@ -98,14 +112,15 @@ type TaskScope struct {
 }
 
 type taskEntry struct {
-	parent     string
-	info       TaskInfo
-	child      *TaskScope
-	session    *core.Session
-	run        *core.Run
-	done       chan struct{}
-	call       core.AgentStreamCall
-	publishErr error
+	verification *Verification
+	parent       string
+	info         TaskInfo
+	child        *TaskScope
+	session      *core.Session
+	run          *core.Run
+	done         chan struct{}
+	call         core.AgentStreamCall
+	publishErr   error
 }
 
 func NewTaskManager(build TaskFactory, concurrency, depth int) *TaskManager {
@@ -124,7 +139,7 @@ func (m *TaskManager) Scope(ctx context.Context, parent string, options ScopeOpt
 	if parent == "" {
 		parent = id.New("scope")
 	}
-	return &TaskScope{manager: m, lifetime: lifetime, cancel: cancel, id: parent, options: options}
+	return &TaskScope{path: "/root", wake: make(chan struct{}, 1), manager: m, lifetime: lifetime, cancel: cancel, id: parent, options: options}
 }
 
 func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) {
@@ -159,13 +174,13 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		m.mu.Unlock()
 		return TaskInfo{}, errs.New(errs.CodeBusy, "all child agent slots are occupied; wait_agent for an existing task before spawning another")
 	}
-	info := TaskInfo{ID: id.New("task"), Name: spec.Name, Role: spec.Role, Status: "starting"}
-	entry := &taskEntry{parent: s.id, info: info, done: make(chan struct{})}
+	info := TaskInfo{DisplayName: strings.TrimSpace(spec.DisplayName), Path: s.path + "/" + spec.Name, ID: id.New("task"), Name: spec.Name, Role: spec.Role, Status: "starting"}
+	entry := &taskEntry{verification: spec.verification, parent: s.id, info: info, done: make(chan struct{})}
 	m.tasks[info.ID] = entry
 	m.mu.Unlock()
 
 	lifetime, cancel := context.WithCancel(s.lifetime)
-	child := &TaskScope{manager: m, lifetime: lifetime, cancel: cancel, id: info.ID, depth: s.depth + 1, options: s.options}
+	child := &TaskScope{path: info.Path, parent: s, wake: make(chan struct{}, 1), manager: m, lifetime: lifetime, cancel: cancel, id: info.ID, depth: s.depth + 1, options: s.options}
 	ready := false
 	defer func() {
 		if !ready {
@@ -185,6 +200,11 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		return TaskInfo{}, errs.New(errs.CodeInvalidArgument, "task factory returned no model")
 	}
 	initial := s.filter(setup.Tools)
+	var report Tool
+	if spec.verification != nil {
+		report = reportVerification(spec.verification)
+		initial = append(initial, report)
+	}
 	child.options.AllowedTools = toolNames(initial)
 	for _, name := range setup.DynamicToolNames {
 		if slices.Contains(s.options.AllowedTools, name) && !slices.Contains(child.options.AllowedTools, name) {
@@ -221,6 +241,13 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		return TaskInfo{}, err
 	}
 	child.options.History = conversation.Messages
+	child.trace = newTaskTrace(lifetime, child.options.Event, info, s.path)
+	child.options.OnJoin = nil
+	if child.trace != nil {
+		child.options.OnJoin = func(active bool) { child.trace.activity("task.wait", active) }
+		child.trace.identity.Model, child.trace.identity.RuntimeMode = setup.ModelName, setup.RuntimeMode
+		child.trace.verifier = spec.verification != nil
+	}
 	var planning bool
 	call := core.AgentStreamCall{AuthorizeTool: authorize, PrepareStep: func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 		// Follow-ups wait until idle. Apply their mode only when the input reaches the model.
@@ -234,6 +261,12 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 			}
 		}
 		ctx = WithPlanMode(ctx, planning)
+		if child.trace != nil {
+			if err := child.trace.prepare(step); err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+			ctx = context.WithValue(ctx, taskChangesKey{}, &child.trace.changes)
+		}
 		if setup.PrepareStep == nil {
 			return ctx, core.PrepareStepResult{}, nil
 		}
@@ -245,6 +278,9 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 		}
 		if prepared.Tools != nil {
 			prepared.Tools = child.filter(prepared.Tools)
+			if report != nil {
+				prepared.Tools = append(prepared.Tools, report)
+			}
 		}
 		return stepCtx, prepared, err
 	}}
@@ -256,25 +292,42 @@ func (s *TaskScope) Spawn(ctx context.Context, spec TaskSpec) (TaskInfo, error) 
 			return setup.CaptureInput(ctx, input)
 		}
 	}
-	// Local tasks publish only their final result, so a retry can discard partial output.
+	// A trace replaces this reset callback when live previews are enabled.
 	call.OnStreamReset = func() error { return nil }
 	if setup.OnRetry != nil {
 		call.OnRetry = func(err *core.ProviderError, delay time.Duration) {
 			setup.OnRetry(lifetime, err, delay)
 		}
 	}
+	if child.trace != nil && setup.MaxRetries != nil && *setup.MaxRetries > 0 {
+		child.trace.observeRetries(&call, *setup.MaxRetries)
+	}
+	if setup.Effort != "" {
+		spec.Reasoning = setup.Effort
+	}
 	if spec.Reasoning != "" {
 		effort := model.ReasoningEffort(spec.Reasoning)
 		call.ProviderOptions.ReasoningEffort = &effort
+	}
+	child.observe(&call)
+	if spec.Role == "general" {
+		call.BeforeFinish = child.join
 	}
 	input := call
 	input.Prompt = spec.Message
 	if spec.Fork && s.options.History != nil {
 		input.Messages = s.options.History()
 	}
+	brief := spec.Message
+	if spec.verification != nil {
+		brief = "Independently check the request, work and evidence."
+	}
+	if err := child.trace.begin("started", brief); err != nil {
+		return TaskInfo{}, errors.Join(err, conversation.Close(context.WithoutCancel(ctx)))
+	}
 	run, err := conversation.Start(WithPlanMode(lifetime, InPlanMode(ctx)), input)
 	if err != nil {
-		return TaskInfo{}, errors.Join(err, conversation.Close(context.WithoutCancel(ctx)))
+		return TaskInfo{}, errors.Join(err, child.trace.finish("failed", err.Error()), conversation.Close(context.WithoutCancel(ctx)))
 	}
 	info.Status = "running"
 	m.mu.Lock()
@@ -355,9 +408,20 @@ func (s *TaskScope) finish(entry *taskEntry, run *core.Run) {
 			info.Result = strings.ToValidUTF8(info.Result[:64<<10], "") + "\n[result truncated]"
 		}
 	}
-	publishErr := s.publish(info)
+	if v := entry.verification; v != nil && v.Status != "" {
+		raw, _ := json.Marshal(v)
+		info.Result = string(raw)
+	}
+	text := info.Result
+	if info.Error != "" {
+		text = info.Error
+	}
+	publishErr := errors.Join(s.publish(info), entry.child.trace.finish(info.Status, text))
 	m.mu.Lock()
 	entry.info, entry.publishErr = info, publishErr
+	if m.tasks[info.ID] == entry && entry.verification == nil {
+		s.notifyLocked(info)
+	}
 	<-m.slots
 	close(entry.done)
 	m.mu.Unlock()
@@ -374,7 +438,7 @@ func (s *TaskScope) publish(info TaskInfo) error {
 
 func (s *TaskScope) lookupLocked(target string) *taskEntry {
 	for _, entry := range s.manager.tasks {
-		if entry.parent == s.id && (entry.info.ID == target || entry.info.Name == target) {
+		if entry.parent == s.id && (entry.info.ID == target || entry.info.Name == target || entry.info.Path == target) {
 			return entry
 		}
 	}
@@ -390,38 +454,90 @@ func (s *TaskScope) Send(ctx context.Context, target, text string, follow bool) 
 	}
 	m := s.manager
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	if !follow && s.parent != nil && (target == s.parent.path || target == "parent") {
+		self := m.tasks[s.id]
+		if self == nil {
+			m.mu.Unlock()
+			return errs.ErrNotFound
+		}
+		info := self.info
+		info.Status, info.Result = "message", text
+		s.parent.notifyLocked(info)
+		m.mu.Unlock()
+		return s.trace.message("reply", s.path, text, false)
+	}
 	entry := s.lookupLocked(target)
+	if entry == nil && s.parent != nil && !follow && strings.HasPrefix(target, "/root/") {
+		entry = s.parent.lookupLocked(target)
+	}
 	if entry == nil {
+		m.mu.Unlock()
 		return errs.ErrNotFound
 	}
-	if entry.run == nil {
+	info := entry.info
+	if entry.run == nil || entry.verification != nil || entry.child == s {
+		m.mu.Unlock()
 		return errs.ErrBusy
 	}
-	if entry.info.Status == "running" {
+	kind := "message"
+	if follow {
+		kind = "followup"
+	}
+	if info.Status == "running" {
+		run := entry.run
+		m.mu.Unlock()
 		input := model.NewUserMessage(text)
 		input.Metadata = &model.MessageMetadata{PlanMode: new(InPlanMode(ctx))}
+		var err error
 		if follow {
-			return entry.run.FollowUp(input)
+			err = run.FollowUp(input)
+		} else {
+			err = run.Steer(input)
 		}
-		return entry.run.Steer(input)
+		if err != nil {
+			return err
+		}
+		if err := entry.child.trace.message(kind, s.path, text, follow); err != nil {
+			return err
+		}
+		if s.parent != nil && entry.child.parent != s {
+			return s.trace.message("sent", info.Path, text, false)
+		}
+		return nil
 	}
-	if !follow {
+	if !follow || info.Status == "starting" {
+		m.mu.Unlock()
 		return errs.ErrConflict
 	}
 	select {
 	case m.slots <- struct{}{}:
 	default:
+		m.mu.Unlock()
 		return errs.ErrBusy
 	}
 	call := entry.call
 	call.Prompt = text
-	run, err := entry.session.Start(WithPlanMode(entry.child.lifetime, InPlanMode(ctx)), call)
+	entry.info.Status = "starting"
+	m.mu.Unlock()
+	var run *core.Run
+	err := entry.child.trace.begin(kind, text)
+	if err == nil {
+		run, err = entry.session.Start(WithPlanMode(entry.child.lifetime, InPlanMode(ctx)), call)
+		if err != nil {
+			err = errors.Join(err, entry.child.trace.finish("failed", err.Error()))
+		}
+	}
+	m.mu.Lock()
 	if err != nil {
+		entry.info = info
+		m.mu.Unlock()
 		<-m.slots
 		return err
 	}
-	entry.run, entry.done, entry.info.Status = run, make(chan struct{}), "running"
+	s.consumeLocked(info.ID)
+	entry.run, entry.done = run, make(chan struct{})
+	entry.info.Status, entry.info.Result, entry.info.Error = "running", "", ""
+	m.mu.Unlock()
 	go s.finish(entry, run)
 	return nil
 }
@@ -434,6 +550,25 @@ func (s *TaskScope) Wait(ctx context.Context, target string, timeout time.Durati
 	defer cancel()
 	m := s.manager
 	m.mu.Lock()
+	if target == "" {
+		defer m.mu.Unlock()
+		for len(s.mail) == 0 {
+			if !s.runningLocked() {
+				return TaskInfo{}, errs.ErrNotFound
+			}
+			m.mu.Unlock()
+			select {
+			case <-wait.Done():
+				m.mu.Lock()
+				return TaskInfo{}, wait.Err()
+			case <-s.wake:
+			}
+			m.mu.Lock()
+		}
+		next := s.mail[0]
+		s.mail = s.mail[1:]
+		return next, nil
+	}
 	entry := s.lookupLocked(target)
 	if entry == nil {
 		m.mu.Unlock()
@@ -447,6 +582,7 @@ func (s *TaskScope) Wait(ctx context.Context, target string, timeout time.Durati
 	case <-done:
 		m.mu.Lock()
 		defer m.mu.Unlock()
+		s.consumeLocked(entry.info.ID)
 		return entry.info, entry.publishErr
 	}
 }
@@ -494,11 +630,16 @@ func (s *TaskScope) CloseTask(ctx context.Context, target string) error {
 		m.mu.Unlock()
 		return errs.ErrNotFound
 	}
-	if entry.child == nil {
+	if entry.child == nil || entry.info.Status == "starting" {
 		m.mu.Unlock()
 		return errs.ErrBusy
 	}
 	delete(m.tasks, entry.info.ID)
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+	s.consumeLocked(entry.info.ID)
 	m.mu.Unlock()
 	entry.child.cancel()
 	err := errors.Join(entry.session.Close(ctx), entry.child.Close(ctx))

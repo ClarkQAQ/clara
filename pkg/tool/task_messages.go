@@ -13,7 +13,7 @@ func SendMessage(backend TaskBackend) Tool  { return sendTaskTool(backend, "send
 func FollowupTask(backend TaskBackend) Tool { return sendTaskTool(backend, "followup_task", true) }
 
 func sendTaskTool(backend TaskBackend, name string, follow bool) Tool {
-	description := "Steer a running child using target = its returned task id. Does not restart a finished child; use followup_task for that."
+	description := "Steer a running child by id, message a running sibling by absolute path or send findings to parent with target parent. Does not restart a finished child; use followup_task for that."
 	if follow {
 		description = "Queue a follow-up for a running child or start another turn on a finished child. target is the existing task id; do not spawn a duplicate. Unavailable after close_agent."
 	}
@@ -30,9 +30,9 @@ func sendTaskTool(backend TaskBackend, name string, follow bool) Tool {
 }
 
 func WaitAgent(backend TaskBackend) Tool {
-	return Func(Definition{Name: "wait_agent", Description: "Wait for an existing task id to finish. timeout_ms is milliseconds (maximum 600000; omitted or non-positive means 10 minutes). Timeout cancels this wait only, not the child; use list_agents and wait again rather than spawning a duplicate.", Effects: []Effect{EffectState}, Timeout: 10 * time.Minute},
+	return Func(Definition{Name: "wait_agent", Description: "Wait for an existing task id to finish. Omit target to receive the next local message or completion. timeout_ms is milliseconds (maximum 600000; omitted or non-positive means 10 minutes). Timeout cancels this wait only, not the child; use list_agents and wait again rather than spawning a duplicate.", Effects: []Effect{EffectState}, Timeout: 10 * time.Minute},
 		func(ctx context.Context, input struct {
-			Target    string `json:"target" jsonschema:"Existing task id returned by spawn_agent or list_agents; local tasks also accept their name."`
+			Target    string `json:"target,omitempty" jsonschema:"Existing task id returned by spawn_agent or list_agents; local tasks also accept their name."`
 			TimeoutMS int    `json:"timeout_ms,omitempty" jsonschema:"Wait duration in milliseconds, capped at 600000. Omitted or non-positive defaults to 600000; does not stop the task on timeout."`
 		}) (Result, error) {
 			return taskResult(backend.Wait(ctx, input.Target, time.Duration(min(input.TimeoutMS, 600000))*time.Millisecond))

@@ -10,6 +10,7 @@ type Entry struct {
 	Sequence        int64           `json:"sequence"`
 	Account         string          `json:"account"`
 	AccountName     string          `json:"account_name,omitempty"`
+	Kind            string          `json:"kind"`
 	InboundProtocol string          `json:"inbound_protocol,omitempty"`
 	Upstream        *Upstream       `json:"upstream,omitempty"`
 	TPS             *float64        `json:"tps,omitempty"`
@@ -58,24 +59,26 @@ type Attempt struct {
 }
 
 type Usage struct {
-	Input  *int64 `json:"input_tokens,omitempty"`
-	Cached *int64 `json:"cached_tokens,omitempty"`
-	Output *int64 `json:"output_tokens,omitempty"`
-	Total  *int64 `json:"total_tokens,omitempty"`
+	Unit     string `json:"unit,omitempty"`
+	Quantity *int64 `json:"quantity,omitempty"`
+	Input    *int64 `json:"input_tokens,omitempty"`
+	Cached   *int64 `json:"cached_tokens,omitempty"`
+	Output   *int64 `json:"output_tokens,omitempty"`
+	Total    *int64 `json:"total_tokens,omitempty"`
 }
 
 type Filter struct {
 	CalendarFrom, CalendarUntil time.Time
 	From, Until                 int64
-	Account, Model, State       string
+	Account, Model, State, Kind string
 	Source                      string
 }
 
 var apiProtocols = []string{"responses", "completions", "responses.websocket"}
 
 func SourceOfProtocol(protocol string) string {
-	if protocol == "agent" {
-		return "agent"
+	if protocol == "agent" || protocol == "tool" {
+		return protocol
 	}
 	if slices.Contains(apiProtocols, protocol) {
 		return "api"

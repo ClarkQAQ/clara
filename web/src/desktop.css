@@ -5,12 +5,11 @@
 }
 .desktop-chat-actions select { max-width: min(180px, 32vw); }
 .desktop-chat-actions .chip { white-space: nowrap; }
-.desktop-chat { flex-direction: column; gap: 0; }
+.chat-layout.desktop-chat { flex-direction: column; gap: 0; }
 .desktop-chat-center { flex: 1; min-height: 0; }
 .desktop-chat .timeline-region { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .desktop-chat .timeline { min-height: 0; }
 .desktop-chat .chat-content { padding-block: var(--history-leading-space, 24px) var(--history-trailing-space, 16px); }
-.desktop-chat-input { padding-block-start: 8px; }
 .desktop-chat-status { margin-block: 0 8px; }
 .desktop-tool { margin-block: 8px; color: var(--text-secondary); }
 .desktop-tool summary { cursor: pointer; }

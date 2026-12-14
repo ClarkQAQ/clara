@@ -18,6 +18,8 @@ type Tx struct {
 	Session *SessionClient
 	// SessionTurn is the client for interacting with the SessionTurn builders.
 	SessionTurn *SessionTurnClient
+	// TaskRecord is the client for interacting with the TaskRecord builders.
+	TaskRecord *TaskRecordClient
 	// Turn is the client for interacting with the Turn builders.
 	Turn *TurnClient
 
@@ -153,6 +155,7 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
 	tx.SessionTurn = NewSessionTurnClient(tx.config)
+	tx.TaskRecord = NewTaskRecordClient(tx.config)
 	tx.Turn = NewTurnClient(tx.config)
 }
 

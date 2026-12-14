@@ -186,14 +186,18 @@ func TestLazyProviderScheduling(t *testing.T) {
 
 func TestRemapReinstatesRulesReferencedByAPendingMode(t *testing.T) {
 	modes := []prompt.Mode{prompt.Plan, prompt.Execute, prompt.Plan, prompt.Execute}
+	runtimes := []string{core.Persistent, core.Ultra, core.Persistent, ""}
 	var history []model.Message
 	var w prompt.Window
-	for _, mode := range modes {
+	for i, mode := range modes {
 		history = append(history, submission("input "+string(mode)))
-		config := prompt.Config{Mode: mode, Tools: []core.AgentTool{namedTool("read")}}
-		_, next, err := w.Prepare(history, prompt.Policy(config))
+		config := prompt.Config{Mode: mode, RuntimeMode: runtimes[i], Tools: []core.AgentTool{namedTool("read")}}
+		msg, next, err := w.Prepare(history, prompt.Policy(config))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if strings.Count(windowText(msg), prompt.Default(core.Ultra)) != 1 {
+			t.Fatal("Ultra policy missing or repeated after a runtime switch")
 		}
 		w = restored(t, next)
 	}
@@ -213,6 +217,10 @@ func TestRemapReinstatesRulesReferencedByAPendingMode(t *testing.T) {
 	if !ok || strings.Contains(before, "# Plan Mode") || !strings.Contains(before, "# Coding workflow") ||
 		strings.Count(text, "# Coding workflow") != 1 || strings.Count(after, "# Plan Mode") != 1 || strings.Index(after, "# Plan Mode") > strings.Index(after, "input plan") {
 		t.Fatal("missing or misplaced workflow in remapped window")
+	}
+	if strings.Count(before, prompt.Default(core.Ultra)) != 1 || strings.Contains(after, prompt.Default(core.Ultra)) ||
+		strings.Contains(before, prompt.Default(core.Persistent)) || strings.Count(after, prompt.Default(core.Persistent)) != 1 {
+		t.Fatal("remapping lost the shared Ultra policy or restored Persistent at the wrong input")
 	}
 }
 

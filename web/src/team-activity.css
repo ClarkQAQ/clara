@@ -1,0 +1,32 @@
+.team-activity, .runtime-state { color: var(--muted); font-size: 13px; min-width: 0; }
+.team-activity summary, .runtime-state summary, .team-log button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  list-style: none;
+  line-height: 1.6;
+  min-height: 24px;
+  cursor: pointer;
+  text-align: start;
+  width: fit-content;
+  max-width: 100%;
+}
+.team-activity summary::-webkit-details-marker, .runtime-state summary::-webkit-details-marker { display: none; }
+.team-activity summary:hover, .runtime-state summary:hover, .team-log button:hover { color: var(--foreground); }
+.team-activity svg, .runtime-state svg { width: 15px; height: 15px; flex: none; }
+.team-activity summary > svg, .runtime-state summary > svg:last-child { width: 13px; transition: transform 140ms ease-out; }
+.team-activity details[open] summary > svg, .runtime-state[open] summary > svg:last-child { transform: rotate(90deg); }
+.team-activity summary span { flex: none; }
+.team-activity summary .team-names { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-marks { display: inline-flex; margin-right: 4px; }
+.agent-mark[data-tone="0"] { color: #cca839; }
+.agent-mark[data-tone="1"] { color: #4296a4; }
+.agent-mark[data-tone="2"] { color: #986ccb; }
+.agent-mark[data-tone="3"] { color: #cf7956; }
+.agent-mark[data-tone="4"] { color: #639c63; }
+.team-log { border-left: 1px solid var(--edge); margin: 9px 0 2px 7px; padding-left: 16px; display: grid; gap: 9px; }
+.team-log button { color: inherit; gap: 9px; overflow-wrap: anywhere; }
+.team-names button { padding: 0; color: inherit; }
+.team-names button:hover { color: var(--foreground); text-decoration: underline; }
+.runtime-state p { white-space: pre-wrap; font: inherit; margin: 6px 0 6px 20px; overflow-wrap: anywhere; }
+[data-reduced-motion="true"] :is(.team-activity,.runtime-state) summary > svg { transition: none; }

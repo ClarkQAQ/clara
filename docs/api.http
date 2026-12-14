@@ -301,7 +301,8 @@ Authorization: Bearer {{token}}
   "attachmentPaths": [],
   "modelSelection": {
     "alias": "<alias>",
-    "effort": "<effort>"
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
   },
   "mode": "<mode>",
   "queueAction": "<queueAction>",
@@ -1068,7 +1069,8 @@ Authorization: Bearer {{token}}
 }
 
 ### GetAPIKey
-# GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
+# GetAPIKey returns the current account's model relay API key, replacing an unreadable key unless read_only is set.
+# readOnly (bool) — Return available metadata without creating or replacing an unreadable key.
 # @name GetAPIKey
 POST {{host}}/cloud.v1.CloudService/GetAPIKey
 Content-Type: application/json
@@ -1076,7 +1078,9 @@ Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
-{}
+{
+  "readOnly": false
+}
 
 ### RotateAPIKey
 # RotateAPIKey rotates the model relay API key and returns the new key in this response.
@@ -1170,7 +1174,8 @@ Authorization: Bearer {{token}}
     "model": "<model>",
     "state": "<state>",
     "actor": "<actor>",
-    "action": "<action>"
+    "action": "<action>",
+    "kind": "<kind>"
   },
   "before": "0"
 }
@@ -1266,7 +1271,22 @@ Authorization: Bearer {{token}}
     "base": {
       "personalAgent": false,
       "storageBytes": "0",
-      "modelIds": []
+      "modelIds": [],
+      "search": {
+        "channelId": "<channelId>",
+        "inherit": false,
+        "enabled": false
+      },
+      "speech": {
+        "channelId": "<channelId>",
+        "inherit": false,
+        "enabled": false
+      },
+      "document": {
+        "channelId": "<channelId>",
+        "inherit": false,
+        "enabled": false
+      }
     },
     "tiers": [],
     "defaultTierId": "<defaultTierId>",
@@ -1364,6 +1384,7 @@ Authorization: Bearer {{token}}
 # code (string)
 # before (int64)
 # id (string)
+# excludeRedemptions (bool) — Omit redemption orders before applying the page limit.
 # @name ListBillingOrders
 POST {{host}}/cloud.v1.CloudService/ListBillingOrders
 Content-Type: application/json
@@ -1378,7 +1399,8 @@ Authorization: Bearer {{token}}
   "state": "<state>",
   "code": "<code>",
   "before": "0",
-  "id": "<id>"
+  "id": "<id>",
+  "excludeRedemptions": false
 }
 
 ### PreviewBillingOrder
@@ -1512,7 +1534,8 @@ Authorization: Bearer {{token}}
     "until": "0",
     "model": "<model>",
     "state": "<state>",
-    "source": "<source>"
+    "source": "<source>",
+    "kind": "<kind>"
   },
   "before": "0",
   "timezone": "<timezone>",
@@ -1640,6 +1663,7 @@ Authorization: Bearer {{token}}
 # modelAlias (optional string) — Default model alias. Omit to keep the existing value.
 # reasoningEffort (optional string) — Default reasoning effort. Omit to keep the existing value.
 # avatarPath (optional string) — Personal Agent avatar file path or preset ID. An empty string clears it.
+# runtimeMode (optional string) — Local execution strategy: standard, ultra or persistent.
 # @name SetConversationPresentation
 POST {{host}}/cloud.v1.CloudService/SetConversationPresentation
 Content-Type: application/json
@@ -1872,7 +1896,8 @@ Authorization: Bearer {{token}}
   "messageId": "<messageId>",
   "modelSelection": {
     "alias": "<alias>",
-    "effort": "<effort>"
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
   },
   "displayText": "<displayText>"
 }
@@ -1951,6 +1976,26 @@ Authorization: Bearer {{token}}
 {
   "id": "0",
   "before": "0"
+}
+
+### GetTaskHistory
+# GetTaskHistory reads a page of a delegated agent transcript.
+# id (string) — Owning conversation.
+# taskId (string) — Stable delegated task ID.
+# before (int64) — Exclusive upper bound for earlier events.
+# after (int64) — Exclusive lower bound for updates.
+# @name GetTaskHistory
+POST {{host}}/cloud.v1.CloudService/GetTaskHistory
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "taskId": "<taskId>",
+  "before": "0",
+  "after": "0"
 }
 
 ### GetToolCallDetails
@@ -2070,7 +2115,8 @@ Authorization: Bearer {{token}}
   "attachmentPaths": [],
   "modelSelection": {
     "alias": "<alias>",
-    "effort": "<effort>"
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
   },
   "mode": "<mode>",
   "queueAction": "<queueAction>",
@@ -2104,7 +2150,8 @@ Authorization: Bearer {{token}}
   "turnId": "<turnId>",
   "modelSelection": {
     "alias": "<alias>",
-    "effort": "<effort>"
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
   },
   "edit": {
     "messageId": "<messageId>",
@@ -2132,7 +2179,8 @@ Authorization: Bearer {{token}}
   "failureSequence": "0",
   "modelSelection": {
     "alias": "<alias>",
-    "effort": "<effort>"
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
   }
 }
 
@@ -2950,7 +2998,7 @@ Authorization: Bearer {{token}}
 # account (cloud.v1.RuntimeAccountSettings) [group]
 # agent (cloud.v1.RuntimeAgentSettings) [group]
 # storage (cloud.v1.RuntimeStorageSettings) [group]
-# speech (cloud.v1.RuntimeSpeechSettings) [group]
+# tools (cloud.v1.RuntimeToolSettings) [group]
 # patch (cloud.v1.RuntimeSettingsPatch) [group]
 # @name UpdateRuntimeSettings
 POST {{host}}/cloud.v1.CloudService/UpdateRuntimeSettings
@@ -3126,6 +3174,70 @@ Authorization: Bearer {{token}}
   "limit": 0
 }
 
+### ListToolChannels
+# ListToolChannels lists tool provider instances for administrators.
+# @name ListToolChannels
+POST {{host}}/cloud.v1.CloudService/ListToolChannels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutToolChannel
+# PutToolChannel creates or updates a priced provider instance.
+# channel (cloud.v1.ToolChannel)
+# @name PutToolChannel
+POST {{host}}/cloud.v1.CloudService/PutToolChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "revision": "0",
+    "name": "<name>",
+    "kind": "<kind>",
+    "provider": "<provider>",
+    "endpoint": "<endpoint>",
+    "enabled": false,
+    "hasSecret": false,
+    "price": "<price>",
+    "fetchEnabled": false,
+    "fetchPrice": "<fetchPrice>",
+    "voice": {
+      "voices": [],
+      "defaultVoice": "<defaultVoice>",
+      "instruction": "<instruction>",
+      "cfgScale": 0,
+      "seed": "0",
+      "requestTimeout": "<requestTimeout>",
+      "maxAudioBytes": "0"
+    },
+    "wsUrl": "<wsUrl>",
+    "filterMarkdown": false
+  }
+}
+
+### DeleteToolChannel
+# DeleteToolChannel deletes an unreferenced instance.
+# id (string)
+# revision (int64)
+# @name DeleteToolChannel
+POST {{host}}/cloud.v1.CloudService/DeleteToolChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "revision": "0"
+}
+
 ### ListModelChannels
 # ListModelChannels lists model channels and their configuration summaries.
 # Requires administrator privileges.
@@ -3293,7 +3405,8 @@ Authorization: Bearer {{token}}
     "model": "<model>",
     "state": "<state>",
     "actor": "<actor>",
-    "action": "<action>"
+    "action": "<action>",
+    "kind": "<kind>"
   },
   "includeBodies": false
 }
@@ -3320,7 +3433,8 @@ Authorization: Bearer {{token}}
     "model": "<model>",
     "state": "<state>",
     "actor": "<actor>",
-    "action": "<action>"
+    "action": "<action>",
+    "kind": "<kind>"
   },
   "before": "0",
   "timezone": "<timezone>",
@@ -3415,7 +3529,8 @@ Authorization: Bearer {{token}}
   "id": "<id>",
   "modelSelection": {
     "alias": "<alias>",
-    "effort": "<effort>"
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
   },
   "summaryOnly": false
 }

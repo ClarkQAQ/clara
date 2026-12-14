@@ -6,18 +6,6 @@
   gap: 8px 16px;
 }
 
-.connection-list > .settings-group-heading {
-  justify-content: flex-end;
-}
-
-.connection-add {
-  display: inline-flex;
-  min-height: var(--action-height);
-  align-items: center;
-  gap: 5px;
-}
-
-.connection-add svg,
 .connection-public-key svg {
   width: 16px;
   height: 16px;

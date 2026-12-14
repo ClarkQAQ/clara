@@ -16,6 +16,8 @@ const (
 	FieldConversationID = "conversation_id"
 	// FieldTurnID holds the string denoting the turn_id field in the database.
 	FieldTurnID = "turn_id"
+	// FieldTaskID holds the string denoting the task_id field in the database.
+	FieldTaskID = "task_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
 	// FieldBody holds the string denoting the body field in the database.
@@ -53,6 +55,7 @@ var Columns = []string{
 	FieldID,
 	FieldConversationID,
 	FieldTurnID,
+	FieldTaskID,
 	FieldKind,
 	FieldBody,
 	FieldCreatedAt,
@@ -84,6 +87,11 @@ func ByConversationID(opts ...sql.OrderTermOption) OrderOption {
 // ByTurnID orders the results by the turn_id field.
 func ByTurnID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTurnID, opts...).ToFunc()
+}
+
+// ByTaskID orders the results by the task_id field.
+func ByTaskID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTaskID, opts...).ToFunc()
 }
 
 // ByKind orders the results by the kind field.

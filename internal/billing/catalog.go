@@ -99,6 +99,9 @@ func (s Service) RestoreCatalog(ctx context.Context, tx *ent.Tx, before, input S
 	if err := next.Normalize(); err != nil {
 		return Settings{}, err
 	}
+	if _, err := next.ValidateToolChannels(ctx, tx, nil); err != nil {
+		return Settings{}, err
+	}
 	if reflect.DeepEqual(before, next) {
 		return next, nil
 	}
@@ -119,6 +122,15 @@ func (s Service) RestoreCatalog(ctx context.Context, tx *ent.Tx, before, input S
 
 func (s Settings) TierRights(tier Tier) Rights {
 	rights := tier.Rights
+	if rights.Search.Inherit {
+		rights.Search = s.Base.Search
+	}
+	if rights.Speech.Inherit {
+		rights.Speech = s.Base.Speech
+	}
+	if rights.Document.Inherit {
+		rights.Document = s.Base.Document
+	}
 	if tier.InheritStorage {
 		rights.StorageBytes = s.Base.StorageBytes
 	}

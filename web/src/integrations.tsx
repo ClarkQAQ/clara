@@ -135,15 +135,27 @@ export function VoiceSettings({report}: {report:Report}) {
   const [voice, setVoice] = useState<string>()
   const [saving, setSaving] = useState(false)
   const speech = panel.data
+  const {refresh} = panel
+  useEffect(() => {
+    const reload = () => void refresh(true)
+    window.addEventListener('billing-changed', reload)
+    window.addEventListener('focus', reload)
+    return () => {
+      window.removeEventListener('billing-changed', reload)
+      window.removeEventListener('focus', reload)
+    }
+  }, [refresh])
 
   async function changeVoice(selected: string) {
     setSaving(true)
+    setVoice(selected)
     try {
       await api.setSpeech({voice: selected})
-      setVoice(selected)
     } catch (reason) {
       report(reason)
     } finally {
+      await refresh(true)
+      setVoice(undefined)
       setSaving(false)
     }
   }
@@ -155,7 +167,7 @@ export function VoiceSettings({report}: {report:Report}) {
         onChange={event => void changeVoice(event.target.value)}>
         {speech.voices.map(item => <option key={item}>{item}</option>)}
       </select>
-    </SettingRow> : <SettingRow label="语音服务"><span className="subtle">未配置</span></SettingRow>)}
+    </SettingRow> : <SettingRow label="语音合成"><span className="subtle">未启用</span></SettingRow>)}
   </SettingsGroup>
 }
 

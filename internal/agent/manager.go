@@ -31,6 +31,7 @@ type manageInput struct {
 	Attachments      []string          `json:"attachments,omitempty"`
 	Pinned           *bool             `json:"pinned,omitempty"`
 	ModelAlias       *string           `json:"model_alias,omitempty"`
+	RuntimeMode      *string           `json:"runtime_mode,omitempty" enum:"standard,ultra,persistent"`
 	Effort           *string           `json:"reasoning_effort,omitempty"`
 	Enabled          *bool             `json:"enabled,omitempty"`
 	TurnID           string            `json:"turn_id,omitempty"`
@@ -170,6 +171,9 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		if in.ModelAlias != nil {
 			selection.Alias = *in.ModelAlias
 		}
+		if in.RuntimeMode != nil && *in.RuntimeMode != "standard" {
+			selection.RuntimeMode = *in.RuntimeMode
+		}
 		if in.Effort != nil {
 			selection.Effort = *in.Effort
 		}
@@ -210,10 +214,13 @@ func (s *Service) manage(ctx context.Context, j job, call string, in manageInput
 		}
 		return s.SetPresentation(ctx, j.account, in.ID, Presentation{Pinned: in.Pinned})
 	case "configure":
-		if in.ModelAlias == nil && in.Effort == nil {
+		if in.RuntimeMode != nil && *in.RuntimeMode == "standard" {
+			in.RuntimeMode = new("")
+		}
+		if in.ModelAlias == nil && in.Effort == nil && in.RuntimeMode == nil {
 			return nil, ErrInvalid
 		}
-		return s.SetPresentation(ctx, j.account, in.ID, Presentation{ModelAlias: in.ModelAlias, Effort: in.Effort})
+		return s.SetPresentation(ctx, j.account, in.ID, Presentation{ModelAlias: in.ModelAlias, Effort: in.Effort, RuntimeMode: in.RuntimeMode})
 	case "plan_mode":
 		if in.Enabled == nil {
 			return nil, ErrInvalid

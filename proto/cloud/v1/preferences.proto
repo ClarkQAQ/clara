@@ -84,6 +84,10 @@ message ComposerSettings {
   optional bool show_context_usage = 2;
   // Default plan mode for newly created ordinary conversations. Defaults to true when omitted.
   optional bool default_plan_mode = 3;
+  // Whether to show Ultra in the model picker. Defaults to true when omitted.
+  optional bool show_ultra_mode = 4;
+  // Whether to show Persistent in the model picker. Defaults to true when omitted.
+  optional bool show_persistent_mode = 5;
 }
 
 // Replaces composer preferences using the current version.

@@ -310,7 +310,9 @@ type LogFilter struct {
 	// ID of the audit operation initiator or acting identity. Empty includes all identities.
 	Actor string `protobuf:"bytes,6,opt,name=actor,proto3" json:"actor,omitempty"`
 	// Audit operation name. Empty includes all operations.
-	Action        string `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
+	Action string `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
+	// Request kind. Empty includes models and all tool kinds.
+	Kind          string `protobuf:"bytes,8,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -390,6 +392,13 @@ func (x *LogFilter) GetActor() string {
 func (x *LogFilter) GetAction() string {
 	if x != nil {
 		return x.Action
+	}
+	return ""
+}
+
+func (x *LogFilter) GetKind() string {
+	if x != nil {
+		return x.Kind
 	}
 	return ""
 }
@@ -576,7 +585,7 @@ func (x *AccountReference) GetLabelIsPlaceholder() bool {
 	return false
 }
 
-// RequestUpstream describes the upstream model target recorded in a log.
+// RequestUpstream describes the upstream model or tool target recorded in a log.
 type RequestUpstream struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Upstream channel ID.
@@ -658,12 +667,12 @@ func (x *RequestUpstream) GetKeyName() string {
 	return ""
 }
 
-// RequestLog records a model request's execution state, usage, and upstream details.
+// RequestLog records a model or tool request's execution state, usage, and upstream details.
 type RequestLog struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Request log sequence number for pagination or reading the body.
 	Sequence int64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// ID of the account that made the model request.
+	// ID of the account that made the request.
 	Account string `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"`
 	// Model alias requested by the client.
 	Alias string `protobuf:"bytes,3,opt,name=alias,proto3" json:"alias,omitempty"`
@@ -679,7 +688,7 @@ type RequestLog struct {
 	FinishedAt int64 `protobuf:"varint,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
 	// Upstream attempts as JSON text.
 	AttemptsJson string `protobuf:"bytes,9,opt,name=attempts_json,json=attemptsJson,proto3" json:"attempts_json,omitempty"`
-	// Model usage as JSON text. Empty when unavailable.
+	// Model or tool usage as JSON text. Empty when unavailable.
 	UsageJson string `protobuf:"bytes,10,opt,name=usage_json,json=usageJson,proto3" json:"usage_json,omitempty"`
 	// Pricing version used by the request. Zero when pricing is not configured.
 	PriceVersion int64 `protobuf:"varint,11,opt,name=price_version,json=priceVersion,proto3" json:"price_version,omitempty"`
@@ -704,8 +713,12 @@ type RequestLog struct {
 	// Exact decimal request amount as text. Omitted when settlement data is unavailable.
 	Amount          *string `protobuf:"bytes,21,opt,name=amount,proto3,oneof" json:"amount,omitempty"`
 	BillingCurrency string  `protobuf:"bytes,22,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// model, web_search, web_fetch, speech, or document_ocr.
+	Kind string `protobuf:"bytes,23,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Successful requests, billable characters, or recognized pages, depending on kind.
+	Quantity      *int64 `protobuf:"varint,24,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RequestLog) Reset() {
@@ -890,6 +903,20 @@ func (x *RequestLog) GetBillingCurrency() string {
 		return x.BillingCurrency
 	}
 	return ""
+}
+
+func (x *RequestLog) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RequestLog) GetQuantity() int64 {
+	if x != nil && x.Quantity != nil {
+		return *x.Quantity
+	}
+	return 0
 }
 
 // UsageHour represents request usage for one UTC clock hour.
@@ -2223,7 +2250,7 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	" \x01(\tR\x06result\x12?\n" +
 	"\ractor_account\x18\v \x01(\v2\x1a.cloud.v1.AccountReferenceR\factorAccount\x12E\n" +
 	"\x10identity_account\x18\f \x01(\v2\x1a.cloud.v1.AccountReferenceR\x0fidentityAccount\x12A\n" +
-	"\x0etarget_account\x18\r \x01(\v2\x1a.cloud.v1.AccountReferenceR\rtargetAccount\"\xa9\x01\n" +
+	"\x0etarget_account\x18\r \x01(\v2\x1a.cloud.v1.AccountReferenceR\rtargetAccount\"\xbd\x01\n" +
 	"\tLogFilter\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\x03R\x04from\x12\x14\n" +
 	"\x05until\x18\x02 \x01(\x03R\x05until\x12\x18\n" +
@@ -2231,7 +2258,8 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	"\x05model\x18\x04 \x01(\tR\x05model\x12\x14\n" +
 	"\x05state\x18\x05 \x01(\tR\x05state\x12\x14\n" +
 	"\x05actor\x18\x06 \x01(\tR\x05actor\x12\x16\n" +
-	"\x06action\x18\a \x01(\tR\x06action\"W\n" +
+	"\x06action\x18\a \x01(\tR\x06action\x12\x12\n" +
+	"\x04kind\x18\b \x01(\tR\x04kind\"W\n" +
 	"\x10ListAuditRequest\x12+\n" +
 	"\x06filter\x18\x01 \x01(\v2\x13.cloud.v1.LogFilterR\x06filter\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\x03R\x06before\"d\n" +
@@ -2250,7 +2278,7 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	"\fchannel_name\x18\x02 \x01(\tR\vchannelName\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1a\n" +
 	"\bprotocol\x18\x04 \x01(\tR\bprotocol\x12\x19\n" +
-	"\bkey_name\x18\x05 \x01(\tR\akeyName\"\xd9\x06\n" +
+	"\bkey_name\x18\x05 \x01(\tR\akeyName\"\x9b\a\n" +
 	"\n" +
 	"RequestLog\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12\x18\n" +
@@ -2280,12 +2308,15 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	"\n" +
 	"price_name\x18\x14 \x01(\tR\tpriceName\x12\x1b\n" +
 	"\x06amount\x18\x15 \x01(\tH\x04R\x06amount\x88\x01\x01\x12)\n" +
-	"\x10billing_currency\x18\x16 \x01(\tR\x0fbillingCurrencyB\x06\n" +
+	"\x10billing_currency\x18\x16 \x01(\tR\x0fbillingCurrency\x12\x12\n" +
+	"\x04kind\x18\x17 \x01(\tR\x04kind\x12\x1f\n" +
+	"\bquantity\x18\x18 \x01(\x03H\x05R\bquantity\x88\x01\x01B\x06\n" +
 	"\x04_tpsB\x0f\n" +
 	"\r_input_tokensB\x10\n" +
 	"\x0e_output_tokensB\x11\n" +
 	"\x0f_cache_hit_rateB\t\n" +
-	"\a_amount\"O\n" +
+	"\a_amountB\v\n" +
+	"\t_quantity\"O\n" +
 	"\tUsageHour\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x03R\x05start\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x03R\x05count\x12\x16\n" +

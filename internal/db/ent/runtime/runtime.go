@@ -78,6 +78,7 @@ import (
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/storageterm"
 	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/toolchannel"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/ent/trusteddevice"
@@ -411,12 +412,20 @@ func init() {
 	billingcatalog.DefaultRevision = billingcatalogDescRevision.Default.(int64)
 	billingchargeFields := schema.BillingCharge{}.Fields()
 	_ = billingchargeFields
+	// billingchargeDescKind is the schema descriptor for kind field.
+	billingchargeDescKind := billingchargeFields[7].Descriptor()
+	// billingcharge.DefaultKind holds the default value on creation for the kind field.
+	billingcharge.DefaultKind = billingchargeDescKind.Default.(string)
+	// billingchargeDescQuantity is the schema descriptor for quantity field.
+	billingchargeDescQuantity := billingchargeFields[8].Descriptor()
+	// billingcharge.DefaultQuantity holds the default value on creation for the quantity field.
+	billingcharge.DefaultQuantity = billingchargeDescQuantity.Default.(int64)
 	// billingchargeDescModelAlias is the schema descriptor for model_alias field.
-	billingchargeDescModelAlias := billingchargeFields[7].Descriptor()
+	billingchargeDescModelAlias := billingchargeFields[9].Descriptor()
 	// billingcharge.DefaultModelAlias holds the default value on creation for the model_alias field.
 	billingcharge.DefaultModelAlias = billingchargeDescModelAlias.Default.(string)
 	// billingchargeDescBalanceAfter is the schema descriptor for balance_after field.
-	billingchargeDescBalanceAfter := billingchargeFields[8].Descriptor()
+	billingchargeDescBalanceAfter := billingchargeFields[10].Descriptor()
 	// billingcharge.DefaultBalanceAfter holds the default value on creation for the balance_after field.
 	billingcharge.DefaultBalanceAfter = billingchargeDescBalanceAfter.Default.(string)
 	billingorderFields := schema.BillingOrder{}.Fields()
@@ -721,60 +730,64 @@ func init() {
 	conversationDescReasoningEffort := conversationFields[16].Descriptor()
 	// conversation.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	conversation.DefaultReasoningEffort = conversationDescReasoningEffort.Default.(string)
+	// conversationDescRuntimeMode is the schema descriptor for runtime_mode field.
+	conversationDescRuntimeMode := conversationFields[17].Descriptor()
+	// conversation.DefaultRuntimeMode holds the default value on creation for the runtime_mode field.
+	conversation.DefaultRuntimeMode = conversationDescRuntimeMode.Default.(string)
 	// conversationDescGroupID is the schema descriptor for group_id field.
-	conversationDescGroupID := conversationFields[17].Descriptor()
+	conversationDescGroupID := conversationFields[18].Descriptor()
 	// conversation.DefaultGroupID holds the default value on creation for the group_id field.
 	conversation.DefaultGroupID = conversationDescGroupID.Default.(string)
 	// conversationDescManualOrder is the schema descriptor for manual_order field.
-	conversationDescManualOrder := conversationFields[18].Descriptor()
+	conversationDescManualOrder := conversationFields[19].Descriptor()
 	// conversation.DefaultManualOrder holds the default value on creation for the manual_order field.
 	conversation.DefaultManualOrder = conversationDescManualOrder.Default.(int64)
 	// conversationDescAvatarPath is the schema descriptor for avatar_path field.
-	conversationDescAvatarPath := conversationFields[19].Descriptor()
+	conversationDescAvatarPath := conversationFields[20].Descriptor()
 	// conversation.DefaultAvatarPath holds the default value on creation for the avatar_path field.
 	conversation.DefaultAvatarPath = conversationDescAvatarPath.Default.(string)
 	// conversationDescQueuePaused is the schema descriptor for queue_paused field.
-	conversationDescQueuePaused := conversationFields[20].Descriptor()
+	conversationDescQueuePaused := conversationFields[21].Descriptor()
 	// conversation.DefaultQueuePaused holds the default value on creation for the queue_paused field.
 	conversation.DefaultQueuePaused = conversationDescQueuePaused.Default.(bool)
 	// conversationDescQueueVersion is the schema descriptor for queue_version field.
-	conversationDescQueueVersion := conversationFields[21].Descriptor()
+	conversationDescQueueVersion := conversationFields[22].Descriptor()
 	// conversation.DefaultQueueVersion holds the default value on creation for the queue_version field.
 	conversation.DefaultQueueVersion = conversationDescQueueVersion.Default.(int64)
 	// conversationDescLocked is the schema descriptor for locked field.
-	conversationDescLocked := conversationFields[22].Descriptor()
+	conversationDescLocked := conversationFields[23].Descriptor()
 	// conversation.DefaultLocked holds the default value on creation for the locked field.
 	conversation.DefaultLocked = conversationDescLocked.Default.(bool)
 	// conversationDescReadSequence is the schema descriptor for read_sequence field.
-	conversationDescReadSequence := conversationFields[23].Descriptor()
+	conversationDescReadSequence := conversationFields[24].Descriptor()
 	// conversation.DefaultReadSequence holds the default value on creation for the read_sequence field.
 	conversation.DefaultReadSequence = conversationDescReadSequence.Default.(int64)
 	// conversationDescTemporary is the schema descriptor for temporary field.
-	conversationDescTemporary := conversationFields[24].Descriptor()
+	conversationDescTemporary := conversationFields[25].Descriptor()
 	// conversation.DefaultTemporary holds the default value on creation for the temporary field.
 	conversation.DefaultTemporary = conversationDescTemporary.Default.(bool)
 	// conversationDescBranchSourceID is the schema descriptor for branch_source_id field.
-	conversationDescBranchSourceID := conversationFields[26].Descriptor()
+	conversationDescBranchSourceID := conversationFields[27].Descriptor()
 	// conversation.DefaultBranchSourceID holds the default value on creation for the branch_source_id field.
 	conversation.DefaultBranchSourceID = conversationDescBranchSourceID.Default.(string)
 	// conversationDescBranchSourceTitle is the schema descriptor for branch_source_title field.
-	conversationDescBranchSourceTitle := conversationFields[27].Descriptor()
+	conversationDescBranchSourceTitle := conversationFields[28].Descriptor()
 	// conversation.DefaultBranchSourceTitle holds the default value on creation for the branch_source_title field.
 	conversation.DefaultBranchSourceTitle = conversationDescBranchSourceTitle.Default.(string)
 	// conversationDescBranchAfterMessageSequence is the schema descriptor for branch_after_message_sequence field.
-	conversationDescBranchAfterMessageSequence := conversationFields[28].Descriptor()
+	conversationDescBranchAfterMessageSequence := conversationFields[29].Descriptor()
 	// conversation.DefaultBranchAfterMessageSequence holds the default value on creation for the branch_after_message_sequence field.
 	conversation.DefaultBranchAfterMessageSequence = conversationDescBranchAfterMessageSequence.Default.(int64)
 	// conversationDescKnowledgeSpaceID is the schema descriptor for knowledge_space_id field.
-	conversationDescKnowledgeSpaceID := conversationFields[29].Descriptor()
+	conversationDescKnowledgeSpaceID := conversationFields[30].Descriptor()
 	// conversation.DefaultKnowledgeSpaceID holds the default value on creation for the knowledge_space_id field.
 	conversation.DefaultKnowledgeSpaceID = conversationDescKnowledgeSpaceID.Default.(string)
 	// conversationDescKnowledgePageID is the schema descriptor for knowledge_page_id field.
-	conversationDescKnowledgePageID := conversationFields[30].Descriptor()
+	conversationDescKnowledgePageID := conversationFields[31].Descriptor()
 	// conversation.DefaultKnowledgePageID holds the default value on creation for the knowledge_page_id field.
 	conversation.DefaultKnowledgePageID = conversationDescKnowledgePageID.Default.(string)
 	// conversationDescMeta is the schema descriptor for meta field.
-	conversationDescMeta := conversationFields[31].Descriptor()
+	conversationDescMeta := conversationFields[32].Descriptor()
 	// conversation.DefaultMeta holds the default value on creation for the meta field.
 	conversation.DefaultMeta = conversationDescMeta.Default.(jsontext.Value)
 	// conversationDescID is the schema descriptor for id field.
@@ -1267,36 +1280,40 @@ func init() {
 	requestbody.DefaultFormat = requestbodyDescFormat.Default.(string)
 	requestlogFields := schema.RequestLog{}.Fields()
 	_ = requestlogFields
+	// requestlogDescKind is the schema descriptor for kind field.
+	requestlogDescKind := requestlogFields[2].Descriptor()
+	// requestlog.DefaultKind holds the default value on creation for the kind field.
+	requestlog.DefaultKind = requestlogDescKind.Default.(string)
 	// requestlogDescStatus is the schema descriptor for status field.
-	requestlogDescStatus := requestlogFields[5].Descriptor()
+	requestlogDescStatus := requestlogFields[6].Descriptor()
 	// requestlog.DefaultStatus holds the default value on creation for the status field.
 	requestlog.DefaultStatus = requestlogDescStatus.Default.(int64)
 	// requestlogDescFinishedAt is the schema descriptor for finished_at field.
-	requestlogDescFinishedAt := requestlogFields[7].Descriptor()
+	requestlogDescFinishedAt := requestlogFields[8].Descriptor()
 	// requestlog.DefaultFinishedAt holds the default value on creation for the finished_at field.
 	requestlog.DefaultFinishedAt = requestlogDescFinishedAt.Default.(int64)
 	// requestlogDescAttempts is the schema descriptor for attempts field.
-	requestlogDescAttempts := requestlogFields[8].Descriptor()
+	requestlogDescAttempts := requestlogFields[9].Descriptor()
 	// requestlog.DefaultAttempts holds the default value on creation for the attempts field.
 	requestlog.DefaultAttempts = requestlogDescAttempts.Default.(jsontext.Value)
 	// requestlogDescPriceVersion is the schema descriptor for price_version field.
-	requestlogDescPriceVersion := requestlogFields[11].Descriptor()
+	requestlogDescPriceVersion := requestlogFields[12].Descriptor()
 	// requestlog.DefaultPriceVersion holds the default value on creation for the price_version field.
 	requestlog.DefaultPriceVersion = requestlogDescPriceVersion.Default.(int64)
 	// requestlogDescPriceName is the schema descriptor for price_name field.
-	requestlogDescPriceName := requestlogFields[13].Descriptor()
+	requestlogDescPriceName := requestlogFields[14].Descriptor()
 	// requestlog.DefaultPriceName holds the default value on creation for the price_name field.
 	requestlog.DefaultPriceName = requestlogDescPriceName.Default.(string)
 	// requestlogDescBillingCurrency is the schema descriptor for billing_currency field.
-	requestlogDescBillingCurrency := requestlogFields[14].Descriptor()
+	requestlogDescBillingCurrency := requestlogFields[15].Descriptor()
 	// requestlog.DefaultBillingCurrency holds the default value on creation for the billing_currency field.
 	requestlog.DefaultBillingCurrency = requestlogDescBillingCurrency.Default.(string)
 	// requestlogDescAccountName is the schema descriptor for account_name field.
-	requestlogDescAccountName := requestlogFields[17].Descriptor()
+	requestlogDescAccountName := requestlogFields[18].Descriptor()
 	// requestlog.DefaultAccountName holds the default value on creation for the account_name field.
 	requestlog.DefaultAccountName = requestlogDescAccountName.Default.(string)
 	// requestlogDescInboundProtocol is the schema descriptor for inbound_protocol field.
-	requestlogDescInboundProtocol := requestlogFields[18].Descriptor()
+	requestlogDescInboundProtocol := requestlogFields[19].Descriptor()
 	// requestlog.DefaultInboundProtocol holds the default value on creation for the inbound_protocol field.
 	requestlog.DefaultInboundProtocol = requestlogDescInboundProtocol.Default.(string)
 	requestsettingFields := schema.RequestSetting{}.Fields()
@@ -1379,16 +1396,24 @@ func init() {
 	runDescReasoningEffort := runFields[9].Descriptor()
 	// run.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	run.DefaultReasoningEffort = runDescReasoningEffort.Default.(string)
+	// runDescRuntimeMode is the schema descriptor for runtime_mode field.
+	runDescRuntimeMode := runFields[10].Descriptor()
+	// run.DefaultRuntimeMode holds the default value on creation for the runtime_mode field.
+	run.DefaultRuntimeMode = runDescRuntimeMode.Default.(string)
+	// runDescWakeAt is the schema descriptor for wake_at field.
+	runDescWakeAt := runFields[11].Descriptor()
+	// run.DefaultWakeAt holds the default value on creation for the wake_at field.
+	run.DefaultWakeAt = runDescWakeAt.Default.(int64)
 	// runDescPlanID is the schema descriptor for plan_id field.
-	runDescPlanID := runFields[11].Descriptor()
+	runDescPlanID := runFields[13].Descriptor()
 	// run.DefaultPlanID holds the default value on creation for the plan_id field.
 	run.DefaultPlanID = runDescPlanID.Default.(string)
 	// runDescBackgroundTick is the schema descriptor for background_tick field.
-	runDescBackgroundTick := runFields[13].Descriptor()
+	runDescBackgroundTick := runFields[15].Descriptor()
 	// run.DefaultBackgroundTick holds the default value on creation for the background_tick field.
 	run.DefaultBackgroundTick = runDescBackgroundTick.Default.(bool)
 	// runDescSequence is the schema descriptor for sequence field.
-	runDescSequence := runFields[14].Descriptor()
+	runDescSequence := runFields[16].Descriptor()
 	// run.SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
 	run.SequenceValidator = runDescSequence.Validators[0].(func(int64) error)
 	// runDescID is the schema descriptor for id field.
@@ -1401,8 +1426,20 @@ func init() {
 	runtimesettingDescRevision := runtimesettingFields[1].Descriptor()
 	// runtimesetting.DefaultRevision holds the default value on creation for the revision field.
 	runtimesetting.DefaultRevision = runtimesettingDescRevision.Default.(int64)
+	// runtimesettingDescSearchEnabled is the schema descriptor for search_enabled field.
+	runtimesettingDescSearchEnabled := runtimesettingFields[3].Descriptor()
+	// runtimesetting.DefaultSearchEnabled holds the default value on creation for the search_enabled field.
+	runtimesetting.DefaultSearchEnabled = runtimesettingDescSearchEnabled.Default.(bool)
+	// runtimesettingDescSpeechEnabled is the schema descriptor for speech_enabled field.
+	runtimesettingDescSpeechEnabled := runtimesettingFields[4].Descriptor()
+	// runtimesetting.DefaultSpeechEnabled holds the default value on creation for the speech_enabled field.
+	runtimesetting.DefaultSpeechEnabled = runtimesettingDescSpeechEnabled.Default.(bool)
+	// runtimesettingDescDocumentEnabled is the schema descriptor for document_enabled field.
+	runtimesettingDescDocumentEnabled := runtimesettingFields[5].Descriptor()
+	// runtimesetting.DefaultDocumentEnabled holds the default value on creation for the document_enabled field.
+	runtimesetting.DefaultDocumentEnabled = runtimesettingDescDocumentEnabled.Default.(bool)
 	// runtimesettingDescNostrAdmission is the schema descriptor for nostr_admission field.
-	runtimesettingDescNostrAdmission := runtimesettingFields[4].Descriptor()
+	runtimesettingDescNostrAdmission := runtimesettingFields[7].Descriptor()
 	// runtimesetting.DefaultNostrAdmission holds the default value on creation for the nostr_admission field.
 	runtimesetting.DefaultNostrAdmission = runtimesettingDescNostrAdmission.Default.(int32)
 	sshkeyFields := schema.SSHKey{}.Fields()
@@ -1701,22 +1738,36 @@ func init() {
 	submissionDescReasoningEffort := submissionFields[19].Descriptor()
 	// submission.DefaultReasoningEffort holds the default value on creation for the reasoning_effort field.
 	submission.DefaultReasoningEffort = submissionDescReasoningEffort.Default.(string)
+	// submissionDescRuntimeMode is the schema descriptor for runtime_mode field.
+	submissionDescRuntimeMode := submissionFields[20].Descriptor()
+	// submission.DefaultRuntimeMode holds the default value on creation for the runtime_mode field.
+	submission.DefaultRuntimeMode = submissionDescRuntimeMode.Default.(string)
 	// submissionDescPlanMode is the schema descriptor for plan_mode field.
-	submissionDescPlanMode := submissionFields[20].Descriptor()
+	submissionDescPlanMode := submissionFields[21].Descriptor()
 	// submission.DefaultPlanMode holds the default value on creation for the plan_mode field.
 	submission.DefaultPlanMode = submissionDescPlanMode.Default.(bool)
 	// submissionDescSourceAgentID is the schema descriptor for source_agent_id field.
-	submissionDescSourceAgentID := submissionFields[22].Descriptor()
+	submissionDescSourceAgentID := submissionFields[23].Descriptor()
 	// submission.DefaultSourceAgentID holds the default value on creation for the source_agent_id field.
 	submission.DefaultSourceAgentID = submissionDescSourceAgentID.Default.(string)
 	// submissionDescSourceName is the schema descriptor for source_name field.
-	submissionDescSourceName := submissionFields[23].Descriptor()
+	submissionDescSourceName := submissionFields[24].Descriptor()
 	// submission.DefaultSourceName holds the default value on creation for the source_name field.
 	submission.DefaultSourceName = submissionDescSourceName.Default.(string)
 	// submissionDescQuestionQuote is the schema descriptor for question_quote field.
-	submissionDescQuestionQuote := submissionFields[24].Descriptor()
+	submissionDescQuestionQuote := submissionFields[25].Descriptor()
 	// submission.DefaultQuestionQuote holds the default value on creation for the question_quote field.
 	submission.DefaultQuestionQuote = submissionDescQuestionQuote.Default.(string)
+	toolchannelFields := schema.ToolChannel{}.Fields()
+	_ = toolchannelFields
+	// toolchannelDescRevision is the schema descriptor for revision field.
+	toolchannelDescRevision := toolchannelFields[2].Descriptor()
+	// toolchannel.DefaultRevision holds the default value on creation for the revision field.
+	toolchannel.DefaultRevision = toolchannelDescRevision.Default.(int64)
+	// toolchannelDescID is the schema descriptor for id field.
+	toolchannelDescID := toolchannelFields[0].Descriptor()
+	// toolchannel.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	toolchannel.IDValidator = toolchannelDescID.Validators[0].(func(string) error)
 	trashfileHooks := schema.TrashFile{}.Hooks()
 	trashfile.Hooks[0] = trashfileHooks[0]
 	trashfileFields := schema.TrashFile{}.Fields()

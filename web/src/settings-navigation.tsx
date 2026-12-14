@@ -1,23 +1,21 @@
 import { useState, type Ref } from 'react'
-import { UserRound, Wallet, Layers, ReceiptText } from 'lucide-react'
+import { UserRound, Layers } from 'lucide-react'
 import { ArchiveIcon, ArrowLeftIcon, DesktopIcon, PaletteIcon, SettingsIcon, SettingsSliderIcon, ShieldLockIcon, StorageIcon } from './openai-icons'
 import { NavList, NavSearch, type NavigationIcon } from './panels'
 import { isSecuritySubpage, securityPageTitles, settingsPageSection, type SettingsSection } from './settings-route'
 import './settings-navigation.css'
 
 export const settingsNavGroups = [
-  {title: '账号', items: [
-    ['account', '账号', UserRound],
-    ['security', '安全与登录', ShieldLockIcon],
-    ['subscription', '订阅与用量', Layers],
-    ['balance', '余额', Wallet],
-    ['orders', '订单与兑换', ReceiptText],
-  ]},
   {title: '应用', items: [
     ['general', '常规', SettingsIcon],
     ['appearance', '外观', PaletteIcon],
     ['personalization', '个性化', SettingsSliderIcon],
     ['devices', '连接', DesktopIcon],
+  ]},
+  {title: '账号', items: [
+    ['account', '账号', UserRound],
+    ['security', '账号安全', ShieldLockIcon],
+    ['subscription', '订阅与用量', Layers],
   ]},
   {title: '数据与隐私', items: [
     ['archive', '已归档的聊天', ArchiveIcon],

@@ -23,9 +23,19 @@ The service listens on `http://127.0.0.1:8080` by default. A new database allows
 
 After building the WebUI, run `go build -o clara-cloud ./cmd/clara-cloud` to produce a binary with embedded web assets. Keep the data directory on persistent storage and use one service process per directory.
 
-To connect an upstream model, sign in as an administrator, create a channel in **Administration → Model channels**, then create a model in **Administration → Models** and add the channel as a candidate. For local tests with the deterministic model, start with `go run ./cmd/clara-cloud server --demo`.
+To connect an upstream model, sign in as an administrator, create a channel in **Administration → Channels**, then create a model in **Administration → Models** and add the channel as a candidate. For local tests with the deterministic model, start with `go run ./cmd/clara-cloud server --demo`.
 
 When `DATABASE_URL` is empty, the service uses `DATA_ROOT/db.sqlite3` with WAL enabled. Supply a PostgreSQL URL to use a dedicated database. The database user needs permission to initialize the tables, and only one service process should use a database. Ent initializes the schema and applies compatible incremental changes at startup. The `admin` command connects to an initialized database. Older split databases and automatic legacy data migration are unsupported. Switching backends leaves the existing data and blobs in place.
+
+## Runtime modes
+
+Open the model picker in an ordinary conversation. The last slider position selects Ultra, which delegates independent work to multiple agents in parallel. Select ∞ or drag past the last slider position and hold for one second to enable Persistent. Persistent keeps Ultra's parallel delegation and adds independent checks and continued execution. If a check finds gaps, the Agent can send fixes back to the original workers and verify the integrated result again. Moving the slider back selects an ordinary reasoning level.
+
+Both modes are visible by default. In **Settings → Personalization → Composer**, hide either mode independently. If the selected mode is hidden, subsequent messages use the previous ordinary reasoning level or the model default. Running and queued turns keep their original selection.
+
+Cloud keeps working when the browser disconnects. Timed waits and verification progress are part of the run checkpoint. Expand the execution timeline to review agent messages, tool activity and results. Plan mode still requires approval. The personal Agent can choose a runtime for an ordinary conversation through `manage_conversations`.
+
+Select a subagent name or an activity entry to open its read-only conversation in a dialog. Each round shows the assignment, messages, expandable tool activity and reply. File changes cover successful `write` and `edit` operations recorded for that subagent. The conversation stays open behind the dialog. Older sessions show the activity they captured.
 
 ## Guides
 

@@ -12,7 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/config"
+	"clara/internal/runtimesettings"
+	"clara/internal/toolchannel"
 	"github.com/gorilla/websocket"
 )
 
@@ -35,12 +36,11 @@ func TestStreamPCMDeliversHTTPAudioBeforeCompletion(t *testing.T) {
 		_, _ = w.Write([]byte{0, 3, 0})
 	}))
 	t.Cleanup(server.Close)
-	client := New(config.Env{
-		SpeechHTTPURL: server.URL, SpeechWSURL: server.URL + "/websocket", SpeechVoices: []string{"default:voice"},
-		SpeechRequestTimeout: time.Second,
-	})
+	ch := breezeChannel(server.URL, server.URL+"/websocket")
+	ch.Voice.RequestTimeout = time.Second
+	client := New(ch)
 	var got []byte
-	err := client.StreamPCM(t.Context(), "", "audio", Options{}, func(sampleRate int, pcm []byte) error {
+	_, err := client.StreamPCM(t.Context(), "", "audio", func(sampleRate int, pcm []byte) error {
 		if sampleRate != 22050 || len(pcm)%2 != 0 {
 			t.Fatalf("sample rate = %d, frame length = %d", sampleRate, len(pcm))
 		}
@@ -149,12 +149,12 @@ func TestStreamPCMWebSocketFramingAndFallback(t *testing.T) {
 				}
 			}))
 			t.Cleanup(server.Close)
-			client := New(config.Env{
-				SpeechHTTPURL: server.URL, SpeechWSURL: server.URL + "/websocket", SpeechVoices: []string{"default:voice"},
-				SpeechRequestTimeout: 2 * time.Second, SpeechMaxAudioBytes: tc.maxAudio,
-			})
+			ch := breezeChannel(server.URL, server.URL+"/websocket")
+			ch.Voice.RequestTimeout = 2 * time.Second
+			ch.Voice.MaxAudioBytes = tc.maxAudio
+			client := New(ch)
 			var got []byte
-			err := client.StreamPCM(t.Context(), "", "audio", Options{}, func(sampleRate int, pcm []byte) error {
+			_, err := client.StreamPCM(t.Context(), "", "audio", func(sampleRate int, pcm []byte) error {
 				if sampleRate != tc.wantSampleRate || len(pcm) == 0 || len(pcm)%2 != 0 || len(pcm) > pcmChunk {
 					t.Fatalf("sample rate = %d, frame length = %d", sampleRate, len(pcm))
 				}
@@ -188,11 +188,10 @@ func TestStreamPCMDeadlineDoesNotGiveFallbackAnotherBudget(t *testing.T) {
 		_, _, _ = conn.ReadMessage()
 	}))
 	t.Cleanup(server.Close)
-	client := New(config.Env{
-		SpeechHTTPURL: server.URL, SpeechWSURL: server.URL + "/websocket", SpeechVoices: []string{"default:voice"},
-		SpeechRequestTimeout: 150 * time.Millisecond,
-	})
-	if err := client.StreamPCM(t.Context(), "", "audio", Options{}, nil); !errors.Is(err, context.DeadlineExceeded) || httpCalls.Load() != 0 {
+	ch := breezeChannel(server.URL, server.URL+"/websocket")
+	ch.Voice.RequestTimeout = 150 * time.Millisecond
+	client := New(ch)
+	if _, err := client.StreamPCM(t.Context(), "", "audio", nil); !errors.Is(err, context.DeadlineExceeded) || httpCalls.Load() != 0 {
 		t.Fatalf("error = %v, HTTP calls = %d", err, httpCalls.Load())
 	}
 }
@@ -219,7 +218,6 @@ func TestWebSocketDiscoveryDoesNotBlockOtherRequests(t *testing.T) {
 		<-finished
 	}()
 	client := testClient(server.URL)
-	t.Cleanup(client.Close)
 	go func() {
 		defer close(finished)
 		_, _ = client.websocketURL(t.Context())
@@ -253,7 +251,6 @@ func TestFailedWebSocketDialDiscardsDiscoveredAddress(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	client := testClient(server.URL)
-	t.Cleanup(client.Close)
 	ctx := t.Context()
 	for range 2 {
 		if _, err := client.websocketURL(ctx); err != nil {
@@ -263,7 +260,7 @@ func TestFailedWebSocketDialDiscardsDiscoveredAddress(t *testing.T) {
 	if calls := healthCalls.Load(); calls != 1 {
 		t.Fatalf("warm discovery made %d health requests", calls)
 	}
-	if _, err := client.SynthesizeRealtime(ctx, "clara", "text", Options{}, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := client.synthesizeRealtime(ctx, "clara", "text", Options{}, nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("failed dial returned %v", err)
 	}
 	if _, err := client.websocketURL(ctx); err != nil || healthCalls.Load() != 2 {
@@ -272,7 +269,9 @@ func TestFailedWebSocketDialDiscardsDiscoveredAddress(t *testing.T) {
 }
 
 func TestCacheRevisionUsesEffectiveVoice(t *testing.T) {
-	cfg := config.Env{SpeechHTTPURL: "http://127.0.0.1", SpeechVoices: []string{"default:voice_a,warm:voice_a,other:voice_b"}}
+	cfg := breezeChannel("http://127.0.0.1", "")
+	cfg.Voice.Voices = []runtimesettings.Voice{{Alias: "default", ID: "voice_a"}, {Alias: "warm", ID: "voice_a"}, {Alias: "other", ID: "voice_b"}}
+	cfg.Voice.DefaultVoice = "default"
 	client := New(cfg)
 	revision := client.CacheRevision("")
 	if revision == "" || revision != client.CacheRevision("default") || revision != client.CacheRevision(" warm ") || revision != New(cfg).CacheRevision("") {
@@ -282,16 +281,26 @@ func TestCacheRevisionUsesEffectiveVoice(t *testing.T) {
 		t.Fatal("another voice must have a different revision")
 	}
 	configChanged := cfg
-	configChanged.SpeechInstruction = "Read more slowly."
+	configChanged.Voice.Instruction = "Read more slowly."
 	if got := New(configChanged).CacheRevision(""); got == "" || got == revision {
 		t.Fatal("a different instruction must invalidate cached audio")
 	}
 	configChanged = cfg
-	configChanged.SpeechCFGScale = 1.5
+	configChanged.Voice.CFGScale = 1.5
 	if got := New(configChanged).CacheRevision(""); got == "" || got == revision {
 		t.Fatal("a different guidance scale must invalidate cached audio")
 	}
-	if client.CacheRevision("unknown") != "" || New(config.Env{}).CacheRevision("") != "" || (*Client)(nil).CacheRevision("") != "" {
+	configChanged = cfg
+	configChanged.ID = "other-channel"
+	if got := New(configChanged).CacheRevision(""); got == "" || got == revision {
+		t.Fatal("another channel using the same voice must invalidate cached audio")
+	}
+	configChanged = cfg
+	configChanged.Revision++
+	if got := New(configChanged).CacheRevision(""); got == "" || got == revision {
+		t.Fatal("an updated channel must invalidate cached audio")
+	}
+	if client.CacheRevision("unknown") != "" || New(toolchannel.Channel{}).CacheRevision("") != "" || (*Client)(nil).CacheRevision("") != "" {
 		t.Fatal("an unknown voice or disabled client must have no revision")
 	}
 }

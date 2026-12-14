@@ -43,8 +43,9 @@ var (
 )
 
 type Meta struct {
-	PathMode                              int  `json:",omitempty"`
-	LegacyPathContext                     bool `json:",omitempty"`
+	RuntimeMode                           string `json:",omitempty"`
+	PathMode                              int    `json:",omitempty"`
+	LegacyPathContext                     bool   `json:",omitempty"`
 	ID, Project, Cwd, Parent, FirstPrompt string
 	Model, Effort                         string
 	Provider                              string     `json:",omitempty"`
@@ -84,6 +85,7 @@ type Cell struct {
 }
 
 type Turn struct {
+	RuntimeMode   string    `json:",omitempty"`
 	StartedAt     time.Time `json:",omitzero"`
 	FinishedAt    time.Time `json:",omitzero"`
 	Status        string    `json:",omitempty"`
@@ -377,7 +379,7 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 			return err
 		}
 		changes.started = &turnStart{id: state.ActiveRun, beforeMessages: body}
-		next.Active = &Turn{ID: state.ActiveRun, started: started}
+		next.Active = &Turn{RuntimeMode: next.Meta.RuntimeMode, ID: state.ActiveRun, started: started}
 		next.Active.Planning, _ = ctx.Value(planningKey{}).(bool)
 		if err := next.beginPlan(ctx); err != nil {
 			return err
@@ -523,7 +525,7 @@ func collectUsage(meta *Meta, events []core.Event) {
 			meta.RoundCache = CacheUsage{}
 			gap = false
 		}
-		if event.Kind == "step.completed" {
+		if event.Kind == "step.completed" || event.Kind == "task.usage" {
 			var response modelapi.Response
 			if json.Unmarshal(event.Data, &response) == nil {
 				usage := response.Usage
@@ -538,8 +540,10 @@ func collectUsage(meta *Meta, events []core.Event) {
 					meta.UsageIncomplete = true
 				}
 				if usage.TotalTokens > 0 {
-					meta.clearContextUsage()
-					meta.LastUsage = &usage
+					if event.Kind == "step.completed" {
+						meta.clearContextUsage()
+						meta.LastUsage = &usage
+					}
 					meta.TotalUsage.InputTokens += usage.InputTokens
 					meta.TotalUsage.OutputTokens += usage.OutputTokens
 					meta.TotalUsage.TotalTokens += usage.TotalTokens

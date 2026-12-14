@@ -35,6 +35,20 @@ func (_c *EventCreate) SetTurnID(v string) *EventCreate {
 	return _c
 }
 
+// SetTaskID sets the "task_id" field.
+func (_c *EventCreate) SetTaskID(v string) *EventCreate {
+	_c.mutation.SetTaskID(v)
+	return _c
+}
+
+// SetNillableTaskID sets the "task_id" field if the given value is not nil.
+func (_c *EventCreate) SetNillableTaskID(v *string) *EventCreate {
+	if v != nil {
+		_c.SetTaskID(*v)
+	}
+	return _c
+}
+
 // SetKind sets the "kind" field.
 func (_c *EventCreate) SetKind(v string) *EventCreate {
 	_c.mutation.SetKind(v)
@@ -172,6 +186,10 @@ func (_c *EventCreate) createSpec() (*Event, *sqlgraph.CreateSpec) {
 		_spec.SetField(event.FieldTurnID, field.TypeString, value)
 		_node.TurnID = value
 	}
+	if value, ok := _c.mutation.TaskID(); ok {
+		_spec.SetField(event.FieldTaskID, field.TypeString, value)
+		_node.TaskID = value
+	}
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(event.FieldKind, field.TypeString, value)
 		_node.Kind = value
@@ -293,6 +311,24 @@ func (u *EventUpsert) UpdateTurnID() *EventUpsert {
 	return u
 }
 
+// SetTaskID sets the "task_id" field.
+func (u *EventUpsert) SetTaskID(v string) *EventUpsert {
+	u.Set(event.FieldTaskID, v)
+	return u
+}
+
+// UpdateTaskID sets the "task_id" field to the value that was provided on create.
+func (u *EventUpsert) UpdateTaskID() *EventUpsert {
+	u.SetExcluded(event.FieldTaskID)
+	return u
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (u *EventUpsert) ClearTaskID() *EventUpsert {
+	u.SetNull(event.FieldTaskID)
+	return u
+}
+
 // SetKind sets the "kind" field.
 func (u *EventUpsert) SetKind(v string) *EventUpsert {
 	u.Set(event.FieldKind, v)
@@ -408,6 +444,27 @@ func (u *EventUpsertOne) SetTurnID(v string) *EventUpsertOne {
 func (u *EventUpsertOne) UpdateTurnID() *EventUpsertOne {
 	return u.Update(func(s *EventUpsert) {
 		s.UpdateTurnID()
+	})
+}
+
+// SetTaskID sets the "task_id" field.
+func (u *EventUpsertOne) SetTaskID(v string) *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.SetTaskID(v)
+	})
+}
+
+// UpdateTaskID sets the "task_id" field to the value that was provided on create.
+func (u *EventUpsertOne) UpdateTaskID() *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.UpdateTaskID()
+	})
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (u *EventUpsertOne) ClearTaskID() *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.ClearTaskID()
 	})
 }
 
@@ -698,6 +755,27 @@ func (u *EventUpsertBulk) SetTurnID(v string) *EventUpsertBulk {
 func (u *EventUpsertBulk) UpdateTurnID() *EventUpsertBulk {
 	return u.Update(func(s *EventUpsert) {
 		s.UpdateTurnID()
+	})
+}
+
+// SetTaskID sets the "task_id" field.
+func (u *EventUpsertBulk) SetTaskID(v string) *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.SetTaskID(v)
+	})
+}
+
+// UpdateTaskID sets the "task_id" field to the value that was provided on create.
+func (u *EventUpsertBulk) UpdateTaskID() *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.UpdateTaskID()
+	})
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (u *EventUpsertBulk) ClearTaskID() *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.ClearTaskID()
 	})
 }
 

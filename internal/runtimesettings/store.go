@@ -2,11 +2,7 @@ package runtimesettings
 
 import (
 	"context"
-	"encoding/json"
-	"encoding/json/jsontext"
 	"fmt"
-	"reflect"
-	"slices"
 	"sync/atomic"
 	"time"
 
@@ -30,40 +26,38 @@ func Open(ctx context.Context, db *entstore.Store) (*Store, error) {
 
 // OpenWithDefaults uses initial only when the database has no runtime settings yet.
 func OpenWithDefaults(ctx context.Context, db *entstore.Store, initial Values) (*Store, error) {
+	store := &Store{db: db}
 	var values Values
 	err := db.Write(ctx, func(tx *ent.Tx) error {
-		row, err := tx.RuntimeSetting.Get(ctx, singletonID)
-		if ent.IsNotFound(err) {
-			initial = initial.clone()
-			initial.Revision = 0
-			if err := initial.normalize(); err != nil {
-				return err
-			}
-			create := tx.RuntimeSetting.Create().SetID(singletonID)
-			if err := setValues(create.Mutation(), initial); err != nil {
-				return err
-			}
-			if err := create.OnConflictColumns(runtimesetting.FieldID).Ignore().Exec(ctx); err != nil {
-				return err
-			}
-			row, err = tx.RuntimeSetting.Get(ctx, singletonID)
-		}
-		if err != nil {
+		var err error
+		values, err = store.ReadInTx(ctx, tx, false)
+		if !ent.IsNotFound(err) {
 			return err
 		}
-		values, err = readValues(row)
+		initial.Revision = 0
+		if err := initial.normalize(); err != nil {
+			return err
+		}
+		// Legacy speech columns are still required when creating the singleton.
+		create := tx.RuntimeSetting.Create().SetID(singletonID).
+			SetSpeechVoices([]byte("[]")).SetSpeechDefaultVoice("").SetSpeechInstruction("").
+			SetSpeechCfgScale(0).SetSpeechSeed(0).SetSpeechRequestTimeoutNs(0).SetSpeechMaxAudioBytes(0)
+		setValues(create.Mutation(), initial)
+		if err := create.OnConflictColumns(runtimesetting.FieldID).Ignore().Exec(ctx); err != nil {
+			return err
+		}
+		values, err = store.ReadInTx(ctx, tx, false)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("load runtime settings: %w", err)
 	}
-	store := &Store{db: db}
 	store.values.Store(&values)
 	return store, nil
 }
 
 func (s *Store) Current() Values {
-	return s.values.Load().clone()
+	return *s.values.Load()
 }
 
 func (s *Store) Account() Account {
@@ -79,14 +73,10 @@ func (s *Store) Agent() Agent {
 	return s.values.Load().Agent
 }
 
+func (s *Store) Tools() Tools { return s.values.Load().Tools }
+
 func (s *Store) Storage() Storage {
 	return s.values.Load().Storage
-}
-
-func (s *Store) Speech() Speech {
-	value := s.values.Load().Speech
-	value.Voices = slices.Clone(value.Voices)
-	return value
 }
 
 func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, change func(*Values) error) (Values, error) {
@@ -99,7 +89,7 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, c
 		if before.Revision != revision {
 			return ErrConflict
 		}
-		candidate := before.clone()
+		candidate := before
 		if err := change(&candidate); err != nil {
 			return err
 		}
@@ -113,7 +103,7 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, c
 		return Values{}, err
 	}
 	s.PublishCommitted(next)
-	return next.clone(), nil
+	return next, nil
 }
 
 // ReadInTx obtains settings from a database snapshot. Writers must lock the row.
@@ -122,7 +112,13 @@ func (s *Store) ReadInTx(ctx context.Context, tx *ent.Tx, lock bool) (Values, er
 	if lock && s.db.Dialect() == dialect.Postgres {
 		query.ForUpdate()
 	}
-	row, err := query.Only(ctx)
+	row, err := query.Select(
+		runtimesetting.FieldRevision, runtimesetting.FieldRegistration,
+		runtimesetting.FieldSearchEnabled, runtimesetting.FieldSpeechEnabled, runtimesetting.FieldDocumentEnabled,
+		runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission,
+		runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
+		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs,
+	).Only(ctx)
 	if err != nil {
 		return Values{}, err
 	}
@@ -130,9 +126,8 @@ func (s *Store) ReadInTx(ctx context.Context, tx *ent.Tx, lock bool) (Values, er
 }
 
 func (v Values) Normalized() (Values, error) {
-	next := v.clone()
-	err := next.normalize()
-	return next, err
+	err := v.normalize()
+	return v, err
 }
 
 // RestoreInTx applies settings using the target revision read under lock.
@@ -143,14 +138,12 @@ func (s *Store) RestoreInTx(ctx context.Context, tx *ent.Tx, before, candidate V
 		return Values{}, err
 	}
 	next.Revision = before.Revision
-	if reflect.DeepEqual(before, next) {
+	if before == next {
 		return next, nil
 	}
 	next.Revision++
 	update := tx.RuntimeSetting.UpdateOneID(singletonID)
-	if err := setValues(update.Mutation(), next); err != nil {
-		return Values{}, err
-	}
+	setValues(update.Mutation(), next)
 	if err := update.Exec(ctx); err != nil {
 		return Values{}, err
 	}
@@ -169,6 +162,7 @@ func (s *Store) PublishCommitted(value Values) {
 func readValues(row *ent.RuntimeSetting) (Values, error) {
 	values := Values{
 		Revision: row.Revision,
+		Tools:    Tools{Search: row.SearchEnabled, Speech: row.SpeechEnabled, Document: row.DocumentEnabled},
 		Account: Account{
 			Registration:   row.Registration,
 			SessionTTL:     time.Duration(row.SessionTTLNs),
@@ -182,30 +176,15 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 			MaxFileBytes:   row.MaxFileBytes,
 			TrashRetention: time.Duration(row.TrashRetentionNs),
 		},
-		Speech: Speech{
-			DefaultVoice:   row.SpeechDefaultVoice,
-			Instruction:    row.SpeechInstruction,
-			CFGScale:       row.SpeechCfgScale,
-			Seed:           row.SpeechSeed,
-			RequestTimeout: time.Duration(row.SpeechRequestTimeoutNs),
-			MaxAudioBytes:  row.SpeechMaxAudioBytes,
-		},
 	}
-	if err := json.Unmarshal(row.SpeechVoices, &values.Speech.Voices); err != nil {
-		return Values{}, fmt.Errorf("decode speech voices: %w", err)
-	}
-	if err := values.normalize(); err != nil {
-		return Values{}, err
-	}
-	return values, nil
+	return values.Normalized()
 }
 
-func setValues(mutation *ent.RuntimeSettingMutation, values Values) error {
-	voices, err := json.Marshal(values.Speech.Voices)
-	if err != nil {
-		return err
-	}
+func setValues(mutation *ent.RuntimeSettingMutation, values Values) {
 	mutation.SetRevision(values.Revision)
+	mutation.SetSearchEnabled(values.Tools.Search)
+	mutation.SetSpeechEnabled(values.Tools.Speech)
+	mutation.SetDocumentEnabled(values.Tools.Document)
 	mutation.SetRegistration(values.Account.Registration)
 	mutation.SetSessionTTLNs(int64(values.Account.SessionTTL))
 	mutation.SetNostrAdmission(int32(values.Account.NostrAdmission))
@@ -213,12 +192,4 @@ func setValues(mutation *ent.RuntimeSettingMutation, values Values) error {
 	mutation.SetQuotaConcurrentTurns(values.Agent.QuotaConcurrentTurns)
 	mutation.SetMaxFileBytes(values.Storage.MaxFileBytes)
 	mutation.SetTrashRetentionNs(int64(values.Storage.TrashRetention))
-	mutation.SetSpeechVoices(jsontext.Value(voices))
-	mutation.SetSpeechDefaultVoice(values.Speech.DefaultVoice)
-	mutation.SetSpeechInstruction(values.Speech.Instruction)
-	mutation.SetSpeechCfgScale(values.Speech.CFGScale)
-	mutation.SetSpeechSeed(values.Speech.Seed)
-	mutation.SetSpeechRequestTimeoutNs(int64(values.Speech.RequestTimeout))
-	mutation.SetSpeechMaxAudioBytes(values.Speech.MaxAudioBytes)
-	return nil
 }

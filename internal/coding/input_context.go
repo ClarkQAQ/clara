@@ -44,6 +44,9 @@ func (c *Conversation) inputFragments(ctx context.Context, mode prompt.Mode, rol
 	}
 	config := prompt.Config{Mode: mode, Role: role, Subagent: !foreground, Approved: options.tracked != nil,
 		Tools: items, Overrides: overrides, Parameters: c.promptParameters()}
+	if options.runtime != nil {
+		config.RuntimeMode = options.runtime.Mode
+	}
 	fragments := append(c.hostPolicies(role, foreground, readOnly), prompt.Policy(config)...)
 	if c.Store.Meta().LegacyPathContext {
 		fragments = append(fragments, prompt.Fragment{Kind: "path_migration", Source: "host", Lifecycle: "session", Role: modelapi.MessageRoleUser, Text: "Older transcript entries used /foo to mean a file under " + c.Workspace.Root + ". That old virtual mapping no longer applies. Re-resolve the target and read it again before editing; old snapshots are invalid. New calls use native host paths."})

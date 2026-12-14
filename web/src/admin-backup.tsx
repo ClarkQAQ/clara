@@ -17,6 +17,7 @@ const allSections = Object.keys(backupSectionLabels) as BackupSection[]
 const exportDescriptions: Partial<Record<BackupSection, string>> = {
   accounts: '明文备份包含密码哈希和账号凭据。',
   model_channels: '明文备份包含渠道密钥和请求头值。',
+  tool_channels: '明文备份包含工具渠道密钥。',
 }
 
 export function AdminBackup({heading}: {heading: AdminHeading}) {
@@ -166,8 +167,8 @@ function ImportBackup() {
           setSelected(sections)
           clearReport()
         }} />
-        {available.some(section => section === 'accounts' || section === 'model_channels' || section === 'models') &&
-          <SettingRow label="覆盖已有记录" description="账号、模型渠道和模型按标识匹配。">
+        {available.some(section => section === 'accounts' || section === 'model_channels' || section === 'tool_channels' || section === 'models') &&
+          <SettingRow label="覆盖已有记录" description="账号、渠道和模型按标识匹配。">
             <Switch label="覆盖已有记录" visuallyHiddenLabel checked={overwrite} disabled={!!busy} onChange={event => {
               setOverwrite(event.target.checked)
               clearReport()

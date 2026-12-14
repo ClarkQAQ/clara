@@ -29,6 +29,10 @@ type BillingCharge struct {
 	QuotaAmount string `json:"quota_amount,omitempty"`
 	// BalanceAmount holds the value of the "balance_amount" field.
 	BalanceAmount string `json:"balance_amount,omitempty"`
+	// Kind holds the value of the "kind" field.
+	Kind string `json:"kind,omitempty"`
+	// Quantity holds the value of the "quantity" field.
+	Quantity int64 `json:"quantity,omitempty"`
 	// ModelAlias holds the value of the "model_alias" field.
 	ModelAlias string `json:"model_alias,omitempty"`
 	// BalanceAfter holds the value of the "balance_after" field.
@@ -66,9 +70,9 @@ func (*BillingCharge) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case billingcharge.FieldID, billingcharge.FieldCreatedAt:
+		case billingcharge.FieldID, billingcharge.FieldQuantity, billingcharge.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case billingcharge.FieldAccountID, billingcharge.FieldSource, billingcharge.FieldCurrency, billingcharge.FieldAmount, billingcharge.FieldQuotaAmount, billingcharge.FieldBalanceAmount, billingcharge.FieldModelAlias, billingcharge.FieldBalanceAfter:
+		case billingcharge.FieldAccountID, billingcharge.FieldSource, billingcharge.FieldCurrency, billingcharge.FieldAmount, billingcharge.FieldQuotaAmount, billingcharge.FieldBalanceAmount, billingcharge.FieldKind, billingcharge.FieldModelAlias, billingcharge.FieldBalanceAfter:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -126,6 +130,18 @@ func (_m *BillingCharge) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field balance_amount", values[i])
 			} else if value.Valid {
 				_m.BalanceAmount = value.String
+			}
+		case billingcharge.FieldKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field kind", values[i])
+			} else if value.Valid {
+				_m.Kind = value.String
+			}
+		case billingcharge.FieldQuantity:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field quantity", values[i])
+			} else if value.Valid {
+				_m.Quantity = value.Int64
 			}
 		case billingcharge.FieldModelAlias:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -203,6 +219,12 @@ func (_m *BillingCharge) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("balance_amount=")
 	builder.WriteString(_m.BalanceAmount)
+	builder.WriteString(", ")
+	builder.WriteString("kind=")
+	builder.WriteString(_m.Kind)
+	builder.WriteString(", ")
+	builder.WriteString("quantity=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Quantity))
 	builder.WriteString(", ")
 	builder.WriteString("model_alias=")
 	builder.WriteString(_m.ModelAlias)
