@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { KeyRound } from 'lucide-react'
-import { api } from './api'
+import { api, apiURL } from './api'
 import { nostrIdentity } from './account-identity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog } from './dialog'
@@ -275,13 +275,41 @@ function OIDCSettings({methods, choose}: {methods: GetAccountSecurityResponse; c
   </SettingsGroup>
 }
 
+function APIValueRow({label, value, fallback, children}: {label: string; value?: string; fallback?: string; children?: ReactNode}) {
+  const report = useErrorReporter()
+  const input = useRef<HTMLInputElement>(null)
+  const [copied, setCopied] = useState('')
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      if (input.current?.value === text) setCopied(text)
+    } catch {
+      if (input.current?.value !== text) return
+      setCopied('')
+      input.current.focus()
+      input.current.select()
+      report(new DisplayError('复制失败，请手动复制。'))
+    }
+  }
+
+  return <div className="setting-row account-api-key-row">
+    {value ? <input type="text" className="account-api-key" aria-label={label} ref={input} value={value}
+      readOnly autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} /> :
+      <span className="subtle">{fallback}</span>}
+    <div className="settings-row-controls">
+      {value && <button type="button" className="chip" aria-label={'复制 ' + label} onClick={() => void copy(value)}>
+        <span aria-live="polite">{copied === value ? '已复制' : '复制'}</span>
+      </button>}
+      {children}
+    </div>
+  </div>
+}
+
 function ModelAPIKeySettings() {
   const report = useErrorReporter()
   const [key, setKey] = useState<Pick<RotateAPIKeyResponse, 'token' | 'lastFour'> | null>()
-  const token = key?.token
   const [confirmRotation, setConfirmRotation] = useState(false)
-  const [copiedToken, setCopiedToken] = useState('')
-  const input = useRef<HTMLInputElement>(null)
   const activeVisit = useRef<AbortSignal>(null)
 
   const loadKey = useCallback(async (signal: AbortSignal) => {
@@ -303,26 +331,12 @@ function ModelAPIKeySettings() {
     return () => controller.abort()
   }, [loadKey])
 
-  async function copy(token: string) {
-    const signal = activeVisit.current
-    try {
-      await navigator.clipboard.writeText(token)
-      if (!signal?.aborted) setCopiedToken(token)
-    } catch {
-      if (signal?.aborted || input.current?.value !== token) return
-      input.current.focus()
-      input.current.select()
-      report(new DisplayError('复制失败，请手动复制。'))
-    }
-  }
-
   async function rotateKey() {
     const signal = activeVisit.current
     if (!signal || signal.aborted) return
     try {
       const current = await api.rotateAPIKey({})
       if (signal.aborted) return
-      setCopiedToken('')
       setKey(current)
     } catch (reason) {
       if (!signal.aborted) throw reason
@@ -330,7 +344,8 @@ function ModelAPIKeySettings() {
   }
 
   return <>
-    <SettingsGroup title="/v1 模型 API 密钥">
+    <SettingsGroup title="模型 API 密钥">
+      <APIValueRow label="API 地址" value={apiURL('/v1').href} />
       {!key ? <div className="setting-row account-api-key-row">
         <span className="subtle" role="status">{key === undefined ? '正在读取密钥…' : '读取密钥失败'}</span>
         {key === null && <div className="settings-row-controls">
@@ -338,20 +353,12 @@ function ModelAPIKeySettings() {
             if (activeVisit.current) void loadKey(activeVisit.current)
           }}>重试</button>
         </div>}
-      </div> : <div className="setting-row account-api-key-row">
-        {token ? <input type="text" className="account-api-key" aria-label="API 密钥" ref={input} value={token}
-          readOnly autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} /> :
-          <span className="subtle">{key.lastFour ? '••••' + key.lastFour : '暂无密钥'}</span>}
-        <div className="settings-row-controls">
-          {token && <button type="button" className="chip" onClick={() => void copy(token)}>
-            <span aria-live="polite">{copiedToken === token ? '已复制' : '复制'}</span>
-          </button>}
-          <button type="button" className="chip" onClick={event => {
-            event.currentTarget.focus({preventScroll: true})
-            setConfirmRotation(true)
-          }}>轮换密钥</button>
-        </div>
-      </div>}
+      </div> : <APIValueRow label="API 密钥" value={key.token} fallback={key.lastFour ? '••••' + key.lastFour : '暂无密钥'}>
+        <button type="button" className="chip" onClick={event => {
+          event.currentTarget.focus({preventScroll: true})
+          setConfirmRotation(true)
+        }}>轮换密钥</button>
+      </APIValueRow>}
     </SettingsGroup>
     {confirmRotation && <ConfirmAction action={{
       title: '轮换 API 密钥',

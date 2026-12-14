@@ -22,12 +22,6 @@ type RuntimeSetting struct {
 	Revision int64 `json:"revision,omitempty"`
 	// Registration holds the value of the "registration" field.
 	Registration bool `json:"registration,omitempty"`
-	// SearchEnabled holds the value of the "search_enabled" field.
-	SearchEnabled bool `json:"search_enabled,omitempty"`
-	// SpeechEnabled holds the value of the "speech_enabled" field.
-	SpeechEnabled bool `json:"speech_enabled,omitempty"`
-	// DocumentEnabled holds the value of the "document_enabled" field.
-	DocumentEnabled bool `json:"document_enabled,omitempty"`
 	// SessionTTLNs holds the value of the "session_ttl_ns" field.
 	SessionTTLNs int64 `json:"session_ttl_ns,omitempty"`
 	// NostrAdmission holds the value of the "nostr_admission" field.
@@ -64,7 +58,7 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case runtimesetting.FieldSpeechVoices:
 			values[i] = new([]byte)
-		case runtimesetting.FieldRegistration, runtimesetting.FieldSearchEnabled, runtimesetting.FieldSpeechEnabled, runtimesetting.FieldDocumentEnabled:
+		case runtimesetting.FieldRegistration:
 			values[i] = new(sql.NullBool)
 		case runtimesetting.FieldSpeechCfgScale:
 			values[i] = new(sql.NullFloat64)
@@ -104,24 +98,6 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field registration", values[i])
 			} else if value.Valid {
 				_m.Registration = value.Bool
-			}
-		case runtimesetting.FieldSearchEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field search_enabled", values[i])
-			} else if value.Valid {
-				_m.SearchEnabled = value.Bool
-			}
-		case runtimesetting.FieldSpeechEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field speech_enabled", values[i])
-			} else if value.Valid {
-				_m.SpeechEnabled = value.Bool
-			}
-		case runtimesetting.FieldDocumentEnabled:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field document_enabled", values[i])
-			} else if value.Valid {
-				_m.DocumentEnabled = value.Bool
 			}
 		case runtimesetting.FieldSessionTTLNs:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -244,15 +220,6 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("registration=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Registration))
-	builder.WriteString(", ")
-	builder.WriteString("search_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SearchEnabled))
-	builder.WriteString(", ")
-	builder.WriteString("speech_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SpeechEnabled))
-	builder.WriteString(", ")
-	builder.WriteString("document_enabled=")
-	builder.WriteString(fmt.Sprintf("%v", _m.DocumentEnabled))
 	builder.WriteString(", ")
 	builder.WriteString("session_ttl_ns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SessionTTLNs))

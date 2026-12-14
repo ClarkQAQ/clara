@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  Bookmark, Cloud, List, LogOut, Brain, RotateCcw, Monitor, Layers,
+  Bookmark, Cloud, List, LogOut, Brain, RotateCcw, Monitor, Mic,
   Play, SquarePen, X, Reply, ChevronDown, ChevronRight, Lock, LockOpen, GitBranch, Lightbulb,
   KeyRound, ListTree, LoaderCircle, MessageSquarePlus, Minimize2, ShieldCheck,
 } from 'lucide-react'
@@ -95,6 +95,7 @@ import { composerAttachmentKind, composerAttachmentName, composerLibraryBatch, d
 import { ComposerContextUsage } from './composer-context-usage'
 import { prepareImageUpload } from './image-upload'
 import { useComposerLayout } from './composer-layout'
+import { DictationBar, useDictation } from './composer-dictation'
 import { ChatSearch } from './chat-search'
 import { ConversationContext } from './conversation-context'
 import { TooltipButton } from './tooltip'
@@ -402,7 +403,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
   const saves = useRef(new Map<string, Promise<void>>())
   const acknowledged = useRef(new Map<string, ModelChoice>())
   const [overrides, setOverrides] = useState<Record<string,ModelChoice>>({})
-  const [saving, setSaving] = useState<Record<string,boolean>>({})
+  const [pendingModelSaves, setPendingModelSaves] = useState(() => new Map<string, Promise<void>>())
   const [renameItem,setRenameItem]=useState<Conversation>()
 
   const [drawer, setDrawer] = useState(false)
@@ -439,7 +440,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
     autoBlocked: drawer || !!railMenu || search || !!renameItem || homeInputActive ||
       homeActionsOpen || temporaryMode || !!securityReturn,
     dirty: !!temporaryChat || !!taskDraft || viewer.dirty,
-    busy: sendingDraft !== undefined || dockChat.sending || Object.values(saving).some(Boolean) || savingTemporary,
+    busy: sendingDraft !== undefined || dockChat.sending || pendingModelSaves.size > 0 || savingTemporary,
   })
   const navButton = useRef<HTMLButtonElement>(null)
   const sidebarButton = useRef<HTMLButtonElement>(null)
@@ -501,14 +502,14 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
   const project = projects?.groups.find(item => item.id === activeProject)
   const dockProject = dockConversation?.groupId ? projects?.groups.find(item => item.id === dockConversation.groupId) : undefined
   const kind=chat?.clara?'clara':'chat'
-  const savingModel = !!chat && !!saving[chat.id]
+  const modelSave = chat && pendingModelSaves.get(chat.id)
   const stored = chat && {alias:chat.modelAlias,effort:chat.reasoningEffort,runtimeMode:runtimeMode(chat.runtimeMode)}
   const override = chat && overrides[chat.id]
   const selection = resolveModelChoice(override ?? stored ?? modelChoices[kind] ?? defaultChoice, catalog)
   const modelChoice = applyRuntimeModes(selection, runtimeModes(composer, kind === 'clara'))
   const matches = override && stored && override.alias===stored.alias && override.effort===stored.effort && override.runtimeMode===stored.runtimeMode
   useEffect(() => {
-    if (!chat || !matches || savingModel) return
+    if (!chat || !matches || modelSave) return
     acknowledged.current.delete(chat.id)
     setOverrides(previous => {
       if (previous[chat.id]!==override) return previous
@@ -516,7 +517,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
       delete next[chat.id]
       return next
     })
-  }, [chat?.id, matches, savingModel, override])
+  }, [chat?.id, matches, modelSave, override])
   const report = useErrorReporter()
   const schedule=useAutomations(page==='schedule', id=>setScheduleID(current=>current===id?'':current))
   const catalogRequest=useRef<AbortController>(null)
@@ -789,7 +790,6 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
     if (!chat || !stored) { remember(); return }
     const id = chat.id
     setOverrides(items=>({...items,[id]:value}))
-    setSaving(items=>({...items,[id]:true}))
     const previous = saves.current.get(id) ?? Promise.resolve()
     const request = previous.catch(()=>{}).then(async () => {
       const result = await api.setConversationPresentation({id,modelAlias:value.alias,reasoningEffort:value.effort,runtimeMode:value.runtimeMode})
@@ -799,6 +799,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
       remember()
     })
     saves.current.set(id, request)
+    setPendingModelSaves(new Map(saves.current))
     try {await request} catch (reason) {
       if (saves.current.get(id) === request) {
         const fallback = acknowledged.current.get(id) ?? stored
@@ -810,7 +811,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
     } finally {
       if (saves.current.get(id) === request) {
         saves.current.delete(id)
-        setSaving(items=>({...items,[id]:false}))
+        setPendingModelSaves(new Map(saves.current))
       }
     }
   }
@@ -1036,7 +1037,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
       selectedProject={draftProject ? {label: project?.title ?? (projects ? '项目不可用' : '正在读取项目'),
         icon: project ? <ProjectIcon project={project} /> : undefined} : undefined}
       clearProject={() => selectDraftProject('')} onOpen={onOpen} /> : undefined}
-    report={report} busy={savingModel || (dock ? dockChat.sending || !workspaceReady : sendingDraft === homeDraft || ordinaryHome && !!draftProject && !project)}
+    report={report} busy={dock ? dockChat.sending || !workspaceReady : sendingDraft === homeDraft || ordinaryHome && !!draftProject && !project}
     placeholder={dock ? dockPlaceholder : '发送消息'}
     openChatSearch={openChatSearch} plan={{enabled: dock ? dockChat.plan : homePlanMode, toggle: enabled => {
       if (dock) updateDock(value => ({...value, plan: enabled}))
@@ -1092,7 +1093,6 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
           {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
             <strong>{accountIdentity(account)}</strong>
             {sessionStorage.getItem(tokenKey) && <small className="subtle">代登录会话</small>}
-            <button type="button" className="nav-row" onClick={() => openSetting('subscription')}><Layers />订阅与用量</button>
             <button type="button" className="nav-row" onClick={() => openSetting('personalization')}><SettingsSliderIcon />个性化</button>
             <button type="button" className="nav-row" onClick={() => openSetting('general')}><SettingsIcon />设置</button>
             {account.admin && <button type="button" className="nav-row"
@@ -1104,7 +1104,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
             <span className="quota-ring" data-balance={balanceOnly || undefined} style={{'--quota':(remaining??0)+'%'} as React.CSSProperties}>
               {billing.error ? '!' : subscription?.unlimited ? '∞' : !balanceOnly && remaining === undefined ? '·' : ''}
             </span></TooltipButton>
-            <UsagePopover ref={usageMenu} open={usageOpen} manage={openSetting} billing={billing}/></div></div>
+            <UsagePopover ref={usageMenu} open={usageOpen} manage={() => openSetting('subscription')} billing={billing}/></div></div>
       </aside>
       <SidebarResize /></>}
     </div>
@@ -1161,6 +1161,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
       </Suspense>}
       {settings === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
       {viewer.id && <LibraryFileView key={viewer.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
+      <ComposerEnvironment value={{mobile, visible: foreground && !drawer && !search, asr: !!billing.overview?.rights?.asr?.enabled}}>
       {localChat ? <DesktopChat key={locationKey + ':' + homeDraft}
         deviceId={locationChoice.device.id} workspaceLocation={workLocation} homeGreeting={homeGreeting}
         visible={foreground && !drawer && !search}
@@ -1175,7 +1176,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
           onTitle={dock ? undefined : updateTimelineTitle} subscribeTimeline={subscribeTimeline}
           onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
-          catalog={catalog} choice={modelChoice} changeModel={changeModel} savingModel={savingModel} refreshCatalog={refreshCatalog} report={report}
+          catalog={catalog} choice={modelChoice} changeModel={changeModel} modelSave={modelSave} refreshCatalog={refreshCatalog} report={report}
           project={dock ? dockProject : project} draft={dock ? undefined : mainChatDraft} activity={activities.get(chat.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
           claraTopbar={mobileClara ? claraTopbar : null} viewPlans={chat.clara ? viewPlans : undefined}
           shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}
@@ -1200,6 +1201,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
             </section>
             {temporaryMode && <p className="temporary-retention">未保存的临时聊天闲置满 24 小时后，服务器会定期清理聊天记录。</p>}
           </>}</KnowledgeChatWindow>}
+      </ComposerEnvironment>
       <WorkspaceUploads />
     </main>
     <ReplyNotices notices={notices} conversations={conversations} open={id => choose('chat', id)} dismiss={dismiss} />
@@ -1272,6 +1274,7 @@ function DesktopSharedComposer(props: DesktopComposerProps) {
 }
 
 type ComposerUploadRequest = {controller: AbortController; files: Map<string, 'queued' | 'active' | 'removed'>}
+const ComposerEnvironment = React.createContext({mobile: false, visible: false, asr: false})
 
 function Composer({ personal = false, onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, sleeping = false, allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, filePath, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, planIconOnly = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
   personal?: boolean
@@ -1330,9 +1333,26 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
   const actions=useRef<ComposerActionsHandle>(null)
   const modelPicker = useRef<ModelPickerHandle>(null)
   const hideComposer = !stopping && questionOpen
+  const environment = React.useContext(ComposerEnvironment)
+  const dictationActive = environment.asr && environment.visible && pageActive && !hideComposer && !suspended
+  const selection = useRef<{start: number; end: number; send: boolean}>(undefined)
+  const dictation = useDictation({
+    active: dictationActive, report,
+    onResult(text, send) {
+      const range = selection.current
+      if (!range) return
+      requestId.current = ''
+      setValue(value.slice(0, range.start) + text + value.slice(range.end))
+      const caret = range.start + text.length
+      selection.current = {start: caret, end: caret, send}
+    },
+  })
+  const dictating = dictation.phase !== 'idle'
+  const draftLocked = sending || acting || dictating
   const previewedAttachment = attachmentPreviewPath && pageActive
     ? attachments.find(file => file.path === attachmentPreviewPath) : undefined
-  const canEditAttachments = pageActive && !suspended && !hideComposer && !sending && !acting && !confirmation && !pendingWithdrawal && projectReady
+  const canEditAttachments = pageActive && !suspended && !hideComposer && !draftLocked && !confirmation && !pendingWithdrawal && projectReady
+  const canDictate = dictationActive && canEditAttachments && !addMenu && !uploading && !busy && !stopping && !previewedAttachment
   const canAddAttachments = canEditAttachments && !uploading && (!localImages || attachments.length < maxDesktopComposerAttachments)
   const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !hideComposer && !addMenu && !sending && !acting)
   const [filePicker,setFilePicker]=useState(false)
@@ -1374,7 +1394,48 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
       document.removeEventListener('keydown', escape)
     }
   }, [addMenu])
-  useComposerLayout(composer, input, inputValue, compact, suspended || hideComposer)
+  useComposerLayout(composer, input, inputValue, compact && !dictating, suspended || hideComposer)
+  function startDictation() {
+    const field = input.current
+    if (!field || !canDictate || composing.current || sendLock.current || actionLock.current) return
+    modelPicker.current?.close()
+    selection.current = {start: field.selectionStart, end: field.selectionEnd, send: false}
+    field.blur()
+    dictation.start()
+  }
+  const dictationShortcut = useEffectEvent((event: KeyboardEvent) => {
+    const escape = event.key === 'Escape' && dictating
+    const start = canDictate && event.ctrlKey && event.shiftKey && !event.metaKey && !event.altKey && event.code === 'KeyD'
+    if (!escape && !start) return
+    if (event.defaultPrevented || event.isComposing || composing.current || event.repeat ||
+      document.querySelector('dialog[open], [role="menu"]')) return
+    if (escape) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (dictation.phase === 'starting') dictation.cancel()
+      else dictation.finish(false)
+      return
+    }
+    if (event.target !== input.current && event.target instanceof HTMLElement &&
+      (event.target.isContentEditable || event.target.matches('input, textarea, select'))) return
+    event.preventDefault()
+    startDictation()
+  })
+  useEffect(() => {
+    if (!dictationActive) return
+    window.addEventListener('keydown', dictationShortcut, true)
+    return () => window.removeEventListener('keydown', dictationShortcut, true)
+  }, [dictationActive])
+  const sendDictation = useEffectEvent(() => void send())
+  useLayoutEffect(() => {
+    if (dictating || !selection.current) return
+    const {start, end, send} = selection.current
+    selection.current = undefined
+    if (!dictationActive) return
+    input.current?.focus({preventScroll: true})
+    input.current?.setSelectionRange(start, end)
+    if (send) sendDictation()
+  }, [dictating, dictationActive])
   useEffect(() => {
     if (suspended || hideComposer || !pageActive) dismissFromEffect()
   }, [suspended, hideComposer, pageActive])
@@ -1526,7 +1587,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
   const hasDraft = hasContent || knowledge.length > 0
   usePwaUpdateGuard({
     dirty: hasDraft || !!value || !!reply || !!restoredReply || !!restoredQuestion || !!restoredKnowledgeContext,
-    busy: sending || acting || uploading || !!pendingWithdrawal,
+    busy: draftLocked || uploading || !!pendingWithdrawal,
     autoBlocked: addMenu || draggingFiles,
   })
   const blockedProjectInput = !!projectFolder && attachments.some(file =>
@@ -1545,7 +1606,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
   const queueSchedulingBlocked = forceQueue || stopping
   const sendReady = !stopping && !suspended && !hideComposer && !busy && !knowledgePending && !uploading && projectReady && !blockedProjectInput &&
     (knowledgeAccess || !knowledge.length) && preferencesReady
-  const canSend = sendReady && hasContent
+  const canSend = sendReady && hasContent && !dictating
   function sendMode(invert: boolean) {
     if (queueOnly) return 'queue'
     if (!followup) return 'steer'
@@ -1678,13 +1739,14 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
   {previewedAttachment && <OpenFilePreview key={previewedAttachment.path} file={previewedAttachment}
     close={() => setAttachmentPreviewPath(undefined)} report={report} />}
   {!suspended && <>{!questionOpen && planPrompt && <div className="plan-composer">{planPrompt}</div>}
-  {queue && !hideComposer && <ComposerQueue queue={queue} busy={acting || sending} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
+  {queue && !hideComposer && <ComposerQueue queue={queue} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
   {!hideComposer && workspaceBar?.(() => {
     modelPicker.current?.close()
     dismissActions()
-  }, sending || acting || uploading)}
-  <form ref={composer} className="composer" data-compact={compact} data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments} hidden={hideComposer}
+  }, draftLocked || uploading)}
+  <form ref={composer} className="composer" data-compact={compact && !dictating} data-dictating={dictating || undefined}
+    data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments} hidden={hideComposer}
     onSubmit={event => {event.preventDefault(); void send()}}
     onDragOver={event => {
       if (!event.dataTransfer.types.includes('Files')) return
@@ -1703,27 +1765,27 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
       event.preventDefault()
       void addFiles(files)
     }}>
-    {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? messageDisplayText(reply).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={sending || acting} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
+    {(reply || restoredReply || restoredQuestion) && <div className="quote-preview"><Reply /><span>{reply ? messageDisplayText(reply).slice(0, 120) : restoredQuestion?.quote ?? '引用原消息'}</span><IconButton label="取消引用" disabled={draftLocked} onClick={() => {clearReply?.();setRestoredReply(undefined);setRestoredQuestion(undefined);requestId.current=''}}><X /></IconButton></div>}
     {!localImages && <span className="composer-upload-announcement" role="status">{pendingUploads.length ? '正在上传附件…' : ''}</span>}
     {(attachments.length > 0 || pendingUploads.length > 0 || skills.length > 0 || knowledge.length > 0 || localImages && uploading) &&
       <div className={localImages ? 'composer-attachments' : 'composer-attachments cloud-composer-attachments'}>
         {localImages ? attachments.map(file => <div className="attachment-chip" key={file.path}>
-          <FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={sending || acting}
+          <FileIcon /><span>{file.name}</span><IconButton label={'移除 ' + file.name} disabled={draftLocked}
             onClick={() => removeAttachment(file)}><X /></IconButton>
         </div>) : (attachments.length > 0 || pendingUploads.length > 0) &&
           <ul className="composer-file-cards" role="list" aria-label="附件">
             {[...attachments, ...pendingUploads].map((file, index) => <ComposerAttachmentCard key={file.path} file={file}
-              uploading={index >= attachments.length} disabled={sending || acting} onRemove={button => removeAttachment(file, button)}
+              uploading={index >= attachments.length} disabled={draftLocked} onRemove={button => removeAttachment(file, button)}
               onPreview={button => {
                 button.focus({preventScroll: true})
                 setAttachmentPreviewPath(file.path)
               }} />)}
           </ul>}
         {skills.map(skill => <span className="attachment-chip" key={skill.path}>
-          <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={sending || acting} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
+          <span>{skill.name}</span><IconButton label={'移除技能 ' + skill.name} disabled={draftLocked} onClick={() => {setSkills(items => items.filter(item => item.path !== skill.path));requestId.current=''}}><X /></IconButton>
         </span>)}
         {knowledge.map(reference => <span className="attachment-chip" key={reference.spaceId + ':' + reference.pageId}>
-          <StackIcon /><span>{reference.title}</span><IconButton label={'移除 Wiki 引用 ' + reference.title} disabled={sending || acting}
+          <StackIcon /><span>{reference.title}</span><IconButton label={'移除 Wiki 引用 ' + reference.title} disabled={draftLocked}
             onClick={() => {setKnowledge(items => items.filter(item => item !== reference));requestId.current=''}}><X /></IconButton>
         </span>)}
         {localImages && uploading && <span className="composer-upload-status" role="status">正在上传附件…</span>}
@@ -1744,7 +1806,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
       punctuation.onCompositionEnd()
       if (!addMenu) inputActivity.pulse()
     }} onBlur={inputActivity.clear}
-      ref={input} readOnly={sending || acting} value={inputValue} rows={1}
+      ref={input} readOnly={draftLocked} hidden={dictating && !value} value={inputValue} rows={1}
       placeholder={inputPlaceholder}
       aria-label={placeholder}
       onPaste={event => {
@@ -1777,7 +1839,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
         setValue(text)
       }}
       onKeyDown={event => {
-        if (composing.current || event.nativeEvent.isComposing) return
+        if (dictating || composing.current || event.nativeEvent.isComposing) return
         if(addMenu) {actions.current?.keyDown(event);return}
         if(punctuation.onKeyDown(event)) {
           inputActivity.pulse()
@@ -1785,7 +1847,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
         }
         if(event.key === 'Enter' && !event.shiftKey) {event.preventDefault();void send(event.altKey)}
       }} />
-    <div className="composer-tools">
+    {dictating ? <DictationBar dictation={dictation} canSend={sendReady && !(localImages && stop)} /> : <div className="composer-tools">
       <div className="composer-start-tools">
         {localImages ? <IconButton label="添加图片" disabled={busy || !canAddAttachments}
           onClick={() => uploader.current?.click()}><ComposerPlusIcon /></IconButton> :
@@ -1811,8 +1873,11 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
             homeLimit={conversationId ? undefined : catalog?.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))?.contextWindow}
             onPin={() => {modelPicker.current?.close();dismissActions()}} />}
         {compactPlanButton && planButton}
-        <ModelPicker key={`${modes.ultra}-${modes.persistent}`} modes={modes} ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog} iconOnly={docked}
+        <ModelPicker key={`${modes.ultra}-${modes.persistent}`} modes={modes} ref={modelPicker} catalog={catalog} choice={choice} change={changeModel} refresh={refreshCatalog}
+          iconOnly={docked || (compact && environment.mobile && environment.asr)}
           onTriggerOpen={() => dismissActions()} />
+        {environment.asr && <TooltipButton className="icon composer-mic" label="听写" shortcut="Ctrl + Shift + D"
+          aria-keyshortcuts="Control+Shift+D" side="above" disabled={!canDictate} onClick={startDictation}><Mic /></TooltipButton>}
       </div>
       <TooltipButton className="send" label={buttonLabel} side="above"
         data-stopping={stopping || undefined}
@@ -1823,7 +1888,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
         onClick={event => {if(localImages && stop)void stopReply();else if(hasContent)void send(event.altKey);else if(stop)void stopReply();else if(queuePaused)queueAction('resume')}}>
         {stopping ? <LoaderCircle size={18} aria-hidden="true" /> : (localImages || !hasContent) && stop ? <StopIcon /> : !hasContent && queuePaused ? <Play size={20} fill="currentColor" /> : <ArrowUpIcon />}
       </TooltipButton>
-    </div>
+    </div>}
     {actionSearch && !hideComposer && pageActive && <ComposerActions filesLabel={projectFolder ? '从项目文件夹添加' : '从资料空间添加'} ref={actions} docked={docked} priority={actionSearch.priority} commands={menuCommands} query={actionSearch.queryCharacters.join('')}
       input={input.current} close={closeActions} dismiss={() => dismissActions()} uploadsDisabled={!canAddAttachments}
       pickKnowledge={knowledgeAccess && knowledge.length < 10 ? pickKnowledge : undefined}
@@ -2224,10 +2289,10 @@ type ContextRequest = {
 }
 type StopRequest = {turnId: string} | {contextOperationId: string} | {startingContext: ContextRequest}
 
-function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, savingModel, refreshCatalog, report, project, draft, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, claraTopbar, shareFace, sidebarFaceVisible, dock = false, dockPlaceholder, filePath, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
+function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConversation, openChatSearch, catalog, choice, changeModel, modelSave, refreshCatalog, report, project, draft, activity, pageActive, chatOpen, speechCache, visible, markRead, subscribeTimeline, onMissing, claraTopbar, shareFace, sidebarFaceVisible, dock = false, dockPlaceholder, filePath, knowledgeContext, knowledgePending, onActivity, onKnowledgeChange }: {
   conversation: Conversation; goHome: () => void; openConversation: (id:string, opening?: Conversation) => void; catalog?:ListModelsResponse; refreshCatalog:()=>void; report: ErrorHandler
   openChatSearch: () => void
-  choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; savingModel:boolean; project?:SidebarGroup; branchSource?:Conversation
+  choice:ModelChoice; changeModel:(choice:ModelChoice)=>Promise<void>; modelSave?:Promise<void>; project?:SidebarGroup; branchSource?:Conversation
   draft?: HomeComposerDraft
   activity?:ConversationActivity; pageActive:boolean; chatOpen:boolean; visible:boolean; markRead:(id:string,sequence:bigint)=>() => void
   speechCache: MessageSpeechCache
@@ -2366,6 +2431,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   }, [conversation.id, markRead, unreadReply])
   const claraTyping = !viewPlans && conversation.clara && online && !conversation.paused && !stopping && running?.state === 'running'
   const retrying = retryRevision === timelineRevision || !!continuingTurn || submittingEdit
+  const savingModel = !!modelSave
   const retryDisabled = retrying || !online || savingModel || stopping
   const synchronousQuestion = pendingQuestions.find(event => event.kind === 'question' && event.turnId === running?.id)
   const asynchronousQuestions = useMemo(() => pendingQuestions.filter(event => event.kind === 'question.async'), [pendingQuestions])
@@ -2393,7 +2459,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   const rewriteDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || !!queue?.messages.length || changingPlan || retrying
   const branchDisabled = conversation.locked || !online || !!running || forceQueue || branching
   const canPausePlan = planMode && approvedPlan?.state === 'running'
-  const planModeDisabled = !canEditChat || stopping || savingModel || changingPlan || retrying || forceQueue || !!contextRequest ||
+  const planModeDisabled = !canEditChat || stopping || changingPlan || retrying || forceQueue || !!contextRequest ||
     (!canPausePlan && !!running)
   const planActionsDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || changingPlan || retrying || stopping || savingModel
 
@@ -2461,6 +2527,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   async function send(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
     const acknowledge = conversation.clara ? startSend() : undefined
     try {
+      if (modelSave) await modelSave
       // Wait for the rewrite to own the conversation before submitting the queued message.
       if (contextRequestRef.current) await contextRequestRef.current.started
       const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, replyTo:reply?.id ?? '', requestId, attachmentPaths:paths, ...options, modelSelection:choice})
@@ -3106,7 +3173,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
           <div className="context-fallback">
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
-        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={savingModel || retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
+        {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
           draft={draft} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}

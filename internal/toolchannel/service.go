@@ -23,6 +23,7 @@ const (
 	Search   = "search"
 	Speech   = "speech"
 	Document = "document"
+	ASR      = "asr"
 )
 
 var (
@@ -51,9 +52,8 @@ type Channel struct {
 }
 
 type Service struct {
-	Wallet   billing.Service
-	Settings *runtimesettings.Store
-	Secrets  *secret.Box
+	Wallet  billing.Service
+	Secrets *secret.Box
 }
 
 func validURL(address string, websocket bool) bool {
@@ -136,7 +136,7 @@ func (c *Channel) normalize() error {
 		if err := c.Voice.Normalize(); err != nil {
 			return err
 		}
-	case Document:
+	case Document, ASR:
 		if c.Provider != "deepseek" {
 			return ErrInvalid
 		}
@@ -308,11 +308,7 @@ func (s *Service) Delete(ctx context.Context, actor audit.Actor, key string, rev
 }
 
 func (s *Service) selected(ctx context.Context, account, kind string) (map[string]Channel, error) {
-	if s == nil || s.Settings == nil {
-		return nil, nil
-	}
-	enabled := s.Settings.Tools()
-	if !enabled.Search && !enabled.Speech && !enabled.Document {
+	if s == nil {
 		return nil, nil
 	}
 	rights, err := billing.ResolveRights(ctx, s.Wallet.DB.Client, account, time.Now().UnixMilli())
@@ -320,14 +316,15 @@ func (s *Service) selected(ctx context.Context, account, kind string) (map[strin
 		return nil, err
 	}
 	var ids []string
-	add := func(k string, on bool, r billing.ToolRight) {
-		if on && r.ChannelID != "" && (kind == "" || k == kind) {
+	add := func(k string, r *billing.ToolRight) {
+		if r != nil && r.ChannelID != "" && (kind == "" || k == kind) {
 			ids = append(ids, r.ChannelID)
 		}
 	}
-	add(Search, enabled.Search, rights.Search)
-	add(Speech, enabled.Speech, rights.Speech)
-	add(Document, enabled.Document, rights.Document)
+	add(Search, &rights.Search)
+	add(Speech, &rights.Speech)
+	add(Document, &rights.Document)
+	add(ASR, rights.ASR)
 	if len(ids) == 0 {
 		return nil, nil
 	}

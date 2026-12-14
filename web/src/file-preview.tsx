@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Code, Download, Eye, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation, SquarePen } from 'lucide-react'
+import { Code, Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation, SquarePen } from 'lucide-react'
 import { DisplayError, checkHttpResponse, errorMessage } from './errors'
 import { download, downloadResource, isConversationFile, prepareFilePreview, prepareDownload, libraryRequest, uploadResource, type FilePreviewGrant } from './api'
 import { ConfirmAction, Dialog } from './dialog'
@@ -145,8 +145,7 @@ export function FileAttachment({file, report}: {file: PreviewFile; report: Repor
       </button>
     ) : grant && isMediaPreview(kind) && !mediaFailed ?
       <FilePreviewBoundary key={file.path} fallback={fileCard}>
-        <FileMedia file={file} kind={kind} grant={grant} preventResume={open} onError={() => setMediaFailed(true)} />
-        <TooltipButton className="icon message-media-preview" label={'预览 ' + file.name} tooltip="预览" onClick={view}><Eye aria-hidden="true" /></TooltipButton>
+        <FileMedia file={file} kind={kind} grant={grant} onPreview={view} preventResume={open} onError={() => setMediaFailed(true)} />
       </FilePreviewBoundary> : fileCard}
     {open && <OpenFilePreview file={file} close={() => setOpen(false)} report={report} />}
   </div>

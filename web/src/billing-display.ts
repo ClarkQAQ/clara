@@ -3,12 +3,12 @@ import { formatAccountTime } from './account-time'
 const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', tool: '工具', other: '其他'}
 
 export const toolKindLabels: Record<string, string> = {
-  web_search: '网页搜索', web_fetch: '网页抓取', speech: '语音合成', document_ocr: '文档识别',
+  web_search: '网页搜索', web_fetch: '网页抓取', speech: '语音合成', asr: '语音识别', document_ocr: '文档识别',
 }
 export const requestKindLabels = {model: '模型', ...toolKindLabels}
 
 const toolUnits: Record<string, string> = {
-  web_search: '次', web_fetch: '次', speech: '计费字符', document_ocr: '页',
+  web_search: '次', web_fetch: '次', speech: '计费字符', asr: '秒', document_ocr: '页',
 }
 
 export function toolQuantityLabel(kind: string, quantity?: bigint) {

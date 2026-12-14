@@ -57,6 +57,31 @@ func TestAgentTickIntervalEnvironment(t *testing.T) {
 	}
 }
 
+func TestFFmpegEnvironment(t *testing.T) {
+	for _, test := range []struct {
+		value string
+		want  bool
+	}{
+		{want: true},
+		{value: "true", want: true},
+		{value: "false", want: false},
+	} {
+		settings := make(map[string]string)
+		if test.value != "" {
+			settings["FFMPEG_ENABLED"] = test.value
+		}
+		var cfg Env
+		if err := env.ParseWithOptions(&cfg, env.Options{Environment: settings}); err != nil || cfg.FFmpegEnabled != test.want {
+			t.Fatalf("FFMPEG_ENABLED from %q = %t, %v", test.value, cfg.FFmpegEnabled, err)
+		}
+	}
+
+	settings := map[string]string{"FFMPEG_ENABLED": "invalid"}
+	if err := env.ParseWithOptions(&Env{}, env.Options{Environment: settings}); err == nil {
+		t.Fatal("accepted invalid FFMPEG_ENABLED")
+	}
+}
+
 func TestTelegramEnvironment(t *testing.T) {
 	const telegramToken = "123456:abc_def-GHIJKLMNOPQRSTuvwxyz"
 	const apiHash = "fixture-api-hash"

@@ -14,6 +14,31 @@ import (
 	"clara/internal/testutil/postgresfixture"
 )
 
+func TestLegacyCatalogASRRights(t *testing.T) {
+	catalog, err := billing.DecodeSettings([]byte(`{"tiers":[{"id":"pro","name":"Pro","no_expiration":true,"unlimited":true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tier := catalog.Tiers[0]
+	if catalog.Base.ASR != nil || tier.Rights.ASR == nil || !tier.Rights.ASR.Inherit || catalog.TierRights(tier).ASR != nil {
+		t.Fatal("legacy tiers should inherit the disabled base ASR right")
+	}
+	catalog.Base.ASR = &billing.ToolRight{ChannelID: "base-asr"}
+	if effective := catalog.TierRights(tier).ASR; effective == nil || effective.ChannelID != "base-asr" {
+		t.Fatal("legacy tier did not follow the updated base ASR channel")
+	}
+	copy := catalog.Clone()
+	copy.Base.ASR.ChannelID = "other-asr"
+	copy.Tiers[0].Rights.ASR.Inherit = false
+	if catalog.Base.ASR.ChannelID != "base-asr" || !tier.Rights.ASR.Inherit {
+		t.Fatal("clone shares ASR rights with its source")
+	}
+	copy.Base.ASR = &billing.ToolRight{Inherit: true}
+	if _, err := copy.ToolReferences(); !errors.Is(err, billing.ErrToolChannel) {
+		t.Fatalf("base ASR cannot inherit: %v", err)
+	}
+}
+
 func TestCatalogRightsAndQuotaChanges(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { checkCatalog(t, "") })
 	t.Run("PostgreSQL", func(t *testing.T) { checkCatalog(t, postgresfixture.DSN(t)) })

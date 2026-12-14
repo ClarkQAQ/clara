@@ -132,6 +132,12 @@ type handle struct {
 
 var _ fs.ReadDirFile = (*handle)(nil)
 
+// ReadView gives a single-threaded muxer an independent cursor over the
+// bytes it has written so far, before Close commits the workspace revision.
+func (h *handle) ReadView() fs.File {
+	return &handle{fs: h.fs, name: h.name, stat: h.stat, mode: h.mode, data: h.data, readable: true}
+}
+
 func (h *handle) Stat() (fs.FileInfo, error) {
 	if h.closed {
 		return nil, fs.ErrClosed

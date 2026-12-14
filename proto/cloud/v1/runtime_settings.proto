@@ -56,13 +56,6 @@ message RuntimeSpeechSettings {
   int64 max_audio_bytes = 7;
 }
 
-// RuntimeToolSettings controls deployment-wide access to tool channels.
-message RuntimeToolSettings {
-  bool search = 1;
-  bool speech = 2;
-  bool document = 3;
-}
-
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 message RuntimeSettings {
   int64 revision = 1;
@@ -71,7 +64,8 @@ message RuntimeSettings {
   RuntimeStorageSettings storage = 4;
   reserved 5, 6;
   reserved "speech", "speech_configured";
-  RuntimeToolSettings tools = 9;
+  reserved 9;
+  reserved "tools";
   reserved 7;
   reserved "billing";
   // Whether the deployment has a Nostr AuthZEN gateway configured.
@@ -91,20 +85,22 @@ message RuntimeSettingsPatch {
   RuntimeStorageSettings storage = 3;
   reserved 4;
   reserved "speech";
-  RuntimeToolSettings tools = 6;
+  reserved 6;
+  reserved "tools";
   reserved 5;
   reserved "billing";
 }
 
 message UpdateRuntimeSettingsRequest {
   int64 revision = 1;
+  reserved 7;
+  reserved "tools";
   reserved 5;
   reserved "speech";
   oneof group {
     RuntimeAccountSettings account = 2;
     RuntimeAgentSettings agent = 3;
     RuntimeStorageSettings storage = 4;
-    RuntimeToolSettings tools = 7;
     RuntimeSettingsPatch patch = 6;
   }
 }
@@ -113,12 +109,12 @@ message UpdateRuntimeSettingsResponse {
   RuntimeSettings settings = 1;
 }
 
-// ToolChannel is a single independently priced search, speech or document provider instance.
+// ToolChannel is an independently priced tool provider instance.
 message ToolChannel {
   string id = 1;
   int64 revision = 2;
   string name = 3;
-  // search, speech or document.
+  // search, speech, asr or document.
   string kind = 4;
   // deepseek, openserp or breeze.
   string provider = 5;
@@ -127,7 +123,7 @@ message ToolChannel {
   bool has_secret = 8;
   // Write only. Omit to preserve the saved key.
   optional string secret = 9;
-  // Decimal price per thousand searches or pages, or ten thousand speech characters.
+  // Price per thousand searches or pages, ten thousand speech characters, or hour of recognized audio.
   string price = 10;
   bool fetch_enabled = 11;
   string fetch_price = 12;

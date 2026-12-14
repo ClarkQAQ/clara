@@ -59,8 +59,15 @@ type backupRuntimeSettings struct {
 	Agent   backupAgentSettings     `json:"agent"`
 	Storage backupStorageSettings   `json:"storage"`
 	Speech  *runtimesettings.Speech `json:"speech,omitzero"`
-	Tools   *runtimesettings.Tools  `json:"tools,omitzero"`
+	Tools   *legacyToolSettings     `json:"tools,omitzero"`
 	Billing *billing.Settings       `json:"billing,omitzero"`
+}
+
+// Earlier version 1 exports included deployment-wide tool switches.
+type legacyToolSettings struct {
+	Search   bool `json:"search"`
+	Speech   bool `json:"speech"`
+	Document bool `json:"document"`
 }
 
 // Version 1 exports before the catalog split included billing and quotas in runtime settings.
@@ -127,6 +134,9 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 	var file backupFile
 	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
 		return backupFile{}, errBackupFile
+	}
+	if file.Runtime != nil {
+		file.Runtime.Tools = nil
 	}
 	if v := file.Runtime; v != nil && file.Catalog == nil && (v.Billing != nil || v.Storage.Quota != nil) {
 		file.Catalog = v.Billing

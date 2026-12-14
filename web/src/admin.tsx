@@ -107,8 +107,6 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
     {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','当前档位','到期时间','余额','创建时间','操作']}
       rows={panel.data.accounts.map(account => {
         const name = accountName(account)
-        const identity = accountIdentity(account)
-        const detail = name === identity ? account.id : identity
         const overview = panel.data?.billing[account.id]
         const sub = overview?.subscription
         const actions: SidebarMenuItem[] = [
@@ -125,7 +123,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
           action: () => setRemove(account),
         })
         return {id: account.id, cells: [
-          <AdminEntityButton label={name} detail={detail === name ? undefined : detail} onClick={() => setEdit(account)} />,
+          <AdminEntityButton label={name} detail={[accountIdentity(account), account.id]} onClick={() => setEdit(account)} />,
           <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
           <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
           sub?.active ? <StatusLabel tone="success">{sub.name}</StatusLabel> : '未订阅',

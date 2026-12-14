@@ -27,7 +27,7 @@ func TestHomeGreetingsMount(t *testing.T) {
 	}
 
 	home := BashFS{Namespace: resident, Context: ctx}
-	command := CommandToolWithNamespace(resident, nil, func() string { return DefaultCwd }, false)
+	command := CommandToolWithNamespace(resident, nil, func() string { return DefaultCwd }, CommandOptions{})
 	result := invoke(t, command, Command{Script: "printf 'Hello\\n' > " + HomeGreetingsPath + " && cat " + HomeGreetingsPath})
 	if result.IsError || result.Content != "Exit 0\nHello\n" {
 		t.Fatalf("shell write and read failed: %+v", result)

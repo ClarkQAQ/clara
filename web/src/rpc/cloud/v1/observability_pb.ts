@@ -555,7 +555,7 @@ export type RequestLog = Message<"cloud.v1.RequestLog"> & {
   billingCurrency: string;
 
   /**
-   * model, web_search, web_fetch, speech, or document_ocr.
+   * model, web_search, web_fetch, speech, asr, or document_ocr.
    *
    * @generated from field: string kind = 23;
    */

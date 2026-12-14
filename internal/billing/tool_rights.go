@@ -31,6 +31,11 @@ func (s Settings) ToolReferences() (map[string]string, error) {
 		if err := add("speech", r.Speech, base); err != nil {
 			return err
 		}
+		if r.ASR != nil {
+			if err := add("asr", *r.ASR, base); err != nil {
+				return err
+			}
+		}
 		return add("document", r.Document, base)
 	}
 	if err := addRights(s.Base, true); err != nil {

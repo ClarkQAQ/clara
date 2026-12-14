@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type PointerEvent } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithRef, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import './tooltip.css'
 
@@ -17,18 +17,18 @@ function canShowTooltip(anchor: HTMLElement) {
   return anchor.isConnected && !anchor.closest('[inert], button:disabled')
 }
 
-export function useControlTooltip({ tooltip, tooltipDetail, shortcut, side = 'below' }: ControlTooltipProps) {
+export function useControlTooltip({ tooltip, tooltipDetail, shortcut, side = 'below', scrollable }: ControlTooltipProps & {scrollable?: boolean}) {
   const id = useId()
   const timer = useRef<number>(undefined)
   const openedByHover = useRef(false)
   const bubble = useRef<HTMLDivElement>(null)
   const [anchor, setAnchor] = useState<HTMLElement>()
 
-  function hide() {
+  const hide = useCallback(() => {
     window.clearTimeout(timer.current)
     openedByHover.current = false
     setAnchor(undefined)
-  }
+  }, [])
 
   function show(target: HTMLElement) {
     if (!canShowTooltip(target)) return
@@ -52,6 +52,12 @@ export function useControlTooltip({ tooltip, tooltipDetail, shortcut, side = 'be
   }
 
   function leave(event: PointerEvent<HTMLElement>) {
+    if (bubble.current?.hasAttribute('data-scrollable')) {
+      if (event.pointerType === 'touch') return
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(hide, 120)
+      return
+    }
     if (event.pointerType !== 'touch' && openedByHover.current) {
       skipHoverDelayUntil = performance.now() + hoverSkipDelay
     }
@@ -75,8 +81,12 @@ export function useControlTooltip({ tooltip, tooltipDetail, shortcut, side = 'be
       const right = left + (viewport?.width ?? innerWidth) - 16
       const bottom = top + (viewport?.height ?? innerHeight) - 16
       const rect = anchor.getBoundingClientRect()
-      const { width, height } = panel.getBoundingClientRect()
       const gap = 6
+      if (scrollable) {
+        panel.style.maxHeight = Math.floor(Math.max(rect.top - top, bottom - rect.bottom) - gap) + 'px'
+        panel.toggleAttribute('data-scrollable', panel.scrollHeight > panel.clientHeight)
+      }
+      const { width, height } = panel.getBoundingClientRect()
       let x = rect.left + (rect.width - width) / 2
       let y = rect.bottom + gap
       const above = rect.top - height - gap
@@ -92,7 +102,15 @@ export function useControlTooltip({ tooltip, tooltipDetail, shortcut, side = 'be
 
     const observer = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) hide() })
     observer.observe(anchor)
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') hide() }
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hide()
+      if (event.target !== anchor || !panel.hasAttribute('data-scrollable')) return
+      const distance = {ArrowDown: 40, ArrowUp: -40, PageDown: panel.clientHeight, PageUp: -panel.clientHeight}[event.key]
+      if (distance) {
+        event.preventDefault()
+        panel.scrollTop += distance
+      }
+    }
     position()
     window.addEventListener('keydown', key)
     window.addEventListener('scroll', position, true)
@@ -108,9 +126,12 @@ export function useControlTooltip({ tooltip, tooltipDetail, shortcut, side = 'be
       window.visualViewport?.removeEventListener('resize', position)
       window.visualViewport?.removeEventListener('scroll', position)
     }
-  }, [anchor, side, tooltip, tooltipDetail, shortcut])
+  }, [anchor, side, tooltip, tooltipDetail, shortcut, scrollable, hide])
 
-  const popover = anchor ? createPortal(<div className="control-tooltip" data-detail={tooltipDetail !== undefined ? '' : undefined} popover="manual" ref={bubble} role="tooltip" id={id}>
+  const popover = anchor ? createPortal(<div className="control-tooltip" data-detail={tooltipDetail !== undefined ? '' : undefined} popover="manual" ref={bubble} role="tooltip" id={id}
+    onPointerEnter={scrollable ? () => window.clearTimeout(timer.current) : undefined}
+    onPointerLeave={scrollable ? leave : undefined}
+    onPointerDown={scrollable ? event => event.preventDefault() : undefined}>
     <span className="control-tooltip-title">{tooltip}</span>
     {shortcut && <kbd>{shortcut}</kbd>}
     {tooltipDetail && <span className="control-tooltip-detail">{tooltipDetail}</span>}

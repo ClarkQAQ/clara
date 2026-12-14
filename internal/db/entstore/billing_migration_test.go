@@ -39,6 +39,9 @@ func checkBillingMigration(t *testing.T, dsn string) {
 		"ALTER TABLE runtime_settings ADD COLUMN billing JSON",
 		"ALTER TABLE runtime_settings ADD COLUMN quota_tokens_per_month BIGINT NOT NULL DEFAULT 987",
 		"ALTER TABLE runtime_settings ADD COLUMN quota_storage_bytes BIGINT NOT NULL DEFAULT 321",
+		"ALTER TABLE runtime_settings ADD COLUMN search_enabled BOOLEAN NOT NULL DEFAULT FALSE",
+		"ALTER TABLE runtime_settings ADD COLUMN speech_enabled BOOLEAN NOT NULL DEFAULT TRUE",
+		"ALTER TABLE runtime_settings ADD COLUMN document_enabled BOOLEAN NOT NULL DEFAULT FALSE",
 		`UPDATE runtime_settings SET billing = '{"tiers":[{"id":"pro","name":"Pro","default_duration_ns":31536000000000000,"unlimited":true}],"default_tier_id":"pro"}'`,
 	} {
 		if _, err := legacy.ExecContext(ctx, query); err != nil {
@@ -88,7 +91,7 @@ func checkBillingMigration(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"quota_tokens_per_month", "quota_storage_bytes", "billing"} {
+	for _, name := range []string{"quota_tokens_per_month", "quota_storage_bytes", "billing", "search_enabled", "speech_enabled", "document_enabled"} {
 		if slices.Contains(columns, name) {
 			t.Errorf("retained runtime_settings.%s", name)
 		}

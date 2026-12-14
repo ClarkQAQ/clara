@@ -336,6 +336,8 @@ service CloudService {
   rpc StreamMessageSpeech(StreamMessageSpeechRequest) returns (stream StreamMessageSpeechResponse);
   // SynthesizeSpeech synthesizes text with the current or specified voice.
   rpc SynthesizeSpeech(SynthesizeSpeechRequest) returns (SynthesizeSpeechResponse);
+  // RecognizeSpeech transcribes a recording using the account's speech recognition channel.
+  rpc RecognizeSpeech(RecognizeSpeechRequest) returns (RecognizeSpeechResponse);
   // ListAutomations lists the current account's automation rules.
   rpc ListAutomations(ListAutomationsRequest) returns (ListAutomationsResponse);
   // PutAutomation creates or updates an automation rule on the current account.

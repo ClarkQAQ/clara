@@ -8,6 +8,7 @@ replace github.com/g4s8/envdoc => github.com/ClarkQAQ/envdoc v0.0.0-202601251530
 
 require (
 	ariga.io/atlas v0.36.2-0.20250730182955-2c6300d0a3e1
+	codeberg.org/gruf/go-ffmpreg v0.6.22
 	connectrpc.com/connect v1.20.0
 	entgo.io/ent v0.14.6
 	fiatjaf.com/nostr v0.0.0-20261109232600-26892fc52a80

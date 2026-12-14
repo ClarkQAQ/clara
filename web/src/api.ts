@@ -26,7 +26,7 @@ const rpcOptions: ConnectTransportOptions = {
 
 export const rpcTransport = createConnectTransport(rpcOptions)
 export const api = createClient(CloudService, rpcTransport)
-export const {streamMessageSpeech: streamMessageSpeechRPC} = createClient(CloudService,
+export const {streamMessageSpeech: streamMessageSpeechRPC, recognizeSpeech: recognizeSpeechRPC} = createClient(CloudService,
   createConnectTransport({...rpcOptions, useBinaryFormat: true}))
 
 export function acceptBrowserSession(token: string, signal?: AbortSignal) {

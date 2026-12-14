@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { api } from './api'
-import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
+import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { DisplayError, isFormError } from './errors'
@@ -53,8 +53,8 @@ export function Channels({heading}: {heading: AdminHeading}) {
       rows={panel.data.channels.map(channel=>({id:channel.id,cells:[
       <AdminEntityButton label={channel.name} detail={channel.endpoint} onClick={() => setEdit(channel)} />,
       <StatusLabel tone={channel.enabled ? 'success' : 'warning'}>{channel.enabled ? '已启用' : '已停用'}</StatusLabel>,
-      channel.protocols.map(p=>protocols.find(([id])=>id===p)?.[1]??p).join('、'),
-      channel.models.join('、'),channel.keys.filter(key=>key.enabled).length,
+      <AdminText>{channel.protocols.map(p=>protocols.find(([id])=>id===p)?.[1]??p).join('、')}</AdminText>,
+      <AdminText>{channel.models.join('、')}</AdminText>,channel.keys.filter(key=>key.enabled).length,
       <RowActions label={`${channel.name}的操作`} items={[
         {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(channel)},
         {id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,
@@ -177,8 +177,9 @@ function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise
   const active=model.candidates[model.active]
   if(!active) return '—'
   return <div className="active-upstream">
-    <span>{active.upstreamModel}
-      <small>{[model.activeTarget?.channelName||active.channelName,model.activeTarget?.keyName].filter(Boolean).join(' · ') || '当前上游不可用'}</small>
+    <span>
+      <AdminText>{active.upstreamModel}</AdminText>
+      <small><AdminText>{[model.activeTarget?.channelName||active.channelName,model.activeTarget?.keyName].filter(Boolean).join(' · ') || '当前上游不可用'}</AdminText></small>
     </span>
     <AsyncSelect compact label={'切换 '+(model.displayName||model.id)+' 的当前上游'} placeholder="切换当前上游"
       disabled={busy} selected={model.activeTarget} sourceKey={model.id+':'+model.revision} load={routingOptions('targets',model.id)} change={option=>{
@@ -204,10 +205,15 @@ export function Models({heading}: {heading: AdminHeading}) {
       const cycleCount = model.price?.weeklySchedule?.rules.length ?? 0
       const name = model.displayName || model.id
       return {id:model.id,cells:[
-        <AdminEntityButton label={name} detail={name === model.id ? undefined : model.id} onClick={() => setEdit(model)} />,
+        <AdminEntityButton label={name} detail={model.id} onClick={() => setEdit(model)} />,
         <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : '', model.subscriptionOnly && (model.apiEnabled || model.internalEnabled) ? '订阅专属' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
         <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
-        model.price?<span>{model.price.name || '默认价格'}<small>{model.price.input} / {model.price.output} 每百万输入 / 输出 token{model.price.currency?' · '+model.price.currency:''}{cycleCount > 0 && ` · ${cycleCount} 个计价区间`}</small></span>:'—',
+        model.price ? <div className="model-price-summary">
+          <AdminText>{model.price.name || '默认价格'}</AdminText>
+          <small>{model.price.input} / {model.price.output} {model.price.currency}</small>
+          <small>每百万输入 / 输出 token</small>
+          {cycleCount > 0 && <small>{cycleCount} 个计价区间</small>}
+        </div> : '—',
         <RowActions label={`${name}的操作`} items={[
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(model)},
           {id: 'delete', label: '删除', icon: <TrashIcon aria-hidden="true" />, danger: true, separated: true,

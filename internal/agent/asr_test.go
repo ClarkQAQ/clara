@@ -1,0 +1,178 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"path"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"clara/internal/agentfs"
+	"clara/internal/blob"
+	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/requestlog"
+	"clara/internal/speech"
+	"clara/internal/testutil/sharefixture"
+	"clara/internal/toolchannel"
+	"clara/pkg/model"
+)
+
+const asrFixtureResult = `{"request_id":"test","text":"Test transcript","duration_ms":1001}`
+
+func writeASRFixture(t *testing.T, s *Service, name string) {
+	t.Helper()
+	data, err := speech.EncodeWAV(make([]byte, 32032), 16000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Write(t.Context(), "one", name, data, 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASRToolSharesRecognitionWithChild(t *testing.T) {
+	ctx := t.Context()
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		io.Copy(io.Discard, r.Body)
+		io.WriteString(w, asrFixtureResult)
+	}))
+	defer upstream.Close()
+	s := testService(t)
+	s.FFmpegEnabled = false
+	j := job{kind: "ordinary", account: "one"}
+	if _, _, err := s.prepareTools(ctx, &j); err != nil || j.asr != nil {
+		t.Fatalf("unexpected unconfigured ASR: %v, %v", j.asr, err)
+	}
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6"})
+	chat := ordinaryTest(t, s)
+	writeASRFixture(t, s, "/clip.wav")
+	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Transcribe the audio", Paths: []string{"/clip.wav"}, Mode: "steer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := submittedFilePath(t, s, sent.MessageID, 0)
+	language := &inputImageCapture{modalities: []string{"text"}}
+	language.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+		switch step {
+		case 1, 3:
+			if !promptTool(call, asrToolName) || promptTool(call, "speech_generate") {
+				t.Fatal("ASR should be available independently of speech synthesis")
+			}
+			for _, item := range call.Tools {
+				if item.GetName() == asrToolName {
+					description := item.(model.FunctionTool).Description
+					requirePromptText(t, description, "16-bit PCM WAV", "Ogg Opus", "8 MiB", "120 seconds", "duration_ms", "billed")
+					if strings.Contains(description, "ffmpeg") || strings.Contains(description, "ffprobe") {
+						t.Error("speech recognition advertised disabled media commands")
+					}
+				}
+			}
+			return knowledgeFixtureCall(t, asrToolName, map[string]any{"path": name}), nil
+		case 2, 4:
+			requirePromptText(t, memoryToolResult(t, call, asrToolName), `"text":"Test transcript"`, `"duration_ms":1001`)
+			if step == 2 {
+				return knowledgeFixtureCall(t, "subagent_task", map[string]any{"task_name": "review", "role": "researcher", "message": "Review the same recording"}), nil
+			}
+		}
+		return residentTextStream("Reviewed"), nil
+	}
+	s.Model = language
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.calls) != 5 || requests.Load() != 1 {
+		t.Fatalf("model calls = %d, ASR requests = %d", len(language.calls), requests.Load())
+	}
+	log, err := s.DB.RequestLog.Query().Where(logrow.KindEQ("asr")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var usage requestlog.Usage
+	if json.Unmarshal(log.Usage, &usage) != nil || usage.Unit != "second" || usage.Quantity == nil || *usage.Quantity != 2 || log.Amount == nil || *log.Amount != "0.002" {
+		t.Fatalf("unexpected ASR charge: %+v", log)
+	}
+}
+
+func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
+	ctx := t.Context()
+	uploaded, release := make(chan struct{}), make(chan struct{})
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		if requests.Add(1) == 1 {
+			close(uploaded)
+			<-release
+		}
+		io.WriteString(w, asrFixtureResult)
+	}))
+	defer upstream.Close()
+	s := testService(t)
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6"})
+	if err := s.DB.Account.UpdateOneID("two").SetBillingBalance("1").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Mkdir(ctx, "one", "/shared", 0700, false); err != nil {
+		t.Fatal(err)
+	}
+	writeASRFixture(t, s, "/shared/clip.wav")
+	entry, err := s.Blobs.Stat(ctx, "one", "/shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
+	name := path.Join(agentfs.SharedRoot, entry.ID, "clip.wav")
+	files := agentfs.Files{Store: s.Blobs, Account: "two", Cwd: agentfs.DefaultCwd}
+	session := newASRSession(s.ToolChannels, "two")
+	read := func(ctx context.Context) error {
+		_, err := session.readFile(ctx, files, name, "", session.recognize)
+		return err
+	}
+	work, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- read(work) }()
+	select {
+	case <-uploaded:
+	case err := <-done:
+		close(release)
+		t.Fatalf("ASR returned before upload: %v", err)
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("ASR upload did not complete")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("canceled ASR = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("canceled reader waited for settlement")
+	}
+	close(release)
+	if err := read(ctx); err != nil || requests.Load() != 1 {
+		t.Fatalf("reused recognition = %v, requests = %d", err, requests.Load())
+	}
+	if !(job{asr: session}).privateFilesUsed(&imageViewSession{}) {
+		t.Fatal("shared audio did not mark the run private")
+	}
+	row, err := s.DB.RequestLog.Query().Where(logrow.KindEQ("asr")).Only(ctx)
+	if err != nil || row.Amount == nil || *row.Amount != "0.002" || row.AccountID != "two" {
+		t.Fatalf("background ASR charge = %+v, %v", row, err)
+	}
+	if err := s.Blobs.RemoveMember(ctx, "one", entry.ID, "two"); err != nil {
+		t.Fatal(err)
+	}
+	if err := read(ctx); !errors.Is(err, fs.ErrNotExist) || requests.Load() != 1 {
+		t.Fatalf("revoked cached audio = %v, requests = %d", err, requests.Load())
+	}
+}

@@ -1426,20 +1426,8 @@ func init() {
 	runtimesettingDescRevision := runtimesettingFields[1].Descriptor()
 	// runtimesetting.DefaultRevision holds the default value on creation for the revision field.
 	runtimesetting.DefaultRevision = runtimesettingDescRevision.Default.(int64)
-	// runtimesettingDescSearchEnabled is the schema descriptor for search_enabled field.
-	runtimesettingDescSearchEnabled := runtimesettingFields[3].Descriptor()
-	// runtimesetting.DefaultSearchEnabled holds the default value on creation for the search_enabled field.
-	runtimesetting.DefaultSearchEnabled = runtimesettingDescSearchEnabled.Default.(bool)
-	// runtimesettingDescSpeechEnabled is the schema descriptor for speech_enabled field.
-	runtimesettingDescSpeechEnabled := runtimesettingFields[4].Descriptor()
-	// runtimesetting.DefaultSpeechEnabled holds the default value on creation for the speech_enabled field.
-	runtimesetting.DefaultSpeechEnabled = runtimesettingDescSpeechEnabled.Default.(bool)
-	// runtimesettingDescDocumentEnabled is the schema descriptor for document_enabled field.
-	runtimesettingDescDocumentEnabled := runtimesettingFields[5].Descriptor()
-	// runtimesetting.DefaultDocumentEnabled holds the default value on creation for the document_enabled field.
-	runtimesetting.DefaultDocumentEnabled = runtimesettingDescDocumentEnabled.Default.(bool)
 	// runtimesettingDescNostrAdmission is the schema descriptor for nostr_admission field.
-	runtimesettingDescNostrAdmission := runtimesettingFields[7].Descriptor()
+	runtimesettingDescNostrAdmission := runtimesettingFields[4].Descriptor()
 	// runtimesetting.DefaultNostrAdmission holds the default value on creation for the nostr_admission field.
 	runtimesetting.DefaultNostrAdmission = runtimesettingDescNostrAdmission.Default.(int32)
 	sshkeyFields := schema.SSHKey{}.Fields()

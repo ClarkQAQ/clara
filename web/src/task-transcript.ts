@@ -32,6 +32,7 @@ function toolInfo(entry: TaskEntry) {
   const category = ['exec_command','write_stdin','shell'].includes(name) ? 'shell'
     : name === 'document_ocr' ? 'document'
     : name === 'pdf_read' ? 'pdf'
+    : name === 'speech_recognize' ? 'asr'
     : name === 'speech_generate' ? 'speech'
     : ['read','list','stat','image_view','pdf_info','pdf_page'].includes(name) ? 'read'
     : ['grep','glob','search'].includes(name) ? 'search'

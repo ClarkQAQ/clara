@@ -69928,9 +69928,6 @@ type RuntimeSettingMutation struct {
 	revision                     *int64
 	addrevision                  *int64
 	registration                 *bool
-	search_enabled               *bool
-	speech_enabled               *bool
-	document_enabled             *bool
 	session_ttl_ns               *int64
 	addsession_ttl_ns            *int64
 	nostr_admission              *int32
@@ -70155,114 +70152,6 @@ func (m *RuntimeSettingMutation) OldRegistration(ctx context.Context) (v bool, e
 // ResetRegistration resets all changes to the "registration" field.
 func (m *RuntimeSettingMutation) ResetRegistration() {
 	m.registration = nil
-}
-
-// SetSearchEnabled sets the "search_enabled" field.
-func (m *RuntimeSettingMutation) SetSearchEnabled(b bool) {
-	m.search_enabled = &b
-}
-
-// SearchEnabled returns the value of the "search_enabled" field in the mutation.
-func (m *RuntimeSettingMutation) SearchEnabled() (r bool, exists bool) {
-	v := m.search_enabled
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSearchEnabled returns the old "search_enabled" field's value of the RuntimeSetting entity.
-// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RuntimeSettingMutation) OldSearchEnabled(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSearchEnabled is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSearchEnabled requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSearchEnabled: %w", err)
-	}
-	return oldValue.SearchEnabled, nil
-}
-
-// ResetSearchEnabled resets all changes to the "search_enabled" field.
-func (m *RuntimeSettingMutation) ResetSearchEnabled() {
-	m.search_enabled = nil
-}
-
-// SetSpeechEnabled sets the "speech_enabled" field.
-func (m *RuntimeSettingMutation) SetSpeechEnabled(b bool) {
-	m.speech_enabled = &b
-}
-
-// SpeechEnabled returns the value of the "speech_enabled" field in the mutation.
-func (m *RuntimeSettingMutation) SpeechEnabled() (r bool, exists bool) {
-	v := m.speech_enabled
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSpeechEnabled returns the old "speech_enabled" field's value of the RuntimeSetting entity.
-// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RuntimeSettingMutation) OldSpeechEnabled(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSpeechEnabled is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSpeechEnabled requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSpeechEnabled: %w", err)
-	}
-	return oldValue.SpeechEnabled, nil
-}
-
-// ResetSpeechEnabled resets all changes to the "speech_enabled" field.
-func (m *RuntimeSettingMutation) ResetSpeechEnabled() {
-	m.speech_enabled = nil
-}
-
-// SetDocumentEnabled sets the "document_enabled" field.
-func (m *RuntimeSettingMutation) SetDocumentEnabled(b bool) {
-	m.document_enabled = &b
-}
-
-// DocumentEnabled returns the value of the "document_enabled" field in the mutation.
-func (m *RuntimeSettingMutation) DocumentEnabled() (r bool, exists bool) {
-	v := m.document_enabled
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDocumentEnabled returns the old "document_enabled" field's value of the RuntimeSetting entity.
-// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RuntimeSettingMutation) OldDocumentEnabled(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDocumentEnabled is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDocumentEnabled requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDocumentEnabled: %w", err)
-	}
-	return oldValue.DocumentEnabled, nil
-}
-
-// ResetDocumentEnabled resets all changes to the "document_enabled" field.
-func (m *RuntimeSettingMutation) ResetDocumentEnabled() {
-	m.document_enabled = nil
 }
 
 // SetSessionTTLNs sets the "session_ttl_ns" field.
@@ -70982,21 +70871,12 @@ func (m *RuntimeSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RuntimeSettingMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 15)
 	if m.revision != nil {
 		fields = append(fields, runtimesetting.FieldRevision)
 	}
 	if m.registration != nil {
 		fields = append(fields, runtimesetting.FieldRegistration)
-	}
-	if m.search_enabled != nil {
-		fields = append(fields, runtimesetting.FieldSearchEnabled)
-	}
-	if m.speech_enabled != nil {
-		fields = append(fields, runtimesetting.FieldSpeechEnabled)
-	}
-	if m.document_enabled != nil {
-		fields = append(fields, runtimesetting.FieldDocumentEnabled)
 	}
 	if m.session_ttl_ns != nil {
 		fields = append(fields, runtimesetting.FieldSessionTTLNs)
@@ -71049,12 +70929,6 @@ func (m *RuntimeSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.Revision()
 	case runtimesetting.FieldRegistration:
 		return m.Registration()
-	case runtimesetting.FieldSearchEnabled:
-		return m.SearchEnabled()
-	case runtimesetting.FieldSpeechEnabled:
-		return m.SpeechEnabled()
-	case runtimesetting.FieldDocumentEnabled:
-		return m.DocumentEnabled()
 	case runtimesetting.FieldSessionTTLNs:
 		return m.SessionTTLNs()
 	case runtimesetting.FieldNostrAdmission:
@@ -71094,12 +70968,6 @@ func (m *RuntimeSettingMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldRevision(ctx)
 	case runtimesetting.FieldRegistration:
 		return m.OldRegistration(ctx)
-	case runtimesetting.FieldSearchEnabled:
-		return m.OldSearchEnabled(ctx)
-	case runtimesetting.FieldSpeechEnabled:
-		return m.OldSpeechEnabled(ctx)
-	case runtimesetting.FieldDocumentEnabled:
-		return m.OldDocumentEnabled(ctx)
 	case runtimesetting.FieldSessionTTLNs:
 		return m.OldSessionTTLNs(ctx)
 	case runtimesetting.FieldNostrAdmission:
@@ -71148,27 +71016,6 @@ func (m *RuntimeSettingMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRegistration(v)
-		return nil
-	case runtimesetting.FieldSearchEnabled:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSearchEnabled(v)
-		return nil
-	case runtimesetting.FieldSpeechEnabled:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSpeechEnabled(v)
-		return nil
-	case runtimesetting.FieldDocumentEnabled:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDocumentEnabled(v)
 		return nil
 	case runtimesetting.FieldSessionTTLNs:
 		v, ok := value.(int64)
@@ -71450,15 +71297,6 @@ func (m *RuntimeSettingMutation) ResetField(name string) error {
 		return nil
 	case runtimesetting.FieldRegistration:
 		m.ResetRegistration()
-		return nil
-	case runtimesetting.FieldSearchEnabled:
-		m.ResetSearchEnabled()
-		return nil
-	case runtimesetting.FieldSpeechEnabled:
-		m.ResetSpeechEnabled()
-		return nil
-	case runtimesetting.FieldDocumentEnabled:
-		m.ResetDocumentEnabled()
 		return nil
 	case runtimesetting.FieldSessionTTLNs:
 		m.ResetSessionTTLNs()

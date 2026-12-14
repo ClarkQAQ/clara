@@ -212,7 +212,6 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			Storage: &v1.RuntimeStorageSettings{
 				MaxFileBytes: 16, TrashRetention: "24h",
 			},
-			Tools: &v1.RuntimeToolSettings{Speech: true, Document: true},
 		}
 		update := func(revision int64, value *v1.RuntimeSettingsPatch) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error) {
 			request := &v1.UpdateRuntimeSettingsRequest{
@@ -252,7 +251,6 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			Account:  runtimesettings.Account{SessionTTL: 2 * time.Hour},
 			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2},
 			Storage:  runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
-			Tools:    runtimesettings.Tools{Speech: true, Document: true},
 		}
 		response, err := update(before.Revision, patch)
 		if err != nil || !proto.Equal(response.Msg.Settings, app.asRuntimeSettings(expected)) {

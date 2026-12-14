@@ -55,7 +55,7 @@ export function useSidebarBilling(open: boolean) {
   return {overview,error,retry:()=>setAttempt(value=>value+1)}
 }
 
-export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: (to: 'subscription' | 'balance') => void; billing:ReturnType<typeof useSidebarBilling>}) {
+export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: () => void; billing:ReturnType<typeof useSidebarBilling>}) {
   const {overview,error,retry}=billing
   const subscription = overview?.subscription?.active ? overview.subscription : undefined
   return <div ref={ref} id="usage-menu" className="usage-popover" role="group" aria-label="额度"
@@ -76,8 +76,7 @@ export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElem
       </>}
     </div>
     <hr />
-    <button type="button" className="nav-row" onClick={() => manage('subscription')}>订阅与用量</button>
-    <button type="button" className="nav-row" onClick={() => manage('balance')}>余额与充值</button>
+    <button type="button" className="nav-row" onClick={manage}>订阅与用量</button>
   </div>
 }
 

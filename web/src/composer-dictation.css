@@ -1,0 +1,33 @@
+.dictation-bar {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.dictation-bar .icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--edge);
+  color: var(--foreground);
+}
+.dictation-bar .icon svg {
+  width: 22px;
+  height: 22px;
+}
+.dictation-bar .icon:disabled svg {
+  width: 16px;
+  height: 16px;
+}
+[data-reduced-motion='false'] .dictation-bar .icon:disabled svg {
+  animation: composer-stop-spin .8s linear infinite;
+}
+.dictation-bar .dictation-wave {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin-inline: clamp(0px, 3vw, 20px);
+  color: color-mix(in srgb, var(--muted) 62%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 97%, transparent);
+}

@@ -45,10 +45,13 @@ type job struct {
 	tick                                          *tickResidentResult
 	web                                           []tool.Tool
 	documents                                     *documentSession
+	asr                                           *asrSession
 }
 
 func (j job) privateFilesUsed(images *imageViewSession) bool {
-	return images.privateUsed.Load() || j.documents != nil && j.documents.privateUsed.Load()
+	return images.privateUsed.Load() ||
+		j.documents != nil && j.documents.privateUsed.Load() ||
+		j.asr != nil && j.asr.privateUsed.Load()
 }
 
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
@@ -773,7 +776,9 @@ func (s *Service) shellWorkspace(j job, initial string, persist bool) (agentfs.F
 	files := s.runWorkspaceFiles(j, cwd)
 	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: files.WorkspaceOptions}
 	return files, []tool.Tool{
-		agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, files.RemoteAllowed),
+		agentfs.CommandToolWithNamespace(namespace, s.Devices, cwd, agentfs.CommandOptions{
+			Remote: files.RemoteAllowed, FFmpegEnabled: s.FFmpegEnabled,
+		}),
 		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }, persist),
 	}
 }
@@ -794,9 +799,7 @@ func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool,
 	} else {
 		tools = append(tools, s.sendFileTool(j, cwd))
 	}
-	if j.documents != nil {
-		tools = append(tools, j.documents.tool(files))
-	}
+	tools = j.appendRecognitionTools(tools, files)
 	var plan tool.PlanStore = persistentPlan{s: s, j: j}
 	if j.tick != nil {
 		plan = &tool.MemoryPlan{}
@@ -970,9 +973,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					taskTools = append(taskTools, s.calendarReadTools(j.account)...)
 				}
 				taskTools = append(taskTools, j.web...)
-				if j.documents != nil {
-					taskTools = append(taskTools, j.documents.tool(childWorkspace))
-				}
+				taskTools = j.appendRecognitionTools(taskTools, childWorkspace)
 				taskTools = childImages.appendTool(taskTools, language)
 				if canViewImage {
 					privateTools = []string{imageViewToolName}

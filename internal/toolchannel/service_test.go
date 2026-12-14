@@ -26,6 +26,8 @@ func TestNormalizeChannel(t *testing.T) {
 func TestInvalidChannel(t *testing.T) {
 	for _, ch := range []Channel{
 		{Kind: Document, Provider: "openserp", Endpoint: "https://example.com"},
+		{Kind: ASR, Provider: "breeze", Endpoint: "https://example.com"},
+		{Kind: ASR, Provider: "deepseek", Enabled: true},
 		{Kind: Search, Provider: "deepseek", FetchPrice: "-1"},
 		{Kind: Search, Provider: "deepseek", Price: "0.000000001"},
 		{Kind: Speech, Provider: "deepseek", Voice: runtimesettings.Speech{Voices: []runtimesettings.Voice{{Alias: "Demo", ID: "unknown"}}}},

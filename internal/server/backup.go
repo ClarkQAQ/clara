@@ -164,7 +164,7 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 		if err != nil {
 			return err
 		}
-		file.Runtime = &backupRuntimeSettings{Account: value.Account, Agent: backupAgentSettings{Agent: value.Agent}, Storage: backupStorageSettings{Storage: value.Storage}, Tools: &value.Tools}
+		file.Runtime = &backupRuntimeSettings{Account: value.Account, Agent: backupAgentSettings{Agent: value.Agent}, Storage: backupStorageSettings{Storage: value.Storage}}
 		*counts = append(*counts, backupCounts{Section: backupRuntime, Total: 1})
 	}
 	if slices.Contains(sections, backupCatalog) {
@@ -473,10 +473,7 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	if file.Runtime != nil {
 		value := file.Runtime
 		candidate := runtimesettings.Values{Revision: plan.runtimeBefore.Revision,
-			Account: value.Account, Agent: value.Agent.Agent, Storage: value.Storage.Storage, Tools: plan.runtimeBefore.Tools}
-		if value.Tools != nil {
-			candidate.Tools = *value.Tools
-		}
+			Account: value.Account, Agent: value.Agent.Agent, Storage: value.Storage.Storage}
 		plan.runtimeAfter, err = candidate.Normalized()
 		if err != nil {
 			detail, _ := apperror.Details(err)

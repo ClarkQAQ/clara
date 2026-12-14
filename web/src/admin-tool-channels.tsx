@@ -6,7 +6,6 @@ import { ByteSizeInput, DurationInput, IntegerSetting } from './admin-settings-i
 import { byteSizeSetting, durationSetting, settingInteger } from './admin-settings-values'
 import { ConfirmAction } from './dialog'
 import { DisplayError } from './errors'
-import { useErrorReporter } from './error-provider'
 import { RoundedTextarea, Switch } from './form-controls'
 import { EditIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { DataTable, EditDialog, field, PanelStatus, RowActions, usePanel } from './panels'
@@ -14,38 +13,20 @@ import { RuntimeSpeechSettingsSchema, type RuntimeSpeechSettings, type ToolChann
 import { SettingRow, SettingsGroup, SettingsTabPanels, StatusLabel } from './settings-components'
 import { toolKinds, toolProviderLabel, type ToolKind } from './tool-rights'
 
-const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze'], document: ['deepseek']} as const
-const units = {search: '千次', speech: '万计费字符', document: '千页'}
+const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze'], asr: ['deepseek'], document: ['deepseek']} as const
+const units = {search: '千次', speech: '万计费字符', asr: '音频小时', document: '千页'}
 const pricePattern = String.raw`(0|[1-9][0-9]{0,11})(\.[0-9]{1,8})?`
 
 export function ToolChannels({heading}: {heading: AdminHeading}) {
   const [tab, select] = useState<ToolKind>('search')
   const [edit, setEdit] = useState<ToolChannel | 'new'>()
   const [remove, setRemove] = useState<ToolChannel>()
-  const [saving, setSaving] = useState(false)
-  const report = useErrorReporter()
-  const panel = usePanel(async signal => {
-    const [result, {settings}] = await Promise.all([api.listToolChannels({}, {signal}), api.getRuntimeSettings({}, {signal})])
-    if (!settings?.tools) throw new DisplayError('工具设置不可用')
-    return {...result, tools: settings.tools, revision: settings.revision}
-  })
+  const panel = usePanel(signal => api.listToolChannels({}, {signal}))
   const data = panel.data
   const title = toolKinds.find(item => item.id === tab)!.label
   async function refresh() {
     await panel.refresh(true)
     window.dispatchEvent(new Event('billing-changed'))
-  }
-  async function toggle(enabled: boolean) {
-    if (!data) return
-    setSaving(true)
-    try {
-      await api.updateRuntimeSettings({revision: data.revision, group: {case: 'tools', value: {...data.tools, [tab]: enabled}}})
-    } catch (error) {
-      report(error)
-    } finally {
-      await refresh()
-      setSaving(false)
-    }
   }
   return <>
     {heading(<>
@@ -54,24 +35,18 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
     </>)}
     <SettingsTabPanels label="工具渠道" active={tab} tabs={toolKinds} select={select}>
       <PanelStatus {...panel} />
-      {data && <>
-        <SettingRow label={title} controlId="tool-enabled">
-          <Switch id="tool-enabled" visuallyHiddenLabel label={'启用' + title} checked={data.tools[tab]}
-            disabled={saving} onChange={e => void toggle(e.target.checked)} />
-        </SettingRow>
-        <DataTable variant="workspace" label={title + '渠道'} empty="暂无渠道"
-          columns={['渠道', '提供商', '状态', '单价（' + data.billingCurrency + ' / ' + units[tab] + '）', '操作']}
-          rows={data.channels.filter(c => c.kind === tab).map(c => ({id: c.id, cells: [
-            <AdminEntityButton label={c.name} detail={c.endpoint} onClick={() => setEdit(c)} />,
-            toolProviderLabel(c.provider),
-            <StatusLabel tone={c.enabled ? 'success' : 'neutral'}>{c.enabled ? '已启用' : '已停用'}</StatusLabel>,
-            tab === 'search' ? '搜索 ' + c.price + (c.fetchEnabled ? ' · 抓取 ' + c.fetchPrice : '') : c.price,
-            <RowActions label={c.name + '的操作'} items={[
-              {id: 'edit', label: '编辑', icon: <EditIcon />, action: () => setEdit(c)},
-              {id: 'delete', label: '删除', icon: <TrashIcon />, danger: true, action: () => setRemove(c)},
-            ]} />,
-          ]}))} />
-      </>}
+      {data && <DataTable variant="workspace" label={title + '渠道'} empty="暂无渠道"
+        columns={['渠道', '提供商', '状态', '单价（' + data.billingCurrency + ' / ' + units[tab] + '）', '操作']}
+        rows={data.channels.filter(c => c.kind === tab).map(c => ({id: c.id, cells: [
+          <AdminEntityButton label={c.name} detail={c.endpoint} onClick={() => setEdit(c)} />,
+          toolProviderLabel(c.provider),
+          <StatusLabel tone={c.enabled ? 'success' : 'neutral'}>{c.enabled ? '已启用' : '已停用'}</StatusLabel>,
+          tab === 'search' ? '搜索 ' + c.price + (c.fetchEnabled ? ' · 抓取 ' + c.fetchPrice : '') : c.price,
+          <RowActions label={c.name + '的操作'} items={[
+            {id: 'edit', label: '编辑', icon: <EditIcon />, action: () => setEdit(c)},
+            {id: 'delete', label: '删除', icon: <TrashIcon />, danger: true, action: () => setRemove(c)},
+          ]} />,
+        ]}))} />}
     </SettingsTabPanels>
     {edit && data && <ChannelEditor kind={tab} value={edit === 'new' ? undefined : edit}
       currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}

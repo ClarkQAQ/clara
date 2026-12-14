@@ -235,7 +235,7 @@ function TierEditor({initial, catalog, save, close}: {
     ? create(SubscriptionTierSchema, {id: crypto.randomUUID(), defaultDuration: '720h', balanceOnly: true,
       inheritStorage: true, rights: create(BillingRightsSchema, {
         personalAgent: catalog.base?.personalAgent, storageBytes: catalog.base?.storageBytes, modelIds: catalog.base?.modelIds,
-        search: {inherit: true}, speech: {inherit: true}, document: {inherit: true},
+        search: {inherit: true}, speech: {inherit: true}, asr: {inherit: true}, document: {inherit: true},
       })})
     : {...initial, rights: initial.rights ?? create(BillingRightsSchema)})
   const [saving, setSaving] = useState(false)

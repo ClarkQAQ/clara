@@ -15,12 +15,6 @@ const (
 	FieldRevision = "revision"
 	// FieldRegistration holds the string denoting the registration field in the database.
 	FieldRegistration = "registration"
-	// FieldSearchEnabled holds the string denoting the search_enabled field in the database.
-	FieldSearchEnabled = "search_enabled"
-	// FieldSpeechEnabled holds the string denoting the speech_enabled field in the database.
-	FieldSpeechEnabled = "speech_enabled"
-	// FieldDocumentEnabled holds the string denoting the document_enabled field in the database.
-	FieldDocumentEnabled = "document_enabled"
 	// FieldSessionTTLNs holds the string denoting the session_ttl_ns field in the database.
 	FieldSessionTTLNs = "session_ttl_ns"
 	// FieldNostrAdmission holds the string denoting the nostr_admission field in the database.
@@ -56,9 +50,6 @@ var Columns = []string{
 	FieldID,
 	FieldRevision,
 	FieldRegistration,
-	FieldSearchEnabled,
-	FieldSpeechEnabled,
-	FieldDocumentEnabled,
 	FieldSessionTTLNs,
 	FieldNostrAdmission,
 	FieldMaxConcurrentTurns,
@@ -87,12 +78,6 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int64
-	// DefaultSearchEnabled holds the default value on creation for the "search_enabled" field.
-	DefaultSearchEnabled bool
-	// DefaultSpeechEnabled holds the default value on creation for the "speech_enabled" field.
-	DefaultSpeechEnabled bool
-	// DefaultDocumentEnabled holds the default value on creation for the "document_enabled" field.
-	DefaultDocumentEnabled bool
 	// DefaultNostrAdmission holds the default value on creation for the "nostr_admission" field.
 	DefaultNostrAdmission int32
 )
@@ -113,21 +98,6 @@ func ByRevision(opts ...sql.OrderTermOption) OrderOption {
 // ByRegistration orders the results by the registration field.
 func ByRegistration(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRegistration, opts...).ToFunc()
-}
-
-// BySearchEnabled orders the results by the search_enabled field.
-func BySearchEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSearchEnabled, opts...).ToFunc()
-}
-
-// BySpeechEnabled orders the results by the speech_enabled field.
-func BySpeechEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSpeechEnabled, opts...).ToFunc()
-}
-
-// ByDocumentEnabled orders the results by the document_enabled field.
-func ByDocumentEnabled(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldDocumentEnabled, opts...).ToFunc()
 }
 
 // BySessionTTLNs orders the results by the session_ttl_ns field.

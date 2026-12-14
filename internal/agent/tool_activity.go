@@ -59,6 +59,8 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		activity.Category, label = "document", args.Path
 	case pdfReadToolName:
 		activity.Category, label = "pdf", args.Path
+	case asrToolName:
+		activity.Category, label = "asr", args.Path
 	case "speech_generate":
 		activity.Category, label = "speech", args.Voice
 	case "web_search", "web_fetch", "web_search_preview":

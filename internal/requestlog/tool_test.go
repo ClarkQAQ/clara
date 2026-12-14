@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
+	"clara/internal/audit"
 	"clara/internal/billing"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil/postgresfixture"
@@ -64,6 +66,9 @@ func checkToolBilling(t *testing.T, dsn string) {
 		{"speech", "1.5", "character", 0, context.Canceled, "canceled", ""},
 		{"document_ocr", "1.5", "page", 3, nil, "succeeded", "0.0045"},
 		{"document_ocr", "1.5", "page", 0, errors.New("upstream failed"), "failed", ""},
+		{"asr", "0.00000001", "second", 1, nil, "succeeded", "0.00000000000278"},
+		{"asr", "0.78", "second", 120, nil, "succeeded", "0.026"},
+		{"asr", "0.78", "second", 0, errors.New("upstream failed"), "failed", ""},
 	} {
 		charge, err := start(tc.kind, tc.price)
 		if err != nil {
@@ -92,13 +97,13 @@ func checkToolBilling(t *testing.T, dsn string) {
 		}
 	}
 	overview, err := wallet.Overview(ctx, "user")
-	if err != nil || overview.Balance != "0.985249999999" {
+	if err != nil || overview.Balance != "0.95924999999622" {
 		t.Fatalf("balance = %s, %v", overview.Balance, err)
 	}
 	if count, err := db.BillingReservation.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("outstanding reservations = %d, %v", count, err)
 	}
-	if count, err := db.BillingCharge.Query().Count(ctx); err != nil || count != 5 {
+	if count, err := db.BillingCharge.Query().Count(ctx); err != nil || count != 7 {
 		t.Fatalf("charges = %d, %v", count, err)
 	}
 	own, err := logs.SnapshotAccount(ctx, "user", Filter{Kind: "document_ocr", Source: "tool"}, 0)
@@ -116,5 +121,33 @@ func checkToolBilling(t *testing.T, dsn string) {
 	entries, _, err := wallet.BalanceEntries(ctx, billing.BalanceFilter{AccountID: "user", Kind: "speech"})
 	if err != nil || len(entries) != 2 || entries[0].Quantity != 15 || entries[0].ModelAlias != "" || entries[0].Delta != "-0.00225" {
 		t.Fatalf("speech entries = %+v, %v", entries, err)
+	}
+	entries, _, err = wallet.BalanceEntries(ctx, billing.BalanceFilter{AccountID: "user", Kind: "asr"})
+	if err != nil || len(entries) != 2 || entries[0].Quantity != 120 || entries[0].Delta != "-0.026" {
+		t.Fatalf("ASR entries = %+v, %v", entries, err)
+	}
+
+	_, err = wallet.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{Tiers: []billing.Tier{{
+		ID: "plan", Name: "Plan", DefaultDuration: 24 * time.Hour,
+		Windows: []billing.QuotaWindow{{ID: "hour", Name: "Hourly", Period: time.Hour, Amount: "1"}},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wallet.UpdateAccount(ctx, audit.Actor{}, "user", billing.AccountUpdate{
+		IdempotencyKey: "subscribe", Operation: "open", TierID: "plan",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	recognition, err := start("asr", "0.78")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recognition.Finish(ctx, 3, nil); err != nil {
+		t.Fatal(err)
+	}
+	current, err := wallet.Overview(ctx, "user")
+	if err != nil || current.Balance != overview.Balance || len(current.Windows) != 1 || current.Windows[0].Used != "0.00065" {
+		t.Fatalf("unexpected ASR subscription settlement: %+v, %v", current, err)
 	}
 }

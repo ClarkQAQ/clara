@@ -205,6 +205,12 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	command := promptToolDescription(tools, "exec_command")
 	var shell string
 	if command != "" {
+		// Journal command availability separately so tool definitions stay stable.
+		commands, err := prompts.Render("local-commands", s.FFmpegEnabled)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		fragments = append(fragments, developerPolicy("local_commands", commands))
 		shell, err = prompts.Render("workspace-shell", struct {
 			ProjectWorkspace bool
 			HasDevices       bool

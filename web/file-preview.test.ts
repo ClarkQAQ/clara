@@ -1,6 +1,22 @@
 import {expect, test} from 'bun:test'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {FileMediaTitle} from './src/file-media-title'
 import {filePreviewKind, fileTypeLabel, mediaPreviewHint} from './src/file-preview-types'
 import {mediaTime, waveformPeaks} from './src/file-waveform'
+
+test('only chat audio and video titles provide a file preview action', () => {
+  for (const name of ['voice.wav', 'clip.webm']) {
+    const props = {name, video: name.endsWith('.webm')}
+    const chat = renderToStaticMarkup(createElement(FileMediaTitle, {...props, onPreview() {}}))
+    expect(chat).toContain('<button type="button"')
+    expect(chat).toContain(`aria-label="预览 ${name}"`)
+    expect(chat).not.toContain('aria-hidden="true"')
+    const viewer = renderToStaticMarkup(createElement(FileMediaTitle, props))
+    expect(viewer).not.toContain('<button')
+    expect(viewer).toContain(name)
+  }
+})
 
 test('selects a preview based on the response MIME type', () => {
   expect(filePreviewKind('image/png')).toBe('image')

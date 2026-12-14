@@ -63,21 +63,6 @@ func Registration(v bool) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldRegistration, v))
 }
 
-// SearchEnabled applies equality check predicate on the "search_enabled" field. It's identical to SearchEnabledEQ.
-func SearchEnabled(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldSearchEnabled, v))
-}
-
-// SpeechEnabled applies equality check predicate on the "speech_enabled" field. It's identical to SpeechEnabledEQ.
-func SpeechEnabled(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldSpeechEnabled, v))
-}
-
-// DocumentEnabled applies equality check predicate on the "document_enabled" field. It's identical to DocumentEnabledEQ.
-func DocumentEnabled(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldDocumentEnabled, v))
-}
-
 // SessionTTLNs applies equality check predicate on the "session_ttl_ns" field. It's identical to SessionTTLNsEQ.
 func SessionTTLNs(v int64) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldSessionTTLNs, v))
@@ -186,36 +171,6 @@ func RegistrationEQ(v bool) predicate.RuntimeSetting {
 // RegistrationNEQ applies the NEQ predicate on the "registration" field.
 func RegistrationNEQ(v bool) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldNEQ(FieldRegistration, v))
-}
-
-// SearchEnabledEQ applies the EQ predicate on the "search_enabled" field.
-func SearchEnabledEQ(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldSearchEnabled, v))
-}
-
-// SearchEnabledNEQ applies the NEQ predicate on the "search_enabled" field.
-func SearchEnabledNEQ(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNEQ(FieldSearchEnabled, v))
-}
-
-// SpeechEnabledEQ applies the EQ predicate on the "speech_enabled" field.
-func SpeechEnabledEQ(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldSpeechEnabled, v))
-}
-
-// SpeechEnabledNEQ applies the NEQ predicate on the "speech_enabled" field.
-func SpeechEnabledNEQ(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNEQ(FieldSpeechEnabled, v))
-}
-
-// DocumentEnabledEQ applies the EQ predicate on the "document_enabled" field.
-func DocumentEnabledEQ(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldDocumentEnabled, v))
-}
-
-// DocumentEnabledNEQ applies the NEQ predicate on the "document_enabled" field.
-func DocumentEnabledNEQ(v bool) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNEQ(FieldDocumentEnabled, v))
 }
 
 // SessionTTLNsEQ applies the EQ predicate on the "session_ttl_ns" field.

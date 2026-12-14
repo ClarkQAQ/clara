@@ -131,7 +131,7 @@
 .knowledge-chat-workspace[data-docked='true'] :is(.chat-input, .home-compose) {
   padding: 0 var(--dock-inset) 2px;
 }
-.knowledge-chat-workspace[data-docked='true'] .composer[data-compact='true'] {
+.knowledge-chat-workspace[data-docked='true'] .composer:is([data-compact='true'], [data-dictating]) {
   padding-inline: 0;
   background: transparent;
   border: 0;
