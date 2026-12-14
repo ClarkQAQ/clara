@@ -37,9 +37,9 @@ import (
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
-	"clara/internal/speech"
-	"clara/internal/websearch"
+	"clara/internal/toolchannel"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
@@ -68,10 +68,7 @@ type Service struct {
 	AwaitChannelDelivery  func(context.Context, string, string, string) string
 	QuotaConcurrentTurns  int
 	runningConversations  map[string]bool
-	Speech                *speech.Client
-	SpeechRuntime         *speech.Runtime
-	WebSearch             *websearch.Client
-	WebFetchEnabled       bool
+	ToolChannels          *toolchannel.Service
 	DB                    *entstore.Store
 	Blobs                 *blob.Store
 	Calendar              *calendar.Service
@@ -194,6 +191,9 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 		(temporary && project != "") || (!temporary && options.TemporaryPersonalization != nil) || len(request) > 128 {
 		return nil, ErrInvalid
 	}
+	if !validRuntime(selection.RuntimeMode, clara) {
+		return nil, ErrInvalid
+	}
 	if selection.Alias == "" && selection.Effort != "" {
 		return nil, apperror.Wrap(ErrInvalid, "reasoning_model_required", "model_alias is required when reasoning_effort is set", nil)
 	}
@@ -267,7 +267,7 @@ func (s *Service) createConversation(ctx context.Context, account, title, fallba
 		}
 		var err error
 		value, err = createConversationRecord(ctx, tx, id.New("chat"), account, title, kind, project, func(create *ent.ConversationCreate) {
-			create.SetTemporary(temporary).SetAvatarPath(avatar).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetMeta(meta)
+			create.SetTemporary(temporary).SetAvatarPath(avatar).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetRuntimeMode(selection.RuntimeMode).SetMeta(meta)
 			create.SetNillablePlanMode(options.PlanMode).SetNillableTemporaryPersonalization(options.TemporaryPersonalization)
 		})
 		if err != nil {
@@ -570,6 +570,7 @@ func (s *Service) Send(ctx context.Context, account, conversation, text, reply, 
 
 type ModelSelection struct {
 	Alias, Effort string
+	RuntimeMode   string `json:",omitempty"`
 }
 
 type MessageAttachment struct {
@@ -708,12 +709,16 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 					return err
 				}
 			}
-			if value.ModelAlias != selection.Alias || value.ReasoningEffort != selection.Effort {
-				if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).Exec(ctx); err != nil {
+			if !validRuntime(selection.RuntimeMode, value.Kind == conv.KindClara) {
+				return ErrInvalid
+			}
+			if value.ModelAlias != selection.Alias || value.ReasoningEffort != selection.Effort || value.RuntimeMode != selection.RuntimeMode {
+				if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(selection.Alias).SetReasoningEffort(selection.Effort).SetRuntimeMode(selection.RuntimeMode).Exec(ctx); err != nil {
 					return err
 				}
 			}
 			value.ReasoningEffort = selection.Effort
+			value.RuntimeMode = selection.RuntimeMode
 		}
 		if !deferredInput {
 			turn, err = activeRunID(ctx, tx.Client(), conversation)
@@ -802,7 +807,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			err = tx.Submission.Create().SetKey(messageID).SetConversationID(conversation).SetRole(role).
 				SetBody(text).SetDraft(text).SetReplyTo(reply).SetAttachments(attachments).SetKnowledgeContext(incoming.KnowledgeContext).
 				SetMode(mode).SetStatus(submission.StatusQueued).SetCreatedAt(createdAt).
-				SetModelAlias(alias).SetReasoningEffort(value.ReasoningEffort).SetPlanMode(value.PlanMode).Exec(ctx)
+				SetModelAlias(alias).SetReasoningEffort(value.ReasoningEffort).SetRuntimeMode(value.RuntimeMode).SetPlanMode(value.PlanMode).Exec(ctx)
 		} else if deferredInput {
 			err = addResidentInput(ctx, tx, incoming, "")
 		} else {
@@ -1015,6 +1020,20 @@ func (s *Service) retryStoppingWork() {
 }
 
 func insertEvent(ctx context.Context, store *entstore.Store, tx *ent.Tx, conversation, turn, kind, body string) error {
+	if kind == "team" {
+		var record tool.TaskEvent
+		if json.Unmarshal([]byte(body), &record) == nil && record.At != 0 {
+			if err := tx.Event.Create().SetConversationID(conversation).SetTurnID(turn).SetTaskID(record.ID).
+				SetKind("team.detail").SetBody(body).SetCreatedAt(record.At).Exec(ctx); err != nil {
+				return err
+			}
+			summary, visible := record.Summary()
+			if !visible {
+				return nil
+			}
+			body = promptJSON(summary)
+		}
+	}
 	_, err := store.AppendTimeline(ctx, tx, entstore.TimelineEvent{
 		ConversationID: conversation, TurnID: turn, Kind: kind, Body: body, CreatedAt: now(),
 	})
@@ -1081,7 +1100,7 @@ func activeRunCount(ctx context.Context, client *ent.Client, account string) (in
 	}
 	return client.Run.Query().Where(run.HasConversationWith(conv.AccountIDEQ(account), conv.Or(
 		conv.KindEQ(conv.KindOrdinary), conv.HasAccountWith(allowed))), activeRunState(),
-		run.Or(run.StateEQ(run.StateStopping), withoutSynchronousQuestion())).Count(ctx)
+		run.Or(run.StateEQ(run.StateStopping), run.And(run.WakeAtLTE(now()), withoutSynchronousQuestion()))).Count(ctx)
 }
 
 func withoutSynchronousQuestion() predicate.Run {
@@ -1137,7 +1156,7 @@ func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, ke
 		}
 	}
 	return tx.Run.Create().SetID(key).SetConversationID(chat.ID).SetKind(run.Kind(chat.Kind)).SetSequence(sequence).
-		SetState(run.StateQueued).SetStartedAt(now()).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(plan).SetPlanID(planID).Save(ctx)
+		SetState(run.StateQueued).SetStartedAt(now()).SetModelAlias(alias).SetReasoningEffort(effort).SetRuntimeMode(chat.RuntimeMode).SetPlanMode(plan).SetPlanID(planID).Save(ctx)
 }
 
 func replyMessage(ctx context.Context, client *ent.Client, conversation, key string) (*ent.Message, error) {
@@ -1186,7 +1205,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 	if available < 1 {
 		return pendingEditErr
 	}
-	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindOrdinary), dispatchableRunState(), withoutSynchronousQuestion(),
+	rows, err := s.DB.Client.Run.Query().Where(run.KindEQ(run.KindOrdinary), dispatchableRunState(), run.WakeAtLTE(now()), withoutSynchronousQuestion(),
 		run.HasConversationWith(conv.PausedEQ(false), conv.Not(conv.HasRunsWith(unconfirmedRun())))).
 		WithConversation().Order(ent.Asc(run.FieldStartedAt, run.FieldID)).All(entstore.WithoutDebugLogging(ctx))
 	if err != nil {
@@ -1204,7 +1223,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 		j := job{
 			turn: row.ID, conversation: row.ConversationID, account: chat.AccountID,
 			title: chat.Title, kind: string(row.Kind), cwd: chat.Cwd, plan: plan,
-			modelAlias: row.ModelAlias, effort: row.ReasoningEffort, planID: row.PlanID,
+			modelAlias: row.ModelAlias, effort: row.ReasoningEffort, runtimeMode: row.RuntimeMode, planID: row.PlanID,
 		}
 		if available == 0 {
 			break

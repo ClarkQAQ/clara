@@ -1,7 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SquarePen } from 'lucide-react'
-import { Markdown, PlanPrompt } from './agent-timeline'
+import { TaskThreadHost } from './task-thread'
+import { LiveStatus, TeamActivity, teamControl } from './team-activity'
+import { executionStatus, modelRetryLabels, turnActivity } from './agent-execution'
+import { Markdown, PlanPrompt, TimelineControls } from './agent-timeline'
 import { ChatHome, ComposerWorkspace, type ChatHomeProps, type ComposerWorkspaceProps } from './chat-home'
 import { useChatScroll } from './chat-scroll'
 import { desktopCall, desktopDevices, savedDesktopModel,
@@ -11,11 +14,11 @@ import { ToolOutput } from './diff-code'
 import { DisplayError, errorMessage } from './errors'
 import { clearHomeComposerDraft, type HomeComposerDraft } from './home-composer-draft'
 import { imageUploadAccept } from './image-upload'
-import { ArrowDownIcon, FolderIcon } from './openai-icons'
+import { FolderIcon } from './openai-icons'
 import { usePreferences } from './preferences'
 import type { SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton } from './tooltip'
-import type { ModelChoice } from './reasoning'
+import { applyRuntimeModes, runtimeModes, type ModelChoice } from './reasoning'
 import type { ListModelsResponse } from './rpc/cloud/v1/models_pb'
 import './desktop.css'
 
@@ -139,11 +142,17 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
   const planActionsDisabled = !snapshot || !!error || pending || stopping || sending || changingPlan
   const planModeDisabled = session ? !snapshot || !!error || stopping || sending || changingPlan || (pending && !canPausePlan) : !preferencesReady
   const questions = active?.error ? undefined : active?.questions
+  const live = active && !active.error && !stopping
+  const running = live && !questions?.length
+  const activity = live && !error ? turnActivity(active.activity ?? [], !!questions?.length) : undefined
+  const retry = running && modelRetryLabels(active.activity ?? [], 'main').get('')
+  const liveStatus = running && !retry ? executionStatus(active.activity ?? [], active.tools ?? [], active.streaming ?? !!active.text) : undefined
   const before = older?.before ?? snapshot?.before ?? 0
-  const selectedChoice = model ?? savedDesktopModel(snapshot?.session ?? session) ?? choice
+  const selection = model ?? savedDesktopModel(snapshot?.session ?? session) ?? choice
+  const selectedChoice = applyRuntimeModes(selection, runtimeModes(preferences))
   const sessionTitle = snapshot?.session?.title || session?.title || '设备聊天'
   const {scroll, onScroll, preservePagePosition, jumpToLatest, awayFromLatest} = useChatScroll(false, false,
-    [snapshot, older, submitted, sessionId])
+    [snapshot, older, submitted, sessionId], undefined, !!sessionId)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -252,7 +261,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
         return image ? [image] : []
       })
       const legacy = (session ? savedPlanMode : current.planMode) === undefined
-      await desktopCall(deviceId, 'send', {session_id: current.id, text, model: selectedChoice.alias, effort: selectedChoice.effort,
+      await desktopCall(deviceId, 'send', {session_id: current.id, text, model: selectedChoice.alias, effort: selectedChoice.effort, runtime_mode: selectedChoice.runtimeMode ?? '',
         plan: legacy ? planMode : undefined, images: inputImages}, undefined, requestId)
       if (!session) {
         const opened = current
@@ -302,7 +311,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
         planSend.current = {planId, action, id: crypto.randomUUID()}
       }
       const {id} = planSend.current
-      await desktopCall(deviceId, 'send', {session_id: sessionId, text: '', model: selectedChoice.alias, effort: selectedChoice.effort,
+      await desktopCall(deviceId, 'send', {session_id: sessionId, text: '', model: selectedChoice.alias, effort: selectedChoice.effort, runtime_mode: selectedChoice.runtimeMode ?? '',
         approve_plan: action === 'approve' ? planId : undefined, resume_plan: action === 'resume' ? planId : undefined}, undefined, id)
       planSend.current = undefined
       setSubmitted({id, text: '', prior: snapshot?.turns?.at(-1)?.id})
@@ -408,6 +417,8 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
   if (!session) return <>{actions}<ChatHome {...homeGreeting}>{status}{composer}</ChatHome></>
 
   return <>{actions}<section className="chat-layout desktop-chat" aria-label={sessionTitle}>
+    <TaskThreadHost key={session.id} session={session.id} device={deviceId} active={!!active && !active.error} report={report}
+      events={[...past.flatMap(turn=>turn.cells ?? []),...active?.activity ?? []]}>
     <div className="chat-center desktop-chat-center">
       <div className="timeline-region">
         <div className="timeline" ref={scroll} onScroll={onScroll}>
@@ -417,7 +428,9 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
             <div className="timeline-body">
               {past.map(turn => <div key={turn.id} data-timeline-message={turn.id}>
                 <DesktopPrompt text={turn.prompt} />
-                {turn.cells?.map((cell, index) => cell.tool ? <DesktopToolDetails key={index} tool={cell.tool} />
+                {turn.cells?.map((cell, index) => cell.kind==='team' || cell.kind==='runtime'
+                  ? index===turn.cells.findIndex(item=>item.kind==='team' || item.kind==='runtime') && <TeamActivity key={index} events={turn.cells} active={false} />
+                  : cell.tool && teamControl(cell.tool.name) && turn.cells.some(item=>item.kind==='team') ? null : cell.tool ? <DesktopToolDetails key={index} tool={cell.tool} />
                   : cell.kind === 'proposed_plan' ? <article className="message ordinary-message" key={index}><div className="message-content">
                     <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
                       <ProposalCard proposal={{markdown: cell.text, before: '', after: ''}} report={report} />
@@ -430,18 +443,22 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
               {active && !past.some(turn => turn.id === active.id) && <div data-timeline-message={active.id}>
                 <DesktopPrompt text={active.prompt} />
                 {active.thought && <DesktopCell kind="reasoning" text={active.thought} />}
-                {active.tools?.map(tool => <DesktopToolDetails key={tool.id} tool={tool} />)}
+                {active.activity && <TeamActivity events={active.activity} active={!active.error} liveWait={liveStatus?.wait} />}
+                {active.tools?.filter(tool=>tool.status === 'failed' || !teamControl(tool.name) || !active.activity?.some(item=>item.kind==='team'))
+                  .map(tool => <DesktopToolDetails key={tool.id} tool={tool} />)}
                 {active.text && <DesktopCell kind="assistant" text={active.text} />}
-                {!active.text && !active.error && !active.questions?.length && <p className="subtle" role="status">正在处理…</p>}
+                {retry && <p className="turn-retry-status" role="status">{retry}</p>}
+                <LiveStatus status={liveStatus} />
               </div>}
               {active?.error && <DesktopCell kind="error" text={active.error} />}
               {!active && submitted && <div data-timeline-message="submitted">
-                <DesktopPrompt text={submitted.text} /><p className="subtle" role="status">正在处理…</p>
+                <DesktopPrompt text={submitted.text} /><p className="thinking-status" role="status">正在处理…</p>
               </div>}
             </div>
           </div>
         </div>
-        {awayFromLatest && <TooltipButton className="icon jump-latest" label="返回最新消息" onClick={jumpToLatest}><ArrowDownIcon /></TooltipButton>}
+        <TimelineControls away={awayFromLatest} activity={activity} onJump={jumpToLatest}
+          runtimeMode={active?.runtimeMode ?? snapshot?.session.selection?.runtimeMode} startedAt={active?.startedAt} />
       </div>
     </div>
     <div className="chat-input desktop-chat-input">
@@ -450,6 +467,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
         questions={questions} answer={answer} report={report} stop={stop} />}
       {composer}
     </div>
+    </TaskThreadHost>
   </section></>
 }
 

@@ -6,7 +6,7 @@ option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
 import "cloud/v1/observability.proto";
 
-// SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription.
+// SubscriptionQuotaWindow configures a recurring allowance for model and tool calls within a subscription.
 message SubscriptionQuotaWindow {
   string id = 1;
   string name = 2;
@@ -59,7 +59,7 @@ message BillingSubscription {
 
 message BillingOverview {
   string currency = 1;
-  // Balance available for model calls. Debt is represented by a negative value.
+  // Balance available for model and tool calls. Debt is represented by a negative value.
   string balance = 2;
   BillingSubscription subscription = 3;
   BillingRights rights = 4;
@@ -120,8 +120,10 @@ message MyRequestLogFilter {
   int64 until = 2;
   string model = 3;
   string state = 4;
-  // agent, api, or other.
+  // agent, api, tool, or other.
   string source = 5;
+  // model, web_search, web_fetch, speech, or document_ocr.
+  string kind = 6;
 }
 
 // MyRequestLog exposes request usage to the account that initiated it.
@@ -138,6 +140,9 @@ message MyRequestLog {
   // Only the amount actually deducted from the balance for this request.
   optional string balance_amount = 10;
   string billing_currency = 11;
+  string kind = 12;
+  // Successful requests, billable characters, or recognized pages, depending on kind.
+  optional int64 quantity = 13;
 }
 
 message ListMyRequestLogsRequest {
@@ -154,11 +159,21 @@ message ListMyRequestLogsResponse {
   RequestStats stats = 4;
 }
 
+// ToolRight selects a channel in administration or reports availability to users.
+message ToolRight {
+  string channel_id = 1;
+  bool inherit = 2;
+  bool enabled = 3;
+}
+
 // A zero storage limit indicates unlimited capacity.
 message BillingRights {
   bool personal_agent = 1;
   int64 storage_bytes = 2;
   repeated string model_ids = 3;
+  ToolRight search = 4;
+  ToolRight speech = 5;
+  ToolRight document = 6;
 }
 
 message BillingOffer {
@@ -209,6 +224,8 @@ message BalanceEntry {
   string reference = 6;
   string model_alias = 7;
   string currency = 8;
+  // Billable units for tool charges.
+  int64 quantity = 9;
 }
 
 message ListBalanceEntriesRequest {
@@ -317,6 +334,8 @@ message ListBillingOrdersRequest {
   string code = 5;
   int64 before = 6;
   string id = 7;
+  // Omit redemption orders before applying the page limit.
+  bool exclude_redemptions = 8;
 }
 
 message ListBillingOrdersResponse {

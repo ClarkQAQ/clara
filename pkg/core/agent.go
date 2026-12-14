@@ -278,6 +278,9 @@ type (
 
 // AgentStreamCall represents a streaming call to an agent.
 type AgentStreamCall struct {
+	// BeforeFinish reviews a proposed final answer before any text is published or persisted.
+	BeforeFinish     FinishReview
+	RestUntil        func() time.Time
 	Prompt           string     `json:"prompt"`
 	Files            []FilePart `json:"files"`
 	Messages         []Message  `json:"messages"`
@@ -335,9 +338,11 @@ type AgentStreamCall struct {
 	chunkDelivery func(StreamPart) chunkDelivery
 
 	// Stream part callbacks - called for each corresponding stream part type
-	OnChunk          OnChunkFunc          // Called for each stream part (catch-all)
-	OnWarnings       OnWarningsFunc       // Called for warnings
-	OnTextStart      OnTextStartFunc      // Called when text starts
+	OnChunk     OnChunkFunc     // Called for each stream part (catch-all)
+	OnWarnings  OnWarningsFunc  // Called for warnings
+	OnTextStart OnTextStartFunc // Called when text starts
+	// OnTextPreview observes a pending child reply before its final join.
+	OnTextPreview    func(delta string) error
 	OnTextDelta      OnTextDeltaFunc      // Called for text deltas
 	OnTextEnd        OnTextEndFunc        // Called when text ends
 	OnReasoningStart OnReasoningStartFunc // Called when reasoning starts
@@ -927,6 +932,11 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			}
 			return nil, attempt.terminalErr
 		}
+		if opts.BeforeFinish != nil {
+			if err := attempt.review(stepCtx, opts, append(slices.Clone(initialPrompt), responseMessages...)); err != nil {
+				return nil, err
+			}
+		}
 		result, err := a.completeStep(stepCtx, attempt, opts, stepTools, stepExecProviderTools, stepInputMessages, stepSystemPrompt)
 		if err != nil {
 			return nil, err
@@ -1291,6 +1301,9 @@ type rawToolCall struct {
 }
 
 type streamAttempt struct {
+	deferred     []StreamPart
+	feedback     string
+	replacement  string
 	response     Response
 	rawToolCalls []rawToolCall
 	published    bool
@@ -1347,8 +1360,9 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 		if part.ProviderExecuted || part.Type == StreamPartTypeFinish {
 			attempt.committed = true
 		}
-		// Forward all parts to chunk callback
-		if opts.OnChunk != nil {
+		if opts.BeforeFinish != nil && deferredPart(part) {
+			attempt.deferred = append(attempt.deferred, part)
+		} else if opts.OnChunk != nil {
 			if err := opts.OnChunk(part); err != nil {
 				return err
 			}
@@ -1370,7 +1384,7 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 
 		case StreamPartTypeTextStart:
 			activeTextContent[part.ID] = ""
-			if opts.OnTextStart != nil {
+			if opts.BeforeFinish == nil && opts.OnTextStart != nil {
 				attempt.published = true
 				err := opts.OnTextStart(part.ID)
 				if err != nil {
@@ -1382,7 +1396,12 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			if _, exists := activeTextContent[part.ID]; exists {
 				activeTextContent[part.ID] += part.Delta
 			}
-			if opts.OnTextDelta != nil {
+			if opts.BeforeFinish != nil && opts.OnTextPreview != nil {
+				if err := opts.OnTextPreview(part.Delta); err != nil {
+					return err
+				}
+			}
+			if opts.BeforeFinish == nil && opts.OnTextDelta != nil {
 				attempt.published = true
 				err := opts.OnTextDelta(part.ID, part.Delta)
 				if err != nil {
@@ -1398,7 +1417,7 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 				})
 				delete(activeTextContent, part.ID)
 			}
-			if opts.OnTextEnd != nil {
+			if opts.BeforeFinish == nil && opts.OnTextEnd != nil {
 				attempt.published = true
 				err := opts.OnTextEnd(part.ID)
 				if err != nil {
@@ -1564,7 +1583,7 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 			stepUsage = part.Usage
 			stepFinishReason = part.FinishReason
 			stepProviderMetadata = part.ProviderMetadata
-			if opts.OnStreamFinish != nil {
+			if opts.BeforeFinish == nil && opts.OnStreamFinish != nil {
 				err := opts.OnStreamFinish(part.Usage, part.FinishReason, part.ProviderMetadata)
 				if err != nil {
 					return err
@@ -1674,8 +1693,29 @@ func (a *agent) completeStep(ctx context.Context, attempt *streamAttempt, opts A
 		}
 		seen[key] = true
 	}
+	if attempt.feedback != "" || attempt.replacement != "" {
+		stepContent = slices.DeleteFunc(stepContent, func(item Content) bool {
+			_, text := modelapi.AsContentType[TextContent](item)
+			_, thought := modelapi.AsContentType[ReasoningContent](item)
+			return text || thought
+		})
+		if attempt.feedback != "" {
+			attempt.response.FinishReason = modelapi.FinishReasonOther
+		} else {
+			stepContent = append(stepContent, TextContent{Text: attempt.replacement})
+		}
+	}
+	messages := func() []Message {
+		out := toResponseMessages(stepContent)
+		if attempt.feedback != "" {
+			msg := modelapi.NewUserMessage(attempt.feedback)
+			msg.Metadata = &modelapi.MessageMetadata{Kind: "context"}
+			out = append(out, msg)
+		}
+		return out
+	}
 	if opts.OnModelMessages != nil {
-		if err := opts.OnModelMessages(toResponseMessages(stepContent)); err != nil {
+		if err := opts.OnModelMessages(messages()); err != nil {
 			return stepExecutionResult{}, err
 		}
 	}
@@ -1731,7 +1771,7 @@ func (a *agent) completeStep(ctx context.Context, attempt *streamAttempt, opts A
 	attempt.response.Content = stepContent
 	stepResult := StepResult{
 		Response: attempt.response,
-		Messages: toResponseMessages(stepContent),
+		Messages: messages(),
 	}
 
 	// Determine if we should continue (has tool calls and not stopped)
@@ -1739,7 +1779,7 @@ func (a *agent) completeStep(ctx context.Context, attempt *streamAttempt, opts A
 
 	return stepExecutionResult{
 		StepResult:     stepResult,
-		ShouldContinue: shouldContinue,
+		ShouldContinue: shouldContinue || attempt.feedback != "",
 	}, nil
 }
 

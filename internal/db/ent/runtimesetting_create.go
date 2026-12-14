@@ -42,6 +42,48 @@ func (_c *RuntimeSettingCreate) SetRegistration(v bool) *RuntimeSettingCreate {
 	return _c
 }
 
+// SetSearchEnabled sets the "search_enabled" field.
+func (_c *RuntimeSettingCreate) SetSearchEnabled(v bool) *RuntimeSettingCreate {
+	_c.mutation.SetSearchEnabled(v)
+	return _c
+}
+
+// SetNillableSearchEnabled sets the "search_enabled" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableSearchEnabled(v *bool) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetSearchEnabled(*v)
+	}
+	return _c
+}
+
+// SetSpeechEnabled sets the "speech_enabled" field.
+func (_c *RuntimeSettingCreate) SetSpeechEnabled(v bool) *RuntimeSettingCreate {
+	_c.mutation.SetSpeechEnabled(v)
+	return _c
+}
+
+// SetNillableSpeechEnabled sets the "speech_enabled" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableSpeechEnabled(v *bool) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetSpeechEnabled(*v)
+	}
+	return _c
+}
+
+// SetDocumentEnabled sets the "document_enabled" field.
+func (_c *RuntimeSettingCreate) SetDocumentEnabled(v bool) *RuntimeSettingCreate {
+	_c.mutation.SetDocumentEnabled(v)
+	return _c
+}
+
+// SetNillableDocumentEnabled sets the "document_enabled" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableDocumentEnabled(v *bool) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetDocumentEnabled(*v)
+	}
+	return _c
+}
+
 // SetSessionTTLNs sets the "session_ttl_ns" field.
 func (_c *RuntimeSettingCreate) SetSessionTTLNs(v int64) *RuntimeSettingCreate {
 	_c.mutation.SetSessionTTLNs(v)
@@ -173,6 +215,18 @@ func (_c *RuntimeSettingCreate) defaults() {
 		v := runtimesetting.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
+	if _, ok := _c.mutation.SearchEnabled(); !ok {
+		v := runtimesetting.DefaultSearchEnabled
+		_c.mutation.SetSearchEnabled(v)
+	}
+	if _, ok := _c.mutation.SpeechEnabled(); !ok {
+		v := runtimesetting.DefaultSpeechEnabled
+		_c.mutation.SetSpeechEnabled(v)
+	}
+	if _, ok := _c.mutation.DocumentEnabled(); !ok {
+		v := runtimesetting.DefaultDocumentEnabled
+		_c.mutation.SetDocumentEnabled(v)
+	}
 	if _, ok := _c.mutation.NostrAdmission(); !ok {
 		v := runtimesetting.DefaultNostrAdmission
 		_c.mutation.SetNostrAdmission(v)
@@ -186,6 +240,15 @@ func (_c *RuntimeSettingCreate) check() error {
 	}
 	if _, ok := _c.mutation.Registration(); !ok {
 		return &ValidationError{Name: "registration", err: errors.New(`ent: missing required field "RuntimeSetting.registration"`)}
+	}
+	if _, ok := _c.mutation.SearchEnabled(); !ok {
+		return &ValidationError{Name: "search_enabled", err: errors.New(`ent: missing required field "RuntimeSetting.search_enabled"`)}
+	}
+	if _, ok := _c.mutation.SpeechEnabled(); !ok {
+		return &ValidationError{Name: "speech_enabled", err: errors.New(`ent: missing required field "RuntimeSetting.speech_enabled"`)}
+	}
+	if _, ok := _c.mutation.DocumentEnabled(); !ok {
+		return &ValidationError{Name: "document_enabled", err: errors.New(`ent: missing required field "RuntimeSetting.document_enabled"`)}
 	}
 	if _, ok := _c.mutation.SessionTTLNs(); !ok {
 		return &ValidationError{Name: "session_ttl_ns", err: errors.New(`ent: missing required field "RuntimeSetting.session_ttl_ns"`)}
@@ -266,6 +329,18 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 		_node.Registration = value
+	}
+	if value, ok := _c.mutation.SearchEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldSearchEnabled, field.TypeBool, value)
+		_node.SearchEnabled = value
+	}
+	if value, ok := _c.mutation.SpeechEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldSpeechEnabled, field.TypeBool, value)
+		_node.SpeechEnabled = value
+	}
+	if value, ok := _c.mutation.DocumentEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldDocumentEnabled, field.TypeBool, value)
+		_node.DocumentEnabled = value
 	}
 	if value, ok := _c.mutation.SessionTTLNs(); ok {
 		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
@@ -398,6 +473,42 @@ func (u *RuntimeSettingUpsert) SetRegistration(v bool) *RuntimeSettingUpsert {
 // UpdateRegistration sets the "registration" field to the value that was provided on create.
 func (u *RuntimeSettingUpsert) UpdateRegistration() *RuntimeSettingUpsert {
 	u.SetExcluded(runtimesetting.FieldRegistration)
+	return u
+}
+
+// SetSearchEnabled sets the "search_enabled" field.
+func (u *RuntimeSettingUpsert) SetSearchEnabled(v bool) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldSearchEnabled, v)
+	return u
+}
+
+// UpdateSearchEnabled sets the "search_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateSearchEnabled() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldSearchEnabled)
+	return u
+}
+
+// SetSpeechEnabled sets the "speech_enabled" field.
+func (u *RuntimeSettingUpsert) SetSpeechEnabled(v bool) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldSpeechEnabled, v)
+	return u
+}
+
+// UpdateSpeechEnabled sets the "speech_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateSpeechEnabled() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldSpeechEnabled)
+	return u
+}
+
+// SetDocumentEnabled sets the "document_enabled" field.
+func (u *RuntimeSettingUpsert) SetDocumentEnabled(v bool) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldDocumentEnabled, v)
+	return u
+}
+
+// UpdateDocumentEnabled sets the "document_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateDocumentEnabled() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldDocumentEnabled)
 	return u
 }
 
@@ -697,6 +808,48 @@ func (u *RuntimeSettingUpsertOne) SetRegistration(v bool) *RuntimeSettingUpsertO
 func (u *RuntimeSettingUpsertOne) UpdateRegistration() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateRegistration()
+	})
+}
+
+// SetSearchEnabled sets the "search_enabled" field.
+func (u *RuntimeSettingUpsertOne) SetSearchEnabled(v bool) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetSearchEnabled(v)
+	})
+}
+
+// UpdateSearchEnabled sets the "search_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateSearchEnabled() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateSearchEnabled()
+	})
+}
+
+// SetSpeechEnabled sets the "speech_enabled" field.
+func (u *RuntimeSettingUpsertOne) SetSpeechEnabled(v bool) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetSpeechEnabled(v)
+	})
+}
+
+// UpdateSpeechEnabled sets the "speech_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateSpeechEnabled() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateSpeechEnabled()
+	})
+}
+
+// SetDocumentEnabled sets the "document_enabled" field.
+func (u *RuntimeSettingUpsertOne) SetDocumentEnabled(v bool) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetDocumentEnabled(v)
+	})
+}
+
+// UpdateDocumentEnabled sets the "document_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateDocumentEnabled() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateDocumentEnabled()
 	})
 }
 
@@ -1198,6 +1351,48 @@ func (u *RuntimeSettingUpsertBulk) SetRegistration(v bool) *RuntimeSettingUpsert
 func (u *RuntimeSettingUpsertBulk) UpdateRegistration() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateRegistration()
+	})
+}
+
+// SetSearchEnabled sets the "search_enabled" field.
+func (u *RuntimeSettingUpsertBulk) SetSearchEnabled(v bool) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetSearchEnabled(v)
+	})
+}
+
+// UpdateSearchEnabled sets the "search_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateSearchEnabled() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateSearchEnabled()
+	})
+}
+
+// SetSpeechEnabled sets the "speech_enabled" field.
+func (u *RuntimeSettingUpsertBulk) SetSpeechEnabled(v bool) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetSpeechEnabled(v)
+	})
+}
+
+// UpdateSpeechEnabled sets the "speech_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateSpeechEnabled() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateSpeechEnabled()
+	})
+}
+
+// SetDocumentEnabled sets the "document_enabled" field.
+func (u *RuntimeSettingUpsertBulk) SetDocumentEnabled(v bool) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetDocumentEnabled(v)
+	})
+}
+
+// UpdateDocumentEnabled sets the "document_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateDocumentEnabled() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateDocumentEnabled()
 	})
 }
 

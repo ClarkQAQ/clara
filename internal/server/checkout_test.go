@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -214,6 +215,53 @@ func TestCheckoutRPCCatalogAndSubscriptionConsistency(t *testing.T) {
 		if paid.Price != "30" || paid.Operation != "open" || !current.Subscription.GetActive() ||
 			current.Subscription.EndsAt != paid.EndsAt || current.Subscription.TierId != paid.TierId || !current.Rights.PersonalAgent || current.Rights.StorageBytes != 1024 {
 			t.Fatalf("paid order and rights diverged: %v %v", paid, current)
+		}
+	})
+}
+
+func TestBillingOrderTabs(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		f := setupCheckout(t, db)
+		first := f.place(t, f.preview(t, &v1.BillingPurchase{TierId: "pro", OfferId: "monthly"}, "subscription"))
+		for i := range 50 {
+			f.place(t, f.preview(t, &v1.BillingPurchase{TopupId: "bundle"}, "topup-"+strconv.Itoa(i)))
+		}
+		code, err := f.CreateRedemptionCode(ctx, preferenceRequest(&v1.CreateRedemptionCodeRequest{
+			Code: &v1.RedemptionCode{Amount: "1"},
+		}, f.adminToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gift := f.place(t, f.preview(t, &v1.BillingPurchase{Code: code.Msg.Code.Code}, "gift"))
+		list := func(filter *v1.ListBillingOrdersRequest, token string) *v1.ListBillingOrdersResponse {
+			t.Helper()
+			rows, err := f.ListBillingOrders(ctx, preferenceRequest(filter, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows.Msg
+		}
+		page := list(&v1.ListBillingOrdersRequest{ExcludeRedemptions: true}, f.buyer)
+		if len(page.Orders) != 50 || page.NextBefore == 0 {
+			t.Fatal("purchases should fill the first page")
+		}
+		for _, order := range page.Orders {
+			if order.Kind != "recharge" {
+				t.Fatalf("unexpected kind on first page: %s", order.Kind)
+			}
+		}
+		next := list(&v1.ListBillingOrdersRequest{ExcludeRedemptions: true, Before: page.NextBefore}, f.buyer)
+		if len(next.Orders) != 1 || next.Orders[0].Id != first.Id || next.NextBefore != 0 {
+			t.Fatal("subscription missing on second page")
+		}
+		redeemed := list(&v1.ListBillingOrdersRequest{Kind: "redeem"}, f.buyer)
+		if len(redeemed.Orders) != 1 || redeemed.Orders[0].Id != gift.Id || redeemed.NextBefore != 0 {
+			t.Fatal("unexpected redemption history")
+		}
+		all := list(&v1.ListBillingOrdersRequest{Admin: true}, f.adminToken)
+		if len(all.Orders) != 50 || all.Orders[0].Id != gift.Id || all.Orders[1].Kind != "recharge" {
+			t.Fatal("admin history should include purchases and redemptions")
 		}
 	})
 }

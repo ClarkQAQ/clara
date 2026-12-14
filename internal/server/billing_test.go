@@ -8,6 +8,7 @@ import (
 	"clara/internal/auth"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
+	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil"
@@ -77,6 +78,50 @@ func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
 		}
 		if _, err := app.ListRequestLogs(ctx, preferenceRequest(&v1.ListRequestLogsRequest{}, token)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("member accessed administrator request logs: %v", err)
+		}
+	})
+}
+
+func TestToolRequestBillingProjection(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		ctx := t.Context()
+		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour, BillingCurrency: "CNY"}}}
+		member := seedServerAccount(t, ctx, store, "tools@my-logs.test", false)
+		token, err := app.Auth.Issue(ctx, member.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Account.UpdateOneID(member.ID).SetBillingBalance("1").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		logs := requestlog.New(store)
+		call, err := logs.StartTool(ctx, app.billingService(), member.ID, "document_ocr", "id", "Private instance", "deepseek", "1.5", 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := call.Finish(ctx, 2, nil); err != nil {
+			t.Fatal(err)
+		}
+		request := &v1.ListMyRequestLogsRequest{Filter: &v1.MyRequestLogFilter{Source: "tool", Kind: "document_ocr"}}
+		result, err := app.ListMyRequestLogs(ctx, preferenceRequest(request, token))
+		if err != nil || len(result.Msg.Entries) != 1 || result.Msg.Stats.Tokens != 0 {
+			t.Fatalf("tool requests = %v, %v", result, err)
+		}
+		entry := result.Msg.Entries[0]
+		if entry.Kind != "document_ocr" || entry.Source != "tool" || entry.GetQuantity() != 2 || entry.Alias != "" || entry.GetBalanceAmount() != "0.003" {
+			t.Fatalf("account projection = %v", entry)
+		}
+		snapshot, err := logs.Snapshot(ctx, requestFilter(&v1.LogFilter{Kind: "document_ocr"}), 0)
+		if err != nil || len(snapshot.Entries) != 1 {
+			t.Fatalf("admin snapshot = %v, %v", snapshot, err)
+		}
+		admin := asRequest(snapshot.Entries[0], nil)
+		if admin.GetQuantity() != 2 || admin.GetAmount() != "0.003" || admin.GetUpstream().GetChannelName() != "Private instance" {
+			t.Fatalf("admin projection = %v", admin)
+		}
+		items, err := app.ListBalanceEntries(ctx, preferenceRequest(&v1.ListBalanceEntriesRequest{Kind: "document_ocr"}, token))
+		if err != nil || len(items.Msg.Entries) != 1 || items.Msg.Entries[0].Quantity != 2 || items.Msg.Entries[0].Delta != "-0.003" {
+			t.Fatalf("balance projection = %v, %v", items, err)
 		}
 	})
 }

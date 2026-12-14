@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -195,10 +196,31 @@ func MediaBytes(messages []model.Message) int {
 	return n
 }
 
-func (s *Store) SetSelection(provider, name, agentEffort, planEffort string) error {
+func (s *Store) SetRuntimeMode(mode string) error {
+	if !core.ValidRuntime(mode) {
+		return errors.New("invalid runtime mode")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.data.Meta.ID == "" {
+		s.data.Meta.RuntimeMode = mode
+		return nil
+	}
+	next := s.data
+	next.Meta.RuntimeMode = mode
+	return s.commit(next)
+}
+
+func (s *Store) SetSelection(provider, name, agentEffort, planEffort string, runtime ...string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := s.data
+	if len(runtime) > 0 {
+		if !core.ValidRuntime(runtime[0]) {
+			return errors.New("invalid runtime mode")
+		}
+		next.Meta.RuntimeMode = runtime[0]
+	}
 	next.Meta.Provider = provider
 	next.Meta.Model = name
 	next.Meta.Effort = agentEffort

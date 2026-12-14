@@ -1,21 +1,16 @@
-.billing-page:has(> .billing-toolbar) > .settings-page-heading {margin-bottom: 0;}
-.billing-page .billing-toolbar {
-  margin-block: -34px 24px;
-  min-height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.billing-toolbar button, .redeem-button, .checkout-column > button.primary, .debug-actions .primary {
+.checkout-column > button.primary, .debug-actions .primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 36px;
 }
-.billing-toolbar button svg, .redeem-button svg, .checkout-column button svg {width:17px; height:17px;}
+.checkout-column button svg {width:17px; height:17px;}
+@media (max-width: 380px) {
+  .billing-page .settings-page-heading {column-gap:12px;}
+  .billing-page .settings-page-actions > button > svg {display:none;}
+  .billing-page .settings-tabs {gap:6px;}
+}
 .current-plan {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -24,7 +19,6 @@
   padding-block-end: 24px;
   overflow-wrap: anywhere;
 }
-.current-plan-title {display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px;}
 .current-plan-balance {margin-top:16px; padding-top:16px; border-top:1px solid var(--line);}
 .current-plan strong, .wallet-summary strong {font-size:1.6em; font-weight:550;}
 .current-plan p {margin-top:8px; color:var(--text-secondary);}
@@ -130,7 +124,6 @@
 .redeem-form input {flex:1 1 120px;min-height:44px;}
 .debug-actions > .chip {flex:1;min-height:40px;}
 @media(max-width: 760px) {
-  .billing-page .billing-toolbar {margin:16px 0; justify-content:flex-start;}
   .checkout-screen .dialog-content {padding-inline:16px;}
   .checkout-column {margin-block:16px;gap:24px;}
   .storefront-grid .subscription-card {min-height:0;}

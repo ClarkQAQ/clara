@@ -133,7 +133,7 @@ func (a *app) handlePicker(input key) bool {
 		case "effort":
 			if p.effortMode != prompt.Plan {
 				a.showEfforts(p.provider, p.model, prompt.Plan, selected.id, false)
-			} else if err := a.conv.ChangeReasoningSelection(a.ctx, p.provider, p.model, p.agentEffort, selected.id); err != nil {
+			} else if err := a.applyEfforts(p, selected.id); err != nil {
 				a.notice(err)
 			} else {
 				a.picker = nil
@@ -144,4 +144,15 @@ func (a *app) handlePicker(input key) bool {
 		}
 	}
 	return false
+}
+
+func (a *app) applyEfforts(p *picker, plan string) error {
+	agent, mode := p.agentEffort, ""
+	if agent == "ultra" || agent == "persistent" {
+		mode, agent = agent, ""
+		if meta := a.conv.Store.Meta(); meta.Model == p.model && meta.Provider == p.provider {
+			agent = meta.Effort
+		}
+	}
+	return a.conv.ChangeReasoningSelection(a.ctx, p.provider, p.model, agent, plan, mode)
 }

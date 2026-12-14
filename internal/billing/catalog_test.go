@@ -10,6 +10,7 @@ import (
 	"clara/internal/audit"
 	"clara/internal/billing"
 	"clara/internal/db/ent/account"
+	"clara/internal/requestlog"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -106,9 +107,35 @@ func TestBalanceEntriesCursors(t *testing.T) {
 	t.Run("PostgreSQL", func(t *testing.T) { checkBalanceEntries(t, postgresfixture.DSN(t)) })
 }
 
+func TestToolsShareModelQuota(t *testing.T) {
+	ctx := t.Context()
+	svc, _, now := newBillingFixture(t, "")
+	update(t, svc, billing.AccountUpdate{IdempotencyKey: "open", Operation: "open", TierID: "pro", BalanceDelta: "1"})
+	id, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish(t, svc, id, "9.995")
+	logs := requestlog.New(svc.DB)
+	for range 2 {
+		call, err := logs.StartTool(ctx, svc, accountID, "web_search", "test", "Test", "deepseek", "5", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := call.Finish(ctx, 1, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	value := overview(t, svc)
+	if value.Balance != "0.995" || value.Windows[0].Remaining != "0" || value.Windows[1].Remaining != "25" {
+		t.Fatalf("tool charges did not share the model quota: %+v", value)
+	}
+}
+
 func checkBalanceEntries(t *testing.T, dsn string) {
 	ctx := t.Context()
 	svc, _, now := newBillingFixture(t, dsn)
+	logs := requestlog.New(svc.DB)
 	for i := range 57 {
 		input := billing.AccountUpdate{IdempotencyKey: fmt.Sprintf("adjust_%d", i), BalanceDelta: "1.1"}
 		update(t, svc, input)
@@ -117,6 +144,13 @@ func checkBalanceEntries(t *testing.T, dsn string) {
 			t.Fatal(err)
 		}
 		finish(t, svc, id, "0.1")
+		call, err := logs.StartTool(ctx, svc, accountID, "document_ocr", "test", "Test", "deepseek", "1", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := call.Finish(ctx, 3, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := svc.DB.RequestLog.Delete().Exec(ctx); err != nil {
 		t.Fatal(err)
@@ -149,12 +183,20 @@ func checkBalanceEntries(t *testing.T, dsn string) {
 		}
 		filter.Cursor = cursor
 	}
-	if len(seen) != 114 {
+	if len(seen) != 171 {
 		t.Fatalf("mixed-source item count = %d", len(seen))
 	}
 	entries, cursor, err := svc.BalanceEntries(ctx, billing.BalanceFilter{Kind: "model"})
-	if err != nil || len(entries) != 50 || cursor == "" || entries[0].BalanceAfter != "57" {
+	if err != nil || len(entries) != 50 || cursor == "" || entries[0].BalanceAfter != "56.832" || entries[0].Kind != "model" {
 		t.Fatalf("first debit page = %v, %s, %v", entries, cursor, err)
+	}
+	entries, cursor, err = svc.BalanceEntries(ctx, billing.BalanceFilter{Kind: "document_ocr"})
+	if err != nil || len(entries) != 50 || cursor == "" || entries[0].BalanceAfter != "56.829" || entries[0].Quantity != 3 {
+		t.Fatalf("first document page = %v, %s, %v", entries, cursor, err)
+	}
+	entries, cursor, err = svc.BalanceEntries(ctx, billing.BalanceFilter{Kind: "document_ocr", Cursor: cursor})
+	if err != nil || len(entries) != 7 || cursor != "" || entries[6].BalanceAfter != "0.997" {
+		t.Fatalf("last document page = %v, %s, %v", entries, cursor, err)
 	}
 	if entries, _, err := svc.BalanceEntries(ctx, billing.BalanceFilter{Until: now.UnixMilli()}); err != nil || len(entries) > 0 {
 		t.Fatalf("exclusive upper bound = %v, %v", entries, err)

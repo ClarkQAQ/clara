@@ -66,10 +66,13 @@ func TestACPTaskAnnouncesOnlyPlanModeChanges(t *testing.T) {
 			Env: map[string]string{fixture: "1"}, Cwd: t.TempDir(),
 		},
 	}, 1)
+	var events []TaskEvent
+	backend.Event = func(_ context.Context, e TaskEvent) error { events = append(events, e); return nil }
 	for _, scenario := range []struct {
 		plan   bool
 		resume string
 	}{{false, ""}, {true, ""}, {false, "existing"}} {
+		events = nil
 		task, err := backend.Spawn(WithPlanMode(ctx, scenario.plan), TaskSpec{
 			Name: "remote", Role: "remote", Message: "Start.", ResumeSessionID: scenario.resume,
 		})
@@ -91,6 +94,9 @@ func TestACPTaskAnnouncesOnlyPlanModeChanges(t *testing.T) {
 		}
 		if err != nil || got.Status != "completed" {
 			t.Fatalf("wait: %+v, %v", got, err)
+		}
+		if len(events) < 10 || events[0].Kind != "started" || events[0].Text != "Start." || events[len(events)-1].Round != 5 || events[len(events)-1].Text != got.Result {
+			t.Fatalf("external task history: %+v", events)
 		}
 		inputs := strings.Split(got.Result, "|")
 		enter := 0

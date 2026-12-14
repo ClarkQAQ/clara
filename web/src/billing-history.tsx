@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { accountIdentity, accountName } from './account-identity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { api } from './api'
-import { billingAmountLabel, subscriptionEndLabel } from './billing-display'
+import { billingAmountLabel, subscriptionEndLabel, toolKindLabels, toolQuantityLabel } from './billing-display'
 import { Dialog } from './dialog'
 import { AsyncSelect, type DropdownOption } from './dropdown'
 import { DataTable, field, Filters, Pager, PanelStatus, timeValue, TimeRange, usePagination, usePanel } from './panels'
@@ -13,9 +13,10 @@ import { termLabel } from './subscription-card'
 import './billing-history.css'
 
 export const balanceKindLabels: Record<string, string> = {
-  adjustment: '管理员调账', model: '模型消费', recharge: '余额充值', redeem: '兑换码', refund: '退款',
+  adjustment: '管理员调账', model: '模型消费', ...toolKindLabels, recharge: '余额充值', redeem: '兑换码', refund: '退款',
 }
-export const orderKindLabels: Record<string, string> = {subscription: '购买订阅', recharge: '余额充值', redeem: '兑换码'}
+const purchaseKindLabels = {subscription: '购买订阅', recharge: '余额充值'}
+export const orderKindLabels: Record<string, string> = {...purchaseKindLabels, redeem: '兑换码'}
 export const orderStateLabels: Record<string, string> = {
   pending: '待支付', processing: '处理中', succeeded: '已完成', failed: '失败', canceled: '已取消', expired: '已过期',
 }
@@ -53,16 +54,17 @@ function AccountFilter() {
   </div>
 }
 
-type HistoryProps = {admin?: boolean; accountId?: string; code?: string; version?: number; view: 'orders' | 'balance'}
+type HistoryProps = {admin?: boolean; accountId?: string; code?: string; version?: number; view: 'orders' | 'balance' | 'redemptions'; actions?: ReactNode}
 
-export function BillingHistory({admin = false, accountId = '', code = '', version, view}: HistoryProps) {
+export function BillingHistory({admin = false, accountId = '', code = '', version, view, actions}: HistoryProps) {
   const {timezone} = usePreferences()
   const [filter, setFilter] = useState({accountId: '', kind: '', state: '', from: 0n, until: 0n, id: '', code: ''})
   const [detail, setDetail] = useState<BalanceEntry | BillingOrder>()
   const page = usePagination('')
   const balance = view === 'balance'
+  const redemptions = view === 'redemptions' || !!code
   const showAccount = admin && !accountId
-  const query = {admin, accountId: accountId || filter.accountId, kind: filter.kind}
+  const query = {admin, accountId: accountId || filter.accountId, kind: view === 'redemptions' ? 'redeem' : filter.kind}
   const panel = usePanel(async signal => {
     if (balance) {
       const {entries, nextCursor} = await api.listBalanceEntries({
@@ -71,7 +73,8 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
       return {entries, nextCursor}
     }
     const {orders, nextBefore} = await api.listBillingOrders({
-      ...query, code: code || filter.code, state: code ? 'succeeded' : filter.state, id: filter.id, before: BigInt(page.cursor),
+      ...query, excludeRedemptions: !admin && view === 'orders', code: code || filter.code,
+      state: code ? 'succeeded' : filter.state, id: filter.id, before: BigInt(page.cursor),
     }, {signal})
     return {orders, nextCursor: nextBefore ? String(nextBefore) : ''}
   }, JSON.stringify([query, view, code, filter.code, filter.id, filter.state, String(filter.from), String(filter.until), page.cursor, version]))
@@ -94,7 +97,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
       setDetail(undefined)
     }
   }}>
-    {!code && <Filters variant="workspace" advanced={balance
+    {!redemptions && <Filters variant="workspace" actions={actions} advanced={balance
       ? <TimeRange from={filter.from} until={filter.until} />
       : <><label>订单号<input type="search" name="id" /></label>
         {admin && <label>兑换码<input name="code" /></label>}</>}
@@ -107,7 +110,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         page.reset()
       }}>
       {showAccount && <AccountFilter />}
-      <label>类型<select name="kind"><Options labels={balance ? balanceKindLabels : orderKindLabels} /></select></label>
+      <label>类型<select name="kind"><Options labels={balance ? balanceKindLabels : admin ? orderKindLabels : purchaseKindLabels} /></select></label>
       {!balance && <label>状态<select name="state"><Options labels={orderStateLabels} /></select></label>}
     </Filters>}
     <PanelStatus {...panel} />
@@ -116,7 +119,8 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
       rows={panel.data.entries.map((entry, index) => ({
         id: [entry.accountId, entry.reference, index].join('-'),
         cells: [
-          <><strong>{balanceKindLabels[entry.kind] || entry.kind}</strong>{entry.modelAlias && <small>{entry.modelAlias}</small>}</>,
+          <><strong>{balanceKindLabels[entry.kind] || entry.kind}</strong>{entry.modelAlias && <small>{entry.modelAlias}</small>}
+            {toolKindLabels[entry.kind] && <small>{toolQuantityLabel(entry.kind, entry.quantity)}</small>}</>,
           ...(showAccount ? [entry.accountId] : []),
           <span className="billing-movement" data-credit={!entry.delta.startsWith('-')}>
             {entry.delta.startsWith('-') ? '' : '+'}{billingAmountLabel(entry.delta, entry.currency)}
@@ -125,14 +129,16 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
           <button type="button" className="workspace-row-detail" onClick={() => setDetail(entry)}>详情</button>,
         ],
       }))} />}
-    {panel.data?.orders && <DataTable variant="workspace" label={code ? '兑换记录' : '订单列表'}
-      columns={[code ? '兑换内容' : '订单', ...accountColumn, ...(code ? [] : ['应付', '状态']), '时间', '操作']}
+    {panel.data?.orders && <DataTable variant="workspace" label={redemptions ? '兑换记录' : '订单列表'}
+      columns={[...(view === 'redemptions' ? ['兑换码'] : []), redemptions ? '兑换内容' : '订单', ...accountColumn, ...(redemptions ? [] : ['应付', '状态']), '时间', '操作']}
       rows={panel.data.orders.map(order => ({
         id: order.id, cells: [
-          <><strong>{order.tierName || orderKindLabels[order.kind]}</strong>
-            <small>{order.tierName ? orderKindLabels[order.kind] + ' · ' + termLabel(order.duration) : billingAmountLabel(order.amount, order.currency)}</small></>,
+          ...(view === 'redemptions' ? [order.code] : []),
+          <><strong>{order.tierName || (redemptions ? '余额' : orderKindLabels[order.kind])}</strong>
+            <small>{order.tierName && !redemptions && orderKindLabels[order.kind] + ' · '}
+              {order.tierName ? termLabel(order.duration) : billingAmountLabel(order.amount, order.currency)}</small></>,
           ...(showAccount ? [order.accountId] : []),
-          ...(code ? [] : [order.kind === 'redeem' ? '—' : billingAmountLabel(order.due, order.currency),
+          ...(redemptions ? [] : [order.kind === 'redeem' ? '—' : billingAmountLabel(order.due, order.currency),
             <><OrderState order={order} />{order.refundState && <small>{refundStateLabels[order.refundState]}</small>}</>]),
           formatAccountTime(order.createdAt, timezone, shortDateTime),
           <button type="button" className="workspace-row-detail" onClick={() => setDetail(order)}>详情</button>,
@@ -147,6 +153,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
         <dt>变动金额</dt><dd>{billingAmountLabel(detail.delta, detail.currency)}</dd>
         <dt>变动后余额</dt><dd>{billingAmountLabel(detail.balanceAfter, detail.currency)}</dd>
         {detail.modelAlias && <><dt>模型</dt><dd>{detail.modelAlias}</dd></>}
+        {toolKindLabels[detail.kind] && <><dt>计费用量</dt><dd>{toolQuantityLabel(detail.kind, detail.quantity)}</dd></>}
         {detail.reference && <><dt>关联记录</dt><dd>{detail.reference}</dd></>}
         <dt>时间</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>
       </dl> : <OrderDetail order={detail} admin={admin} close={() => setDetail(undefined)} />}

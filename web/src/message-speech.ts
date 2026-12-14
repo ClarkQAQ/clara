@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { DisplayError, reasonMessage } from './errors'
 import { createMessageSpeechPlayer, type MessageSpeechCache, type MessageSpeechPlayer } from './message-speech-audio'
 import { streamMessageSpeech } from './message-speech-stream'
 
@@ -15,10 +16,32 @@ type SpeechRequest = {
   playing: boolean
 }
 
-export function useMessageSpeech(conversationId: string, cache: MessageSpeechCache, report: (reason: unknown) => void) {
+export function useMessageSpeech(conversationId: string, cache: MessageSpeechCache, report: (reason: unknown) => void, chatOpen: boolean) {
+  const [enabled, setEnabled] = useState(false)
   const [active, setActive] = useState<ActiveMessageSpeech>()
   const current = useRef<SpeechRequest | undefined>(undefined)
   const audioContext = useRef<AudioContext | undefined>(undefined)
+
+  useEffect(() => {
+    if (!chatOpen) return
+    let latest: AbortController | undefined
+    function refresh() {
+      latest?.abort()
+      latest = new AbortController()
+      const {signal} = latest
+      void api.getSpeech({}, {signal}).then(value => {
+        if (!signal.aborted) setEnabled(value.voices.length > 0)
+      }).catch(() => {})
+    }
+    refresh()
+    window.addEventListener('billing-changed', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      latest?.abort()
+      window.removeEventListener('billing-changed', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [chatOpen, conversationId])
 
   const release = useCallback(() => {
     const request = current.current
@@ -57,6 +80,10 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
       if (current.current !== request) return
       const {cacheRevision} = await api.getSpeech({}, {signal})
       if (current.current !== request) return
+      if (!cacheRevision) {
+        setEnabled(false)
+        throw new DisplayError(reasonMessage('speech_not_configured'))
+      }
 
       function preparePlayer(rate: number) {
         const player = createMessageSpeechPlayer(context, rate, {
@@ -74,7 +101,7 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
         return player
       }
 
-      const cached = cacheRevision ? cache.get(conversationId, messageId, text, cacheRevision) : undefined
+      const cached = cache.get(conversationId, messageId, text, cacheRevision)
       if (cached) {
         const player = preparePlayer(cached.sampleRate)
         for (const chunk of cached.chunks) player.append(chunk)
@@ -107,5 +134,5 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
     void play(next, text)
   }
 
-  return {active, toggle, stop}
+  return {enabled: enabled || !!active, active, toggle, stop}
 }

@@ -58,6 +58,34 @@ func (_c *BillingChargeCreate) SetBalanceAmount(v string) *BillingChargeCreate {
 	return _c
 }
 
+// SetKind sets the "kind" field.
+func (_c *BillingChargeCreate) SetKind(v string) *BillingChargeCreate {
+	_c.mutation.SetKind(v)
+	return _c
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_c *BillingChargeCreate) SetNillableKind(v *string) *BillingChargeCreate {
+	if v != nil {
+		_c.SetKind(*v)
+	}
+	return _c
+}
+
+// SetQuantity sets the "quantity" field.
+func (_c *BillingChargeCreate) SetQuantity(v int64) *BillingChargeCreate {
+	_c.mutation.SetQuantity(v)
+	return _c
+}
+
+// SetNillableQuantity sets the "quantity" field if the given value is not nil.
+func (_c *BillingChargeCreate) SetNillableQuantity(v *int64) *BillingChargeCreate {
+	if v != nil {
+		_c.SetQuantity(*v)
+	}
+	return _c
+}
+
 // SetModelAlias sets the "model_alias" field.
 func (_c *BillingChargeCreate) SetModelAlias(v string) *BillingChargeCreate {
 	_c.mutation.SetModelAlias(v)
@@ -138,6 +166,14 @@ func (_c *BillingChargeCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *BillingChargeCreate) defaults() {
+	if _, ok := _c.mutation.Kind(); !ok {
+		v := billingcharge.DefaultKind
+		_c.mutation.SetKind(v)
+	}
+	if _, ok := _c.mutation.Quantity(); !ok {
+		v := billingcharge.DefaultQuantity
+		_c.mutation.SetQuantity(v)
+	}
 	if _, ok := _c.mutation.ModelAlias(); !ok {
 		v := billingcharge.DefaultModelAlias
 		_c.mutation.SetModelAlias(v)
@@ -167,6 +203,12 @@ func (_c *BillingChargeCreate) check() error {
 	}
 	if _, ok := _c.mutation.BalanceAmount(); !ok {
 		return &ValidationError{Name: "balance_amount", err: errors.New(`ent: missing required field "BillingCharge.balance_amount"`)}
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "BillingCharge.kind"`)}
+	}
+	if _, ok := _c.mutation.Quantity(); !ok {
+		return &ValidationError{Name: "quantity", err: errors.New(`ent: missing required field "BillingCharge.quantity"`)}
 	}
 	if _, ok := _c.mutation.ModelAlias(); !ok {
 		return &ValidationError{Name: "model_alias", err: errors.New(`ent: missing required field "BillingCharge.model_alias"`)}
@@ -232,6 +274,14 @@ func (_c *BillingChargeCreate) createSpec() (*BillingCharge, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.BalanceAmount(); ok {
 		_spec.SetField(billingcharge.FieldBalanceAmount, field.TypeString, value)
 		_node.BalanceAmount = value
+	}
+	if value, ok := _c.mutation.Kind(); ok {
+		_spec.SetField(billingcharge.FieldKind, field.TypeString, value)
+		_node.Kind = value
+	}
+	if value, ok := _c.mutation.Quantity(); ok {
+		_spec.SetField(billingcharge.FieldQuantity, field.TypeInt64, value)
+		_node.Quantity = value
 	}
 	if value, ok := _c.mutation.ModelAlias(); ok {
 		_spec.SetField(billingcharge.FieldModelAlias, field.TypeString, value)
@@ -383,6 +433,36 @@ func (u *BillingChargeUpsert) SetBalanceAmount(v string) *BillingChargeUpsert {
 // UpdateBalanceAmount sets the "balance_amount" field to the value that was provided on create.
 func (u *BillingChargeUpsert) UpdateBalanceAmount() *BillingChargeUpsert {
 	u.SetExcluded(billingcharge.FieldBalanceAmount)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *BillingChargeUpsert) SetKind(v string) *BillingChargeUpsert {
+	u.Set(billingcharge.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *BillingChargeUpsert) UpdateKind() *BillingChargeUpsert {
+	u.SetExcluded(billingcharge.FieldKind)
+	return u
+}
+
+// SetQuantity sets the "quantity" field.
+func (u *BillingChargeUpsert) SetQuantity(v int64) *BillingChargeUpsert {
+	u.Set(billingcharge.FieldQuantity, v)
+	return u
+}
+
+// UpdateQuantity sets the "quantity" field to the value that was provided on create.
+func (u *BillingChargeUpsert) UpdateQuantity() *BillingChargeUpsert {
+	u.SetExcluded(billingcharge.FieldQuantity)
+	return u
+}
+
+// AddQuantity adds v to the "quantity" field.
+func (u *BillingChargeUpsert) AddQuantity(v int64) *BillingChargeUpsert {
+	u.Add(billingcharge.FieldQuantity, v)
 	return u
 }
 
@@ -557,6 +637,41 @@ func (u *BillingChargeUpsertOne) SetBalanceAmount(v string) *BillingChargeUpsert
 func (u *BillingChargeUpsertOne) UpdateBalanceAmount() *BillingChargeUpsertOne {
 	return u.Update(func(s *BillingChargeUpsert) {
 		s.UpdateBalanceAmount()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *BillingChargeUpsertOne) SetKind(v string) *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *BillingChargeUpsertOne) UpdateKind() *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetQuantity sets the "quantity" field.
+func (u *BillingChargeUpsertOne) SetQuantity(v int64) *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetQuantity(v)
+	})
+}
+
+// AddQuantity adds v to the "quantity" field.
+func (u *BillingChargeUpsertOne) AddQuantity(v int64) *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.AddQuantity(v)
+	})
+}
+
+// UpdateQuantity sets the "quantity" field to the value that was provided on create.
+func (u *BillingChargeUpsertOne) UpdateQuantity() *BillingChargeUpsertOne {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateQuantity()
 	})
 }
 
@@ -904,6 +1019,41 @@ func (u *BillingChargeUpsertBulk) SetBalanceAmount(v string) *BillingChargeUpser
 func (u *BillingChargeUpsertBulk) UpdateBalanceAmount() *BillingChargeUpsertBulk {
 	return u.Update(func(s *BillingChargeUpsert) {
 		s.UpdateBalanceAmount()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *BillingChargeUpsertBulk) SetKind(v string) *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *BillingChargeUpsertBulk) UpdateKind() *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetQuantity sets the "quantity" field.
+func (u *BillingChargeUpsertBulk) SetQuantity(v int64) *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.SetQuantity(v)
+	})
+}
+
+// AddQuantity adds v to the "quantity" field.
+func (u *BillingChargeUpsertBulk) AddQuantity(v int64) *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.AddQuantity(v)
+	})
+}
+
+// UpdateQuantity sets the "quantity" field to the value that was provided on create.
+func (u *BillingChargeUpsertBulk) UpdateQuantity() *BillingChargeUpsertBulk {
+	return u.Update(func(s *BillingChargeUpsert) {
+		s.UpdateQuantity()
 	})
 }
 

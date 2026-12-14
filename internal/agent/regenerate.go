@@ -292,9 +292,12 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 }
 
 func (s *Service) retryModel(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, selection *ModelSelection) (ModelSelection, error) {
-	choice := ModelSelection{Alias: chat.ModelAlias, Effort: chat.ReasoningEffort}
+	choice := ModelSelection{Alias: chat.ModelAlias, Effort: chat.ReasoningEffort, RuntimeMode: chat.RuntimeMode}
 	if selection != nil {
 		choice = *selection
+		if !validRuntime(choice.RuntimeMode, false) {
+			return choice, ErrInvalid
+		}
 	}
 	if s.SelectModel == nil {
 		return choice, nil
@@ -319,7 +322,9 @@ func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conver
 	}
 	// Keep the old run in the ordinal calculation, even when it will be removed.
 	replacement := id.New("turn")
-	if _, err := createQueuedRun(ctx, tx, chat, replacement, selection.Alias, selection.Effort, plan); err != nil {
+	selected := *chat
+	selected.RuntimeMode = selection.RuntimeMode
+	if _, err := createQueuedRun(ctx, tx, &selected, replacement, selection.Alias, selection.Effort, plan); err != nil {
 		return "", err
 	}
 	if err := discardRetryOutput(ctx, tx, conversation, target); err != nil {

@@ -22,18 +22,18 @@ import (
 	"clara/internal/secret"
 )
 
+func (s Service) LookupAPIKey(ctx context.Context, accountID string) (KeyInfo, error) {
+	return s.readAPIKey(ctx, s.DB.APIKey, accountID)
+}
+
 func (s Service) APIKey(ctx context.Context, accountID string) (KeyInfo, error) {
-	box, err := s.apiKeyBox()
-	if err != nil {
-		return KeyInfo{}, err
-	}
-	info, err := readAPIKey(ctx, s.DB.APIKey, box, accountID)
+	info, err := s.LookupAPIKey(ctx, accountID)
 	if err != nil || info.Token != "" {
 		return info, err
 	}
 	err = s.write(ctx, func(tx *ent.Tx) error {
 		var err error
-		info, err = readAPIKey(ctx, tx.APIKey, box, accountID)
+		info, err = s.readAPIKey(ctx, tx.APIKey, accountID)
 		if err != nil || info.Token != "" {
 			return err
 		}
@@ -46,7 +46,11 @@ func (s Service) APIKey(ctx context.Context, accountID string) (KeyInfo, error) 
 	return info, nil
 }
 
-func readAPIKey(ctx context.Context, keys *ent.APIKeyClient, box *secret.Box, accountID string) (KeyInfo, error) {
+func (s Service) readAPIKey(ctx context.Context, keys *ent.APIKeyClient, accountID string) (KeyInfo, error) {
+	box, err := s.apiKeyBox()
+	if err != nil {
+		return KeyInfo{}, err
+	}
 	value, err := keys.Query().Where(apikey.AccountIDEQ(accountID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return KeyInfo{}, nil
@@ -54,11 +58,12 @@ func readAPIKey(ctx context.Context, keys *ent.APIKeyClient, box *secret.Box, ac
 	if err != nil {
 		return KeyInfo{}, err
 	}
+	info := KeyInfo{LastFour: value.LastFour, CreatedAt: value.CreatedAt}
 	token, err := box.OpenText(apiKeyScope(accountID), value.Ciphertext)
-	if err != nil || digest(token) != value.ID {
-		return KeyInfo{}, nil
+	if err == nil && digest(token) == value.ID {
+		info.Token = token
 	}
-	return KeyInfo{Token: token, LastFour: value.LastFour, CreatedAt: value.CreatedAt}, nil
+	return info, nil
 }
 
 func (s Service) apiKeyBox() (*secret.Box, error) {

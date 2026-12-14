@@ -5,6 +5,7 @@ import { nostrIdentity } from './account-identity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog } from './dialog'
 import { DisplayError, errorMessage } from './errors'
+import { useErrorReporter } from './error-provider'
 import { ChevronRightIcon, DotsIcon, GlobeIcon, PlusIcon } from './openai-icons'
 import { PanelStatus, usePanel } from './panels'
 import { ChangePasswordDialog, SecurityTaskDialog } from './account-security-dialogs'
@@ -17,7 +18,6 @@ import type { Account, RotateAPIKeyResponse } from './rpc/cloud/v1/accounts_pb'
 import type { GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 import './account-security.css'
 
-type Report = (error: unknown) => void
 type OpenSecurityTask = (task: SecurityTask, trigger: HTMLButtonElement) => void
 
 type AccountActions = {
@@ -209,9 +209,7 @@ export function AccountSecurity(props: AccountActions & {open: (section: Setting
         <SecurityLink label="活动会话" to="securitySessions" open={open} />
         <SecurityLink label="安全历史记录" to="securityHistory" open={open} />
       </SettingsGroup>
-      <SettingsGroup>
-        <SecurityLink label="API 密钥" to="securityApiKey" open={open} />
-      </SettingsGroup>
+      <ModelAPIKeySettings key={account.id} />
     </>}
     {password && <ChangePasswordDialog close={closePassword} complete={() => {
       closePassword()
@@ -277,40 +275,33 @@ function OIDCSettings({methods, choose}: {methods: GetAccountSecurityResponse; c
   </SettingsGroup>
 }
 
-export function ModelAPIKeySettings({active, report}: {active: boolean; report: Report}) {
-  const [token, setToken] = useState<string | null>()
+function ModelAPIKeySettings() {
+  const report = useErrorReporter()
+  const [key, setKey] = useState<Pick<RotateAPIKeyResponse, 'token' | 'lastFour'> | null>()
+  const token = key?.token
   const [confirmRotation, setConfirmRotation] = useState(false)
   const [copiedToken, setCopiedToken] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const activeVisit = useRef<AbortSignal>(null)
-  const rotation = useRef<Promise<RotateAPIKeyResponse>>(null)
 
   const loadKey = useCallback(async (signal: AbortSignal) => {
-    setToken(undefined)
-    await rotation.current?.catch(() => undefined)
-    if (signal.aborted) return
+    setKey(undefined)
     try {
-      const current = await api.getAPIKey({}, {signal})
-      if (!signal.aborted) setToken(current.token || null)
+      const current = await api.getAPIKey({readOnly: true}, {signal})
+      if (!signal.aborted) setKey(current)
     } catch (reason) {
       if (signal.aborted) return
-      setToken(null)
+      setKey(null)
       report(reason)
     }
   }, [report])
 
   useLayoutEffect(() => {
-    if (!active) {
-      setToken(undefined)
-      setCopiedToken('')
-      setConfirmRotation(false)
-      return
-    }
     const controller = new AbortController()
     activeVisit.current = controller.signal
     void loadKey(controller.signal)
     return () => controller.abort()
-  }, [active, loadKey])
+  }, [loadKey])
 
   async function copy(token: string) {
     const signal = activeVisit.current
@@ -328,36 +319,33 @@ export function ModelAPIKeySettings({active, report}: {active: boolean; report: 
   async function rotateKey() {
     const signal = activeVisit.current
     if (!signal || signal.aborted) return
-    rotation.current = api.rotateAPIKey({})
     try {
-      const current = await rotation.current
+      const current = await api.rotateAPIKey({})
       if (signal.aborted) return
       setCopiedToken('')
-      setToken(current.token || null)
+      setKey(current)
     } catch (reason) {
       if (!signal.aborted) throw reason
-    } finally {
-      rotation.current = null
     }
   }
 
-  if (!active) return null
   return <>
     <SettingsGroup title="/v1 模型 API 密钥">
-      {!token ? <div className="setting-row account-api-key-row">
-        <span className="subtle" role="status">{token === undefined ? '正在读取密钥…' : '读取密钥失败'}</span>
-        {token === null && <div className="settings-row-controls">
+      {!key ? <div className="setting-row account-api-key-row">
+        <span className="subtle" role="status">{key === undefined ? '正在读取密钥…' : '读取密钥失败'}</span>
+        {key === null && <div className="settings-row-controls">
           <button type="button" className="chip" onClick={() => {
             if (activeVisit.current) void loadKey(activeVisit.current)
           }}>重试</button>
         </div>}
       </div> : <div className="setting-row account-api-key-row">
-        <input type="text" className="account-api-key" aria-label="API 密钥" ref={input} value={token}
-          readOnly autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} />
+        {token ? <input type="text" className="account-api-key" aria-label="API 密钥" ref={input} value={token}
+          readOnly autoComplete="off" spellCheck={false} onFocus={event => event.currentTarget.select()} /> :
+          <span className="subtle">{key.lastFour ? '••••' + key.lastFour : '暂无密钥'}</span>}
         <div className="settings-row-controls">
-          <button type="button" className="chip" onClick={() => void copy(token)}>
+          {token && <button type="button" className="chip" onClick={() => void copy(token)}>
             <span aria-live="polite">{copiedToken === token ? '已复制' : '复制'}</span>
-          </button>
+          </button>}
           <button type="button" className="chip" onClick={event => {
             event.currentTarget.focus({preventScroll: true})
             setConfirmRotation(true)

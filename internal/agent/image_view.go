@@ -429,7 +429,7 @@ func redactImageCalls(messages []model.Message) []model.Message {
 				continue
 			}
 			switch call.ToolName {
-			case imageViewToolName, pdfInfoToolName, pdfPageToolName:
+			case imageViewToolName, pdfReadToolName, pdfInfoToolName, pdfPageToolName:
 			default:
 				continue
 			}

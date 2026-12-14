@@ -57,6 +57,8 @@ type Submission struct {
 	ModelAlias string `json:"model_alias,omitempty"`
 	// ReasoningEffort holds the value of the "reasoning_effort" field.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	// RuntimeMode holds the value of the "runtime_mode" field.
+	RuntimeMode string `json:"runtime_mode,omitempty"`
 	// PlanMode holds the value of the "plan_mode" field.
 	PlanMode bool `json:"plan_mode,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -104,7 +106,7 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case submission.FieldID, submission.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case submission.FieldKey, submission.FieldConversationID, submission.FieldTurnID, submission.FieldRole, submission.FieldBody, submission.FieldReplyTo, submission.FieldDraft, submission.FieldMode, submission.FieldStatus, submission.FieldEditSourceTurnID, submission.FieldEditResultTurnID, submission.FieldFingerprint, submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldSourceAgentID, submission.FieldSourceName, submission.FieldQuestionQuote:
+		case submission.FieldKey, submission.FieldConversationID, submission.FieldTurnID, submission.FieldRole, submission.FieldBody, submission.FieldReplyTo, submission.FieldDraft, submission.FieldMode, submission.FieldStatus, submission.FieldEditSourceTurnID, submission.FieldEditResultTurnID, submission.FieldFingerprint, submission.FieldModelAlias, submission.FieldReasoningEffort, submission.FieldRuntimeMode, submission.FieldSourceAgentID, submission.FieldSourceName, submission.FieldQuestionQuote:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -249,6 +251,12 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ReasoningEffort = value.String
 			}
+		case submission.FieldRuntimeMode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field runtime_mode", values[i])
+			} else if value.Valid {
+				_m.RuntimeMode = value.String
+			}
 		case submission.FieldPlanMode:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field plan_mode", values[i])
@@ -376,6 +384,9 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reasoning_effort=")
 	builder.WriteString(_m.ReasoningEffort)
+	builder.WriteString(", ")
+	builder.WriteString("runtime_mode=")
+	builder.WriteString(_m.RuntimeMode)
 	builder.WriteString(", ")
 	builder.WriteString("plan_mode=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PlanMode))

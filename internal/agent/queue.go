@@ -473,9 +473,14 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		} else if queueAction != "" {
 			return ErrQueueChanged
 		}
+		runtimeMode := c.RuntimeMode
 		alias, effort := c.ModelAlias, c.ReasoningEffort
 		if in.Selection != nil {
 			alias, effort = in.Selection.Alias, in.Selection.Effort
+			runtimeMode = in.Selection.RuntimeMode
+			if !validRuntime(runtimeMode, c.Kind == conv.KindClara) {
+				return ErrInvalid
+			}
 		}
 		if s.SelectModel != nil {
 			requested := alias
@@ -492,7 +497,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		if in.Selection != nil {
-			if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(in.Selection.Alias).SetReasoningEffort(effort).Exec(ctx); err != nil {
+			if err := tx.Conversation.UpdateOneID(conversation).SetModelAlias(in.Selection.Alias).SetReasoningEffort(effort).SetRuntimeMode(runtimeMode).Exec(ctx); err != nil {
 				return err
 			}
 		}
@@ -510,7 +515,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
 			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
 			SetKnowledgeEdit(in.KnowledgeEdit).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
-			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetPlanMode(c.PlanMode && !approval).SetCreatedAt(created).Save(ctx)
+			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetRuntimeMode(runtimeMode).SetPlanMode(c.PlanMode && !approval).SetCreatedAt(created).Save(ctx)
 		if err != nil {
 			return err
 		}
@@ -646,7 +651,9 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		if isApprovalMessage(chat.ID, item.Key, item.ReplyTo) {
 			planID = item.ReplyTo
 		}
-		if _, err := createQueuedRun(ctx, tx, chat, turn, item.ModelAlias, item.ReasoningEffort, item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
+		selected := *chat
+		selected.RuntimeMode = item.RuntimeMode
+		if _, err := createQueuedRun(ctx, tx, &selected, turn, item.ModelAlias, item.ReasoningEffort, item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
 			return err
 		}
 		if planID != "" {
@@ -745,7 +752,7 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 			SetKnowledgeReferences(message.KnowledgeReferences).SetKnowledgeEdit(input.KnowledgeEdit).
 			SetKnowledgeContext(message.KnowledgeContext).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).
-			SetReasoningEffort(current.ReasoningEffort).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt).
+			SetReasoningEffort(current.ReasoningEffort).SetRuntimeMode(current.RuntimeMode).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt).
 			OnConflictColumns(sub.FieldKey).Update(func(update *ent.SubmissionUpsert) {
 			update.SetStatus(sub.StatusQueued).SetTurnID("")
 		}).Exec(ctx); err != nil {

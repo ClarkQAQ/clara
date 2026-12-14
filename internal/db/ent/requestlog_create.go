@@ -29,6 +29,20 @@ func (_c *RequestLogCreate) SetAccountID(v string) *RequestLogCreate {
 	return _c
 }
 
+// SetKind sets the "kind" field.
+func (_c *RequestLogCreate) SetKind(v string) *RequestLogCreate {
+	_c.mutation.SetKind(v)
+	return _c
+}
+
+// SetNillableKind sets the "kind" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillableKind(v *string) *RequestLogCreate {
+	if v != nil {
+		_c.SetKind(*v)
+	}
+	return _c
+}
+
 // SetAlias sets the "alias" field.
 func (_c *RequestLogCreate) SetAlias(v string) *RequestLogCreate {
 	_c.mutation.SetAlias(v)
@@ -287,6 +301,10 @@ func (_c *RequestLogCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *RequestLogCreate) defaults() {
+	if _, ok := _c.mutation.Kind(); !ok {
+		v := requestlog.DefaultKind
+		_c.mutation.SetKind(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := requestlog.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -325,6 +343,9 @@ func (_c *RequestLogCreate) defaults() {
 func (_c *RequestLogCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
 		return &ValidationError{Name: "account_id", err: errors.New(`ent: missing required field "RequestLog.account_id"`)}
+	}
+	if _, ok := _c.mutation.Kind(); !ok {
+		return &ValidationError{Name: "kind", err: errors.New(`ent: missing required field "RequestLog.kind"`)}
 	}
 	if _, ok := _c.mutation.Alias(); !ok {
 		return &ValidationError{Name: "alias", err: errors.New(`ent: missing required field "RequestLog.alias"`)}
@@ -398,6 +419,10 @@ func (_c *RequestLogCreate) createSpec() (*RequestLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.AccountID(); ok {
 		_spec.SetField(requestlog.FieldAccountID, field.TypeString, value)
 		_node.AccountID = value
+	}
+	if value, ok := _c.mutation.Kind(); ok {
+		_spec.SetField(requestlog.FieldKind, field.TypeString, value)
+		_node.Kind = value
 	}
 	if value, ok := _c.mutation.Alias(); ok {
 		_spec.SetField(requestlog.FieldAlias, field.TypeString, value)
@@ -552,6 +577,18 @@ func (u *RequestLogUpsert) SetAccountID(v string) *RequestLogUpsert {
 // UpdateAccountID sets the "account_id" field to the value that was provided on create.
 func (u *RequestLogUpsert) UpdateAccountID() *RequestLogUpsert {
 	u.SetExcluded(requestlog.FieldAccountID)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *RequestLogUpsert) SetKind(v string) *RequestLogUpsert {
+	u.Set(requestlog.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdateKind() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldKind)
 	return u
 }
 
@@ -920,6 +957,20 @@ func (u *RequestLogUpsertOne) SetAccountID(v string) *RequestLogUpsertOne {
 func (u *RequestLogUpsertOne) UpdateAccountID() *RequestLogUpsertOne {
 	return u.Update(func(s *RequestLogUpsert) {
 		s.UpdateAccountID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *RequestLogUpsertOne) SetKind(v string) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdateKind() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateKind()
 	})
 }
 
@@ -1505,6 +1556,20 @@ func (u *RequestLogUpsertBulk) SetAccountID(v string) *RequestLogUpsertBulk {
 func (u *RequestLogUpsertBulk) UpdateAccountID() *RequestLogUpsertBulk {
 	return u.Update(func(s *RequestLogUpsert) {
 		s.UpdateAccountID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *RequestLogUpsertBulk) SetKind(v string) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdateKind() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateKind()
 	})
 }
 

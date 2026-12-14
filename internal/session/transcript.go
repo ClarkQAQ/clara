@@ -42,6 +42,8 @@ func (t *Turn) collect(events []core.Event) {
 		}
 		t.Cursor = event.Sequence
 		switch event.Kind {
+		case "team", "runtime":
+			t.append(event.Kind, string(event.Data))
 		case "run.started":
 			t.StartedAt = event.At
 		case "run.completed":

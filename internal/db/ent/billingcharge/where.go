@@ -84,6 +84,16 @@ func BalanceAmount(v string) predicate.BillingCharge {
 	return predicate.BillingCharge(sql.FieldEQ(FieldBalanceAmount, v))
 }
 
+// Kind applies equality check predicate on the "kind" field. It's identical to KindEQ.
+func Kind(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldKind, v))
+}
+
+// Quantity applies equality check predicate on the "quantity" field. It's identical to QuantityEQ.
+func Quantity(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldQuantity, v))
+}
+
 // ModelAlias applies equality check predicate on the "model_alias" field. It's identical to ModelAliasEQ.
 func ModelAlias(v string) predicate.BillingCharge {
 	return predicate.BillingCharge(sql.FieldEQ(FieldModelAlias, v))
@@ -487,6 +497,111 @@ func BalanceAmountEqualFold(v string) predicate.BillingCharge {
 // BalanceAmountContainsFold applies the ContainsFold predicate on the "balance_amount" field.
 func BalanceAmountContainsFold(v string) predicate.BillingCharge {
 	return predicate.BillingCharge(sql.FieldContainsFold(FieldBalanceAmount, v))
+}
+
+// KindEQ applies the EQ predicate on the "kind" field.
+func KindEQ(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldKind, v))
+}
+
+// KindNEQ applies the NEQ predicate on the "kind" field.
+func KindNEQ(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNEQ(FieldKind, v))
+}
+
+// KindIn applies the In predicate on the "kind" field.
+func KindIn(vs ...string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldIn(FieldKind, vs...))
+}
+
+// KindNotIn applies the NotIn predicate on the "kind" field.
+func KindNotIn(vs ...string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// KindGT applies the GT predicate on the "kind" field.
+func KindGT(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGT(FieldKind, v))
+}
+
+// KindGTE applies the GTE predicate on the "kind" field.
+func KindGTE(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGTE(FieldKind, v))
+}
+
+// KindLT applies the LT predicate on the "kind" field.
+func KindLT(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLT(FieldKind, v))
+}
+
+// KindLTE applies the LTE predicate on the "kind" field.
+func KindLTE(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLTE(FieldKind, v))
+}
+
+// KindContains applies the Contains predicate on the "kind" field.
+func KindContains(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldContains(FieldKind, v))
+}
+
+// KindHasPrefix applies the HasPrefix predicate on the "kind" field.
+func KindHasPrefix(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldHasPrefix(FieldKind, v))
+}
+
+// KindHasSuffix applies the HasSuffix predicate on the "kind" field.
+func KindHasSuffix(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldHasSuffix(FieldKind, v))
+}
+
+// KindEqualFold applies the EqualFold predicate on the "kind" field.
+func KindEqualFold(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEqualFold(FieldKind, v))
+}
+
+// KindContainsFold applies the ContainsFold predicate on the "kind" field.
+func KindContainsFold(v string) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldContainsFold(FieldKind, v))
+}
+
+// QuantityEQ applies the EQ predicate on the "quantity" field.
+func QuantityEQ(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldEQ(FieldQuantity, v))
+}
+
+// QuantityNEQ applies the NEQ predicate on the "quantity" field.
+func QuantityNEQ(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNEQ(FieldQuantity, v))
+}
+
+// QuantityIn applies the In predicate on the "quantity" field.
+func QuantityIn(vs ...int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldIn(FieldQuantity, vs...))
+}
+
+// QuantityNotIn applies the NotIn predicate on the "quantity" field.
+func QuantityNotIn(vs ...int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldNotIn(FieldQuantity, vs...))
+}
+
+// QuantityGT applies the GT predicate on the "quantity" field.
+func QuantityGT(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGT(FieldQuantity, v))
+}
+
+// QuantityGTE applies the GTE predicate on the "quantity" field.
+func QuantityGTE(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldGTE(FieldQuantity, v))
+}
+
+// QuantityLT applies the LT predicate on the "quantity" field.
+func QuantityLT(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLT(FieldQuantity, v))
+}
+
+// QuantityLTE applies the LTE predicate on the "quantity" field.
+func QuantityLTE(v int64) predicate.BillingCharge {
+	return predicate.BillingCharge(sql.FieldLTE(FieldQuantity, v))
 }
 
 // ModelAliasEQ applies the EQ predicate on the "model_alias" field.

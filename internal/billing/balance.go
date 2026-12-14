@@ -52,7 +52,7 @@ func credit(ctx context.Context, tx *ent.Tx, account *ent.Account, kind, ref, am
 
 type BalanceEntry struct {
 	AccountID, Kind, Delta, BalanceAfter, Reference, ModelAlias, Currency string
-	CreatedAt                                                             int64
+	CreatedAt, Quantity                                                   int64
 	id                                                                    int64
 }
 
@@ -80,15 +80,23 @@ func parseBalanceCursor(cursor string) (int64, int64, bool, error) {
 	return timestamp, sequence, source == "model", nil
 }
 
+func isCharge(kind string) bool {
+	_, units := ToolUnit(kind)
+	return kind == "model" || units > 0
+}
+
 // Both sources have independent sequences. At equal timestamps adjustments
-// precede model charges, then each source sorts by descending sequence.
+// precede charges, then each source sorts by descending sequence.
 func (s Service) BalanceEntries(ctx context.Context, f BalanceFilter) ([]BalanceEntry, string, error) {
+	charges := isCharge(f.Kind)
 	switch f.Kind {
-	case "", "model", "adjustment", "recharge", "redeem", "refund":
+	case "", "adjustment", "recharge", "redeem", "refund":
 	default:
-		return nil, "", ErrInvalid
+		if !charges {
+			return nil, "", ErrInvalid
+		}
 	}
-	at, id, model, err := parseBalanceCursor(f.Cursor)
+	at, id, afterCharge, err := parseBalanceCursor(f.Cursor)
 	if err != nil || f.From < 0 || f.Until != 0 && f.Until <= f.From {
 		return nil, "", ErrInvalid
 	}
@@ -105,7 +113,7 @@ func (s Service) BalanceEntries(ctx context.Context, f BalanceFilter) ([]Balance
 			m.Where(billingcharge.CreatedAtLT(f.Until))
 		}
 		if f.Cursor != "" {
-			if model {
+			if afterCharge {
 				a.Where(billingadjustment.CreatedAtLT(at))
 				m.Where(billingcharge.Or(billingcharge.CreatedAtLT(at), billingcharge.And(billingcharge.CreatedAtEQ(at), billingcharge.IDLT(id))))
 			} else {
@@ -113,7 +121,7 @@ func (s Service) BalanceEntries(ctx context.Context, f BalanceFilter) ([]Balance
 				m.Where(billingcharge.CreatedAtLTE(at))
 			}
 		}
-		if f.Kind != "model" {
+		if !charges {
 			if f.Kind != "" {
 				a.Where(billingadjustment.KindEQ(f.Kind))
 			}
@@ -129,13 +137,18 @@ func (s Service) BalanceEntries(ctx context.Context, f BalanceFilter) ([]Balance
 				entries = append(entries, BalanceEntry{AccountID: row.AccountID, Kind: row.Kind, Delta: row.BalanceDelta, BalanceAfter: row.BalanceAfter, Reference: ref, Currency: row.Currency, CreatedAt: row.CreatedAt, id: row.ID})
 			}
 		}
-		if f.Kind == "" || f.Kind == "model" {
+		if f.Kind == "" || charges {
+			if charges {
+				m.Where(billingcharge.KindEQ(f.Kind))
+			}
 			rows, err := m.Order(ent.Desc(billingcharge.FieldCreatedAt, billingcharge.FieldID)).Limit(balancePageSize + 1).All(ctx)
 			if err != nil {
 				return err
 			}
 			for _, row := range rows {
-				entries = append(entries, BalanceEntry{AccountID: row.AccountID, Kind: "model", Delta: "-" + row.BalanceAmount, BalanceAfter: row.BalanceAfter, Reference: strconv.FormatInt(row.ID, 10), ModelAlias: row.ModelAlias, Currency: row.Currency, CreatedAt: row.CreatedAt, id: row.ID})
+				entries = append(entries, BalanceEntry{AccountID: row.AccountID, Kind: row.Kind, Quantity: row.Quantity,
+					Delta: "-" + row.BalanceAmount, BalanceAfter: row.BalanceAfter, Reference: strconv.FormatInt(row.ID, 10),
+					ModelAlias: row.ModelAlias, Currency: row.Currency, CreatedAt: row.CreatedAt, id: row.ID})
 			}
 		}
 		return nil
@@ -149,7 +162,8 @@ func (s Service) BalanceEntries(ctx context.Context, f BalanceFilter) ([]Balance
 	}
 	last := entries[balancePageSize-1]
 	source := "adjustment"
-	if last.Kind == "model" {
+	if isCharge(last.Kind) {
+		// Legacy cursors call the charge table "model".
 		source = "model"
 	}
 	cursor := strconv.FormatInt(last.CreatedAt, 10) + ":" + strconv.FormatInt(last.id, 10) + ":" + source

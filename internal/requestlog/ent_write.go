@@ -61,6 +61,16 @@ func (s Store) startObserved(ctx context.Context, entry Entry, input Body, obser
 			SetAlias(entry.Alias).SetProtocol(entry.Protocol).SetInboundProtocol(entry.InboundProtocol).
 			SetCreatedAt(entry.Started).SetPriceVersion(entry.PriceVersion).SetState("running").
 			SetPriceName(entry.PriceName).SetBillingCurrency(entry.BillingCurrency)
+		if entry.Kind != "" {
+			create.SetKind(entry.Kind)
+		}
+		if entry.Upstream != nil {
+			raw, err := json.Marshal(entry.Upstream)
+			if err != nil {
+				return err
+			}
+			create.SetUpstream(raw)
+		}
 		if len(entry.Price) != 0 {
 			create.SetPrice(entry.Price)
 		}
@@ -135,6 +145,10 @@ func (s Store) FinishObserved(ctx context.Context, id int64, state string, statu
 }
 
 func (s Store) FinishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, modelAlias string, amount *string, wallet *billing.Service) error {
+	return s.finishPriced(ctx, id, state, status, attempts, usage, upstream, tps, output, billing.ChargeUsage{Kind: "model", ModelAlias: modelAlias}, amount, wallet)
+}
+
+func (s Store) finishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, chargeUsage billing.ChargeUsage, amount *string, wallet *billing.Service) error {
 	if attempts == nil {
 		attempts = []Attempt{}
 	}
@@ -198,12 +212,12 @@ func (s Store) FinishPriced(ctx context.Context, id int64, state string, status 
 			return err
 		}
 		if wallet != nil {
-			if amount == nil {
+			if amount == nil || chargeUsage.Kind != "model" && chargeUsage.Quantity == 0 {
 				if err := wallet.Release(ctx, tx, id); err != nil {
 					return err
 				}
 			} else {
-				charge, err := wallet.Settle(ctx, tx, id, *amount, wallet.Currency, modelAlias)
+				charge, err := wallet.SettleUsage(ctx, tx, id, *amount, wallet.Currency, chargeUsage)
 				if err != nil {
 					return err
 				}

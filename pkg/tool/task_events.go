@@ -1,0 +1,110 @@
+package tool
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+
+	"clara/pkg/core"
+	"clara/pkg/model"
+)
+
+type TaskEvent struct {
+	At          int64       `json:"at,omitempty"`
+	Round       int64       `json:"round,omitempty"`
+	Step        int         `json:"step,omitempty"`
+	Model       string      `json:"model,omitempty"`
+	RuntimeMode string      `json:"runtime_mode,omitempty"`
+	CallID      string      `json:"call_id,omitempty"`
+	Truncated   bool        `json:"truncated,omitempty"`
+	Queued      bool        `json:"queued,omitempty"`
+	Change      *TaskChange `json:"change,omitempty"`
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Path        string      `json:"path"`
+	From        string      `json:"from"`
+	Role        string      `json:"role"`
+	Kind        string      `json:"kind"`
+	Text        string      `json:"text,omitempty"`
+	Tool        string      `json:"tool,omitempty"`
+}
+
+func excerpt(text string, n int) string {
+	if len(text) <= n {
+		return text
+	}
+	return strings.ToValidUTF8(text[:n], "") + "…"
+}
+
+func (s *TaskScope) consumeLocked(id string) {
+	s.mail = slices.DeleteFunc(s.mail, func(i TaskInfo) bool { return i.ID == id && i.Status != "message" })
+}
+
+func (s *TaskScope) notifyLocked(info TaskInfo) {
+	s.mail = append(s.mail, info)
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *TaskScope) runningLocked() bool {
+	for _, entry := range s.manager.tasks {
+		if entry.parent == s.id && (entry.info.Status == "running" || entry.info.Status == "starting") {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *TaskScope) takeMail() string {
+	s.manager.mu.Lock()
+	mail := s.mail
+	s.mail = nil
+	s.manager.mu.Unlock()
+	if len(mail) == 0 {
+		return ""
+	}
+	raw, _ := json.Marshal(mail)
+	return string(raw)
+}
+
+func (s *TaskScope) join(ctx context.Context, _ []model.Message, _ string) (core.FinishDecision, error) {
+	return s.joinReports(ctx, s.takeMail)
+}
+
+func (s *TaskScope) joinReports(ctx context.Context, collect func() string) (core.FinishDecision, error) {
+	notify := s.options.OnJoin
+	for {
+		s.manager.mu.Lock()
+		idle := !s.runningLocked()
+		s.manager.mu.Unlock()
+		if mail := collect(); mail != "" {
+			return core.FinishDecision{Feedback: "Reconcile these agent reports and verify the integrated work before finishing:\n" + mail}, nil
+		}
+		if idle {
+			return core.FinishDecision{}, nil
+		}
+		if notify != nil {
+			notify(true)
+			defer notify(false)
+			notify = nil
+		}
+		select {
+		case <-ctx.Done():
+			return core.FinishDecision{}, ctx.Err()
+		case <-s.wake:
+		}
+	}
+}
+
+func (s *TaskScope) CancelRunning() {
+	s.manager.mu.Lock()
+	defer s.manager.mu.Unlock()
+	for _, entry := range s.manager.tasks {
+		if entry.run != nil && strings.HasPrefix(entry.info.Path, s.path+"/") {
+			entry.run.Cancel()
+		}
+	}
+}

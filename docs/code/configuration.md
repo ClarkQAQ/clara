@@ -59,6 +59,8 @@ Model catalogs drive request behavior and the `/model` selectors for provider, m
 
 Agent and Plan keep independent session settings. If the Plan reasoning level is omitted, it inherits Agent's. Switching models retains context, resets incompatible saved levels, and reports the reset. Selection through `/model` saves to the session. `/status` shows the provider, model capabilities, both levels, and loaded configuration sources.
 
+The optional top-level `runtime_mode` accepts `"ultra"`, `"persistent"` or `""` for new sessions. Existing sessions keep their own selection. See [Runtime modes](usage.md#runtime-modes).
+
 `default_plan_mode` sets the initial mode for new conversations and defaults to `true`. Clara remembers the selected mode for each saved conversation.
 
 The Responses provider recognizes configured model IDs, including custom deployment aliases, so it sends explicit Agent and Plan reasoning effort for those IDs as well as models in the built-in reasoning catalog. Set `default_reasoning_summary = "none"` to disable summaries by omitting `reasoning.summary` from requests. The wire values are `auto`, `concise`, and `detailed`. `none` affects only the summary.

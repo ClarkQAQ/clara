@@ -92,8 +92,10 @@ func (s *Search) searchTool(fetch bool) Tool {
 	if fetch {
 		description += " Use web_fetch when you need the source page to verify a claim or read beyond the summary."
 	}
-	if _, ok := s.Provider.(*DeepSeek); ok {
-		description += " DeepSeek supports site:example.com, -site:example.com, -keyword, \"exact phrase\", -\"exact phrase\", lang:zh,en, after:YYYY[-MM-DD], before:YYYY[-MM-DD], and OR between site: filters."
+	if provider, ok := s.Provider.(interface{ SearchSyntax() string }); ok {
+		if syntax := provider.SearchSyntax(); syntax != "" {
+			description += " " + syntax
+		}
 	}
 	schema := fmt.Sprintf(`{
 		"type": "object",

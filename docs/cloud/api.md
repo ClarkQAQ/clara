@@ -1,12 +1,18 @@
 # Cloud HTTP and Connect APIs
 
-After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. Each account has one model relay API key. Copy it from account security settings or retrieve it with `GetAPIKey`. If the existing key is only stored as a digest, the first read replaces it and returns the new key.
+After starting the service, open [RapiDoc](http://127.0.0.1:8080/api/rpc/swagger/) to inspect the [Swagger JSON](http://127.0.0.1:8080/api/rpc/swagger/api.json) and try unary Connect RPCs. Call `Login` for a session token, then enter the full `Bearer <session-token>` value in the authorization field. Administrative APIs require an administrator session. Each account has one model relay API key. Copy it from account security settings or retrieve it with `GetAPIKey`. By default, `GetAPIKey` replaces a digest-only key and returns the new key. Set `readOnly` to `true` to preserve the existing key and receive only its metadata when the token is unavailable.
 
 Open [docs/api.http](../api.http) in an editor that supports HTTP request files. Enter a local test account's email and password, run `Login`, and copy the returned `token` into `@token`. Use `GetAuthMethods` to verify anonymous access and `GetAccount` to verify the session. Use a Connect client for streaming methods. Each method documents its cursors and response events.
 
 Connect errors carry standard status codes and can include a `cloud.v1.ErrorDetail` with a stable reason and public parameters. Browser-facing HTTP errors can carry the stable reason in the `Clara-Error-Code` header. Use these identifiers for handling and localization. English error summaries are intended for diagnostics.
 
 RPC contracts and documentation live in `proto/cloud/v1/`. Run `go generate ./cmd/clara-cloud` to generate Go Protobuf and Connect code in `internal/rpc/cloud/v1/`, Swagger JSON, and `docs/api.http` with the plugins pinned in `go.mod`. Run `(cd web && bun run generate:rpc)` to generate TypeScript with the pinned frontend plugin. The frontend `dev` and `build` commands run this first. The `go generate ./...` command also builds the web assets embedded in the Go binary.
+
+## Tool channels
+
+Use `ListToolChannels`, `PutToolChannel`, and `DeleteToolChannel` with an administrator session. Omit the ID on create. For updates and deletion, supply the ID and current revision. Omit `secret` on update to retain the saved key. The response reports only `hasSecret`. Use the `tools` group in `UpdateRuntimeSettings` to save all three deployment switches together.
+
+Use `UpdateBillingCatalog` to select a channel by ID or disable each tool. Tier entitlements also accept `inherit`. The public catalog and account overviews report effective availability. Tool requests have a separate `kind` and `quantity` in usage records. See [tool pricing](configuration.md#tool-channels) for the units.
 
 ## Reverse proxies and the WebUI
 

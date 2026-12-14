@@ -41,6 +41,7 @@ function runtimeMetrics(snapshot: GetConversationContextResponse, timezone: stri
   const effort = defaultEffortLabel(run.reasoningEffort)
   return [
     {label: '模型', value: run.model || '—'},
+    ...(run.runtimeMode ? [{label: '运行模式', value: run.runtimeMode === 'ultra' ? 'Ultra' : '持续 ∞'}] : []),
     {label: '推理强度', value: !effort ? '默认' : effort === run.reasoningEffort ? effort : `${effort}（${run.reasoningEffort}）`},
     {label: '运行模式', value: mode || '—', note: run.running ? '使用当前回合设置' : undefined},
     {label: '上下文上限 / 输出上限', value: pair(run.contextLimit, run.outputLimit)},

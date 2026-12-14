@@ -22,6 +22,8 @@ type Event struct {
 	ConversationID string `json:"conversation_id,omitempty"`
 	// TurnID holds the value of the "turn_id" field.
 	TurnID string `json:"turn_id,omitempty"`
+	// TaskID holds the value of the "task_id" field.
+	TaskID string `json:"task_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind string `json:"kind,omitempty"`
 	// Body holds the value of the "body" field.
@@ -74,7 +76,7 @@ func (*Event) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case event.FieldID, event.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
-		case event.FieldConversationID, event.FieldTurnID, event.FieldKind, event.FieldBody:
+		case event.FieldConversationID, event.FieldTurnID, event.FieldTaskID, event.FieldKind, event.FieldBody:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -108,6 +110,12 @@ func (_m *Event) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field turn_id", values[i])
 			} else if value.Valid {
 				_m.TurnID = value.String
+			}
+		case event.FieldTaskID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field task_id", values[i])
+			} else if value.Valid {
+				_m.TaskID = value.String
 			}
 		case event.FieldKind:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -178,6 +186,9 @@ func (_m *Event) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("turn_id=")
 	builder.WriteString(_m.TurnID)
+	builder.WriteString(", ")
+	builder.WriteString("task_id=")
+	builder.WriteString(_m.TaskID)
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(_m.Kind)

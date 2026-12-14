@@ -50,12 +50,25 @@
   background: var(--base);
   z-index: -1;
 }
+.quota-ring[data-balance] { background: var(--accent); }
+.quota-ring[data-balance]::before { content: none; }
 .shell .profile-menu {
   bottom: 62px;
   left: 8px;
 }
 .workspace-destinations {
   margin-block: 0 16px;
+}
+.node-browser .workspace-page-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.library-storage-usage {
+  color: var(--muted);
+  font-size: .93rem;
+  font-variant-numeric: tabular-nums;
 }
 .node-list,
 .skill-editor ul {

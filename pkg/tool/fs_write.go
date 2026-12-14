@@ -30,6 +30,7 @@ func (s *Files) Write() Tool {
 		if err != nil {
 			return Result{}, err
 		}
+		trackTaskEdit(ctx, taskEdit{to: string(entry.Path), after: in.Content})
 		return TextResult(fmt.Sprintf("Wrote %s (%d bytes).", entry.Path, entry.Size)), nil
 	})
 }

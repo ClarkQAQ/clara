@@ -361,6 +361,9 @@ func addRunInput(ctx context.Context, tx *ent.Tx, input *ent.Message, turn strin
 		return err
 	}
 	current, err := tx.Run.Get(ctx, turn)
+	if err == nil && current.WakeAt != 0 {
+		return tx.Run.UpdateOneID(turn).SetWakeAt(0).Exec(ctx)
+	}
 	if err != nil || current.Kind != run.KindClara {
 		return err
 	}

@@ -1766,6 +1766,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/DeleteToolChannel": {
+      "post": {
+        "summary": "DeleteToolChannel deletes an unreferenced instance.",
+        "operationId": "CloudService_DeleteToolChannel",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteToolChannelResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1DeleteToolChannelRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/DisableAuthenticator": {
       "post": {
         "summary": "DisableAuthenticator disables two-factor sign-in after verifying a code.",
@@ -2067,7 +2094,7 @@
     },
     "/cloud.v1.CloudService/GetAPIKey": {
       "post": {
-        "summary": "GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.",
+        "summary": "GetAPIKey returns the current account's model relay API key, replacing an unreadable key unless read_only is set.",
         "operationId": "CloudService_GetAPIKey",
         "responses": {
           "200": {
@@ -2080,7 +2107,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Gets the model relay API key for the current account, replacing an unreadable key if necessary.",
+            "description": "Gets the model relay API key for the current account.",
             "in": "body",
             "required": true,
             "schema": {
@@ -2732,6 +2759,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1GetSpeechRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/GetTaskHistory": {
+      "post": {
+        "summary": "GetTaskHistory reads a page of a delegated agent transcript.",
+        "operationId": "CloudService_GetTaskHistory",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetTaskHistoryResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "Read the latest page, an older page, or updates after a known sequence.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetTaskHistoryRequest"
             }
           }
         ],
@@ -3589,6 +3644,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ListToolChannels": {
+      "post": {
+        "summary": "ListToolChannels lists tool provider instances for administrators.",
+        "operationId": "CloudService_ListToolChannels",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListToolChannelsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ListToolChannelsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ListTrash": {
       "post": {
         "summary": "ListTrash lists restorable files and directories in the trash.",
@@ -4089,6 +4171,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1PutTickSubscriptionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/PutToolChannel": {
+      "post": {
+        "summary": "PutToolChannel creates or updates a priced provider instance.",
+        "operationId": "CloudService_PutToolChannel",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PutToolChannelResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1PutToolChannelRequest"
             }
           }
         ],
@@ -7466,6 +7575,11 @@
         },
         "currency": {
           "type": "string"
+        },
+        "quantity": {
+          "type": "string",
+          "format": "int64",
+          "description": "Billable units for tool charges."
         }
       }
     },
@@ -7691,7 +7805,7 @@
         },
         "balance": {
           "type": "string",
-          "description": "Balance available for model calls. Debt is represented by a negative value."
+          "description": "Balance available for model and tool calls. Debt is represented by a negative value."
         },
         "subscription": {
           "$ref": "#/definitions/v1BillingSubscription"
@@ -7810,6 +7924,15 @@
           "items": {
             "type": "string"
           }
+        },
+        "search": {
+          "$ref": "#/definitions/v1ToolRight"
+        },
+        "speech": {
+          "$ref": "#/definitions/v1ToolRight"
+        },
+        "document": {
+          "$ref": "#/definitions/v1ToolRight"
         }
       },
       "description": "A zero storage limit indicates unlimited capacity."
@@ -8346,6 +8469,14 @@
         "defaultPlanMode": {
           "type": "boolean",
           "description": "Default plan mode for newly created ordinary conversations. Defaults to true when omitted."
+        },
+        "showUltraMode": {
+          "type": "boolean",
+          "description": "Whether to show Ultra in the model picker. Defaults to true when omitted."
+        },
+        "showPersistentMode": {
+          "type": "boolean",
+          "description": "Whether to show Persistent in the model picker. Defaults to true when omitted."
         }
       },
       "description": "Message composer preferences for the current account."
@@ -8659,6 +8790,10 @@
         "temporaryPersonalization": {
           "type": "boolean",
           "description": "The personalization choice for this temporary conversation. Absent for legacy and saved chats."
+        },
+        "runtimeMode": {
+          "type": "string",
+          "description": "Local execution strategy: standard, ultra or persistent."
         }
       },
       "description": "A conversation on the current account, with its display and execution settings."
@@ -8925,6 +9060,10 @@
         "overCompactionThreshold": {
           "type": "boolean",
           "description": "Whether the estimated request already exceeds the compression threshold."
+        },
+        "runtimeMode": {
+          "type": "string",
+          "description": "Local execution strategy: standard, ultra or persistent."
         }
       },
       "description": "Current model, context capacity, and estimated input tokens."
@@ -9796,6 +9935,21 @@
     "v1DeleteTickSubscriptionResponse": {
       "type": "object"
     },
+    "v1DeleteToolChannelRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1DeleteToolChannelResponse": {
+      "type": "object"
+    },
     "v1Device": {
       "type": "object",
       "properties": {
@@ -10310,7 +10464,13 @@
     },
     "v1GetAPIKeyRequest": {
       "type": "object",
-      "description": "Gets the model relay API key for the current account, replacing an unreadable key if necessary."
+      "properties": {
+        "readOnly": {
+          "type": "boolean",
+          "description": "Return available metadata without creating or replacing an unreadable key."
+        }
+      },
+      "description": "Gets the model relay API key for the current account."
     },
     "v1GetAPIKeyResponse": {
       "type": "object",
@@ -10326,7 +10486,7 @@
         },
         "token": {
           "type": "string",
-          "description": "Full model relay API key."
+          "description": "Full model relay API key, empty if unavailable on a read-only request."
         }
       },
       "description": "Current model relay API key and its metadata."
@@ -11087,6 +11247,48 @@
         }
       },
       "description": "GetSpeechResponse returns available voices and the current selection."
+    },
+    "v1GetTaskHistoryRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Owning conversation."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Stable delegated task ID."
+        },
+        "before": {
+          "type": "string",
+          "format": "int64",
+          "description": "Exclusive upper bound for earlier events."
+        },
+        "after": {
+          "type": "string",
+          "format": "int64",
+          "description": "Exclusive lower bound for updates."
+        }
+      },
+      "description": "Read the latest page, an older page, or updates after a known sequence."
+    },
+    "v1GetTaskHistoryResponse": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Event"
+          },
+          "description": "Each event carries a JSON-encoded task record."
+        },
+        "more": {
+          "type": "boolean",
+          "description": "Additional records exist in the requested direction."
+        }
+      },
+      "description": "Task events are returned in chronological order."
     },
     "v1GetTimelineRequest": {
       "type": "object",
@@ -11996,6 +12198,10 @@
         },
         "id": {
           "type": "string"
+        },
+        "excludeRedemptions": {
+          "type": "boolean",
+          "description": "Omit redemption orders before applying the page limit."
         }
       }
     },
@@ -12735,6 +12941,24 @@
         }
       }
     },
+    "v1ListToolChannelsRequest": {
+      "type": "object"
+    },
+    "v1ListToolChannelsResponse": {
+      "type": "object",
+      "properties": {
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ToolChannel"
+          }
+        },
+        "billingCurrency": {
+          "type": "string"
+        }
+      }
+    },
     "v1ListTrashRequest": {
       "type": "object",
       "properties": {
@@ -12804,6 +13028,10 @@
         "action": {
           "type": "string",
           "description": "Audit operation name. Empty includes all operations."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Request kind. Empty includes models and all tool kinds."
         }
       },
       "description": "LogFilter specifies the time range and filters for request or audit log queries."
@@ -13278,6 +13506,10 @@
         "effort": {
           "type": "string",
           "description": "Reasoning effort for the selected model."
+        },
+        "runtimeMode": {
+          "type": "string",
+          "description": "Local execution strategy: standard, ultra or persistent."
         }
       },
       "description": "Model and reasoning settings for one request."
@@ -13382,6 +13614,14 @@
         },
         "billingCurrency": {
           "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "string",
+          "format": "int64",
+          "description": "Successful requests, billable characters, or recognized pages, depending on kind."
         }
       },
       "description": "MyRequestLog exposes request usage to the account that initiated it."
@@ -13405,7 +13645,11 @@
         },
         "source": {
           "type": "string",
-          "description": "agent, api, or other."
+          "description": "agent, api, tool, or other."
+        },
+        "kind": {
+          "type": "string",
+          "description": "model, web_search, web_fetch, speech, or document_ocr."
         }
       }
     },
@@ -13853,6 +14097,22 @@
         }
       }
     },
+    "v1PutToolChannelRequest": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "$ref": "#/definitions/v1ToolChannel"
+        }
+      }
+    },
+    "v1PutToolChannelResponse": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "$ref": "#/definitions/v1ToolChannel"
+        }
+      }
+    },
     "v1QueuedMessage": {
       "type": "object",
       "properties": {
@@ -14205,7 +14465,7 @@
         },
         "account": {
           "type": "string",
-          "description": "ID of the account that made the model request."
+          "description": "ID of the account that made the request."
         },
         "alias": {
           "type": "string",
@@ -14240,7 +14500,7 @@
         },
         "usageJson": {
           "type": "string",
-          "description": "Model usage as JSON text. Empty when unavailable."
+          "description": "Model or tool usage as JSON text. Empty when unavailable."
         },
         "priceVersion": {
           "type": "string",
@@ -14301,9 +14561,18 @@
         },
         "billingCurrency": {
           "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "model, web_search, web_fetch, speech, or document_ocr."
+        },
+        "quantity": {
+          "type": "string",
+          "format": "int64",
+          "description": "Successful requests, billable characters, or recognized pages, depending on kind."
         }
       },
-      "description": "RequestLog records a model request's execution state, usage, and upstream details."
+      "description": "RequestLog records a model or tool request's execution state, usage, and upstream details."
     },
     "v1RequestLogSpeed": {
       "type": "object",
@@ -14387,7 +14656,7 @@
           "description": "Name of the key used."
         }
       },
-      "description": "RequestUpstream describes the upstream model target recorded in a log."
+      "description": "RequestUpstream describes the upstream model or tool target recorded in a log."
     },
     "v1ResolveDebugPaymentRequest": {
       "type": "object",
@@ -14659,12 +14928,8 @@
         "storage": {
           "$ref": "#/definitions/v1RuntimeStorageSettings"
         },
-        "speech": {
-          "$ref": "#/definitions/v1RuntimeSpeechSettings"
-        },
-        "speechConfigured": {
-          "type": "boolean",
-          "description": "Whether the deployment has a speech service connection configured."
+        "tools": {
+          "$ref": "#/definitions/v1RuntimeToolSettings"
         },
         "nostrAuthzenConfigured": {
           "type": "boolean",
@@ -14685,8 +14950,8 @@
         "storage": {
           "$ref": "#/definitions/v1RuntimeStorageSettings"
         },
-        "speech": {
-          "$ref": "#/definitions/v1RuntimeSpeechSettings"
+        "tools": {
+          "$ref": "#/definitions/v1RuntimeToolSettings"
         }
       },
       "description": "RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings."
@@ -14752,6 +15017,21 @@
         }
       },
       "description": "RuntimeStorageSettings configures file limits and trash retention."
+    },
+    "v1RuntimeToolSettings": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "type": "boolean"
+        },
+        "speech": {
+          "type": "boolean"
+        },
+        "document": {
+          "type": "boolean"
+        }
+      },
+      "description": "RuntimeToolSettings controls deployment-wide access to tool channels."
     },
     "v1SSHKey": {
       "type": "object",
@@ -15284,6 +15564,10 @@
         "avatarPath": {
           "type": "string",
           "description": "Personal Agent avatar file path or preset ID. An empty string clears it."
+        },
+        "runtimeMode": {
+          "type": "string",
+          "description": "Local execution strategy: standard, ultra or persistent."
         }
       },
       "description": "Updates conversation appearance or model preferences. Only supplied fields are updated."
@@ -16007,7 +16291,7 @@
           "description": "Exact decimal amount in the deployment's billing currency."
         }
       },
-      "description": "SubscriptionQuotaWindow configures a recurring allowance for model calls within a subscription."
+      "description": "SubscriptionQuotaWindow configures a recurring allowance for model and tool calls within a subscription."
     },
     "v1SubscriptionTier": {
       "type": "object",
@@ -16196,6 +16480,77 @@
       },
       "description": "Summary of a tool call in the timeline."
     },
+    "v1ToolChannel": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "description": "search, speech or document."
+        },
+        "provider": {
+          "type": "string",
+          "description": "deepseek, openserp or breeze."
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hasSecret": {
+          "type": "boolean"
+        },
+        "secret": {
+          "type": "string",
+          "description": "Write only. Omit to preserve the saved key."
+        },
+        "price": {
+          "type": "string",
+          "description": "Decimal price per thousand searches or pages, or ten thousand speech characters."
+        },
+        "fetchEnabled": {
+          "type": "boolean"
+        },
+        "fetchPrice": {
+          "type": "string"
+        },
+        "voice": {
+          "$ref": "#/definitions/v1RuntimeSpeechSettings"
+        },
+        "wsUrl": {
+          "type": "string"
+        },
+        "filterMarkdown": {
+          "type": "boolean"
+        }
+      },
+      "description": "ToolChannel is a single independently priced search, speech or document provider instance."
+    },
+    "v1ToolRight": {
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string"
+        },
+        "inherit": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "description": "ToolRight selects a channel in administration or reports availability to users."
+    },
     "v1TrashItem": {
       "type": "object",
       "properties": {
@@ -16318,6 +16673,10 @@
           "type": "string",
           "format": "int64",
           "description": "Terminal event sequence required to continue this turn. Zero when continuation is unavailable."
+        },
+        "runtimeMode": {
+          "type": "string",
+          "description": "Local execution strategy: standard, ultra or persistent."
         }
       },
       "description": "Status and timing of a conversation turn."
@@ -16789,8 +17148,8 @@
         "storage": {
           "$ref": "#/definitions/v1RuntimeStorageSettings"
         },
-        "speech": {
-          "$ref": "#/definitions/v1RuntimeSpeechSettings"
+        "tools": {
+          "$ref": "#/definitions/v1RuntimeToolSettings"
         },
         "patch": {
           "$ref": "#/definitions/v1RuntimeSettingsPatch"

@@ -68,7 +68,7 @@ func optionsView(config setting.Config, selection wire.Selection, setup bool) wi
 				Efforts: levels, Default: string(m.Effort), DefaultPlan: string(plan), Images: m.Images(),
 			})
 			if out.Selection.Model == "" && provider == config.ModelProvider && name == config.DefaultModel {
-				out.Selection = wire.Selection{Provider: provider, Model: name, Effort: string(m.Effort), PlanEffort: string(plan)}
+				out.Selection = wire.Selection{RuntimeMode: config.RuntimeMode, Provider: provider, Model: name, Effort: string(m.Effort), PlanEffort: string(plan)}
 			}
 		}
 	}
@@ -99,6 +99,11 @@ func (e *acpConversation) options() []acp.SessionConfigOption {
 		modes = append(modes, acp.SessionConfigSelectOption{Value: "review", Name: "Read-only review"})
 	}
 	out := []acp.SessionConfigOption{configSelect("mode", "Mode", "mode", e.currentMode(), modes)}
+	runtime := selection.RuntimeMode
+	if runtime == "" {
+		runtime = "standard"
+	}
+	out = append(out, configSelect("runtime_mode", "Runtime", "other", runtime, []acp.SessionConfigSelectOption{{Value: "standard", Name: "Standard"}, {Value: "ultra", Name: "Ultra"}, {Value: "persistent", Name: "Persistent ∞"}}))
 	var models, agent, plan []acp.SessionConfigSelectOption
 	for _, m := range data.Models {
 		name := m.Label
@@ -164,6 +169,14 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 	}
 	meta := e.chat.Store.Meta()
 	switch item.ConfigId {
+	case "runtime_mode":
+		if e.chat.Session.Active() != nil {
+			return acp.NewInvalidParams("finish the current turn before changing runtime mode")
+		}
+		if value == "standard" {
+			value = ""
+		}
+		return e.chat.Store.SetRuntimeMode(value)
 	case "mode":
 		if e.planExtension && value != "review" {
 			return e.setPlanMode(value == "plan")

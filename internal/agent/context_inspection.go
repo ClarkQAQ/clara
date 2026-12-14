@@ -28,7 +28,7 @@ var ErrContextChanged = apperror.New("context_changed", "Context changed. Refres
 type ContextInspection struct {
 	Version, InspectedAt, MessageCount                   int64
 	Before                                               *int64
-	ModelAlias, ReasoningEffort, Mode                    string
+	ModelAlias, ReasoningEffort, RuntimeMode, Mode       string
 	ContextWindow, OutputLimit                           int64
 	CompactionThresholdTokens, CompactionThresholdBytes  int64
 	InputTokens, PromptTokens, ToolTokens, HistoryTokens int64
@@ -99,13 +99,13 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 
 	explicitChoice := choice != nil && !inspection.Active
 	if explicitChoice {
-		j.modelAlias, j.effort = choice.Alias, choice.Effort
+		j.modelAlias, j.effort, j.runtimeMode = choice.Alias, choice.Effort, choice.RuntimeMode
 	}
 	language, err := s.inspectionModel(ctx, &j, explicitChoice)
 	if err != nil {
 		return ContextInspection{}, err
 	}
-	inspection.ModelAlias, inspection.ReasoningEffort = j.modelAlias, j.effort
+	inspection.ModelAlias, inspection.ReasoningEffort, inspection.RuntimeMode = j.modelAlias, j.effort, j.runtimeMode
 	role := codingRole
 	inspection.Mode = string(prompt.Execute)
 	if j.kind == "clara" {
@@ -113,9 +113,17 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	} else if j.inPlanMode() {
 		inspection.Mode = string(prompt.Plan)
 	}
-	tools, cwd := s.assembleTools(j)
-	tools = newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "").appendTool(tools, language)
-	tools = s.appendRunTools(ctx, j, tools, language, &contextEditor{}, nil, new(model.Usage))
+	tools, cwd, err := s.prepareTools(ctx, &j)
+	if err != nil {
+		return ContextInspection{}, err
+	}
+	views := newImageViewSession(s.runWorkspaceFiles(j, cwd), s.ImageReferenceSecrets, j.conversation, "")
+	tools = views.appendTool(tools, language)
+	tools = s.appendRunTools(ctx, j, tools, language, views, &contextEditor{}, nil, new(model.Usage))
+	runtime := s.turnRuntime(ctx, j, state, nil)
+	if runtime.Mode == core.Persistent && !runtime.Planning {
+		tools = append(tools, runtime.Sleep())
+	}
 	access, err := s.activeKnowledgeAccess(ctx, j)
 	if err != nil {
 		return ContextInspection{}, err
@@ -135,6 +143,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 	if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 		return ContextInspection{}, err
 	}
+	p.fragments = runtime.WithClock(p.fragments)
 	p.inputs, p.memory = state.PendingContext, state.PendingMemory
 	p.privateImage = state.PrivateImage
 	if inspection.running {
@@ -201,7 +210,7 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 		}
 		inspection.InspectedAt = now()
 		j = job{conversation: conversation, account: account, title: selected.Title, kind: string(selected.Kind), cwd: selected.Cwd,
-			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, plan: selected.PlanMode, temporary: selected.Temporary,
+			modelAlias: selected.ModelAlias, effort: selected.ReasoningEffort, runtimeMode: selected.RuntimeMode, plan: selected.PlanMode, temporary: selected.Temporary,
 			temporaryPersonalization: selected.TemporaryPersonalization}
 		j.project, err = readProject(ctx, client, account, selected.GroupID)
 		if err != nil {
@@ -214,6 +223,7 @@ func (s *Service) readContextInspection(ctx context.Context, account, conversati
 		if active != nil {
 			inspection.Active = true
 			j.turn, j.modelAlias, j.effort = active.ID, active.ModelAlias, active.ReasoningEffort
+			j.runtimeMode = active.RuntimeMode
 			j.planID = active.PlanID
 			if active.PlanMode != nil {
 				j.plan = *active.PlanMode

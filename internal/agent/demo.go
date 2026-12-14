@@ -18,6 +18,11 @@ func (Demo) Provider() string { return "fixture" }
 func (Demo) Model() string    { return "demo" }
 
 func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	for _, item := range call.Tools {
+		if item.GetName() == "report_verification" {
+			return demoText(`{"status":"passed","evidence":"Demo delivery checked."}`), nil
+		}
+	}
 	if demoSummaryRequest(call) {
 		return demoSummary(ctx, call.Prompt[:len(call.Prompt)-1])
 	}
@@ -78,6 +83,34 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	}
 	if response := demoCalendar(call.Tools, body, channel, lastToolOutput, toolResults); response != nil {
 		return response, nil
+	}
+	if body == "ULTRA_THREAD_TEST" {
+		var action model.ToolCallContent
+		switch {
+		case !toolResults["delegate"]:
+			action = model.ToolCallContent{ToolCallID: "delegate", ToolName: "spawn_agent", Input: `{"task_name":"client","display_name":"Client","role":"general","message":"Create the demo client file."}`}
+		case !toolResults["collect"]:
+			action = model.ToolCallContent{ToolCallID: "collect", ToolName: "wait_agent", Input: `{"target":"client","timeout_ms":10000}`}
+		case !toolResults["follow"]:
+			action = model.ToolCallContent{ToolCallID: "follow", ToolName: "followup_task", Input: `{"target":"client","message":"TOOL_TEST SLOW_TEST Check the client output."}`}
+		default:
+			return demoText("Demo delegation completed."), nil
+		}
+		return &model.Response{Content: model.ResponseContent{action}, FinishReason: model.FinishReasonToolCalls}, nil
+	}
+	if body == "Create the demo client file." && !ranTool {
+		return &model.Response{Content: model.ResponseContent{
+			model.TextContent{Text: "Creating the client file."},
+			model.ToolCallContent{ToolCallID: "create", ToolName: "write", Input: `{"path":"demo-client.txt","content":"client\nready\n"}`},
+		}, FinishReason: model.FinishReasonToolCalls}, nil
+	}
+	if body == "ULTRA_TEAM_TEST" && !ranTool {
+		return &model.Response{Content: model.ResponseContent{
+			model.ToolCallContent{ToolCallID: "backend", ToolName: "spawn_agent", Input: `{"task_name":"backend","display_name":"Backend","role":"general","message":"SLOW_TEST Review the shared workspace."}`},
+			model.ToolCallContent{ToolCallID: "backend-message", ToolName: "send_message", Input: `{"target":"backend","message":"TOOL_TEST Check the command output."}`},
+			model.ToolCallContent{ToolCallID: "frontend", ToolName: "spawn_agent", Input: `{"task_name":"frontend","display_name":"Frontend","role":"explorer","message":"Inspect the UI files."}`},
+			model.ToolCallContent{ToolCallID: "integration", ToolName: "spawn_agent", Input: `{"task_name":"integration","display_name":"Integration","role":"reviewer","message":"Verify the integration."}`},
+		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if body == "FAIL_RUN_TEST" {
 		return nil, errors.New("fixture run failure")

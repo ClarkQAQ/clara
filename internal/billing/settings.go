@@ -13,10 +13,18 @@ import (
 	"clara/internal/apperror"
 )
 
+type ToolRight struct {
+	ChannelID string `json:"channel_id,omitempty"`
+	Inherit   bool   `json:"inherit,omitzero"`
+}
+
 type Rights struct {
-	PersonalAgent bool     `json:"personal_agent"`
-	StorageBytes  int64    `json:"storage_bytes"`
-	ModelIDs      []string `json:"model_ids,omitempty"`
+	Search        ToolRight `json:"search,omitzero"`
+	Speech        ToolRight `json:"speech,omitzero"`
+	Document      ToolRight `json:"document,omitzero"`
+	PersonalAgent bool      `json:"personal_agent"`
+	StorageBytes  int64     `json:"storage_bytes"`
+	ModelIDs      []string  `json:"model_ids,omitempty"`
 }
 
 type Offer struct {

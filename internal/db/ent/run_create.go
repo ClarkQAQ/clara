@@ -122,6 +122,34 @@ func (_c *RunCreate) SetNillableReasoningEffort(v *string) *RunCreate {
 	return _c
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_c *RunCreate) SetRuntimeMode(v string) *RunCreate {
+	_c.mutation.SetRuntimeMode(v)
+	return _c
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_c *RunCreate) SetNillableRuntimeMode(v *string) *RunCreate {
+	if v != nil {
+		_c.SetRuntimeMode(*v)
+	}
+	return _c
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (_c *RunCreate) SetWakeAt(v int64) *RunCreate {
+	_c.mutation.SetWakeAt(v)
+	return _c
+}
+
+// SetNillableWakeAt sets the "wake_at" field if the given value is not nil.
+func (_c *RunCreate) SetNillableWakeAt(v *int64) *RunCreate {
+	if v != nil {
+		_c.SetWakeAt(*v)
+	}
+	return _c
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_c *RunCreate) SetPlanMode(v bool) *RunCreate {
 	_c.mutation.SetPlanMode(v)
@@ -321,6 +349,14 @@ func (_c *RunCreate) defaults() {
 		v := run.DefaultReasoningEffort
 		_c.mutation.SetReasoningEffort(v)
 	}
+	if _, ok := _c.mutation.RuntimeMode(); !ok {
+		v := run.DefaultRuntimeMode
+		_c.mutation.SetRuntimeMode(v)
+	}
+	if _, ok := _c.mutation.WakeAt(); !ok {
+		v := run.DefaultWakeAt
+		_c.mutation.SetWakeAt(v)
+	}
 	if _, ok := _c.mutation.PlanID(); !ok {
 		v := run.DefaultPlanID
 		_c.mutation.SetPlanID(v)
@@ -361,6 +397,12 @@ func (_c *RunCreate) check() error {
 	}
 	if _, ok := _c.mutation.ReasoningEffort(); !ok {
 		return &ValidationError{Name: "reasoning_effort", err: errors.New(`ent: missing required field "Run.reasoning_effort"`)}
+	}
+	if _, ok := _c.mutation.RuntimeMode(); !ok {
+		return &ValidationError{Name: "runtime_mode", err: errors.New(`ent: missing required field "Run.runtime_mode"`)}
+	}
+	if _, ok := _c.mutation.WakeAt(); !ok {
+		return &ValidationError{Name: "wake_at", err: errors.New(`ent: missing required field "Run.wake_at"`)}
 	}
 	if _, ok := _c.mutation.PlanID(); !ok {
 		return &ValidationError{Name: "plan_id", err: errors.New(`ent: missing required field "Run.plan_id"`)}
@@ -459,6 +501,14 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReasoningEffort(); ok {
 		_spec.SetField(run.FieldReasoningEffort, field.TypeString, value)
 		_node.ReasoningEffort = value
+	}
+	if value, ok := _c.mutation.RuntimeMode(); ok {
+		_spec.SetField(run.FieldRuntimeMode, field.TypeString, value)
+		_node.RuntimeMode = value
+	}
+	if value, ok := _c.mutation.WakeAt(); ok {
+		_spec.SetField(run.FieldWakeAt, field.TypeInt64, value)
+		_node.WakeAt = value
 	}
 	if value, ok := _c.mutation.PlanMode(); ok {
 		_spec.SetField(run.FieldPlanMode, field.TypeBool, value)
@@ -755,6 +805,36 @@ func (u *RunUpsert) UpdateReasoningEffort() *RunUpsert {
 	return u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *RunUpsert) SetRuntimeMode(v string) *RunUpsert {
+	u.Set(run.FieldRuntimeMode, v)
+	return u
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *RunUpsert) UpdateRuntimeMode() *RunUpsert {
+	u.SetExcluded(run.FieldRuntimeMode)
+	return u
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (u *RunUpsert) SetWakeAt(v int64) *RunUpsert {
+	u.Set(run.FieldWakeAt, v)
+	return u
+}
+
+// UpdateWakeAt sets the "wake_at" field to the value that was provided on create.
+func (u *RunUpsert) UpdateWakeAt() *RunUpsert {
+	u.SetExcluded(run.FieldWakeAt)
+	return u
+}
+
+// AddWakeAt adds v to the "wake_at" field.
+func (u *RunUpsert) AddWakeAt(v int64) *RunUpsert {
+	u.Add(run.FieldWakeAt, v)
+	return u
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (u *RunUpsert) SetPlanMode(v bool) *RunUpsert {
 	u.Set(run.FieldPlanMode, v)
@@ -1004,6 +1084,41 @@ func (u *RunUpsertOne) SetReasoningEffort(v string) *RunUpsertOne {
 func (u *RunUpsertOne) UpdateReasoningEffort() *RunUpsertOne {
 	return u.Update(func(s *RunUpsert) {
 		s.UpdateReasoningEffort()
+	})
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *RunUpsertOne) SetRuntimeMode(v string) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.SetRuntimeMode(v)
+	})
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *RunUpsertOne) UpdateRuntimeMode() *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateRuntimeMode()
+	})
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (u *RunUpsertOne) SetWakeAt(v int64) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.SetWakeAt(v)
+	})
+}
+
+// AddWakeAt adds v to the "wake_at" field.
+func (u *RunUpsertOne) AddWakeAt(v int64) *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.AddWakeAt(v)
+	})
+}
+
+// UpdateWakeAt sets the "wake_at" field to the value that was provided on create.
+func (u *RunUpsertOne) UpdateWakeAt() *RunUpsertOne {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateWakeAt()
 	})
 }
 
@@ -1432,6 +1547,41 @@ func (u *RunUpsertBulk) SetReasoningEffort(v string) *RunUpsertBulk {
 func (u *RunUpsertBulk) UpdateReasoningEffort() *RunUpsertBulk {
 	return u.Update(func(s *RunUpsert) {
 		s.UpdateReasoningEffort()
+	})
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *RunUpsertBulk) SetRuntimeMode(v string) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.SetRuntimeMode(v)
+	})
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *RunUpsertBulk) UpdateRuntimeMode() *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateRuntimeMode()
+	})
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (u *RunUpsertBulk) SetWakeAt(v int64) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.SetWakeAt(v)
+	})
+}
+
+// AddWakeAt adds v to the "wake_at" field.
+func (u *RunUpsertBulk) AddWakeAt(v int64) *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.AddWakeAt(v)
+	})
+}
+
+// UpdateWakeAt sets the "wake_at" field to the value that was provided on create.
+func (u *RunUpsertBulk) UpdateWakeAt() *RunUpsertBulk {
+	return u.Update(func(s *RunUpsert) {
+		s.UpdateWakeAt()
 	})
 }
 

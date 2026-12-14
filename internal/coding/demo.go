@@ -18,6 +18,11 @@ func (DemoModel) Provider() string { return "demo" }
 func (DemoModel) Model() string    { return "demo" }
 
 func (DemoModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	for _, item := range call.Tools {
+		if item.GetName() == "report_verification" {
+			return demoText(`{"status":"passed","evidence":"Demo delivery checked."}`), nil
+		}
+	}
 	var last string
 	for _, message := range call.Prompt {
 		text := session.Text(message)

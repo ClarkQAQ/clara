@@ -248,8 +248,11 @@ message RevokeSessionRequest {
 // Confirms that the session revocation was processed.
 message RevokeSessionResponse {}
 
-// Gets the model relay API key for the current account, replacing an unreadable key if necessary.
-message GetAPIKeyRequest {}
+// Gets the model relay API key for the current account.
+message GetAPIKeyRequest {
+  // Return available metadata without creating or replacing an unreadable key.
+  bool read_only = 1;
+}
 
 // Current model relay API key and its metadata.
 message GetAPIKeyResponse {
@@ -257,7 +260,7 @@ message GetAPIKeyResponse {
   string last_four = 1;
   // Key creation time in Unix milliseconds.
   int64 created_at = 2;
-  // Full model relay API key.
+  // Full model relay API key, empty if unavailable on a read-only request.
   string token = 3;
 }
 

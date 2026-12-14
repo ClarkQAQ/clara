@@ -32,6 +32,18 @@ func (f SessionTurnFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SessionTurnMutation", m)
 }
 
+// The TaskRecordFunc type is an adapter to allow the use of ordinary
+// function as TaskRecord mutator.
+type TaskRecordFunc func(context.Context, *ent.TaskRecordMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TaskRecordFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TaskRecordMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TaskRecordMutation", m)
+}
+
 // The TurnFunc type is an adapter to allow the use of ordinary
 // function as Turn mutator.
 type TurnFunc func(context.Context, *ent.TurnMutation) (ent.Value, error)

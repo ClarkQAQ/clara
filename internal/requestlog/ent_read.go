@@ -29,16 +29,19 @@ func filterEntLogs(query *ent.RequestLogQuery, filter Filter) *ent.RequestLogQue
 	if filter.Model != "" {
 		query.Where(requestlog.AliasEQ(filter.Model))
 	}
+	if filter.Kind != "" {
+		query.Where(requestlog.KindEQ(filter.Kind))
+	}
 	if filter.State != "" {
 		query.Where(requestlog.StateEQ(filter.State))
 	}
 	switch filter.Source {
-	case "agent":
-		query.Where(requestlog.ProtocolEQ("agent"))
+	case "agent", "tool":
+		query.Where(requestlog.ProtocolEQ(filter.Source))
 	case "api":
 		query.Where(requestlog.ProtocolIn(apiProtocols...))
 	case "other":
-		query.Where(requestlog.ProtocolNEQ("agent"), requestlog.ProtocolNotIn(apiProtocols...))
+		query.Where(requestlog.ProtocolNotIn("agent", "tool"), requestlog.ProtocolNotIn(apiProtocols...))
 	}
 	return query
 }
@@ -46,7 +49,7 @@ func filterEntLogs(query *ent.RequestLogQuery, filter Filter) *ent.RequestLogQue
 func entEntry(row *ent.RequestLog) (Entry, error) {
 	entry := Entry{
 		Sequence: row.ID, Account: row.AccountID, AccountName: row.AccountName, InboundProtocol: row.InboundProtocol,
-		TPS: row.Tps, Alias: row.Alias, Protocol: row.Protocol, State: row.State, Status: int(row.Status),
+		TPS: row.Tps, Kind: row.Kind, Alias: row.Alias, Protocol: row.Protocol, State: row.State, Status: int(row.Status),
 		Started: row.CreatedAt, Finished: row.FinishedAt, Attempts: row.Attempts, Usage: row.Usage,
 		PriceVersion: row.PriceVersion, Price: row.Price, PriceName: row.PriceName, BillingCurrency: row.BillingCurrency,
 		Amount: row.Amount, BalanceAmount: row.BalanceAmount,
@@ -93,7 +96,7 @@ func (s Store) SnapshotAccount(ctx context.Context, account string, filter Filte
 }
 
 var accountLogFields = []string{
-	requestlog.FieldID, requestlog.FieldAccountID, requestlog.FieldAlias, requestlog.FieldProtocol,
+	requestlog.FieldID, requestlog.FieldAccountID, requestlog.FieldAlias, requestlog.FieldProtocol, requestlog.FieldKind,
 	requestlog.FieldState, requestlog.FieldCreatedAt, requestlog.FieldFinishedAt, requestlog.FieldUsage,
 	requestlog.FieldBalanceAmount, requestlog.FieldBillingCurrency,
 }

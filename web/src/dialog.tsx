@@ -14,11 +14,12 @@ type DialogProps = {
   headerActions?: ReactNode
   hideTitle?: boolean
   titleHint?: boolean
+  titleIcon?: ReactNode
   initialFocus?: RefObject<HTMLElement | null>
   closeDisabled?: boolean
 }
 
-export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, hideTitle, titleHint, initialFocus, closeDisabled }: DialogProps) {
+export function Dialog({ title, close, children, className = '', description, descriptionId, headerActions, hideTitle, titleHint, titleIcon, initialFocus, closeDisabled }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const backdropClick = useRef(false)
   const headerDescription = useId()
@@ -35,7 +36,7 @@ export function Dialog({ title, close, children, className = '', description, de
     }
   }, [initialFocus, registerErrors])
 
-  const heading = !hideTitle && <h2 title={titleHint ? title : undefined}>{title}</h2>
+  const heading = !hideTitle && <h2 title={titleHint ? title : undefined}>{titleIcon}{title}</h2>
   const closeButton = <button type="button" className="icon" aria-label="关闭" disabled={closeDisabled} onClick={close}><X /></button>
   return <dialog ref={ref} aria-label={title} aria-describedby={description ? headerDescription : descriptionId} className={'work-dialog ' + className}
     onCancel={event => {

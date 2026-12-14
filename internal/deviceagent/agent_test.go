@@ -15,7 +15,37 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"connectrpc.com/connect"
+	acp "github.com/coder/acp-go-sdk"
 )
+
+func TestActiveTurnStreamingAcrossToolCalls(t *testing.T) {
+	run := &execution{}
+	w := worker{runs: map[string]*execution{"session": run}}
+	update := func(event acp.SessionUpdate) {
+		t.Helper()
+		if err := w.SessionUpdate(t.Context(), acp.SessionNotification{SessionId: "session", Update: event}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update(acp.UpdateAgentMessageText("progress"))
+	if !run.Streaming {
+		t.Fatal("expected streaming while producing text")
+	}
+	for i, status := range []acp.ToolCallStatus{acp.ToolCallStatusFailed, acp.ToolCallStatusCompleted} {
+		update(acp.StartToolCall("wait", "wait_agent", acp.WithStartStatus(acp.ToolCallStatusInProgress)))
+		if run.Streaming || run.Text != "progress" || run.Tools[i].Status != "in_progress" {
+			t.Fatalf("waiting with prior progress: %+v", run.activeTurn)
+		}
+		update(acp.UpdateToolCall("wait", acp.WithUpdateStatus(status)))
+		if run.Tools[i].Status != string(status) || run.Tools[0].Status != "failed" {
+			t.Fatalf("incorrect call updated: %+v", run.Tools)
+		}
+	}
+	update(acp.UpdateAgentMessageText("answer"))
+	if !run.Streaming || run.Text != "progressanswer" {
+		t.Fatal("the next response did not resume streaming")
+	}
+}
 
 func TestRevokedDeviceSession(t *testing.T) {
 	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

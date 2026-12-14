@@ -28,10 +28,14 @@ const (
 	codingRole     agentRole = "coding"
 	residentRole   agentRole = "resident"
 	researcherRole agentRole = "researcher"
+	generalRole    agentRole = "general"
+	verifierRole   agentRole = "verifier"
 	pdfRole        agentRole = "pdf"
 )
 
-func (r agentRole) subagent() bool { return r == researcherRole || r == pdfRole }
+func (r agentRole) subagent() bool {
+	return r == researcherRole || r == pdfRole || r == generalRole || r == verifierRole || r == "explorer" || r == "reviewer"
+}
 
 type requestPrompt struct {
 	rewrite                  *contextRewrite
@@ -45,6 +49,7 @@ type requestPrompt struct {
 	conversation, approvedID string
 	tools                    []tool.Tool
 	startCompaction          func(context.Context) error
+	onCompaction             func(bool)
 	compactionRetry          func(context.Context, int, *core.ProviderError, time.Duration)
 	pendingInputs            int
 	memory                   []memoryChange
@@ -163,7 +168,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if j.inPlanMode() {
 		mode = prompt.Plan
 	}
-	if role.subagent() && mode != prompt.Plan {
+	if role.subagent() && role != generalRole && mode != prompt.Plan {
 		access = "read_only"
 	}
 	roots := []string{"local://" + agentfs.SpaceRoot}
@@ -182,7 +187,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if !j.temporary {
 		roots = append(roots, "local://"+agentfs.MemoryPath, "local://"+agentfs.IndexRoot)
 	}
-	remote := (!role.subagent() || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
+	remote := (!role.subagent() || role == generalRole || role == verifierRole || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
 	hasDevices := false
 	if remote {
 		aliases, err := s.Devices.EnabledAliases(ctx, j.account)
@@ -291,7 +296,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		Command, Pwd      string
 	}{
 		Resident: role == residentRole, Remote: remote,
-		ReadOnly: role.subagent() && mode != prompt.Plan, CanCopy: promptToolDescription(tools, "copy") != "",
+		ReadOnly: role.subagent() && role != generalRole && mode != prompt.Plan, CanCopy: promptToolDescription(tools, "copy") != "",
 		ProjectWorkspace: workspaceRoot(j.project) != "", Project: j.project != nil && j.project.ID != "",
 		Personalized: j.personalizationAllowed(), MemoryFiles: !j.temporary,
 		Command: command, Pwd: promptToolDescription(tools, "pwd"),
@@ -318,14 +323,14 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 	}
 	if !role.subagent() {
 		overrides["tasks"], err = prompts.Render("framework-child-tasks", struct {
-			Default string
-			PDF     bool
-		}{Default: prompt.Default("tasks"), PDF: promptToolDescription(tools, imageViewToolName) != ""})
+			Default  string
+			PDF, OCR bool
+		}{Default: prompt.Default("tasks"), PDF: promptToolDescription(tools, pdfReadToolName) != "", OCR: promptToolDescription(tools, documentToolName) != ""})
 		if err != nil {
 			return requestPrompt{}, err
 		}
 	}
-	config := prompt.Config{Mode: mode, Role: string(role), Subagent: role.subagent(), Approved: role == codingRole && j.planID != "",
+	config := prompt.Config{RuntimeMode: j.runtimeMode, Mode: mode, Role: string(role), Subagent: role.subagent(), Approved: role == codingRole && j.planID != "",
 		Tools: tools, Overrides: overrides, Parameters: params}
 	base, _ := prompt.Instructions(config)
 	roleTemplate := "coding-agent-role"
@@ -334,7 +339,9 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		roleTemplate = "resident-messaging"
 	case pdfRole:
 		roleTemplate = "pdf-agent-role"
-	case researcherRole:
+	case generalRole:
+		roleTemplate = "worker-agent-role"
+	case researcherRole, verifierRole, "explorer", "reviewer":
 		researcher, err := prompts.Render("researcher-system", data)
 		if err != nil {
 			return requestPrompt{}, err
@@ -517,6 +524,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	request = project(request)
 	compact := modelCompactor(language)
 	compact.Force = forceCompact || next.NeedsCompaction()
+	compact.OnCompaction = p.onCompaction
 	compact.OnRetry = p.compactionRetry
 	if p.pendingInputs > 0 {
 		compact.PendingFrom = new(max(0, len(history)-p.pendingInputs))

@@ -22,7 +22,7 @@ func validRange(from, until int64) bool {
 }
 
 func requestFilter(f *v1.LogFilter) requestlog.Filter {
-	return requestlog.Filter{From: f.GetFrom(), Until: f.GetUntil(), Account: f.GetAccount(), Model: f.GetModel(), State: f.GetState()}
+	return requestlog.Filter{From: f.GetFrom(), Until: f.GetUntil(), Account: f.GetAccount(), Model: f.GetModel(), State: f.GetState(), Kind: f.GetKind()}
 }
 
 func auditFilter(f *v1.LogFilter, before int64) audit.Filter {
@@ -33,7 +33,7 @@ func asRequest(e requestlog.Entry, labels map[string]string) *v1.RequestLog {
 	msg := &v1.RequestLog{Sequence: e.Sequence, Account: e.Account, Alias: e.Alias, Protocol: e.Protocol, State: e.State, Status: int32(e.Status),
 		StartedAt: e.Started, FinishedAt: e.Finished, AttemptsJson: string(e.Attempts), UsageJson: string(e.Usage), PriceVersion: e.PriceVersion, PriceJson: string(e.Price),
 		InboundProtocol: e.InboundProtocol, AccountReference: accountReference(labels, e.Account, e.AccountName), Tps: e.TPS,
-		PriceName: e.PriceName, Amount: e.Amount, BillingCurrency: e.BillingCurrency,
+		PriceName: e.PriceName, Amount: e.Amount, BillingCurrency: e.BillingCurrency, Kind: e.Kind,
 	}
 	if msg.InboundProtocol == "" {
 		msg.InboundProtocol = e.Protocol
@@ -45,20 +45,20 @@ func asRequest(e requestlog.Entry, labels map[string]string) *v1.RequestLog {
 		u := e.Upstream
 		msg.Upstream = &v1.RequestUpstream{ChannelId: u.Channel, ChannelName: u.ChannelName, Model: u.Model, Protocol: u.Protocol, KeyName: u.KeyName}
 	}
-	msg.InputTokens, msg.OutputTokens, msg.CacheHitRate = loggedTokenUsage(e.Usage)
+	msg.InputTokens, msg.OutputTokens, msg.CacheHitRate, msg.Quantity = loggedUsage(e.Usage)
 	return msg
 }
 
-func loggedTokenUsage(raw json.RawMessage) (input, output *int64, cacheHitRate *float64) {
+func loggedUsage(raw json.RawMessage) (input, output *int64, cacheHitRate *float64, quantity *int64) {
 	var usage requestlog.Usage
 	if len(raw) == 0 || json.Unmarshal(raw, &usage) != nil {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	if usage.Input != nil && usage.Cached != nil && *usage.Input > 0 && *usage.Cached >= 0 && *usage.Cached <= *usage.Input {
 		rate := float64(*usage.Cached) / float64(*usage.Input)
 		cacheHitRate = &rate
 	}
-	return usage.Input, usage.Output, cacheHitRate
+	return usage.Input, usage.Output, cacheHitRate, usage.Quantity
 }
 
 func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.ListRequestLogsRequest]) (*connect.Response[v1.ListRequestLogsResponse], error) {

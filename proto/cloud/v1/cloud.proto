@@ -123,7 +123,7 @@ service CloudService {
   rpc RemoveTrustedDevice(RemoveTrustedDeviceRequest) returns (RemoveTrustedDeviceResponse);
   // ListSecurityHistory paginates recent sign-in and security changes for the current account.
   rpc ListSecurityHistory(ListSecurityHistoryRequest) returns (ListSecurityHistoryResponse);
-  // GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
+  // GetAPIKey returns the current account's model relay API key, replacing an unreadable key unless read_only is set.
   rpc GetAPIKey(GetAPIKeyRequest) returns (GetAPIKeyResponse);
   // RotateAPIKey rotates the model relay API key and returns the new key in this response.
   rpc RotateAPIKey(RotateAPIKeyRequest) returns (RotateAPIKeyResponse);
@@ -248,6 +248,8 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc GetAdminMessageFeedback(GetAdminMessageFeedbackRequest) returns (GetAdminMessageFeedbackResponse);
+  // GetTaskHistory reads a page of a delegated agent transcript.
+  rpc GetTaskHistory(GetTaskHistoryRequest) returns (GetTaskHistoryResponse);
   // GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
   rpc GetToolCallDetails(GetToolCallDetailsRequest) returns (GetToolCallDetailsResponse);
   // GetGoal reads an ordinary conversation's current goal and budget usage.
@@ -426,6 +428,13 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc DiscoverChannelModels(DiscoverChannelModelsRequest) returns (DiscoverChannelModelsResponse);
+  // ListToolChannels lists tool provider instances for administrators.
+  rpc ListToolChannels(ListToolChannelsRequest) returns (ListToolChannelsResponse);
+  // PutToolChannel creates or updates a priced provider instance.
+  rpc PutToolChannel(PutToolChannelRequest) returns (PutToolChannelResponse);
+  // DeleteToolChannel deletes an unreferenced instance.
+  rpc DeleteToolChannel(DeleteToolChannelRequest) returns (DeleteToolChannelResponse);
+
   // ListModelChannels lists model channels and their configuration summaries.
   //
   // Requires administrator privileges.

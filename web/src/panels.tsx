@@ -142,8 +142,8 @@ export function usePagination<T>(first:T) {
   }
 }
 
-export function Filters({children, apply, advanced, variant}: {
-  children: ReactNode; apply: (data: FormData) => void; advanced?: ReactNode; variant?: 'workspace'
+export function Filters({children, apply, advanced, variant, actions}: {
+  children: ReactNode; apply: (data: FormData) => void; advanced?: ReactNode; variant?: 'workspace'; actions?: ReactNode
 }) {
   const [expanded, setExpanded] = useState(false)
   const [error, setError] = useState('')
@@ -166,6 +166,7 @@ export function Filters({children, apply, advanced, variant}: {
         <div className="workspace-filter-main">
           <div className="workspace-filter-fields">{children}</div>
           <div className="workspace-filter-actions">
+            {actions}
             {advanced && <button type="button" className="chip" aria-expanded={expanded} aria-controls={advancedId}
               onClick={() => setExpanded(!expanded)}><SettingsSliderIcon aria-hidden="true" />更多筛选</button>}
             <button type="submit" className="chip">筛选</button>

@@ -20,6 +20,25 @@ func (m recordingSummaryModel) Generate(_ context.Context, call model.Call) (*mo
 	return m.generate(call)
 }
 
+func TestCompactionActivity(t *testing.T) {
+	var activity []bool
+	c := prompt.Compactor{OnCompaction: func(active bool) { activity = append(activity, active) }}
+	m := recordingSummaryModel{generate: func(model.Call) (*model.Response, error) {
+		if !reflect.DeepEqual(activity, []bool{true}) {
+			t.Fatalf("summary started without activity: %v", activity)
+		}
+		return nil, errors.New("summary failed")
+	}}
+	history := []model.Message{submission("original")}
+	if _, err := c.Fit(t.Context(), m, "", history, nil); err != nil || len(activity) != 0 {
+		t.Fatalf("budget check emitted activity: %v, %v", activity, err)
+	}
+	c.Force = true
+	if _, err := c.Fit(t.Context(), m, "", history, nil); err == nil || !reflect.DeepEqual(activity, []bool{true, false}) {
+		t.Fatalf("failed compaction left activity open: %v, %v", activity, err)
+	}
+}
+
 func TestCompactionPendingInputAndThresholds(t *testing.T) {
 	pending := submission("unsent " + strings.Repeat("A", 10_000))
 	history := []model.Message{submission("original"), pending}

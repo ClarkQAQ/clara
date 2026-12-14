@@ -3,6 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { AdminRefreshButton, type AdminHeading } from './admin-components'
+import { requestKindLabels } from './billing-display'
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import type { AccountReference, AuditEntry, LogFilter, RequestLog } from './rpc/cloud/v1/observability_pb'
@@ -21,7 +22,7 @@ import { SettingsGroup, StatusLabel } from './settings-components'
 const maxRequestBodyLimit = 2147483647n
 
 type Filter = Omit<LogFilter,'$typeName'>
-const initialFilter:Filter={from:0n,until:0n,account:'',model:'',state:'',actor:'',action:''}
+const initialFilter:Filter={from:0n,until:0n,account:'',model:'',state:'',actor:'',action:'',kind:''}
 const streamLabels = {
   connecting: '正在连接',
   live: '实时更新',
@@ -47,7 +48,7 @@ function useLogFilters() {
   const page=usePagination(0n)
   function apply(data:FormData) {
     setFilter({from:timeValue(data,'from',timezone,filter.from),until:timeValue(data,'until',timezone,filter.until),account:field(data,'account'),model:field(data,'model'),
-      state:field(data,'state'),actor:field(data,'actor'),action:field(data,'action')})
+      state:field(data,'state'),actor:field(data,'actor'),action:field(data,'action'),kind:field(data,'kind')})
     page.reset()
     setVersion(value=>value+1)
   }
@@ -167,6 +168,7 @@ export function Requests({heading}: {heading: AdminHeading}) {
       <label>账号 ID<input name="account" /></label><label>模型 ID<input name="model" /></label>
     </>} apply={form=>{apply(form);setCalendarEnd('')}}>
       <TimeRange from={filter.from} until={filter.until} endLabel="结束时间（不含，导出或清除时必填）" />
+      <label>类型<select name="kind"><option value="">全部</option>{Object.entries(requestKindLabels).map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select></label>
       <label>状态<select name="state"><option value="">全部</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </Filters>
     <PanelStatus {...panel} />

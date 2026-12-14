@@ -293,8 +293,10 @@ type Conversation struct {
 	Meta *structpb.Struct `protobuf:"bytes,22,opt,name=meta,proto3" json:"meta,omitempty"`
 	// The personalization choice for this temporary conversation. Absent for legacy and saved chats.
 	TemporaryPersonalization *bool `protobuf:"varint,23,opt,name=temporary_personalization,json=temporaryPersonalization,proto3,oneof" json:"temporary_personalization,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Local execution strategy: standard, ultra or persistent.
+	RuntimeMode   string `protobuf:"bytes,24,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Conversation) Reset() {
@@ -479,6 +481,13 @@ func (x *Conversation) GetTemporaryPersonalization() bool {
 		return *x.TemporaryPersonalization
 	}
 	return false
+}
+
+func (x *Conversation) GetRuntimeMode() string {
+	if x != nil {
+		return x.RuntimeMode
+	}
+	return ""
 }
 
 // A workspace file or folder associated with a message.
@@ -1089,8 +1098,10 @@ type Turn struct {
 	ErrorDetail *ErrorDetail `protobuf:"bytes,8,opt,name=error_detail,json=errorDetail,proto3" json:"error_detail,omitempty"`
 	// Terminal event sequence required to continue this turn. Zero when continuation is unavailable.
 	ContinueSequence int64 `protobuf:"varint,9,opt,name=continue_sequence,json=continueSequence,proto3" json:"continue_sequence,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Local execution strategy: standard, ultra or persistent.
+	RuntimeMode   string `protobuf:"bytes,10,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Turn) Reset() {
@@ -1184,6 +1195,13 @@ func (x *Turn) GetContinueSequence() int64 {
 		return x.ContinueSequence
 	}
 	return 0
+}
+
+func (x *Turn) GetRuntimeMode() string {
+	if x != nil {
+		return x.RuntimeMode
+	}
+	return ""
 }
 
 // Summary of a tool call in the timeline.
@@ -3460,7 +3478,9 @@ type ModelSelection struct {
 	// Alias of an available model.
 	Alias string `protobuf:"bytes,1,opt,name=alias,proto3" json:"alias,omitempty"`
 	// Reasoning effort for the selected model.
-	Effort        string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
+	Effort string `protobuf:"bytes,2,opt,name=effort,proto3" json:"effort,omitempty"`
+	// Local execution strategy: standard, ultra or persistent.
+	RuntimeMode   string `protobuf:"bytes,3,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3505,6 +3525,13 @@ func (x *ModelSelection) GetAlias() string {
 func (x *ModelSelection) GetEffort() string {
 	if x != nil {
 		return x.Effort
+	}
+	return ""
+}
+
+func (x *ModelSelection) GetRuntimeMode() string {
+	if x != nil {
+		return x.RuntimeMode
 	}
 	return ""
 }
@@ -6430,7 +6457,9 @@ type SetConversationPresentationRequest struct {
 	// Default reasoning effort. Omit to keep the existing value.
 	ReasoningEffort *string `protobuf:"bytes,6,opt,name=reasoning_effort,json=reasoningEffort,proto3,oneof" json:"reasoning_effort,omitempty"`
 	// Personal Agent avatar file path or preset ID. An empty string clears it.
-	AvatarPath    *string `protobuf:"bytes,7,opt,name=avatar_path,json=avatarPath,proto3,oneof" json:"avatar_path,omitempty"`
+	AvatarPath *string `protobuf:"bytes,7,opt,name=avatar_path,json=avatarPath,proto3,oneof" json:"avatar_path,omitempty"`
+	// Local execution strategy: standard, ultra or persistent.
+	RuntimeMode   *string `protobuf:"bytes,8,opt,name=runtime_mode,json=runtimeMode,proto3,oneof" json:"runtime_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6510,6 +6539,13 @@ func (x *SetConversationPresentationRequest) GetReasoningEffort() string {
 func (x *SetConversationPresentationRequest) GetAvatarPath() string {
 	if x != nil && x.AvatarPath != nil {
 		return *x.AvatarPath
+	}
+	return ""
+}
+
+func (x *SetConversationPresentationRequest) GetRuntimeMode() string {
+	if x != nil && x.RuntimeMode != nil {
+		return *x.RuntimeMode
 	}
 	return ""
 }
@@ -7026,8 +7062,10 @@ type ConversationContextRuntime struct {
 	Running bool `protobuf:"varint,12,opt,name=running,proto3" json:"running,omitempty"`
 	// Whether the estimated request already exceeds the compression threshold.
 	OverCompactionThreshold bool `protobuf:"varint,13,opt,name=over_compaction_threshold,json=overCompactionThreshold,proto3" json:"over_compaction_threshold,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Local execution strategy: standard, ultra or persistent.
+	RuntimeMode   string `protobuf:"bytes,14,opt,name=runtime_mode,json=runtimeMode,proto3" json:"runtime_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConversationContextRuntime) Reset() {
@@ -7149,6 +7187,13 @@ func (x *ConversationContextRuntime) GetOverCompactionThreshold() bool {
 		return x.OverCompactionThreshold
 	}
 	return false
+}
+
+func (x *ConversationContextRuntime) GetRuntimeMode() string {
+	if x != nil {
+		return x.RuntimeMode
+	}
+	return ""
 }
 
 // The latest recorded model usage for a turn.
@@ -7669,11 +7714,139 @@ func (x *ConversationContextTool) GetTruncated() bool {
 	return false
 }
 
+// Read the latest page, an older page, or updates after a known sequence.
+type GetTaskHistoryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Owning conversation.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Stable delegated task ID.
+	TaskId string `protobuf:"bytes,2,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	// Exclusive upper bound for earlier events.
+	Before int64 `protobuf:"varint,3,opt,name=before,proto3" json:"before,omitempty"`
+	// Exclusive lower bound for updates.
+	After         int64 `protobuf:"varint,4,opt,name=after,proto3" json:"after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTaskHistoryRequest) Reset() {
+	*x = GetTaskHistoryRequest{}
+	mi := &file_cloud_v1_conversations_proto_msgTypes[101]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTaskHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTaskHistoryRequest) ProtoMessage() {}
+
+func (x *GetTaskHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_conversations_proto_msgTypes[101]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTaskHistoryRequest.ProtoReflect.Descriptor instead.
+func (*GetTaskHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{101}
+}
+
+func (x *GetTaskHistoryRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetTaskHistoryRequest) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+func (x *GetTaskHistoryRequest) GetBefore() int64 {
+	if x != nil {
+		return x.Before
+	}
+	return 0
+}
+
+func (x *GetTaskHistoryRequest) GetAfter() int64 {
+	if x != nil {
+		return x.After
+	}
+	return 0
+}
+
+// Task events are returned in chronological order.
+type GetTaskHistoryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Each event carries a JSON-encoded task record.
+	Events []*Event `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// Additional records exist in the requested direction.
+	More          bool `protobuf:"varint,2,opt,name=more,proto3" json:"more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTaskHistoryResponse) Reset() {
+	*x = GetTaskHistoryResponse{}
+	mi := &file_cloud_v1_conversations_proto_msgTypes[102]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTaskHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTaskHistoryResponse) ProtoMessage() {}
+
+func (x *GetTaskHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_conversations_proto_msgTypes[102]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTaskHistoryResponse.ProtoReflect.Descriptor instead.
+func (*GetTaskHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{102}
+}
+
+func (x *GetTaskHistoryResponse) GetEvents() []*Event {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *GetTaskHistoryResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
+}
+
 var File_cloud_v1_conversations_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\n" +
-	"\x1ccloud/v1/conversations.proto\x12\bcloud.v1\x1a\x1acloud/v1/preferences.proto\x1a\x1fcloud/v1/knowledge_spaces.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x15cloud/v1/errors.proto\"\x96\x06\n" +
+	"\x1ccloud/v1/conversations.proto\x12\bcloud.v1\x1a\x1acloud/v1/preferences.proto\x1a\x1fcloud/v1/knowledge_spaces.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x15cloud/v1/errors.proto\"\xb9\x06\n" +
 	"\fConversation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
@@ -7700,7 +7873,8 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x13branch_source_title\x18\x14 \x01(\tR\x11branchSourceTitle\x12A\n" +
 	"\x1dbranch_after_message_sequence\x18\x15 \x01(\x03R\x1abranchAfterMessageSequence\x12+\n" +
 	"\x04meta\x18\x16 \x01(\v2\x17.google.protobuf.StructR\x04meta\x12@\n" +
-	"\x19temporary_personalization\x18\x17 \x01(\bH\x00R\x18temporaryPersonalization\x88\x01\x01B\x1c\n" +
+	"\x19temporary_personalization\x18\x17 \x01(\bH\x00R\x18temporaryPersonalization\x88\x01\x01\x12!\n" +
+	"\fruntime_mode\x18\x18 \x01(\tR\vruntimeModeB\x1c\n" +
 	"\x1a_temporary_personalization\"u\n" +
 	"\x0eFileAttachment\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
@@ -7759,7 +7933,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\fProposedPlan\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\tR\x06before\x12\x14\n" +
-	"\x05after\x18\x03 \x01(\tR\x05after\"\xc6\x02\n" +
+	"\x05after\x18\x03 \x01(\tR\x05after\"\xe9\x02\n" +
 	"\x04Turn\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x14\n" +
@@ -7771,7 +7945,9 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\vfinished_at\x18\a \x01(\x03R\n" +
 	"finishedAt\x128\n" +
 	"\ferror_detail\x18\b \x01(\v2\x15.cloud.v1.ErrorDetailR\verrorDetail\x12+\n" +
-	"\x11continue_sequence\x18\t \x01(\x03R\x10continueSequence\"\x91\x01\n" +
+	"\x11continue_sequence\x18\t \x01(\x03R\x10continueSequence\x12!\n" +
+	"\fruntime_mode\x18\n" +
+	" \x01(\tR\vruntimeMode\"\x91\x01\n" +
 	"\fToolActivity\x12#\n" +
 	"\rcall_sequence\x18\x01 \x01(\x03R\fcallSequence\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -7934,10 +8110,11 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\a \x01(\x03R\tstartedAt\x12\x1f\n" +
 	"\vfinished_at\x18\b \x01(\x03R\n" +
-	"finishedAt\">\n" +
+	"finishedAt\"a\n" +
 	"\x0eModelSelection\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x16\n" +
-	"\x06effort\x18\x02 \x01(\tR\x06effort\"7\n" +
+	"\x06effort\x18\x02 \x01(\tR\x06effort\x12!\n" +
+	"\fruntime_mode\x18\x03 \x01(\tR\vruntimeMode\"7\n" +
 	"\rComposerSkill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\"\x8b\x05\n" +
@@ -8137,7 +8314,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x03 \x01(\tR\tmessageId\"\x1e\n" +
-	"\x1cRetryChannelDeliveryResponse\"\xd7\x02\n" +
+	"\x1cRetryChannelDeliveryResponse\"\x90\x03\n" +
 	"\"SetConversationPresentationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\x05title\x18\x02 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x19\n" +
@@ -8147,13 +8324,15 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"modelAlias\x88\x01\x01\x12.\n" +
 	"\x10reasoning_effort\x18\x06 \x01(\tH\x04R\x0freasoningEffort\x88\x01\x01\x12$\n" +
 	"\vavatar_path\x18\a \x01(\tH\x05R\n" +
-	"avatarPath\x88\x01\x01B\b\n" +
+	"avatarPath\x88\x01\x01\x12&\n" +
+	"\fruntime_mode\x18\b \x01(\tH\x06R\vruntimeMode\x88\x01\x01B\b\n" +
 	"\x06_titleB\b\n" +
 	"\x06_colorB\t\n" +
 	"\a_pinnedB\x0e\n" +
 	"\f_model_aliasB\x13\n" +
 	"\x11_reasoning_effortB\x0e\n" +
-	"\f_avatar_path\"a\n" +
+	"\f_avatar_pathB\x0f\n" +
+	"\r_runtime_mode\"a\n" +
 	"#SetConversationPresentationResponse\x12:\n" +
 	"\fconversation\x18\x01 \x01(\v2\x16.cloud.v1.ConversationR\fconversation\"T\n" +
 	"\x13ControlClaraRequest\x12\x0e\n" +
@@ -8199,7 +8378,7 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x0fmatching_tokens\x18\x04 \x01(\x03R\x0ematchingTokens\x12+\n" +
 	"\x11additional_tokens\x18\x05 \x01(\x03R\x10additionalTokens\x12+\n" +
 	"\x11changed_fragments\x18\x06 \x01(\x03R\x10changedFragments\x12%\n" +
-	"\x0echanged_tokens\x18\a \x01(\x03R\rchangedTokens\"\xe1\x06\n" +
+	"\x0echanged_tokens\x18\a \x01(\x03R\rchangedTokens\"\x84\a\n" +
 	"\x1aConversationContextRuntime\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12)\n" +
 	"\x10reasoning_effort\x18\x02 \x01(\tR\x0freasoningEffort\x12\x12\n" +
@@ -8214,7 +8393,8 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	" \x01(\x03H\x06R\x13estimatedToolTokens\x88\x01\x01\x12=\n" +
 	"\x18estimated_message_tokens\x18\v \x01(\x03H\aR\x16estimatedMessageTokens\x88\x01\x01\x12\x18\n" +
 	"\arunning\x18\f \x01(\bR\arunning\x12:\n" +
-	"\x19over_compaction_threshold\x18\r \x01(\bR\x17overCompactionThresholdB\x10\n" +
+	"\x19over_compaction_threshold\x18\r \x01(\bR\x17overCompactionThreshold\x12!\n" +
+	"\fruntime_mode\x18\x0e \x01(\tR\vruntimeModeB\x10\n" +
 	"\x0e_context_limitB\x0f\n" +
 	"\r_output_limitB\x1e\n" +
 	"\x1c_compaction_threshold_tokensB\x1d\n" +
@@ -8271,7 +8451,15 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
 	"\finput_schema\x18\x03 \x01(\tR\vinputSchema\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated*\x97\x01\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated\"n\n" +
+	"\x15GetTaskHistoryRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x16\n" +
+	"\x06before\x18\x03 \x01(\x03R\x06before\x12\x14\n" +
+	"\x05after\x18\x04 \x01(\x03R\x05after\"U\n" +
+	"\x16GetTaskHistoryResponse\x12'\n" +
+	"\x06events\x18\x01 \x03(\v2\x0f.cloud.v1.EventR\x06events\x12\x12\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more*\x97\x01\n" +
 	"\x0fMessageFeedback\x12 \n" +
 	"\x1cMESSAGE_FEEDBACK_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19MESSAGE_FEEDBACK_POSITIVE\x10\x01\x12\x1d\n" +
@@ -8305,7 +8493,7 @@ func file_cloud_v1_conversations_proto_rawDescGZIP() []byte {
 }
 
 var file_cloud_v1_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_cloud_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 102)
+var file_cloud_v1_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 104)
 var file_cloud_v1_conversations_proto_goTypes = []any{
 	(MessageFeedback)(0),                         // 0: cloud.v1.MessageFeedback
 	(TurnMode)(0),                                // 1: cloud.v1.TurnMode
@@ -8412,38 +8600,40 @@ var file_cloud_v1_conversations_proto_goTypes = []any{
 	(*ConversationContextMessage)(nil),           // 102: cloud.v1.ConversationContextMessage
 	(*ConversationContextPart)(nil),              // 103: cloud.v1.ConversationContextPart
 	(*ConversationContextTool)(nil),              // 104: cloud.v1.ConversationContextTool
-	nil,                                          // 105: cloud.v1.AnswerQuestionRequest.AnswersEntry
-	(*structpb.Struct)(nil),                      // 106: google.protobuf.Struct
-	(*ErrorDetail)(nil),                          // 107: cloud.v1.ErrorDetail
-	(*KnowledgeReference)(nil),                   // 108: cloud.v1.KnowledgeReference
-	(*SidebarSettings)(nil),                      // 109: cloud.v1.SidebarSettings
-	(*SidebarState)(nil),                         // 110: cloud.v1.SidebarState
+	(*GetTaskHistoryRequest)(nil),                // 105: cloud.v1.GetTaskHistoryRequest
+	(*GetTaskHistoryResponse)(nil),               // 106: cloud.v1.GetTaskHistoryResponse
+	nil,                                          // 107: cloud.v1.AnswerQuestionRequest.AnswersEntry
+	(*structpb.Struct)(nil),                      // 108: google.protobuf.Struct
+	(*ErrorDetail)(nil),                          // 109: cloud.v1.ErrorDetail
+	(*KnowledgeReference)(nil),                   // 110: cloud.v1.KnowledgeReference
+	(*SidebarSettings)(nil),                      // 111: cloud.v1.SidebarSettings
+	(*SidebarState)(nil),                         // 112: cloud.v1.SidebarState
 }
 var file_cloud_v1_conversations_proto_depIdxs = []int32{
-	106, // 0: cloud.v1.Conversation.meta:type_name -> google.protobuf.Struct
+	108, // 0: cloud.v1.Conversation.meta:type_name -> google.protobuf.Struct
 	5,   // 1: cloud.v1.DelegationCallback.attachments:type_name -> cloud.v1.FileAttachment
-	107, // 2: cloud.v1.DelegationCallback.error_detail:type_name -> cloud.v1.ErrorDetail
+	109, // 2: cloud.v1.DelegationCallback.error_detail:type_name -> cloud.v1.ErrorDetail
 	9,   // 3: cloud.v1.ChatMessage.proposal:type_name -> cloud.v1.ProposedPlan
 	6,   // 4: cloud.v1.ChatMessage.source:type_name -> cloud.v1.MessageSource
 	7,   // 5: cloud.v1.ChatMessage.callback:type_name -> cloud.v1.DelegationCallback
 	0,   // 6: cloud.v1.ChatMessage.feedback:type_name -> cloud.v1.MessageFeedback
-	108, // 7: cloud.v1.ChatMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	108, // 8: cloud.v1.ChatMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	110, // 7: cloud.v1.ChatMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	110, // 8: cloud.v1.ChatMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	5,   // 9: cloud.v1.ChatMessage.attachment:type_name -> cloud.v1.FileAttachment
 	1,   // 10: cloud.v1.Turn.mode:type_name -> cloud.v1.TurnMode
-	107, // 11: cloud.v1.Turn.error_detail:type_name -> cloud.v1.ErrorDetail
+	109, // 11: cloud.v1.Turn.error_detail:type_name -> cloud.v1.ErrorDetail
 	11,  // 12: cloud.v1.Event.tool:type_name -> cloud.v1.ToolActivity
 	8,   // 13: cloud.v1.SearchHit.message:type_name -> cloud.v1.ChatMessage
 	4,   // 14: cloud.v1.ListConversationsResponse.conversations:type_name -> cloud.v1.Conversation
 	16,  // 15: cloud.v1.ListConversationActivityResponse.activities:type_name -> cloud.v1.ConversationActivity
 	4,   // 16: cloud.v1.ConversationWorkspaceEntry.conversation:type_name -> cloud.v1.Conversation
 	16,  // 17: cloud.v1.ConversationWorkspaceEntry.activity:type_name -> cloud.v1.ConversationActivity
-	109, // 18: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
+	111, // 18: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
 	20,  // 19: cloud.v1.ConversationWorkspaceSnapshot.entries:type_name -> cloud.v1.ConversationWorkspaceEntry
-	110, // 20: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
+	112, // 20: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
 	21,  // 21: cloud.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
 	20,  // 22: cloud.v1.ConversationWorkspaceChanges.upserts:type_name -> cloud.v1.ConversationWorkspaceEntry
-	110, // 23: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
+	112, // 23: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
 	21,  // 24: cloud.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
 	2,   // 25: cloud.v1.TimelineSubscriptionError.code:type_name -> cloud.v1.TimelineSubscriptionCode
 	22,  // 26: cloud.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> cloud.v1.ConversationWorkspaceSnapshot
@@ -8451,10 +8641,10 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	12,  // 28: cloud.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> cloud.v1.Event
 	24,  // 29: cloud.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> cloud.v1.TimelineSubscriptionError
 	4,   // 30: cloud.v1.SetConversationLockedResponse.conversation:type_name -> cloud.v1.Conversation
-	106, // 31: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
+	108, // 31: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
 	4,   // 32: cloud.v1.CreateConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	4,   // 33: cloud.v1.SaveTemporaryConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	106, // 34: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
+	108, // 34: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
 	4,   // 35: cloud.v1.UpdateConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	8,   // 36: cloud.v1.GetTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
 	10,  // 37: cloud.v1.GetTimelineResponse.turns:type_name -> cloud.v1.Turn
@@ -8469,23 +8659,23 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	8,   // 46: cloud.v1.TurnFiles.messages:type_name -> cloud.v1.ChatMessage
 	45,  // 47: cloud.v1.SendMessageRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	46,  // 48: cloud.v1.SendMessageRequest.skills:type_name -> cloud.v1.ComposerSkill
-	108, // 49: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	108, // 50: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	110, // 49: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	110, // 50: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	45,  // 51: cloud.v1.RegenerateReplyRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	50,  // 52: cloud.v1.RegenerateReplyRequest.edit:type_name -> cloud.v1.TurnInputEdit
 	45,  // 53: cloud.v1.ContinueTurnRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	5,   // 54: cloud.v1.QueuedMessage.attachments:type_name -> cloud.v1.FileAttachment
 	46,  // 55: cloud.v1.QueuedMessage.skills:type_name -> cloud.v1.ComposerSkill
 	6,   // 56: cloud.v1.QueuedMessage.source:type_name -> cloud.v1.MessageSource
-	108, // 57: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	108, // 58: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	110, // 57: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	110, // 58: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
 	54,  // 59: cloud.v1.MessageQueue.messages:type_name -> cloud.v1.QueuedMessage
 	55,  // 60: cloud.v1.GetMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
 	55,  // 61: cloud.v1.UpdateMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
 	54,  // 62: cloud.v1.UpdateMessageQueueResponse.withdrawn:type_name -> cloud.v1.QueuedMessage
 	12,  // 63: cloud.v1.WatchConversationResponse.event:type_name -> cloud.v1.Event
 	13,  // 64: cloud.v1.SearchMessagesResponse.hits:type_name -> cloud.v1.SearchHit
-	105, // 65: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
+	107, // 65: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
 	4,   // 66: cloud.v1.BranchConversationResponse.conversation:type_name -> cloud.v1.Conversation
 	45,  // 67: cloud.v1.ApprovePlanRequest.model_selection:type_name -> cloud.v1.ModelSelection
 	76,  // 68: cloud.v1.ControlPlanResponse.plan:type_name -> cloud.v1.ConversationPlan
@@ -8505,11 +8695,12 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	101, // 82: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
 	98,  // 83: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
 	103, // 84: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
-	85,  // [85:85] is the sub-list for method output_type
-	85,  // [85:85] is the sub-list for method input_type
-	85,  // [85:85] is the sub-list for extension type_name
-	85,  // [85:85] is the sub-list for extension extendee
-	0,   // [0:85] is the sub-list for field type_name
+	12,  // 85: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
+	86,  // [86:86] is the sub-list for method output_type
+	86,  // [86:86] is the sub-list for method input_type
+	86,  // [86:86] is the sub-list for extension type_name
+	86,  // [86:86] is the sub-list for extension extendee
+	0,   // [0:86] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_conversations_proto_init() }
@@ -8547,7 +8738,7 @@ func file_cloud_v1_conversations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_conversations_proto_rawDesc), len(file_cloud_v1_conversations_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   102,
+			NumMessages:   104,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

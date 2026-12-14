@@ -42,18 +42,37 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		return nil, acp.NewInvalidParams("invalid extension request")
 	}
 	switch strings.TrimPrefix(method, wire.Prefix) {
-	case "session/history":
-		if result, err := h.acpHistory(ctx, req); err == nil {
-			return result, nil
-		} else if value, ok := live.Load(req.SessionID); ok && req.Before <= 0 {
-			chat := value.(*acpConversation).chat
-			if chat.Store.TurnCount() == 0 {
-				return historyView(chat.Store.Meta(), nil, 0), nil
-			}
-			return nil, err
-		} else {
-			return nil, err
+	case "session/task_history":
+		if value, ok := live.Load(req.SessionID); ok {
+			return value.(*acpConversation).chat.Store.TaskHistory(ctx, req)
 		}
+		return session.TaskHistoryPage(ctx, h.Config.Home, req)
+	case "session/history":
+		result, err := h.acpHistory(ctx, req)
+		if value, ok := live.Load(req.SessionID); ok && req.Before <= 0 {
+			chat := value.(*acpConversation).chat
+			if err != nil && chat.Store.TurnCount() == 0 {
+				result, err = historyView(chat.Store.Meta(), nil, 0), nil
+			}
+			if turn := chat.Store.ActiveTurn(); turn != nil {
+				for _, cell := range turn.Cells {
+					if cell.Kind == "team" || cell.Kind == "runtime" {
+						result.Activity = append(result.Activity, wire.Cell{Kind: cell.Kind, Text: cell.Text})
+					}
+				}
+				if retry := chat.retrying.Load(); retry != nil {
+					result.Activity = append(result.Activity, wire.Cell{Kind: "model.retry", Text: jsonText(map[string]int64{
+						"attempt": int64(retry.Attempt), "limit": int64(retry.Limit), "delay_ms": retry.DelayMS,
+					})})
+				}
+			}
+			if chat.compacting.Load() {
+				result.Activity = append(result.Activity, wire.Cell{Kind: "context.compact"})
+			} else if chat.joining.Load() {
+				result.Activity = append(result.Activity, wire.Cell{Kind: "task.wait"})
+			}
+		}
+		return result, err
 	case "session/plan_mode", "session/discard_plan":
 		if !hasClaraPlanExtension(server.ClientCapabilities()) {
 			return nil, acp.NewMethodNotFound(method)

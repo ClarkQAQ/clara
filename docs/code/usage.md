@@ -20,6 +20,8 @@ Type `/` to open the two-column command menu. Use Up/Down to select, Tab to comp
 | Search prompts and slash commands | Ctrl+R, then Up/Down to select and Enter to recall |
 | Search saved conversation messages in the current project | `/search TEXT`, then `/search` for the next page |
 | Select a model and reasoning effort | `/model [name [effort]]` |
+| Toggle proactive parallel delegation | `/ultra` |
+| Toggle Ultra with verification and continued execution | `/persistent` |
 | Review current Git changes without writing | `/review` |
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
 | Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
@@ -137,9 +139,19 @@ Session, event, and background-terminal metadata use RFC3339 JSON timestamps wit
 
 While opening a conversation, Clara shows the MCP server currently connecting and the number of completed attempts. If an optional connection fails, Clara opens the session and prints one warning with the affected servers and their errors. A failure for a server with `required = true` prevents the session from opening. `/mcp` lists enabled servers, their connection results, and tool counts for successful connections. See [MCP server configuration](configuration.md#mcp-servers) to set handshake versions.
 
+## Runtime modes
+
+Select Ultra or Persistent ∞ in the Agent step of `/model` or use the corresponding command. Repeating the command restores the saved ordinary reasoning settings. Each mode uses the highest reasoning level the model explicitly advertises. A model with no advertised levels uses its default.
+
+Ultra directs the Agent to give independent work to multiple children in parallel and integrate their changes. Persistent inherits this strategy and tracks acceptance criteria. A fresh verifier can inspect files and run checks before the answer is shown. If work remains, the Agent prioritizes follow-ups with the original children, delegates independent fixes in parallel and checks the integrated result again in the same turn. A required decision or concrete blocker can end the turn. In Plan mode, both settings delegate investigation only and require approval before implementation.
+
+Keep Clara Code running during a timed wait. After closing the process, reopen the session and use `/continue` in Persistent execution mode to resume unfinished work. For a paused approved plan, use `/continue` in Plan mode.
+
 ## Delegated tasks
 
 Clara delegates only when authorized by the user or applicable instructions. Task names use up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. Standalone `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
+
+The optional `display_name` labels a task in the activity log. Local agents have paths such as `/root/backend`. Send findings to `parent`, address a running sibling by path, or omit the target of `wait_agent` to collect the next local message or completion.
 
 `spawn_agent` returns a task ID for subsequent controls. `subagent_task` waits for one result and keeps the child open. Set `timeout_ms` in milliseconds. After a timeout the child keeps running, so use `list_agents` to check its state and wait again. Use `send_message` to steer running work, `followup_task` to continue finished work, and `interrupt_agent` to interrupt work while keeping the session. Read and verify the result before calling `close_agent`, which ends the task and its descendants. Filesystem changes remain shared.
 

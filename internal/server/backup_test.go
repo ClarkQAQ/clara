@@ -155,11 +155,16 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
 			value.Agent.MaxConcurrentTurns = 13
+			value.Tools.Document = true
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{DefaultTierID: "welcome", Tiers: []billing.Tier{
+		doc, err := source.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: &v1.ToolChannel{Name: "ocr", Kind: "document", Provider: "deepseek", Enabled: true, Secret: proto.String("backup-ocr-key"), Price: "1.5"}}, sourceToken))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{Base: billing.Rights{Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}}, DefaultTierID: "welcome", Tiers: []billing.Tier{
 			{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true},
 		},
 		}); err != nil {
@@ -169,7 +174,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		const selectAll = `{"sections":["accounts","model_channels","models","runtime_settings","billing_catalog","log_retention"]}`
+		const selectAll = `{"sections":["accounts","model_channels","models","tool_channels","runtime_settings","billing_catalog","log_retention"]}`
 		for token, want := range map[string]int{"": http.StatusUnauthorized, memberToken: http.StatusForbidden} {
 			response := backupPost(t, from, "export", token, "application/json", []byte(selectAll))
 			if response.Code != want {
@@ -186,7 +191,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if err != nil || !slices.Equal(file.available(), backupSections) {
 			t.Fatalf("decode export = %v, %v", file.available(), err)
 		}
-		if len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
+		if len(file.Tools) != 1 || file.Tools[0].Key != "backup-ocr-key" || len(file.Channels) != 1 || file.Channels[0].Keys[0].Secret != credential || file.Channels[0].Headers[0].Value != "backup-header-value" ||
 			bytes.Contains(data, []byte(sourceToken)) || bytes.Contains(data, []byte(source.Auth.Config.SecretsConfigKey)) {
 			t.Fatal("backup did not preserve the selected credential values or included deployment credentials")
 		}
@@ -212,6 +217,12 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if err := targetDB.RequestLog.UpdateOneID(oldRequest).SetCreatedAt(time.Now().Add(-72 * time.Hour).UnixMilli()).Exec(ctx); err != nil {
 			t.Fatal(err)
+		}
+
+		catalogOnly := []string{backupCatalog}
+		missing := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, catalogOnly, false, ""), http.StatusOK, "")
+		if len(missing.Issues) != 1 || !missing.Issues[0].Blocking || missing.Issues[0].Reason != "billing_tool_channel_invalid" {
+			t.Fatalf("missing tool channel preview = %+v", missing)
 		}
 
 		modelsOnly := []string{backupModels}
@@ -263,6 +274,25 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		failAudit = false
 		restored := readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, backupSections, true, stale.Fingerprint), http.StatusOK, "")
+		tools, err := target.toolChannelService()
+		if err != nil {
+			t.Fatal(err)
+		}
+		recovered, err := tools.Resolve(ctx, targetAdmin.ID, "document")
+		if err != nil || recovered.Secret != "backup-ocr-key" || recovered.Price != "1.5" {
+			t.Fatalf("tool channel not restored: %v", err)
+		}
+
+		catalogPreview := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, catalogOnly, false, ""), http.StatusOK, "")
+		if len(catalogPreview.Issues) > 0 {
+			t.Fatalf("unexpected catalog issues: %+v", catalogPreview.Issues)
+		}
+		recovered.Price = "2"
+		if _, err := tools.Put(ctx, audit.Actor{Identity: targetAdmin.ID}, recovered, nil); err != nil {
+			t.Fatal(err)
+		}
+		readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, catalogOnly, false, catalogPreview.Fingerprint), http.StatusConflict, "backup_changed")
+
 		if restored.Reauthenticate || target.Auth.Settings.Agent().MaxConcurrentTurns != 13 {
 			t.Fatalf("successful import did not publish settings or kept wrong authentication state: %+v", restored)
 		}

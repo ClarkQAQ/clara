@@ -92,6 +92,7 @@ import (
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/storageterm"
 	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/toolchannel"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/ent/trusteddevice"
@@ -264,6 +265,7 @@ func checkColumn(t, c string) error {
 			storagegrant.Table:                storagegrant.ValidColumn,
 			storageterm.Table:                 storageterm.ValidColumn,
 			submission.Table:                  submission.ValidColumn,
+			toolchannel.Table:                 toolchannel.ValidColumn,
 			trashfile.Table:                   trashfile.ValidColumn,
 			trashitem.Table:                   trashitem.ValidColumn,
 			trusteddevice.Table:               trusteddevice.ValidColumn,

@@ -53,6 +53,8 @@ const (
 	FieldModelAlias = "model_alias"
 	// FieldReasoningEffort holds the string denoting the reasoning_effort field in the database.
 	FieldReasoningEffort = "reasoning_effort"
+	// FieldRuntimeMode holds the string denoting the runtime_mode field in the database.
+	FieldRuntimeMode = "runtime_mode"
 	// FieldPlanMode holds the string denoting the plan_mode field in the database.
 	FieldPlanMode = "plan_mode"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -100,6 +102,7 @@ var Columns = []string{
 	FieldFingerprint,
 	FieldModelAlias,
 	FieldReasoningEffort,
+	FieldRuntimeMode,
 	FieldPlanMode,
 	FieldCreatedAt,
 	FieldSourceAgentID,
@@ -146,6 +149,8 @@ var (
 	DefaultModelAlias string
 	// DefaultReasoningEffort holds the default value on creation for the "reasoning_effort" field.
 	DefaultReasoningEffort string
+	// DefaultRuntimeMode holds the default value on creation for the "runtime_mode" field.
+	DefaultRuntimeMode string
 	// DefaultPlanMode holds the default value on creation for the "plan_mode" field.
 	DefaultPlanMode bool
 	// DefaultSourceAgentID holds the default value on creation for the "source_agent_id" field.
@@ -287,6 +292,11 @@ func ByModelAlias(opts ...sql.OrderTermOption) OrderOption {
 // ByReasoningEffort orders the results by the reasoning_effort field.
 func ByReasoningEffort(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReasoningEffort, opts...).ToFunc()
+}
+
+// ByRuntimeMode orders the results by the runtime_mode field.
+func ByRuntimeMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRuntimeMode, opts...).ToFunc()
 }
 
 // ByPlanMode orders the results by the plan_mode field.

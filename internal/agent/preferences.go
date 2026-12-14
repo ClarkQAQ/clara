@@ -22,8 +22,8 @@ import (
 )
 
 type Presentation struct {
-	Title, Color, ModelAlias, Effort, AvatarPath *string
-	Pinned                                       *bool
+	Title, Color, ModelAlias, Effort, RuntimeMode, AvatarPath *string
+	Pinned                                                    *bool
 }
 
 func (s *Service) SetPresentation(ctx context.Context, account, conversation string, prefs Presentation) (*ent.Conversation, error) {
@@ -38,7 +38,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 				return err
 			}
 		}
-		if value.Locked && (prefs.Title != nil || prefs.Color != nil || prefs.ModelAlias != nil || prefs.Effort != nil || prefs.AvatarPath != nil) {
+		if value.Locked && (prefs.Title != nil || prefs.Color != nil || prefs.ModelAlias != nil || prefs.Effort != nil || prefs.RuntimeMode != nil || prefs.AvatarPath != nil) {
 			return ErrLocked
 		}
 		previous := *value
@@ -92,6 +92,12 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 			}
 			value.AvatarPath = name
 		}
+		if prefs.RuntimeMode != nil {
+			if !validRuntime(*prefs.RuntimeMode, value.Kind == "clara") {
+				return ErrInvalid
+			}
+			value.RuntimeMode = *prefs.RuntimeMode
+		}
 		if prefs.ModelAlias != nil || prefs.Effort != nil {
 			if prefs.ModelAlias != nil {
 				value.ModelAlias = *prefs.ModelAlias
@@ -106,7 +112,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 			}
 		}
 		out, err = tx.Conversation.UpdateOneID(conversation).SetTitle(value.Title).SetColor(value.Color).
-			SetPinned(value.Pinned).SetModelAlias(value.ModelAlias).SetReasoningEffort(value.ReasoningEffort).
+			SetPinned(value.Pinned).SetModelAlias(value.ModelAlias).SetReasoningEffort(value.ReasoningEffort).SetRuntimeMode(value.RuntimeMode).
 			SetAvatarPath(value.AvatarPath).Save(ctx)
 		if err != nil {
 			return err
@@ -115,7 +121,7 @@ func (s *Service) SetPresentation(ctx context.Context, account, conversation str
 			return err
 		}
 		if previous.Title != out.Title || previous.Color != out.Color || previous.Pinned != out.Pinned ||
-			previous.ModelAlias != out.ModelAlias || previous.ReasoningEffort != out.ReasoningEffort || previous.AvatarPath != out.AvatarPath {
+			previous.RuntimeMode != out.RuntimeMode || previous.ModelAlias != out.ModelAlias || previous.ReasoningEffort != out.ReasoningEffort || previous.AvatarPath != out.AvatarPath {
 			entstore.MarkChangeAfterCommit(ctx, tx)
 		}
 		if !value.Temporary {

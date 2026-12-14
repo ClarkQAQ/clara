@@ -15,7 +15,7 @@ func (s *Server) GetConversationContext(ctx context.Context, req *connect.Reques
 	}
 	var choice *agent.ModelSelection
 	if selection := req.Msg.ModelSelection; selection != nil {
-		choice = &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort}
+		choice = &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort, RuntimeMode: selection.RuntimeMode}
 	}
 	var snapshot agent.ContextInspection
 	if req.Msg.SummaryOnly {
@@ -42,7 +42,7 @@ func asContextInspection(snapshot agent.ContextInspection) *v1.GetConversationCo
 	}
 	if snapshot.InspectedAt != 0 {
 		out.Runtime = &v1.ConversationContextRuntime{
-			Model: snapshot.ModelAlias, ReasoningEffort: snapshot.ReasoningEffort, Mode: snapshot.Mode,
+			Model: snapshot.ModelAlias, ReasoningEffort: snapshot.ReasoningEffort, Mode: snapshot.Mode, RuntimeMode: snapshot.RuntimeMode,
 			ContextLimit: positiveContextValue(snapshot.ContextWindow), OutputLimit: positiveContextValue(snapshot.OutputLimit),
 			CompactionThresholdTokens: positiveContextValue(snapshot.CompactionThresholdTokens),
 			CompactionThresholdBytes:  positiveContextValue(snapshot.CompactionThresholdBytes),

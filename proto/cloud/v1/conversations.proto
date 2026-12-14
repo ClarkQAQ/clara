@@ -55,6 +55,8 @@ message Conversation {
   google.protobuf.Struct meta = 22;
   // The personalization choice for this temporary conversation. Absent for legacy and saved chats.
   optional bool temporary_personalization = 23;
+  // Local execution strategy: standard, ultra or persistent.
+  string runtime_mode = 24;
 }
 
 // A workspace file or folder associated with a message.
@@ -211,6 +213,8 @@ message Turn {
   ErrorDetail error_detail = 8;
   // Terminal event sequence required to continue this turn. Zero when continuation is unavailable.
   int64 continue_sequence = 9;
+  // Local execution strategy: standard, ultra or persistent.
+  string runtime_mode = 10;
 }
 
 // Summary of a tool call in the timeline.
@@ -575,6 +579,8 @@ message ModelSelection {
   string alias = 1;
   // Reasoning effort for the selected model.
   string effort = 2;
+  // Local execution strategy: standard, ultra or persistent.
+  string runtime_mode = 3;
 }
 
 // A skill the user selected to load when sending a message.
@@ -1029,6 +1035,8 @@ message SetConversationPresentationRequest {
   optional string reasoning_effort = 6;
   // Personal Agent avatar file path or preset ID. An empty string clears it.
   optional string avatar_path = 7;
+  // Local execution strategy: standard, ultra or persistent.
+  optional string runtime_mode = 8;
 }
 
 // Conversation after updating appearance or model preferences.
@@ -1155,6 +1163,8 @@ message ConversationContextRuntime {
   bool running = 12;
   // Whether the estimated request already exceeds the compression threshold.
   bool over_compaction_threshold = 13;
+  // Local execution strategy: standard, ultra or persistent.
+  string runtime_mode = 14;
 }
 
 // The latest recorded model usage for a turn.
@@ -1249,4 +1259,24 @@ message ConversationContextTool {
   string input_schema = 3;
   // Whether the tool definition preview was truncated.
   bool truncated = 4;
+}
+
+// Read the latest page, an older page, or updates after a known sequence.
+message GetTaskHistoryRequest {
+  // Owning conversation.
+  string id = 1;
+  // Stable delegated task ID.
+  string task_id = 2;
+  // Exclusive upper bound for earlier events.
+  int64 before = 3;
+  // Exclusive lower bound for updates.
+  int64 after = 4;
+}
+
+// Task events are returned in chronological order.
+message GetTaskHistoryResponse {
+  // Each event carries a JSON-encoded task record.
+  repeated Event events = 1;
+  // Additional records exist in the requested direction.
+  bool more = 2;
 }

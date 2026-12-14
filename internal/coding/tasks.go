@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	"clara/pkg/tool"
@@ -36,15 +37,24 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	if spec.Reasoning == "" && (readOnlyRole(role) || tool.InPlanMode(ctx) && spec.Model == "") {
 		effort = c.ModeEffort(prompt.Plan)
 	}
+	if meta.RuntimeMode != "" && spec.Reasoning == "" {
+		effort = core.HighestEffort(c.CurrentConfig().Models[name].SupportedReasoningLevels)
+	}
 	model, err := c.currentModel(ctx, name, effort)
 	if err != nil {
 		return tool.TaskSetup{}, err
 	}
+	if name == "" {
+		name = model.Model()
+	}
 	files := c.Workspace.files()
 	var items []modelapi.AgentTool
 	switch {
-	case readOnlyRole(role):
+	case readOnlyRole(role) || role == "verifier":
 		items = []modelapi.AgentTool{files.List(), files.Stat(), files.Instructions(), files.Read(), files.Glob(), files.Grep()}
+		if scope != nil && readOnlyRole(role) {
+			items = append(items, tool.SendMessage(scope))
+		}
 	case role == "" || role == "general":
 		items = append(files.All(), taskTools(scope)...)
 	default:
@@ -56,14 +66,14 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 		Name, Role    string
 		ForkedHistory bool
 	}{spec.Name, role, spec.Fork})}
-	options := preparation{assignment: &assignment}
-	result := tool.TaskSetup{MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items,
+	options := preparation{assignment: &assignment, task: scope}
+	result := tool.TaskSetup{ModelName: name, RuntimeMode: meta.RuntimeMode, MaxRetries: c.CurrentConfig().Connection().RequestMaxRetries, Model: model, Tools: items,
 		CaptureInput: c.captureInput(prompt.Execute, role, model, items, false, options),
 		PrepareStep:  c.prepare(prompt.Execute, role, model, items, nil, false, options)}
 	result.DynamicToolNames = []string{"image_view", "read_skill", "read_skill_resource"}
 	if readOnlyRole(role) {
 		result.Authorize = func(ctx context.Context, info modelapi.ToolInfo, call modelapi.ToolCall) error {
-			if tool.InPlanMode(ctx) {
+			if tool.InPlanMode(ctx) || info.Name == "send_message" {
 				return nil
 			}
 			err := tool.PlanOnly(ctx, info, call)

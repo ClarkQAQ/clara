@@ -139,6 +139,11 @@ func ReasoningEffort(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldReasoningEffort, v))
 }
 
+// RuntimeMode applies equality check predicate on the "runtime_mode" field. It's identical to RuntimeModeEQ.
+func RuntimeMode(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldRuntimeMode, v))
+}
+
 // GroupID applies equality check predicate on the "group_id" field. It's identical to GroupIDEQ.
 func GroupID(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldGroupID, v))
@@ -837,6 +842,71 @@ func ReasoningEffortEqualFold(v string) predicate.Conversation {
 // ReasoningEffortContainsFold applies the ContainsFold predicate on the "reasoning_effort" field.
 func ReasoningEffortContainsFold(v string) predicate.Conversation {
 	return predicate.Conversation(sql.FieldContainsFold(FieldReasoningEffort, v))
+}
+
+// RuntimeModeEQ applies the EQ predicate on the "runtime_mode" field.
+func RuntimeModeEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldRuntimeMode, v))
+}
+
+// RuntimeModeNEQ applies the NEQ predicate on the "runtime_mode" field.
+func RuntimeModeNEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldRuntimeMode, v))
+}
+
+// RuntimeModeIn applies the In predicate on the "runtime_mode" field.
+func RuntimeModeIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldIn(FieldRuntimeMode, vs...))
+}
+
+// RuntimeModeNotIn applies the NotIn predicate on the "runtime_mode" field.
+func RuntimeModeNotIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotIn(FieldRuntimeMode, vs...))
+}
+
+// RuntimeModeGT applies the GT predicate on the "runtime_mode" field.
+func RuntimeModeGT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGT(FieldRuntimeMode, v))
+}
+
+// RuntimeModeGTE applies the GTE predicate on the "runtime_mode" field.
+func RuntimeModeGTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGTE(FieldRuntimeMode, v))
+}
+
+// RuntimeModeLT applies the LT predicate on the "runtime_mode" field.
+func RuntimeModeLT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLT(FieldRuntimeMode, v))
+}
+
+// RuntimeModeLTE applies the LTE predicate on the "runtime_mode" field.
+func RuntimeModeLTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLTE(FieldRuntimeMode, v))
+}
+
+// RuntimeModeContains applies the Contains predicate on the "runtime_mode" field.
+func RuntimeModeContains(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContains(FieldRuntimeMode, v))
+}
+
+// RuntimeModeHasPrefix applies the HasPrefix predicate on the "runtime_mode" field.
+func RuntimeModeHasPrefix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasPrefix(FieldRuntimeMode, v))
+}
+
+// RuntimeModeHasSuffix applies the HasSuffix predicate on the "runtime_mode" field.
+func RuntimeModeHasSuffix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasSuffix(FieldRuntimeMode, v))
+}
+
+// RuntimeModeEqualFold applies the EqualFold predicate on the "runtime_mode" field.
+func RuntimeModeEqualFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEqualFold(FieldRuntimeMode, v))
+}
+
+// RuntimeModeContainsFold applies the ContainsFold predicate on the "runtime_mode" field.
+func RuntimeModeContainsFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContainsFold(FieldRuntimeMode, v))
 }
 
 // GroupIDEQ applies the EQ predicate on the "group_id" field.

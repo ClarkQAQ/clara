@@ -1972,9 +1972,11 @@ func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{35}
 }
 
-// Gets the model relay API key for the current account, replacing an unreadable key if necessary.
+// Gets the model relay API key for the current account.
 type GetAPIKeyRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Return available metadata without creating or replacing an unreadable key.
+	ReadOnly      bool `protobuf:"varint,1,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2009,6 +2011,13 @@ func (*GetAPIKeyRequest) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_accounts_proto_rawDescGZIP(), []int{36}
 }
 
+func (x *GetAPIKeyRequest) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
 // Current model relay API key and its metadata.
 type GetAPIKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2016,7 +2025,7 @@ type GetAPIKeyResponse struct {
 	LastFour string `protobuf:"bytes,1,opt,name=last_four,json=lastFour,proto3" json:"last_four,omitempty"`
 	// Key creation time in Unix milliseconds.
 	CreatedAt int64 `protobuf:"varint,2,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// Full model relay API key.
+	// Full model relay API key, empty if unavailable on a read-only request.
 	Token         string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3182,8 +3191,9 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"nextCursor\"&\n" +
 	"\x14RevokeSessionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15RevokeSessionResponse\"\x12\n" +
-	"\x10GetAPIKeyRequest\"e\n" +
+	"\x15RevokeSessionResponse\"/\n" +
+	"\x10GetAPIKeyRequest\x12\x1b\n" +
+	"\tread_only\x18\x01 \x01(\bR\breadOnly\"e\n" +
 	"\x11GetAPIKeyResponse\x12\x1b\n" +
 	"\tlast_four\x18\x01 \x01(\tR\blastFour\x12\x1d\n" +
 	"\n" +

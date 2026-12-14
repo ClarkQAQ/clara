@@ -28,11 +28,10 @@ function shareDestination(preview: Preview) {
   if (preview.entryId && preview.status !== 'owner') return sharedStoragePath(preview.entryId)
 }
 
-export function ShareLanding({token, identity, login, notices, open, onSessionExpired}: {
+export function ShareLanding({token, identity, login, open, onSessionExpired}: {
   token?: string
   identity?: string
   login: ReactNode
-  notices: ReactNode
   open: (destination: string) => void
   onSessionExpired: () => void
 }) {
@@ -105,7 +104,6 @@ export function ShareLanding({token, identity, login, notices, open, onSessionEx
           <h1 id="share-invite-title">{preview?.name || '分享邀请'}</h1>
         </div>
       </header>
-      {notices}
       {preview?.name && (preview.ownerName || role) && <dl className="share-landing-details">
         {preview.ownerName && <div><dt>所有者</dt><dd>{preview.ownerName}</dd></div>}
         {role && <div><dt>权限</dt><dd>{role}</dd></div>}

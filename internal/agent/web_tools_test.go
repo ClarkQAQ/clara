@@ -10,32 +10,33 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"clara/internal/audit"
 	"clara/internal/db/ent/event"
-	"clara/internal/websearch"
+	logrow "clara/internal/db/ent/requestlog"
+	"clara/internal/testutil/toolfixture"
+	"clara/internal/toolchannel"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
 func TestWebToolsByAgentRole(t *testing.T) {
-	s := testService(t)
 	for _, configuration := range []struct {
 		name         string
-		config       websearch.Config
+		provider     string
 		fetchEnabled bool
 		wantSearch   bool
 		wantFetch    bool
 	}{
 		{name: "unconfigured", fetchEnabled: true},
-		{name: "search only", config: websearch.Config{Provider: websearch.ProviderOpenSERP, OpenSERPBaseURL: "https://example.com"}, wantSearch: true},
-		{name: "search and fetch", config: websearch.Config{Provider: websearch.ProviderDeepSeek, DeepSeekAPIKey: "test"},
+		{name: "search only", provider: "openserp", wantSearch: true},
+		{name: "search and fetch", provider: "deepseek",
 			fetchEnabled: true, wantSearch: true, wantFetch: true},
 	} {
 		t.Run(configuration.name, func(t *testing.T) {
-			client, err := websearch.New(configuration.config)
-			if err != nil {
-				t.Fatal(err)
+			s := testService(t)
+			if configuration.provider != "" {
+				s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{Kind: toolchannel.Search, Provider: configuration.provider, Endpoint: "https://example.com", FetchEnabled: configuration.fetchEnabled})
 			}
-			s.WebSearch, s.WebFetchEnabled = client, configuration.fetchEnabled
 			for _, mode := range []struct {
 				name string
 				job  job
@@ -45,7 +46,11 @@ func TestWebToolsByAgentRole(t *testing.T) {
 				{"plan", job{kind: "ordinary", plan: true}},
 			} {
 				t.Run(mode.name, func(t *testing.T) {
-					tools, _ := s.assembleTools(mode.job)
+					mode.job.account = "one"
+					tools, _, err := s.prepareTools(t.Context(), &mode.job)
+					if err != nil {
+						t.Fatal(err)
+					}
 					available := make(map[string]model.ToolInfo)
 					for _, item := range tools {
 						info := item.Info()
@@ -56,6 +61,9 @@ func TestWebToolsByAgentRole(t *testing.T) {
 						if found != want || found && info.Effect != tool.EffectRead {
 							t.Errorf("%s advertised = %t, effect = %q, want advertised = %t and read-only when present", name, found, info.Effect, want)
 						}
+					}
+					if search, found := available["web_search"]; found && strings.Contains(search.Description, "site:example.com") != (configuration.provider == "deepseek") {
+						t.Error("search syntax does not match the selected provider")
 					}
 					if search, found := available["web_search"]; found && strings.Contains(search.Description, "web_fetch") != configuration.wantFetch {
 						t.Errorf("search description does not match fetch availability: %q", search.Description)
@@ -105,11 +113,7 @@ func TestWebSearchAndFetchReachAgent(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	s := testService(t)
-	client, err := websearch.New(websearch.Config{Provider: websearch.ProviderDeepSeek, DeepSeekBaseURL: upstream.URL, DeepSeekAPIKey: "web-tool-test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.WebSearch, s.WebFetchEnabled = client, true
+	s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{Kind: toolchannel.Search, Provider: "deepseek", Endpoint: upstream.URL, Secret: "web-tool-test", FetchEnabled: true})
 	chat := ordinaryTest(t, s)
 	submitTest(t, s, chat.ID, "Search and read the top page", "steer")
 	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
@@ -162,11 +166,7 @@ func TestResearcherCanSearchWeb(t *testing.T) {
 	}))
 	t.Cleanup(upstream.Close)
 	s := testService(t)
-	client, err := websearch.New(websearch.Config{Provider: websearch.ProviderOpenSERP, OpenSERPBaseURL: upstream.URL})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.WebSearch = client
+	s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{Kind: toolchannel.Search, Provider: "openserp", Endpoint: upstream.URL})
 	chat := ordinaryTest(t, s)
 	submitTest(t, s, chat.ID, "Delegate source research", "steer")
 	language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
@@ -209,12 +209,13 @@ func TestWebSearchRejectsInvalidArgumentsBeforeRequest(t *testing.T) {
 		_, _ = w.Write([]byte(`{"results":[]}`))
 	}))
 	t.Cleanup(upstream.Close)
-	client, err := websearch.New(websearch.Config{Provider: websearch.ProviderOpenSERP, OpenSERPBaseURL: upstream.URL})
-	if err != nil {
+	s := testService(t)
+	s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{Kind: toolchannel.Search, Provider: "openserp", Endpoint: upstream.URL})
+	j := job{account: "one", kind: "ordinary"}
+	if _, _, err := s.prepareTools(t.Context(), &j); err != nil {
 		t.Fatal(err)
 	}
-	s := Service{WebSearch: client}
-	available := s.webTools()
+	available := j.web
 	if len(available) != 1 || available[0].Info().Name != "web_search" {
 		t.Fatal("expected only web_search")
 	}
@@ -243,12 +244,13 @@ func TestWebFetchTruncatesMarkdownOnRuneBoundary(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"title": "Long page", "markdown": page})
 	}))
 	t.Cleanup(upstream.Close)
-	client, err := websearch.New(websearch.Config{Provider: websearch.ProviderOpenSERP, OpenSERPBaseURL: upstream.URL})
-	if err != nil {
+	s := testService(t)
+	s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{Kind: toolchannel.Search, Provider: "openserp", Endpoint: upstream.URL, FetchEnabled: true})
+	j := job{account: "one", kind: "ordinary"}
+	if _, _, err := s.prepareTools(t.Context(), &j); err != nil {
 		t.Fatal(err)
 	}
-	s := Service{WebSearch: client, WebFetchEnabled: true}
-	for _, item := range s.webTools() {
+	for _, item := range j.web {
 		if item.Info().Name != "web_fetch" {
 			continue
 		}
@@ -266,4 +268,64 @@ func webFixtureCall(name, input string) model.StreamResponse {
 		model.StreamPart{Type: model.StreamPartTypeToolCall, ID: name + "-fixture", ToolCallName: name, ToolCallInput: input},
 		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 	)
+}
+
+func TestSearchChargesPerSuccessfulRequestAndRechecksFetch(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		switch r.URL.Path {
+		case "/mega/search":
+			if r.URL.Query().Get("text") == "empty" {
+				w.Write([]byte(`{"results":[]}`))
+			} else {
+				w.Write([]byte(`{"results":[{"type":"organic","url":"https://one.example.org"},{"type":"organic","url":"https://two.example.org"}]}`))
+			}
+		case "/extract":
+			w.Write([]byte(`{"markdown":"page"}`))
+		default:
+			t.Errorf("unexpected request to %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	s := testService(t)
+	ctx := t.Context()
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Search, Provider: "openserp", Endpoint: server.URL, FetchEnabled: true, Price: "5", FetchPrice: "3"})
+	j := job{account: "one", kind: "ordinary"}
+	items, _, err := s.prepareTools(ctx, &j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	search := knowledgeFixtureTool(t, items, "web_search")
+	fetch := knowledgeFixtureTool(t, items, "web_fetch")
+	fetchCall := model.ToolCall{Name: "web_fetch", Input: `{"url":"https://one.example.org"}`}
+	for _, query := range []string{"empty", "match"} {
+		result, err := search.Run(ctx, model.ToolCall{Name: "web_search", Input: `{"query":"` + query + `"}`})
+		if err != nil || result.IsError {
+			t.Fatalf("search %s: %+v, %v", query, result, err)
+		}
+	}
+	if result, err := fetch.Run(ctx, fetchCall); err != nil || result.IsError {
+		t.Fatalf("fetch: %+v, %v", result, err)
+	}
+	channel, err := s.ToolChannels.Resolve(ctx, "one", toolchannel.Search)
+	if err != nil {
+		t.Fatal(err)
+	}
+	channel.FetchEnabled = false
+	if _, err := s.ToolChannels.Put(ctx, audit.Actor{Identity: "fixture"}, channel, nil); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := fetch.Run(ctx, fetchCall); err != nil || !result.IsError {
+		t.Fatalf("disabled fetch: %+v, %v", result, err)
+	}
+	logs, err := s.DB.RequestLog.Query().Where(logrow.ProtocolEQ("tool")).Order(logrow.ByID()).All(ctx)
+	if err != nil || len(logs) != 3 || calls.Load() != 3 {
+		t.Fatalf("requests = %d, logs = %v, %v", calls.Load(), logs, err)
+	}
+	for i, want := range []string{"0", "0.005", "0.003"} {
+		if logs[i].Amount == nil || *logs[i].Amount != want {
+			t.Fatalf("request %d: %+v", i, logs[i])
+		}
+	}
 }

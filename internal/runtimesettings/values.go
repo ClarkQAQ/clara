@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -17,12 +16,18 @@ var (
 	ErrInvalid  = apperror.New("settings_invalid", "Invalid settings")
 )
 
+type Tools struct {
+	Search   bool `json:"search"`
+	Speech   bool `json:"speech"`
+	Document bool `json:"document"`
+}
+
 type Values struct {
+	Tools    Tools   `json:"tools"`
 	Revision int64   `json:"revision"`
 	Account  Account `json:"account"`
 	Agent    Agent   `json:"agent"`
 	Storage  Storage `json:"storage"`
-	Speech   Speech  `json:"speech"`
 }
 
 type Account struct {
@@ -77,19 +82,17 @@ func Defaults() Values {
 			MaxFileBytes:   32 << 20,
 			TrashRetention: 7 * 24 * time.Hour,
 		},
-		Speech: Speech{
-			Instruction:    defaultSpeechInstruction,
-			CFGScale:       1,
-			Seed:           42,
-			RequestTimeout: 10 * time.Minute,
-			MaxAudioBytes:  256 << 20,
-		},
 	}
 }
 
-func (v Values) clone() Values {
-	v.Speech.Voices = slices.Clone(v.Speech.Voices)
-	return v
+func DefaultSpeech() Speech {
+	return Speech{
+		Instruction:    defaultSpeechInstruction,
+		CFGScale:       1,
+		Seed:           42,
+		RequestTimeout: 10 * time.Minute,
+		MaxAudioBytes:  256 << 20,
+	}
 }
 
 func (v *Values) normalize() error {
@@ -104,21 +107,28 @@ func (v *Values) normalize() error {
 		{v.Agent.QuotaConcurrentTurns < 0, "settings_account_concurrency_invalid", "Account concurrent turn limit cannot be negative"},
 		{v.Storage.MaxFileBytes < 1, "settings_max_file_size_invalid", "Maximum file size must be at least 1 byte"},
 		{v.Storage.TrashRetention < time.Millisecond, "settings_trash_retention_invalid", "Trash retention must be at least 1 millisecond"},
-		{math.IsNaN(v.Speech.CFGScale) || math.IsInf(v.Speech.CFGScale, 0) || v.Speech.CFGScale < 0, "settings_speech_guidance_invalid", "Speech guidance scale must be a finite nonnegative number"},
-		{v.Speech.RequestTimeout <= 0, "settings_speech_timeout_invalid", "Speech request timeout must be greater than zero"},
-		{v.Speech.MaxAudioBytes < 0, "settings_max_audio_size_invalid", "Maximum speech audio size cannot be negative"},
 	} {
 		if rule.invalid {
 			return apperror.Wrap(ErrInvalid, rule.reason, rule.message, nil)
 		}
 	}
-	if err := v.Speech.normalize(); err != nil {
-		return err
-	}
 	return nil
 }
 
-func (s *Speech) normalize() error {
+func (s *Speech) Normalize() error {
+	for _, rule := range []struct {
+		invalid bool
+		reason  string
+		message string
+	}{
+		{math.IsNaN(s.CFGScale) || math.IsInf(s.CFGScale, 0) || s.CFGScale < 0, "settings_speech_guidance_invalid", "Speech guidance scale must be a finite nonnegative number"},
+		{s.RequestTimeout <= 0, "settings_speech_timeout_invalid", "Speech request timeout must be greater than zero"},
+		{s.MaxAudioBytes < 0, "settings_max_audio_size_invalid", "Maximum speech audio size cannot be negative"},
+	} {
+		if rule.invalid {
+			return apperror.Wrap(ErrInvalid, rule.reason, rule.message, nil)
+		}
+	}
 	s.Instruction = strings.TrimSpace(s.Instruction)
 	if s.Instruction == "" {
 		s.Instruction = defaultSpeechInstruction

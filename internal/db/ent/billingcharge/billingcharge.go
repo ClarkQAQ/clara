@@ -24,6 +24,10 @@ const (
 	FieldQuotaAmount = "quota_amount"
 	// FieldBalanceAmount holds the string denoting the balance_amount field in the database.
 	FieldBalanceAmount = "balance_amount"
+	// FieldKind holds the string denoting the kind field in the database.
+	FieldKind = "kind"
+	// FieldQuantity holds the string denoting the quantity field in the database.
+	FieldQuantity = "quantity"
 	// FieldModelAlias holds the string denoting the model_alias field in the database.
 	FieldModelAlias = "model_alias"
 	// FieldBalanceAfter holds the string denoting the balance_after field in the database.
@@ -54,6 +58,8 @@ var Columns = []string{
 	FieldAmount,
 	FieldQuotaAmount,
 	FieldBalanceAmount,
+	FieldKind,
+	FieldQuantity,
 	FieldModelAlias,
 	FieldBalanceAfter,
 	FieldCreatedAt,
@@ -70,6 +76,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultKind holds the default value on creation for the "kind" field.
+	DefaultKind string
+	// DefaultQuantity holds the default value on creation for the "quantity" field.
+	DefaultQuantity int64
 	// DefaultModelAlias holds the default value on creation for the "model_alias" field.
 	DefaultModelAlias string
 	// DefaultBalanceAfter holds the default value on creation for the "balance_after" field.
@@ -112,6 +122,16 @@ func ByQuotaAmount(opts ...sql.OrderTermOption) OrderOption {
 // ByBalanceAmount orders the results by the balance_amount field.
 func ByBalanceAmount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBalanceAmount, opts...).ToFunc()
+}
+
+// ByKind orders the results by the kind field.
+func ByKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByQuantity orders the results by the quantity field.
+func ByQuantity(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldQuantity, opts...).ToFunc()
 }
 
 // ByModelAlias orders the results by the model_alias field.

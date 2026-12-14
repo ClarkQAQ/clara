@@ -13,7 +13,6 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
-	"clara/internal/speech"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -122,7 +121,7 @@ func TestConversationSpeechDoesNotOutliveDeletion(t *testing.T) {
 		_, _ = w.Write([]byte{1, 0, 2, 0})
 	}))
 	t.Cleanup(upstream.Close)
-	s.Speech = speech.New(config.Env{SpeechHTTPURL: upstream.URL, SpeechVoices: []string{"test:voice"}, SpeechRequestTimeout: 2 * time.Second})
+	enableTestSpeech(t, s, upstream.URL)
 	name, err := s.Synthesize(ctx, "one", chat.ID, "", "hello")
 	if err != nil {
 		t.Fatal(err)

@@ -63,6 +63,17 @@ func TestAccountAPIKeyConnect(t *testing.T) {
 		}
 		adminKey := get(admin.Msg.Token).Token
 		previous := get(signedIn.Msg.Token).Token
+		lookup := func() *v1.GetAPIKeyResponse {
+			t.Helper()
+			key, err := client.GetAPIKey(ctx, preferenceRequest(&v1.GetAPIKeyRequest{ReadOnly: true}, signedIn.Msg.Token))
+			if err != nil || key.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("read-only key lookup: %v", err)
+			}
+			return key.Msg
+		}
+		if key := lookup(); key.Token != previous || key.LastFour != previous[66:] {
+			t.Fatal("read-only lookup did not return the current readable key")
+		}
 		if adminKey == previous || previous != get(delegated).Token {
 			t.Fatal("the returned key does not belong to the active account")
 		}
@@ -95,6 +106,9 @@ func TestAccountAPIKeyConnect(t *testing.T) {
 			t.Fatal(err)
 		}
 		legacy := rotated.Msg.Token
+		if key := lookup(); key.Token != "" || key.LastFour != legacy[66:] || key.CreatedAt == 0 {
+			t.Fatal("read-only lookup did not preserve digest-only key metadata")
+		}
 		if _, err := client.GetAPIKey(ctx, preferenceRequest(&v1.GetAPIKeyRequest{}, legacy)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Fatal("relay credential unexpectedly authorized replacement of a digest-only key")
 		}

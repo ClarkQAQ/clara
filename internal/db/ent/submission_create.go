@@ -217,6 +217,20 @@ func (_c *SubmissionCreate) SetNillableReasoningEffort(v *string) *SubmissionCre
 	return _c
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_c *SubmissionCreate) SetRuntimeMode(v string) *SubmissionCreate {
+	_c.mutation.SetRuntimeMode(v)
+	return _c
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_c *SubmissionCreate) SetNillableRuntimeMode(v *string) *SubmissionCreate {
+	if v != nil {
+		_c.SetRuntimeMode(*v)
+	}
+	return _c
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (_c *SubmissionCreate) SetPlanMode(v bool) *SubmissionCreate {
 	_c.mutation.SetPlanMode(v)
@@ -381,6 +395,10 @@ func (_c *SubmissionCreate) defaults() {
 		v := submission.DefaultReasoningEffort
 		_c.mutation.SetReasoningEffort(v)
 	}
+	if _, ok := _c.mutation.RuntimeMode(); !ok {
+		v := submission.DefaultRuntimeMode
+		_c.mutation.SetRuntimeMode(v)
+	}
 	if _, ok := _c.mutation.PlanMode(); !ok {
 		v := submission.DefaultPlanMode
 		_c.mutation.SetPlanMode(v)
@@ -461,6 +479,9 @@ func (_c *SubmissionCreate) check() error {
 	}
 	if _, ok := _c.mutation.ReasoningEffort(); !ok {
 		return &ValidationError{Name: "reasoning_effort", err: errors.New(`ent: missing required field "Submission.reasoning_effort"`)}
+	}
+	if _, ok := _c.mutation.RuntimeMode(); !ok {
+		return &ValidationError{Name: "runtime_mode", err: errors.New(`ent: missing required field "Submission.runtime_mode"`)}
 	}
 	if _, ok := _c.mutation.PlanMode(); !ok {
 		return &ValidationError{Name: "plan_mode", err: errors.New(`ent: missing required field "Submission.plan_mode"`)}
@@ -584,6 +605,10 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReasoningEffort(); ok {
 		_spec.SetField(submission.FieldReasoningEffort, field.TypeString, value)
 		_node.ReasoningEffort = value
+	}
+	if value, ok := _c.mutation.RuntimeMode(); ok {
+		_spec.SetField(submission.FieldRuntimeMode, field.TypeString, value)
+		_node.RuntimeMode = value
 	}
 	if value, ok := _c.mutation.PlanMode(); ok {
 		_spec.SetField(submission.FieldPlanMode, field.TypeBool, value)
@@ -911,6 +936,18 @@ func (u *SubmissionUpsert) SetReasoningEffort(v string) *SubmissionUpsert {
 // UpdateReasoningEffort sets the "reasoning_effort" field to the value that was provided on create.
 func (u *SubmissionUpsert) UpdateReasoningEffort() *SubmissionUpsert {
 	u.SetExcluded(submission.FieldReasoningEffort)
+	return u
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *SubmissionUpsert) SetRuntimeMode(v string) *SubmissionUpsert {
+	u.Set(submission.FieldRuntimeMode, v)
+	return u
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateRuntimeMode() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldRuntimeMode)
 	return u
 }
 
@@ -1305,6 +1342,20 @@ func (u *SubmissionUpsertOne) SetReasoningEffort(v string) *SubmissionUpsertOne 
 func (u *SubmissionUpsertOne) UpdateReasoningEffort() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateReasoningEffort()
+	})
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *SubmissionUpsertOne) SetRuntimeMode(v string) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetRuntimeMode(v)
+	})
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateRuntimeMode() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateRuntimeMode()
 	})
 }
 
@@ -1876,6 +1927,20 @@ func (u *SubmissionUpsertBulk) SetReasoningEffort(v string) *SubmissionUpsertBul
 func (u *SubmissionUpsertBulk) UpdateReasoningEffort() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateReasoningEffort()
+	})
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (u *SubmissionUpsertBulk) SetRuntimeMode(v string) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetRuntimeMode(v)
+	})
+}
+
+// UpdateRuntimeMode sets the "runtime_mode" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateRuntimeMode() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateRuntimeMode()
 	})
 }
 

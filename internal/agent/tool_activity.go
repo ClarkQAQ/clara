@@ -39,7 +39,7 @@ func clipActivity(value string, limit int) (string, bool) {
 
 func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCallContent) (int64, error) {
 	var args struct {
-		Cmd, Path, Query, Pattern, URL, Term, Name string
+		Cmd, Path, Query, Pattern, URL, Term, Name, Voice string
 	}
 	_ = json.Unmarshal([]byte(call.Input), &args)
 	activity := ToolActivity{Name: call.ToolName, Category: "tool", Status: "running"}
@@ -55,6 +55,12 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	case "grep", "glob", "search", "message_search":
 		activity.Category = "search"
 		label = strings.TrimSpace(strings.Join([]string{args.Path, args.Query, args.Pattern, args.Term}, " "))
+	case documentToolName:
+		activity.Category, label = "document", args.Path
+	case pdfReadToolName:
+		activity.Category, label = "pdf", args.Path
+	case "speech_generate":
+		activity.Category, label = "speech", args.Voice
 	case "web_search", "web_fetch", "web_search_preview":
 		activity.Category, label = "web", args.URL
 		if label == "" {
@@ -167,6 +173,9 @@ func (s *Service) ToolCallDetails(ctx context.Context, account, id string, seque
 func toolProgress(messages []model.Message) string {
 	var text strings.Builder
 	for _, message := range messages {
+		if message.Role != model.MessageRoleAssistant {
+			continue
+		}
 		for _, part := range message.Content {
 			if value, ok := model.AsMessagePart[model.TextPart](part); ok {
 				text.WriteString(value.Text)

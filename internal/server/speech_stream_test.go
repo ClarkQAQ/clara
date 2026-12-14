@@ -3,18 +3,23 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"clara/internal/agent"
 	"clara/internal/apipath"
+	"clara/internal/audit"
+	"clara/internal/db/ent/billingcharge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/runtimesettings"
-	"clara/internal/speech"
+	"clara/internal/testutil/toolfixture"
+	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 )
 
@@ -175,7 +180,7 @@ func TestSpeechStreamUsesConnectTerminalErrors(t *testing.T) {
 	}
 }
 
-func TestSpeechStreamKeepsItsRuntimeVoiceSnapshot(t *testing.T) {
+func TestSpeechStreamKeepsItsChannelSnapshot(t *testing.T) {
 	type synthesis struct{ voice, instruction string }
 	requests := make(chan synthesis, 2)
 	releaseFirst := make(chan struct{})
@@ -232,18 +237,15 @@ func TestSpeechStreamKeepsItsRuntimeVoiceSnapshot(t *testing.T) {
 		t.Fatal("initial stream did not reach Breeze")
 	}
 
-	settings, err := client.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, token))
+	channels := fixture.app.Agents.ToolChannels
+	channel, err := channels.Resolve(ctx, "one", toolchannel.Speech)
 	if err != nil {
 		t.Fatal(err)
 	}
-	update := &v1.UpdateRuntimeSettingsRequest{
-		Revision: settings.Msg.Settings.Revision,
-		Group: &v1.UpdateRuntimeSettingsRequest_Speech{Speech: &v1.RuntimeSpeechSettings{
-			Voices: []*v1.RuntimeSpeechVoice{{Alias: "\u9ed8\u8ba4", Id: "voice-b"}}, DefaultVoice: "\u9ed8\u8ba4",
-			Instruction: "Read softly.", CfgScale: 1, Seed: 42, RequestTimeout: "4s", MaxAudioBytes: 1024,
-		}},
-	}
-	if _, err := client.UpdateRuntimeSettings(ctx, preferenceRequest(update, token)); err != nil {
+	channel.Voice.Voices[0].ID = "voice-b"
+	channel.Voice.Instruction = "Read softly."
+	channel.Voice.RequestTimeout = 4 * time.Second
+	if _, err := channels.Put(ctx, audit.Actor{Identity: "one"}, channel, nil); err != nil {
 		t.Fatal(err)
 	}
 	after, err := client.GetSpeech(ctx, preferenceRequest(&v1.GetSpeechRequest{}, token))
@@ -283,21 +285,15 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	cfg := app.Auth.Config
-	cfg.SpeechHTTPURL = upstreamURL
-	cfg.SpeechWSURL = upstreamURL + "/unsupported-websocket"
-	app.Auth.Config = cfg
-	defaults := runtimesettings.Defaults()
-	defaults.Speech.Voices = []runtimesettings.Voice{{Alias: "\u9ed8\u8ba4", ID: "voice-a"}}
-	defaults.Speech.Instruction = "Read steadily."
-	defaults.Speech.RequestTimeout = 5 * time.Second
-	settings, err := runtimesettings.OpenWithDefaults(ctx, app.Auth.DB, defaults)
-	if err != nil {
-		t.Fatal(err)
-	}
-	app.Auth.Settings = settings
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
-	app.Agents.SpeechRuntime = speech.NewRuntime(settings, cfg.SpeechHTTPURL, cfg.SpeechWSURL)
-	t.Cleanup(app.Agents.SpeechRuntime.Close)
+	app.Agents.ToolChannels = toolfixture.Enable(t, app.Auth.DB, toolchannel.Channel{
+		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: upstreamURL, WSURL: upstreamURL + "/unsupported-websocket",
+		Voice: runtimesettings.Speech{
+			Voices:      []runtimesettings.Voice{{Alias: "默认", ID: "voice-a"}},
+			Instruction: "Read steadily.", RequestTimeout: 5 * time.Second,
+		},
+	})
+	app.Auth.Settings = app.Agents.ToolChannels.Settings
 
 	chat, err := app.Agents.Create(ctx, "one", "\u8bed\u97f3\u9a8c\u6536", false)
 	if err != nil {
@@ -349,4 +345,90 @@ func requireSpeechStreamEnd(t *testing.T, stream *connect.ServerStreamForClient[
 		t.Fatalf("stream terminal error = %v, want code %v", err, want)
 	}
 	return err
+}
+
+func TestSpeechChannelPreferencesAndCharges(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var input struct {
+			Voice string `json:"voice_id"`
+		}
+		if r.URL.Path != "/v1/tools/tts" || r.Header.Get("Authorization") != "Bearer test-key" ||
+			json.NewDecoder(r.Body).Decode(&input) != nil || input.Voice != "tide" {
+			t.Error("unexpected synthesis request")
+		}
+		w.Header().Set("Content-Type", "audio/pcm")
+		_, _ = w.Write([]byte{1, 0})
+	}))
+	t.Cleanup(upstream.Close)
+	fixture, request, client := speechStreamFixture(t, upstream.URL)
+	db := fixture.app.Auth.DB
+	channels := fixture.app.Agents.ToolChannels
+	ctx := t.Context()
+	token := fixture.token["one"]
+	actor := audit.Actor{Identity: "one"}
+	if _, err := client.SetSpeech(ctx, preferenceRequest(&v1.SetSpeechRequest{Voice: "默认"}, token)); err != nil {
+		t.Fatal(err)
+	}
+	key := "test-key"
+	ch, err := channels.Put(ctx, actor, toolchannel.Channel{
+		Kind: toolchannel.Speech, Name: "New voice", Enabled: true, Provider: "deepseek", Endpoint: upstream.URL, Price: "1.5",
+	}, &key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := channels.Wallet.Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog.Base.Speech.ChannelID = ch.ID
+	if _, err = channels.Wallet.SaveCatalog(ctx, actor, catalog.Revision, catalog); err != nil {
+		t.Fatal(err)
+	}
+	voices, err := client.GetSpeech(ctx, preferenceRequest(&v1.GetSpeechRequest{}, token))
+	if err != nil || voices.Msg.Selected != "海星" || voices.Msg.CacheRevision == "" || strings.Join(voices.Msg.Voices, ",") != "海星,暗潮" {
+		t.Fatalf("speech after switching channels = %v, error = %v", voices, err)
+	}
+	if _, err := client.SetSpeech(ctx, preferenceRequest(&v1.SetSpeechRequest{Voice: "默认"}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("old voice should be unavailable, error = %v", err)
+	}
+	if _, err := client.SetSpeech(ctx, preferenceRequest(&v1.SetSpeechRequest{Voice: "暗潮"}, token)); err != nil {
+		t.Fatal(err)
+	}
+	text := &v1.SynthesizeSpeechRequest{ConversationId: request.ConversationId, Text: "你好!"}
+	if _, err := client.SynthesizeSpeech(ctx, preferenceRequest(text, token)); connect.CodeOf(err) != connect.CodeResourceExhausted || calls.Load() != 0 {
+		t.Fatalf("unfunded generation: error = %v, calls = %d", err, calls.Load())
+	} else {
+		requireErrorDetail(t, err, "insufficient_credit")
+	}
+	if err := db.Account.UpdateOneID("one").SetBillingBalance("1").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	stream := openSpeechStream(t, ctx, client, request, token)
+	if frame := readSpeechFrame(t, stream, []byte{1, 0}); frame.SampleRate != 24000 || frame.CacheRevision == voices.Msg.CacheRevision {
+		t.Fatalf("voice change did not refresh stream metadata: %v", frame)
+	}
+	requireSpeechStreamEnd(t, stream, 0)
+	saved, err := client.SynthesizeSpeech(ctx, preferenceRequest(text, token))
+	if err != nil || saved.Msg.Path == "" {
+		t.Fatalf("saved audio = %v, error = %v", saved, err)
+	}
+	charges, err := db.BillingCharge.Query().Order(billingcharge.ByID()).All(ctx)
+	if err != nil || len(charges) != 2 || charges[0].Kind != "speech" || charges[0].Quantity != 9 || charges[0].Amount != "0.00135" ||
+		charges[1].Quantity != 5 || charges[1].Amount != "0.00075" || charges[1].BalanceAfter != "0.9979" {
+		t.Fatalf("charges = %v, error = %v", charges, err)
+	}
+
+	ch.Enabled = false
+	if _, err = channels.Put(ctx, actor, ch, nil); err != nil {
+		t.Fatal(err)
+	}
+	disabled, err := client.GetSpeech(ctx, preferenceRequest(&v1.GetSpeechRequest{}, token))
+	if err != nil || len(disabled.Msg.Voices) != 0 || disabled.Msg.Selected != "" || disabled.Msg.CacheRevision != "" {
+		t.Fatalf("disabled speech = %v, error = %v", disabled, err)
+	}
+	if _, err := client.SynthesizeSpeech(ctx, preferenceRequest(text, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition || calls.Load() != 2 {
+		t.Fatalf("disabled generation: error = %v, calls = %d", err, calls.Load())
+	}
 }

@@ -637,7 +637,7 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 			}
 			send(update)
 			return
-		case "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", "plan.updated", "task.updated", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
+		case "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", "plan.updated", "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
 			if !send(runEvent{event: event}) {
 				return
 			}
@@ -846,10 +846,9 @@ func (a *app) onRunEvent(update runEvent) {
 		if json.Unmarshal(event.Data, &cell) == nil && cell.Kind == session.GoalUpdatedKind {
 			a.showRunGoalMarker(cell)
 		}
-	case "task.updated":
-		var state struct{ Status, Name string }
-		if json.Unmarshal(event.Data, &state) == nil && state.Status != "" {
-			a.view.message("activity", strings.TrimSpace(state.Name+" "+state.Status))
+	case "team", "runtime":
+		if label := activityLabel(event.Kind, string(event.Data)); label != "" {
+			a.view.message("activity", label)
 		}
 	}
 }
@@ -1007,5 +1006,12 @@ func (a *app) pane() layout {
 }
 
 func modelLabel(meta session.Meta) string {
-	return singleLine(strings.TrimSpace(meta.Model + " " + meta.Effort))
+	effort := meta.Effort
+	switch meta.RuntimeMode {
+	case core.Ultra:
+		effort = "Ultra"
+	case core.Persistent:
+		effort = "Persistent ∞"
+	}
+	return singleLine(strings.TrimSpace(meta.Model + " " + effort))
 }

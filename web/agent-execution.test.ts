@@ -1,5 +1,37 @@
 import { expect, test } from 'bun:test'
-import { isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels } from './src/agent-execution'
+import { executionStatus, isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels, turnActivity } from './src/agent-execution'
+
+test('only a blocking question overrides the current runtime phase', () => {
+  const events = [{kind: 'question.async', text: '[]'}]
+  expect(turnActivity(events, false)).toBe('working')
+  events.push({kind: 'runtime', text: '{"phase":"waiting","wake_at":12345}'}, {kind: 'step', text: ''})
+  expect(turnActivity(events, false)).toBe('sleeping')
+  expect(turnActivity(events, true)).toBe('question')
+  events.push({kind: 'runtime', text: '{"phase":"running"}'})
+  expect(turnActivity(events, false)).toBe('working')
+  expect(turnActivity(events, true)).toBe('question')
+})
+
+test('resume, model and task activity clear stale sleep without mistaking agent waits for sleep', () => {
+  const sleep = {kind: 'runtime', text: '{"phase":"waiting"}'}
+  for (const kind of ['resume', 'model.start', 'task.wait', 'context.compact']) {
+    expect(turnActivity([sleep, {kind, text: ''}], false)).toBe('working')
+  }
+  for (const text of ['{"phase":"verifying"}', '{"phase":"needs_work"}', '{']) {
+    expect(turnActivity([sleep, {kind: 'runtime', text}], false)).toBe('working')
+  }
+})
+
+test('device snapshots distinguish current work from earlier assistant output and failed waits', () => {
+  const tools = [{name: 'wait_agent', status: 'failed'}, {name: 'read', status: 'pending'}]
+  expect(executionStatus([], tools, false)?.label).toBe('正在执行')
+  tools.push({name: 'wait_agent', status: 'in_progress'})
+  expect(executionStatus([], tools, true)?.label).toBe('正在等待子代理')
+  tools[1].status = tools[2].status = 'completed'
+  expect(executionStatus([], tools, false)?.label).toBe('正在思考')
+  expect(executionStatus([], tools, true)).toBeUndefined()
+  expect(executionStatus([{kind: 'context.compact', text: ''}], tools, false)?.label).toBe('正在压缩上下文')
+})
 
 test('stopping turns and context operations remain active until they reach a terminal state', () => {
   const stopping = {state: 'stopping'}

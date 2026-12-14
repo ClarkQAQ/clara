@@ -66,11 +66,6 @@
   min-height: var(--action-height);
 }
 
-.runtime-speech-status {
-  padding-block: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
 .runtime-voices {
   display: grid;
   gap: 12px;

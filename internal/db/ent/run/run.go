@@ -32,6 +32,10 @@ const (
 	FieldModelAlias = "model_alias"
 	// FieldReasoningEffort holds the string denoting the reasoning_effort field in the database.
 	FieldReasoningEffort = "reasoning_effort"
+	// FieldRuntimeMode holds the string denoting the runtime_mode field in the database.
+	FieldRuntimeMode = "runtime_mode"
+	// FieldWakeAt holds the string denoting the wake_at field in the database.
+	FieldWakeAt = "wake_at"
 	// FieldPlanMode holds the string denoting the plan_mode field in the database.
 	FieldPlanMode = "plan_mode"
 	// FieldPlanID holds the string denoting the plan_id field in the database.
@@ -112,6 +116,8 @@ var Columns = []string{
 	FieldCheckpoint,
 	FieldModelAlias,
 	FieldReasoningEffort,
+	FieldRuntimeMode,
+	FieldWakeAt,
 	FieldPlanMode,
 	FieldPlanID,
 	FieldKind,
@@ -140,6 +146,10 @@ var (
 	DefaultModelAlias string
 	// DefaultReasoningEffort holds the default value on creation for the "reasoning_effort" field.
 	DefaultReasoningEffort string
+	// DefaultRuntimeMode holds the default value on creation for the "runtime_mode" field.
+	DefaultRuntimeMode string
+	// DefaultWakeAt holds the default value on creation for the "wake_at" field.
+	DefaultWakeAt int64
 	// DefaultPlanID holds the default value on creation for the "plan_id" field.
 	DefaultPlanID string
 	// DefaultBackgroundTick holds the default value on creation for the "background_tick" field.
@@ -247,6 +257,16 @@ func ByModelAlias(opts ...sql.OrderTermOption) OrderOption {
 // ByReasoningEffort orders the results by the reasoning_effort field.
 func ByReasoningEffort(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReasoningEffort, opts...).ToFunc()
+}
+
+// ByRuntimeMode orders the results by the runtime_mode field.
+func ByRuntimeMode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRuntimeMode, opts...).ToFunc()
+}
+
+// ByWakeAt orders the results by the wake_at field.
+func ByWakeAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWakeAt, opts...).ToFunc()
 }
 
 // ByPlanMode orders the results by the plan_mode field.

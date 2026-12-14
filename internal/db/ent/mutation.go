@@ -94,6 +94,7 @@ import (
 	"clara/internal/db/ent/storagegrant"
 	"clara/internal/db/ent/storageterm"
 	"clara/internal/db/ent/submission"
+	"clara/internal/db/ent/toolchannel"
 	"clara/internal/db/ent/trashfile"
 	"clara/internal/db/ent/trashitem"
 	"clara/internal/db/ent/trusteddevice"
@@ -216,6 +217,7 @@ const (
 	TypeStorageGrant                = "StorageGrant"
 	TypeStorageTerm                 = "StorageTerm"
 	TypeSubmission                  = "Submission"
+	TypeToolChannel                 = "ToolChannel"
 	TypeTrashFile                   = "TrashFile"
 	TypeTrashItem                   = "TrashItem"
 	TypeTrustedDevice               = "TrustedDevice"
@@ -18640,6 +18642,9 @@ type BillingChargeMutation struct {
 	amount         *string
 	quota_amount   *string
 	balance_amount *string
+	kind           *string
+	quantity       *int64
+	addquantity    *int64
 	model_alias    *string
 	balance_after  *string
 	created_at     *int64
@@ -18972,6 +18977,98 @@ func (m *BillingChargeMutation) ResetBalanceAmount() {
 	m.balance_amount = nil
 }
 
+// SetKind sets the "kind" field.
+func (m *BillingChargeMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *BillingChargeMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *BillingChargeMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetQuantity sets the "quantity" field.
+func (m *BillingChargeMutation) SetQuantity(i int64) {
+	m.quantity = &i
+	m.addquantity = nil
+}
+
+// Quantity returns the value of the "quantity" field in the mutation.
+func (m *BillingChargeMutation) Quantity() (r int64, exists bool) {
+	v := m.quantity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuantity returns the old "quantity" field's value of the BillingCharge entity.
+// If the BillingCharge object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingChargeMutation) OldQuantity(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuantity is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuantity requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuantity: %w", err)
+	}
+	return oldValue.Quantity, nil
+}
+
+// AddQuantity adds i to the "quantity" field.
+func (m *BillingChargeMutation) AddQuantity(i int64) {
+	if m.addquantity != nil {
+		*m.addquantity += i
+	} else {
+		m.addquantity = &i
+	}
+}
+
+// AddedQuantity returns the value that was added to the "quantity" field in this mutation.
+func (m *BillingChargeMutation) AddedQuantity() (r int64, exists bool) {
+	v := m.addquantity
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetQuantity resets all changes to the "quantity" field.
+func (m *BillingChargeMutation) ResetQuantity() {
+	m.quantity = nil
+	m.addquantity = nil
+}
+
 // SetModelAlias sets the "model_alias" field.
 func (m *BillingChargeMutation) SetModelAlias(s string) {
 	m.model_alias = &s
@@ -19161,7 +19258,7 @@ func (m *BillingChargeMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BillingChargeMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 11)
 	if m.account != nil {
 		fields = append(fields, billingcharge.FieldAccountID)
 	}
@@ -19179,6 +19276,12 @@ func (m *BillingChargeMutation) Fields() []string {
 	}
 	if m.balance_amount != nil {
 		fields = append(fields, billingcharge.FieldBalanceAmount)
+	}
+	if m.kind != nil {
+		fields = append(fields, billingcharge.FieldKind)
+	}
+	if m.quantity != nil {
+		fields = append(fields, billingcharge.FieldQuantity)
 	}
 	if m.model_alias != nil {
 		fields = append(fields, billingcharge.FieldModelAlias)
@@ -19209,6 +19312,10 @@ func (m *BillingChargeMutation) Field(name string) (ent.Value, bool) {
 		return m.QuotaAmount()
 	case billingcharge.FieldBalanceAmount:
 		return m.BalanceAmount()
+	case billingcharge.FieldKind:
+		return m.Kind()
+	case billingcharge.FieldQuantity:
+		return m.Quantity()
 	case billingcharge.FieldModelAlias:
 		return m.ModelAlias()
 	case billingcharge.FieldBalanceAfter:
@@ -19236,6 +19343,10 @@ func (m *BillingChargeMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldQuotaAmount(ctx)
 	case billingcharge.FieldBalanceAmount:
 		return m.OldBalanceAmount(ctx)
+	case billingcharge.FieldKind:
+		return m.OldKind(ctx)
+	case billingcharge.FieldQuantity:
+		return m.OldQuantity(ctx)
 	case billingcharge.FieldModelAlias:
 		return m.OldModelAlias(ctx)
 	case billingcharge.FieldBalanceAfter:
@@ -19293,6 +19404,20 @@ func (m *BillingChargeMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBalanceAmount(v)
 		return nil
+	case billingcharge.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case billingcharge.FieldQuantity:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuantity(v)
+		return nil
 	case billingcharge.FieldModelAlias:
 		v, ok := value.(string)
 		if !ok {
@@ -19322,6 +19447,9 @@ func (m *BillingChargeMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *BillingChargeMutation) AddedFields() []string {
 	var fields []string
+	if m.addquantity != nil {
+		fields = append(fields, billingcharge.FieldQuantity)
+	}
 	if m.addcreated_at != nil {
 		fields = append(fields, billingcharge.FieldCreatedAt)
 	}
@@ -19333,6 +19461,8 @@ func (m *BillingChargeMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *BillingChargeMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case billingcharge.FieldQuantity:
+		return m.AddedQuantity()
 	case billingcharge.FieldCreatedAt:
 		return m.AddedCreatedAt()
 	}
@@ -19344,6 +19474,13 @@ func (m *BillingChargeMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *BillingChargeMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case billingcharge.FieldQuantity:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddQuantity(v)
+		return nil
 	case billingcharge.FieldCreatedAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -19395,6 +19532,12 @@ func (m *BillingChargeMutation) ResetField(name string) error {
 		return nil
 	case billingcharge.FieldBalanceAmount:
 		m.ResetBalanceAmount()
+		return nil
+	case billingcharge.FieldKind:
+		m.ResetKind()
+		return nil
+	case billingcharge.FieldQuantity:
+		m.ResetQuantity()
 		return nil
 	case billingcharge.FieldModelAlias:
 		m.ResetModelAlias()
@@ -33676,6 +33819,7 @@ type ConversationMutation struct {
 	addcontext_floor                 *int64
 	model_alias                      *string
 	reasoning_effort                 *string
+	runtime_mode                     *string
 	group_id                         *string
 	manual_order                     *int64
 	addmanual_order                  *int64
@@ -34493,6 +34637,42 @@ func (m *ConversationMutation) OldReasoningEffort(ctx context.Context) (v string
 // ResetReasoningEffort resets all changes to the "reasoning_effort" field.
 func (m *ConversationMutation) ResetReasoningEffort() {
 	m.reasoning_effort = nil
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (m *ConversationMutation) SetRuntimeMode(s string) {
+	m.runtime_mode = &s
+}
+
+// RuntimeMode returns the value of the "runtime_mode" field in the mutation.
+func (m *ConversationMutation) RuntimeMode() (r string, exists bool) {
+	v := m.runtime_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRuntimeMode returns the old "runtime_mode" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldRuntimeMode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRuntimeMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRuntimeMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRuntimeMode: %w", err)
+	}
+	return oldValue.RuntimeMode, nil
+}
+
+// ResetRuntimeMode resets all changes to the "runtime_mode" field.
+func (m *ConversationMutation) ResetRuntimeMode() {
+	m.runtime_mode = nil
 }
 
 // SetGroupID sets the "group_id" field.
@@ -35914,7 +36094,7 @@ func (m *ConversationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationMutation) Fields() []string {
-	fields := make([]string, 0, 31)
+	fields := make([]string, 0, 32)
 	if m.account != nil {
 		fields = append(fields, conversation.FieldAccountID)
 	}
@@ -35962,6 +36142,9 @@ func (m *ConversationMutation) Fields() []string {
 	}
 	if m.reasoning_effort != nil {
 		fields = append(fields, conversation.FieldReasoningEffort)
+	}
+	if m.runtime_mode != nil {
+		fields = append(fields, conversation.FieldRuntimeMode)
 	}
 	if m.group_id != nil {
 		fields = append(fields, conversation.FieldGroupID)
@@ -36048,6 +36231,8 @@ func (m *ConversationMutation) Field(name string) (ent.Value, bool) {
 		return m.ModelAlias()
 	case conversation.FieldReasoningEffort:
 		return m.ReasoningEffort()
+	case conversation.FieldRuntimeMode:
+		return m.RuntimeMode()
 	case conversation.FieldGroupID:
 		return m.GroupID()
 	case conversation.FieldManualOrder:
@@ -36119,6 +36304,8 @@ func (m *ConversationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldModelAlias(ctx)
 	case conversation.FieldReasoningEffort:
 		return m.OldReasoningEffort(ctx)
+	case conversation.FieldRuntimeMode:
+		return m.OldRuntimeMode(ctx)
 	case conversation.FieldGroupID:
 		return m.OldGroupID(ctx)
 	case conversation.FieldManualOrder:
@@ -36269,6 +36456,13 @@ func (m *ConversationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReasoningEffort(v)
+		return nil
+	case conversation.FieldRuntimeMode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRuntimeMode(v)
 		return nil
 	case conversation.FieldGroupID:
 		v, ok := value.(string)
@@ -36579,6 +36773,9 @@ func (m *ConversationMutation) ResetField(name string) error {
 		return nil
 	case conversation.FieldReasoningEffort:
 		m.ResetReasoningEffort()
+		return nil
+	case conversation.FieldRuntimeMode:
+		m.ResetRuntimeMode()
 		return nil
 	case conversation.FieldGroupID:
 		m.ResetGroupID()
@@ -44802,6 +44999,7 @@ type EventMutation struct {
 	typ                   string
 	id                    *int64
 	turn_id               *string
+	task_id               *string
 	kind                  *string
 	body                  *string
 	created_at            *int64
@@ -44990,6 +45188,55 @@ func (m *EventMutation) OldTurnID(ctx context.Context) (v string, err error) {
 // ResetTurnID resets all changes to the "turn_id" field.
 func (m *EventMutation) ResetTurnID() {
 	m.turn_id = nil
+}
+
+// SetTaskID sets the "task_id" field.
+func (m *EventMutation) SetTaskID(s string) {
+	m.task_id = &s
+}
+
+// TaskID returns the value of the "task_id" field in the mutation.
+func (m *EventMutation) TaskID() (r string, exists bool) {
+	v := m.task_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTaskID returns the old "task_id" field's value of the Event entity.
+// If the Event object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EventMutation) OldTaskID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTaskID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTaskID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTaskID: %w", err)
+	}
+	return oldValue.TaskID, nil
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (m *EventMutation) ClearTaskID() {
+	m.task_id = nil
+	m.clearedFields[event.FieldTaskID] = struct{}{}
+}
+
+// TaskIDCleared returns if the "task_id" field was cleared in this mutation.
+func (m *EventMutation) TaskIDCleared() bool {
+	_, ok := m.clearedFields[event.FieldTaskID]
+	return ok
+}
+
+// ResetTaskID resets all changes to the "task_id" field.
+func (m *EventMutation) ResetTaskID() {
+	m.task_id = nil
+	delete(m.clearedFields, event.FieldTaskID)
 }
 
 // SetKind sets the "kind" field.
@@ -45220,12 +45467,15 @@ func (m *EventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EventMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.conversation != nil {
 		fields = append(fields, event.FieldConversationID)
 	}
 	if m.turn_id != nil {
 		fields = append(fields, event.FieldTurnID)
+	}
+	if m.task_id != nil {
+		fields = append(fields, event.FieldTaskID)
 	}
 	if m.kind != nil {
 		fields = append(fields, event.FieldKind)
@@ -45248,6 +45498,8 @@ func (m *EventMutation) Field(name string) (ent.Value, bool) {
 		return m.ConversationID()
 	case event.FieldTurnID:
 		return m.TurnID()
+	case event.FieldTaskID:
+		return m.TaskID()
 	case event.FieldKind:
 		return m.Kind()
 	case event.FieldBody:
@@ -45267,6 +45519,8 @@ func (m *EventMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldConversationID(ctx)
 	case event.FieldTurnID:
 		return m.OldTurnID(ctx)
+	case event.FieldTaskID:
+		return m.OldTaskID(ctx)
 	case event.FieldKind:
 		return m.OldKind(ctx)
 	case event.FieldBody:
@@ -45295,6 +45549,13 @@ func (m *EventMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTurnID(v)
+		return nil
+	case event.FieldTaskID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTaskID(v)
 		return nil
 	case event.FieldKind:
 		v, ok := value.(string)
@@ -45361,7 +45622,11 @@ func (m *EventMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *EventMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(event.FieldTaskID) {
+		fields = append(fields, event.FieldTaskID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -45374,6 +45639,11 @@ func (m *EventMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *EventMutation) ClearField(name string) error {
+	switch name {
+	case event.FieldTaskID:
+		m.ClearTaskID()
+		return nil
+	}
 	return fmt.Errorf("unknown Event nullable field %s", name)
 }
 
@@ -45386,6 +45656,9 @@ func (m *EventMutation) ResetField(name string) error {
 		return nil
 	case event.FieldTurnID:
 		m.ResetTurnID()
+		return nil
+	case event.FieldTaskID:
+		m.ResetTaskID()
 		return nil
 	case event.FieldKind:
 		m.ResetKind()
@@ -62736,6 +63009,7 @@ type RequestLogMutation struct {
 	typ                   string
 	id                    *int64
 	account_id            *string
+	kind                  *string
 	alias                 *string
 	protocol              *string
 	state                 *string
@@ -62912,6 +63186,42 @@ func (m *RequestLogMutation) OldAccountID(ctx context.Context) (v string, err er
 // ResetAccountID resets all changes to the "account_id" field.
 func (m *RequestLogMutation) ResetAccountID() {
 	m.account_id = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *RequestLogMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *RequestLogMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *RequestLogMutation) ResetKind() {
+	m.kind = nil
 }
 
 // SetAlias sets the "alias" field.
@@ -63962,9 +64272,12 @@ func (m *RequestLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RequestLogMutation) Fields() []string {
-	fields := make([]string, 0, 20)
+	fields := make([]string, 0, 21)
 	if m.account_id != nil {
 		fields = append(fields, requestlog.FieldAccountID)
+	}
+	if m.kind != nil {
+		fields = append(fields, requestlog.FieldKind)
 	}
 	if m.alias != nil {
 		fields = append(fields, requestlog.FieldAlias)
@@ -64033,6 +64346,8 @@ func (m *RequestLogMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case requestlog.FieldAccountID:
 		return m.AccountID()
+	case requestlog.FieldKind:
+		return m.Kind()
 	case requestlog.FieldAlias:
 		return m.Alias()
 	case requestlog.FieldProtocol:
@@ -64082,6 +64397,8 @@ func (m *RequestLogMutation) OldField(ctx context.Context, name string) (ent.Val
 	switch name {
 	case requestlog.FieldAccountID:
 		return m.OldAccountID(ctx)
+	case requestlog.FieldKind:
+		return m.OldKind(ctx)
 	case requestlog.FieldAlias:
 		return m.OldAlias(ctx)
 	case requestlog.FieldProtocol:
@@ -64135,6 +64452,13 @@ func (m *RequestLogMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAccountID(v)
+		return nil
+	case requestlog.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
 		return nil
 	case requestlog.FieldAlias:
 		v, ok := value.(string)
@@ -64440,6 +64764,9 @@ func (m *RequestLogMutation) ResetField(name string) error {
 	switch name {
 	case requestlog.FieldAccountID:
 		m.ResetAccountID()
+		return nil
+	case requestlog.FieldKind:
+		m.ResetKind()
 		return nil
 	case requestlog.FieldAlias:
 		m.ResetAlias()
@@ -67843,6 +68170,9 @@ type RunMutation struct {
 	checkpoint                          *[]byte
 	model_alias                         *string
 	reasoning_effort                    *string
+	runtime_mode                        *string
+	wake_at                             *int64
+	addwake_at                          *int64
 	plan_mode                           *bool
 	plan_id                             *string
 	kind                                *run.Kind
@@ -68350,6 +68680,98 @@ func (m *RunMutation) OldReasoningEffort(ctx context.Context) (v string, err err
 // ResetReasoningEffort resets all changes to the "reasoning_effort" field.
 func (m *RunMutation) ResetReasoningEffort() {
 	m.reasoning_effort = nil
+}
+
+// SetRuntimeMode sets the "runtime_mode" field.
+func (m *RunMutation) SetRuntimeMode(s string) {
+	m.runtime_mode = &s
+}
+
+// RuntimeMode returns the value of the "runtime_mode" field in the mutation.
+func (m *RunMutation) RuntimeMode() (r string, exists bool) {
+	v := m.runtime_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRuntimeMode returns the old "runtime_mode" field's value of the Run entity.
+// If the Run object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RunMutation) OldRuntimeMode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRuntimeMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRuntimeMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRuntimeMode: %w", err)
+	}
+	return oldValue.RuntimeMode, nil
+}
+
+// ResetRuntimeMode resets all changes to the "runtime_mode" field.
+func (m *RunMutation) ResetRuntimeMode() {
+	m.runtime_mode = nil
+}
+
+// SetWakeAt sets the "wake_at" field.
+func (m *RunMutation) SetWakeAt(i int64) {
+	m.wake_at = &i
+	m.addwake_at = nil
+}
+
+// WakeAt returns the value of the "wake_at" field in the mutation.
+func (m *RunMutation) WakeAt() (r int64, exists bool) {
+	v := m.wake_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWakeAt returns the old "wake_at" field's value of the Run entity.
+// If the Run object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RunMutation) OldWakeAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWakeAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWakeAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWakeAt: %w", err)
+	}
+	return oldValue.WakeAt, nil
+}
+
+// AddWakeAt adds i to the "wake_at" field.
+func (m *RunMutation) AddWakeAt(i int64) {
+	if m.addwake_at != nil {
+		*m.addwake_at += i
+	} else {
+		m.addwake_at = &i
+	}
+}
+
+// AddedWakeAt returns the value that was added to the "wake_at" field in this mutation.
+func (m *RunMutation) AddedWakeAt() (r int64, exists bool) {
+	v := m.addwake_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetWakeAt resets all changes to the "wake_at" field.
+func (m *RunMutation) ResetWakeAt() {
+	m.wake_at = nil
+	m.addwake_at = nil
 }
 
 // SetPlanMode sets the "plan_mode" field.
@@ -68881,7 +69303,7 @@ func (m *RunMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RunMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 16)
 	if m.conversation != nil {
 		fields = append(fields, run.FieldConversationID)
 	}
@@ -68908,6 +69330,12 @@ func (m *RunMutation) Fields() []string {
 	}
 	if m.reasoning_effort != nil {
 		fields = append(fields, run.FieldReasoningEffort)
+	}
+	if m.runtime_mode != nil {
+		fields = append(fields, run.FieldRuntimeMode)
+	}
+	if m.wake_at != nil {
+		fields = append(fields, run.FieldWakeAt)
 	}
 	if m.plan_mode != nil {
 		fields = append(fields, run.FieldPlanMode)
@@ -68950,6 +69378,10 @@ func (m *RunMutation) Field(name string) (ent.Value, bool) {
 		return m.ModelAlias()
 	case run.FieldReasoningEffort:
 		return m.ReasoningEffort()
+	case run.FieldRuntimeMode:
+		return m.RuntimeMode()
+	case run.FieldWakeAt:
+		return m.WakeAt()
 	case run.FieldPlanMode:
 		return m.PlanMode()
 	case run.FieldPlanID:
@@ -68987,6 +69419,10 @@ func (m *RunMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldModelAlias(ctx)
 	case run.FieldReasoningEffort:
 		return m.OldReasoningEffort(ctx)
+	case run.FieldRuntimeMode:
+		return m.OldRuntimeMode(ctx)
+	case run.FieldWakeAt:
+		return m.OldWakeAt(ctx)
 	case run.FieldPlanMode:
 		return m.OldPlanMode(ctx)
 	case run.FieldPlanID:
@@ -69069,6 +69505,20 @@ func (m *RunMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetReasoningEffort(v)
 		return nil
+	case run.FieldRuntimeMode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRuntimeMode(v)
+		return nil
+	case run.FieldWakeAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWakeAt(v)
+		return nil
 	case run.FieldPlanMode:
 		v, ok := value.(bool)
 		if !ok {
@@ -69118,6 +69568,9 @@ func (m *RunMutation) AddedFields() []string {
 	if m.addfinished_at != nil {
 		fields = append(fields, run.FieldFinishedAt)
 	}
+	if m.addwake_at != nil {
+		fields = append(fields, run.FieldWakeAt)
+	}
 	if m.addsequence != nil {
 		fields = append(fields, run.FieldSequence)
 	}
@@ -69133,6 +69586,8 @@ func (m *RunMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedStartedAt()
 	case run.FieldFinishedAt:
 		return m.AddedFinishedAt()
+	case run.FieldWakeAt:
+		return m.AddedWakeAt()
 	case run.FieldSequence:
 		return m.AddedSequence()
 	}
@@ -69157,6 +69612,13 @@ func (m *RunMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddFinishedAt(v)
+		return nil
+	case run.FieldWakeAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWakeAt(v)
 		return nil
 	case run.FieldSequence:
 		v, ok := value.(int64)
@@ -69233,6 +69695,12 @@ func (m *RunMutation) ResetField(name string) error {
 		return nil
 	case run.FieldReasoningEffort:
 		m.ResetReasoningEffort()
+		return nil
+	case run.FieldRuntimeMode:
+		m.ResetRuntimeMode()
+		return nil
+	case run.FieldWakeAt:
+		m.ResetWakeAt()
 		return nil
 	case run.FieldPlanMode:
 		m.ResetPlanMode()
@@ -69460,6 +69928,9 @@ type RuntimeSettingMutation struct {
 	revision                     *int64
 	addrevision                  *int64
 	registration                 *bool
+	search_enabled               *bool
+	speech_enabled               *bool
+	document_enabled             *bool
 	session_ttl_ns               *int64
 	addsession_ttl_ns            *int64
 	nostr_admission              *int32
@@ -69684,6 +70155,114 @@ func (m *RuntimeSettingMutation) OldRegistration(ctx context.Context) (v bool, e
 // ResetRegistration resets all changes to the "registration" field.
 func (m *RuntimeSettingMutation) ResetRegistration() {
 	m.registration = nil
+}
+
+// SetSearchEnabled sets the "search_enabled" field.
+func (m *RuntimeSettingMutation) SetSearchEnabled(b bool) {
+	m.search_enabled = &b
+}
+
+// SearchEnabled returns the value of the "search_enabled" field in the mutation.
+func (m *RuntimeSettingMutation) SearchEnabled() (r bool, exists bool) {
+	v := m.search_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSearchEnabled returns the old "search_enabled" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSearchEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSearchEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSearchEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSearchEnabled: %w", err)
+	}
+	return oldValue.SearchEnabled, nil
+}
+
+// ResetSearchEnabled resets all changes to the "search_enabled" field.
+func (m *RuntimeSettingMutation) ResetSearchEnabled() {
+	m.search_enabled = nil
+}
+
+// SetSpeechEnabled sets the "speech_enabled" field.
+func (m *RuntimeSettingMutation) SetSpeechEnabled(b bool) {
+	m.speech_enabled = &b
+}
+
+// SpeechEnabled returns the value of the "speech_enabled" field in the mutation.
+func (m *RuntimeSettingMutation) SpeechEnabled() (r bool, exists bool) {
+	v := m.speech_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpeechEnabled returns the old "speech_enabled" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSpeechEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpeechEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpeechEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpeechEnabled: %w", err)
+	}
+	return oldValue.SpeechEnabled, nil
+}
+
+// ResetSpeechEnabled resets all changes to the "speech_enabled" field.
+func (m *RuntimeSettingMutation) ResetSpeechEnabled() {
+	m.speech_enabled = nil
+}
+
+// SetDocumentEnabled sets the "document_enabled" field.
+func (m *RuntimeSettingMutation) SetDocumentEnabled(b bool) {
+	m.document_enabled = &b
+}
+
+// DocumentEnabled returns the value of the "document_enabled" field in the mutation.
+func (m *RuntimeSettingMutation) DocumentEnabled() (r bool, exists bool) {
+	v := m.document_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDocumentEnabled returns the old "document_enabled" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldDocumentEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDocumentEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDocumentEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDocumentEnabled: %w", err)
+	}
+	return oldValue.DocumentEnabled, nil
+}
+
+// ResetDocumentEnabled resets all changes to the "document_enabled" field.
+func (m *RuntimeSettingMutation) ResetDocumentEnabled() {
+	m.document_enabled = nil
 }
 
 // SetSessionTTLNs sets the "session_ttl_ns" field.
@@ -70403,12 +70982,21 @@ func (m *RuntimeSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RuntimeSettingMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 18)
 	if m.revision != nil {
 		fields = append(fields, runtimesetting.FieldRevision)
 	}
 	if m.registration != nil {
 		fields = append(fields, runtimesetting.FieldRegistration)
+	}
+	if m.search_enabled != nil {
+		fields = append(fields, runtimesetting.FieldSearchEnabled)
+	}
+	if m.speech_enabled != nil {
+		fields = append(fields, runtimesetting.FieldSpeechEnabled)
+	}
+	if m.document_enabled != nil {
+		fields = append(fields, runtimesetting.FieldDocumentEnabled)
 	}
 	if m.session_ttl_ns != nil {
 		fields = append(fields, runtimesetting.FieldSessionTTLNs)
@@ -70461,6 +71049,12 @@ func (m *RuntimeSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.Revision()
 	case runtimesetting.FieldRegistration:
 		return m.Registration()
+	case runtimesetting.FieldSearchEnabled:
+		return m.SearchEnabled()
+	case runtimesetting.FieldSpeechEnabled:
+		return m.SpeechEnabled()
+	case runtimesetting.FieldDocumentEnabled:
+		return m.DocumentEnabled()
 	case runtimesetting.FieldSessionTTLNs:
 		return m.SessionTTLNs()
 	case runtimesetting.FieldNostrAdmission:
@@ -70500,6 +71094,12 @@ func (m *RuntimeSettingMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldRevision(ctx)
 	case runtimesetting.FieldRegistration:
 		return m.OldRegistration(ctx)
+	case runtimesetting.FieldSearchEnabled:
+		return m.OldSearchEnabled(ctx)
+	case runtimesetting.FieldSpeechEnabled:
+		return m.OldSpeechEnabled(ctx)
+	case runtimesetting.FieldDocumentEnabled:
+		return m.OldDocumentEnabled(ctx)
 	case runtimesetting.FieldSessionTTLNs:
 		return m.OldSessionTTLNs(ctx)
 	case runtimesetting.FieldNostrAdmission:
@@ -70548,6 +71148,27 @@ func (m *RuntimeSettingMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRegistration(v)
+		return nil
+	case runtimesetting.FieldSearchEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSearchEnabled(v)
+		return nil
+	case runtimesetting.FieldSpeechEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpeechEnabled(v)
+		return nil
+	case runtimesetting.FieldDocumentEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDocumentEnabled(v)
 		return nil
 	case runtimesetting.FieldSessionTTLNs:
 		v, ok := value.(int64)
@@ -70829,6 +71450,15 @@ func (m *RuntimeSettingMutation) ResetField(name string) error {
 		return nil
 	case runtimesetting.FieldRegistration:
 		m.ResetRegistration()
+		return nil
+	case runtimesetting.FieldSearchEnabled:
+		m.ResetSearchEnabled()
+		return nil
+	case runtimesetting.FieldSpeechEnabled:
+		m.ResetSpeechEnabled()
+		return nil
+	case runtimesetting.FieldDocumentEnabled:
+		m.ResetDocumentEnabled()
 		return nil
 	case runtimesetting.FieldSessionTTLNs:
 		m.ResetSessionTTLNs()
@@ -79730,6 +80360,7 @@ type SubmissionMutation struct {
 	fingerprint                *string
 	model_alias                *string
 	reasoning_effort           *string
+	runtime_mode               *string
 	plan_mode                  *bool
 	created_at                 *int64
 	addcreated_at              *int64
@@ -80620,6 +81251,42 @@ func (m *SubmissionMutation) ResetReasoningEffort() {
 	m.reasoning_effort = nil
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (m *SubmissionMutation) SetRuntimeMode(s string) {
+	m.runtime_mode = &s
+}
+
+// RuntimeMode returns the value of the "runtime_mode" field in the mutation.
+func (m *SubmissionMutation) RuntimeMode() (r string, exists bool) {
+	v := m.runtime_mode
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRuntimeMode returns the old "runtime_mode" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldRuntimeMode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRuntimeMode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRuntimeMode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRuntimeMode: %w", err)
+	}
+	return oldValue.RuntimeMode, nil
+}
+
+// ResetRuntimeMode resets all changes to the "runtime_mode" field.
+func (m *SubmissionMutation) ResetRuntimeMode() {
+	m.runtime_mode = nil
+}
+
 // SetPlanMode sets the "plan_mode" field.
 func (m *SubmissionMutation) SetPlanMode(b bool) {
 	m.plan_mode = &b
@@ -80881,7 +81548,7 @@ func (m *SubmissionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubmissionMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.key != nil {
 		fields = append(fields, submission.FieldKey)
 	}
@@ -80938,6 +81605,9 @@ func (m *SubmissionMutation) Fields() []string {
 	}
 	if m.reasoning_effort != nil {
 		fields = append(fields, submission.FieldReasoningEffort)
+	}
+	if m.runtime_mode != nil {
+		fields = append(fields, submission.FieldRuntimeMode)
 	}
 	if m.plan_mode != nil {
 		fields = append(fields, submission.FieldPlanMode)
@@ -81000,6 +81670,8 @@ func (m *SubmissionMutation) Field(name string) (ent.Value, bool) {
 		return m.ModelAlias()
 	case submission.FieldReasoningEffort:
 		return m.ReasoningEffort()
+	case submission.FieldRuntimeMode:
+		return m.RuntimeMode()
 	case submission.FieldPlanMode:
 		return m.PlanMode()
 	case submission.FieldCreatedAt:
@@ -81057,6 +81729,8 @@ func (m *SubmissionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldModelAlias(ctx)
 	case submission.FieldReasoningEffort:
 		return m.OldReasoningEffort(ctx)
+	case submission.FieldRuntimeMode:
+		return m.OldRuntimeMode(ctx)
 	case submission.FieldPlanMode:
 		return m.OldPlanMode(ctx)
 	case submission.FieldCreatedAt:
@@ -81208,6 +81882,13 @@ func (m *SubmissionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetReasoningEffort(v)
+		return nil
+	case submission.FieldRuntimeMode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRuntimeMode(v)
 		return nil
 	case submission.FieldPlanMode:
 		v, ok := value.(bool)
@@ -81380,6 +82061,9 @@ func (m *SubmissionMutation) ResetField(name string) error {
 	case submission.FieldReasoningEffort:
 		m.ResetReasoningEffort()
 		return nil
+	case submission.FieldRuntimeMode:
+		m.ResetRuntimeMode()
+		return nil
 	case submission.FieldPlanMode:
 		m.ResetPlanMode()
 		return nil
@@ -81471,6 +82155,574 @@ func (m *SubmissionMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Submission edge %s", name)
+}
+
+// ToolChannelMutation represents an operation that mutates the ToolChannel nodes in the graph.
+type ToolChannelMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	kind          *string
+	revision      *int64
+	addrevision   *int64
+	_config       *jsontext.Value
+	append_config jsontext.Value
+	credentials   *[]byte
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*ToolChannel, error)
+	predicates    []predicate.ToolChannel
+}
+
+var _ ent.Mutation = (*ToolChannelMutation)(nil)
+
+// toolchannelOption allows management of the mutation configuration using functional options.
+type toolchannelOption func(*ToolChannelMutation)
+
+// newToolChannelMutation creates new mutation for the ToolChannel entity.
+func newToolChannelMutation(c config, op Op, opts ...toolchannelOption) *ToolChannelMutation {
+	m := &ToolChannelMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeToolChannel,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withToolChannelID sets the ID field of the mutation.
+func withToolChannelID(id string) toolchannelOption {
+	return func(m *ToolChannelMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ToolChannel
+		)
+		m.oldValue = func(ctx context.Context) (*ToolChannel, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ToolChannel.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withToolChannel sets the old ToolChannel of the mutation.
+func withToolChannel(node *ToolChannel) toolchannelOption {
+	return func(m *ToolChannelMutation) {
+		m.oldValue = func(context.Context) (*ToolChannel, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ToolChannelMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ToolChannelMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ToolChannel entities.
+func (m *ToolChannelMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ToolChannelMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ToolChannelMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ToolChannel.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKind sets the "kind" field.
+func (m *ToolChannelMutation) SetKind(s string) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *ToolChannelMutation) Kind() (r string, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the ToolChannel entity.
+// If the ToolChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ToolChannelMutation) OldKind(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *ToolChannelMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *ToolChannelMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *ToolChannelMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the ToolChannel entity.
+// If the ToolChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ToolChannelMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *ToolChannelMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *ToolChannelMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *ToolChannelMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetConfig sets the "config" field.
+func (m *ToolChannelMutation) SetConfig(j jsontext.Value) {
+	m._config = &j
+	m.append_config = nil
+}
+
+// Config returns the value of the "config" field in the mutation.
+func (m *ToolChannelMutation) Config() (r jsontext.Value, exists bool) {
+	v := m._config
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConfig returns the old "config" field's value of the ToolChannel entity.
+// If the ToolChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ToolChannelMutation) OldConfig(ctx context.Context) (v jsontext.Value, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConfig is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConfig requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConfig: %w", err)
+	}
+	return oldValue.Config, nil
+}
+
+// AppendConfig adds j to the "config" field.
+func (m *ToolChannelMutation) AppendConfig(j jsontext.Value) {
+	m.append_config = append(m.append_config, j...)
+}
+
+// AppendedConfig returns the list of values that were appended to the "config" field in this mutation.
+func (m *ToolChannelMutation) AppendedConfig() (jsontext.Value, bool) {
+	if len(m.append_config) == 0 {
+		return nil, false
+	}
+	return m.append_config, true
+}
+
+// ResetConfig resets all changes to the "config" field.
+func (m *ToolChannelMutation) ResetConfig() {
+	m._config = nil
+	m.append_config = nil
+}
+
+// SetCredentials sets the "credentials" field.
+func (m *ToolChannelMutation) SetCredentials(b []byte) {
+	m.credentials = &b
+}
+
+// Credentials returns the value of the "credentials" field in the mutation.
+func (m *ToolChannelMutation) Credentials() (r []byte, exists bool) {
+	v := m.credentials
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCredentials returns the old "credentials" field's value of the ToolChannel entity.
+// If the ToolChannel object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ToolChannelMutation) OldCredentials(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCredentials is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCredentials requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCredentials: %w", err)
+	}
+	return oldValue.Credentials, nil
+}
+
+// ClearCredentials clears the value of the "credentials" field.
+func (m *ToolChannelMutation) ClearCredentials() {
+	m.credentials = nil
+	m.clearedFields[toolchannel.FieldCredentials] = struct{}{}
+}
+
+// CredentialsCleared returns if the "credentials" field was cleared in this mutation.
+func (m *ToolChannelMutation) CredentialsCleared() bool {
+	_, ok := m.clearedFields[toolchannel.FieldCredentials]
+	return ok
+}
+
+// ResetCredentials resets all changes to the "credentials" field.
+func (m *ToolChannelMutation) ResetCredentials() {
+	m.credentials = nil
+	delete(m.clearedFields, toolchannel.FieldCredentials)
+}
+
+// Where appends a list predicates to the ToolChannelMutation builder.
+func (m *ToolChannelMutation) Where(ps ...predicate.ToolChannel) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ToolChannelMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ToolChannelMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ToolChannel, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ToolChannelMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ToolChannelMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ToolChannel).
+func (m *ToolChannelMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ToolChannelMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.kind != nil {
+		fields = append(fields, toolchannel.FieldKind)
+	}
+	if m.revision != nil {
+		fields = append(fields, toolchannel.FieldRevision)
+	}
+	if m._config != nil {
+		fields = append(fields, toolchannel.FieldConfig)
+	}
+	if m.credentials != nil {
+		fields = append(fields, toolchannel.FieldCredentials)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ToolChannelMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case toolchannel.FieldKind:
+		return m.Kind()
+	case toolchannel.FieldRevision:
+		return m.Revision()
+	case toolchannel.FieldConfig:
+		return m.Config()
+	case toolchannel.FieldCredentials:
+		return m.Credentials()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ToolChannelMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case toolchannel.FieldKind:
+		return m.OldKind(ctx)
+	case toolchannel.FieldRevision:
+		return m.OldRevision(ctx)
+	case toolchannel.FieldConfig:
+		return m.OldConfig(ctx)
+	case toolchannel.FieldCredentials:
+		return m.OldCredentials(ctx)
+	}
+	return nil, fmt.Errorf("unknown ToolChannel field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ToolChannelMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case toolchannel.FieldKind:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case toolchannel.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case toolchannel.FieldConfig:
+		v, ok := value.(jsontext.Value)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConfig(v)
+		return nil
+	case toolchannel.FieldCredentials:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCredentials(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ToolChannel field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ToolChannelMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, toolchannel.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ToolChannelMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case toolchannel.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ToolChannelMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case toolchannel.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ToolChannel numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ToolChannelMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(toolchannel.FieldCredentials) {
+		fields = append(fields, toolchannel.FieldCredentials)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ToolChannelMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ToolChannelMutation) ClearField(name string) error {
+	switch name {
+	case toolchannel.FieldCredentials:
+		m.ClearCredentials()
+		return nil
+	}
+	return fmt.Errorf("unknown ToolChannel nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ToolChannelMutation) ResetField(name string) error {
+	switch name {
+	case toolchannel.FieldKind:
+		m.ResetKind()
+		return nil
+	case toolchannel.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case toolchannel.FieldConfig:
+		m.ResetConfig()
+		return nil
+	case toolchannel.FieldCredentials:
+		m.ResetCredentials()
+		return nil
+	}
+	return fmt.Errorf("unknown ToolChannel field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ToolChannelMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ToolChannelMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ToolChannelMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ToolChannelMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ToolChannelMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ToolChannelMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ToolChannelMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ToolChannel unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ToolChannelMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ToolChannel edge %s", name)
 }
 
 // TrashFileMutation represents an operation that mutates the TrashFile nodes in the graph.

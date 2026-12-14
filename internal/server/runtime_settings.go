@@ -36,7 +36,7 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 			Account: req.Msg.GetAccount(),
 			Agent:   req.Msg.GetAgent(),
 			Storage: req.Msg.GetStorage(),
-			Speech:  req.Msg.GetSpeech(),
+			Tools:   req.Msg.GetTools(),
 		}
 	}
 	var agentChanged bool
@@ -70,7 +70,7 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 }
 
 func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSettingsPatch) error {
-	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && patch.Speech == nil {
+	if patch.Account == nil && patch.Agent == nil && patch.Storage == nil && patch.Tools == nil {
 		return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_empty_patch", "Select the settings to save", nil)
 	}
 	if value := patch.Account; value != nil {
@@ -102,22 +102,8 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			MaxFileBytes: value.MaxFileBytes, TrashRetention: duration,
 		}
 	}
-	if value := patch.Speech; value != nil {
-		duration, err := parseRuntimeDuration(value.RequestTimeout, "speech_timeout")
-		if err != nil {
-			return err
-		}
-		if int64(int(value.Seed)) != value.Seed {
-			return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_seed_range", "The sampling seed is outside the allowed range", nil)
-		}
-		voices := make([]runtimesettings.Voice, 0, len(value.Voices))
-		for _, voice := range value.Voices {
-			voices = append(voices, runtimesettings.Voice{Alias: voice.GetAlias(), ID: voice.GetId()})
-		}
-		next.Speech = runtimesettings.Speech{
-			Voices: voices, DefaultVoice: value.DefaultVoice, Instruction: value.Instruction,
-			CFGScale: value.CfgScale, Seed: int(value.Seed), RequestTimeout: duration, MaxAudioBytes: value.MaxAudioBytes,
-		}
+	if value := patch.Tools; value != nil {
+		next.Tools = runtimesettings.Tools{Search: value.Search, Speech: value.Speech, Document: value.Document}
 	}
 	return nil
 }
@@ -144,19 +130,11 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 			MaxFileBytes:   value.Storage.MaxFileBytes,
 			TrashRetention: value.Storage.TrashRetention.String(),
 		},
-		Speech: &v1.RuntimeSpeechSettings{
-			DefaultVoice: value.Speech.DefaultVoice, Instruction: value.Speech.Instruction, CfgScale: value.Speech.CFGScale,
-			Seed: int64(value.Speech.Seed), RequestTimeout: value.Speech.RequestTimeout.String(), MaxAudioBytes: value.Speech.MaxAudioBytes,
-		},
-		SpeechConfigured:       strings.TrimSpace(s.Auth.Config.SpeechHTTPURL) != "",
+		Tools:                  &v1.RuntimeToolSettings{Search: value.Tools.Search, Speech: value.Tools.Speech, Document: value.Tools.Document},
 		NostrAuthzenConfigured: s.Auth.Config.NostrAuthZENConfigured(),
-	}
-	for _, voice := range value.Speech.Voices {
-		result.Speech.Voices = append(result.Speech.Voices, &v1.RuntimeSpeechVoice{Alias: voice.Alias, Id: voice.ID})
 	}
 	return result
 }
-
 func runtimeSettingsUnavailable() error {
 	return publicConnectError(connect.CodeUnavailable, "runtime_settings_unavailable", "Runtime settings are unavailable")
 }

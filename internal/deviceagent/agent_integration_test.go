@@ -93,11 +93,18 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer models.Close()
+	startModel := make(chan struct{})
+	releaseModel := sync.OnceFunc(func() { close(startModel) })
 	continuing, resume := make(chan struct{}), make(chan struct{})
 	var signalContinuation, releaseContinuation sync.Once
 	releasePlan := func() { releaseContinuation.Do(func() { close(resume) }) }
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		deviceTestModel(w, r, func() {
+		select {
+		case <-startModel:
+		case <-r.Context().Done():
+			return
+		}
+		deviceTestModel(t, w, r, func() {
 			signalContinuation.Do(func() { close(continuing) })
 			select {
 			case <-resume:
@@ -106,6 +113,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 		})
 	}))
 	defer upstream.Close()
+	defer releaseModel()
 	defer releasePlan()
 	channel, err := models.PutChannel(ctx, audit.Actor{}, relay.Channel{
 		Name: "Device fixture", Endpoint: upstream.URL, Enabled: true, Protocols: []string{"responses"}, Models: []string{fixtureModel},
@@ -261,15 +269,24 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 		return history
 	}
 	const prompt = "write the device marker"
-	send := map[string]string{"session_id": sid, "model": fixtureModel, "text": prompt}
+	send := map[string]string{"session_id": sid, "model": fixtureModel, "text": prompt, "runtime_mode": "persistent"}
+	beforeSend := time.Now().UnixMilli()
 	remote("write-marker", "send", send, nil)
+	live := readHistory(sid).Active
+	if live == nil || live.RuntimeMode != "persistent" || live.StartedAt < beforeSend || live.StartedAt > time.Now().UnixMilli() {
+		t.Fatalf("active persistent turn = %+v", live)
+	}
+	if next := readHistory(sid).Active; next == nil || next.StartedAt != live.StartedAt || next.RuntimeMode != live.RuntimeMode {
+		t.Fatalf("active turn changed across snapshots: %+v, %+v", live, next)
+	}
+	releaseModel()
 	deviceTestWait(t, ctx, "device model response", func() bool {
 		history := readHistory(sid)
 		if len(history.Turns) == 0 || history.Active != nil {
 			return false
 		}
 		turn := history.Turns[0]
-		if turn.Prompt != prompt || turn.Status != "completed" || !slices.ContainsFunc(turn.Cells, func(cell appwire.Cell) bool { return cell.Text == fixtureReply }) {
+		if turn.Prompt != prompt || turn.RuntimeMode != "persistent" || turn.Status != "completed" || !slices.ContainsFunc(turn.Cells, func(cell appwire.Cell) bool { return cell.Text == fixtureReply }) {
 			t.Fatalf("device agent turn = %+v", turn)
 		}
 		return true
@@ -277,6 +294,28 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	if marker, err := os.ReadFile(filepath.Join(folder, fixtureFilename)); err != nil || string(marker) != fixtureContents {
 		t.Fatalf("workspace marker = %q, %v", marker, err)
 	}
+
+	var child struct{ ID, Kind, Text string }
+	for _, cell := range readHistory(sid).Turns[0].Cells {
+		if cell.Kind == "team" {
+			if err := json.Unmarshal([]byte(cell.Text), &child); err != nil || child.Text != "" {
+				t.Fatalf("team activity %v, %v", cell, err)
+			}
+		}
+	}
+	if child.ID == "" || child.Kind != "completed" {
+		t.Fatalf("missing verifier: %+v", child)
+	}
+	childReq := map[string]string{"session_id": sid, "task_id": child.ID, "task_before": "0", "task_after": "0"}
+	checkChild := func() {
+		t.Helper()
+		var page appwire.TaskPage
+		remote("task-page", "task_history", childReq, &page)
+		if len(page.Events) < 2 || !strings.Contains(page.Events[len(page.Events)-1].Text, "Verified device marker") {
+			t.Fatalf("task history: %+v", page)
+		}
+	}
+	checkChild()
 
 	disconnect := <-firstConnection
 	disconnect()
@@ -314,6 +353,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 		t.Fatalf("retried send after reconnect = %+v", history)
 	}
 
+	checkChild()
 	remote("new-plan", "create", map[string]any{"workspace_id": project, "plan": true}, &created)
 	planSession := created.Session.ID
 	if planSession == "" || planSession == sid || created.Session.PlanMode == nil || !*created.Session.PlanMode {
@@ -388,6 +428,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	denied("sessions", projectParams, "workspace_unavailable")
 	denied("history", map[string]string{"session_id": sid}, "session_not_found")
 	denied("send", send, "session_not_found")
+	denied("task_history", childReq, "session_not_found")
 	stopReopened()
 	waitOnline(false)
 	if err := reopened.Logout(ctx); err != nil {
@@ -413,8 +454,11 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	}
 }
 
-func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func()) {
+func deviceTestModel(t *testing.T, w http.ResponseWriter, r *http.Request, onContinuation func()) {
 	var request struct {
+		Tools []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
 		Input []struct {
 			Role    string          `json:"role"`
 			Type    string          `json:"type"`
@@ -430,10 +474,11 @@ func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func
 	item := map[string]any{"id": "fc_fixture_write", "type": "function_call", "call_id": callID, "name": "write", "status": "completed"}
 	arguments, _ := json.Marshal(map[string]string{"path": fixtureFilename, "content": fixtureContents})
 	item["arguments"] = string(arguments)
-	var plan, continued, marked, wrote, planning bool
+	var plan, continued, marked, wrote, planning, persistent bool
 	for _, input := range request.Input {
 		if input.Role == "developer" && bytes.Contains(input.Content, []byte("Current mode:")) {
 			planning = bytes.Contains(input.Content, []byte("Current mode: plan"))
+			persistent = bytes.Contains(input.Content, []byte("Active workflows: ultra, persistent"))
 		}
 		plan = plan || bytes.Contains(input.Content, []byte(fixturePlanPrompt))
 		continued = continued || bytes.Contains(input.Content, []byte(fixturePlanProgress))
@@ -441,7 +486,18 @@ func deviceTestModel(w http.ResponseWriter, r *http.Request, onContinuation func
 		wrote = wrote || input.Type == "function_call_output" && input.CallID == callID
 	}
 	var reply string
-	if plan {
+	verification := false
+	for _, tool := range request.Tools {
+		if tool.Name == "report_verification" {
+			verification = true
+		}
+	}
+	if persistent != (!plan && !verification) {
+		t.Errorf("unexpected runtime workflows for device request: persistent=%t plan=%t verifier=%t", persistent, plan, verification)
+	}
+	if verification {
+		reply = `{"status":"passed","evidence":"Verified device marker."}`
+	} else if plan {
 		switch {
 		case planning:
 			reply = "<proposed_plan>\n# Verify the device marker\nInspect the working directory and confirm the marker can be written.\n</proposed_plan>"

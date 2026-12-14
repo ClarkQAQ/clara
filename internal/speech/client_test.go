@@ -17,21 +17,23 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"clara/internal/config"
 	"clara/internal/runtimesettings"
+	"clara/internal/toolchannel"
 )
 
+func breezeChannel(endpoint, wsURL string) toolchannel.Channel {
+	return toolchannel.Channel{
+		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: endpoint, WSURL: wsURL,
+		Voice: runtimesettings.Speech{
+			Voices:       []runtimesettings.Voice{{Alias: "clara", ID: "voice-a"}, {Alias: "warm", ID: "voice-b"}},
+			DefaultVoice: "clara", Instruction: "Speak warmly.", CFGScale: 1.25, Seed: 7,
+			RequestTimeout: 5 * time.Second, MaxAudioBytes: 1 << 20,
+		},
+	}
+}
+
 func testClient(rawURL string) *Client {
-	return New(config.Env{
-		SpeechHTTPURL:        rawURL,
-		SpeechVoices:         []string{"clara:voice-a,warm:voice-b"},
-		SpeechDefaultVoice:   "clara",
-		SpeechInstruction:    "Speak warmly.",
-		SpeechCFGScale:       1.25,
-		SpeechSeed:           7,
-		SpeechRequestTimeout: 5 * time.Second,
-		SpeechMaxAudioBytes:  1 << 20,
-	})
+	return New(breezeChannel(rawURL, ""))
 }
 
 func TestConfiguredWebSocketURLSchemes(t *testing.T) {
@@ -46,11 +48,7 @@ func TestConfiguredWebSocketURLSchemes(t *testing.T) {
 		{scheme: "wss", want: "wss"},
 	} {
 		t.Run(test.scheme, func(t *testing.T) {
-			client := New(config.Env{
-				SpeechHTTPURL: "http://127.0.0.1:8137",
-				SpeechWSURL:   test.scheme + address,
-				SpeechVoices:  []string{"clara:voice-a"},
-			})
+			client := New(breezeChannel("http://127.0.0.1:8137", test.scheme+address))
 			if !client.Enabled() || client.Error() != "" {
 				t.Fatalf("enabled=%t error=%q", client.Enabled(), client.Error())
 			}
@@ -72,12 +70,8 @@ func TestConfiguredWebSocketURLRejectsInvalidInput(t *testing.T) {
 		{name: "invalid escape", address: "https://breeze.example:8765/speech%zz"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			client := New(config.Env{
-				SpeechHTTPURL: "http://127.0.0.1:8137",
-				SpeechWSURL:   test.address,
-				SpeechVoices:  []string{"clara:voice-a"},
-			})
-			if client.Enabled() || !strings.Contains(client.Error(), "SPEECH_WS_URL") {
+			client := New(breezeChannel("http://127.0.0.1:8137", test.address))
+			if client.Enabled() || !strings.Contains(client.Error(), "WebSocket URL") {
 				t.Fatalf("enabled=%t error=%q", client.Enabled(), client.Error())
 			}
 		})
@@ -94,21 +88,19 @@ func TestAliasesUseTwoFieldsAndRejectDuplicates(t *testing.T) {
 		t.Fatalf("Resolve(warm) = %q, %v", target, err)
 	}
 
-	bad := New(config.Env{
-		SpeechHTTPURL: "http://127.0.0.1:8137",
-		SpeechVoices:  []string{"clara:one,clara:two"},
-	})
+	ch := breezeChannel("http://127.0.0.1:8137", "")
+	ch.Voice.Voices[1].Alias = "clara"
+	bad := New(ch)
 	if bad.Error() == "" || !strings.Contains(bad.Error(), "duplicate") {
 		t.Fatalf("duplicate alias error = %q", bad.Error())
 	}
 }
 
 func TestUnicodeVoiceAliases(t *testing.T) {
-	client := New(config.Env{
-		SpeechHTTPURL:      "http://127.0.0.1:8137",
-		SpeechVoices:       []string{"\u9ed8\u8ba4:clara,\u6e29\u6696:voice-b"},
-		SpeechDefaultVoice: "\u9ed8\u8ba4",
-	})
+	ch := breezeChannel("http://127.0.0.1:8137", "")
+	ch.Voice.Voices = []runtimesettings.Voice{{Alias: "默认", ID: "clara"}, {Alias: "温暖", ID: "voice-b"}}
+	ch.Voice.DefaultVoice = "默认"
+	client := New(ch)
 	if err := client.Error(); err != "" {
 		t.Fatal(err)
 	}
@@ -131,10 +123,10 @@ func TestVoiceValidationNamesTheInvalidSide(t *testing.T) {
 		{entry: "\u9ed8 \u8ba4:clara", want: "invalid alias \"\u9ed8 \u8ba4\""},
 		{entry: "\u9ed8\u8ba4:\u58f0\u97f3", want: "invalid voice id \"\u58f0\u97f3\""},
 	} {
-		client := New(config.Env{
-			SpeechHTTPURL: "http://127.0.0.1:8137",
-			SpeechVoices:  []string{test.entry},
-		})
+		ch := breezeChannel("http://127.0.0.1:8137", "")
+		alias, id, _ := strings.Cut(test.entry, ":")
+		ch.Voice.Voices[0] = runtimesettings.Voice{Alias: alias, ID: id}
+		client := New(ch)
 		if !strings.Contains(client.Error(), test.want) {
 			t.Errorf("%q error = %q, want %q", test.entry, client.Error(), test.want)
 		}
@@ -196,11 +188,11 @@ func TestHTTPSynthesisStreamsPCMAndSendsNativeFields(t *testing.T) {
 	split := 180
 	client := testClient(server.URL)
 	var audio []byte
-	result, err := client.SynthesizeHTTP(context.Background(), "clara", "\u4f60\u597d\u3002", Options{
+	result, err := client.synthesizeHTTP(context.Background(), "clara", "\u4f60\u597d\u3002", Options{
 		Instruction: &instruction, Seed: &seed,
 		Temperature: &temperature, TopK: &topK, TopP: &topP,
 		RepetitionPenalty: &penalty, MaxNewTokens: &maxTokens, SplitChars: &split,
-	}, func(chunk []byte) error {
+	}, func(_ int, chunk []byte) error {
 		audio = append(audio, chunk...)
 		return nil
 	})
@@ -232,7 +224,7 @@ func TestHTTPBusyIsReportedSeparately(t *testing.T) {
 		_, _ = io.WriteString(writer, `{"error":"busy"}`)
 	}))
 	defer server.Close()
-	_, err := testClient(server.URL).SynthesizeHTTP(context.Background(), "", "hello", Options{}, nil)
+	_, err := testClient(server.URL).synthesizeHTTP(context.Background(), "", "hello", Options{}, nil)
 	if !errors.Is(err, ErrBusy) {
 		t.Fatalf("error = %v, want ErrBusy", err)
 	}
@@ -299,15 +291,10 @@ func TestRealtimeSynthesisUsesWebSocketProtocol(t *testing.T) {
 		{name: "health discovery", wantURI: "/"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			client := New(config.Env{
-				SpeechHTTPURL:        health.URL,
-				SpeechWSURL:          test.wsURL,
-				SpeechVoices:         []string{"clara:voice-a"},
-				SpeechRequestTimeout: 5 * time.Second,
-			})
+			client := New(breezeChannel(health.URL, test.wsURL))
 			var audio []byte
 			message := "\u5b9e\u65f6\u6d4b\u8bd5\u3002" + test.name
-			result, err := client.SynthesizeRealtime(t.Context(), "", message, Options{}, func(chunk []byte) error {
+			result, err := client.synthesizeRealtime(t.Context(), "", message, Options{}, func(_ int, chunk []byte) error {
 				audio = append(audio, chunk...)
 				return nil
 			})
@@ -353,16 +340,12 @@ func TestLiveSynthesisFallsBackToHTTPWhenWebSocketIsUnavailable(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			cfg := config.Env{
-				SpeechHTTPURL:        server.URL,
-				SpeechVoices:         []string{"clara:voice-a"},
-				SpeechRequestTimeout: 5 * time.Second,
-			}
+			cfg := breezeChannel(server.URL, "")
 			if test.wsPath != "" {
-				cfg.SpeechWSURL = "ws" + strings.TrimPrefix(server.URL, "http") + test.wsPath
+				cfg.WSURL = "ws" + strings.TrimPrefix(server.URL, "http") + test.wsPath
 			}
 			var audio []byte
-			result, err := New(cfg).SynthesizeLive(t.Context(), "", "fallback", Options{}, func(chunk []byte) error {
+			result, err := New(cfg).synthesizeLive(t.Context(), "", "fallback", Options{}, func(_ int, chunk []byte) error {
 				audio = append(audio, chunk...)
 				return nil
 			})
@@ -397,14 +380,10 @@ func TestRealtimeSynthesisCancelsABlockedRead(t *testing.T) {
 		close(closed)
 	}))
 	defer server.Close()
-	client := New(config.Env{
-		SpeechHTTPURL: server.URL,
-		SpeechWSURL:   "ws" + strings.TrimPrefix(server.URL, "http"),
-		SpeechVoices:  []string{"clara:voice-a"},
-	})
+	client := New(breezeChannel(server.URL, server.URL))
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	_, err := client.SynthesizeRealtime(ctx, "", "cancel me", Options{}, nil)
+	_, err := client.synthesizeRealtime(ctx, "", "cancel me", Options{}, nil)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("error = %v", err)
 	}

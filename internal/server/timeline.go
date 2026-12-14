@@ -371,12 +371,12 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 			}
 		}
 		failure, detail := storedError(row.Error)
-		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode,
+		result = append(result, &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode, RuntimeMode: row.RuntimeMode,
 			RequiresConfirmation: row.State == run.StateInterrupted && !row.Acknowledged,
 			StartedAt:            started[row.ID], FinishedAt: row.FinishedAt})
 	}
 	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
-		"question.canceled", "step", "step.text", "progress", "task", "plan", "channel.interrupted", "channel.retry",
+		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry",
 		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
 	rows, err := events.Where(event.Or(kinds, event.And(event.KindEQ("reasoning.preview"), event.TurnIDIn(running...)),
 		event.And(event.KindEQ("text.delta"), event.TurnIDIn(active...), afterProcessBoundary))).

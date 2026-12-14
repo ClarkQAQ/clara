@@ -51,7 +51,7 @@ import {
 import type { KnowledgeRoute } from './knowledge-route'
 import { useScrollContinuation } from './use-scroll-continuation'
 import { WorkspaceBreadcrumbs, WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch } from './workspace-page'
-import { formatBytes } from './workspace'
+import { formatBytes, LibraryStorageUsage } from './workspace'
 
 type Notice = { id: string; title: string; createdAt: number; entryId: string; read: boolean }
 type NodeList = { entries: LibraryNode[]; nextCursor: string }
@@ -598,7 +598,10 @@ export function LibraryBrowser({
           renderLink: (label: ReactNode) => <button type="button" onClick={() => enterFolder(trail.slice(0, index + 1))}>{label}</button>,
         })) : [{ id: 'favorites', label: '收藏' }]),
       ]} />}
-      <WorkspacePageHeader heading={<h1>{parent?.name || (view === 'favorites' ? '收藏' : '资料空间')}</h1>} actions={<>
+      <WorkspacePageHeader heading={<>
+        <h1>{parent?.name || (view === 'favorites' ? '收藏' : '资料空间')}</h1>
+        {!restoringFolder && !parent && view !== 'favorites' && <LibraryStorageUsage revision={revision} />}
+      </>} actions={<>
         <WorkspacePageSearch aria-label="搜索资料空间" value={q} onChange={(e) => setQ(e.target.value)} />
         {writable && (
           <WorkspaceCreateButton aria-haspopup="menu"

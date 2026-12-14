@@ -66,6 +66,13 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
   </div>
 }
 
+const composerSwitches = [
+  ['showContextUsage', '显示上下文用量'],
+  ['defaultPlanMode', '新聊天默认启用计划模式'],
+  ['showUltraMode', '显示 Ultra 模式'],
+  ['showPersistentMode', '显示持续模式'],
+] as const
+
 export function ComposerSettings({report}: {report: (reason: unknown) => void}) {
   const {composer, setComposer, composerSaving, ready} = usePreferences()
   return <SettingsGroup title="编辑器">
@@ -76,13 +83,9 @@ export function ComposerSettings({report}: {report: (reason: unknown) => void}) 
           onClick={() => void setComposer({followupMode: mode}).catch(report)}>{label}</button>)}
       </div>
     </SettingRow>
-    <SettingRow label="显示上下文用量">
-      <Switch label="显示上下文用量" visuallyHiddenLabel checked={composer.showContextUsage !== false}
-        disabled={!ready || composerSaving} onChange={event => void setComposer({showContextUsage: event.currentTarget.checked}).catch(report)} />
-    </SettingRow>
-    <SettingRow label="新聊天默认启用计划模式">
-      <Switch label="新聊天默认启用计划模式" visuallyHiddenLabel checked={composer.defaultPlanMode !== false}
-        disabled={!ready || composerSaving} onChange={event => void setComposer({defaultPlanMode: event.currentTarget.checked}).catch(report)} />
-    </SettingRow>
+    {composerSwitches.map(([field, label]) => <SettingRow key={field} label={label}>
+      <Switch label={label} visuallyHiddenLabel checked={composer[field] !== false}
+        disabled={!ready || composerSaving} onChange={event => void setComposer({[field]: event.currentTarget.checked}).catch(report)} />
+    </SettingRow>)}
   </SettingsGroup>
 }

@@ -22,6 +22,7 @@ import (
 
 // ACPTaskBackend exposes configured ACP Agents as subagent tasks.
 type ACPTaskBackend struct {
+	Event         func(context.Context, TaskEvent) error
 	Agents        map[string]core.ACPExternalConfig
 	MaxConcurrent int
 	sem           chan struct{}
@@ -32,6 +33,7 @@ type ACPTaskBackend struct {
 }
 
 type externalTask struct {
+	trace   *taskTrace
 	info    TaskInfo
 	agent   *core.ACPExternal
 	session acpsdk.SessionId
@@ -154,10 +156,14 @@ func (b *ACPTaskBackend) Spawn(ctx context.Context, request TaskSpec) (TaskInfo,
 	lifetime, stop := context.WithCancel(context.WithoutCancel(ctx))
 	entry := &externalTask{ctx: lifetime, cancel: stop,
 		info: TaskInfo{
-			ID: id.New("acp"), Name: request.Name, Role: request.Role,
+			ID: id.New("acp"), Name: request.Name, DisplayName: request.DisplayName, Role: request.Role,
 			Status: "running",
 		},
 		agent: agent, session: sessionID, run: true, done: make(chan struct{}),
+	}
+	entry.trace = newTaskTrace(lifetime, b.Event, entry.info, "/root")
+	if entry.trace != nil {
+		entry.trace.identity.Path = "/root/" + request.Name
 	}
 	// Hosts that do not supply a mode keep their original prompt.
 	if ctx.Value(planModeKey{}) == nil {
@@ -216,23 +222,49 @@ func externalACPCwd(config core.ACPExternalConfig) (string, error) {
 	return os.Getwd()
 }
 
+func (entry *externalTask) prompt(input externalInput) (string, string, error) {
+	kind := "started"
+	var observe func(acpsdk.SessionUpdate) error
+	if t := entry.trace; t != nil {
+		if t.round.Load() > 0 {
+			kind = "followup"
+		}
+		if err := t.begin(kind, input.text); err != nil {
+			return "failed", "", err
+		}
+		observe = t.acpUpdate
+	}
+	text, stop, err := entry.agent.PromptWithUpdates(entry.ctx, entry.session, input.prompt(entry.mode), observe)
+	status := "completed"
+	switch {
+	case entry.ctx.Err() != nil || stop == acpsdk.StopReasonCancelled:
+		status = "cancelled"
+	case err != nil:
+		status = "failed"
+	case stop != acpsdk.StopReasonEndTurn:
+		status, err = "failed", errors.New(string(stop))
+	}
+	detail := text
+	if err != nil {
+		detail = err.Error()
+	}
+	if recordErr := entry.trace.finish(status, detail); recordErr != nil {
+		return "failed", text, errors.Join(err, recordErr)
+	}
+	return status, text, err
+}
+
 func (b *ACPTaskBackend) execute(entry *externalTask, input externalInput) {
 	for {
-		text, stop, err := entry.agent.Prompt(entry.ctx, entry.session, input.prompt(entry.mode))
+		status, text, err := entry.prompt(input)
 		b.mu.Lock()
-		entry.info.Result = text
-		entry.info.Error = ""
+		entry.info.Status, entry.info.Result, entry.info.Error = status, text, ""
 		entry.mode = ""
-		switch {
-		case entry.ctx.Err() != nil || stop == acpsdk.StopReasonCancelled:
-			entry.info.Status = "cancelled"
-		case err != nil:
-			entry.info.Status, entry.info.Error = "failed", err.Error()
-		case stop == acpsdk.StopReasonEndTurn:
-			entry.info.Status = "completed"
+		if err != nil {
+			entry.info.Error = err.Error()
+		}
+		if status == "completed" {
 			entry.mode = input.mode
-		default:
-			entry.info.Status, entry.info.Error = "failed", string(stop)
 		}
 		if entry.info.Status == "completed" && len(entry.pending) > 0 && !entry.closed {
 			input = entry.pending[0]
@@ -373,3 +405,35 @@ func (b *ACPTaskBackend) lookup(target string) *externalTask {
 }
 
 var _ TaskBackend = (*ACPTaskBackend)(nil)
+
+func (t *taskTrace) acpUpdate(update acpsdk.SessionUpdate) error {
+	if c := update.AgentMessageChunk; c != nil && c.Content.Text != nil {
+		return t.delta(c.Content.Text.Text)
+	}
+	if c := update.ToolCall; c != nil {
+		var input []byte
+		if c.RawInput != nil {
+			input, _ = json.Marshal(c.RawInput)
+		}
+		return t.record("tool", string(input), c.Title, string(c.ToolCallId))
+	}
+	c := update.ToolCallUpdate
+	if c == nil || c.Status == nil || *c.Status != acpsdk.ToolCallStatusCompleted && *c.Status != acpsdk.ToolCallStatusFailed {
+		return nil
+	}
+	var out strings.Builder
+	for _, part := range c.Content {
+		if part.Content != nil && part.Content.Content.Text != nil {
+			out.WriteString(part.Content.Content.Text.Text)
+		}
+	}
+	if out.Len() == 0 && c.RawOutput != nil {
+		raw, _ := json.Marshal(c.RawOutput)
+		out.Write(raw)
+	}
+	kind := "result"
+	if *c.Status == acpsdk.ToolCallStatusFailed {
+		kind = "error"
+	}
+	return t.record(kind, out.String(), "", string(c.ToolCallId))
+}

@@ -322,6 +322,9 @@ const (
 	// CloudServiceGetAdminMessageFeedbackProcedure is the fully-qualified name of the CloudService's
 	// GetAdminMessageFeedback RPC.
 	CloudServiceGetAdminMessageFeedbackProcedure = "/cloud.v1.CloudService/GetAdminMessageFeedback"
+	// CloudServiceGetTaskHistoryProcedure is the fully-qualified name of the CloudService's
+	// GetTaskHistory RPC.
+	CloudServiceGetTaskHistoryProcedure = "/cloud.v1.CloudService/GetTaskHistory"
 	// CloudServiceGetToolCallDetailsProcedure is the fully-qualified name of the CloudService's
 	// GetToolCallDetails RPC.
 	CloudServiceGetToolCallDetailsProcedure = "/cloud.v1.CloudService/GetToolCallDetails"
@@ -520,6 +523,15 @@ const (
 	// CloudServiceDiscoverChannelModelsProcedure is the fully-qualified name of the CloudService's
 	// DiscoverChannelModels RPC.
 	CloudServiceDiscoverChannelModelsProcedure = "/cloud.v1.CloudService/DiscoverChannelModels"
+	// CloudServiceListToolChannelsProcedure is the fully-qualified name of the CloudService's
+	// ListToolChannels RPC.
+	CloudServiceListToolChannelsProcedure = "/cloud.v1.CloudService/ListToolChannels"
+	// CloudServicePutToolChannelProcedure is the fully-qualified name of the CloudService's
+	// PutToolChannel RPC.
+	CloudServicePutToolChannelProcedure = "/cloud.v1.CloudService/PutToolChannel"
+	// CloudServiceDeleteToolChannelProcedure is the fully-qualified name of the CloudService's
+	// DeleteToolChannel RPC.
+	CloudServiceDeleteToolChannelProcedure = "/cloud.v1.CloudService/DeleteToolChannel"
 	// CloudServiceListModelChannelsProcedure is the fully-qualified name of the CloudService's
 	// ListModelChannels RPC.
 	CloudServiceListModelChannelsProcedure = "/cloud.v1.CloudService/ListModelChannels"
@@ -675,7 +687,7 @@ type CloudServiceClient interface {
 	RemoveTrustedDevice(context.Context, *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error)
 	// ListSecurityHistory paginates recent sign-in and security changes for the current account.
 	ListSecurityHistory(context.Context, *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error)
-	// GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
+	// GetAPIKey returns the current account's model relay API key, replacing an unreadable key unless read_only is set.
 	GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error)
 	// RotateAPIKey rotates the model relay API key and returns the new key in this response.
 	RotateAPIKey(context.Context, *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error)
@@ -800,6 +812,8 @@ type CloudServiceClient interface {
 	//
 	// Requires administrator privileges.
 	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
+	// GetTaskHistory reads a page of a delegated agent transcript.
+	GetTaskHistory(context.Context, *connect.Request[v1.GetTaskHistoryRequest]) (*connect.Response[v1.GetTaskHistoryResponse], error)
 	// GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
 	// GetGoal reads an ordinary conversation's current goal and budget usage.
@@ -978,6 +992,12 @@ type CloudServiceClient interface {
 	//
 	// Requires administrator privileges.
 	DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error)
+	// ListToolChannels lists tool provider instances for administrators.
+	ListToolChannels(context.Context, *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error)
+	// PutToolChannel creates or updates a priced provider instance.
+	PutToolChannel(context.Context, *connect.Request[v1.PutToolChannelRequest]) (*connect.Response[v1.PutToolChannelResponse], error)
+	// DeleteToolChannel deletes an unreferenced instance.
+	DeleteToolChannel(context.Context, *connect.Request[v1.DeleteToolChannelRequest]) (*connect.Response[v1.DeleteToolChannelResponse], error)
 	// ListModelChannels lists model channels and their configuration summaries.
 	//
 	// Requires administrator privileges.
@@ -1656,6 +1676,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("GetAdminMessageFeedback")),
 			connect.WithClientOptions(opts...),
 		),
+		getTaskHistory: connect.NewClient[v1.GetTaskHistoryRequest, v1.GetTaskHistoryResponse](
+			httpClient,
+			baseURL+CloudServiceGetTaskHistoryProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetTaskHistory")),
+			connect.WithClientOptions(opts...),
+		),
 		getToolCallDetails: connect.NewClient[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse](
 			httpClient,
 			baseURL+CloudServiceGetToolCallDetailsProcedure,
@@ -2082,6 +2108,24 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("DiscoverChannelModels")),
 			connect.WithClientOptions(opts...),
 		),
+		listToolChannels: connect.NewClient[v1.ListToolChannelsRequest, v1.ListToolChannelsResponse](
+			httpClient,
+			baseURL+CloudServiceListToolChannelsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ListToolChannels")),
+			connect.WithClientOptions(opts...),
+		),
+		putToolChannel: connect.NewClient[v1.PutToolChannelRequest, v1.PutToolChannelResponse](
+			httpClient,
+			baseURL+CloudServicePutToolChannelProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("PutToolChannel")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteToolChannel: connect.NewClient[v1.DeleteToolChannelRequest, v1.DeleteToolChannelResponse](
+			httpClient,
+			baseURL+CloudServiceDeleteToolChannelProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("DeleteToolChannel")),
+			connect.WithClientOptions(opts...),
+		),
 		listModelChannels: connect.NewClient[v1.ListModelChannelsRequest, v1.ListModelChannelsResponse](
 			httpClient,
 			baseURL+CloudServiceListModelChannelsProcedure,
@@ -2283,6 +2327,7 @@ type cloudServiceClient struct {
 	setMessageFeedback                   *connect.Client[v1.SetMessageFeedbackRequest, v1.SetMessageFeedbackResponse]
 	listAdminMessageFeedback             *connect.Client[v1.ListAdminMessageFeedbackRequest, v1.ListAdminMessageFeedbackResponse]
 	getAdminMessageFeedback              *connect.Client[v1.GetAdminMessageFeedbackRequest, v1.GetAdminMessageFeedbackResponse]
+	getTaskHistory                       *connect.Client[v1.GetTaskHistoryRequest, v1.GetTaskHistoryResponse]
 	getToolCallDetails                   *connect.Client[v1.GetToolCallDetailsRequest, v1.GetToolCallDetailsResponse]
 	getGoal                              *connect.Client[v1.GetGoalRequest, v1.GetGoalResponse]
 	setGoal                              *connect.Client[v1.SetGoalRequest, v1.SetGoalResponse]
@@ -2354,6 +2399,9 @@ type cloudServiceClient struct {
 	switchManagedModelUpstream           *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
 	listRoutingOptions                   *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
 	discoverChannelModels                *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
+	listToolChannels                     *connect.Client[v1.ListToolChannelsRequest, v1.ListToolChannelsResponse]
+	putToolChannel                       *connect.Client[v1.PutToolChannelRequest, v1.PutToolChannelResponse]
+	deleteToolChannel                    *connect.Client[v1.DeleteToolChannelRequest, v1.DeleteToolChannelResponse]
 	listModelChannels                    *connect.Client[v1.ListModelChannelsRequest, v1.ListModelChannelsResponse]
 	putModelChannel                      *connect.Client[v1.PutModelChannelRequest, v1.PutModelChannelResponse]
 	deleteModelChannel                   *connect.Client[v1.DeleteModelChannelRequest, v1.DeleteModelChannelResponse]
@@ -2873,6 +2921,11 @@ func (c *cloudServiceClient) GetAdminMessageFeedback(ctx context.Context, req *c
 	return c.getAdminMessageFeedback.CallUnary(ctx, req)
 }
 
+// GetTaskHistory calls cloud.v1.CloudService.GetTaskHistory.
+func (c *cloudServiceClient) GetTaskHistory(ctx context.Context, req *connect.Request[v1.GetTaskHistoryRequest]) (*connect.Response[v1.GetTaskHistoryResponse], error) {
+	return c.getTaskHistory.CallUnary(ctx, req)
+}
+
 // GetToolCallDetails calls cloud.v1.CloudService.GetToolCallDetails.
 func (c *cloudServiceClient) GetToolCallDetails(ctx context.Context, req *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error) {
 	return c.getToolCallDetails.CallUnary(ctx, req)
@@ -3232,6 +3285,21 @@ func (c *cloudServiceClient) DiscoverChannelModels(ctx context.Context, req *con
 	return c.discoverChannelModels.CallUnary(ctx, req)
 }
 
+// ListToolChannels calls cloud.v1.CloudService.ListToolChannels.
+func (c *cloudServiceClient) ListToolChannels(ctx context.Context, req *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error) {
+	return c.listToolChannels.CallUnary(ctx, req)
+}
+
+// PutToolChannel calls cloud.v1.CloudService.PutToolChannel.
+func (c *cloudServiceClient) PutToolChannel(ctx context.Context, req *connect.Request[v1.PutToolChannelRequest]) (*connect.Response[v1.PutToolChannelResponse], error) {
+	return c.putToolChannel.CallUnary(ctx, req)
+}
+
+// DeleteToolChannel calls cloud.v1.CloudService.DeleteToolChannel.
+func (c *cloudServiceClient) DeleteToolChannel(ctx context.Context, req *connect.Request[v1.DeleteToolChannelRequest]) (*connect.Response[v1.DeleteToolChannelResponse], error) {
+	return c.deleteToolChannel.CallUnary(ctx, req)
+}
+
 // ListModelChannels calls cloud.v1.CloudService.ListModelChannels.
 func (c *cloudServiceClient) ListModelChannels(ctx context.Context, req *connect.Request[v1.ListModelChannelsRequest]) (*connect.Response[v1.ListModelChannelsResponse], error) {
 	return c.listModelChannels.CallUnary(ctx, req)
@@ -3417,7 +3485,7 @@ type CloudServiceHandler interface {
 	RemoveTrustedDevice(context.Context, *connect.Request[v1.RemoveTrustedDeviceRequest]) (*connect.Response[v1.RemoveTrustedDeviceResponse], error)
 	// ListSecurityHistory paginates recent sign-in and security changes for the current account.
 	ListSecurityHistory(context.Context, *connect.Request[v1.ListSecurityHistoryRequest]) (*connect.Response[v1.ListSecurityHistoryResponse], error)
-	// GetAPIKey returns the current account's model relay API key and replaces an unreadable key if necessary.
+	// GetAPIKey returns the current account's model relay API key, replacing an unreadable key unless read_only is set.
 	GetAPIKey(context.Context, *connect.Request[v1.GetAPIKeyRequest]) (*connect.Response[v1.GetAPIKeyResponse], error)
 	// RotateAPIKey rotates the model relay API key and returns the new key in this response.
 	RotateAPIKey(context.Context, *connect.Request[v1.RotateAPIKeyRequest]) (*connect.Response[v1.RotateAPIKeyResponse], error)
@@ -3542,6 +3610,8 @@ type CloudServiceHandler interface {
 	//
 	// Requires administrator privileges.
 	GetAdminMessageFeedback(context.Context, *connect.Request[v1.GetAdminMessageFeedbackRequest]) (*connect.Response[v1.GetAdminMessageFeedbackResponse], error)
+	// GetTaskHistory reads a page of a delegated agent transcript.
+	GetTaskHistory(context.Context, *connect.Request[v1.GetTaskHistoryRequest]) (*connect.Response[v1.GetTaskHistoryResponse], error)
 	// GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
 	GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error)
 	// GetGoal reads an ordinary conversation's current goal and budget usage.
@@ -3720,6 +3790,12 @@ type CloudServiceHandler interface {
 	//
 	// Requires administrator privileges.
 	DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error)
+	// ListToolChannels lists tool provider instances for administrators.
+	ListToolChannels(context.Context, *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error)
+	// PutToolChannel creates or updates a priced provider instance.
+	PutToolChannel(context.Context, *connect.Request[v1.PutToolChannelRequest]) (*connect.Response[v1.PutToolChannelResponse], error)
+	// DeleteToolChannel deletes an unreferenced instance.
+	DeleteToolChannel(context.Context, *connect.Request[v1.DeleteToolChannelRequest]) (*connect.Response[v1.DeleteToolChannelResponse], error)
 	// ListModelChannels lists model channels and their configuration summaries.
 	//
 	// Requires administrator privileges.
@@ -4394,6 +4470,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("GetAdminMessageFeedback")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceGetTaskHistoryHandler := connect.NewUnaryHandler(
+		CloudServiceGetTaskHistoryProcedure,
+		svc.GetTaskHistory,
+		connect.WithSchema(cloudServiceMethods.ByName("GetTaskHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceGetToolCallDetailsHandler := connect.NewUnaryHandler(
 		CloudServiceGetToolCallDetailsProcedure,
 		svc.GetToolCallDetails,
@@ -4820,6 +4902,24 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("DiscoverChannelModels")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceListToolChannelsHandler := connect.NewUnaryHandler(
+		CloudServiceListToolChannelsProcedure,
+		svc.ListToolChannels,
+		connect.WithSchema(cloudServiceMethods.ByName("ListToolChannels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServicePutToolChannelHandler := connect.NewUnaryHandler(
+		CloudServicePutToolChannelProcedure,
+		svc.PutToolChannel,
+		connect.WithSchema(cloudServiceMethods.ByName("PutToolChannel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceDeleteToolChannelHandler := connect.NewUnaryHandler(
+		CloudServiceDeleteToolChannelProcedure,
+		svc.DeleteToolChannel,
+		connect.WithSchema(cloudServiceMethods.ByName("DeleteToolChannel")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceListModelChannelsHandler := connect.NewUnaryHandler(
 		CloudServiceListModelChannelsProcedure,
 		svc.ListModelChannels,
@@ -5118,6 +5218,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceListAdminMessageFeedbackHandler.ServeHTTP(w, r)
 		case CloudServiceGetAdminMessageFeedbackProcedure:
 			cloudServiceGetAdminMessageFeedbackHandler.ServeHTTP(w, r)
+		case CloudServiceGetTaskHistoryProcedure:
+			cloudServiceGetTaskHistoryHandler.ServeHTTP(w, r)
 		case CloudServiceGetToolCallDetailsProcedure:
 			cloudServiceGetToolCallDetailsHandler.ServeHTTP(w, r)
 		case CloudServiceGetGoalProcedure:
@@ -5260,6 +5362,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceListRoutingOptionsHandler.ServeHTTP(w, r)
 		case CloudServiceDiscoverChannelModelsProcedure:
 			cloudServiceDiscoverChannelModelsHandler.ServeHTTP(w, r)
+		case CloudServiceListToolChannelsProcedure:
+			cloudServiceListToolChannelsHandler.ServeHTTP(w, r)
+		case CloudServicePutToolChannelProcedure:
+			cloudServicePutToolChannelHandler.ServeHTTP(w, r)
+		case CloudServiceDeleteToolChannelProcedure:
+			cloudServiceDeleteToolChannelHandler.ServeHTTP(w, r)
 		case CloudServiceListModelChannelsProcedure:
 			cloudServiceListModelChannelsHandler.ServeHTTP(w, r)
 		case CloudServicePutModelChannelProcedure:
@@ -5701,6 +5809,10 @@ func (UnimplementedCloudServiceHandler) GetAdminMessageFeedback(context.Context,
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetAdminMessageFeedback is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) GetTaskHistory(context.Context, *connect.Request[v1.GetTaskHistoryRequest]) (*connect.Response[v1.GetTaskHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetTaskHistory is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) GetToolCallDetails(context.Context, *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetToolCallDetails is not implemented"))
 }
@@ -5983,6 +6095,18 @@ func (UnimplementedCloudServiceHandler) ListRoutingOptions(context.Context, *con
 
 func (UnimplementedCloudServiceHandler) DiscoverChannelModels(context.Context, *connect.Request[v1.DiscoverChannelModelsRequest]) (*connect.Response[v1.DiscoverChannelModelsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DiscoverChannelModels is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) ListToolChannels(context.Context, *connect.Request[v1.ListToolChannelsRequest]) (*connect.Response[v1.ListToolChannelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListToolChannels is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) PutToolChannel(context.Context, *connect.Request[v1.PutToolChannelRequest]) (*connect.Response[v1.PutToolChannelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.PutToolChannel is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) DeleteToolChannel(context.Context, *connect.Request[v1.DeleteToolChannelRequest]) (*connect.Response[v1.DeleteToolChannelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DeleteToolChannel is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) ListModelChannels(context.Context, *connect.Request[v1.ListModelChannelsRequest]) (*connect.Response[v1.ListModelChannelsResponse], error) {

@@ -36,6 +36,10 @@ type Run struct {
 	ModelAlias string `json:"model_alias,omitempty"`
 	// ReasoningEffort holds the value of the "reasoning_effort" field.
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	// RuntimeMode holds the value of the "runtime_mode" field.
+	RuntimeMode string `json:"runtime_mode,omitempty"`
+	// WakeAt holds the value of the "wake_at" field.
+	WakeAt int64 `json:"wake_at,omitempty"`
 	// PlanMode holds the value of the "plan_mode" field.
 	PlanMode *bool `json:"plan_mode,omitempty"`
 	// PlanID holds the value of the "plan_id" field.
@@ -138,9 +142,9 @@ func (*Run) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case run.FieldAcknowledged, run.FieldPlanMode, run.FieldBackgroundTick:
 			values[i] = new(sql.NullBool)
-		case run.FieldStartedAt, run.FieldFinishedAt, run.FieldSequence:
+		case run.FieldStartedAt, run.FieldFinishedAt, run.FieldWakeAt, run.FieldSequence:
 			values[i] = new(sql.NullInt64)
-		case run.FieldID, run.FieldConversationID, run.FieldState, run.FieldError, run.FieldModelAlias, run.FieldReasoningEffort, run.FieldPlanID, run.FieldKind:
+		case run.FieldID, run.FieldConversationID, run.FieldState, run.FieldError, run.FieldModelAlias, run.FieldReasoningEffort, run.FieldRuntimeMode, run.FieldPlanID, run.FieldKind:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -216,6 +220,18 @@ func (_m *Run) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field reasoning_effort", values[i])
 			} else if value.Valid {
 				_m.ReasoningEffort = value.String
+			}
+		case run.FieldRuntimeMode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field runtime_mode", values[i])
+			} else if value.Valid {
+				_m.RuntimeMode = value.String
+			}
+		case run.FieldWakeAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field wake_at", values[i])
+			} else if value.Valid {
+				_m.WakeAt = value.Int64
 			}
 		case run.FieldPlanMode:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -340,6 +356,12 @@ func (_m *Run) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reasoning_effort=")
 	builder.WriteString(_m.ReasoningEffort)
+	builder.WriteString(", ")
+	builder.WriteString("runtime_mode=")
+	builder.WriteString(_m.RuntimeMode)
+	builder.WriteString(", ")
+	builder.WriteString("wake_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.WakeAt))
 	builder.WriteString(", ")
 	if v := _m.PlanMode; v != nil {
 		builder.WriteString("plan_mode=")

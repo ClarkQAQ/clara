@@ -1,9 +1,8 @@
-// Package websearch configures the shared web tools from Cloud environment settings.
+// Package websearch builds Cloud search providers from a selected tool channel.
 package websearch
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"clara/pkg/tool"
@@ -15,44 +14,27 @@ const (
 	MaxQueryRunes    = tool.MaxWebQueryRunes
 )
 
-type Config struct {
-	Provider        string
-	OpenSERPBaseURL string
-	DeepSeekBaseURL string
-	DeepSeekAPIKey  string
+type Provider interface {
+	tool.Searcher
+	tool.Fetcher
 }
 
-type Client struct {
-	*tool.Search
-}
-
-func New(config Config) (*Client, error) {
-	switch strings.ToLower(strings.TrimSpace(config.Provider)) {
-	case "":
-		return nil, nil
+func New(provider, endpoint, secret string) (Provider, error) {
+	switch provider {
 	case ProviderOpenSERP:
-		provider, err := tool.NewOpenSERP(tool.OpenSERPConfig{BaseURL: config.OpenSERPBaseURL})
-		if err != nil {
-			return nil, fmt.Errorf("WEB_SEARCH_OPENSERP_BASE_URL: %w", err)
-		}
-		return &Client{Search: tool.NewSearch(provider)}, nil
+		return tool.NewOpenSERP(tool.OpenSERPConfig{BaseURL: endpoint})
 	case ProviderDeepSeek:
-		key := strings.TrimSpace(config.DeepSeekAPIKey)
-		if key == "" {
-			return nil, errors.New("WEB_SEARCH_DEEPSEEK_API_KEY is required when WEB_SEARCH_PROVIDER is deepseek")
+		if strings.TrimSpace(secret) == "" {
+			return nil, errors.New("DeepSeek search requires an API key")
 		}
-		baseURL := strings.TrimSpace(config.DeepSeekBaseURL)
-		if baseURL == "" {
-			baseURL = tool.DeepSeekWebSearchBaseURL
+		endpoint = strings.TrimSuffix(strings.TrimRight(endpoint, "/"), "/v1")
+		if endpoint == "" {
+			endpoint = tool.DeepSeekWebSearchBaseURL
 		}
-		provider, err := tool.NewDeepSeek(tool.DeepSeekConfig{
-			BaseURL: baseURL, APIKey: key, ResponseLimit: 4 << 20, UserAgent: "Go-http-client/1.1",
+		return tool.NewDeepSeek(tool.DeepSeekConfig{
+			BaseURL: endpoint, APIKey: secret, ResponseLimit: 4 << 20, UserAgent: "Go-http-client/1.1",
 		})
-		if err != nil {
-			return nil, fmt.Errorf("WEB_SEARCH_DEEPSEEK_API_BASE_URL: %w", err)
-		}
-		return &Client{Search: tool.NewSearch(provider)}, nil
 	default:
-		return nil, errors.New("WEB_SEARCH_PROVIDER must be openserp or deepseek when set")
+		return nil, errors.New("unsupported search provider")
 	}
 }

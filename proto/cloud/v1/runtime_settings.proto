@@ -56,15 +56,22 @@ message RuntimeSpeechSettings {
   int64 max_audio_bytes = 7;
 }
 
+// RuntimeToolSettings controls deployment-wide access to tool channels.
+message RuntimeToolSettings {
+  bool search = 1;
+  bool speech = 2;
+  bool document = 3;
+}
+
 // RuntimeSettings is a complete snapshot of the current deployment settings.
 message RuntimeSettings {
   int64 revision = 1;
   RuntimeAccountSettings account = 2;
   RuntimeAgentSettings agent = 3;
   RuntimeStorageSettings storage = 4;
-  RuntimeSpeechSettings speech = 5;
-  // Whether the deployment has a speech service connection configured.
-  bool speech_configured = 6;
+  reserved 5, 6;
+  reserved "speech", "speech_configured";
+  RuntimeToolSettings tools = 9;
   reserved 7;
   reserved "billing";
   // Whether the deployment has a Nostr AuthZEN gateway configured.
@@ -82,18 +89,22 @@ message RuntimeSettingsPatch {
   RuntimeAccountSettings account = 1;
   RuntimeAgentSettings agent = 2;
   RuntimeStorageSettings storage = 3;
-  RuntimeSpeechSettings speech = 4;
+  reserved 4;
+  reserved "speech";
+  RuntimeToolSettings tools = 6;
   reserved 5;
   reserved "billing";
 }
 
 message UpdateRuntimeSettingsRequest {
   int64 revision = 1;
+  reserved 5;
+  reserved "speech";
   oneof group {
     RuntimeAccountSettings account = 2;
     RuntimeAgentSettings agent = 3;
     RuntimeStorageSettings storage = 4;
-    RuntimeSpeechSettings speech = 5;
+    RuntimeToolSettings tools = 7;
     RuntimeSettingsPatch patch = 6;
   }
 }
@@ -101,3 +112,39 @@ message UpdateRuntimeSettingsRequest {
 message UpdateRuntimeSettingsResponse {
   RuntimeSettings settings = 1;
 }
+
+// ToolChannel is a single independently priced search, speech or document provider instance.
+message ToolChannel {
+  string id = 1;
+  int64 revision = 2;
+  string name = 3;
+  // search, speech or document.
+  string kind = 4;
+  // deepseek, openserp or breeze.
+  string provider = 5;
+  string endpoint = 6;
+  bool enabled = 7;
+  bool has_secret = 8;
+  // Write only. Omit to preserve the saved key.
+  optional string secret = 9;
+  // Decimal price per thousand searches or pages, or ten thousand speech characters.
+  string price = 10;
+  bool fetch_enabled = 11;
+  string fetch_price = 12;
+  RuntimeSpeechSettings voice = 13;
+  string ws_url = 14;
+  bool filter_markdown = 15;
+}
+
+message ListToolChannelsRequest {}
+message ListToolChannelsResponse {
+  repeated ToolChannel channels = 1;
+  string billing_currency = 2;
+}
+message PutToolChannelRequest { ToolChannel channel = 1; }
+message PutToolChannelResponse { ToolChannel channel = 1; }
+message DeleteToolChannelRequest {
+  string id = 1;
+  int64 revision = 2;
+}
+message DeleteToolChannelResponse {}

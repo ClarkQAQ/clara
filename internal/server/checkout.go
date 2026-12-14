@@ -113,6 +113,7 @@ func (s *Server) ListBillingOrders(ctx context.Context, req *connect.Request[v1.
 	rows, next, err := s.billingService().ListOrders(ctx, billing.OrderFilter{
 		AccountID: accountID, Kind: input.Kind, Code: input.Code,
 		State: input.State, Number: input.Id, Before: input.Before,
+		ExcludeRedemptions: input.ExcludeRedemptions,
 	})
 	if err != nil {
 		return nil, s.billingError(ctx, err)

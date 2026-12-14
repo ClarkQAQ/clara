@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"unicode/utf8"
 
 	"clara/internal/session"
@@ -56,7 +57,12 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 	c.sessionMu.RLock()
 	history, window, inputs := c.Session.PromptSnapshotWithInputs()
 	c.sessionMu.RUnlock()
-	prepare := c.prepare(mode, role, c.model, c.items, c.plan, true, options)
+	options.runtime = c.turnRuntime(mode, review, options.tracked)
+	items := c.items
+	if options.runtime.Mode == core.Persistent && !options.runtime.Planning {
+		items = append(slices.Clone(items), options.runtime.Sleep())
+	}
+	prepare := c.prepare(mode, role, c.model, items, c.plan, true, options)
 	_, prepared, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window, Inputs: inputs})
 	if err != nil {
 		return appwire.ContextSnapshot{}, err
@@ -69,7 +75,7 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 	budget := c.compactor(profileOf(c.model))
 	active, injections := preview.Inspect(prompt.Default("base"))
 	snapshot := appwire.ContextSnapshot{
-		Model: c.model.Model(), Mode: string(mode), ContextWindow: budget.BudgetTokens,
+		Model: c.model.Model(), Mode: string(mode), RuntimeMode: options.runtime.Mode, ContextWindow: budget.BudgetTokens,
 		CompactionThreshold: budget.TriggerTokens, Tokens: appwire.ContextTokens(tokens),
 		Prompt: []appwire.ContextMessage{}, History: []appwire.ContextMessage{}, Tools: []appwire.ContextTool{},
 		PromptSections: contextPrompts(active, c.Host.Config.Redact), Injections: contextPrompts(injections, c.Host.Config.Redact),

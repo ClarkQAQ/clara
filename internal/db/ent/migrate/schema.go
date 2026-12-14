@@ -595,6 +595,8 @@ var (
 		{Name: "amount", Type: field.TypeString},
 		{Name: "quota_amount", Type: field.TypeString},
 		{Name: "balance_amount", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeString, Default: "model"},
+		{Name: "quantity", Type: field.TypeInt64, Default: 0},
 		{Name: "model_alias", Type: field.TypeString, Default: ""},
 		{Name: "balance_after", Type: field.TypeString, Default: ""},
 		{Name: "created_at", Type: field.TypeInt64},
@@ -608,7 +610,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_charges_accounts_billing_charges",
-				Columns:    []*schema.Column{BillingChargesColumns[9]},
+				Columns:    []*schema.Column{BillingChargesColumns[11]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -617,12 +619,12 @@ var (
 			{
 				Name:    "billingcharge_account_id_created_at_request_sequence",
 				Unique:  false,
-				Columns: []*schema.Column{BillingChargesColumns[9], BillingChargesColumns[8], BillingChargesColumns[0]},
+				Columns: []*schema.Column{BillingChargesColumns[11], BillingChargesColumns[10], BillingChargesColumns[0]},
 			},
 			{
 				Name:    "billingcharge_created_at_request_sequence",
 				Unique:  false,
-				Columns: []*schema.Column{BillingChargesColumns[8], BillingChargesColumns[0]},
+				Columns: []*schema.Column{BillingChargesColumns[10], BillingChargesColumns[0]},
 			},
 		},
 	}
@@ -1257,6 +1259,7 @@ var (
 		{Name: "context_floor", Type: field.TypeInt64, Default: 0},
 		{Name: "model_alias", Type: field.TypeString, Default: ""},
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
+		{Name: "runtime_mode", Type: field.TypeString, Default: ""},
 		{Name: "group_id", Type: field.TypeString, Default: ""},
 		{Name: "manual_order", Type: field.TypeInt64, Default: 0},
 		{Name: "avatar_path", Type: field.TypeString, Default: ""},
@@ -1282,7 +1285,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversations_accounts_conversations",
-				Columns:    []*schema.Column{ConversationsColumns[31]},
+				Columns:    []*schema.Column{ConversationsColumns[32]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1291,7 +1294,7 @@ var (
 			{
 				Name:    "account_clara",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[31]},
+				Columns: []*schema.Column{ConversationsColumns[32]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'clara'",
 				},
@@ -1307,12 +1310,12 @@ var (
 			{
 				Name:    "conversations_account_group",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[16]},
+				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[17]},
 			},
 			{
 				Name:    "conversations_account",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[9]},
+				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						ConversationsColumns[9].Name: true,
@@ -1322,7 +1325,7 @@ var (
 			{
 				Name:    "account_knowledge_conversation",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[31], ConversationsColumns[28], ConversationsColumns[29]},
+				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[29], ConversationsColumns[30]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "knowledge_page_id <> ''",
 				},
@@ -1716,6 +1719,7 @@ var (
 	EventsColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
 		{Name: "turn_id", Type: field.TypeString},
+		{Name: "task_id", Type: field.TypeString, Nullable: true},
 		{Name: "kind", Type: field.TypeString},
 		{Name: "body", Type: field.TypeString},
 		{Name: "created_at", Type: field.TypeInt64},
@@ -1729,7 +1733,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "events_conversations_events",
-				Columns:    []*schema.Column{EventsColumns[5]},
+				Columns:    []*schema.Column{EventsColumns[6]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1738,9 +1742,17 @@ var (
 			{
 				Name:    "events_conversation_regenerated",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[5], EventsColumns[0]},
+				Columns: []*schema.Column{EventsColumns[6], EventsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'timeline.regenerated'",
+				},
+			},
+			{
+				Name:    "event_conversation_id_task_id_sequence",
+				Unique:  false,
+				Columns: []*schema.Column{EventsColumns[6], EventsColumns[2], EventsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "task_id IS NOT NULL",
 				},
 			},
 			{
@@ -1751,7 +1763,7 @@ var (
 			{
 				Name:    "events_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[5], EventsColumns[0]},
+				Columns: []*schema.Column{EventsColumns[6], EventsColumns[0]},
 			},
 		},
 	}
@@ -2493,6 +2505,7 @@ var (
 	RequestLogsColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
 		{Name: "account_id", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeString, Default: "model"},
 		{Name: "alias", Type: field.TypeString},
 		{Name: "protocol", Type: field.TypeString},
 		{Name: "state", Type: field.TypeString},
@@ -2530,7 +2543,7 @@ var (
 			{
 				Name:    "requests_finished_time",
 				Unique:  false,
-				Columns: []*schema.Column{RequestLogsColumns[6], RequestLogsColumns[0]},
+				Columns: []*schema.Column{RequestLogsColumns[7], RequestLogsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "finished_at>0",
 				},
@@ -2670,6 +2683,8 @@ var (
 		{Name: "checkpoint", Type: field.TypeBytes, Nullable: true},
 		{Name: "model_alias", Type: field.TypeString, Default: ""},
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
+		{Name: "runtime_mode", Type: field.TypeString, Default: ""},
+		{Name: "wake_at", Type: field.TypeInt64, Default: 0},
 		{Name: "plan_mode", Type: field.TypeBool, Nullable: true},
 		{Name: "plan_id", Type: field.TypeString, Default: ""},
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"ordinary", "clara"}},
@@ -2685,7 +2700,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "runs_conversations_runs",
-				Columns:    []*schema.Column{RunsColumns[14]},
+				Columns:    []*schema.Column{RunsColumns[16]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2694,12 +2709,12 @@ var (
 			{
 				Name:    "run_conversation_id_sequence",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[14], RunsColumns[13]},
+				Columns: []*schema.Column{RunsColumns[16], RunsColumns[15]},
 			},
 			{
 				Name:    "active_run",
 				Unique:  true,
-				Columns: []*schema.Column{RunsColumns[14]},
+				Columns: []*schema.Column{RunsColumns[16]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state IN ('queued', 'running', 'stopping')",
 				},
@@ -2707,7 +2722,7 @@ var (
 			{
 				Name:    "context_finished_runs",
 				Unique:  false,
-				Columns: []*schema.Column{RunsColumns[14], RunsColumns[5]},
+				Columns: []*schema.Column{RunsColumns[16], RunsColumns[5]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						RunsColumns[5].Name: true,
@@ -2722,6 +2737,9 @@ var (
 		{Name: "singleton", Type: field.TypeInt64, Increment: true},
 		{Name: "revision", Type: field.TypeInt64, Default: 0},
 		{Name: "registration", Type: field.TypeBool},
+		{Name: "search_enabled", Type: field.TypeBool, Default: false},
+		{Name: "speech_enabled", Type: field.TypeBool, Default: false},
+		{Name: "document_enabled", Type: field.TypeBool, Default: false},
 		{Name: "session_ttl_ns", Type: field.TypeInt64},
 		{Name: "nostr_admission", Type: field.TypeInt32, Default: 0},
 		{Name: "max_concurrent_turns", Type: field.TypeInt},
@@ -3154,6 +3172,7 @@ var (
 		{Name: "fingerprint", Type: field.TypeString, Default: ""},
 		{Name: "model_alias", Type: field.TypeString, Default: ""},
 		{Name: "reasoning_effort", Type: field.TypeString, Default: ""},
+		{Name: "runtime_mode", Type: field.TypeString, Default: ""},
 		{Name: "plan_mode", Type: field.TypeBool, Default: false},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "source_agent_id", Type: field.TypeString, Default: ""},
@@ -3169,7 +3188,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "submissions_conversations_submissions",
-				Columns:    []*schema.Column{SubmissionsColumns[24]},
+				Columns:    []*schema.Column{SubmissionsColumns[25]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3178,7 +3197,7 @@ var (
 			{
 				Name:    "submissions_pending",
 				Unique:  false,
-				Columns: []*schema.Column{SubmissionsColumns[24], SubmissionsColumns[13], SubmissionsColumns[0]},
+				Columns: []*schema.Column{SubmissionsColumns[25], SubmissionsColumns[13], SubmissionsColumns[0]},
 			},
 			{
 				Name:    "submissions_status_sequence",
@@ -3191,6 +3210,20 @@ var (
 				Columns: []*schema.Column{SubmissionsColumns[1]},
 			},
 		},
+	}
+	// ToolChannelsColumns holds the columns for the "tool_channels" table.
+	ToolChannelsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "kind", Type: field.TypeString},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
+		{Name: "config", Type: field.TypeJSON},
+		{Name: "credentials", Type: field.TypeBytes, Nullable: true},
+	}
+	// ToolChannelsTable holds the schema information for the "tool_channels" table.
+	ToolChannelsTable = &schema.Table{
+		Name:       "tool_channels",
+		Columns:    ToolChannelsColumns,
+		PrimaryKey: []*schema.Column{ToolChannelsColumns[0]},
 	}
 	// TrashFilesColumns holds the columns for the "trash_files" table.
 	TrashFilesColumns = []*schema.Column{
@@ -3795,6 +3828,7 @@ var (
 		StorageGrantsTable,
 		StorageTermsTable,
 		SubmissionsTable,
+		ToolChannelsTable,
 		TrashFilesTable,
 		TrashItemsTable,
 		TrustedDevicesTable,

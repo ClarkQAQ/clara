@@ -116,17 +116,27 @@ func (e *ACPExternal) NewSession(ctx context.Context, cwd string) (acpsdk.Sessio
 
 // Prompt sends one text prompt and returns aggregated Agent text.
 func (e *ACPExternal) Prompt(ctx context.Context, sessionID acpsdk.SessionId, text string) (string, acpsdk.StopReason, error) {
+	return e.PromptWithUpdates(ctx, sessionID, text, nil)
+}
+
+// PromptWithUpdates forwards each update before returning the aggregated reply.
+func (e *ACPExternal) PromptWithUpdates(ctx context.Context, sessionID acpsdk.SessionId, text string, observe func(acpsdk.SessionUpdate) error) (string, acpsdk.StopReason, error) {
 	buffer := e.client.ensure(sessionID)
-	buffer.reset()
+	buffer.mu.Lock()
+	buffer.text.Reset()
+	buffer.err = nil
+	buffer.observe = observe
+	buffer.mu.Unlock()
 	response, err := e.conn.Prompt(ctx, acpsdk.PromptRequest{
 		SessionId: sessionID,
 		Prompt:    []acpsdk.ContentBlock{acpsdk.TextBlock(text)},
 	})
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	buffer.observe = nil
 	if err != nil {
 		return "", "", err
 	}
-	buffer.mu.Lock()
-	defer buffer.mu.Unlock()
 	return buffer.text.String(), response.StopReason, buffer.err
 }
 
@@ -171,13 +181,7 @@ type sessionBuffer struct {
 	text    strings.Builder
 	err     error
 	updates chan acpsdk.SessionUpdate
-}
-
-func (b *sessionBuffer) reset() {
-	b.mu.Lock()
-	b.text.Reset()
-	b.err = nil
-	b.mu.Unlock()
+	observe func(acpsdk.SessionUpdate) error
 }
 
 type clientCallbacks struct {
@@ -199,15 +203,18 @@ func (c *clientCallbacks) ensure(id acpsdk.SessionId) *sessionBuffer {
 
 func (c *clientCallbacks) SessionUpdate(_ context.Context, params acpsdk.SessionNotification) error {
 	buffer := c.ensure(params.SessionId)
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	if buffer.observe != nil && buffer.err == nil {
+		buffer.err = buffer.observe(params.Update)
+	}
 	if params.Update.AgentMessageChunk != nil {
 		if text := params.Update.AgentMessageChunk.Content.Text; text != nil {
-			buffer.mu.Lock()
 			if buffer.text.Len()+len(text.Text) <= 1<<20 {
 				buffer.text.WriteString(text.Text)
 			} else {
 				buffer.err = errors.New("external Agent text exceeds the size limit")
 			}
-			buffer.mu.Unlock()
 		}
 	}
 	select {

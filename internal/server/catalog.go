@@ -23,7 +23,17 @@ func (s *Server) GetBillingCatalog(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, s.billingError(ctx, err)
 	}
-	return privateBillingResponse(&v1.GetBillingCatalogResponse{Catalog: asBillingCatalog(settings, svc.Currency, req.Msg.Admin)}), nil
+	catalog := asBillingCatalog(settings, svc.Currency, req.Msg.Admin)
+	if !req.Msg.Admin {
+		rights := []*v1.BillingRights{catalog.Base}
+		for _, t := range catalog.Tiers {
+			rights = append(rights, t.Rights)
+		}
+		if err := s.publicToolRights(ctx, rights...); err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+	}
+	return privateBillingResponse(&v1.GetBillingCatalogResponse{Catalog: catalog}), nil
 }
 
 func (s *Server) UpdateBillingCatalog(ctx context.Context, req *connect.Request[v1.UpdateBillingCatalogRequest]) (*connect.Response[v1.UpdateBillingCatalogResponse], error) {
@@ -54,11 +64,17 @@ func (s *Server) UpdateBillingCatalog(ctx context.Context, req *connect.Request[
 }
 
 func asBillingRights(value billing.Rights) *v1.BillingRights {
-	return &v1.BillingRights{PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, ModelIds: value.ModelIDs}
+	tool := func(r billing.ToolRight) *v1.ToolRight {
+		return &v1.ToolRight{ChannelId: r.ChannelID, Inherit: r.Inherit, Enabled: r.ChannelID != ""}
+	}
+	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, ModelIds: value.ModelIDs}
 }
 
 func billingRights(value *v1.BillingRights) billing.Rights {
-	return billing.Rights{PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), ModelIDs: value.GetModelIds()}
+	tool := func(r *v1.ToolRight) billing.ToolRight {
+		return billing.ToolRight{ChannelID: r.GetChannelId(), Inherit: r.GetInherit()}
+	}
+	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), ModelIDs: value.GetModelIds()}
 }
 
 func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v1.BillingCatalog {
@@ -157,7 +173,7 @@ func (s *Server) ListBalanceEntries(ctx context.Context, req *connect.Request[v1
 	result := &v1.ListBalanceEntriesResponse{NextCursor: cursor}
 	for _, e := range entries {
 		result.Entries = append(result.Entries, &v1.BalanceEntry{AccountId: e.AccountID, Kind: e.Kind, Delta: e.Delta,
-			BalanceAfter: e.BalanceAfter, Reference: e.Reference, Currency: e.Currency, ModelAlias: e.ModelAlias, CreatedAt: e.CreatedAt})
+			BalanceAfter: e.BalanceAfter, Reference: e.Reference, Currency: e.Currency, ModelAlias: e.ModelAlias, CreatedAt: e.CreatedAt, Quantity: e.Quantity})
 	}
 	return privateBillingResponse(result), nil
 }

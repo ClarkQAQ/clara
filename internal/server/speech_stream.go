@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"clara/internal/agent"
+	"clara/internal/billing"
 	"clara/internal/db/ent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/speech"
@@ -19,20 +20,14 @@ func (s *Server) StreamMessageSpeech(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return err
 	}
-	var client *speech.Client
-	if s.Agents != nil {
-		client = s.Agents.SpeechClient()
+	session, err := s.Agents.SpeechSession(ctx, account.ID)
+	if err != nil {
+		return s.speechError(ctx, err)
 	}
-	if !client.Enabled() {
-		return s.speechStreamError(ctx, speech.ErrNotConfigured)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, client.Timeout())
-	defer cancel()
-	voice := client.SelectedAlias(account.SpeechVoice)
-	revision := client.CacheRevision(voice)
+	voice := session.SelectedAlias(account.SpeechVoice)
+	revision := session.CacheRevision(voice)
 	started := false
-	err = s.Agents.StreamMessageSpeech(ctx, client, account.ID, req.Msg.GetConversationId(), req.Msg.GetMessageId(), voice,
+	err = session.StreamMessageSpeech(ctx, req.Msg.GetConversationId(), req.Msg.GetMessageId(), voice,
 		func(sampleRate int, pcm []byte) error {
 			frame := &v1.StreamMessageSpeechResponse{Pcm: pcm}
 			if !started {
@@ -42,21 +37,23 @@ func (s *Server) StreamMessageSpeech(ctx context.Context, req *connect.Request[v
 			}
 			return stream.Send(frame)
 		})
-	return s.speechStreamError(ctx, err)
+	return s.speechError(ctx, err)
 }
 
-func (s *Server) speechStreamError(ctx context.Context, err error) error {
+func (s *Server) speechError(ctx context.Context, err error) error {
 	switch {
 	case err == nil:
 		return nil
 	case ent.IsNotFound(err):
 		return publicConnectError(connect.CodeNotFound, "speech_message_not_found", "No speakable message was found")
-	case errors.Is(err, agent.ErrInvalid):
+	case errors.Is(err, agent.ErrInvalid), errors.Is(err, speech.ErrNoText):
 		return publicConnectError(connect.CodeInvalidArgument, "speech_message_invalid", "The message cannot be read aloud")
 	case errors.Is(err, speech.ErrNotConfigured):
 		return publicConnectError(connect.CodeFailedPrecondition, "speech_not_configured", "The speech service is not configured")
 	case errors.Is(err, speech.ErrUnknownVoice):
 		return publicConnectError(connect.CodeFailedPrecondition, "speech_voice_unavailable", "The selected voice is unavailable")
+	case errors.Is(err, billing.ErrInsufficient):
+		return connectError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, speech.ErrBusy):
 		return publicConnectError(connect.CodeResourceExhausted, "speech_busy", "The speech service is busy. Try again later")
 	case errors.Is(err, context.Canceled), connect.CodeOf(err) == connect.CodeCanceled:

@@ -15,11 +15,12 @@ import { ArrowLeftIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { PanelStatus, RowActions, usePanel } from './panels'
 import { usePwaUpdateGuard } from './pwa'
 import {
-  BillingOfferSchema, BillingRightsSchema, SubscriptionQuotaWindowSchema, SubscriptionTierSchema,
+  BillingOfferSchema, BillingRightsSchema, ToolRightSchema, SubscriptionQuotaWindowSchema, SubscriptionTierSchema,
   type BillingCatalog, type BillingRights, type SubscriptionTier,
 } from './rpc/cloud/v1/billing_pb'
 import { PageHeading, SettingRow, SettingsGroup, SettingsTabPanels, StatusLabel } from './settings-components'
 import { capacityLabel, SubscriptionCard } from './subscription-card'
+import { toolKinds, toolProviderLabel } from './tool-rights'
 import { TooltipButton } from './tooltip'
 
 const tabs = [
@@ -29,8 +30,13 @@ const tabs = [
 type SaveCatalog = (catalog: BillingCatalog) => Promise<void>
 
 function previewTier(tier: SubscriptionTier, catalog: BillingCatalog) {
-  if (!tier.inheritStorage || !tier.rights) return tier
-  return {...tier, rights: {...tier.rights, storageBytes: catalog.base!.storageBytes}}
+  if (!tier.rights) return tier
+  const rights = {...tier.rights}
+  if (tier.inheritStorage) rights.storageBytes = catalog.base!.storageBytes
+  for (const {id} of toolKinds) {
+    if (rights[id]?.inherit) rights[id] = catalog.base?.[id]
+  }
+  return {...tier, rights}
 }
 
 export function AdminSubscriptions({heading}: {heading: AdminHeading}) {
@@ -127,6 +133,7 @@ function RightsFields({value, base, inherit, change}: {
       value: model.id, label: model.displayName && model.displayName !== model.id ? model.displayName + ' · ' + model.id : model.id,
     }))
   })
+  const channels = usePanel(signal => api.listToolChannels({}, {signal}))
   const [size] = useState(value.storageBytes || base?.storageBytes || 1n << 30n)
   const mode = inherit ? 'inherit' : value.storageBytes ? 'limited' : 'unlimited'
   return <>
@@ -140,6 +147,27 @@ function RightsFields({value, base, inherit, change}: {
       </select></label>
       {mode === 'limited' && <ByteSizeInput name="storage" value={size} minimum={1n} label="存储容量" />}
     </div>
+    <div className="billing-storage">
+      {toolKinds.map(({id, label}) => {
+        const selected = value[id]
+        const options = channels.data?.channels.filter(c => c.kind === id) ?? []
+        const baseOption = options.find(c => c.id === base?.[id]?.channelId)
+        return <label key={id}>{label}<select disabled={!channels.data}
+          value={selected?.inherit ? 'inherit' : selected?.channelId ?? ''}
+          onChange={event => {
+            const key = event.target.value
+            const next = key === 'inherit' ? {inherit: true} : {channelId: key, enabled: !!key}
+            change({...value, [id]: create(ToolRightSchema, next)}, !!inherit)
+          }}>
+          {base && <option value="inherit">继承基础权益（{baseOption?.name ?? '关闭'}）</option>}
+          <option value="">关闭</option>
+          {options.map(c => <option key={c.id} value={c.id}>{c.name} · {toolProviderLabel(c.provider)}{c.enabled ? '' : '（停用）'}</option>)}
+        </select></label>
+      })}
+    </div>
+    {channels.error && <div className="panel-error" role="status">
+      <span>{channels.error}</span><button className="chip" type="button" onClick={() => void channels.refresh()}>重试</button>
+    </div>}
     <ChipSelect label="专属模型" options={models.data} placeholder="搜索模型" value={value.modelIds}
       change={modelIds => change({...value, modelIds}, !!inherit)} />
     {models.error && <div className="panel-error" role="status">
@@ -205,7 +233,10 @@ function TierEditor({initial, catalog, save, close}: {
   const creating = initial === 'new'
   const [tier, setTier] = useState(() => creating
     ? create(SubscriptionTierSchema, {id: crypto.randomUUID(), defaultDuration: '720h', balanceOnly: true,
-      inheritStorage: true, rights: catalog.base})
+      inheritStorage: true, rights: create(BillingRightsSchema, {
+        personalAgent: catalog.base?.personalAgent, storageBytes: catalog.base?.storageBytes, modelIds: catalog.base?.modelIds,
+        search: {inherit: true}, speech: {inherit: true}, document: {inherit: true},
+      })})
     : {...initial, rights: initial.rights ?? create(BillingRightsSchema)})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -288,7 +319,7 @@ function TierEditor({initial, catalog, save, close}: {
               onClick={() => update({offers: tier.offers.filter(item => item.id !== offer.id)})}><TrashIcon /></TooltipButton>
           </div>)}
         </SettingsGroup>
-        <SettingsGroup title="模型额度" variant="card" className="billing-form-group">
+        <SettingsGroup title="共享额度" variant="card" className="billing-form-group">
           <label>计费方式<select value={quota} onChange={event => {
             const mode = event.target.value
             update({unlimited: mode === 'unlimited', balanceOnly: mode === 'balance',

@@ -18,6 +18,7 @@ import { AdminRedemptionCodes } from './admin-redemption-codes'
 import { AccountBillingDialog } from './admin-account-billing'
 import { billingAmountLabel, subscriptionEndLabel } from './billing-display'
 import { BillingHistory } from './billing-history'
+import { ToolChannels } from './admin-tool-channels'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
 import { AdminRuntimeSettings } from './admin-runtime-settings'
@@ -30,7 +31,7 @@ import type { SidebarMenuItem } from './sidebar-menu'
 import { Dialog, formatBytes } from './workspace'
 
 const panels = {
-  accounts: Accounts, channels: Channels, models: Models, requests: Requests, feedback: AdminFeedback,
+  accounts: Accounts, channels: Channels, toolChannels: ToolChannels, models: Models, requests: Requests, feedback: AdminFeedback,
   audit: Audit, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
   balances: AdminBalances, redemptionCodes: AdminRedemptionCodes, orders: AdminOrders,
 }

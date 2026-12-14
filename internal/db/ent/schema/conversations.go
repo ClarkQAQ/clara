@@ -38,6 +38,7 @@ func (Conversation) Fields() []ent.Field {
 		field.Int64("context_floor").Default(0),
 		field.String("model_alias").Default(""),
 		field.String("reasoning_effort").Default(""),
+		field.String("runtime_mode").Default(""),
 		field.String("group_id").Default(""),
 		field.Int64("manual_order").Default(0),
 		field.String("avatar_path").Default(""),

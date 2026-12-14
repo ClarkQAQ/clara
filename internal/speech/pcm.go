@@ -7,13 +7,6 @@ import (
 
 type pcmEmitter func(sampleRate int, pcm []byte) error
 
-func bytesOnly(emit func([]byte) error) pcmEmitter {
-	if emit == nil {
-		return nil
-	}
-	return func(_ int, pcm []byte) error { return emit(pcm) }
-}
-
 type alignedPCM struct {
 	emit    pcmEmitter
 	pending byte

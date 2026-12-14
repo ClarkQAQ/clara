@@ -1,8 +1,6 @@
-import { CloudOff, WifiOff } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import './server-status.css'
 
-type Reachability = 'checking' | 'reachable' | 'offline' | 'unreachable'
+export type Reachability = 'checking' | 'reachable' | 'offline' | 'unreachable'
 type ServerStatus = {
   status: Reachability
   checking: boolean
@@ -108,23 +106,4 @@ export function useServerStatus() {
   const state = useContext(ServerStatusContext)
   if (!state) throw new Error('ServerStatusProvider is missing')
   return state
-}
-
-export function ServerStatusNotice({action}: {action?: ReactNode}) {
-  const {status, checking, retry} = useServerStatus()
-  const offline = status === 'offline'
-  const unreachable = status === 'unreachable'
-
-  return <div className="server-status" data-empty={!offline && !unreachable || undefined}>
-    <span role="status" aria-atomic="true">
-      {offline ? <><WifiOff aria-hidden="true" />网络已断开</> :
-        unreachable ? <><CloudOff aria-hidden="true" />服务器暂不可达</> : null}
-    </span>
-    {(unreachable || offline && action) && <div className="server-status-actions">
-      {unreachable && <button type="button" className="chip" onClick={retry} disabled={checking}>
-        {checking ? '正在连接…' : '重试连接'}
-      </button>}
-      {action}
-    </div>}
-  </div>
 }

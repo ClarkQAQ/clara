@@ -273,6 +273,9 @@ type StorageTerm func(*sql.Selector)
 // Submission is the predicate function for submission builders.
 type Submission func(*sql.Selector)
 
+// ToolChannel is the predicate function for toolchannel builders.
+type ToolChannel func(*sql.Selector)
+
 // TrashFile is the predicate function for trashfile builders.
 type TrashFile func(*sql.Selector)
 

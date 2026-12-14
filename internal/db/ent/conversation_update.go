@@ -288,6 +288,20 @@ func (_u *ConversationUpdate) SetNillableReasoningEffort(v *string) *Conversatio
 	return _u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_u *ConversationUpdate) SetRuntimeMode(v string) *ConversationUpdate {
+	_u.mutation.SetRuntimeMode(v)
+	return _u
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableRuntimeMode(v *string) *ConversationUpdate {
+	if v != nil {
+		_u.SetRuntimeMode(*v)
+	}
+	return _u
+}
+
 // SetGroupID sets the "group_id" field.
 func (_u *ConversationUpdate) SetGroupID(v string) *ConversationUpdate {
 	_u.mutation.SetGroupID(v)
@@ -1106,6 +1120,9 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.ReasoningEffort(); ok {
 		_spec.SetField(conversation.FieldReasoningEffort, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RuntimeMode(); ok {
+		_spec.SetField(conversation.FieldRuntimeMode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.GroupID(); ok {
 		_spec.SetField(conversation.FieldGroupID, field.TypeString, value)
@@ -2032,6 +2049,20 @@ func (_u *ConversationUpdateOne) SetNillableReasoningEffort(v *string) *Conversa
 	return _u
 }
 
+// SetRuntimeMode sets the "runtime_mode" field.
+func (_u *ConversationUpdateOne) SetRuntimeMode(v string) *ConversationUpdateOne {
+	_u.mutation.SetRuntimeMode(v)
+	return _u
+}
+
+// SetNillableRuntimeMode sets the "runtime_mode" field if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableRuntimeMode(v *string) *ConversationUpdateOne {
+	if v != nil {
+		_u.SetRuntimeMode(*v)
+	}
+	return _u
+}
+
 // SetGroupID sets the "group_id" field.
 func (_u *ConversationUpdateOne) SetGroupID(v string) *ConversationUpdateOne {
 	_u.mutation.SetGroupID(v)
@@ -2880,6 +2911,9 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	}
 	if value, ok := _u.mutation.ReasoningEffort(); ok {
 		_spec.SetField(conversation.FieldReasoningEffort, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.RuntimeMode(); ok {
+		_spec.SetField(conversation.FieldRuntimeMode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.GroupID(); ok {
 		_spec.SetField(conversation.FieldGroupID, field.TypeString, value)

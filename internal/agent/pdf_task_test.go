@@ -93,8 +93,8 @@ func TestPDFTaskSendsLatestPageOnlyToChildModel(t *testing.T) {
 		}
 		switch steps.Add(1) {
 		case 1:
-			writePDFRelayFixture(w, "subagent_task", map[string]any{
-				"task_name": "inspect_pdf", "role": "pdf", "message": "Inspect page 2 of " + attachment,
+			writePDFRelayFixture(w, "pdf_read", map[string]any{
+				"path": attachment, "question": "Inspect page 2.",
 			}, "")
 		case 2:
 			writePDFRelayFixture(w, "pdf_info", map[string]any{"path": attachment}, "")
@@ -132,7 +132,7 @@ func TestPDFTaskSendsLatestPageOnlyToChildModel(t *testing.T) {
 			if !bytes.Contains(raw, []byte("Attachment: "+attachment)) {
 				t.Fatal("parent model was not given the conversation attachment path")
 			}
-			if !bytes.Contains(raw, []byte(`use subagent_task with role \"pdf\"`)) {
+			if !bytes.Contains(raw, []byte(`Use pdf_read as the built-in PDF-only visual fallback`)) {
 				t.Fatal("parent model was not told how to delegate PDF reading")
 			}
 		case 3:
@@ -350,10 +350,10 @@ func TestPDFTaskGatesOnVisionInBothModes(t *testing.T) {
 				t.Fatalf("expected %d model requests, got %d", wantCalls, len(capture.calls))
 			}
 			parent := capture.calls[0]
-			if promptTool(parent, "pdf_info") || promptTool(parent, "pdf_page") || !promptTool(parent, "subagent_task") {
+			if promptTool(parent, "pdf_read") != test.vision || promptTool(parent, "pdf_info") || promptTool(parent, "pdf_page") || !promptTool(parent, "subagent_task") {
 				t.Fatal("parent was offered tools outside the selected model and mode")
 			}
-			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `use subagent_task with role "pdf"`) != test.vision {
+			if strings.Contains(promptLayerText(parent, model.MessageRoleDeveloper), `Use pdf_read as the built-in PDF-only visual fallback`) != test.vision {
 				t.Fatal("parent PDF guidance did not match vision support")
 			}
 			if test.vision {

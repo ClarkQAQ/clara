@@ -3,7 +3,7 @@ import { DisplayError } from './errors'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { Heatmap } from './admin-log-calendar'
-import { billingAmountLabel, billingBalanceLabel, requestSourceLabel, requestStateLabels } from './billing-display'
+import { billingAmountLabel, billingBalanceLabel, requestKindLabels, requestSourceLabel, requestStateLabels, requestUsageLabel, toolKindLabels } from './billing-display'
 import { DataTable, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { usePreferences } from './preferences'
 import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
@@ -81,7 +81,7 @@ export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElem
   </div>
 }
 
-const initialFilter = {from: 0n, until: 0n, model: '', state: '', source: ''}
+const initialFilter = {from: 0n, until: 0n, model: '', state: '', source: '', kind: ''}
 const cachePercent = new Intl.NumberFormat('zh-CN', {style: 'percent', maximumFractionDigits: 1})
 type UsageRows = Awaited<ReturnType<typeof api.listMyRequestLogs>>['entries']
 
@@ -90,23 +90,26 @@ export function UsageAnalysis() {
   const [calendarEnd, setCalendarEnd] = useState('')
   const page = usePagination(0n)
   const {timezone} = usePreferences()
-  const key = [timezone, filter.from, filter.until, filter.model, filter.state, filter.source, page.cursor, calendarEnd].join('\u0000')
+  const key = [timezone, filter.from, filter.until, filter.model, filter.state, filter.source, filter.kind, page.cursor, calendarEnd].join('\u0000')
   const panel = usePanel(async signal => ({ timezone, value: await api.listMyRequestLogs({filter, before: page.cursor, timezone, calendarEnd}, {signal}) }), key)
   const data = panel.data?.timezone === timezone ? panel.data.value : undefined
   const stats = data?.stats
   return <div className="account-usage">
-    <Filters variant="workspace" apply={form => {
+    <Filters variant="workspace" advanced={<label>模型<input name="model" /></label>} apply={form => {
       setFilter({from: timeValue(form, 'from', timezone, filter.from), until: timeValue(form, 'until', timezone, filter.until), model: field(form, 'model'),
-        state: field(form, 'state'), source: field(form, 'source')})
+        state: field(form, 'state'), source: field(form, 'source'), kind: field(form, 'kind')})
       setCalendarEnd('')
       page.reset()
     }}>
       <TimeRange from={filter.from} until={filter.until} />
       <label>来源<select name="source">
         <option value="">全部</option>
-        {['agent', 'api', 'other'].map(source => <option key={source} value={source}>{requestSourceLabel(source)}</option>)}
+        {['agent', 'api', 'tool', 'other'].map(source => <option key={source} value={source}>{requestSourceLabel(source)}</option>)}
       </select></label>
-      <label>模型<input name="model" /></label>
+      <label>类型<select name="kind">
+        <option value="">全部</option>
+        {Object.entries(requestKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+      </select></label>
     </Filters>
     <PanelStatus {...panel} />
     {stats && <>
@@ -135,12 +138,12 @@ const requestStateTones = { running: 'neutral', succeeded: 'success', failed: 'd
 
 function UsageTable({entries, empty, label}: {entries: UsageRows; empty: string; label: string}) {
   const {timezone} = usePreferences()
-  return <DataTable variant="workspace" label={label} nowrap columns={['开始时间', '来源', '请求模型', '输入 / 输出', '缓存命中率', '状态', '扣除余额']}
+  return <DataTable variant="workspace" label={label} nowrap columns={['开始时间', '来源', '模型或工具', '用量（输入 / 输出）', '缓存命中率', '状态', '扣除余额']}
     empty={empty} rows={entries.map(item => ({
       id: String(item.sequence),
       cells: [
-        formatAccountTime(item.startedAt, timezone), requestSourceLabel(item.source), item.alias || '—',
-        `${item.inputTokens?.toLocaleString() ?? '—'} / ${item.outputTokens?.toLocaleString() ?? '—'}`,
+        formatAccountTime(item.startedAt, timezone), requestSourceLabel(item.source), toolKindLabels[item.kind] || item.alias || '—',
+        requestUsageLabel(item),
         item.cacheHitRate === undefined ? '—' : cachePercent.format(item.cacheHitRate),
         requestStateLabels[item.state]
           ? <StatusLabel tone={requestStateTones[item.state as keyof typeof requestStateTones]}>{requestStateLabels[item.state]}</StatusLabel>

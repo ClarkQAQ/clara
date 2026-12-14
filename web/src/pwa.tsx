@@ -7,7 +7,6 @@ import { activeBuildVersion, prepareOfflineCache, pwaAutoUpdateKey, pwaUpdateIdl
   type PwaUpdateGuard, type PwaWorkerState } from './pwa-update'
 import { advancePwaResetEpoch, isClaraRegistration, isClaraWorker, pwaResetEpochKey, pwaScope, pwaScript, readPwaResetEpoch, unregisterPwaRegistration,
   type PwaUnregisterStatus } from './pwa-unregister'
-import './pwa.css'
 
 type InstallPrompt = Event & {prompt: () => Promise<{outcome: 'accepted' | 'dismissed'}>}
 type CheckStatus = 'idle' | 'checking' | 'finished' | 'failed'
@@ -20,6 +19,7 @@ type PwaContextValue = {
   build?: string; supported: boolean; serverAvailable: boolean; paused: boolean
   automatic: boolean; setAutomatic: (value: boolean) => void
   checkStatus: CheckStatus; applyStatus: ApplyStatus; downloading: boolean; downloadFailed: boolean; available: boolean
+  updateWorker: ServiceWorker | null; confirming: boolean; clearFeedback: () => void
   check: () => void; apply: () => void
   installed: boolean; installable: boolean; install: () => void
   registerGuard: (guard: PwaUpdateGuard) => () => void
@@ -35,15 +35,10 @@ export function pwaUpdateConfirmedUnload() {
   return confirmedUnload
 }
 
-function usePwa() {
+export function usePwa() {
   const context = useContext(PwaContext)
   if (!context) throw new Error('PwaProvider is missing')
   return context
-}
-
-export function usePwaUnregister() {
-  const {canUnregister, unregisterStatus, unregister} = usePwa()
-  return {canUnregister, unregisterStatus, unregister}
 }
 
 export function usePwaUpdateGuard({dirty, busy, autoBlocked, autoAllowed}: PwaUpdateGuard) {
@@ -93,7 +88,12 @@ export function PwaProvider({serverAvailable, children}: {serverAvailable: boole
   const reloading = useRef(false)
   const controllerBuild = useRef<ControllerBuild | null>(null)
   const controllerProbe = useRef<ControllerProbe | null>(null)
-  const available = !paused && (!!workerState.waiting || !!activeVersion && activeVersion !== build)
+  const updateWorker = paused ? null : workerState.waiting ?? (activeVersion && activeVersion !== build ? workers?.controller ?? null : null)
+  const available = !!updateWorker
+  const clearFeedback = useCallback(() => {
+    setCheckStatus(current => current === 'finished' ? 'idle' : current)
+    setApplyStatus(current => current === 'busy' ? 'idle' : current)
+  }, [])
 
   useLayoutEffect(() => {
     settings.current = {automatic, serverAvailable}
@@ -392,6 +392,7 @@ export function PwaProvider({serverAvailable, children}: {serverAvailable: boole
   }
 
   return <PwaContext value={{build, supported: !!workers, serverAvailable, paused, automatic, setAutomatic: changeAutomatic,
+    updateWorker, confirming: confirm, clearFeedback,
     checkStatus, applyStatus, downloading: workerState.downloading, downloadFailed: workerState.downloadFailed, available,
     check: () => { void check(true) }, apply: () => apply(false), installed, installable: !paused && !!prompt,
     install: () => {
@@ -408,34 +409,22 @@ export function PwaProvider({serverAvailable, children}: {serverAvailable: boole
 
 function applyMessage(pwa: PwaContextValue) {
   if (pwa.applyStatus === 'applying') return '正在更新…'
-  if (pwa.applyStatus === 'busy') return '请等待当前操作完成后重试'
   if (pwa.applyStatus === 'failed') return '更新失败，请重试'
   return '有新版本可用'
-}
-
-export function PwaNotice() {
-  const pwa = usePwa()
-  const visible = pwa.available || pwa.applyStatus !== 'idle'
-  return <div className={visible ? 'pwa-notice' : 'pwa-notice-idle'}>
-    <span role="status">{visible ? applyMessage(pwa) : undefined}</span>
-    {visible && <button type="button" className="chip" disabled={!pwa.available && !pwa.serverAvailable || pwa.applyStatus === 'applying'}
-      onClick={pwa.available ? pwa.apply : pwa.check}>{pwa.available ? '立即更新' : '检查更新'}</button>}
-  </div>
 }
 
 export function PwaSettings() {
   const pwa = usePwa()
   const status = pwa.paused ? '联网后重新打开 Clara' : !pwa.supported ? '当前环境不支持应用更新' : pwa.available || pwa.applyStatus !== 'idle' ? applyMessage(pwa) :
     !pwa.serverAvailable ? '连接服务器后可检查更新' : pwa.downloading ? '正在下载更新…' :
-    pwa.checkStatus === 'checking' ? '正在检查…' : pwa.checkStatus === 'failed' || pwa.downloadFailed ? '检查更新失败' :
-    pwa.checkStatus === 'finished' ? '已是最新版本' : undefined
+    pwa.checkStatus === 'checking' ? '正在检查…' : pwa.checkStatus === 'failed' || pwa.downloadFailed ? '检查更新失败' : undefined
   return <SettingsGroup>
     <SettingRow label="自动更新">
       <Switch label="自动更新" visuallyHiddenLabel checked={pwa.automatic} disabled={!pwa.supported}
         onChange={event => pwa.setAutomatic(event.target.checked)} />
     </SettingRow>
     <SettingRow label="版本更新" description={pwa.build ? <code>{pwa.build.slice(0, 12)}</code> : undefined}>
-      <span className={status ? 'subtle' : 'pwa-notice-idle'} role="status">{status}</span>
+      {status && <span className="subtle" role="status">{status}</span>}
       {pwa.supported && !pwa.paused && <button type="button" className="chip" disabled={!pwa.available && !pwa.serverAvailable || pwa.checkStatus === 'checking' ||
         pwa.downloading && !pwa.available || pwa.applyStatus === 'applying'}
         onClick={pwa.available ? pwa.apply : pwa.check}>{pwa.available ? '立即更新' : '检查更新'}</button>}

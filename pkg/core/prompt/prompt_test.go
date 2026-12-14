@@ -50,6 +50,33 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 	}
 }
 
+func TestRuntimeWorkflows(t *testing.T) {
+	for _, tc := range []struct {
+		config prompt.Config
+		want   string
+	}{
+		{prompt.Config{Mode: prompt.Execute}, ""},
+		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Ultra}, "ultra"},
+		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent}, "ultra, persistent"},
+		{prompt.Config{Mode: prompt.Plan, RuntimeMode: core.Persistent}, "ultra, persistent, exploration, plan"},
+		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent, Subagent: true}, ""},
+		{prompt.Config{Mode: prompt.Plan, RuntimeMode: core.Persistent, Subagent: true}, "exploration, plan_child"},
+		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent, Role: "reviewer"}, ""},
+	} {
+		fragments := prompt.Policy(tc.config)
+		var names []string
+		for _, f := range fragments {
+			if f.Kind == "mode_workflow" {
+				names = append(names, f.Scope)
+			}
+		}
+		active := fragments[len(fragments)-1].Workflows
+		if got := strings.Join(names, ", "); got != tc.want || active != tc.want {
+			t.Errorf("%+v: loaded %q, active %q, want %q", tc.config, got, active, tc.want)
+		}
+	}
+}
+
 func TestPrepareUsesFirstDeveloperAndPreservesCallerMessages(t *testing.T) {
 	ctx := t.Context()
 	var request model.Call

@@ -58,6 +58,26 @@ func (_u *EventUpdate) SetNillableTurnID(v *string) *EventUpdate {
 	return _u
 }
 
+// SetTaskID sets the "task_id" field.
+func (_u *EventUpdate) SetTaskID(v string) *EventUpdate {
+	_u.mutation.SetTaskID(v)
+	return _u
+}
+
+// SetNillableTaskID sets the "task_id" field if the given value is not nil.
+func (_u *EventUpdate) SetNillableTaskID(v *string) *EventUpdate {
+	if v != nil {
+		_u.SetTaskID(*v)
+	}
+	return _u
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (_u *EventUpdate) ClearTaskID() *EventUpdate {
+	_u.mutation.ClearTaskID()
+	return _u
+}
+
 // SetKind sets the "kind" field.
 func (_u *EventUpdate) SetKind(v string) *EventUpdate {
 	_u.mutation.SetKind(v)
@@ -204,6 +224,12 @@ func (_u *EventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.TurnID(); ok {
 		_spec.SetField(event.FieldTurnID, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.TaskID(); ok {
+		_spec.SetField(event.FieldTaskID, field.TypeString, value)
+	}
+	if _u.mutation.TaskIDCleared() {
+		_spec.ClearField(event.FieldTaskID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(event.FieldKind, field.TypeString, value)
 	}
@@ -321,6 +347,26 @@ func (_u *EventUpdateOne) SetNillableTurnID(v *string) *EventUpdateOne {
 	if v != nil {
 		_u.SetTurnID(*v)
 	}
+	return _u
+}
+
+// SetTaskID sets the "task_id" field.
+func (_u *EventUpdateOne) SetTaskID(v string) *EventUpdateOne {
+	_u.mutation.SetTaskID(v)
+	return _u
+}
+
+// SetNillableTaskID sets the "task_id" field if the given value is not nil.
+func (_u *EventUpdateOne) SetNillableTaskID(v *string) *EventUpdateOne {
+	if v != nil {
+		_u.SetTaskID(*v)
+	}
+	return _u
+}
+
+// ClearTaskID clears the value of the "task_id" field.
+func (_u *EventUpdateOne) ClearTaskID() *EventUpdateOne {
+	_u.mutation.ClearTaskID()
 	return _u
 }
 
@@ -499,6 +545,12 @@ func (_u *EventUpdateOne) sqlSave(ctx context.Context) (_node *Event, err error)
 	}
 	if value, ok := _u.mutation.TurnID(); ok {
 		_spec.SetField(event.FieldTurnID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TaskID(); ok {
+		_spec.SetField(event.FieldTaskID, field.TypeString, value)
+	}
+	if _u.mutation.TaskIDCleared() {
+		_spec.ClearField(event.FieldTaskID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(event.FieldKind, field.TypeString, value)

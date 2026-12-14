@@ -14,6 +14,7 @@ import (
 	"clara/internal/billing"
 	"clara/internal/relay"
 	"clara/internal/runtimesettings"
+	"clara/internal/toolchannel"
 )
 
 const (
@@ -24,13 +25,14 @@ const (
 	backupAccounts = "accounts"
 	backupChannels = "model_channels"
 	backupModels   = "models"
+	backupTools    = "tool_channels"
 	backupRuntime  = "runtime_settings"
 	backupCatalog  = "billing_catalog"
 	backupLogs     = "log_retention"
 )
 
 var (
-	backupSections       = []string{backupAccounts, backupChannels, backupModels, backupRuntime, backupCatalog, backupLogs}
+	backupSections       = []string{backupAccounts, backupChannels, backupModels, backupTools, backupRuntime, backupCatalog, backupLogs}
 	errBackupFile        = apperror.New("backup_invalid_file", "The backup file is invalid")
 	errBackupVersion     = apperror.New("backup_version_unsupported", "This backup version is not supported")
 	errBackupSelection   = apperror.New("backup_invalid_selection", "Select one or more available backup sections")
@@ -46,6 +48,7 @@ type backupFile struct {
 	Accounts        []auth.BackupAccount   `json:"accounts,omitzero"`
 	Channels        []relay.BackupChannel  `json:"model_channels,omitzero"`
 	Models          []relay.BackupModel    `json:"models,omitzero"`
+	Tools           []toolchannel.Backup   `json:"tool_channels,omitzero"`
 	Runtime         *backupRuntimeSettings `json:"runtime_settings,omitzero"`
 	Catalog         *billing.Settings      `json:"billing_catalog,omitzero"`
 	LogRetention    *logRetention          `json:"log_retention,omitzero"`
@@ -55,7 +58,8 @@ type backupRuntimeSettings struct {
 	Account runtimesettings.Account `json:"account"`
 	Agent   backupAgentSettings     `json:"agent"`
 	Storage backupStorageSettings   `json:"storage"`
-	Speech  runtimesettings.Speech  `json:"speech"`
+	Speech  *runtimesettings.Speech `json:"speech,omitzero"`
+	Tools   *runtimesettings.Tools  `json:"tools,omitzero"`
 	Billing *billing.Settings       `json:"billing,omitzero"`
 }
 
@@ -80,6 +84,9 @@ func (b backupFile) available() []string {
 	}
 	if b.Models != nil {
 		sections = append(sections, backupModels)
+	}
+	if b.Tools != nil {
+		sections = append(sections, backupTools)
 	}
 	if b.Runtime != nil {
 		sections = append(sections, backupRuntime)

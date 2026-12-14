@@ -7,7 +7,6 @@ import (
 	"errors"
 	"math"
 	"path/filepath"
-	"reflect"
 	"testing"
 	"time"
 
@@ -33,17 +32,14 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	initial := Defaults()
 	initial.Account.Registration = false
 	initial.Account.SessionTTL = 21*time.Hour + 15*time.Minute
-	initial.Speech.Voices = []Voice{{Alias: " \u6668\u98ce ", ID: " voice_1 "}}
+	initial.Tools = Tools{Search: true}
 	settings, err := OpenWithDefaults(ctx, db, initial)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := settings.Current()
-	if before.Revision != 0 || before.Account != initial.Account || before.Speech.DefaultVoice != "\u6668\u98ce" || before.Speech.Voices[0].ID != "voice_1" {
+	if before != initial {
 		t.Fatalf("unexpected imported settings: %+v", before)
-	}
-	if initial.Speech.Voices[0].Alias != " \u6668\u98ce " {
-		t.Fatalf("import mutated the caller's initial settings: %+v", initial.Speech.Voices)
 	}
 
 	actor := audit.Actor{Origin: "admin", Identity: "admin"}
@@ -53,25 +49,24 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 		values.Account.Registration = true
 		values.Account.NostrAdmission = NostrAdmissionPhoneVerified
 		values.Agent.QuotaConcurrentTurns = 0
-		values.Speech.MaxAudioBytes = 0
+		values.Tools = Tools{Speech: true, Document: true}
 		return nil
 	})
-	if err != nil || updated.Revision != 1 || !updated.Account.Registration || updated.Agent.QuotaConcurrentTurns != 0 || updated.Speech.MaxAudioBytes != 0 {
+	if err != nil || updated.Revision != 1 || !updated.Account.Registration || updated.Agent.QuotaConcurrentTurns != 0 || updated.Tools != (Tools{Speech: true, Document: true}) {
 		t.Fatalf("unexpected updated settings: %+v, %v", updated, err)
 	}
-	if settings.Account() != updated.Account || settings.Agent() != updated.Agent || settings.Storage() != updated.Storage || !reflect.DeepEqual(settings.Speech(), updated.Speech) {
+	if settings.Account() != updated.Account || settings.Agent() != updated.Agent || settings.Storage() != updated.Storage || settings.Tools() != updated.Tools {
 		t.Fatalf("group accessors returned inconsistent settings: %+v", settings.Current())
 	}
 	if account, revision := settings.AccountRevision(); account.NostrAdmission != NostrAdmissionPhoneVerified || revision != updated.Revision {
 		t.Fatalf("incorrect admission snapshot: %+v (revision %d)", account, revision)
 	}
 	current := settings.Current()
-	current.Speech.Voices[0].Alias = "caller-current"
-	settings.Speech().Voices[0].Alias = "caller-speech"
-	updated.Speech.Voices[0].Alias = "caller-result"
-	callbackValue.Speech.Voices[0].Alias = "caller-callback"
+	current.Tools.Search = true
+	updated.Tools.Speech = false
+	callbackValue.Tools.Document = false
 	callbackValue.Account.Registration = false
-	if snapshot := settings.Current(); snapshot.Speech.Voices[0].Alias != "\u6668\u98ce" || !snapshot.Account.Registration {
+	if snapshot := settings.Current(); snapshot.Tools != (Tools{Speech: true, Document: true}) || !snapshot.Account.Registration {
 		t.Fatalf("caller modified the published settings: %+v", snapshot)
 	}
 
@@ -89,7 +84,7 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	if err := json.Unmarshal(entry.AfterJSON, &auditedAfter); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(auditedBefore, before) || !reflect.DeepEqual(auditedAfter, settings.Current()) {
+	if auditedBefore != before || auditedAfter != settings.Current() {
 		t.Fatalf("unexpected audited settings: before=%+v after=%+v", auditedBefore, auditedAfter)
 	}
 
@@ -100,7 +95,7 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(reopened.Current(), settings.Current()) {
+	if reopened.Current() != settings.Current() {
 		t.Fatalf("saved settings changed after reopening: %+v", reopened.Current())
 	}
 }
@@ -176,10 +171,6 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 		{"session timeout", func(v *Values) { v.Account.SessionTTL = time.Millisecond - 1 }},
 		{"global concurrency", func(v *Values) { v.Agent.MaxConcurrentTurns = 0 }},
 		{"trash retention", func(v *Values) { v.Storage.TrashRetention = time.Millisecond - 1 }},
-		{"voice aliases", func(v *Values) { v.Speech.Voices = []Voice{{"\u6625", "spring"}, {" \u6625 ", "other"}} }},
-		{"voice ID", func(v *Values) { v.Speech.Voices = []Voice{{"\u6625", "invalid:voice"}} }},
-		{"unknown default voice", func(v *Values) { v.Speech.DefaultVoice = "missing" }},
-		{"guidance scale", func(v *Values) { v.Speech.CFGScale = math.NaN() }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := settings.Update(ctx, actor, 0, func(values *Values) error {
@@ -192,11 +183,10 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 		})
 	}
 	if updated, err := settings.Update(ctx, actor, 0, func(v *Values) error {
-		v.Speech.Instruction = "  "
-		v.Speech.Voices = []Voice{}
+		v.Tools = Tools{}
 		return nil
 	}); err != nil || updated.Revision != 0 {
-		t.Fatalf("normalized no-op should retain its revision: %+v, %v", updated, err)
+		t.Fatalf("no-op should retain its revision: %+v, %v", updated, err)
 	}
 	if count, err := db.AuditEntry.Query().Count(ctx); err != nil || count != 0 {
 		t.Fatalf("failed or no-op saves created audit entries: %d, %v", count, err)
@@ -217,6 +207,62 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 	row, err := db.RuntimeSetting.Get(ctx, singletonID)
 	if err != nil || !row.Registration || row.Revision != 0 || !settings.Account().Registration {
 		t.Fatalf("abort changed persisted or published settings: row=%+v, current=%+v, error=%v", row, settings.Current(), err)
+	}
+}
+
+func TestSpeechNormalize(t *testing.T) {
+	speech := DefaultSpeech()
+	speech.Instruction = "  "
+	speech.Voices = []Voice{{Alias: " 晨风 ", ID: " voice_1 "}}
+	if err := speech.Normalize(); err != nil || speech.Instruction != defaultSpeechInstruction ||
+		speech.DefaultVoice != "晨风" || speech.Voices[0] != (Voice{Alias: "晨风", ID: "voice_1"}) {
+		t.Fatalf("normalized voice = %+v, error = %v", speech, err)
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*Speech)
+	}{
+		{"voice aliases", func(s *Speech) { s.Voices = []Voice{{"春", "spring"}, {" 春 ", "other"}} }},
+		{"voice ID", func(s *Speech) { s.Voices = []Voice{{"春", "invalid:voice"}} }},
+		{"unknown default voice", func(s *Speech) { s.DefaultVoice = "missing" }},
+		{"guidance scale", func(s *Speech) { s.CFGScale = math.NaN() }},
+		{"request timeout", func(s *Speech) { s.RequestTimeout = 0 }},
+		{"audio size", func(s *Speech) { s.MaxAudioBytes = -1 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := DefaultSpeech()
+			tc.change(&s)
+			if err := s.Normalize(); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("expected invalid voice settings, got %v", err)
+			}
+		})
+	}
+}
+
+func TestLegacySpeechColumnsAreIgnored(t *testing.T) {
+	ctx := t.Context()
+	db := openDatabase(t, entstore.Config{DataRoot: t.TempDir()})
+	if _, err := Open(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	const legacy = `{"legacy":true}`
+	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetSpeechVoices([]byte(legacy)).
+		SetSpeechDefaultVoice("old").SetSpeechRequestTimeoutNs(10).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := settings.Update(ctx, audit.Actor{Identity: "admin"}, 0, func(v *Values) error {
+		v.Tools.Speech = true
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	row, err := db.RuntimeSetting.Get(ctx, singletonID)
+	if err != nil || !row.SpeechEnabled || string(row.SpeechVoices) != legacy || row.SpeechDefaultVoice != "old" || row.SpeechRequestTimeoutNs != 10 {
+		t.Fatalf("unexpected runtime settings = %+v, error = %v", row, err)
 	}
 }
 
@@ -245,7 +291,7 @@ func TestExistingSchemaGetsSettingsAndRequestBodyLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(settings.Current(), Defaults()) {
+	if settings.Current() != Defaults() {
 		t.Fatalf("existing database did not get the general defaults: %+v", settings.Current())
 	}
 	logs, err := db.RequestSetting.Get(ctx, 1)

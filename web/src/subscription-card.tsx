@@ -1,5 +1,6 @@
+import { toolLabels } from './tool-rights'
 import { useState, type ReactNode } from 'react'
-import { Bot, Check, Database, Gauge, Sparkles } from 'lucide-react'
+import { Bot, Check, Database, Gauge, Sparkles, Wrench } from 'lucide-react'
 import { durationInputValue, durationUnits } from './admin-settings-values'
 import { billingAmountLabel } from './billing-display'
 import type { SubscriptionTier } from './rpc/cloud/v1/billing_pb'
@@ -43,8 +44,8 @@ export function SubscriptionCard({tier, currency, current, children, offerId, on
     </> : termLabel(tier.defaultDuration)}</div>
     {children && <div className="subscription-card-action">{children}</div>}
     <ul>
-      {tier.unlimited && <li><Gauge />不限模型额度</li>}
-      {tier.balanceOnly && <li><Gauge />模型按余额计费</li>}
+      {tier.unlimited && <li><Gauge />不限使用额度</li>}
+      {tier.balanceOnly && <li><Gauge />按余额计费</li>}
       {tier.windows.map((item, index) => {
         const period = termLabel(item.period)
         const matchesPeriod = item.name.replaceAll(' ', '') === '每' + period.replaceAll(' ', '') ||
@@ -54,6 +55,7 @@ export function SubscriptionCard({tier, currency, current, children, offerId, on
       })}
       {tier.rights?.personalAgent && <li><Bot />个人 Agent 和自动化</li>}
       <li><Database />{capacityLabel(tier.rights?.storageBytes)} 存储空间</li>
+      {toolLabels(tier.rights) && <li><Wrench />{toolLabels(tier.rights)}</li>}
       {!!tier.rights?.modelIds.length && <li><Sparkles />{tier.rights.modelIds.join('、')}</li>}
     </ul>
   </article>

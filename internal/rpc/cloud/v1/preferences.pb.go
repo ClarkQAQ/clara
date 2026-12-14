@@ -402,8 +402,12 @@ type ComposerSettings struct {
 	ShowContextUsage *bool `protobuf:"varint,2,opt,name=show_context_usage,json=showContextUsage,proto3,oneof" json:"show_context_usage,omitempty"`
 	// Default plan mode for newly created ordinary conversations. Defaults to true when omitted.
 	DefaultPlanMode *bool `protobuf:"varint,3,opt,name=default_plan_mode,json=defaultPlanMode,proto3,oneof" json:"default_plan_mode,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Whether to show Ultra in the model picker. Defaults to true when omitted.
+	ShowUltraMode *bool `protobuf:"varint,4,opt,name=show_ultra_mode,json=showUltraMode,proto3,oneof" json:"show_ultra_mode,omitempty"`
+	// Whether to show Persistent in the model picker. Defaults to true when omitted.
+	ShowPersistentMode *bool `protobuf:"varint,5,opt,name=show_persistent_mode,json=showPersistentMode,proto3,oneof" json:"show_persistent_mode,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ComposerSettings) Reset() {
@@ -453,6 +457,20 @@ func (x *ComposerSettings) GetShowContextUsage() bool {
 func (x *ComposerSettings) GetDefaultPlanMode() bool {
 	if x != nil && x.DefaultPlanMode != nil {
 		return *x.DefaultPlanMode
+	}
+	return false
+}
+
+func (x *ComposerSettings) GetShowUltraMode() bool {
+	if x != nil && x.ShowUltraMode != nil {
+		return *x.ShowUltraMode
+	}
+	return false
+}
+
+func (x *ComposerSettings) GetShowPersistentMode() bool {
+	if x != nil && x.ShowPersistentMode != nil {
+		return *x.ShowPersistentMode
 	}
 	return false
 }
@@ -1814,13 +1832,17 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\x12hide_project_chats\x18\x06 \x01(\bR\x10hideProjectChats\x12\x1b\n" +
 	"\tchat_type\x18\a \x01(\tR\bchatType\x12+\n" +
 	"\x11destination_order\x18\b \x03(\tR\x10destinationOrder\x12/\n" +
-	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xc8\x01\n" +
+	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xd9\x02\n" +
 	"\x10ComposerSettings\x12#\n" +
 	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\x121\n" +
 	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01\x12/\n" +
-	"\x11default_plan_mode\x18\x03 \x01(\bH\x01R\x0fdefaultPlanMode\x88\x01\x01B\x15\n" +
+	"\x11default_plan_mode\x18\x03 \x01(\bH\x01R\x0fdefaultPlanMode\x88\x01\x01\x12+\n" +
+	"\x0fshow_ultra_mode\x18\x04 \x01(\bH\x02R\rshowUltraMode\x88\x01\x01\x125\n" +
+	"\x14show_persistent_mode\x18\x05 \x01(\bH\x03R\x12showPersistentMode\x88\x01\x01B\x15\n" +
 	"\x13_show_context_usageB\x14\n" +
-	"\x12_default_plan_mode\"q\n" +
+	"\x12_default_plan_modeB\x12\n" +
+	"\x10_show_ultra_modeB\x17\n" +
+	"\x15_show_persistent_mode\"q\n" +
 	"\x1dUpdateComposerSettingsRequest\x126\n" +
 	"\bcomposer\x18\x01 \x01(\v2\x1a.cloud.v1.ComposerSettingsR\bcomposer\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"Y\n" +

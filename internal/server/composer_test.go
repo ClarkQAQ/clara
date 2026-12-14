@@ -42,8 +42,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if result.Msg.Preferences.ComposerVersion != 1 || result.Msg.Preferences.Composer.FollowupMode != "queue" || result.Msg.Preferences.AppearanceVersion != 0 {
 		t.Fatal("composer setting was not independent")
 	}
-	if result.Msg.Preferences.Composer.ShowContextUsage != nil {
-		t.Fatal("legacy composer preferences should leave context usage at its default")
+	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage != nil || settings.ShowUltraMode != nil || settings.ShowPersistentMode != nil {
+		t.Fatal("legacy composer preferences should leave visibility settings at their defaults")
 	}
 	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "steer"}}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
@@ -106,7 +106,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 		t.Fatalf("initial account default did not enable planning: %v", err)
 	}
 	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
-		Composer: &v1.ComposerSettings{FollowupMode: "steer", DefaultPlanMode: proto.Bool(false)}, Version: 4,
+		Composer: &v1.ComposerSettings{FollowupMode: "steer", DefaultPlanMode: proto.Bool(false),
+			ShowUltraMode: proto.Bool(false), ShowPersistentMode: proto.Bool(true)}, Version: 4,
 	}, token))
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil {
 		t.Fatalf("explicitly disabled plan default was not saved: %v", err)
@@ -116,6 +117,19 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	}, token))
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil || result.Msg.GetPreferences().GetComposer().GetDefaultPlanMode() {
 		t.Fatalf("an older client changed the plan default: %v", err)
+	}
+	if settings := result.Msg.Preferences.Composer; settings.ShowUltraMode == nil || settings.GetShowUltraMode() || !settings.GetShowPersistentMode() {
+		t.Fatalf("an older client changed runtime visibility: %v", settings)
+	}
+	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowPersistentMode: proto.Bool(false)}, Version: 6,
+	}, token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings := result.Msg.Preferences.Composer; settings.ShowUltraMode == nil || settings.GetShowUltraMode() ||
+		settings.ShowPersistentMode == nil || settings.GetShowPersistentMode() || !settings.GetShowContextUsage() {
+		t.Fatalf("independent runtime visibility update failed: %v", settings)
 	}
 	override, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{PlanMode: proto.Bool(true)}, token))
 	if err != nil || !override.Msg.GetConversation().GetPlanMode() {

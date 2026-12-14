@@ -35,7 +35,11 @@ func (s *Server) GetMyBillingOverview(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, s.billingError(ctx, err)
 	}
-	return privateBillingResponse(&v1.GetMyBillingOverviewResponse{Overview: asBillingOverview(overview)}), nil
+	out := asBillingOverview(overview)
+	if err := s.publicToolRights(ctx, out.Rights); err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	return privateBillingResponse(&v1.GetMyBillingOverviewResponse{Overview: out}), nil
 }
 
 func (s *Server) GetAccountBilling(ctx context.Context, req *connect.Request[v1.GetAccountBillingRequest]) (*connect.Response[v1.GetAccountBillingResponse], error) {
@@ -46,7 +50,11 @@ func (s *Server) GetAccountBilling(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, s.billingError(ctx, err)
 	}
-	return privateBillingResponse(&v1.GetAccountBillingResponse{Overview: asAdminBillingOverview(overview)}), nil
+	out := asAdminBillingOverview(overview)
+	if err := s.publicToolRights(ctx, out.Billing.Rights); err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	return privateBillingResponse(&v1.GetAccountBillingResponse{Overview: out}), nil
 }
 
 func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[v1.UpdateAccountBillingRequest]) (*connect.Response[v1.UpdateAccountBillingResponse], error) {
@@ -72,7 +80,11 @@ func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[
 	if s.Agents != nil && input.Operation != "" {
 		s.Agents.NotifyLimitsChanged()
 	}
-	return privateBillingResponse(&v1.UpdateAccountBillingResponse{Overview: asAdminBillingOverview(overview)}), nil
+	out := asAdminBillingOverview(overview)
+	if err := s.publicToolRights(ctx, out.Billing.Rights); err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	return privateBillingResponse(&v1.UpdateAccountBillingResponse{Overview: out}), nil
 }
 
 func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.ListMyRequestLogsRequest]) (*connect.Response[v1.ListMyRequestLogsResponse], error) {
@@ -82,10 +94,10 @@ func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.
 	}
 	input := req.Msg.GetFilter()
 	filter := requestlog.Filter{
-		From: input.GetFrom(), Until: input.GetUntil(), Model: input.GetModel(), State: input.GetState(), Source: input.GetSource(),
+		From: input.GetFrom(), Until: input.GetUntil(), Model: input.GetModel(), State: input.GetState(), Source: input.GetSource(), Kind: input.GetKind(),
 	}
 	switch filter.Source {
-	case "", "agent", "api", "other":
+	case "", "agent", "api", "tool", "other":
 	default:
 		return nil, s.rpcError(ctx, agent.ErrInvalid)
 	}
@@ -113,10 +125,11 @@ func privateBillingResponse[T any](msg *T) *connect.Response[T] {
 }
 
 func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
-	input, output, cacheHitRate := loggedTokenUsage(entry.Usage)
+	input, output, cacheHitRate, quantity := loggedUsage(entry.Usage)
 	msg := &v1.MyRequestLog{
 		Sequence: entry.Sequence, Alias: entry.Alias, Source: requestlog.SourceOfProtocol(entry.Protocol), State: entry.State,
 		StartedAt: entry.Started, FinishedAt: entry.Finished, InputTokens: input, OutputTokens: output, CacheHitRate: cacheHitRate,
+		Kind: entry.Kind, Quantity: quantity,
 	}
 	if entry.BalanceAmount != nil && *entry.BalanceAmount != "0" {
 		msg.BalanceAmount, msg.BillingCurrency = entry.BalanceAmount, entry.BillingCurrency

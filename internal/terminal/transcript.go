@@ -1,6 +1,8 @@
 package terminal
 
 import (
+	"clara/pkg/tool"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -17,6 +19,8 @@ func resumeTranscriptCell(cell session.Cell) bool {
 		return false
 	}
 	switch cell.Kind {
+	case "runtime", "team":
+		return activityLabel(cell.Kind, cell.Text) != ""
 	case "user", "assistant", "error", session.ProposedPlanKind, session.ContextCompactedKind, session.GoalUpdatedKind:
 		return true
 	case "notice":
@@ -60,7 +64,25 @@ func compactionSince(store *session.Store, count uint64) *session.Compaction {
 	return &markers[len(markers)-1].Compaction
 }
 
+func activityLabel(kind, text string) string {
+	if kind == "runtime" {
+		var state tool.RuntimeState
+		if json.Unmarshal([]byte(text), &state) == nil {
+			return "Persistent ∞ · " + strings.ReplaceAll(state.Phase, "_", " ")
+		}
+	} else {
+		var e tool.TaskEvent
+		if json.Unmarshal([]byte(text), &e) == nil && e.Kind != "result" {
+			return singleLine(strings.TrimSpace(e.Name + " · " + e.Kind + " " + e.Tool))
+		}
+	}
+	return ""
+}
+
 func transcriptCellText(cell session.Cell) string {
+	if cell.Kind == "team" || cell.Kind == "runtime" {
+		return activityLabel(cell.Kind, cell.Text)
+	}
 	if cell.Kind != session.ContextCompactedKind || (cell.Compaction == nil && cell.Text != "") {
 		return cell.Text
 	}

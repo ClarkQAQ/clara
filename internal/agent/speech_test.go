@@ -10,9 +10,14 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/config"
+	"clara/internal/audit"
 	"clara/internal/db/ent"
+	"clara/internal/runtimesettings"
 	"clara/internal/speech"
+	"clara/internal/testutil/toolfixture"
+	"clara/internal/toolchannel"
+	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
@@ -57,10 +62,11 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		_, _ = w.Write([]byte{1, 0, 2, 0})
 	}))
 	t.Cleanup(upstream.Close)
-	s.Speech = speech.New(config.Env{
-		SpeechHTTPURL: upstream.URL, SpeechVoices: []string{"default:default_voice,warm:other_voice"},
-		SpeechRequestTimeout: 2 * time.Second,
-	})
+	enableTestSpeech(t, s, upstream.URL)
+	session, err := s.SpeechSession(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		conversationID, messageID, voice string
 		want                             synthesis
@@ -70,7 +76,7 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		{temporary.ID, "temporary", "", synthesis{"\u4e34\u65f6\u56de\u590d", "default_voice"}},
 	} {
 		var audio []byte
-		err := s.StreamMessageSpeech(ctx, s.SpeechClient(), "one", tc.conversationID, tc.messageID, tc.voice, func(sampleRate int, pcm []byte) error {
+		err := session.StreamMessageSpeech(ctx, tc.conversationID, tc.messageID, tc.voice, func(sampleRate int, pcm []byte) error {
 			if sampleRate != 32000 {
 				t.Fatalf("sample rate = %d", sampleRate)
 			}
@@ -100,7 +106,11 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		{"one", ordinary.ID, "blank", func(err error) bool { return errors.Is(err, ErrInvalid) }},
 		{"one", ordinary.ID, "too-long", func(err error) bool { return errors.Is(err, ErrInvalid) }},
 	} {
-		err := s.StreamMessageSpeech(ctx, s.SpeechClient(), tc.accountID, tc.conversationID, tc.messageID, "", nil)
+		session, err := s.SpeechSession(ctx, tc.accountID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = session.StreamMessageSpeech(ctx, tc.conversationID, tc.messageID, "", nil)
 		if !tc.check(err) {
 			t.Fatalf("unexpected error for %s/%s/%s: %v", tc.accountID, tc.conversationID, tc.messageID, err)
 		}
@@ -111,5 +121,71 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	files, _, err := s.Blobs.ListConversationFiles(ctx, "one", "", "", 10)
 	if err != nil || len(files) != 0 {
 		t.Fatalf("unexpected stored speech files: %+v, %v", files, err)
+	}
+}
+
+func enableTestSpeech(t *testing.T, s *Service, endpoint string) {
+	t.Helper()
+	s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{
+		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: endpoint,
+		Voice: runtimesettings.Speech{
+			Voices:         []runtimesettings.Voice{{Alias: "default", ID: "default_voice"}, {Alias: "warm", ID: "other_voice"}},
+			RequestTimeout: 2 * time.Second,
+		},
+	})
+}
+
+func TestSpeechToolBillsCompletedSegmentsAndRechecksAvailability(t *testing.T) {
+	ctx := t.Context()
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/pcm")
+		if calls.Add(1) == 2 {
+			w.Header().Set("Content-Length", "4")
+		}
+		_, _ = w.Write([]byte{1, 0})
+	}))
+	t.Cleanup(upstream.Close)
+	s := testService(t)
+	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "deepseek", Endpoint: upstream.URL, Price: "0.5"})
+	j := job{kind: "ordinary", account: "one", conversation: ordinaryTest(t, s).ID}
+	tools, _, err := s.prepareTools(ctx, &j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var generate tool.Tool
+	for _, item := range tools {
+		if item.Info().Name == "speech_generate" {
+			generate = item
+		}
+	}
+	if generate == nil || !strings.Contains(generate.Info().Description, "海星, 暗潮") {
+		t.Fatal("speech_generate must advertise the selected channel's aliases")
+	}
+	call := model.ToolCall{Name: "speech_generate", Input: `{"text":"` + strings.Repeat("文", 5001) + `"}`}
+	if _, err := generate.Run(ctx, call); !errors.Is(err, speech.ErrUnavailable) {
+		t.Fatalf("incomplete synthesis error = %v", err)
+	}
+	charge, err := s.DB.BillingCharge.Query().Only(ctx)
+	if err != nil || charge.Quantity != 10000 || charge.Amount != "0.5" || charge.BalanceAfter != "0.5" {
+		t.Fatalf("charge = %v, error = %v", charge, err)
+	}
+	entry, err := s.DB.RequestLog.Get(ctx, charge.ID)
+	if err != nil || entry.State != "interrupted" || entry.Tokens != nil {
+		t.Fatalf("log = %v, error = %v", entry, err)
+	}
+	files, _, err := s.Blobs.ListConversationFiles(ctx, "one", "", "", 10)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("partial output files = %v, error = %v", files, err)
+	}
+	settings := s.ToolChannels.Settings
+	if _, err := settings.Update(ctx, audit.Actor{Identity: "one"}, settings.Current().Revision, func(v *runtimesettings.Values) error {
+		v.Tools.Speech = false
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := generate.Run(ctx, call); !errors.Is(err, speech.ErrNotConfigured) || calls.Load() != 2 {
+		t.Fatalf("disabled speech reached upstream, calls = %d, error = %v", calls.Load(), err)
 	}
 }

@@ -19,7 +19,6 @@ import (
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
-	"clara/internal/speech"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -32,7 +31,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", SecretsConfigKey: testutil.SecretsConfigKey, SpeechHTTPURL: "http://127.0.0.1:8137"}
+		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", SecretsConfigKey: testutil.SecretsConfigKey}
 		objects, err := blob.New(ctx, database, cfg)
 		if err != nil {
 			t.Fatal(err)
@@ -40,8 +39,6 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		objects.UseRuntimeSettings(settings)
 		agents := agent.New(database, objects, nil, nil, 1, nil)
 		agents.Settings = settings
-		agents.SpeechRuntime = speech.NewRuntime(settings, cfg.SpeechHTTPURL, "")
-		t.Cleanup(agents.SpeechRuntime.Close)
 		app := &Server{Auth: auth.Service{DB: database, Config: cfg, Settings: settings}, Blobs: objects, Agents: agents}
 		admin, err := app.Auth.Register(ctx, "first@settings.test", "fixture-password")
 		if err != nil || !admin.Admin {
@@ -109,7 +106,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 				MaxFileBytes: 4, TrashRetention: "1h",
 			}},
 		}
-		storageSaved, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(storageChange, adminToken))
+		_, err = app.UpdateRuntimeSettings(ctx, preferenceRequest(storageChange, adminToken))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,23 +125,6 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken))
 		if err != nil || usage.Msg.StorageQuota != 6 || usage.Msg.StorageBytes != 4 {
 			t.Fatalf("usage = %v, error = %v", usage, err)
-		}
-		speechChange := &v1.UpdateRuntimeSettingsRequest{
-			Revision: storageSaved.Msg.Settings.Revision,
-			Group: &v1.UpdateRuntimeSettingsRequest_Speech{Speech: &v1.RuntimeSpeechSettings{
-				Voices: []*v1.RuntimeSpeechVoice{{Alias: "\u6e29\u6696", Id: "warm_voice"}}, DefaultVoice: "\u6e29\u6696",
-				Instruction: "Read aloud.", CfgScale: 1, Seed: 42, RequestTimeout: "2s", MaxAudioBytes: 1024,
-			}},
-		}
-		if _, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(speechChange, adminToken)); err != nil {
-			t.Fatal(err)
-		}
-		if err := database.Account.UpdateOneID(member.ID).SetSpeechVoice("removed").Exec(ctx); err != nil {
-			t.Fatal(err)
-		}
-		voices, err := app.GetSpeech(ctx, preferenceRequest(&v1.GetSpeechRequest{}, memberToken))
-		if err != nil || voices.Msg.Selected != "\u6e29\u6696" || voices.Msg.CacheRevision == "" || agents.SpeechClient().Timeout() != 2*time.Second {
-			t.Fatalf("live speech settings: %v, %v", voices, err)
 		}
 	})
 }
@@ -232,10 +212,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			Storage: &v1.RuntimeStorageSettings{
 				MaxFileBytes: 16, TrashRetention: "24h",
 			},
-			Speech: &v1.RuntimeSpeechSettings{
-				Voices:   []*v1.RuntimeSpeechVoice{{Alias: "\u6e29\u6696", Id: "warm_voice"}},
-				CfgScale: 1.25, Seed: 8, RequestTimeout: "2s", MaxAudioBytes: 1024,
-			},
+			Tools: &v1.RuntimeToolSettings{Speech: true, Document: true},
 		}
 		update := func(revision int64, value *v1.RuntimeSettingsPatch) (*connect.Response[v1.UpdateRuntimeSettingsResponse], error) {
 			request := &v1.UpdateRuntimeSettingsRequest{
@@ -261,9 +238,9 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			}
 		}
 		invalid := proto.CloneOf(patch)
-		invalid.Speech.Voices = append(invalid.Speech.Voices, &v1.RuntimeSpeechVoice{Alias: "\u6e29\u6696", Id: "another_voice"})
+		invalid.Storage.MaxFileBytes = 0
 		if _, err := update(before.Revision, invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Fatalf("invalid speech in a batch: %v", err)
+			t.Fatalf("invalid file limit in a batch: %v", err)
 		}
 		if _, err := update(before.Revision, &v1.RuntimeSettingsPatch{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("empty batch: %v", err)
@@ -275,10 +252,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			Account:  runtimesettings.Account{SessionTTL: 2 * time.Hour},
 			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2},
 			Storage:  runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
-			Speech: runtimesettings.Speech{
-				Voices: []runtimesettings.Voice{{Alias: "\u6e29\u6696", ID: "warm_voice"}}, DefaultVoice: "\u6e29\u6696",
-				Instruction: before.Speech.Instruction, CFGScale: 1.25, Seed: 8, RequestTimeout: 2 * time.Second, MaxAudioBytes: 1024,
-			},
+			Tools:    runtimesettings.Tools{Speech: true, Document: true},
 		}
 		response, err := update(before.Revision, patch)
 		if err != nil || !proto.Equal(response.Msg.Settings, app.asRuntimeSettings(expected)) {

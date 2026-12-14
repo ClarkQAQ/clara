@@ -58,7 +58,10 @@ func (s *Service) runTickResident(ctx context.Context, input tickResidentInput) 
 		cwd: chat.Cwd, modelAlias: input.ModelAlias, effort: input.ReasoningEffort, tick: &result}
 	j.researchCleanup = newResearchTaskCleanup(ctx)
 	defer func() { j.researchCleanup.finish(ctx, err) }()
-	tools, cwd := s.assembleTools(j)
+	tools, cwd, err := s.prepareTools(ctx, &j)
+	if err != nil {
+		return result, err
+	}
 	tools = append(tools, reportTickTool(&result.tickOrganizationReport, input.Interval))
 	state, err := readRunCheckpoint(ctx, s.DB.Client, j.conversation, nil)
 	if err != nil {

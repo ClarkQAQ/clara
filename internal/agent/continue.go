@@ -283,7 +283,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 			return err
 		}
 		update := tx.Run.Update().Where(run.IDEQ(turn), run.StateEQ(candidate.run.State)).SetState(run.StateRunning).
-			SetError("").SetFinishedAt(0).SetAcknowledged(false).SetCheckpoint(rawCheckpoint)
+			SetError("").SetFinishedAt(0).SetWakeAt(0).SetAcknowledged(false).SetCheckpoint(rawCheckpoint)
 		if selection != nil {
 			alias := selection.Alias
 			if s.SelectModel != nil {
