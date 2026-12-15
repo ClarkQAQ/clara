@@ -1,6 +1,5 @@
 .file-format-text,
-.file-format-text-editor,
-.file-format-markdown {
+.file-format-text-editor {
   min-width: 0;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -31,17 +30,6 @@
   resize: none;
 }
 
-.file-markdown-editor {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  --wiki-tint: color-mix(in srgb, var(--accent) 12%, var(--base));
-  --wiki-ink: color-mix(in srgb, var(--accent) 58%, var(--foreground));
-}
-
-.file-markdown-editor > p { margin: 0; color: var(--text-secondary); }
-.file-markdown-editor > [role="alert"] { color: var(--danger); }
-
 .file-text-editor-surface {
   --file-editor-height: clamp(9rem, calc(var(--visible-height, 100dvh) - 18rem), 33rem);
   min-width: 0;
@@ -56,29 +44,9 @@
   outline-offset: -2px;
 }
 
-.file-markdown-rendered {
-  height: var(--file-editor-height);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.file-markdown-rendered > .wiki-prose.ProseMirror {
-  box-sizing: border-box;
-  min-height: 100%;
-  padding: 12px;
-}
-
-.file-markdown-rendered > :not(.ProseMirror) { margin: 12px; }
-
 @media (max-width: 760px) {
-  .file-format-text-editor,
-  .file-markdown-rendered > .wiki-prose.ProseMirror {
-    font-size: max(16px, var(--content-size));
-  }
+  .file-format-text-editor { font-size: max(16px, var(--content-size)); }
 }
-
-.file-format-markdown pre { overflow: auto; }
-.file-format-markdown table { display: block; overflow: auto; }
 
 .file-format-office-editor {
   display: flex;

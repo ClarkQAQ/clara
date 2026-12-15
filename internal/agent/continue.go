@@ -204,9 +204,6 @@ func continueCandidate(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) 
 		return nil, err
 	}
 	if current.PlanID != "" {
-		if !chat.PlanMode {
-			return nil, nil
-		}
 		plan, err := tx.ConversationPlan.Get(ctx, current.PlanID)
 		if err != nil {
 			return nil, ent.MaskNotFound(err)
@@ -302,7 +299,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 			return ErrStaleContinue
 		}
 		if candidate.run.PlanID != "" {
-			if err := bindPlanRun(ctx, tx, chat.ID, candidate.run.PlanID, turn); err != nil {
+			if err := bindPlanRun(ctx, tx, chat, candidate.run.PlanID, turn); err != nil {
 				return err
 			}
 			if err := planChanged(ctx, s.DB, tx, chat.ID, turn); err != nil {

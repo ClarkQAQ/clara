@@ -1098,7 +1098,7 @@
     },
     "/cloud.v1.CloudService/ControlPlan": {
       "post": {
-        "summary": "ControlPlan resumes or discards a plan in an ordinary conversation.",
+        "summary": "ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.",
         "operationId": "CloudService_ControlPlan",
         "responses": {
           "200": {
@@ -1111,7 +1111,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "Resumes or discards a particular plan.",
+            "description": "Proposes the latest reply as a plan, resumes a plan, or discards it.",
             "in": "body",
             "required": true,
             "schema": {
@@ -8507,6 +8507,10 @@
         "showPersistentMode": {
           "type": "boolean",
           "description": "Whether to show Persistent in the model picker. Defaults to true when omitted."
+        },
+        "disablePlanModeOnApproval": {
+          "type": "boolean",
+          "description": "Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted."
         }
       },
       "description": "Message composer preferences for the current account."
@@ -8706,14 +8710,14 @@
         },
         "planId": {
           "type": "string",
-          "description": "ID of the message containing the plan."
+          "description": "For propose, the latest completed Plan mode reply ID. Otherwise, the plan ID."
         },
         "action": {
           "type": "string",
-          "description": "One of resume or discard."
+          "description": "One of propose, resume, or discard. Propose awaits approval without starting execution."
         }
       },
-      "description": "Resumes or discards a particular plan."
+      "description": "Proposes the latest reply as a plan, resumes a plan, or discards it."
     },
     "v1ControlPlanResponse": {
       "type": "object",

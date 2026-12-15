@@ -1,0 +1,40 @@
+.knowledge-topbar-slot { flex:1; min-width:0; container:wiki-topbar / inline-size; }
+.wiki-topbar { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; min-height:52px; padding-block:8px; }
+.wiki-topbar-leading,.wiki-topbar-actions { display:flex; align-items:center; gap:8px; min-width:0; }
+.wiki-topbar-leading { flex:1; }
+.wiki-topbar-actions { flex:none; margin-inline-start:auto; }
+.wiki-topbar .icon { width:var(--action-height,36px); height:var(--action-height,36px); }
+.wiki-topbar svg { width:16px; height:16px; }
+.wiki-title-menu,.wiki-share-button {
+  display:inline-flex; align-items:center; gap:8px; min-width:0; min-height:var(--action-height,36px);
+  border:1px solid var(--line); border-radius:999px; background:var(--panel);
+  font-size:1rem; line-height:calc(20 / 14);
+}
+.wiki-title-menu { max-width:220px; padding:5px 10px; }
+.wiki-title-menu > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wiki-title-menu > svg:last-child { width:12px; height:12px; }
+.wiki-title-menu:is(:hover,[aria-expanded="true"]),.wiki-share-button:hover { background:var(--hover); }
+.wiki-share-button { padding:3px 10px 3px 4px; white-space:nowrap; }
+.wiki-member-avatar {
+  display:grid; place-items:center; flex:none; width:25px; height:25px; border-radius:50%;
+  background:var(--accent); color:var(--foreground); font-size:0.8571rem;
+}
+.wiki-page-toolbar { flex:0 0 auto; min-width:0; max-width:100%; }
+.wiki-page-toolbar:empty { display:none; }
+.wiki-page-toolbar .wiki-editor-toolbar { justify-content:flex-start; }
+@container wiki-topbar (max-width: 680px) {
+  .wiki-topbar:has(.wiki-page-toolbar:not(:empty)) { flex-wrap:wrap; }
+  .wiki-topbar-leading:has(.wiki-page-toolbar:not(:empty)) { display:contents; }
+  .wiki-topbar-leading:has(.wiki-page-toolbar:not(:empty)) > .wiki-title-menu { max-width:56%; }
+  .wiki-page-toolbar { order:1; flex:1 1 100%; }
+}
+:is(.wiki-space-screen,.wiki-page-screen,.md-document,.memory-editor).workspace-page { padding-block-start:12px; }
+@container wiki-topbar (max-width: 560px) {
+  .wiki-topbar { gap:4px; }
+  .wiki-topbar-leading,.wiki-topbar-actions { gap:4px; }
+  .wiki-title-menu { gap:4px; padding-inline:7px; }
+  .wiki-share-button { justify-content:center; min-width:36px; padding:3px; }
+  .wiki-share-label { display:none; }
+  .wiki-sync-copy { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .wiki-sync-state { gap:0; }
+}

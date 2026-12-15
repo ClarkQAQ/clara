@@ -77,7 +77,7 @@ func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID,
 	row, err := s.service.DB.Message.Query().Where(
 		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
 		message.HasConversationWith(conversation.AccountIDEQ(s.account)),
-	).Select(message.FieldRole, message.FieldBody, message.FieldPlanProposal, message.FieldAttachment).Only(ctx)
+	).Select(message.FieldRole, message.FieldBody, message.FieldPlanProposal, message.FieldAttachment, message.FieldDeliveryState).Only(ctx)
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID,
 	return s.generate(ctx, s.SelectedAlias(voice), text, emit)
 }
 
-// MessageSpeechText returns the assistant's readable text without attachment cards.
+// MessageSpeechText returns the assistant's readable text without embedded cards.
 func MessageSpeechText(row *ent.Message) string {
 	if row.Role != "assistant" || len(row.Attachment) != 0 {
 		return ""
@@ -98,6 +98,17 @@ func MessageSpeechText(row *ent.Message) string {
 		if proposal, ok := ParseProposal(text); ok {
 			text = proposal.Markdown
 		}
+	} else if row.DeliveryState == "" && (strings.Contains(text, "```") || strings.Contains(text, "~~~")) {
+		// Resident message_send deliveries display literal text, including fences.
+		var fence markdownFence
+		var spoken strings.Builder
+		for raw := range strings.Lines(text) {
+			language := fence.read(markdownLine(raw)).language
+			if !strings.EqualFold(language, "clara-html") && !strings.EqualFold(language, "clara-ui") {
+				spoken.WriteString(raw)
+			}
+		}
+		text = spoken.String()
 	}
 	text = strings.TrimSpace(speechAttachmentLink.ReplaceAllString(text, ""))
 	if len(text) > maxSpeechTextBytes || !utf8.ValidString(text) {

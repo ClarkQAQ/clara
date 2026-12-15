@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -35,7 +36,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if response, ok := demoManagement(call); ok {
 		return response, nil
 	}
-	var last string
+	var last, turn string
 	var lastToolOutput string
 	var ranTool bool
 	var approved bool
@@ -69,6 +70,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		ranTool = false
 		lastToolOutput = ""
 		clear(toolResults)
+		if message.Metadata != nil {
+			turn = message.Metadata.TurnID
+		}
 		for _, part := range message.Content {
 			if text, ok := model.AsMessagePart[model.TextPart](part); ok {
 				last = text.Text
@@ -195,6 +199,19 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	for _, info := range call.Tools {
+		if body == "HTML_FILE_TEST" && (info.GetName() == "file_send" || info.GetName() == "message_send" && channel == "web") {
+			return demoHTMLFile(turn, info.GetName(), toolResults, lastToolOutput), nil
+		}
+		if info.GetName() == questionToolName {
+			switch body {
+			case "UI_TEST":
+				return demoText(demoUI), nil
+			case "HTML_TEST":
+				return demoText(demoHTML), nil
+			case "HTML_CODE_TEST":
+				return demoText("这是一个点击计数器。\n\n```html\n<button onclick=\"this.textContent = Number(this.textContent) + 1\">0</button>\n```"), nil
+			}
+		}
 		if info.GetName() == "message_send" {
 			if toolResults["demo-send"] {
 				return demoText(""), nil
@@ -207,6 +224,83 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 	}
 	return demoText("Demo reply: " + body), nil
+}
+
+const demoUI = "本周跑了 **32 公里**，周日的长跑占了四分之一。\n\n```clara-ui\n" + `{
+  "type": "stack",
+  "children": [
+    {"type":"heading","text":"跑步周报"},
+    {"type":"grid","columns":2,"children":[
+      {"type":"metric","label":"累计里程","value":"32 km","change":"+14.3%"},
+      {"type":"metric","label":"平均配速","value":"5′42″ / km"}
+    ]},
+    {"type":"chart","kind":"bar","title":"每日里程（公里）","labels":["周一","周二","周三","周四","周五","周六","周日"],"values":[3,5,0,6,4,6,8]},
+    {"type":"progress","label":"周目标 40 公里","value":80},
+    {"type":"button","label":"分析本周表现","prompt":"分析本周跑步表现，给出恢复建议。"}
+  ]
+}` + "\n```\n\n下周想怎么安排？\n\n```clara-ui\n" + `{
+  "type":"form","title":"下周跑步计划","fields":[
+    {"type":"select","label":"训练重点","options":["提高耐力","改善配速","轻松恢复"],"required":true},
+    {"type":"range","label":"目标里程（公里）","min":10,"max":60,"step":5},
+    {"type":"multiselect","label":"休息日","options":["周一","周二","周三","周四","周五","周六","周日"]}
+  ],"submit":"填写计划草稿","prompt":"请根据下面的偏好安排下周的跑步计划。"
+}` + "\n```"
+
+//go:embed demo-tide.html
+var demoTide string
+
+var demoHTML = "拖动滑块可以改变波浪的高度。\n\n```clara-html 潮汐实验室\n" + demoTide + "```"
+
+func demoHTMLFile(turn, sendTool string, results map[string]bool, output string) *model.Response {
+	const writeID, sendID = "demo-html-write", "demo-html-send"
+	path := "local:///mnt/space/demo-tide-" + turn[max(0, len(turn)-8):] + ".html"
+	invoke := func(id, name string, input any) *model.Response {
+		raw, _ := json.Marshal(input)
+		call := model.ToolCallContent{ToolCallID: id, ToolName: name, Input: string(raw)}
+		return &model.Response{Content: model.ResponseContent{call}, FinishReason: model.FinishReasonToolCalls}
+	}
+	if !results[writeID] {
+		return invoke(writeID, "write", map[string]string{"path": path, "content": demoTide})
+	}
+	if sendTool == "message_send" {
+		if results[sendID] {
+			return demoText("")
+		}
+		return invoke(sendID, sendTool, SendOutput{Channel: "web", Attachments: []SendAttachment{{Path: path, Type: "file"}}})
+	}
+	if !results[sendID] {
+		return invoke(sendID, sendTool, map[string]string{"path": path})
+	}
+	if link, ok := strings.CutPrefix(output, "File attached: "); ok {
+		return demoText("打开潮汐实验室 " + link)
+	}
+	return demoText("The HTML file could not be attached.")
+}
+
+func streamDemoText(ctx context.Context, text string, yield func(model.StreamPart) bool) bool {
+	emit := func(value string) bool {
+		return yield(model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: "text", Delta: value})
+	}
+	if text != demoHTML {
+		return emit(text)
+	}
+	runes := []rune(text)
+	ticker := time.NewTicker(120 * time.Millisecond)
+	defer ticker.Stop()
+	const chunks = 41
+	for i := range chunks {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-ticker.C:
+			}
+		}
+		if !emit(string(runes[i*len(runes)/chunks : (i+1)*len(runes)/chunks])) {
+			return false
+		}
+	}
+	return true
 }
 
 func demoHeartbeat(instruction, lastOutput string, results map[string]bool) *model.Response {
@@ -439,7 +533,7 @@ func (d Demo) Stream(ctx context.Context, call model.Call) (model.StreamResponse
 			switch item := part.(type) {
 			case model.TextContent:
 				if !yield(model.StreamPart{Type: model.StreamPartTypeTextStart, ID: "text"}) ||
-					!yield(model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: "text", Delta: item.Text}) ||
+					!streamDemoText(ctx, item.Text, yield) ||
 					!yield(model.StreamPart{Type: model.StreamPartTypeTextEnd, ID: "text"}) {
 					return
 				}

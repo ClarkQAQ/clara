@@ -2,7 +2,7 @@ import {expect, test} from 'bun:test'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {FileMediaTitle} from './src/file-media-title'
-import {filePreviewKind, fileTypeLabel, mediaPreviewHint} from './src/file-preview-types'
+import {filePreviewKind, fileTypeLabel, isHTMLFile, mediaPreviewHint} from './src/file-preview-types'
 import {mediaTime, waveformPeaks} from './src/file-waveform'
 
 test('only chat audio and video titles provide a file preview action', () => {
@@ -37,6 +37,26 @@ test('uses the plain text preview for other text MIME types', () => {
   expect(filePreviewKind(' Text/HTML ; charset=UTF-8 ')).toBe('text')
   expect(filePreviewKind('text/javascript')).toBe('text')
   expect(fileTypeLabel('source.html', 'text/html')).toBe('HTML')
+})
+
+test('HTML previews use file metadata before the grant and honor the granted content type', () => {
+  const file = {path: '/draft', name: 'draft'}
+  const html = {...file, name: 'draft.HTmL'}
+  const byMime = {...file, mime: ' Text/HTML ; charset=UTF-8 '}
+  expect(isHTMLFile(html)).toBe(true)
+  expect(isHTMLFile({...file, name: 'draft.HTM'})).toBe(true)
+  expect(isHTMLFile(byMime)).toBe(true)
+  expect(isHTMLFile({...file, name: 'draft.html.txt'})).toBe(false)
+  expect(isHTMLFile(file, 'text/html;charset=utf-8')).toBe(true)
+  expect(isHTMLFile(html, ' Text/Plain ; charset=UTF-8')).toBe(true)
+  expect(isHTMLFile(byMime, 'text/plain')).toBe(true)
+  expect(isHTMLFile(file, 'text/plain')).toBe(false)
+  for (const grant of ['', 'application/octet-stream', 'image/png', 'text/javascript', 'text/markdown']) {
+    expect(isHTMLFile(html, grant)).toBe(false)
+    expect(isHTMLFile(byMime, grant)).toBe(false)
+  }
+  expect(isHTMLFile({...html, directory: true})).toBe(false)
+  expect(isHTMLFile({...html, directory: true}, 'text/html')).toBe(false)
 })
 
 test('predicts the media preview layout before a grant arrives', () => {

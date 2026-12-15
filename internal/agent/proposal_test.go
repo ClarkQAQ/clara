@@ -116,13 +116,13 @@ func TestApprovePlanTransaction(t *testing.T) {
 	}
 	countTest(t, 1, s.DB.Message.Query().Where(message.ReplyToEQ(latest)))
 	approval, err := s.DB.Message.Query().Where(message.ReplyToEQ(latest)).Only(ctx)
-	if err != nil || approval.Body != approvalText {
+	if err != nil || approval.Body != approvalText || VisibleReplyTo(approval) != "" {
 		t.Fatalf("displayed approval: %+v, %v", approval, err)
 	}
 	if retry, err := s.ApprovePlan(ctx, "one", chat.ID, latest, selection); err != nil || retry != turn {
 		t.Fatalf("approval retry: %q, %v", retry, err)
 	}
-	j := job{turn: turn, account: "one", conversation: chat.ID, kind: "ordinary"}
+	j := nextJob(t, s, chat.ID)
 	state, err := s.begin(ctx, j)
 	if err != nil {
 		t.Fatal(err)
@@ -132,8 +132,8 @@ func TestApprovePlanTransaction(t *testing.T) {
 		t.Fatalf("execution input: %v (%d)", err, len(input))
 	}
 	body, ok := model.AsMessagePart[model.TextPart](input[0].Content[0])
-	if !ok || !strings.Contains(body.Text, approvedPlanInstruction+markdown) || strings.Contains(body.Text, approvalText) {
-		t.Fatal("execution did not receive the complete approved plan")
+	if !ok || !strings.HasSuffix(body.Text, approvalCommand) || strings.Contains(body.Text, approvalText) || strings.Contains(body.Text, markdown) {
+		t.Fatal("execution did not receive the short approval command")
 	}
 }
 

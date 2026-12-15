@@ -278,6 +278,11 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
 			requirePromptText(t, policy, "ffmpeg, ffprobe")
 			requirePromptText(t, policy, `{"name":"one","email":"one@test.local"}`)
+			if !test.resident {
+				requirePromptText(t, policy, "clara-ui", "clara-html", "append a draft", "inline CSS and JavaScript")
+			} else if strings.Contains(policy, "clara-ui") || strings.Contains(policy, "clara-html") {
+				t.Fatal("interactive reply instructions leaked into personal Agent chat")
+			}
 			if test.resident {
 				requirePromptText(t, policy, prompts.MustRender("face-expression-policy", nil))
 				if !promptTool(call, faceExpressionToolName) {
@@ -305,6 +310,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			if strings.Contains(child.base, "one@test.local") {
 				t.Fatal("read-only child received account identity")
+			}
+			if slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Kind == "interactive_replies" }) {
+				t.Fatal("child received interactive reply instructions")
 			}
 			if slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Kind == "local_commands" }) {
 				t.Fatal("child without shell access received a local command list")
@@ -935,6 +943,9 @@ func TestModeJournalAcrossApprovalAndMemoryChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	run()
+	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
+		t.Fatal(err)
+	}
 	input("plan another change")
 	if err := s.SetPlanMode(ctx, "one", chat.ID, false); err != nil {
 		t.Fatal(err)

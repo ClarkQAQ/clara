@@ -75,7 +75,7 @@ func (s *Service) SetPlanMode(ctx context.Context, account, conversation string,
 		if item.Archived {
 			return ErrArchived
 		}
-		if !enabled {
+		if item.PlanMode && !enabled {
 			active, err := tx.Run.Query().Where(run.ConversationIDEQ(conversation), run.PlanIDNEQ(""), activeRunState()).Only(ctx)
 			if err != nil && !ent.IsNotFound(err) {
 				return err
@@ -341,7 +341,7 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 					previous = tail
 				}
 			}
-			reply := row.ReplyTo
+			reply := VisibleReplyTo(row)
 			if reply != "" {
 				reply = branchMessageKey(branch.ID, reply)
 			}

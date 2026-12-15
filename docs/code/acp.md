@@ -22,6 +22,8 @@ Clara extension methods use the `_dev.claracode/` prefix on the wire. These meth
 
 Clients can also advertise `dev.claracode/planWorkflow` for the persisted plan workflow. The history response includes the input mode on the session, the pending proposal, and the last approved plan if they exist. Submit an ACP prompt with `dev.claracode/approvePlan` set to the proposal turn ID or `dev.claracode/resumePlan` set to the workflow ID in `_meta`. The prompt may omit content blocks for these actions. Standard ACP clients keep their session mode selection and can send ordinary prompts without the extension.
 
+With `dev.claracode/approvePlan`, set `dev.claracode/planModeAfterApproval` to `false` for execution follow-ups or `true` for planning follow-ups. Approval saves this choice when execution starts and records the short command `Please implement the plan.` in the transcript. Omit the field to preserve the existing mode and prompt format. A paused plan can resume in either mode.
+
 ## Use an external ACP agent
 
 Configure an external ACP role using the [configuration example](../../cmd/clara-code/config.example.toml). Clara can call `list_acp_sessions` with that role to discover sessions in the current working directory. Pass a returned `sessionId` as `resume_session_id` to `spawn_agent` or `subagent_task` with the same role. The tool sends the task brief to that session and returns a Clara task ID for follow-ups. Omitting `resume_session_id` starts a new session. Discovery and resuming require the corresponding capabilities from the external agent. See [Delegated tasks](usage.md#delegated-tasks) for task controls.

@@ -443,7 +443,7 @@ func earlierRunMessage(sequence int64) predicate.Message {
 
 func discardRetryOutput(ctx context.Context, tx *ent.Tx, conversation string, target retryTarget) error {
 	if target.run != nil {
-		if err := tx.ConversationPlan.Update().Where(conversationplan.IDEQ(answerMessageKey(target.run.ID)),
+		if err := tx.ConversationPlan.Update().Where(conversationplan.IDIn(answerMessageKey(target.run.ID), target.run.ID+":answer"),
 			conversationplan.ConversationIDEQ(conversation), conversationplan.StateEQ(planPending)).SetState(planDiscarded).Exec(ctx); err != nil {
 			return err
 		}

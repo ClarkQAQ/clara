@@ -1,12 +1,30 @@
-import type { Node } from 'prosemirror-model'
+import type { Node, Schema } from 'prosemirror-model'
+import { isMap, isScalar, isSeq, parseDocument } from 'yaml'
 import { parseWikiMarkdown, serializeWikiMarkdown, wikiMarkdownTokens, wikiSchema } from './wiki-document'
 import { findWikiSourceTable } from './wiki-source-table'
 
 type Block = {from: number; to: number; listMarker?: string}
 
-export function openFileMarkdown(source: string) {
-  const leadingMetadata = /^---[ \t]*\n(?=\S)[\s\S]*?\n(?:---|\.\.\.)[ \t]*(?:\n|$)/
-  if (leadingMetadata.test(source)) throw new Error('Markdown contains front matter')
+const leadingMetadata = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/
+
+export function fileMarkdownHeader(source: string) {
+  const header = leadingMetadata.exec(source)
+  if (!header) return
+  const yaml = parseDocument(header[1])
+  if (yaml.errors.length || !isMap(yaml.contents)) return
+  const title = yaml.get('title') ?? yaml.get('name')
+  const description = yaml.get('description')
+  const tags = yaml.get('tags')
+  const labels = isSeq(tags) ? tags.items.map(item => isScalar(item) ? item.value : undefined) : [tags]
+  return {
+    prefix:header[0], title:typeof title === 'string' ? title : '',
+    description:typeof description === 'string' ? description : '',
+    tags:labels.filter((tag): tag is string => typeof tag === 'string' && !!tag.trim()),
+  }
+}
+
+export function openFileMarkdown(source: string, schema: Schema = wikiSchema) {
+  if (fileMarkdownHeader(source)) throw new Error('Markdown contains front matter')
   const {tokens, references} = wikiMarkdownTokens(source)
   if (references) throw new Error('Markdown contains reference definitions')
 
@@ -32,7 +50,7 @@ export function openFileMarkdown(source: string) {
     }
   }
 
-  const doc = parseWikiMarkdown(source)
+  const doc = parseWikiMarkdown(source, schema)
   if (blocks.length !== doc.childCount && (blocks.length || source.trim())) {
     throw new Error('Markdown blocks could not be mapped to the source')
   }
@@ -43,6 +61,30 @@ export function openFileMarkdown(source: string) {
     if (!blocks.length) {
       const text = serializeWikiMarkdown(next)
       return source && text ? text + '\n' + source : text
+    }
+
+    // A move breaks the increasing order of source anchors. Keep the original
+    // spelling of reused blocks, including the one that was dragged.
+    let lastPosition = -1
+    const reordered = next.children.some((node, position) => {
+      const index = indices.get(node)
+      if (index === undefined) return false
+      if (index <= lastPosition || (doc.childCount === next.childCount && index !== position)) return true
+      lastPosition = index
+      return false
+    })
+    if (reordered) {
+      let output = source.slice(0, blocks[0].from)
+      for (const [index,node] of next.children.entries()) {
+        if (index) {
+          const gap = blocks[index] && source.slice(blocks[index - 1].to, blocks[index].from)
+          output += gap && gap !== '\n' ? gap : '\n\n'
+        }
+        const old = indices.get(node)
+        output += old === undefined ? serializeWikiMarkdown(schema.node('doc', null, node)).replace(/\n$/, '') :
+          source.slice(blocks[old].from, blocks[old].to)
+      }
+      return output + source.slice(blocks.at(-1)!.to)
     }
 
     let output = ''
@@ -61,7 +103,7 @@ export function openFileMarkdown(source: string) {
           if (marker && doc.child(previous).type === node.type) markers.set(node, marker)
         })
       }
-      const text = nodes.length ? serializeWikiMarkdown(wikiSchema.node('doc', null, nodes), markers) : ''
+      const text = nodes.length ? serializeWikiMarkdown(schema.node('doc', null, nodes), markers) : ''
       if (oldEnd === oldIndex) {
         if (!text) return
         const before = blocks[oldIndex]

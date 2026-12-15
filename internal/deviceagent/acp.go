@@ -333,6 +333,9 @@ func (w *worker) prompt(ctx context.Context, session string, input callParams, i
 	switch {
 	case input.ApprovePlan != "":
 		request.Meta = map[string]any{appwire.ApprovePlan: input.ApprovePlan}
+		if input.Plan != nil {
+			request.Meta[appwire.PlanModeAfterApproval] = *input.Plan
+		}
 	case input.ResumePlan != "":
 		request.Meta = map[string]any{appwire.ResumePlan: input.ResumePlan}
 	}

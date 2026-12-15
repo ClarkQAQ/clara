@@ -565,13 +565,7 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 				break
 			}
 			bytes += size
-			if isApprovalMessage(j.conversation, row.ID, row.ReplyTo) {
-				proposal, ok := ParseProposal(row.QuotedBody)
-				if !ok {
-					return ErrInvalid
-				}
-				body = approvedPlanInstruction + proposal.Markdown
-			} else if row.RevisedRequest {
+			if row.RevisedRequest {
 				body = withRevisedRequest(withQuestionQuote(body, row.QuestionQuote), row.QuotedBody)
 			} else if row.QuestionQuote != "" {
 				body = withQuestionQuote(body, row.QuestionQuote)
@@ -709,6 +703,14 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 			inputs[i].QuotedBody = source.QuotedText
 		}
 		if inputs[i].ReplyTo == "" {
+			continue
+		}
+		if isApprovalMessage(j.conversation, inputs[i].ID, inputs[i].ReplyTo) {
+			command, err := approvalInput(ctx, client, j, inputs[i].ReplyTo)
+			if err != nil {
+				return nil, err
+			}
+			inputs[i].Body = command
 			continue
 		}
 		quoted, err := replyMessage(ctx, client, j.conversation, inputs[i].ReplyTo)
@@ -1677,12 +1679,16 @@ func finishTurnForState(ctx context.Context, store *entstore.Store, tx *ent.Tx, 
 			proposal, isProposal = ParseProposal(state.Final)
 		}
 		key := answerMessageKey(j.turn)
-		if err := tx.Message.Create().SetKey(key).SetConversationID(j.conversation).SetTurnID(j.turn).
-			SetRole("assistant").SetBody(state.Final).SetCreatedAt(now()).SetPlanProposal(isProposal).Exec(ctx); err != nil {
+		reply, err := tx.Message.Create().SetKey(key).SetConversationID(j.conversation).SetTurnID(j.turn).
+			SetRole("assistant").SetBody(state.Final).SetCreatedAt(now()).SetPlanProposal(isProposal).Save(ctx)
+		if err != nil {
 			return err
 		}
 		if isProposal {
-			if err := persistProposal(ctx, store, tx, j, key, proposal); err != nil {
+			if _, err := discardPendingPlans(ctx, tx, j.conversation); err != nil {
+				return err
+			}
+			if _, err := persistProposal(ctx, store, tx, reply, proposal.Markdown); err != nil {
 				return err
 			}
 		}

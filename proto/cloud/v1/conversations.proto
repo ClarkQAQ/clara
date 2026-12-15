@@ -885,13 +885,13 @@ message ConversationPlan {
   string summary = 4;
 }
 
-// Resumes or discards a particular plan.
+// Proposes the latest reply as a plan, resumes a plan, or discards it.
 message ControlPlanRequest {
   // Ordinary conversation ID.
   string id = 1;
-  // ID of the message containing the plan.
+  // For propose, the latest completed Plan mode reply ID. Otherwise, the plan ID.
   string plan_id = 2;
-  // One of resume or discard.
+  // One of propose, resume, or discard. Propose awaits approval without starting execution.
   string action = 3;
 }
 

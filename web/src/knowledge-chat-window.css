@@ -122,10 +122,10 @@
 .knowledge-chat-workspace[data-docked='true'] .chat-content {
   padding: 12px 16px;
 }
-.knowledge-chat-workspace[data-docked='true'] .timeline-controls:has(.persistent-timer) {
+.knowledge-chat-workspace[data-docked='true'] .timeline-controls:has(.timeline-timer) {
   bottom: 8px;
 }
-.knowledge-chat-workspace[data-docked='true'] .timeline-region:has(.persistent-timer) .chat-content {
+.knowledge-chat-workspace[data-docked='true'] .timeline-region:has(.timeline-timer) .chat-content {
   padding-block-end: 48px;
 }
 .knowledge-chat-workspace[data-docked='true'] :is(.chat-input, .home-compose) {

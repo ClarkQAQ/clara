@@ -1,10 +1,10 @@
 import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { EventSchema, TurnSchema, type Event } from './src/rpc/cloud/v1/conversations_pb'
+import { EventSchema, GetTimelineResponseSchema, TurnMode, TurnSchema, type Event } from './src/rpc/cloud/v1/conversations_pb'
 import { taskRounds } from './src/task-transcript'
 
-const {TurnProcess, ContextOperationStatus, TimelineControls} = await (async () => {
+const {TurnProcess, ContextOperationStatus, TimelineControls, planCandidateId, PlanCompletion, PlanPrompt} = await (async () => {
   // The browser RPC client resolves its base URL at import time.
   const location = Object.getOwnPropertyDescriptor(globalThis, 'location')
   Object.defineProperty(globalThis, 'location', {value: new URL('http://localhost'), configurable: true})
@@ -14,6 +14,81 @@ const {TurnProcess, ContextOperationStatus, TimelineControls} = await (async () 
     else Reflect.deleteProperty(globalThis, 'location')
   }
 })()
+
+test('only the latest completed plan reply can be converted, independently of regeneration', () => {
+  const turn = {id: 'latest', mode: TurnMode.PLAN, state: 'completed'}
+  const reply = {id: 'reply', turnId: turn.id, role: 'assistant', text: '# 网页方案\n- 支持触屏'}
+  const timeline = {
+    planMode: true, turns: [turn, {...turn, id: 'previous'}],
+    messages: [{...reply, id: 'older', turnId: 'previous'}, reply],
+  }
+  expect(planCandidateId(create(GetTimelineResponseSchema, timeline))).toBe('reply')
+  for (const change of [
+    {planMode: false}, {pendingPlan: {id: 'pending'}}, {turns: []}, {messages: []},
+    {messages: [...timeline.messages, {role: 'user', text: '修改方案'}]},
+    {turns: [{...turn, id: 'newer'}, ...timeline.turns]},
+    ...['queued', 'running', 'stopping', 'failed', 'stopped', 'interrupted'].map(state => ({turns: [{...turn, state}]})),
+    ...[TurnMode.EXECUTION, TurnMode.UNSPECIFIED].map(mode => ({turns: [{...turn, mode}]})),
+    ...[{role: 'user'}, {text: '  \n'}, {turnId: ''}, {attachment: {name: 'a.txt'}}, {proposal: {markdown: reply.text}}]
+      .map(fields => ({messages: [{...reply, ...fields}]})),
+  ]) {
+    expect(planCandidateId(create(GetTimelineResponseSchema, {...timeline, ...change}))).toBeUndefined()
+  }
+})
+
+test('a converted reply offers the usual approval actions before execution', () => {
+  const timeline = create(GetTimelineResponseSchema, {
+    planMode: true, turns: [{id: 't', mode: TurnMode.PLAN, state: 'completed'}],
+    messages: [{id: 'reply', turnId: 't', role: 'assistant', text: '正文', proposal: {markdown: '正文'}}],
+    pendingPlan: {id: 'reply', state: 'pending'},
+  })
+  expect(planCandidateId(timeline)).toBeUndefined()
+  const html = renderToStaticMarkup(<PlanPrompt pendingId={timeline.pendingPlan?.id} enabled={timeline.planMode}
+    approve={() => {}} revise={() => {}} discard={() => {}} resume={() => {}} />)
+  expect(html.match(/是，实施此计划|修改方案|跳过/g)).toEqual(['是，实施此计划', '修改方案', '跳过'])
+})
+
+test('only plan approval and recovery stay in the composer', () => {
+  function prompt(state: string, pendingId?: string, enabled = true) {
+    return renderToStaticMarkup(<PlanPrompt approved={{id: 'plan', state, summary: '执行摘要'}} pendingId={pendingId} enabled={enabled}
+      approve={() => {}} revise={() => {}} discard={() => {}} resume={() => {}} />)
+  }
+  for (const state of ['running', 'completed', 'discarded']) expect(prompt(state)).toBe('')
+  expect(prompt('running', 'next')).toContain('是，实施此计划')
+  expect(prompt('paused', 'next', false)).toMatch(/class="plan-approve"[^>]*disabled/)
+  expect(prompt('completed', 'next')).not.toContain('执行摘要')
+  for (const [state, title] of [['paused', '计划已暂停'], ['blocked', '计划受阻']]) {
+    const html = prompt(state)
+    expect(html).toContain(title)
+    expect(html).toContain('执行摘要')
+    expect(html).toContain('继续实施')
+    expect(prompt(state, undefined, false)).not.toContain('disabled')
+    expect(html).toContain('放弃计划')
+  }
+  const completion = renderToStaticMarkup(<PlanCompletion />)
+  expect(completion).toContain('计划已完成')
+  expect(completion).not.toMatch(/plan-prompt|button/)
+})
+
+test('plan execution shares a single timer with persistent mode and preserves wait states', () => {
+  for (const runtimeMode of ['', 'ultra', 'persistent']) {
+    for (const [activity, label] of [['working', '正在实施计划'], ['sleeping', '休眠中'], ['question', '等待回答']] as const) {
+      const html = renderToStaticMarkup(<TimelineControls away={false} planRunning activity={activity}
+        runtimeMode={runtimeMode} startedAt={Date.now() - 32_000} onJump={() => {}} />)
+      expect(html.match(/role="timer"/g)).toHaveLength(1)
+      expect(html).toContain(label)
+      expect(html).toContain('32 秒')
+      expect(html.includes('lucide-infinity')).toBe(runtimeMode === 'persistent')
+      expect(html.includes('lucide-lightbulb')).toBe(runtimeMode !== 'persistent')
+    }
+  }
+  const older = renderToStaticMarkup(<TimelineControls away planRunning activity="working" onJump={() => {}} />)
+  expect(older).toContain('aria-label="返回最新消息"')
+  expect(older).toContain('正在实施计划')
+  expect(older).not.toContain('秒')
+  expect(renderToStaticMarkup(<TimelineControls away={false} planRunning onJump={() => {}} />)).toBe('')
+  expect(renderToStaticMarkup(<TimelineControls away={false} personal planRunning activity="working" onJump={() => {}} />)).toBe('')
+})
 
 test('the persistent timer stays at the bottom independently of the jump button', () => {
   const startedAt = BigInt(Date.now() - 3_725_000)
@@ -73,6 +148,49 @@ function render(events: Event[], state = 'running', pendingQuestions = new Set<b
 function status(html: string) {
   return [...html.matchAll(/class="thinking-status" role="status">([^<]*)</g)].map(match => match[1])
 }
+
+test('plan updates render ordered read-only steps without replacing tool details', () => {
+  const snapshot = event(2, 'plan', JSON.stringify({explanation: '内部说明', plan: [
+    {step: '检查工作区', status: 'completed'},
+    {step: '实现 <组件>', status: 'in_progress'},
+    {step: '验证布局', status: 'pending'},
+  ]}))
+  const events = [call(1, 'update_plan'), snapshot, result(3, 1), call(4, 'update_plan'), result(5, 4, 'failed')]
+  const html = render(events)
+  expect(html).toMatch(/<ol[^>]*aria-label="执行清单"/)
+  const steps = [...html.matchAll(/<li[^>]*data-status="([^"]+)"/g)].map(match => match[1])
+  expect(steps).toEqual(['completed', 'in_progress', 'pending'])
+  expect(html.match(/已调用 update_plan|检查工作区|实现 &lt;组件&gt;|验证布局|失败/g))
+    .toEqual(['已调用 update_plan', '检查工作区', '实现 &lt;组件&gt;', '验证布局', '已调用 update_plan', '失败'])
+  expect(html).not.toMatch(/更新执行清单|内部说明|checkbox/)
+  expect(html).toContain('data-live="true"')
+  expect(render(events, 'stopping')).not.toContain('data-live="true"')
+})
+
+test('only the latest valid checklist is open on replay and older summaries count their own steps', () => {
+  const events = [
+    event(1, 'plan', '{"plan":[{"step":"最初任务","status":"pending"}]}'),
+    event(2, 'plan', '{"plan":[{"step":"早期任务","status":"completed"},{"step":"后续任务","status":"in_progress"}]}'),
+    event(3, 'plan', '{"plan":[{"step":"当前任务","status":"in_progress"}]}'),
+    event(4, 'plan', '{"plan":[]}'),
+  ]
+  const html = render(structuredClone(events))
+  expect(html.match(/<button[^>]*aria-expanded="false"/g)).toHaveLength(2)
+  expect(html.replace(/<[^>]*>|\s/g, '').match(/执行清单0\/1|执行清单1\/2|当前任务|更新执行清单/g))
+    .toEqual(['执行清单0/1', '执行清单1/2', '当前任务', '更新执行清单'])
+  expect(html).not.toMatch(/最初任务|早期任务|后续任务/)
+  expect(html.match(/data-live="true"/g)).toHaveLength(1)
+  expect(render(events, 'completed')).not.toContain('当前任务')
+})
+
+test('empty or malformed plan events keep the compact activity fallback', () => {
+  for (const text of ['', '{}', '{"plan":null}', '{"plan":[]}', '{"plan":[null]}', '{"plan":[{"step":42}]}',
+    '{"plan":[{"step":" ","status":"pending"}]}', '{"plan":[{"step":"测试","status":"bad-data"}]}', '{"plan":"bad-data"}', 'bad-data']) {
+    const html = render([event(1, 'plan', text)])
+    expect(html).toContain('更新执行清单')
+    expect(html).not.toMatch(/aria-label="执行清单"|bad-data/)
+  }
+})
 
 test('turn recovery follows attachments, final reply and message actions exactly once', () => {
   for (const files of [false, true]) {

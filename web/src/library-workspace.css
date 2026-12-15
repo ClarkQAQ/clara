@@ -71,7 +71,7 @@
   font-variant-numeric: tabular-nums;
 }
 .node-list,
-.skill-editor ul {
+.skill-editor > aside ul {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -113,11 +113,9 @@
 .node-item,
 .node-owner,
 .node-row-actions,
-.node-view-actions,
-.node-view-actions > div,
 .node-details header,
-.skill-editor aside header,
-.skill-editor aside header > div,
+.skill-editor > aside header,
+.skill-editor > aside header > div,
 .skill-file-row,
 .skill-file-row button {
   display: flex;
@@ -125,12 +123,10 @@
 }
 .node-controls,
 .node-details header,
-.skill-editor aside header,
-.node-view-actions {
+.skill-editor > aside header {
   justify-content: space-between;
   gap: 8px;
 }
-.node-view-actions > div { gap: 6px; }
 .node-controls {
   gap: 12px;
   margin-block: 14px 22px;
@@ -380,33 +376,20 @@
   min-height: 0;
   background: var(--base);
 }
-.node-view-actions {
-  flex-wrap: wrap;
-  position: relative;
-  padding: 10px 12px;
+.document-topbar {
+  container: wiki-topbar / inline-size;
   z-index: 2;
+  padding-inline: 12px;
   flex: none;
 }
-.node-view-actions > div {
-  min-width: 0;
-}
-.node-title-menu {
-  position: relative;
-}
-.node-title-menu > .chip {
-  min-width: 0;
-  max-width: 100%;
-}
-.node-title-menu > .chip span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.node-view-actions > .node-title-menu {
-  flex: 0 1 auto;
-}
-.node-view-actions > div:last-child {
-  flex: none;
+.node-title-menu { min-width: 0; flex: 0 1 auto; }
+.node-title-menu > .wiki-title-menu { max-width: min(220px,100%); }
+.node-title-menu svg { flex: none; }
+@container wiki-topbar (max-width: 560px) {
+  .document-topbar .node-action-label { display: none; }
+  .document-topbar .wiki-topbar { flex-wrap: wrap; }
+  .document-topbar .wiki-topbar-leading:has(.node-title-menu) { min-width: 76px; }
+  .node-title-menu { flex: 1 1 72px; }
 }
 .node-edit-actions {
   display: flex;
@@ -416,8 +399,6 @@
 .node-edit-actions:empty,
 .node-zoom-actions:empty { display: none; }
 .node-edit-actions button { white-space: nowrap; }
-.node-view-actions:has(.image-zoom) > .node-title-menu { flex: 1 1 72px; }
-.node-view-actions > div:has(.image-zoom) { margin-inline-start: auto; }
 .node-view-body {
   position: relative;
   flex: 1;
@@ -449,9 +430,30 @@
   min-height: 0;
   overflow: auto;
 }
+.node-preview-content[data-html] {
+  padding: 0 0 calc(var(--file-dock-height, 0px) + max(12px, env(safe-area-inset-bottom)) + 8px);
+}
+.node-preview-content[data-html] > .file-preview-body:has(.file-text-editor-surface) {
+  padding-inline: 12px;
+}
+.node-preview-content[data-html] .file-text-editor-surface { flex: 1; min-height: 6lh; }
+.node-preview-content[data-html] .file-format-text-editor { height: 100%; min-height: 0; }
+.node-preview-content > .file-preview-body:has(> .html-file-viewer) {
+  margin-block: 0;
+  overflow: hidden;
+}
+.node-preview-content:has(.md-document), .skill-content:has(> .md-document) {
+  padding-inline: 0;
+  padding-block-start: 0;
+}
+.node-preview-content > .file-preview-body:has(.md-document) {
+  margin-block: 0;
+  flex: none;
+  overflow: visible;
+}
 .node-preview-content > .file-preview-edit { flex: none; }
 .node-preview-content > .file-preview-edit[hidden] { display: none; }
-.node-preview-content > .file-preview-body:has(.file-text-editor-surface, .file-format-text, .wiki-editor-mount) {
+.node-preview-content > .file-preview-body:has(.file-text-editor-surface, .file-format-text) {
   width: min(100%, 768px);
   margin-inline: auto;
 }
@@ -464,7 +466,7 @@
   margin: auto;
   max-height: 100%;
 }
-.node-preview-content textarea {
+.node-preview-content .file-format-text-editor {
   min-height: 220px;
 }
 .node-preview-content:has(.image-canvas) {
@@ -553,7 +555,7 @@
   grid-template-columns: clamp(180px, 19%, 290px) minmax(0, 1fr);
   border-top: 1px solid var(--line);
 }
-.skill-editor aside {
+.skill-editor > aside {
   container-type: inline-size;
   overflow: auto;
   padding: 12px;
@@ -568,13 +570,13 @@
 @container (max-width: 165px) {
   .skill-tree-action > span { display: none; }
 }
-.skill-editor aside header {
+.skill-editor > aside header {
   margin-bottom: 12px;
 }
-.skill-editor aside header > div {
+.skill-editor > aside header > div {
   gap: 4px;
 }
-.skill-editor ul ul {
+.skill-editor > aside ul ul {
   padding-inline-start: 12px;
 }
 .skill-file-row {
@@ -610,27 +612,6 @@
   justify-content: flex-end;
   gap: 10px;
 }
-.skill-metadata {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 14px;
-  display: grid;
-  gap: 10px;
-}
-.skill-metadata label {
-  display: grid;
-  grid-template-columns: minmax(48px, 12%) 1fr;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-}
-.skill-metadata textarea {
-  background: var(--raised);
-  border: 1px solid var(--edge);
-  border-radius: 9px;
-  padding: 8px;
-  resize: vertical;
-}
 .skill-source {
   width: 100%;
   flex: 1;
@@ -658,11 +639,7 @@
   .skill-content {
     padding-inline: 10px;
   }
-  .skill-metadata label {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-  }
+
 }
 @media (max-width: 760px) {
   .node-controls { flex-wrap: wrap; gap: 8px; margin-block: 12px; }
@@ -678,12 +655,12 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(80px, 24%) 1fr;
   }
-  .skill-editor aside {
+  .skill-editor > aside {
     border-right: 0;
     border-bottom: 1px solid var(--line);
     padding: 6px 12px;
   }
-  .skill-editor aside header {
+  .skill-editor > aside header {
     margin: 0;
   }
   .shell[data-file-view] .main > .topbar,
@@ -702,7 +679,7 @@
   .shell[data-file-view] .main > .topbar > :not(.nav-open) {
     display: none;
   }
-  .node-view-actions {
+  .document-topbar {
     padding-inline-start: 40px;
   }
 }
@@ -718,23 +695,23 @@
   .shell.collapsed[data-file-view] .main > .topbar > :not(.nav-open) {
     display: none;
   }
-  .shell.collapsed .node-view-actions {
+  .shell.collapsed .document-topbar {
     padding-inline-start: 44px;
   }
 }
 
 @media (max-width: 760px) {
-  .node-view-actions .node-action-label {
+  .document-topbar .node-action-label {
     display: none;
   }
-  .node-view-actions > div:last-child {
+  .document-topbar .wiki-topbar-actions {
     gap: 4px;
   }
-  .node-view-actions .chip:has(.node-action-label) {
+  .document-topbar .chip:has(.node-action-label) {
     padding-inline: 8px;
   }
-  .node-view-actions .primary,
-  .node-view-actions .image-zoom,
+  .document-topbar .primary,
+  .document-topbar .image-zoom,
   .node-edit-actions .chip { padding-inline: 8px; }
   .node-edit-actions { gap: 4px; }
 }

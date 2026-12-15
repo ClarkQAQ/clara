@@ -1,3 +1,4 @@
+import { DocumentWorkspace } from './document-workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Download, Info, Share2, Star, X } from 'lucide-react'
 import { downloadResource } from './api'
@@ -142,6 +143,7 @@ export function LibraryFileView({
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const [skillSize,setSkillSize]=useState<number>()
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [editActions, setEditActions] = useState<HTMLSpanElement | null>(null)
   const [zoomActions, setZoomActions] = useState<HTMLSpanElement | null>(null)
   const [details, setDetails] = useState(false)
@@ -221,9 +223,9 @@ export function LibraryFileView({
   }
   return (
     <section className="library-file-view" aria-label={memory ? '记忆编辑器' : '文件预览'} data-details={details || undefined}>
-      <header className="node-view-actions">
+      <DocumentWorkspace local busy={saving} toolbar={setToolbar} title={
         <div className="node-title-menu">
-          <button ref={titleButton} className="chip" aria-haspopup="menu" aria-expanded={!!menu}
+          <button ref={titleButton} className="wiki-title-menu" aria-haspopup="menu" aria-expanded={!!menu}
             disabled={!node} onClick={(event) => setMenu(menu ? undefined : event.currentTarget)}>
             <NodeIcon kind={node?.kind || ''} />
             <span>{title}</span>
@@ -246,7 +248,7 @@ export function LibraryFileView({
             ]} />
           )}
         </div>
-        <div>
+      } actions={<>
           <span className="node-zoom-actions" ref={setZoomActions} />
           <button
             className="chip"
@@ -267,17 +269,17 @@ export function LibraryFileView({
           <button className="icon" aria-label={memory ? '关闭记忆' : '关闭文件'} disabled={saving} onClick={close}>
             <X />
           </button>
-        </div>
-      </header>
+      </>}>
       <div className="node-view-body">
         <div className="node-view-main">
           {node ? node.kind === 'skill' ? (
-            <SkillEditor savedSizeChanged={setSkillSize} busy={saving} setBusy={setSaving} actions={editActions}
+            <SkillEditor toolbar={toolbar} savedSizeChanged={setSkillSize} busy={saving} setBusy={setSaving} actions={editActions}
               zoomActions={zoomActions} node={node} dirtyChanged={setDirty} />
           ) : memory ? (
-            <MemoryEditor actions={editActions} node={node} busy={saving} setBusy={setSaving} dirtyChanged={setDirty} updated={setNode} />
+            <MemoryEditor toolbar={toolbar} actions={editActions} node={node} busy={saving} setBusy={setSaving} dirtyChanged={setDirty} updated={setNode} />
           ) : (
             <InlineFilePreview
+              toolbar={toolbar}
               saving={saving}
               actions={editActions}
               zoomActions={zoomActions}
@@ -351,6 +353,7 @@ export function LibraryFileView({
         </aside>
         )}
       </div>
+      </DocumentWorkspace>
       {sharing && node && <LibraryShareDialog node={node} close={() => setSharing(false)} />}
     </section>
   )

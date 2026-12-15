@@ -34,6 +34,18 @@ The personal Agent prompt shows how to send web messages and requires the tool f
 
 Older messages whose source cannot be confirmed show an unknown historical channel label. Personal Agent RPCs include `GetClara`, `SendClaraMessage`, `GetClaraTimeline`, `WatchClara`, `StopClaraRun`, `ControlClara`, and `RewriteClaraContext`. The original RPCs remain compatible.
 
+## Interactive replies
+
+In ordinary Cloud chats, including temporary and workspace chats, ask for a chart, a form, or an interactive HTML example. The Agent can combine prose with native components (`clara-ui`) and runnable pages (`clara-html`) in one reply. Buttons and forms append text to your draft. Review or edit it before sending.
+
+An HTML preview opens in the reply when generation finishes. For an ordinary `html` code example, select **Run** to start it. Expand a preview to use the side pane or a full-screen view on narrow screens. Switching between **Code** and **Preview** preserves the running page. **Run again** resets it. You can copy the source or download it as an HTML file.
+
+Drag the divider between the chat and the side pane to resize them. You can also focus the divider and use the arrow keys. The browser remembers the split. Double-click the divider or press Enter to restore the default 45% chat and 55% preview.
+
+HTML files sent by the Agent also appear as interactive previews, including in the personal Agent's web chat. A link to the attachment in the reply expands its preview. Select the filename to open the file in the library. Your own uploads stay as file cards until opened.
+
+The library opens HTML files in preview mode. Use **Code** to inspect the source or **Edit source** to make changes. Saving refreshes the preview. Use **Save as** to keep a separate copy when the original is read-only or has changed elsewhere.
+
 ## Search, speech, and documents
 
 Available tools depend on the account’s [tool channels](configuration.md#tool-channels). The Agent can search the web with `web_search` and read a page with `web_fetch` when fetching is enabled. Message playback and the Agent’s `speech_generate` tool use the same speech channel and voice list. Replaying a cached recording does not synthesize it again.
@@ -64,11 +76,13 @@ Local commands have a five-minute timeout and a 64 KiB output limit. Save media 
 
 ## Plan mode
 
-Use **Plan** beside the add button to switch modes for the current conversation. New conversations start with Plan mode enabled. Under **Settings → Personalization → Composer**, change the Plan default and choose whether to show [Ultra and Persistent](README.md#runtime-modes) in the model picker. Approval and completion preserve the conversation's mode.
+Use **Plan** beside the add button to switch modes for the current conversation. By default, new conversations start in Plan mode and approving a plan turns it off for follow-up messages. Under **Settings → Personalization → Composer**, configure these behaviors independently and choose whether to show [Ultra and Persistent](README.md#runtime-modes) in the model picker.
 
 During planning, the Agent can inspect files, run local go-bash or remote SSH commands and delegate investigations to researcher and PDF agents. Both roles inherit Plan mode and can use commands and device files. The main Agent's `pwd` changes the conversation's working directory. Each child starts there and keeps its own directory. The same tool definitions are sent in both modes. Clara blocks dedicated write and publication tools at dispatch. Plan instructions limit command use to investigation.
 
-Approve a proposal to let the Agent carry it through execution and verification. Stopping a run or turning off Plan mode pauses the approved plan. Turn Plan mode back on and use **Continue plan** to resume. Starting another planning round pauses the current plan. Approving the new proposal replaces it. Discarding the proposal lets you continue the previous plan.
+If the latest Plan mode reply contains a plan in plain text, open its **More** menu and choose **Convert to plan**. The full reply becomes a proposal for review. This keeps the original message and requires no additional model call.
+
+Approve a proposal to let the Agent carry it through execution and verification. The Agent executes the approved plan even if you keep Plan mode on for follow-ups. Stopping a run or manually turning off Plan mode pauses the approved plan. Use **Continue plan** to resume in either mode. Starting another planning round pauses the current plan. Approving the new proposal replaces it. Discarding the proposal lets you continue the previous plan.
 
 ## Files, memory, and SSH workspaces
 

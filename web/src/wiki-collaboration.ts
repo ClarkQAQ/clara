@@ -1,12 +1,13 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { collab, getVersion, receiveTransaction, sendableSteps } from 'prosemirror-collab'
+import type { Node, Schema } from 'prosemirror-model'
 import { EditorState, type Plugin } from 'prosemirror-state'
 import { Step } from 'prosemirror-transform'
 import type { EditorView } from 'prosemirror-view'
 import { knowledgeApi, type PageKey } from './knowledge-api'
 import { errorMessage } from './errors'
 import type { KnowledgePage, KnowledgePagePresence, KnowledgeStepBatch } from './rpc/cloud/v1/knowledge_spaces_pb'
-import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource, wikiSchema } from './wiki-document'
+import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from './wiki-document'
 
 export type WikiEditorMode = 'source' | 'render'
 
@@ -17,13 +18,12 @@ type SourceDraft = {base: MarkdownSnapshot; markdown: string; conflict?: Markdow
 export type WikiSyncStatus = {
   revision: bigint; dirty: boolean; connection: 'connecting' | 'live' | 'offline';
   viewers: KnowledgePagePresence[]; draft?: string; error?: string; source?: SourceDraft
-  mode?: WikiEditorMode; conflict?: MarkdownSnapshot
+  mode?: WikiEditorMode; previewOnly?: boolean; conflict?: MarkdownSnapshot
 }
 
-export type WikiEditorSession = Pick<WikiCollaboration, 'state' | 'connect' | 'close' | 'changed' | 'changeSource' |
-  'editSource' | 'composeSource' | 'resolveConflict' | 'retry' | 'switchMode' | 'markdown'> & {
-    clearDraft?: () => void
-  }
+export type WikiEditorSession = Pick<WikiCollaboration, 'state' | 'connect' | 'close' | 'changed' |
+  'editSource' | 'switchMode' | 'markdown'> & Partial<Pick<WikiCollaboration,
+    'changeSource' | 'composeSource' | 'resolveConflict' | 'retry' | 'clearDraft'>>
 
 export class WikiCollaboration {
   readonly clientId: string
@@ -44,16 +44,48 @@ export class WikiCollaboration {
   private sourceRefresh?: Promise<KnowledgePage>
   private confirmed?: MarkdownSnapshot
   private composing = false
+  private projection?: {stored:EditorState; rendered:Node}
 
-  constructor(accountId: string, private readonly page: PageKey, private readonly plugins: Plugin[],
+  constructor(accountId: string, private readonly page: PageKey, private readonly schema: Schema, private readonly plugins: readonly Plugin[],
     private readonly publish: (status: WikiSyncStatus) => void, private readonly revoked: () => void) {
     this.clientId = accountId + ':' + crypto.randomUUID()
     this.sourceClientId = accountId + ':' + crypto.randomUUID()
   }
 
   state(page: WikiEditorDocument) {
-    const doc = page.documentJson ? wikiSchema.nodeFromJSON(JSON.parse(page.documentJson)) : parseWikiMarkdown(page.markdown)
-    return EditorState.create({doc, plugins: [...this.plugins, collab({version:Number(page.revision),clientID:this.clientId})]})
+    const doc = page.documentJson ? this.schema.nodeFromJSON(JSON.parse(page.documentJson)) : parseWikiMarkdown(page.markdown, this.schema)
+    const state = EditorState.create({doc, plugins: [...this.plugins, collab({version:Number(page.revision),clientID:this.clientId})]})
+    return this.renderLegacy(state, page.markdown)
+  }
+
+  // Older snapshots store TeX and footnotes as text. Their positions still
+  // govern incoming steps until a user actually edits the projected document.
+  private renderLegacy(stored: EditorState, markdown: string) {
+    this.projection = undefined
+    if (!/\$|\[\^/.test(markdown)) return stored
+    const hasRichNodes = (doc:Node) => {
+      let found = false
+      doc.descendants(node => {
+        found ||= ['math_inline','math_block','footnote','footnote_ref'].includes(node.type.name)
+        return !found
+      })
+      return found
+    }
+    if (hasRichNodes(stored.doc)) return stored
+    try {
+      const parsed = parseWikiMarkdown(markdown, this.schema)
+      if (!hasRichNodes(parsed)) return stored
+      const tr = stored.tr.replaceWith(0,stored.doc.content.size,parsed.content).setMeta('addToHistory',false)
+      const state = stored.apply(tr)
+      this.projection = {stored, rendered:state.doc}
+      return state
+    } catch {
+      return stored
+    }
+  }
+
+  private pendingEdits() {
+    return this.view && !this.projection?.rendered.eq(this.view.state.doc) && sendableSteps(this.view.state)
   }
 
   connect(view: EditorView, page: WikiEditorDocument, mode: WikiEditorMode) {
@@ -147,7 +179,7 @@ export class WikiCollaboration {
   }
 
   async markdown() {
-    const local = () => this.source?.markdown ?? (this.view && sendableSteps(this.view.state)
+    const local = () => this.source?.markdown ?? (this.view && this.pendingEdits()
       ? serializeWikiMarkdown(this.view.state.doc) : undefined)
     const pending = local()
     if (pending !== undefined) return pending
@@ -162,7 +194,7 @@ export class WikiCollaboration {
 
   private dirty() {
     return !!(this.source && (this.source.markdown !== this.source.base.markdown || this.sourceAttempt)
-      || this.view && sendableSteps(this.view.state))
+      || this.pendingEdits())
   }
 
   private async fetchPage() {
@@ -217,8 +249,13 @@ export class WikiCollaboration {
       this.watchRequest?.abort()
       return
     }
-    const steps = batch.stepsJson.map(step => Step.fromJSON(wikiSchema, JSON.parse(step)))
-    view.updateState(view.state.apply(receiveTransaction(view.state, steps, steps.map(() => batch.clientId), {mapSelectionBackward:true})))
+    const steps = batch.stepsJson.map(step => Step.fromJSON(this.schema, JSON.parse(step)))
+    const remote = this.projection && batch.clientId !== this.clientId
+    if (remote && this.pendingEdits()) this.draft = serializeWikiMarkdown(view.state.doc)
+    const before = remote ? this.projection!.stored : view.state
+    this.projection = undefined
+    const after = before.apply(receiveTransaction(before, steps, steps.map(() => batch.clientId), {mapSelectionBackward:true}))
+    view.updateState(remote ? this.renderLegacy(after,serializeWikiMarkdown(after.doc)) : after)
     if (batch.clientId === this.sourceClientId && this.sourceAttempt?.baseRevision === batch.fromRevision) {
       this.confirmSource(batch.toRevision, this.sourceAttempt.markdown)
     }
@@ -231,7 +268,7 @@ export class WikiCollaboration {
   reset(page: KnowledgePage) {
     const view = this.view
     if (!view || page.revision <= this.version()) return
-    if (sendableSteps(view.state)) this.draft = serializeWikiMarkdown(view.state.doc)
+    if (this.pendingEdits()) this.draft = serializeWikiMarkdown(view.state.doc)
     view.updateState(this.state(page))
     this.attempt = undefined
     this.failure = undefined

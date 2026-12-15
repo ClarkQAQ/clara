@@ -4,6 +4,10 @@
   min-width: 0;
   max-width: 100%;
 }
+.message-file-bubble:has(> .message-html),
+.clara-chat :is(.message-content, .clara-message-row):has(.message-html) { width: 100%; }
+.ordinary-message .message-html .html-slot { --preview-height: clamp(240px, 38dvh, 420px); }
+.chat-workspace[data-docked="true"] .message-html .html-slot { --preview-height: 240px; }
 .message-file {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -155,8 +159,6 @@ button.file-video-title:focus-visible { outline-color: white; }
   align-items: center;
   gap: 8px 16px;
 }
-.file-preview-toolbar { min-width: 0; max-width: 100%; margin-inline-start: auto; }
-.file-preview-toolbar:empty { display: none; }
 .file-preview-body { min-width: 0; min-height: 48px; margin-block: 12px; }
 .file-preview-state { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .file-preview-edit { display: grid; gap: 8px; }

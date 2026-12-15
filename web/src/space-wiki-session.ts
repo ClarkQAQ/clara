@@ -1,12 +1,12 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import type { Node } from 'prosemirror-model'
+import type { Node, Schema } from 'prosemirror-model'
 import { EditorState, type Plugin } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { DisplayError, errorMessage } from './errors'
 import { knowledgeApi } from './knowledge-api'
 import type { KnowledgeSpace } from './rpc/cloud/v1/knowledge_spaces_pb'
 import type { MarkdownSnapshot, WikiEditorDocument, WikiEditorMode, WikiEditorSession, WikiSyncStatus } from './wiki-collaboration'
-import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource, wikiSchema } from './wiki-document'
+import { maxWikiMarkdownBytes, parseWikiMarkdown, serializeWikiMarkdown, updateWikiSource } from './wiki-document'
 
 function snapshot(space: KnowledgeSpace): MarkdownSnapshot {
   return {revision:space.metadataRevision, markdown:space.markdown ?? ''}
@@ -26,7 +26,7 @@ export class SpaceWikiSession implements WikiEditorSession {
   private timer?: ReturnType<typeof setTimeout>
   private sending?: Promise<boolean>
 
-  constructor(private space: KnowledgeSpace, private readonly plugins: Plugin[],
+  constructor(private space: KnowledgeSpace, private readonly schema: Schema, private readonly plugins: readonly Plugin[],
     private readonly publish: (status: WikiSyncStatus) => void,
     private readonly savedSpace: (space: KnowledgeSpace) => void, private readonly revoked: () => void) {}
 
@@ -36,12 +36,12 @@ export class SpaceWikiSession implements WikiEditorSession {
 
   private parse(markdown: string) {
     try {
-      const doc = parseWikiMarkdown(markdown)
+      const doc = parseWikiMarkdown(markdown, this.schema)
       this.unrenderable = false
       return doc
     } catch {
       this.unrenderable = true
-      return wikiSchema.topNodeType.createAndFill()!
+      return this.schema.topNodeType.createAndFill()!
     }
   }
 
@@ -143,7 +143,7 @@ export class SpaceWikiSession implements WikiEditorSession {
       this.space = conflict
       if (this.source === undefined) {
         try {
-          this.saved = parseWikiMarkdown(snapshot(conflict).markdown)
+          this.saved = parseWikiMarkdown(snapshot(conflict).markdown, this.schema)
         } catch {
           this.saved = undefined
         }
@@ -176,7 +176,7 @@ export class SpaceWikiSession implements WikiEditorSession {
       if (this.source !== undefined) {
         let doc: Node
         try {
-          doc = parseWikiMarkdown(this.source)
+          doc = parseWikiMarkdown(this.source, this.schema)
         } catch {
           throw new DisplayError('此 Markdown 暂时无法可视化编辑，请在原文模式修改。')
         }

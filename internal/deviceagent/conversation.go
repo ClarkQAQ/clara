@@ -340,12 +340,16 @@ func (p *profile) send(ctx context.Context, active *worker, session appwire.Sess
 	if input.RuntimeMode != nil {
 		mode = *input.RuntimeMode
 	}
+	prompt := input.Text
+	if input.ApprovePlan != "" && input.Plan != nil {
+		prompt = appwire.PlanApprovalPrompt
+	}
 	promptCtx, cancel := context.WithCancel(active.ctx)
 	active.mu.Lock()
 	active.runs[session.ID] = &execution{
 		activeTurn: activeTurn{
 			ID: requestID, RuntimeMode: mode, StartedAt: time.Now().UnixMilli(),
-			Prompt: input.Text, Tools: []appwire.Activity{},
+			Prompt: prompt, Tools: []appwire.Activity{},
 		},
 		ready: make(chan struct{}), cancel: cancel,
 	}

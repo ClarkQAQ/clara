@@ -236,7 +236,7 @@ service CloudService {
   rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
   // ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
   rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
-  // ControlPlan resumes or discards a plan in an ordinary conversation.
+  // ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.
   rpc ControlPlan(ControlPlanRequest) returns (ControlPlanResponse);
   // SetMessageFeedback sets or clears current-account feedback on an assistant reply.
   rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);

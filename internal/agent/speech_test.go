@@ -20,7 +20,30 @@ import (
 	"clara/pkg/tool"
 )
 
+func TestMessageSpeechTextSkipsInteractiveBlocks(t *testing.T) {
+	const html = "```clara-html Preview\n<style>body{color:red}</style>\n```"
+	const example = "````markdown\n" + html + "\n````"
+	const code = "```html\n<button>Press</button>\n```"
+	for _, test := range []struct{ name, body, want string }{
+		{"only preview", html, ""},
+		{"mixed", "Before\n" + html + "\nMiddle\n  ~~~CLARA-UI\r\n{}\r\n  ~~~~\r\nAfter", "Before\nMiddle\nAfter"},
+		{"longer fence", "Intro\n````clara-html\n```\n~~~\nignored\n````\nEnd", "Intro\nEnd"},
+		{"unfinished", "Intro\n```clara-ui\n{", "Intro"},
+		{"oversize source", "Intro\n```clara-html\n" + strings.Repeat("x", maxSpeechTextBytes) + "\n```", "Intro"},
+		{"nested example", example, example},
+		{"regular HTML", code, code},
+		{"inline", "Use `clara-ui`.", "Use `clara-ui`."},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := MessageSpeechText(&ent.Message{Role: "assistant", Body: test.body}); got != test.want {
+				t.Fatalf("speech = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
+	const residentText = "Literal text\n```clara-ui\n{}\n```"
 	s := testService(t)
 	ctx := t.Context()
 	ordinary := ordinaryTest(t, s)
@@ -35,8 +58,8 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	if err := s.DB.Message.CreateBulk(
 		s.DB.Message.Create().SetKey("branch:reply").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").
 			SetBody("\u8bf4\u660e\n\n<proposed_plan>\n## \u5b9e\u65bd\u65b9\u6848\n</proposed_plan>\n\n\u540e\u7eed").SetPlanProposal(true).SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("resident").SetConversationID(clara.ID).SetTurnID("").SetRole("assistant").SetBody("\u5e38\u9a7b\u56de\u590d").SetCreatedAt(1),
-		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("\u4e34\u65f6\u56de\u590d").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("resident").SetConversationID(clara.ID).SetTurnID("").SetRole("assistant").SetBody(residentText).SetDeliveryState("delivered").SetCreatedAt(1),
+		s.DB.Message.Create().SetKey("temporary").SetConversationID(temporary.ID).SetTurnID("").SetRole("assistant").SetBody("\u4e34\u65f6\u56de\u590d\n```clara-ui\n{}\n```").SetCreatedAt(1),
 		s.DB.Message.Create().SetKey("user").SetConversationID(ordinary.ID).SetTurnID("").SetRole("user").SetBody("\u7528\u6237\u8f93\u5165").SetCreatedAt(2),
 		s.DB.Message.Create().SetKey("blank").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(" \t\n").SetCreatedAt(3),
 		s.DB.Message.Create().SetKey("too-long").SetConversationID(ordinary.ID).SetTurnID("").SetRole("assistant").SetBody(strings.Repeat("\u754c", maxSpeechTextBytes/3+1)).SetCreatedAt(4),
@@ -72,7 +95,7 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		want                             synthesis
 	}{
 		{ordinary.ID, "branch:reply", "warm", synthesis{"## \u5b9e\u65bd\u65b9\u6848", "other_voice"}},
-		{clara.ID, "resident", "", synthesis{"\u5e38\u9a7b\u56de\u590d", "default_voice"}},
+		{clara.ID, "resident", "", synthesis{residentText, "default_voice"}},
 		{temporary.ID, "temporary", "", synthesis{"\u4e34\u65f6\u56de\u590d", "default_voice"}},
 	} {
 		var audio []byte

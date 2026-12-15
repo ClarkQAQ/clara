@@ -1908,10 +1908,10 @@ Authorization: Bearer {{token}}
 }
 
 ### ControlPlan
-# ControlPlan resumes or discards a plan in an ordinary conversation.
+# ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.
 # id (string) — Ordinary conversation ID.
-# planId (string) — ID of the message containing the plan.
-# action (string) — One of resume or discard.
+# planId (string) — For propose, the latest completed Plan mode reply ID. Otherwise, the plan ID.
+# action (string) — One of propose, resume, or discard. Propose awaits approval without starting execution.
 # @name ControlPlan
 POST {{host}}/cloud.v1.CloudService/ControlPlan
 Content-Type: application/json

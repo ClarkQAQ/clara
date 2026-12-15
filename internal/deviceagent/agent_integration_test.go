@@ -38,6 +38,7 @@ const (
 	fixtureFilename     = "marker.txt"
 	fixtureContents     = "written by the device agent"
 	fixturePlanPrompt   = "plan the device marker"
+	fixturePlanDocument = "# Verify the device marker\nInspect the working directory and confirm the marker can be written."
 	fixturePlanProgress = "The plan still needs verification."
 	fixturePlanSummary  = "Verified the device marker workflow."
 )
@@ -372,29 +373,34 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 		pendingID = current.PendingPlan.ProposalTurnID
 		return pendingID != ""
 	})
-	approve := map[string]string{"session_id": planSession, "approve_plan": pendingID}
+	approve := map[string]any{"session_id": planSession, "approve_plan": pendingID, "plan": false}
 	remote("approve", "send", approve, nil)
 	select {
 	case <-continuing:
 	case <-ctx.Done():
 		t.Fatal("approved plan did not continue after the first model response")
 	}
-	remote("pause", "plan_mode", map[string]any{"session_id": planSession, "plan": false}, nil)
-	releasePlan()
+	current := readHistory(planSession)
+	if current.Active == nil || current.Active.Prompt != "Please implement the plan." ||
+		current.Session.PlanMode == nil || *current.Session.PlanMode || current.Plan == nil || current.Plan.Status != "active" {
+		t.Fatalf("approved plan did not start with Plan Mode off: %+v", current)
+	}
+	remote("pause", "stop", map[string]string{"session_id": planSession}, nil)
 	deviceTestWait(t, ctx, "plan pause", func() bool {
 		current := readHistory(planSession)
 		return current.Active == nil && current.Plan != nil && current.Plan.Status == "paused" &&
 			current.Session.PlanMode != nil && !*current.Session.PlanMode
 	})
-	remote("plan-mode", "plan_mode", map[string]any{"session_id": planSession, "plan": true}, nil)
+	releasePlan()
 	remote("resume", "send", map[string]string{"session_id": planSession, "resume_plan": pendingID}, nil)
 	deviceTestWait(t, ctx, "approved plan completion", func() bool {
 		current := readHistory(planSession)
 		if current.Active != nil || current.Plan == nil || current.Plan.Status != "completed" || len(current.Turns) < 3 {
 			return false
 		}
-		if len(current.Turns) != 3 || current.Turns[2].Planning || current.PendingPlan != nil ||
-			current.Session.PlanMode == nil || !*current.Session.PlanMode || current.Plan.Summary != fixturePlanSummary {
+		if len(current.Turns) != 3 || current.Turns[1].Prompt != "Please implement the plan." || current.Turns[2].Prompt != "" ||
+			current.Turns[2].Planning || current.PendingPlan != nil || current.Session.PlanMode == nil ||
+			*current.Session.PlanMode || current.Plan.Summary != fixturePlanSummary {
 			t.Fatalf("approved plan history = %+v", current)
 		}
 		return true
@@ -403,6 +409,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	if current := readHistory(planSession); len(current.Turns) != 3 || current.Active != nil {
 		t.Fatalf("retried plan approval = %+v", current)
 	}
+	remote("plan-mode", "plan_mode", map[string]any{"session_id": planSession, "plan": true}, nil)
 	remote("another-proposal", "send", map[string]string{"session_id": planSession, "text": fixturePlanPrompt}, nil)
 	var discardID string
 	deviceTestWait(t, ctx, "new plan proposal", func() bool {
@@ -475,7 +482,13 @@ func deviceTestModel(t *testing.T, w http.ResponseWriter, r *http.Request, onCon
 	arguments, _ := json.Marshal(map[string]string{"path": fixtureFilename, "content": fixtureContents})
 	item["arguments"] = string(arguments)
 	var plan, continued, marked, wrote, planning, persistent bool
+	var approvals, documents int
+	document, _ := json.Marshal(fixturePlanDocument)
 	for _, input := range request.Input {
+		if input.Role == "user" {
+			approvals += bytes.Count(input.Content, []byte("Please implement the plan."))
+			documents += bytes.Count(input.Content, document)
+		}
 		if input.Role == "developer" && bytes.Contains(input.Content, []byte("Current mode:")) {
 			planning = bytes.Contains(input.Content, []byte("Current mode: plan"))
 			persistent = bytes.Contains(input.Content, []byte("Active workflows: ultra, persistent"))
@@ -498,9 +511,12 @@ func deviceTestModel(t *testing.T, w http.ResponseWriter, r *http.Request, onCon
 	if verification {
 		reply = `{"status":"passed","evidence":"Verified device marker."}`
 	} else if plan {
+		if !planning && (approvals != 1 || documents != 1) {
+			t.Errorf("approved plan requests contained %d user instructions and %d plan documents", approvals, documents)
+		}
 		switch {
 		case planning:
-			reply = "<proposed_plan>\n# Verify the device marker\nInspect the working directory and confirm the marker can be written.\n</proposed_plan>"
+			reply = "<proposed_plan>\n" + fixturePlanDocument + "\n</proposed_plan>"
 		case marked:
 			reply = fixturePlanSummary
 		case !continued:

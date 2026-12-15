@@ -803,7 +803,7 @@ type CloudServiceClient interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	// ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
-	// ControlPlan resumes or discards a plan in an ordinary conversation.
+	// ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.
 	ControlPlan(context.Context, *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error)
 	// SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)
@@ -3615,7 +3615,7 @@ type CloudServiceHandler interface {
 	SetPlanMode(context.Context, *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error)
 	// ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
 	ApprovePlan(context.Context, *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error)
-	// ControlPlan resumes or discards a plan in an ordinary conversation.
+	// ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.
 	ControlPlan(context.Context, *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error)
 	// SetMessageFeedback sets or clears current-account feedback on an assistant reply.
 	SetMessageFeedback(context.Context, *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error)

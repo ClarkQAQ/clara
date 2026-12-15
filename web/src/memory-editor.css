@@ -1,20 +1,19 @@
-.memory-form {
-  --wiki-tint: color-mix(in srgb, var(--accent) 12%, var(--base));
-  --wiki-ink: color-mix(in srgb, var(--accent) 58%, var(--foreground));
-  min-width: 0;
-}
-.memory-editor > .memory-form {
-  width: min(100%, 768px);
-  margin: 16px auto 0;
-}
-.memory-editor .work-form .rounded-textarea > textarea { min-height: 72px; }
-.memory-form-body {
-  display: grid;
-  min-width: 0;
-  gap: 5px;
-  margin-block: 20px 0;
-}
-.memory-form-body > h2 { font-size: inherit; font-weight: 400; margin: 0; }
-.memory-form-body .file-markdown-editor { min-width: 0; }
-.memory-form .memory-reload { justify-self: start; }
+.memory-form { min-width: 0; }
+.memory-editor.node-preview-content { padding-inline: var(--workspace-gutter); }
 .memory-form .memory-status { margin: 0; }
+.work-dialog.memory-create { width: min(calc(var(--page-width-override, 1260px) + 112px), calc(100% - 28px)); }
+.memory-create .dialog-header-actions { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.memory-create .dialog-header-actions > div { min-width: 0; }
+.memory-create .dialog-content > header h2 { flex: none; }
+.memory-create .dialog-content { padding-inline: clamp(24px, 4vw, 56px); }
+.memory-create .wiki-prose:is(.ProseMirror, .wiki-source-input) { min-height: 24dvh; }
+.memory-create .dialog-actions { position: sticky; bottom: 0; padding-block: 8px; background: var(--panel); }
+
+@media (max-width: 540px) {
+  .memory-create .dialog-content { padding: 16px; }
+  .memory-create .dialog-content > header { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .memory-create .dialog-header-actions { display: contents; }
+  .memory-create .dialog-header-actions > div { grid-column: 1 / -1; grid-row: 2; }
+  .memory-create .dialog-header-actions > button { grid-column: 2; grid-row: 1; }
+  .memory-create .wiki-editor-toolbar { justify-content: flex-start; }
+}

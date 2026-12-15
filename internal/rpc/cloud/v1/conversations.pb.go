@@ -5537,14 +5537,14 @@ func (x *ConversationPlan) GetSummary() string {
 	return ""
 }
 
-// Resumes or discards a particular plan.
+// Proposes the latest reply as a plan, resumes a plan, or discards it.
 type ControlPlanRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ordinary conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// ID of the message containing the plan.
+	// For propose, the latest completed Plan mode reply ID. Otherwise, the plan ID.
 	PlanId string `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
-	// One of resume or discard.
+	// One of propose, resume, or discard. Propose awaits approval without starting execution.
 	Action        string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

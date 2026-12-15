@@ -112,14 +112,15 @@ small, .subtle { color: var(--muted); }
 .nav-shortcuts { flex:none; overflow:hidden; }
 .nav-content { min-height:0; overflow:auto; overscroll-behavior:contain; padding-block-end:12px; }
 .sidebar :is(.nav-row,.recent-row) + :is(.nav-row,.recent-row) { margin-block-start:1px; }
-.sidebar-resize {
-  position:absolute; inset-block:0; inset-inline-start:calc(100% - 2px); width:10px;
+.panel-resize {
+  position:absolute; inset-block:0; width:10px;
   z-index:2; cursor:col-resize; touch-action:none; user-select:none;
 }
-.sidebar-resize:is(:hover,:focus-visible,[data-resizing="true"])::before {
+.sidebar-resize { inset-inline-start:calc(100% - 2px); }
+.panel-resize:is(:hover,:focus-visible,[data-resizing="true"])::before {
   content:""; position:absolute; inset-block:0; inset-inline-start:1px; width:2px; background:var(--accent);
 }
-.sidebar-resize:focus-visible { outline:none; }
+.panel-resize:focus-visible { outline:none; }
 .nav-row { width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px; text-align: left; border-radius: 8px; min-height: 36px; color: var(--text-secondary); }
 .nav-row:hover, .nav-row.selected { background: var(--raised); color: var(--foreground); }
 .conversation-link { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

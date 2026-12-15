@@ -18,6 +18,10 @@ manifest.icons.forEach(({src}) => assets.add(src))
 const chunks: Manifest = await Bun.file('dist/.vite/manifest.json').json()
 const onDemand = new Set([
   'src/file-format-content.tsx',
+  'src/markdown-editor.tsx',
+  'src/markdown-equation.ts',
+  'src/markdown-diagram.ts',
+  'src/markdown-highlight.ts',
   'src/file-video-player.tsx',
   'node_modules/heic-to/dist/csp/heic-to.js',
 ])

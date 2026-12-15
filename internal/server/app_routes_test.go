@@ -48,6 +48,40 @@ func TestAppPageRouting(t *testing.T) {
 	}
 }
 
+func TestHTMLPreviewPage(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("app shell"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	handler := (&Server{}).Handler(config.Env{WebRoot: root})
+	request := func(method, path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(method, path, nil))
+		return response
+	}
+	const route = "/api/html-preview"
+	preview := request(http.MethodGet, route)
+	if preview.Code != http.StatusOK || preview.Header().Get("Content-Type") != "text/html; charset=utf-8" ||
+		!strings.Contains(preview.Body.String(), "clara-preview-ready") {
+		t.Fatalf("GET: status %d, headers %v, body %q", preview.Code, preview.Header(), preview.Body.String())
+	}
+	policy := preview.Header().Get("Content-Security-Policy")
+	for _, directive := range []string{"frame-ancestors 'self'", "script-src 'self' 'unsafe-inline' https:", "style-src 'self' 'unsafe-inline' https:"} {
+		if !strings.Contains(policy, directive) {
+			t.Errorf("missing %q in preview policy %q", directive, policy)
+		}
+	}
+	head := request(http.MethodHead, route)
+	if head.Code != http.StatusOK || head.Body.Len() != 0 || head.Header().Get("Content-Security-Policy") != policy {
+		t.Errorf("HEAD: status %d, headers %v, body %q", head.Code, head.Header(), head.Body.String())
+	}
+	app := request(http.MethodGet, "/")
+	appPolicy := app.Header().Get("Content-Security-Policy")
+	if strings.Contains(appPolicy, "'unsafe-inline'") || !strings.Contains(appPolicy, "frame-ancestors 'none'") {
+		t.Errorf("unexpected app policy %q", appPolicy)
+	}
+}
+
 func TestFacePreviewPageRouting(t *testing.T) {
 	const preview = "<!doctype html><title>Clara face preview</title>"
 	root := t.TempDir()

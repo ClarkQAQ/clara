@@ -9,9 +9,114 @@ import (
 	"time"
 
 	"clara/internal/session"
+	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	acp "github.com/coder/acp-go-sdk"
 )
+
+func approvedDocumentCount(call model.Call, document string) int {
+	count := 0
+	for _, message := range call.Prompt {
+		if message.Role == model.MessageRoleUser {
+			count += strings.Count(session.Text(message), document)
+		}
+	}
+	return count
+}
+
+func TestACPPlanModeAfterApproval(t *testing.T) {
+	const document = "# Verification\n\n- Check the result with the user."
+	for _, tc := range []struct {
+		name string
+		mode *bool
+	}{
+		{"legacy", nil},
+		{"keep", new(true)},
+		{"disable", new(false)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			step := 0
+			c, _ := testHost(t, t.TempDir(), fixtureModel{reply: func(call model.Call) (*model.Response, error) {
+				step++
+				if step == 1 {
+					return demoText("<proposed_plan>\n" + document + "\n</proposed_plan>"), nil
+				}
+				if approvedDocumentCount(call, document) != 1 {
+					return nil, errors.New("missing or duplicated approval document")
+				}
+				if step == 2 {
+					return toolReply("update_plan", map[string]any{"status": "completed", "summary": "Verified",
+						"plan": []map[string]string{{"step": "Check the result", "status": "completed"}}}, step), nil
+				}
+				return demoText("Verified."), nil
+			}})
+			finish(t, c, prompt.Plan, "Verify the result")
+			entry := acpConversation{chat: c, planExtension: true}
+			pending := c.Store.Meta().PendingPlan
+			if pending == nil {
+				t.Fatal("missing pending plan")
+			}
+			req := acp.PromptRequest{Meta: map[string]any{appwire.ApprovePlan: pending.ID}}
+			wantPrompt := "Implement the approved plan and verify its acceptance criteria.\n\n" + document
+			if tc.mode != nil {
+				req.Meta[appwire.PlanModeAfterApproval] = *tc.mode
+				wantPrompt = "Please implement the plan."
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+			defer cancel()
+			ctx, call, err := entry.configurePrompt(ctx, req, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			run, err := c.Session.Start(ctx, call)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := run.Wait(ctx); err != nil {
+				t.Fatal(err)
+			}
+			meta := c.Store.Meta()
+			if meta.PlanMode == nil || *meta.PlanMode != (tc.mode == nil || *tc.mode) || meta.Plan == nil || meta.Plan.Status != session.PlanCompleted {
+				t.Fatalf("unexpected plan after approval: %+v", meta)
+			}
+			turn, err := c.Store.ReadTurn(1)
+			if err != nil || turn.Prompt != wantPrompt {
+				t.Fatalf("approval prompt = %q, %v", turn.Prompt, err)
+			}
+		})
+	}
+}
+
+func TestRejectedACPApprovalKeepsPlanMode(t *testing.T) {
+	c, _ := testHost(t, t.TempDir(), fixtureModel{reply: func(model.Call) (*model.Response, error) {
+		return demoText("<proposed_plan>\n# Verify the result\n</proposed_plan>"), nil
+	}})
+	finish(t, c, prompt.Plan, "Verify the result")
+	entry := acpConversation{chat: c, planExtension: true}
+	pending := c.Store.Meta().PendingPlan
+	if pending == nil {
+		t.Fatal("missing pending plan")
+	}
+	req := acp.PromptRequest{Meta: map[string]any{appwire.ApprovePlan: "stale", appwire.PlanModeAfterApproval: false}}
+	if _, _, err := entry.configurePrompt(t.Context(), req, true); err == nil {
+		t.Fatal("approved an unknown plan")
+	}
+	req.Meta[appwire.ApprovePlan] = pending.ID
+	ctx, call, err := entry.configurePrompt(t.Context(), req, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DiscardPlan(pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Session.Start(ctx, call); err == nil {
+		t.Fatal("approved a plan discarded before execution")
+	}
+	if mode := c.Store.Meta().PlanMode; mode == nil || !*mode {
+		t.Fatal("rejected approval disabled Plan Mode")
+	}
+}
 
 func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	const objective = "Verify the result with the user"
@@ -20,16 +125,8 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	var proposal model.Call
 	fixture := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		step++
-		if step >= 2 {
-			count := 0
-			for _, message := range call.Prompt {
-				if message.Role == model.MessageRoleUser {
-					count += strings.Count(session.Text(message), document)
-				}
-			}
-			if count != 1 {
-				return nil, errors.New("missing or duplicated approval body")
-			}
+		if step >= 2 && approvedDocumentCount(call, document) != 1 {
+			return nil, errors.New("missing or duplicated approval body")
 		}
 		switch step {
 		case 1:

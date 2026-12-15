@@ -3007,7 +3007,7 @@ export const ConversationPlanSchema: GenMessage<ConversationPlan> = /*@__PURE__*
   messageDesc(file_cloud_v1_conversations, 72);
 
 /**
- * Resumes or discards a particular plan.
+ * Proposes the latest reply as a plan, resumes a plan, or discards it.
  *
  * @generated from message cloud.v1.ControlPlanRequest
  */
@@ -3020,14 +3020,14 @@ export type ControlPlanRequest = Message<"cloud.v1.ControlPlanRequest"> & {
   id: string;
 
   /**
-   * ID of the message containing the plan.
+   * For propose, the latest completed Plan mode reply ID. Otherwise, the plan ID.
    *
    * @generated from field: string plan_id = 2;
    */
   planId: string;
 
   /**
-   * One of resume or discard.
+   * One of propose, resume, or discard. Propose awaits approval without starting execution.
    *
    * @generated from field: string action = 3;
    */

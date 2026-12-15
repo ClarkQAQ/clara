@@ -69,6 +69,7 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
 const composerSwitches = [
   ['showContextUsage', '显示上下文用量'],
   ['defaultPlanMode', '新聊天默认启用计划模式'],
+  ['disablePlanModeOnApproval', '开始执行计划时关闭计划模式'],
   ['showUltraMode', '显示 Ultra 模式'],
   ['showPersistentMode', '显示持续模式'],
 ] as const

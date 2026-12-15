@@ -73,7 +73,7 @@ export function KnowledgeChatWindow({accountId, dock, visible, target, fileId, c
       role={dock ? 'complementary' : undefined} aria-label={dock ? '聊天快捷窗口' : undefined} data-expanded={expanded} data-anchor={anchor} data-dragging={dragging}
       style={dock ? positionStyle : undefined} onKeyDown={event => {
         if (!dock || !expanded || menu || dragging || event.key !== 'Escape' || event.defaultPrevented) return
-        if (event.currentTarget.querySelector('.composer[data-actions-open="true"], .model-popover')) return
+        if (event.currentTarget.querySelector('.composer[data-actions-open="true"], .model-popover, .html-slot[data-expanded]')) return
         event.preventDefault()
         event.stopPropagation()
         expand(false)

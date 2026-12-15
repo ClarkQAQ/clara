@@ -7,11 +7,12 @@ import { knowledgeApi } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
 import { KnowledgeCreateMenu, type KnowledgeCreateAction } from './knowledge-create-menu'
 import { knowledgeDirectoryChanged, refreshKnowledgeDirectory, useKnowledgeCursor, useKnowledgeSearch, useKnowledgeSpaces } from './knowledge-data'
-import type { WikiSyncStatus } from './knowledge-editor'
+import type { WikiSyncStatus } from './markdown-editor'
 import { KnowledgePageView, PageForm } from './knowledge-page'
 import { knowledgePath, knowledgeRoute, setPendingKnowledgeEdits, type KnowledgeRoute, type LibrarySection } from './knowledge-route'
-import KnowledgeSpaceTitle, { type KnowledgeSpaceTitleStatus } from './knowledge-space-title'
-import { KnowledgeTopbar } from './knowledge-topbar'
+import { DocumentHeader } from './document-header'
+import { useSpaceMetadata } from './knowledge-page-metadata'
+import { DocumentWorkspace } from './document-workspace'
 import {
   ChevronDownIcon, ChevronRightIcon, CloseIcon, DotsIcon, EditIcon,
   FileIcon, FolderOpenIcon, LinkIcon, StackIcon, TrashIcon, UsersIcon,
@@ -26,7 +27,7 @@ import { TooltipButton } from './tooltip'
 import { WorkspaceBreadcrumbs, WorkspaceCreateButton, WorkspacePageHeader, WorkspacePageSearch } from './workspace-page'
 import './knowledge-spaces.css'
 
-const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
+const MarkdownEditor = lazy(() => import('./markdown-editor'))
 type Navigate = (route: KnowledgeRoute) => void
 const librarySections = [
   ['files','文件',FileIcon], ['conversations','对话',MessageCircle], ['skills','技能包',Sparkles], ['stickers','贴纸包',Sticker], ['memory','记忆',Brain],
@@ -310,19 +311,19 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
   const [menu, setMenu] = useState<HTMLButtonElement>()
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [sync, setSync] = useState<WikiSyncStatus>()
-  const [titleStatus, setTitleStatus] = useState<KnowledgeSpaceTitleStatus>()
   const [writeRevoked, setWriteRevoked] = useState(false)
   const editorRoot = useRef<HTMLDivElement>(null)
   const {copy,copied} = useSpaceLinkCopy()
   const latest = updated && updated.metadataRevision > loaded.metadataRevision ? updated : loaded
   const owner = loaded.role === 'owner' && !writeRevoked
   const space = latest.role === loaded.role && !writeRevoked ? latest : {...latest, role:writeRevoked ? 'viewer' : loaded.role}
+  const metadata = useSpaceMetadata(space, updateSpace)
   const canCreatePage = owner || space.role === 'editor'
   const shareLabel = owner ? '分享空间' : '空间成员'
   const selectedView = view === 'trash' && !canCreatePage ? 'overview' : view
-  const dirty = !!(sync?.dirty || titleStatus?.dirty || titleStatus?.busy)
+  const dirty = !!(sync?.dirty || metadata.editor.dirty || metadata.editor.busy)
   useKnowledgeChatTarget(selectedView === 'trash' ? undefined : {spaceId:space.id, dirty, editorRoot})
-  usePwaUpdateGuard({dirty, busy: titleStatus?.busy, autoBlocked: !!menu})
+  usePwaUpdateGuard({dirty, busy: metadata.editor.busy, autoBlocked: !!menu})
 
   useEffect(() => {
     setPendingKnowledgeEdits(dirty)
@@ -351,17 +352,15 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
   const overviewVisible = selectedView === 'overview'
   const syncMessage = sync?.error || (sync?.conflict ? '空间正文有同步冲突' :
     sync?.connection === 'offline' ? '等待网络连接…' :
-    titleStatus?.busy || sync?.dirty ? '正在保存…' : owner ? '已保存' : '只读')
+    metadata.editor.busy || sync?.dirty ? '正在保存…' : owner ? '已保存' : '只读')
   return <section className="knowledge-screen wiki-space-screen workspace-page" aria-label={space.name}>
-    <KnowledgeTopbar>
-      <div className="wiki-topbar-leading">
+    <DocumentWorkspace toolbar={overviewVisible ? setToolbar : undefined} title={
         <button type="button" className="wiki-title-menu" aria-label="空间导航" aria-haspopup="menu"
           aria-expanded={!!menu} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
           <StackIcon /><span>{space.name}</span><ChevronDownIcon />
         </button>
-      </div>
-      <div className="wiki-topbar-actions">
-        {(overviewVisible && sync || titleStatus?.busy) && <span className="wiki-sync-state" role="status" title={syncMessage}
+    } actions={<>
+        {(overviewVisible && sync || metadata.editor.busy) && <span className="wiki-sync-state" role="status" title={syncMessage}
           data-status={sync?.error || sync?.conflict || sync?.connection === 'offline' ? 'error' : dirty ? 'pending' : 'ready'}>
           <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
         </span>}
@@ -369,11 +368,10 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
           <span className="wiki-member-avatar"><UsersIcon /></span><span className="wiki-share-label">{shareLabel}</span>
         </button>
         <TooltipButton type="button" className="icon" label="关闭空间" onClick={() => navigate({})}><CloseIcon /></TooltipButton>
-      </div>
-    </KnowledgeTopbar>
+    </>}>
     <KnowledgeBreadcrumbs current={space.name} navigate={navigate} />
     <WorkspacePageHeader
-      heading={<KnowledgeSpaceTitle space={space} onStatus={setTitleStatus} onChange={updateSpace} />}
+      heading={<DocumentHeader {...metadata} readOnly={!owner} titleLabel="空间名称" descriptionLabel="空间说明" showTags={false} />}
       actions={selectedView !== 'trash' ? <>
         <WorkspacePageSearch aria-label="搜索此空间" value={query} onChange={event => {
           const value = event.target.value
@@ -389,15 +387,12 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
         {directoryViews.map(({id,label}) => <button type="button" key={id} aria-pressed={selectedView === id}
           onClick={() => switchView(id)}>{label}</button>)}
       </div>
-      {overviewVisible && <div className="wiki-editor-toolbar-slot" ref={setToolbar} />}
     </div>
     <section className="wiki-space-overview" aria-label="空间概览" hidden={!overviewVisible}>
-      <h2>关于 {space.name}</h2>
       <div ref={editorRoot} className="wiki-space-editor">
-        {space.description && <p className="wiki-space-description">{space.description}</p>}
         {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
         <Suspense fallback={<p role="status" className="wiki-state">正在加载编辑器…</p>}>
-          <KnowledgeEditor space={space} editable={owner} toolbar={toolbar} onStatus={setSync} onSpaceChanged={updateSpace}
+          <MarkdownEditor space={space} editable={owner} toolbar={toolbar} onStatus={setSync} onSpaceChanged={updateSpace}
             onRevoked={() => {setWriteRevoked(true);refresh()}} onLink={href => {
               const route = knowledgeRoute(href)
               if (!route) return false
@@ -423,6 +418,7 @@ function SpaceHome({space: loaded, navigate, refresh}: {space: KnowledgeSpace; n
       setCreate(false)
       navigate({spaceId:space.id,pageId:page.id})
     }} />}
+    </DocumentWorkspace>
   </section>
 }
 
