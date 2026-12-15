@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"clara/internal/session"
+	"clara/internal/setting"
 	"clara/pkg/core/prompt"
 	"clara/pkg/util/localtime"
 )
@@ -106,27 +107,28 @@ func (a *app) status() string {
 
 func (a *app) statusLine() string {
 	p := &a.view
-	var plan *session.Plan
+	var label string
 	if a.conv != nil {
-		plan = a.conv.Store.Meta().Plan
+		meta := a.conv.Store.Meta()
+		if meta.PendingPlan == nil && meta.Plan != nil && (meta.Plan.Status == session.PlanPaused || meta.Plan.Status == session.PlanBlocked) {
+			label = planStatusLabel(meta.Plan)
+		}
 	}
-	label := planStatusLabel(plan)
 	compact := label
 	right := compact
 	if a.mode == prompt.Plan {
 		compact, right = "Plan mode", "Plan mode"
-		if a.run == nil && a.op == nil {
+		if label != "" {
+			compact += " · " + label
+			right = compact
+		} else if a.run == nil && a.op == nil {
 			if hint := a.hints("Shift+Tab"); hint != "" {
 				right += " (" + hint + " to cycle)"
 			}
 		}
-		if label != "" {
-			compact += " · " + label
-			right += " · " + label
-			if a.run == nil && a.op == nil && (plan.Status == session.PlanPaused || plan.Status == session.PlanBlocked) {
-				right += " (/continue)"
-			}
-		}
+	}
+	if label != "" && a.run == nil && a.op == nil {
+		right += " (/continue)"
 	}
 	left := a.status()
 	if widthOf(right)+24 > p.width {
@@ -202,12 +204,14 @@ func (a *app) showStatus() {
 		"Local time  " + localtime.DateTime(now), "Time zone  " + localtime.Zone(now),
 		"Provider  " + meta.Provider,
 		"Model  " + modelLabel(meta),
-		"Agent effort  " + meta.Effort, "Plan effort  " + a.conv.ModeEffort(prompt.Plan),
 		fmt.Sprintf("Images  %t", a.conv.SupportsImages()),
 		compaction,
 		fmt.Sprintf("Capabilities  reasoning=%v · output=%d · parallel=%s · summary=%s · verbosity=%s", profile.Levels(), profile.MaxOutputTokens, parallelLabel(profile.SupportsParallelToolCalls), profile.DefaultReasoningSummary, profile.DefaultVerbosity),
 		fmt.Sprintf("Provider authentication  configured=%t", auth),
-		"Configuration sources  " + strings.Join(a.host.Config.Sources, " → "), "Mode  " + mode, "Context  " + a.contextLabel(), "Total usage  " + total + " tokens",
+		"Configuration sources  " + strings.Join(a.host.Config.Sources, " → "), "Mode  " + mode,
+		"Agent effort  " + meta.Effort, "Plan effort  " + a.conv.ModeEffort(prompt.Plan),
+		fmt.Sprintf("Disable Plan mode on approval  %t", setting.Enabled(a.host.Config.DisablePlanModeOnApproval)),
+		"Context  " + a.contextLabel(), "Total usage  " + total + " tokens",
 		cacheLabel("Session cache", meta.SessionCache), cacheLabel("Round / last round cache", meta.RoundCache),
 		fmt.Sprintf("MCP  %d configured servers", len(a.conv.MCPStatuses())),
 	}

@@ -22324,6 +22324,7 @@ type BillingSubscriptionMutation struct {
 	id                     *int64
 	tier_id                *string
 	tier_name              *string
+	is_default             *bool
 	default_duration_ms    *int64
 	adddefault_duration_ms *int64
 	unlimited              *bool
@@ -22552,6 +22553,42 @@ func (m *BillingSubscriptionMutation) OldTierName(ctx context.Context) (v string
 // ResetTierName resets all changes to the "tier_name" field.
 func (m *BillingSubscriptionMutation) ResetTierName() {
 	m.tier_name = nil
+}
+
+// SetIsDefault sets the "is_default" field.
+func (m *BillingSubscriptionMutation) SetIsDefault(b bool) {
+	m.is_default = &b
+}
+
+// IsDefault returns the value of the "is_default" field in the mutation.
+func (m *BillingSubscriptionMutation) IsDefault() (r bool, exists bool) {
+	v := m.is_default
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsDefault returns the old "is_default" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldIsDefault(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsDefault is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsDefault requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsDefault: %w", err)
+	}
+	return oldValue.IsDefault, nil
+}
+
+// ResetIsDefault resets all changes to the "is_default" field.
+func (m *BillingSubscriptionMutation) ResetIsDefault() {
+	m.is_default = nil
 }
 
 // SetDefaultDurationMs sets the "default_duration_ms" field.
@@ -22873,7 +22910,7 @@ func (m *BillingSubscriptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BillingSubscriptionMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.account != nil {
 		fields = append(fields, billingsubscription.FieldAccountID)
 	}
@@ -22882,6 +22919,9 @@ func (m *BillingSubscriptionMutation) Fields() []string {
 	}
 	if m.tier_name != nil {
 		fields = append(fields, billingsubscription.FieldTierName)
+	}
+	if m.is_default != nil {
+		fields = append(fields, billingsubscription.FieldIsDefault)
 	}
 	if m.default_duration_ms != nil {
 		fields = append(fields, billingsubscription.FieldDefaultDurationMs)
@@ -22909,6 +22949,8 @@ func (m *BillingSubscriptionMutation) Field(name string) (ent.Value, bool) {
 		return m.TierID()
 	case billingsubscription.FieldTierName:
 		return m.TierName()
+	case billingsubscription.FieldIsDefault:
+		return m.IsDefault()
 	case billingsubscription.FieldDefaultDurationMs:
 		return m.DefaultDurationMs()
 	case billingsubscription.FieldUnlimited:
@@ -22932,6 +22974,8 @@ func (m *BillingSubscriptionMutation) OldField(ctx context.Context, name string)
 		return m.OldTierID(ctx)
 	case billingsubscription.FieldTierName:
 		return m.OldTierName(ctx)
+	case billingsubscription.FieldIsDefault:
+		return m.OldIsDefault(ctx)
 	case billingsubscription.FieldDefaultDurationMs:
 		return m.OldDefaultDurationMs(ctx)
 	case billingsubscription.FieldUnlimited:
@@ -22969,6 +23013,13 @@ func (m *BillingSubscriptionMutation) SetField(name string, value ent.Value) err
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTierName(v)
+		return nil
+	case billingsubscription.FieldIsDefault:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsDefault(v)
 		return nil
 	case billingsubscription.FieldDefaultDurationMs:
 		v, ok := value.(int64)
@@ -23094,6 +23145,9 @@ func (m *BillingSubscriptionMutation) ResetField(name string) error {
 		return nil
 	case billingsubscription.FieldTierName:
 		m.ResetTierName()
+		return nil
+	case billingsubscription.FieldIsDefault:
+		m.ResetIsDefault()
 		return nil
 	case billingsubscription.FieldDefaultDurationMs:
 		m.ResetDefaultDurationMs()

@@ -16,6 +16,7 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -26,6 +27,7 @@ func TestConversationActivityAndLock(t *testing.T) {
 
 func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 	ctx := t.Context()
+	billingfixture.Enable(t, database, 0)
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}

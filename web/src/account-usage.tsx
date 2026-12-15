@@ -3,7 +3,10 @@ import { DisplayError } from './errors'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { Heatmap } from './admin-log-calendar'
-import { billingAmountLabel, billingBalanceLabel, requestKindLabels, requestSourceLabel, requestStateLabels, requestUsageLabel, toolKindLabels } from './billing-display'
+import {
+  billingAmountLabel, billingBalanceLabel, effectivePlan, nextBillingUpdate, planLabel, requestKindLabels,
+  requestSourceLabel, requestStateLabels, requestUsageLabel, toolKindLabels,
+} from './billing-display'
 import { DataTable, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
 import { usePreferences } from './preferences'
 import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
@@ -45,10 +48,15 @@ export function useSidebarBilling(open: boolean) {
     }
   }, [open, attempt])
   useEffect(() => {
-    const sub = overview?.subscription
-    if (!sub?.endsAt) return
-    const delay = Number(sub.endsAt) - Date.now() + (sub.active ? 100 : 6000)
-    if (!sub.active && delay <= 0) return
+    if (!overview) return
+    const sub = overview.subscription
+    const now = Date.now()
+    let delay = nextBillingUpdate(overview) - now + 100
+    if (sub?.endsAt && !sub.active) {
+      const retry = Number(sub.endsAt) - now + 6000
+      if (retry > 0) delay = Math.min(delay, retry)
+    }
+    if (!Number.isFinite(delay)) return
     const timeout = setTimeout(() => setAttempt(n => n + 1), Math.min(2147483647, Math.max(1000, delay)))
     return () => clearTimeout(timeout)
   }, [overview])
@@ -57,18 +65,18 @@ export function useSidebarBilling(open: boolean) {
 
 export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElement>; open: boolean; manage: () => void; billing:ReturnType<typeof useSidebarBilling>}) {
   const {overview,error,retry}=billing
-  const subscription = overview?.subscription?.active ? overview.subscription : undefined
+  const plan = effectivePlan(overview)
   return <div ref={ref} id="usage-menu" className="usage-popover" role="group" aria-label="额度"
     data-open={open} inert={!open}>
     <div className="usage-popover-details">
       <PanelStatus busy={!overview && !error} error={error} refresh={retry} />
       {overview && <>
         <div className="usage-line usage-popover-source">
-          <span>额度来源</span><span>{subscription && !subscription.balanceOnly ? subscription.name : '账户余额'}</span>
+          <span>额度来源</span><span>{plan && !plan.balanceOnly ? planLabel(overview) : '账户余额'}</span>
         </div>
         <div className="usage-popover-values">
-          {subscription?.unlimited && <div className="usage-line"><span>套餐额度</span><span>不限</span></div>}
-          {subscription?.windows.map((window, index) => <div className="usage-line" key={index}>
+          {plan?.unlimited && <div className="usage-line"><span>套餐额度</span><span>不限</span></div>}
+          {plan?.windows.map((window, index) => <div className="usage-line" key={index}>
             <span>{window.name}</span><span>剩余 {remainingLabel(window.remainingPercent)}</span>
           </div>)}
           <div className="usage-line"><span>余额</span><span>{billingBalanceLabel(overview.balance, overview.currency)}</span></div>

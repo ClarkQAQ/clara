@@ -4,6 +4,7 @@
   gap: 16px;
 }
 
+.admin-tier-status,
 .admin-tier-controls,
 .billing-duration-label,
 .billing-switches,
@@ -67,23 +68,11 @@
   min-width: 0;
 }
 
-.billing-base-settings {
-  max-width: 740px;
-}
-
-.billing-editor-actions {
-  justify-content: flex-end;
-}
-
-.billing-editor-actions .error {
-  flex: 1;
-}
-
-:is(.billing-tier-form, .billing-base-settings) fieldset {
+.billing-tier-form fieldset {
   gap: 16px;
 }
 
-:is(.billing-tier-form, .billing-base-settings) .settings-group + .settings-group {
+.billing-tier-form .settings-group + .settings-group {
   margin-block-start: 0;
 }
 

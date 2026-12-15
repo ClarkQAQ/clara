@@ -339,8 +339,9 @@ message GetUsageResponse {
   reserved "token_quota";
   // File storage usage charged to the quota, in bytes.
   int64 storage_bytes = 3;
-  // File storage quota in bytes. Zero means unlimited.
+  // File storage quota in bytes. Zero means unlimited when storage is enabled.
   int64 storage_quota = 4;
+  bool storage_disabled = 5;
 }
 
 // Saves the specified account's profile and state as an administrator.

@@ -86,10 +86,13 @@ func (a *app) rewindRows() []string {
 				lines[j] = v.style(accent+bold, stripStyles(lines[j]))
 			}
 		}
-		for _, cell := range turn.Cells {
-			if p.detail || cell.Kind == "assistant" || cell.Kind == "user" {
+		for _, cell := range displayCells(turn) {
+			if p.detail || cell.Kind == "assistant" || cell.Kind == "user" || cell.Kind == session.ProposedPlanKind {
 				lines = append(lines, v.cellRows(cell)...)
 			}
+		}
+		if turn.PlanCompleted {
+			lines = append(lines, v.messageRows(planCompletedKind, planCompletedLabel)...)
 		}
 		if p.detail {
 			lines = append(lines, v.messageRows(turnCompletedKind, turnCompletion(turn))...)
@@ -119,10 +122,7 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 		a.view.history = a.view.history[:start]
 		a.view.sourceBytes = 0
 		for _, cell := range a.view.history {
-			a.view.sourceBytes += len(cell.Text)
-			if cell.Tool != nil {
-				a.view.sourceBytes += cell.Tool.DisplayBytes()
-			}
+			a.view.sourceBytes += cell.DisplayBytes()
 		}
 	}
 	if !turn.Internal {
@@ -130,8 +130,13 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 	}
 	a.replayAttachments(turn.Attachments)
 	a.runGoalMarkers = nil
+	a.checklist = nil
 	a.stepHistoryStart = a.view.droppedCells + len(a.view.history)
-	for i, cell := range turn.Cells {
+	for i, cell := range displayCells(*turn) {
+		if cell.Kind == session.ChecklistKind {
+			a.checklist = cell.Checklist
+			cell.Kind = checklistLiveKind
+		}
 		a.view.cell(cell)
 		if cell.Kind == session.GoalUpdatedKind {
 			a.runGoalMarkers = append(a.runGoalMarkers, cell.Text)
@@ -139,6 +144,9 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 		if len(turn.StreamedCells) == 0 || i < turn.StreamedCells[0] {
 			a.stepHistoryStart = a.view.droppedCells + len(a.view.history)
 		}
+	}
+	if a.picker != nil && a.picker.kind == checklistPicker {
+		a.openChecklist()
 	}
 	a.stream, a.streamRows, a.continued = turn.Partial, 0, false
 	a.streamID = ""
@@ -169,10 +177,15 @@ func (a *app) handleTranscriptPicker(input key) bool {
 	case "end":
 		p.scroll = int(^uint(0) >> 1)
 	case "left", "right":
-		if p.kind == "rewind" {
+		if p.kind == "rewind" || p.kind == checklistPicker {
 			delta := 1
 			if input.code == "left" {
 				delta = -1
+			}
+			if p.kind == checklistPicker {
+				p.selected = min(max(0, p.selected+delta), len(p.checklists)-1)
+				p.scroll = 0
+				break
 			}
 			p.selected = min(max(0, p.selected+delta), len(a.prompts)-1)
 			p.followSelection = true

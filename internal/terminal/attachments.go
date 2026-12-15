@@ -200,7 +200,7 @@ func (a *app) keyContext() string {
 		return "question"
 	}
 	if a.picker != nil && a.picker.history == nil {
-		if a.picker.kind == "rewind" {
+		if a.picker.kind == "rewind" || a.picker.kind == checklistPicker {
 			return "rewind"
 		}
 		return "picker"

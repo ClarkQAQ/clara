@@ -148,8 +148,8 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 			t.Fatal(err)
 		}
 		patch := &v1.UpdateBillingCatalogRequest{Catalog: &v1.BillingCatalog{
-			Base: &v1.BillingRights{PersonalAgent: true, StorageBytes: 256}, DefaultTierId: "standard",
-			Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "\u6807\u51c6", DefaultDuration: "720h", Published: true, InheritStorage: true, Rights: &v1.BillingRights{ModelIds: []string{"private-model"}},
+			DefaultTierId: "standard",
+			Tiers: []*v1.SubscriptionTier{{Id: "standard", Name: "\u6807\u51c6", DefaultDuration: "720h", Published: true, Rights: &v1.BillingRights{StorageBytes: 256, ModelIds: []string{"private-model"}},
 				Offers: []*v1.BillingOffer{{Id: "month", Name: "Month", Duration: "720h", Price: "10"}}, Windows: []*v1.SubscriptionQuotaWindow{
 					{Id: "weekly", Name: "\u6bcf\u5468", Period: "168h", Amount: "12.345"},
 				}}},
@@ -248,8 +248,25 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 			t.Fatal(err)
 		}
 		configured := read.Msg.Catalog
-		if configured.DefaultTierId != tier.Id || configured.Tiers[0].DefaultDuration != "unlimited" || configured.Tiers[0].Unlimited {
+		if configured.DefaultTierId != tier.Id || configured.Tiers[0].DefaultDuration != "unlimited" || configured.Tiers[0].Unlimited ||
+			!configured.Tiers[0].Rights.StorageDisabled {
 			t.Fatalf("unexpected settings: %v", configured)
+		}
+		owner := admin.Msg.Account.Id
+		call, err := requestlog.New(store).StartTool(ctx, app.billingService(), owner, "web_search", "test", "Test", "deepseek", "5", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := call.Finish(ctx, 1, nil); err != nil {
+			t.Fatal(err)
+		}
+		list, err := app.ListAccounts(ctx, preferenceRequest(&v1.ListAccountsRequest{IncludeBilling: true}, admin.Msg.Token))
+		if err != nil || list.Msg.Billing[owner].GetDefaultPlan().GetTierId() != tier.Id || list.Msg.Billing[owner].Subscription != nil {
+			t.Fatalf("default quota ledger appeared as a subscription: %v, %v", list, err)
+		}
+		detail, err := app.GetAccountBilling(ctx, preferenceRequest(&v1.GetAccountBillingRequest{AccountId: owner}, admin.Msg.Token))
+		if err != nil || detail.Msg.Overview.SubscriptionId != 0 || len(detail.Msg.Overview.Windows) != 1 || detail.Msg.Overview.Windows[0].Used != "0.005" {
+			t.Fatalf("default usage in account detail: %v, %v", detail, err)
 		}
 		register := func(name string) (string, *v1.BillingSubscription) {
 			t.Helper()
@@ -261,11 +278,14 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			return registered.Msg.Token, result.Msg.Overview.Subscription
+			if result.Msg.Overview.Subscription != nil {
+				t.Fatal("registration opened a subscription")
+			}
+			return registered.Msg.Token, result.Msg.Overview.DefaultPlan
 		}
 		memberToken, sub := register("member")
 		if !sub.GetActive() || sub.EndsAt != 0 || sub.Unlimited || len(sub.Windows) != 1 || sub.Windows[0].ResetsAt <= sub.StartsAt {
-			t.Fatalf("unexpected permanent subscription: %v", sub)
+			t.Fatalf("unexpected default plan: %v", sub)
 		}
 		if _, err := save(&v1.BillingCatalog{Tiers: []*v1.SubscriptionTier{tier}}); err != nil {
 			t.Fatal(err)
@@ -274,8 +294,8 @@ func TestDefaultSubscriptionCatalog(t *testing.T) {
 			t.Fatalf("unexpected subscription after clearing the default: %v", sub)
 		}
 		after, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, memberToken))
-		if err != nil || !after.Msg.Overview.Subscription.GetActive() {
-			t.Fatalf("clearing the default changed the existing subscription: %v, %v", after, err)
+		if err != nil || after.Msg.Overview.DefaultPlan != nil || after.Msg.Overview.Subscription != nil || !after.Msg.Overview.Rights.StorageDisabled {
+			t.Fatalf("clearing the default did not revoke fallback rights: %v, %v", after, err)
 		}
 	})
 }

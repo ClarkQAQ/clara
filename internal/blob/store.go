@@ -117,21 +117,6 @@ func (s *storage) limits() runtimesettings.Storage {
 
 func (s *storage) MaxFileBytes() int64 { return s.limits().MaxFileBytes }
 
-func (s *storage) StorageQuotaBytes(ctx context.Context, account string) (int64, error) {
-	return s.accountQuota(ctx, s.db.Client, account, time.Now().UnixMilli())
-}
-
-func (s *storage) accountQuota(ctx context.Context, client *ent.Client, account string, at int64) (int64, error) {
-	rights, err := billing.ResolveRights(ctx, client, account, at)
-	if err != nil {
-		return 0, err
-	}
-	if rights.StorageBytes < 0 {
-		return s.config.QuotaStorageBytes, nil
-	}
-	return rights.StorageBytes, nil
-}
-
 func Clean(name string) (string, error) {
 	if !strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\\") || len(name) > 4096 {
 		return "", fs.ErrInvalid
@@ -948,15 +933,21 @@ func (s *storage) checkQuota(ctx context.Context, client *ent.Client, account st
 	if delta <= 0 {
 		return nil
 	}
-	quota, err := s.accountQuota(ctx, client, account, now)
-	if err != nil || quota == 0 {
+	rights, err := billing.ResolveRights(ctx, client, account, now)
+	if err != nil {
 		return err
+	}
+	if rights.StorageDisabled {
+		return ErrQuota
+	}
+	if rights.StorageBytes == 0 {
+		return nil
 	}
 	used, err := storageUsage(ctx, client, account, now)
 	if err != nil {
 		return err
 	}
-	if delta > quota-used {
+	if delta > rights.StorageBytes-used {
 		return ErrQuota
 	}
 	return nil

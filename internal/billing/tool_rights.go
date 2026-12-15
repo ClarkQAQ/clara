@@ -12,8 +12,8 @@ var ErrToolChannel = apperror.Wrap(ErrInvalid, "billing_tool_channel_invalid", "
 
 func (s Settings) ToolReferences() (map[string]string, error) {
 	refs := make(map[string]string)
-	add := func(kind string, r ToolRight, base bool) error {
-		if r.Inherit && (base || r.ChannelID != "") {
+	add := func(kind string, r ToolRight) error {
+		if r.LegacyInherit {
 			return ErrToolChannel
 		}
 		if r.ChannelID != "" {
@@ -24,25 +24,22 @@ func (s Settings) ToolReferences() (map[string]string, error) {
 		}
 		return nil
 	}
-	addRights := func(r Rights, base bool) error {
-		if err := add("search", r.Search, base); err != nil {
+	addRights := func(r Rights) error {
+		if err := add("search", r.Search); err != nil {
 			return err
 		}
-		if err := add("speech", r.Speech, base); err != nil {
+		if err := add("speech", r.Speech); err != nil {
 			return err
 		}
 		if r.ASR != nil {
-			if err := add("asr", *r.ASR, base); err != nil {
+			if err := add("asr", *r.ASR); err != nil {
 				return err
 			}
 		}
-		return add("document", r.Document, base)
-	}
-	if err := addRights(s.Base, true); err != nil {
-		return nil, err
+		return add("document", r.Document)
 	}
 	for _, tier := range s.Tiers {
-		if err := addRights(tier.Rights, false); err != nil {
+		if err := addRights(tier.Rights); err != nil {
 			return nil, err
 		}
 	}

@@ -24,7 +24,7 @@ type ChargeUsage struct {
 	Quantity   int64
 }
 
-func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requestID, startAt int64) error {
+func (s Service) Reserve(ctx context.Context, tx *ent.Tx, catalog Settings, accountID string, requestID, startAt int64) error {
 	if !currency.MatchString(s.Currency) {
 		return ErrCurrency
 	}
@@ -37,36 +37,40 @@ func (s Service) Reserve(ctx context.Context, tx *ent.Tx, accountID string, requ
 	}
 	sub, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID), subscriptionActiveAt(startAt)).
 		Order(ent.Desc(billingsubscription.FieldID)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
+	if ent.IsNotFound(err) {
+		err = nil
+	} else if err != nil {
+		return err
+	}
+	var windows []*ent.BillingWindow
+	var unlimited bool
+	if sub != nil {
+		unlimited = sub.Unlimited
+		if !unlimited {
+			windows, err = windowsAt(ctx, tx, sub.ID, startAt)
+		}
+	} else if tier, ok := catalog.DefaultTier(); ok {
+		unlimited = tier.Unlimited
+		windows, err = defaultWindows(ctx, tx, account, tier, startAt, true)
+	}
+	if err != nil {
 		return err
 	}
 	var windowIDs []int64
-	source := billingreservation.SourceBalance
-	if sub != nil {
-		if sub.Unlimited {
-			source = billingreservation.SourceSubscription
-		} else {
-			windows, err := windowsAt(ctx, tx, sub.ID, startAt)
-			if err != nil {
-				return err
-			}
-			for _, window := range windows {
-				_, remaining, err := amountsRemaining(window.Amount, window.Used)
-				if err != nil {
-					return err
-				}
-				if remaining.Sign() == 0 {
-					windowIDs = nil
-					break
-				}
-				windowIDs = append(windowIDs, window.ID)
-			}
-			if len(windowIDs) > 0 {
-				source = billingreservation.SourceSubscription
-			}
+	for _, window := range windows {
+		_, remaining, err := amountsRemaining(window.Amount, window.Used)
+		if err != nil {
+			return err
 		}
+		if remaining.Sign() == 0 {
+			windowIDs = nil
+			break
+		}
+		windowIDs = append(windowIDs, window.ID)
 	}
-	if source == billingreservation.SourceBalance {
+	source := billingreservation.SourceSubscription
+	if !unlimited && len(windowIDs) == 0 {
+		source = billingreservation.SourceBalance
 		balance, err := parseAmount(account.BillingBalance)
 		if err != nil {
 			return err

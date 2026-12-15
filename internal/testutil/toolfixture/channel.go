@@ -36,15 +36,16 @@ func Enable(t *testing.T, db *entstore.Store, ch toolchannel.Channel) *toolchann
 		t.Fatal(err)
 	}
 	right := billing.ToolRight{ChannelID: saved.ID}
+	rights := &catalog.Tiers[0].Rights
 	switch saved.Kind {
 	case toolchannel.Search:
-		catalog.Base.Search = right
+		rights.Search = right
 	case toolchannel.Document:
-		catalog.Base.Document = right
+		rights.Document = right
 	case toolchannel.Speech:
-		catalog.Base.Speech = right
+		rights.Speech = right
 	case toolchannel.ASR:
-		catalog.Base.ASR = &right
+		rights.ASR = &right
 	}
 	if _, err := svc.Wallet.SaveCatalog(ctx, actor, catalog.Revision, catalog); err != nil {
 		t.Fatal(err)

@@ -25,7 +25,7 @@ func (s *Server) GetBillingCatalog(ctx context.Context, req *connect.Request[v1.
 	}
 	catalog := asBillingCatalog(settings, svc.Currency, req.Msg.Admin)
 	if !req.Msg.Admin {
-		rights := []*v1.BillingRights{catalog.Base}
+		rights := make([]*v1.BillingRights, 0, len(catalog.Tiers))
 		for _, t := range catalog.Tiers {
 			rights = append(rights, t.Rights)
 		}
@@ -65,30 +65,33 @@ func (s *Server) UpdateBillingCatalog(ctx context.Context, req *connect.Request[
 
 func asBillingRights(value billing.Rights) *v1.BillingRights {
 	tool := func(r billing.ToolRight) *v1.ToolRight {
-		return &v1.ToolRight{ChannelId: r.ChannelID, Inherit: r.Inherit, Enabled: r.ChannelID != ""}
+		return &v1.ToolRight{ChannelId: r.ChannelID, Enabled: r.ChannelID != ""}
 	}
 	asr := &v1.ToolRight{}
 	if value.ASR != nil {
 		asr = tool(*value.ASR)
 	}
 	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), Asr: asr,
-		PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, ModelIds: value.ModelIDs}
+		PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, StorageDisabled: value.StorageDisabled, ModelIds: value.ModelIDs}
 }
 
 func billingRights(value *v1.BillingRights) billing.Rights {
+	if value == nil {
+		return billing.Rights{StorageDisabled: true}
+	}
 	tool := func(r *v1.ToolRight) billing.ToolRight {
-		return billing.ToolRight{ChannelID: r.GetChannelId(), Inherit: r.GetInherit()}
+		return billing.ToolRight{ChannelID: r.GetChannelId()}
 	}
 	var asr *billing.ToolRight
 	if value.GetAsr() != nil {
 		asr = new(tool(value.GetAsr()))
 	}
 	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), ASR: asr,
-		PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), ModelIDs: value.GetModelIds()}
+		PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), StorageDisabled: value.GetStorageDisabled(), ModelIDs: value.GetModelIds()}
 }
 
 func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v1.BillingCatalog {
-	result := &v1.BillingCatalog{Revision: settings.Revision, Currency: currency, Base: asBillingRights(settings.Base)}
+	result := &v1.BillingCatalog{Revision: settings.Revision, Currency: currency}
 	if admin {
 		result.DefaultTierId = settings.DefaultTierID
 	}
@@ -98,11 +101,7 @@ func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v
 		}
 		wire := &v1.SubscriptionTier{Id: t.ID, Name: t.Name, DefaultDuration: subscriptionDuration(t.DefaultDuration),
 			Description: t.Description, Featured: t.Featured, Published: t.Published, Archived: t.Archived,
-			Unlimited: t.Unlimited, BalanceOnly: t.BalanceOnly, Rights: asBillingRights(settings.TierRights(t))}
-		if admin {
-			wire.Rights = asBillingRights(t.Rights)
-			wire.InheritStorage = t.InheritStorage
-		}
+			Unlimited: t.Unlimited, BalanceOnly: t.BalanceOnly, Rights: asBillingRights(t.Rights)}
 		for _, w := range t.Windows {
 			window := &v1.SubscriptionQuotaWindow{Name: w.Name, Period: w.Period.String()}
 			if admin {
@@ -129,7 +128,7 @@ func parseCatalogDuration(raw string) (time.Duration, error) {
 }
 
 func parseBillingCatalog(input *v1.BillingCatalog) (billing.Settings, error) {
-	settings := billing.Settings{Base: billingRights(input.Base), DefaultTierID: input.DefaultTierId}
+	settings := billing.Settings{DefaultTierID: input.DefaultTierId}
 	for _, t := range input.Tiers {
 		d, err := parseCatalogDuration(t.GetDefaultDuration())
 		if err != nil {
@@ -137,7 +136,7 @@ func parseBillingCatalog(input *v1.BillingCatalog) (billing.Settings, error) {
 		}
 		tier := billing.Tier{ID: t.Id, Name: t.Name, DefaultDuration: d, NoExpiration: d == 0, Unlimited: t.Unlimited,
 			Description: t.Description, Featured: t.Featured, Published: t.Published, Archived: t.Archived,
-			BalanceOnly: t.BalanceOnly, Rights: billingRights(t.Rights), InheritStorage: t.InheritStorage}
+			BalanceOnly: t.BalanceOnly, Rights: billingRights(t.Rights)}
 		for _, w := range t.Windows {
 			period, err := parseRuntimeDuration(w.GetPeriod(), "quota_reset_period")
 			if err != nil {

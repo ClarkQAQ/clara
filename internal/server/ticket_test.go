@@ -1,7 +1,6 @@
 package server
 
 import (
-	"clara/internal/testutil"
 	"context"
 	"encoding/base64"
 	"log/slog"
@@ -14,6 +13,8 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
 )
 
@@ -25,6 +26,7 @@ func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
+	billingfixture.Enable(t, database, 0)
 	if err := testutil.Account(ctx, database, "test", "file@test.local"); err != nil {
 		t.Fatal(err)
 	}

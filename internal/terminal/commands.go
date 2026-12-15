@@ -114,7 +114,7 @@ func (a *app) handle(input key) bool {
 		}
 		return false
 	case "backtab":
-		if a.run == nil || a.runHasPlan {
+		if a.run == nil || (a.runHasPlan && a.mode == prompt.Plan) {
 			a.setPlanMode(a.mode != prompt.Plan)
 		}
 		return false
@@ -238,6 +238,10 @@ func (a *app) submit(line string) bool {
 		}
 	case "/plan":
 		a.setPlanMode(true)
+	case "/propose-plan":
+		a.proposePlan()
+	case "/checklist":
+		a.openChecklist()
 	case "/agent":
 		a.setPlanMode(false)
 	case "/review":
@@ -295,11 +299,7 @@ func (a *app) submit(line string) bool {
 	case "/discard-plan":
 		a.discardPlan()
 	case "/continue":
-		if a.mode != prompt.Plan && a.conv.Store.Meta().RuntimeMode == "persistent" {
-			a.start("Continue the unfinished task from this session. Check the previous progress and verify the result.", false)
-		} else {
-			a.continuePlan()
-		}
+		a.continuePlan()
 	case "/mcp":
 		var lines []string
 		for _, status := range a.conv.MCPStatuses() {

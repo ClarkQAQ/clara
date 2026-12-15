@@ -105,10 +105,7 @@ func (p *painter) remember(kind, text string) {
 
 func (p *painter) trimHistory() {
 	for p.sourceBytes > 32<<20 && len(p.history) > 1 {
-		p.sourceBytes -= len(p.history[0].Text)
-		if p.history[0].Tool != nil {
-			p.sourceBytes -= p.history[0].Tool.DisplayBytes()
-		}
+		p.sourceBytes -= p.history[0].DisplayBytes()
 		p.history[0] = session.Cell{}
 		p.history = p.history[1:]
 		p.droppedCells++
@@ -303,6 +300,8 @@ func (p *painter) messageRows(kind, text string) []string {
 		return p.transcriptNoteRows("· ", text)
 	case turnCompletedKind:
 		return p.transcriptNoteRows("  ", text)
+	case planCompletedKind:
+		return []string{p.style(accent, truncate("  "+text, p.width)), ""}
 	case threadForkedKind:
 		return p.forkRows(text)
 	case "assistant":
@@ -657,6 +656,16 @@ func (e *editor) vertical(direction, width int) {
 }
 
 func (p *painter) cellRows(cell session.Cell) []string {
+	if cell.Checklist != nil {
+		switch cell.Kind {
+		case checklistLiveKind:
+			return nil
+		case checklistSummaryKind:
+			return []string{p.style(dim, truncate("  ▸ "+checklistLabel(cell.Checklist), p.width))}
+		}
+		rows, _ := p.checklistRows(cell.Checklist, time.Time{})
+		return append(rows, "")
+	}
 	if len(cell.Attachments) > 0 {
 		return p.attachmentHistory(cell.Attachments)
 	}
@@ -677,8 +686,9 @@ func (p *painter) cell(cell session.Cell) bool {
 }
 
 func (p *painter) rememberCell(cell session.Cell) bool {
-	if len(cell.Attachments) > 0 {
+	if len(cell.Attachments) > 0 || cell.Checklist != nil {
 		p.history = append(p.history, cell)
+		p.sourceBytes += cell.DisplayBytes()
 		p.trimHistory()
 		return false
 	}

@@ -381,7 +381,7 @@ func TestSpeechChannelPreferencesAndCharges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog.Base.Speech.ChannelID = ch.ID
+	catalog.Tiers[0].Rights.Speech.ChannelID = ch.ID
 	if _, err = channels.Wallet.SaveCatalog(ctx, actor, catalog.Revision, catalog); err != nil {
 		t.Fatal(err)
 	}

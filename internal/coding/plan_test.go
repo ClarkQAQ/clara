@@ -157,6 +157,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 		}
 	}}
 	c, host := testHost(t, t.TempDir(), fixture)
+	c.Host.Config.DisablePlanModeOnApproval = new(false)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 	planning, err := c.Start(ctx, prompt.Plan, objective, false)
@@ -184,7 +185,8 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	if _, err := run.Wait(wait); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("wait result: %v", err)
 	}
-	if active := c.Store.Meta().Plan; active == nil || active.Status != session.PlanActive || c.Session.Active() != run {
+	if active := c.Store.Meta(); active.PlanMode == nil || !*active.PlanMode ||
+		active.Plan == nil || active.Plan.Status != session.PlanActive || c.Session.Active() != run {
 		t.Fatalf("observation timeout changed the plan or run: %+v", active)
 	}
 	if err := c.SetPlanMode(false); err != nil {
@@ -250,12 +252,21 @@ func TestApprovedPlanTerminalErrorBlocksContinuation(t *testing.T) {
 	if _, err := planning.Wait(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := c.ApprovePlan(ctx, "", "stale"); err == nil {
+		t.Fatal("accepted a stale approval")
+	}
+	if mode := c.Store.Meta().PlanMode; mode == nil || !*mode {
+		t.Fatal("failed approval changed the input mode")
+	}
 	run, err := c.ApprovePlan(ctx, "", planning.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := run.Wait(ctx); !errors.Is(err, failure) {
 		t.Fatalf("run result: %v", err)
+	}
+	if mode := c.Store.Meta().PlanMode; mode == nil || *mode {
+		t.Fatal("approved execution should keep the input in Agent mode even after a model error")
 	}
 	if state := c.Store.Meta().Plan; state == nil || state.Status != session.PlanBlocked || state.Summary != failure.Error() || requests != 2 {
 		t.Fatalf("terminal failure produced %d requests and plan %+v", requests, state)

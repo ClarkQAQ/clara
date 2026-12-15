@@ -484,7 +484,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 					return err
 				}
 			}
-			return c.Session.Emit(context.Background(), "plan.updated", plan)
+			return c.Session.Emit(context.Background(), session.ChecklistKind, plan)
 		}
 		return nil
 	}

@@ -14,17 +14,18 @@ export function termLabel(value: string) {
   return amount + ' ' + (label ?? unit)
 }
 
-export function capacityLabel(bytes?: bigint) {
+export function capacityLabel(bytes: bigint) {
   if (!bytes) return '不限容量'
   const i = Math.min(4, Math.floor(Math.log(Number(bytes)) / Math.log(1024)))
   return Number((Number(bytes) / 1024 ** i).toFixed(2)) + ' ' + ['B','KB','MB','GB','TB'][i]
 }
 
-export function SubscriptionCard({tier, currency, current, children, offerId, onOfferChange}: {
+export function SubscriptionCard({tier, currency, current, children, footer, offerId, onOfferChange}: {
   tier: SubscriptionTier
   currency: string
   current?: boolean
   children?: ReactNode
+  footer?: ReactNode
   offerId?: string
   onOfferChange?: (id: string) => void
 }) {
@@ -54,9 +55,10 @@ export function SubscriptionCard({tier, currency, current, children, offerId, on
         return <li key={index}><Gauge /><span>{label}{item.amount && ' · ' + billingAmountLabel(item.amount, currency)}</span></li>
       })}
       {tier.rights?.personalAgent && <li><Bot />个人 Agent 和自动化</li>}
-      <li><Database />{capacityLabel(tier.rights?.storageBytes)} 存储空间</li>
+      {tier.rights && !tier.rights.storageDisabled && <li><Database />{capacityLabel(tier.rights.storageBytes)} 存储空间</li>}
       {toolLabels(tier.rights) && <li><Wrench />{toolLabels(tier.rights)}</li>}
       {!!tier.rights?.modelIds.length && <li><Sparkles />{tier.rights.modelIds.join('、')}</li>}
     </ul>
+    {footer && <footer className="subscription-card-action">{footer}</footer>}
   </article>
 }

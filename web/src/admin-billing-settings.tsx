@@ -4,9 +4,9 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from './api'
 import { useAdminCatalog } from './admin-billing'
 import { moveTier, saveTier, subscriptionInput, validateSubscription } from './admin-billing-values'
-import { AdminRefreshButton, type AdminHeading } from './admin-components'
+import type { AdminHeading } from './admin-components'
 import { ByteSizeInput, DurationInput, SubscriptionDuration } from './admin-settings-inputs'
-import { billingAmountPattern, byteSizeSetting } from './admin-settings-values'
+import { billingAmountPattern } from './admin-settings-values'
 import { ConfirmAction, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { errorMessage } from './errors'
@@ -18,30 +18,23 @@ import {
   BillingOfferSchema, BillingRightsSchema, ToolRightSchema, SubscriptionQuotaWindowSchema, SubscriptionTierSchema,
   type BillingCatalog, type BillingRights, type SubscriptionTier,
 } from './rpc/cloud/v1/billing_pb'
-import { PageHeading, SettingRow, SettingsGroup, SettingsTabPanels, StatusLabel } from './settings-components'
-import { capacityLabel, SubscriptionCard } from './subscription-card'
+import { PageHeading, SettingsGroup, StatusLabel } from './settings-components'
+import { SubscriptionCard } from './subscription-card'
 import { toolKinds, toolProviderLabel } from './tool-rights'
 import { TooltipButton } from './tooltip'
 
-const tabs = [
-  {id: 'tiers', label: '订阅档位'},
-  {id: 'base', label: '默认与基础权益'}, {id: 'archived', label: '已归档'},
-]
 type SaveCatalog = (catalog: BillingCatalog) => Promise<void>
 
-function previewTier(tier: SubscriptionTier, catalog: BillingCatalog) {
-  if (!tier.rights) return tier
-  const rights = {...tier.rights}
-  if (tier.inheritStorage) rights.storageBytes = catalog.base!.storageBytes
-  for (const {id} of toolKinds) {
-    if (rights[id]?.inherit) rights[id] = catalog.base?.[id]
-  }
-  return {...tier, rights}
+function TierStatus({tier, isDefault}: {tier: SubscriptionTier; isDefault: boolean}) {
+  return <div className="admin-tier-status">
+    <StatusLabel tone={tier.published ? 'success' : 'neutral'}>{tier.published ? '已上架' : '未上架'}</StatusLabel>
+    {isDefault && <StatusLabel>默认</StatusLabel>}
+  </div>
 }
 
 export function AdminSubscriptions({heading}: {heading: AdminHeading}) {
   const catalog = useAdminCatalog()
-  const [tab, setTab] = useState('tiers')
+  const [archived, setArchived] = useState(false)
   const [editing, setEditing] = useState<SubscriptionTier | 'new'>()
   function close() {
     setEditing(undefined)
@@ -52,17 +45,15 @@ export function AdminSubscriptions({heading}: {heading: AdminHeading}) {
   }
   if (editing && catalog.data) return <TierEditor catalog={catalog.data} initial={editing} save={catalog.save} close={close} />
   return <>
-    {heading(<>
-      <AdminRefreshButton refresh={() => void catalog.refresh()} />
-      {tab === 'tiers' && <button type="button" className="primary billing-new-tier" disabled={!catalog.data}
-        onClick={() => setEditing('new')}><PlusIcon />新建档位</button>}
+    {archived ? <PageHeading title="已归档" actions={
+      <button type="button" className="chip" onClick={() => setArchived(false)}><ArrowLeftIcon />返回</button>
+    } /> : heading(<>
+      <button type="button" className="chip" onClick={() => setArchived(true)}><Archive />已归档</button>
+      <button type="button" className="primary billing-new-tier" disabled={!catalog.data}
+        onClick={() => setEditing('new')}><PlusIcon />新建档位</button>
     </>)}
-    <SettingsTabPanels label="订阅管理" tabs={tabs} active={tab} select={setTab}>
-      <PanelStatus {...catalog} />
-      {catalog.data && (tab === 'base'
-        ? <BaseSettings key={String(catalog.data.revision)} catalog={catalog.data} save={catalog.save} />
-        : <TierList catalog={catalog.data} archived={tab === 'archived'} save={catalog.save} edit={setEditing} />)}
-    </SettingsTabPanels>
+    <PanelStatus {...catalog} />
+    {catalog.data && <TierList catalog={catalog.data} archived={archived} save={catalog.save} edit={setEditing} />}
   </>
 }
 
@@ -89,43 +80,38 @@ function TierList({catalog, archived, save, edit}: {
     <div className="admin-tier-grid">
       {tiers.map((tier, index) => {
         const isDefault = catalog.defaultTierId === tier.id
-        return <SubscriptionCard key={tier.id} tier={previewTier(tier, catalog)} currency={catalog.currency}>
-          {!archived && <>
-            <StatusLabel tone={tier.published ? 'success' : 'neutral'}>{tier.published ? '已上架' : '未上架'}</StatusLabel>
-            {isDefault && <StatusLabel>新账号默认</StatusLabel>}
-          </>}
+        return <SubscriptionCard key={tier.id} tier={tier} currency={catalog.currency} footer={<>
+          {!archived && <TierStatus tier={tier} isDefault={isDefault} />}
           <div className="admin-tier-controls">
             {archived ? <button type="button" className="chip" disabled={saving} onClick={() =>
               void update(saveTier(catalog, {...tier, archived: false}))}><ArchiveRestore size={16} />恢复</button> : <>
               <button type="button" className="chip billing-edit-tier" data-tier={tier.id} disabled={saving} onClick={() => edit(tier)}>编辑</button>
               <RowActions label={tier.name + '的操作'} items={[
-                {id: 'publish', label: tier.published ? '下架' : '上架', disabled: saving, action: () => {
-                  if (!tier.published && !tier.offers.length) edit({...tier, published: true, offers: [newOffer()]})
-                  else void update(saveTier(catalog, {...tier, published: !tier.published}))
-                }},
-                {id: 'default', label: isDefault ? '取消默认档位' : '设为新账号默认', disabled: saving,
-                  action: () => void update({...catalog, defaultTierId: isDefault ? '' : tier.id})},
+                {id: 'publish', label: tier.published ? '下架' : '上架', disabled: saving,
+                  action: () => void update(saveTier(catalog, {...tier, published: !tier.published}))},
+                {id: 'default', label: isDefault ? '取消默认档位' : '设为默认档位', disabled: saving,
+                  action: () => void update(saveTier(catalog, tier, !isDefault))},
                 {id: 'up', label: '上移', icon: <ArrowUp />, disabled: saving || index === 0, separated: true,
                   action: () => void update(moveTier(catalog, tier, -1))},
                 {id: 'down', label: '下移', icon: <ArrowDown />, disabled: saving || index === tiers.length - 1,
                   action: () => void update(moveTier(catalog, tier, 1))},
                 {id: 'archive', label: '归档', icon: <Archive />, separated: true, disabled: saving, action: () => setConfirmation({
                   title: '归档订阅档位', label: '归档', danger: true,
-                  description: '归档「' + tier.name + '」将停止新开通' + (isDefault ? '并取消新账号默认档位' : '') + '，已生效的订阅保留至到期。',
+                  description: '归档「' + tier.name + '」将停止新开通' + (isDefault ? '并取消默认档位' : '') + '，已生效的订阅保留至到期。',
                   run: () => save(saveTier(catalog, {...tier, archived: true, published: false})),
                 })},
               ]} />
             </>}
           </div>
-        </SubscriptionCard>
+        </>} />
       })}
     </div>
     {confirmation && <ConfirmAction action={confirmation} close={() => setConfirmation(undefined)} />}
   </>
 }
 
-function RightsFields({value, base, inherit, change}: {
-  value: BillingRights; base?: BillingRights; inherit?: boolean; change: (rights: BillingRights, inherit: boolean) => void
+function RightsFields({value, change}: {
+  value: BillingRights; change: (rights: BillingRights) => void
 }) {
   const models = usePanel(async signal => {
     const {models} = await api.listManagedModels({}, {signal})
@@ -134,32 +120,29 @@ function RightsFields({value, base, inherit, change}: {
     }))
   })
   const channels = usePanel(signal => api.listToolChannels({}, {signal}))
-  const [size] = useState(value.storageBytes || base?.storageBytes || 1n << 30n)
-  const mode = inherit ? 'inherit' : value.storageBytes ? 'limited' : 'unlimited'
+  const [size] = useState(value.storageBytes || 1n << 30n)
+  const mode = value.storageDisabled ? 'disabled' : value.storageBytes ? 'limited' : 'unlimited'
   return <>
     <Switch label="个人 Agent 和自动化" checked={value.personalAgent}
-      onChange={event => change({...value, personalAgent: event.target.checked}, !!inherit)} />
+      onChange={event => change({...value, personalAgent: event.target.checked})} />
     <div className="billing-storage">
-      <label>存储空间<select value={mode} onChange={event =>
-        change({...value, storageBytes: event.target.value === 'limited' ? size : 0n}, event.target.value === 'inherit')}>
-        {base && <option value="inherit">使用基础额度（{capacityLabel(base.storageBytes)}）</option>}
+      <label>存储空间<select value={mode} onChange={event => {
+        const next = event.target.value
+        change({...value, storageDisabled: next === 'disabled', storageBytes: next === 'limited' ? size : 0n})
+      }}>
+        <option value="disabled">关闭</option>
         <option value="limited">指定容量</option><option value="unlimited">不限容量</option>
       </select></label>
       {mode === 'limited' && <ByteSizeInput name="storage" value={size} minimum={1n} label="存储容量" />}
     </div>
     <div className="billing-storage">
       {toolKinds.map(({id, label}) => {
-        const selected = value[id]
         const options = channels.data?.channels.filter(c => c.kind === id) ?? []
-        const baseOption = options.find(c => c.id === base?.[id]?.channelId)
-        return <label key={id}>{label}<select disabled={!channels.data}
-          value={selected?.inherit ? 'inherit' : selected?.channelId ?? ''}
+        return <label key={id}>{label}<select disabled={!channels.data} value={value[id]?.channelId ?? ''}
           onChange={event => {
-            const key = event.target.value
-            const next = key === 'inherit' ? {inherit: true} : {channelId: key, enabled: !!key}
-            change({...value, [id]: create(ToolRightSchema, next)}, !!inherit)
+            const channelId = event.target.value
+            change({...value, [id]: create(ToolRightSchema, {channelId, enabled: !!channelId})})
           }}>
-          {base && <option value="inherit">继承基础权益（{baseOption?.name ?? '关闭'}）</option>}
           <option value="">关闭</option>
           {options.map(c => <option key={c.id} value={c.id}>{c.name} · {toolProviderLabel(c.provider)}{c.enabled ? '' : '（停用）'}</option>)}
         </select></label>
@@ -169,50 +152,11 @@ function RightsFields({value, base, inherit, change}: {
       <span>{channels.error}</span><button className="chip" type="button" onClick={() => void channels.refresh()}>重试</button>
     </div>}
     <ChipSelect label="专属模型" options={models.data} placeholder="搜索模型" value={value.modelIds}
-      change={modelIds => change({...value, modelIds}, !!inherit)} />
+      change={modelIds => change({...value, modelIds})} />
     {models.error && <div className="panel-error" role="status">
       <span>{models.error}</span><button className="chip" type="button" onClick={() => void models.refresh()}>重试</button>
     </div>}
   </>
-}
-
-function BaseSettings({catalog, save}: {catalog: BillingCatalog; save: SaveCatalog}) {
-  const [rights, setRights] = useState(catalog.base!)
-  const [defaultTierId, setDefaultTierId] = useState(catalog.defaultTierId)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  return <form className="panel-edit billing-base-settings" onSubmit={async event => {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    setSaving(true)
-    setError('')
-    try {
-      const base = {...rights, storageBytes: form.has('storage') ? byteSizeSetting(form, 'storage', '存储空间', 1n) : 0n}
-      await save({...catalog, base, defaultTierId})
-    } catch (reason) {
-      setError(errorMessage(reason))
-    } finally {
-      setSaving(false)
-    }
-  }}>
-    <fieldset disabled={saving}>
-      <SettingsGroup title="新账号" variant="card">
-        <SettingRow label="默认订阅档位">
-          <select aria-label="默认订阅档位" value={defaultTierId} onChange={event => setDefaultTierId(event.target.value)}>
-            <option value="">不分配</option>
-            {catalog.tiers.filter(tier => !tier.archived).map(tier => <option value={tier.id} key={tier.id}>{tier.name}</option>)}
-          </select>
-        </SettingRow>
-      </SettingsGroup>
-      <SettingsGroup title="无有效订阅时的权益" variant="card" className="billing-form-group">
-        <RightsFields value={rights} change={value => setRights(value)} />
-      </SettingsGroup>
-      <div className="panel-actions billing-editor-actions">
-        {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" className="primary">{saving ? '正在保存…' : '保存'}</button>
-      </div>
-    </fieldset>
-  </form>
 }
 
 function newOffer() {
@@ -233,11 +177,9 @@ function TierEditor({initial, catalog, save, close}: {
   const creating = initial === 'new'
   const [tier, setTier] = useState(() => creating
     ? create(SubscriptionTierSchema, {id: crypto.randomUUID(), defaultDuration: '720h', balanceOnly: true,
-      inheritStorage: true, rights: create(BillingRightsSchema, {
-        personalAgent: catalog.base?.personalAgent, storageBytes: catalog.base?.storageBytes, modelIds: catalog.base?.modelIds,
-        search: {inherit: true}, speech: {inherit: true}, asr: {inherit: true}, document: {inherit: true},
-      })})
-    : {...initial, rights: initial.rights ?? create(BillingRightsSchema)})
+      rights: {storageDisabled: true}})
+    : {...initial, rights: initial.rights ?? create(BillingRightsSchema, {storageDisabled: true})})
+  const [isDefault, setDefault] = useState(catalog.defaultTierId === tier.id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -271,7 +213,7 @@ function TierEditor({initial, catalog, save, close}: {
       validateSubscription(value)
       setError('')
       setSaving(true)
-      await save(saveTier(catalog, value))
+      await save(saveTier(catalog, value, isDefault))
       close()
     } catch (reason) {
       setError(errorMessage(reason))
@@ -295,11 +237,9 @@ function TierEditor({initial, catalog, save, close}: {
           <label>简介<RoundedTextarea rows={2} value={tier.description} onChange={event => update({description: event.target.value})} /></label>
           <SubscriptionDuration name="duration" label="默认时长" value={tier.defaultDuration} />
           <div className="billing-switches">
-            <Switch label="上架" checked={tier.published} onChange={event => {
-              const published = event.target.checked
-              update({published, offers: published && !tier.offers.length ? [newOffer()] : tier.offers})
-            }} />
+            <Switch label="上架" checked={tier.published} onChange={event => update({published: event.target.checked})} />
             <Switch label="推荐" checked={tier.featured} onChange={event => update({featured: event.target.checked})} />
+            <Switch label="默认档位" checked={isDefault} onChange={event => setDefault(event.target.checked)} />
           </div>
         </SettingsGroup>
         <SettingsGroup title="购买期限与售价" variant="card" className="billing-form-group" actions={
@@ -343,14 +283,12 @@ function TierEditor({initial, catalog, save, close}: {
           </>}
         </SettingsGroup>
         <SettingsGroup title="功能与存储" variant="card" className="billing-form-group">
-          <RightsFields value={tier.rights!} base={catalog.base} inherit={tier.inheritStorage}
-            change={(rights, inheritStorage) => update({rights, inheritStorage})} />
+          <RightsFields value={tier.rights!} change={rights => update({rights})} />
         </SettingsGroup>
       </fieldset>
       <aside className="admin-tier-preview" aria-label="档位预览">
-        <SubscriptionCard tier={previewTier(preview, catalog)} currency={catalog.currency} offerId={offerId} onOfferChange={setOfferId}>
-          <StatusLabel tone={preview.published ? 'success' : 'neutral'}>{preview.published ? '已上架' : '未上架'}</StatusLabel>
-        </SubscriptionCard>
+        <SubscriptionCard tier={preview} currency={catalog.currency} offerId={offerId} onOfferChange={setOfferId}
+          footer={<TierStatus tier={preview} isDefault={isDefault} />} />
       </aside>
     </div>
   </form>

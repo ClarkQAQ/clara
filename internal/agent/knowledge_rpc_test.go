@@ -22,6 +22,7 @@ import (
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/server"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
@@ -97,6 +98,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
+	billingfixture.Enable(t, database, 0)
 	if err := testutil.Account(ctx, database, "one", "one@wiki.test"); err != nil {
 		t.Fatal(err)
 	}

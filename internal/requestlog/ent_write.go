@@ -56,7 +56,20 @@ func (s Store) startObserved(ctx context.Context, entry Entry, input Body, obser
 	var id int64
 	var bodyLimit int
 	var admissionErr error
-	err := s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		// Match the catalog, request settings, account lock order used during imports.
+		var catalog billing.Settings
+		if wallet != nil {
+			var err error
+			catalog, err = wallet.CatalogInTx(ctx, tx, true)
+			if err != nil {
+				return err
+			}
+		}
+		settings, err := s.DB.LockRequestSettings(ctx, tx)
+		if err != nil {
+			return err
+		}
 		create := tx.RequestLog.Create().SetAccountID(entry.Account).SetAccountName(entry.AccountName).
 			SetAlias(entry.Alias).SetProtocol(entry.Protocol).SetInboundProtocol(entry.InboundProtocol).
 			SetCreatedAt(entry.Started).SetPriceVersion(entry.PriceVersion).SetState("running").
@@ -80,7 +93,7 @@ func (s Store) startObserved(ctx context.Context, entry Entry, input Body, obser
 		}
 		id = row.ID
 		if wallet != nil {
-			admissionErr = wallet.Reserve(ctx, tx, entry.Account, id, entry.Started)
+			admissionErr = wallet.Reserve(ctx, tx, catalog, entry.Account, id, entry.Started)
 			if admissionErr != nil && !errors.Is(admissionErr, billing.ErrInsufficient) && !errors.Is(admissionErr, billing.ErrCurrency) {
 				return admissionErr
 			}

@@ -9,7 +9,7 @@ import './admin-billing.css'
 
 export async function readBillingCatalog(signal: AbortSignal) {
   const {catalog} = await api.getBillingCatalog({admin: true}, {signal})
-  if (!catalog?.base) throw new DisplayError('计费配置响应不完整')
+  if (!catalog) throw new DisplayError('计费配置响应不完整')
   return catalog
 }
 

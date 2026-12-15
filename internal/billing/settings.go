@@ -14,19 +14,19 @@ import (
 )
 
 type ToolRight struct {
-	ChannelID string `json:"channel_id,omitempty"`
-	Inherit   bool   `json:"inherit,omitzero"`
+	ChannelID     string `json:"channel_id,omitempty"`
+	LegacyInherit bool   `json:"inherit,omitzero"`
 }
 
 type Rights struct {
-	Search   ToolRight `json:"search,omitzero"`
-	Speech   ToolRight `json:"speech,omitzero"`
-	Document ToolRight `json:"document,omitzero"`
-	// Omitted ASR inherits on a tier. An explicit empty right disables it.
-	ASR           *ToolRight `json:"asr,omitzero"`
-	PersonalAgent bool       `json:"personal_agent"`
-	StorageBytes  int64      `json:"storage_bytes"`
-	ModelIDs      []string   `json:"model_ids,omitempty"`
+	Search          ToolRight  `json:"search,omitzero"`
+	Speech          ToolRight  `json:"speech,omitzero"`
+	Document        ToolRight  `json:"document,omitzero"`
+	ASR             *ToolRight `json:"asr,omitzero"`
+	PersonalAgent   bool       `json:"personal_agent"`
+	StorageDisabled bool       `json:"storage_disabled,omitzero"`
+	StorageBytes    int64      `json:"storage_bytes"`
+	ModelIDs        []string   `json:"model_ids,omitempty"`
 }
 
 type Offer struct {
@@ -44,28 +44,29 @@ type Topup struct {
 }
 
 type Settings struct {
-	Revision      int64   `json:"-"`
-	Base          Rights  `json:"base"`
-	Topups        []Topup `json:"topups,omitempty"`
-	Tiers         []Tier  `json:"tiers"`
-	DefaultTierID string  `json:"default_tier_id,omitempty"`
+	Revision            int64   `json:"-"`
+	LegacyBase          *Rights `json:"base,omitzero"`
+	LegacyDefaultTierID string  `json:"default_tier_id,omitempty"`
+	Topups              []Topup `json:"topups,omitempty"`
+	Tiers               []Tier  `json:"tiers"`
+	DefaultTierID       string  `json:"fallback_tier_id,omitempty"`
 }
 
 type Tier struct {
-	Description     string        `json:"description,omitempty"`
-	Featured        bool          `json:"featured,omitzero"`
-	Published       bool          `json:"published,omitzero"`
-	Archived        bool          `json:"archived,omitzero"`
-	BalanceOnly     bool          `json:"balance_only,omitzero"`
-	Offers          []Offer       `json:"offers,omitempty"`
-	Rights          Rights        `json:"rights"`
-	InheritStorage  bool          `json:"inherit_storage,omitzero"`
-	ID              string        `json:"id"`
-	Name            string        `json:"name"`
-	DefaultDuration time.Duration `json:"default_duration_ns"`
-	NoExpiration    bool          `json:"no_expiration,omitzero"`
-	Unlimited       bool          `json:"unlimited"`
-	Windows         []QuotaWindow `json:"windows"`
+	Description          string        `json:"description,omitempty"`
+	Featured             bool          `json:"featured,omitzero"`
+	Published            bool          `json:"published,omitzero"`
+	Archived             bool          `json:"archived,omitzero"`
+	BalanceOnly          bool          `json:"balance_only,omitzero"`
+	Offers               []Offer       `json:"offers,omitempty"`
+	Rights               Rights        `json:"rights"`
+	LegacyInheritStorage bool          `json:"inherit_storage,omitzero"`
+	ID                   string        `json:"id"`
+	Name                 string        `json:"name"`
+	DefaultDuration      time.Duration `json:"default_duration_ns"`
+	NoExpiration         bool          `json:"no_expiration,omitzero"`
+	Unlimited            bool          `json:"unlimited"`
+	Windows              []QuotaWindow `json:"windows"`
 }
 
 type QuotaWindow struct {
@@ -100,7 +101,6 @@ func (r Rights) clone() Rights {
 }
 
 func (s Settings) Clone() Settings {
-	s.Base = s.Base.clone()
 	s.Topups = slices.Clone(s.Topups)
 	s.Tiers = slices.Clone(s.Tiers)
 	for i := range s.Tiers {
@@ -111,12 +111,48 @@ func (s Settings) Clone() Settings {
 	return s
 }
 
-func (r *Rights) normalize(base bool) error {
-	if base && r.ASR != nil && *r.ASR == (ToolRight{}) {
+// UpgradeLegacy resolves the old base once. A signup grant never becomes
+// a fallback for all existing accounts.
+func (s *Settings) UpgradeLegacy() {
+	if s.LegacyBase == nil && s.LegacyDefaultTierID == "" {
+		return
+	}
+	base := Rights{}
+	if s.LegacyBase != nil {
+		base = *s.LegacyBase
+	}
+	for i := range s.Tiers {
+		t := &s.Tiers[i]
+		r := &t.Rights
+		if t.LegacyInheritStorage {
+			r.StorageBytes = base.StorageBytes
+			t.LegacyInheritStorage = false
+		}
+		if r.Search.LegacyInherit {
+			r.Search = base.Search
+		}
+		if r.Speech.LegacyInherit {
+			r.Speech = base.Speech
+		}
+		if r.Document.LegacyInherit {
+			r.Document = base.Document
+		}
+		if r.ASR == nil || r.ASR.LegacyInherit {
+			r.ASR = nil
+			if base.ASR != nil {
+				r.ASR = new(*base.ASR)
+			}
+		}
+	}
+	s.LegacyBase, s.LegacyDefaultTierID = nil, ""
+}
+
+func (r *Rights) normalize() error {
+	if r.ASR != nil && *r.ASR == (ToolRight{}) {
 		r.ASR = nil
 	}
-	if !base && r.ASR == nil {
-		r.ASR = &ToolRight{Inherit: true}
+	if r.StorageDisabled {
+		r.StorageBytes = 0
 	}
 	if r.StorageBytes < 0 {
 		return apperror.Wrap(ErrInvalid, "settings_storage_quota_invalid", "Account storage quota cannot be negative", nil)
@@ -144,9 +180,7 @@ func normalizePositive(raw *string) bool {
 }
 
 func (s *Settings) Normalize() error {
-	if err := s.Base.normalize(true); err != nil {
-		return err
-	}
+	s.UpgradeLegacy()
 	topupIDs := make(map[string]bool, len(s.Topups))
 	if len(s.Topups) == 0 {
 		s.Topups = nil
@@ -172,7 +206,7 @@ func (s *Settings) Normalize() error {
 		}
 		ids[tier.ID] = true
 		tier.Description = strings.TrimSpace(tier.Description)
-		if err := tier.Rights.normalize(false); err != nil {
+		if err := tier.Rights.normalize(); err != nil {
 			return err
 		}
 		if tier.Archived {
@@ -180,9 +214,6 @@ func (s *Settings) Normalize() error {
 		}
 		if len(tier.Offers) == 0 {
 			tier.Offers = nil
-			if tier.Published {
-				return apperror.Wrap(ErrInvalid, "billing_offer_required", "A published tier requires a purchase option", nil)
-			}
 		}
 		offerIDs := make(map[string]bool, len(tier.Offers))
 		for j := range tier.Offers {

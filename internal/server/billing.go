@@ -139,15 +139,24 @@ func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
 
 func asBillingOverview(value billing.Overview) *v1.BillingOverview {
 	result := &v1.BillingOverview{Currency: value.Currency, Balance: value.Balance, Rights: asBillingRights(value.Rights)}
-	if current := value.Subscription; current != nil {
-		result.Subscription = &v1.BillingSubscription{
+	asSubscription := func(current *billing.Subscription) *v1.BillingSubscription {
+		if current == nil {
+			return nil
+		}
+		return &v1.BillingSubscription{
 			Name: current.TierName, TierId: current.TierID, BalanceOnly: current.BalanceOnly, StartsAt: current.StartsAt, EndsAt: current.EndsAt, Unlimited: current.Unlimited, Active: current.Active,
 		}
-		for _, window := range value.Windows {
-			result.Subscription.Windows = append(result.Subscription.Windows, &v1.BillingQuotaWindow{
-				Name: window.Name, RemainingPercent: window.RemainingPercent, ResetsAt: window.ResetsAt,
-			})
-		}
+	}
+	result.Subscription = asSubscription(value.Subscription)
+	result.DefaultPlan = asSubscription(value.DefaultPlan)
+	current := result.Subscription
+	if result.DefaultPlan != nil {
+		current = result.DefaultPlan
+	}
+	for _, window := range value.Windows {
+		current.Windows = append(current.Windows, &v1.BillingQuotaWindow{
+			Name: window.Name, RemainingPercent: window.RemainingPercent, ResetsAt: window.ResetsAt,
+		})
 	}
 	return result
 }

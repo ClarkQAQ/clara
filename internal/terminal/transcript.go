@@ -10,11 +10,16 @@ import (
 )
 
 const (
-	turnCompletedKind = "turn-completed"
-	threadForkedKind  = "thread-forked"
+	turnCompletedKind  = "turn-completed"
+	threadForkedKind   = "thread-forked"
+	planCompletedKind  = "plan-completed"
+	planCompletedLabel = "✓ Plan completed"
 )
 
 func resumeTranscriptCell(cell session.Cell) bool {
+	if cell.Checklist != nil || (isChecklistTool(cell.Tool) && cell.Tool.Status == "failed") {
+		return true
+	}
 	if cell.Tool != nil || len(cell.Attachments) > 0 {
 		return false
 	}

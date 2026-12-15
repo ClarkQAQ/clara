@@ -19,6 +19,7 @@ import (
 
 	"clara/internal/config"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 )
 
 func TestS3DirectUploadPublishesAndCleansUp(t *testing.T) {
@@ -144,6 +145,7 @@ func openS3TransferStore(t *testing.T, cfg config.Env) *Store {
 	cfg.DataRoot = t.TempDir()
 	cfg.MaxFileBytes = 1 << 20
 	database := openBlobTestDB(t, cfg.DataRoot)
+	billingfixture.Enable(t, database, 0)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(t.Context(), database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)

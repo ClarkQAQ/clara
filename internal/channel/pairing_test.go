@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -31,6 +32,7 @@ func pairingService(t *testing.T, dsn string, inbound InboundAgent) (*Service, c
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
+	billingfixture.Enable(t, database, 0)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)
@@ -60,7 +62,12 @@ func TestChannelBindingSuspendedWithoutPersonalAgent(t *testing.T) {
 		t.Fatalf("pairing: %q, %v", name, err)
 	}
 	catalog := billing.Service{DB: s.database}
-	settings, err := catalog.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{})
+	settings, err := catalog.Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.Tiers[0].Rights.PersonalAgent = false
+	settings, err = catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +80,7 @@ func TestChannelBindingSuspendedWithoutPersonalAgent(t *testing.T) {
 	if err := s.botInbound(ctx, wire.Inbound{ID: "ignored", Peer: "peer", Text: "test"}); err != nil || len(incoming.messages) != 0 {
 		t.Fatalf("suspended channel input: %v, %v", incoming.messages, err)
 	}
-	settings.Base.PersonalAgent = true
+	settings.Tiers[0].Rights.PersonalAgent = true
 	if _, err := catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings); err != nil {
 		t.Fatal(err)
 	}

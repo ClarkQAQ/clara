@@ -9,26 +9,59 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/util/errs"
 )
+
+func (a *app) syncPlanMode(meta session.Meta) {
+	a.mode = prompt.Execute
+	if meta.PlanMode != nil && *meta.PlanMode {
+		a.mode = prompt.Plan
+	}
+}
 
 func (a *app) setPlanMode(enabled bool) {
 	if err := a.conv.SetPlanMode(enabled); err != nil {
 		a.notice(err)
 		return
 	}
-	a.mode = prompt.Execute
-	if enabled {
-		a.mode = prompt.Plan
-		if a.run == nil {
-			a.confirmPendingPlan()
-		}
+	a.syncPlanMode(a.conv.Store.Meta())
+	if enabled && a.run == nil {
+		a.confirmPendingPlan()
 	}
 }
 
+func (a *app) proposePlan() {
+	document, err := a.conv.Store.ProposePlan(a.ctx)
+	if err != nil {
+		if errors.Is(err, errs.ErrConflict) {
+			err = errors.New("no completed Plan mode reply available to convert")
+		}
+		a.notice(err)
+		return
+	}
+	for i, cell := range slices.Backward(a.view.history) {
+		if cell.Kind == "assistant" {
+			a.view.history[i].Kind = session.ProposedPlanKind
+			a.reflow = true
+			break
+		}
+	}
+	a.confirmPlan(document)
+}
+
 func (a *app) continuePlan() {
-	plan := a.conv.Store.Meta().Plan
-	if a.mode != prompt.Plan || plan == nil {
-		a.notice(errors.New("turn on Plan mode and select an approved plan to continue"))
+	meta := a.conv.Store.Meta()
+	if meta.PendingPlan != nil {
+		a.notice(errors.New("approve or discard the pending proposal before continuing"))
+		return
+	}
+	plan := meta.Plan
+	if !plan.Unfinished() {
+		if a.mode == prompt.Execute && meta.RuntimeMode == core.Persistent {
+			a.start("Continue the unfinished task from this session. Check the previous progress and verify the result.", false)
+		} else {
+			a.notice(errors.New("no approved plan to continue"))
+		}
 		return
 	}
 	a.startTurn("", "", nil, false, true, func(ctx context.Context, _ []model.FilePart) (*core.Run, error) {

@@ -13,6 +13,7 @@ import (
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
@@ -107,6 +108,7 @@ func TestClaraTimelineHeartbeatActivity(t *testing.T) {
 func TestClaraTimelinePaginatesMessages(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
+		billingfixture.Enable(t, database, 0)
 		accounts := auth.Service{DB: database, Config: config.Env{SessionTTL: time.Hour}}
 		owner := seedServerAccount(t, ctx, database, "pagination@resident.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)
@@ -250,6 +252,7 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
+	billingfixture.Enable(t, database, 0)
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
 	owner := seedServerAccount(t, ctx, database, "owner@resident.test", false)
 	other := seedServerAccount(t, ctx, database, "other@resident.test", false)

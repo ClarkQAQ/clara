@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"clara/internal/session"
+	"clara/pkg/core"
 )
 
 type activityState struct {
@@ -65,6 +66,9 @@ func summaryTitle(text string) string {
 }
 
 func (a *app) activityRows(now time.Time) []string {
+	if a.runHasPlan && a.run != nil && a.activity.retry == nil && a.activity.failure == nil {
+		return a.planTimerRows(now)
+	}
 	if (a.run == nil && a.op == nil) || (a.op == nil && a.activity.quiet && a.activity.retry == nil && a.activity.failure == nil) {
 		return nil
 	}
@@ -103,15 +107,7 @@ func (a *app) activityRows(now time.Time) []string {
 			}
 		}
 	}
-	started := a.activity.started
-	if started.IsZero() {
-		started = now
-	}
-	clock := now
-	if !a.activity.paused.IsZero() {
-		clock = a.activity.paused
-	}
-	label := singleLine(header) + " (" + elapsedCompact(clock.Sub(started))
+	label := singleLine(header) + " (" + a.activity.elapsed(now)
 	if hint := a.hints("Esc"); hint != "" {
 		label += " · " + strings.ToLower(hint) + " to interrupt"
 	}
@@ -145,6 +141,38 @@ func (a *app) activityRows(now time.Time) []string {
 		}
 	}
 	return append(rows, "")
+}
+
+func (s *activityState) elapsed(now time.Time) string {
+	if s.started.IsZero() {
+		return "0s"
+	}
+	if !s.paused.IsZero() {
+		now = s.paused
+	}
+	return elapsedCompact(now.Sub(s.started))
+}
+
+func (a *app) planTimerRows(now time.Time) []string {
+	p := &a.view
+	icon := "💡"
+	if a.conv != nil && a.conv.Store.Meta().RuntimeMode == core.Persistent {
+		icon = "∞"
+	}
+	elapsed := a.activity.elapsed(now)
+	label := icon + " Implementing plan · " + elapsed
+	if widthOf(label) > p.width {
+		label = icon + " " + elapsed
+	}
+	if widthOf(label) > p.width {
+		label = truncate(elapsed, p.width)
+	}
+	center := strings.Repeat(" ", (p.width-widthOf(label))/2)
+	var rows []string
+	if summary := a.backgroundSummary(); summary != "" {
+		rows = append(rows, p.style(dim, truncate("  "+summary, p.width)))
+	}
+	return append(rows, center+p.style(accent, label), "")
 }
 
 func (a *app) runError(err error) {

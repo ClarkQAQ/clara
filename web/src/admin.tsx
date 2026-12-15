@@ -16,7 +16,7 @@ import { AdminBalances } from './admin-balances'
 import { AdminOrders } from './admin-billing'
 import { AdminRedemptionCodes } from './admin-redemption-codes'
 import { AccountBillingDialog } from './admin-account-billing'
-import { billingAmountLabel, subscriptionEndLabel } from './billing-display'
+import { billingAmountLabel, planLabel, subscriptionEndLabel } from './billing-display'
 import { BillingHistory } from './billing-history'
 import { ToolChannels } from './admin-tool-channels'
 import { Channels, Models } from './admin-models'
@@ -109,6 +109,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
         const name = accountName(account)
         const overview = panel.data?.billing[account.id]
         const sub = overview?.subscription
+        const plan = planLabel(overview)
         const actions: SidebarMenuItem[] = [
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
           {id: 'link', label: '登录链接', icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
@@ -126,7 +127,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
           <AdminEntityButton label={name} detail={[accountIdentity(account), account.id]} onClick={() => setEdit(account)} />,
           <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
           <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
-          sub?.active ? <StatusLabel tone="success">{sub.name}</StatusLabel> : '未订阅',
+          plan ? <StatusLabel tone={sub?.active ? 'success' : 'neutral'}>{plan}</StatusLabel> : '未订阅',
           sub?.active ? subscriptionEndLabel(sub.endsAt, timezone) : '—',
           billingAmountLabel(overview?.balance, overview?.currency ?? ''),
           formatAccountTime(account.createdAt, timezone),

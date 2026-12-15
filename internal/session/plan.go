@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"clara/internal/session/internal/ent"
@@ -23,6 +24,47 @@ const (
 // Plan references the immutable document in its original planning turn.
 type Plan struct {
 	ID, Source, Status, Objective, Summary string
+	Converted                              bool `json:",omitempty"`
+}
+
+func (p *Plan) Unfinished() bool {
+	return p != nil && (p.Status == PlanActive || p.Status == PlanPaused || p.Status == PlanBlocked)
+}
+
+// The sorted positions belong to a session, while turns can be shared by forks.
+// Never mutate a published slice in place.
+type convertedPlans []int
+
+func (m *Meta) keepConvertedPlans(count int) {
+	if m.ConvertedPlans == nil {
+		return
+	}
+	positions := *m.ConvertedPlans
+	n, _ := slices.BinarySearch(positions, count)
+	if n == 0 {
+		m.ConvertedPlans = nil
+	} else if n < len(positions) {
+		m.ConvertedPlans = new(positions[:n:n])
+	}
+}
+
+func (m *Meta) convertedPlan(index int) bool {
+	if m.ConvertedPlans == nil {
+		return false
+	}
+	_, found := slices.BinarySearch(*m.ConvertedPlans, index)
+	return found
+}
+
+func (m *Meta) applyConvertedPlan(turn *Turn, index int) {
+	if !m.convertedPlan(index) {
+		return
+	}
+	i, text := turn.planCandidate()
+	if text != "" {
+		turn.Cells[i].Kind = ProposedPlanKind
+		turn.PlanDocument = text
+	}
 }
 
 type PlanExecution struct {
@@ -73,8 +115,7 @@ func (d *sessionData) beginPlan(ctx context.Context) error {
 		}
 		d.Meta.PendingPlan = nil
 		d.PlanSteps = tool.PlanState{}
-	} else if d.Meta.PendingPlan != nil || d.Meta.Plan == nil || d.Meta.Plan.ID != plan.ID ||
-		(d.Meta.Plan.Status != PlanPaused && d.Meta.Plan.Status != PlanBlocked && d.Meta.Plan.Status != PlanActive) {
+	} else if d.Meta.PendingPlan != nil || !d.Meta.Plan.Unfinished() || d.Meta.Plan.ID != plan.ID {
 		return errs.ErrConflict
 	}
 	plan.Status, plan.Summary = PlanActive, ""
@@ -138,6 +179,67 @@ func turnProposal(turn Turn) string {
 	return CompletePlan(source.String())
 }
 
+func (turn Turn) planCandidate() (int, string) {
+	if !turn.Planning || turn.Internal || turn.Status != "completed" || turn.PlanDocument != "" {
+		return -1, ""
+	}
+	for i, cell := range slices.Backward(turn.Cells) {
+		if cell.Kind != "assistant" {
+			continue
+		}
+		prefix, truncated := strings.CutSuffix(cell.Text, displayTruncatedSuffix)
+		if turn.PlanCandidate != nil {
+			text := *turn.PlanCandidate
+			if strings.TrimSpace(text) == "" || !strings.HasPrefix(strings.Trim(text, "\r\n"), prefix) {
+				break
+			}
+			return i, text
+		}
+		// Old turns have only display cells. Never promote a truncated excerpt.
+		if truncated || turn.Bytes >= maxDisplayBytes || strings.TrimSpace(cell.Text) == "" || turnProposal(turn) != "" {
+			break
+		}
+		return i, cell.Text
+	}
+	return -1, ""
+}
+
+// ProposePlan promotes the latest completed planning reply without rewriting
+// its model messages or the underlying transcript shared by other sessions.
+func (s *Store) ProposePlan(ctx context.Context) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.data
+	if next.Active != nil {
+		return "", errs.ErrBusy
+	}
+	meta := &next.Meta
+	index := len(next.Turns) - 1
+	if s.db == nil || index < 0 || meta.PlanMode == nil || !*meta.PlanMode || meta.PendingPlan != nil || meta.convertedPlan(index) {
+		return "", errs.ErrConflict
+	}
+	turn, err := s.readTurn(ctx, s.db.Turn, next.Turns[index])
+	if err != nil {
+		return "", err
+	}
+	i, document := turn.planCandidate()
+	if document == "" || i != len(turn.Cells)-1 {
+		return "", errs.ErrConflict
+	}
+	var positions convertedPlans
+	if meta.ConvertedPlans != nil {
+		positions = slices.Clone(*meta.ConvertedPlans)
+	}
+	meta.ConvertedPlans = new(append(positions, index))
+	meta.PlanWorkflowInitialized = true
+	meta.setPendingPlan(turn)
+	meta.PendingPlan.Converted = true
+	if err := s.saveCheckpoint(ctx, next, false, turnChanges{}); err != nil {
+		return "", err
+	}
+	return document, nil
+}
+
 func (s *Store) SetPlanMode(enabled bool) (paused bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -177,13 +279,10 @@ func (s *Store) DiscardPlan(id string) (bool, error) {
 		next.Meta.PendingPlan = nil
 		return false, s.commit(next)
 	}
-	if next.Meta.Plan == nil || next.Meta.Plan.ID != id {
+	if !next.Meta.Plan.Unfinished() || next.Meta.Plan.ID != id {
 		return false, errs.ErrConflict
 	}
 	plan := *next.Meta.Plan
-	if plan.Status != PlanActive && plan.Status != PlanPaused && plan.Status != PlanBlocked {
-		return false, errs.ErrConflict
-	}
 	plan.Status = PlanStopped
 	next.Meta.Plan = &plan
 	return next.Active != nil && next.Active.PlanID == id, s.commit(next)
@@ -203,7 +302,12 @@ func (s *Store) PlanDocument(ctx context.Context, id string, approval bool) (Pla
 	if err != nil {
 		return Plan{}, "", err
 	}
-	document := turnProposal(turn)
+	var document string
+	if plan.Converted {
+		_, document = turn.planCandidate()
+	} else {
+		document = turnProposal(turn)
+	}
 	if document == "" {
 		return Plan{}, "", errs.ErrConflict
 	}

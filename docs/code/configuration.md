@@ -37,6 +37,7 @@ model_provider = "gulugulu"
 model_reasoning_effort = "high"
 plan_mode_reasoning_effort = "high"
 default_plan_mode = true
+disable_plan_mode_on_approval = true
 
 [model_providers.gulugulu]
 name = "Gulugulu"
@@ -62,6 +63,8 @@ Agent and Plan keep independent session settings. If the Plan reasoning level is
 The optional top-level `runtime_mode` accepts `"ultra"`, `"persistent"` or `""` for new sessions. Existing sessions keep their own selection. See [Runtime modes](usage.md#runtime-modes).
 
 `default_plan_mode` sets the initial mode for new conversations and defaults to `true`. Clara remembers the selected mode for each saved conversation.
+
+`disable_plan_mode_on_approval` defaults to `true`. When you approve a plan in the terminal, the conversation that executes it switches to Agent mode for subsequent messages. Set this option to `false` to keep Plan mode for follow-ups. The approved work always runs in Agent mode. Use `/status` to check this setting.
 
 The Responses provider recognizes configured model IDs, including custom deployment aliases, so it sends explicit Agent and Plan reasoning effort for those IDs as well as models in the built-in reasoning catalog. Set `default_reasoning_summary = "none"` to disable summaries by omitting `reasoning.summary` from requests. The wire values are `auto`, `concise`, and `detailed`. `none` affects only the summary.
 

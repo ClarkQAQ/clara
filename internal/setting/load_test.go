@@ -67,6 +67,27 @@ func TestLayeredConfigurationAndRepeatedOverrides(t *testing.T) {
 	}
 }
 
+func TestPlanApprovalModeSetting(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("CLARA_CODE_HOME", home)
+	file := filepath.Join(home, "config.toml")
+	load := func(want bool, overrides ...string) {
+		t.Helper()
+		cfg, err := LoadWith(t.Context(), LoadOptions{Cwd: root, Root: root, Overrides: overrides})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if Enabled(cfg.DisablePlanModeOnApproval) != want || Enabled(cfg.DefaultPlanMode) {
+			t.Fatalf("expected automatic exit = %t with new sessions starting in Agent mode", want)
+		}
+	}
+	configFile(t, file, "default_plan_mode=false\n"+exampleConfig)
+	load(true)
+	configFile(t, file, "default_plan_mode=false\ndisable_plan_mode_on_approval=false\n"+exampleConfig)
+	load(false)
+	load(true, "disable_plan_mode_on_approval=true")
+}
+
 func TestMCPProtocolVersion(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("CLARA_CODE_HOME", home)

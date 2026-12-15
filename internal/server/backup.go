@@ -256,30 +256,26 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 			return err
 		}
 		var runtimeRevision, catalogRevision int64
-		var defaultTier *billing.Tier
 		if file.Runtime != nil {
 			runtimeRevision = plan.runtimeBefore.Revision
 		}
 		if file.Catalog != nil {
 			catalogRevision = plan.catalogBefore.Revision
-		} else if tier, ok := plan.catalogBefore.DefaultTier(); ok && plan.accounts.Created > 0 {
-			defaultTier = &tier
 		}
 		fingerprint, err := json.Marshal(struct {
-			File        [sha256.Size]byte
-			Actor       audit.Actor
-			Sections    []string
-			Overwrite   bool
-			Accounts    string
-			Routing     string
-			Tools       map[string]int64
-			Runtime     int64
-			Catalog     int64
-			DefaultTier *billing.Tier `json:",omitempty"`
-			Log         logRetention
-			Preview     backupPreview
+			File      [sha256.Size]byte
+			Actor     audit.Actor
+			Sections  []string
+			Overwrite bool
+			Accounts  string
+			Routing   string
+			Tools     map[string]int64
+			Runtime   int64
+			Catalog   int64
+			Log       logRetention
+			Preview   backupPreview
 		}{fileDigest, actor, sections, upload.overwrite, plan.accounts.Fingerprint, plan.routing.Fingerprint, plan.tools.Existing,
-			runtimeRevision, catalogRevision, defaultTier, plan.logsBefore, plan.preview}, json.Deterministic(true), jsonv1.FormatDurationAsNano(true))
+			runtimeRevision, catalogRevision, plan.logsBefore, plan.preview}, json.Deterministic(true), jsonv1.FormatDurationAsNano(true))
 		if err != nil {
 			return err
 		}
@@ -329,7 +325,6 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		if err := plan.tools.Apply(ctx, tx, box); err != nil {
 			return err
 		}
-		billingSettings := plan.catalogBefore
 		if file.Runtime != nil {
 			var err error
 			next, err = s.Auth.Settings.RestoreInTx(ctx, tx, plan.runtimeBefore, plan.runtimeAfter)
@@ -338,18 +333,12 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 			}
 		}
 		if file.Catalog != nil {
-			var err error
-			billingSettings, err = s.billingService().RestoreCatalog(ctx, tx, plan.catalogBefore, plan.catalogAfter)
-			if err != nil {
+			if _, err := s.billingService().RestoreCatalog(ctx, tx, plan.catalogBefore, plan.catalogAfter); err != nil {
 				return err
 			}
 		}
 		if file.Accounts != nil {
-			startedAt := time.Now().UnixMilli()
 			if err := s.Auth.ApplyBackupAccounts(ctx, tx, box, plan.accounts, func(id string) error {
-				if err := billing.AssignDefault(ctx, tx, billingSettings, id, startedAt); err != nil {
-					return err
-				}
 				if addDefaults != nil {
 					return addDefaults(tx, id)
 				}
@@ -411,7 +400,7 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 			return plan, err
 		}
 	}
-	if file.Catalog != nil || file.Accounts != nil {
+	if file.Catalog != nil {
 		plan.catalogBefore, err = s.billingService().CatalogInTx(ctx, tx, lock)
 		if err != nil {
 			return plan, err

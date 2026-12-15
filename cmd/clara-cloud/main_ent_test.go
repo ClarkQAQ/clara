@@ -77,6 +77,16 @@ func exerciseEntServerFlow(t *testing.T, dsn string) {
 		}
 	}
 
+	if usage, err := client.GetUsage(ctx, testEntRequest(owner, &v1.GetUsageRequest{})); err != nil || !usage.Msg.StorageDisabled {
+		t.Fatalf("new installation granted storage: %v, %v", usage, err)
+	}
+	tier := &v1.SubscriptionTier{Id: "standard", Name: "Standard", DefaultDuration: "unlimited", BalanceOnly: true,
+		Rights: &v1.BillingRights{StorageBytes: 1 << 20}}
+	if _, err := client.UpdateBillingCatalog(ctx, testEntRequest(owner, &v1.UpdateBillingCatalogRequest{
+		Catalog: &v1.BillingCatalog{DefaultTierId: tier.Id, Tiers: []*v1.SubscriptionTier{tier}},
+	})); err != nil {
+		t.Fatal(err)
+	}
 	proof := "native Ent \u4fbf\u643a\u5168\u6587\u6d4b\u8bd5"
 	path := url.QueryEscape("/portable.md")
 	indexFile := address + "/api/library/index/file?path=" + path

@@ -43,7 +43,6 @@ func setupCheckout(t *testing.T, db *entstore.Store) checkoutFixture {
 	f := checkoutFixture{Server: app, adminToken: token("admin", true), buyer: token("buyer", false), other: token("other", false)}
 	offer := &v1.BillingOffer{Id: "monthly", Name: "Monthly", Price: "28", Duration: "720h"}
 	input := &v1.BillingCatalog{
-		Base: &v1.BillingRights{StorageBytes: 512},
 		Tiers: []*v1.SubscriptionTier{
 			{Id: "pro", Name: "Pro", DefaultDuration: "720h", Published: true, Offers: []*v1.BillingOffer{offer},
 				Rights:  &v1.BillingRights{PersonalAgent: true, StorageBytes: 1024, ModelIds: []string{"pro-model"}},
@@ -216,6 +215,37 @@ func TestCheckoutRPCCatalogAndSubscriptionConsistency(t *testing.T) {
 			current.Subscription.EndsAt != paid.EndsAt || current.Subscription.TierId != paid.TierId || !current.Rights.PersonalAgent || current.Rights.StorageBytes != 1024 {
 			t.Fatalf("paid order and rights diverged: %v %v", paid, current)
 		}
+	})
+}
+
+func TestPublishedTierWithoutOffers(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		f := setupCheckout(t, db)
+		product := &v1.BillingPurchase{TierId: "pro", OfferId: "monthly"}
+		order := f.place(t, f.preview(t, product, "first"))
+		f.resolve(t, order.Id, "succeeded", "succeeded")
+
+		save := func() error {
+			_, err := f.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: f.catalog}, f.adminToken))
+			return err
+		}
+		f.catalog.Tiers[0].Offers[0].Price = "0"
+		requireErrorDetail(t, save(), "billing_offer_invalid")
+		f.catalog.Tiers[0].Offers = nil
+		if err := save(); err != nil {
+			t.Fatal(err)
+		}
+		public, err := f.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{}, f.buyer))
+		if err != nil || len(public.Msg.Catalog.Tiers) != 1 || public.Msg.Catalog.Tiers[0].Id != "pro" || len(public.Msg.Catalog.Tiers[0].Offers) != 0 {
+			t.Fatalf("catalog without offers: %v %v", public, err)
+		}
+		_, err = f.PreviewBillingOrder(ctx, preferenceRequest(&v1.PreviewBillingOrderRequest{Purchase: product}, f.buyer))
+		requireErrorDetail(t, err, "billing_offer_unavailable")
+		_, err = f.UpdateBillingPreferences(ctx, preferenceRequest(&v1.UpdateBillingPreferencesRequest{
+			Section: "renew", Preferences: &v1.BillingPreferences{AutoRenew: true, OfferId: product.OfferId},
+		}, f.buyer))
+		requireErrorDetail(t, err, "billing_offer_unavailable")
 	})
 }
 

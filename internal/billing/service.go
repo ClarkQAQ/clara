@@ -32,6 +32,7 @@ type Overview struct {
 	Currency     string           `json:"currency"`
 	Balance      string           `json:"balance"`
 	Subscription *Subscription    `json:"subscription,omitempty"`
+	DefaultPlan  *Subscription    `json:"default_plan,omitempty"`
 	Windows      []WindowOverview `json:"windows,omitempty"`
 }
 
@@ -86,6 +87,9 @@ func (s Service) EnsureCurrency(ctx context.Context) error {
 		if err := ensureCatalog(ctx, tx); err != nil {
 			return err
 		}
+		if err := upgradeCatalog(ctx, tx); err != nil {
+			return err
+		}
 		installation, err := tx.Installation.Get(ctx, installationID)
 		if err != nil {
 			return err
@@ -118,27 +122,36 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 	if err != nil {
 		return Overview{}, err
 	}
-	value := Overview{Currency: s.Currency, Balance: account.BillingBalance, Rights: settings.Base}
+	value := Overview{Currency: s.Currency, Balance: account.BillingBalance, Rights: settings.rights(nil)}
 	sub, err := latestSubscription(ctx, tx, account.ID)
-	if err != nil || sub == nil {
-		return value, err
-	}
-	value.Subscription = &Subscription{
-		ID: sub.ID, TierID: sub.TierID, TierName: sub.TierName,
-		StartsAt: sub.StartsAt, EndsAt: sub.EndsAt, DefaultDuration: durationFromMillis(sub.DefaultDurationMs),
-		Unlimited: sub.Unlimited, Active: isSubscriptionActive(sub, at),
-	}
-	if value.Subscription.Active {
-		value.Rights = settings.rights(sub)
-	}
-	if !value.Subscription.Active || sub.Unlimited {
-		return value, nil
-	}
-	windows, err := currentWindows(ctx, tx, sub.ID)
 	if err != nil {
 		return Overview{}, err
 	}
-	value.Subscription.BalanceOnly = len(windows) == 0
+	if sub != nil {
+		value.Subscription = &Subscription{
+			ID: sub.ID, TierID: sub.TierID, TierName: sub.TierName,
+			StartsAt: sub.StartsAt, EndsAt: sub.EndsAt, DefaultDuration: durationFromMillis(sub.DefaultDurationMs),
+			Unlimited: sub.Unlimited, Active: isSubscriptionActive(sub, at),
+		}
+	}
+	var windows []*ent.BillingWindow
+	plan := value.Subscription
+	if plan != nil && plan.Active {
+		value.Rights = settings.rights(sub)
+		if !plan.Unlimited {
+			windows, err = currentWindows(ctx, tx, sub.ID)
+		}
+	} else if tier, ok := settings.DefaultTier(); ok {
+		plan = &Subscription{TierID: tier.ID, TierName: tier.Name, StartsAt: account.CreatedAt, Active: true, Unlimited: tier.Unlimited}
+		value.DefaultPlan = plan
+		windows, err = defaultWindows(ctx, tx, account, tier, at, false)
+	} else {
+		return value, nil
+	}
+	if err != nil {
+		return Overview{}, err
+	}
+	plan.BalanceOnly = !plan.Unlimited && len(windows) == 0
 	for _, window := range windows {
 		start, period := windowTime(window, at)
 		used := window.Used
@@ -155,7 +168,7 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 			percent, _ = ratio.Mul(ratio, big.NewRat(100, 1)).Float64()
 		}
 		resets := start + period
-		if sub.EndsAt != noExpiration && resets >= sub.EndsAt {
+		if plan.EndsAt != noExpiration && resets >= plan.EndsAt {
 			resets = 0
 		}
 		value.Windows = append(value.Windows, WindowOverview{
@@ -276,7 +289,7 @@ func normalizeUpdate(input *AccountUpdate) (*big.Int, string, error) {
 }
 
 func latestSubscription(ctx context.Context, tx *ent.Tx, accountID string) (*ent.BillingSubscription, error) {
-	row, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID)).
+	row, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID), billingsubscription.IsDefaultEQ(false)).
 		Order(ent.Desc(billingsubscription.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil

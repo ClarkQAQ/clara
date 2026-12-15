@@ -758,6 +758,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "tier_id", Type: field.TypeString},
 		{Name: "tier_name", Type: field.TypeString},
+		{Name: "is_default", Type: field.TypeBool, Default: false},
 		{Name: "default_duration_ms", Type: field.TypeInt64},
 		{Name: "unlimited", Type: field.TypeBool},
 		{Name: "starts_at", Type: field.TypeInt64},
@@ -772,7 +773,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_subscriptions_accounts_billing_subscriptions",
-				Columns:    []*schema.Column{BillingSubscriptionsColumns[7]},
+				Columns:    []*schema.Column{BillingSubscriptionsColumns[8]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -781,12 +782,20 @@ var (
 			{
 				Name:    "billingsubscription_account_id_id",
 				Unique:  false,
-				Columns: []*schema.Column{BillingSubscriptionsColumns[7], BillingSubscriptionsColumns[0]},
+				Columns: []*schema.Column{BillingSubscriptionsColumns[8], BillingSubscriptionsColumns[0]},
 			},
 			{
 				Name:    "billingsubscription_tier_id_ends_at",
 				Unique:  false,
-				Columns: []*schema.Column{BillingSubscriptionsColumns[1], BillingSubscriptionsColumns[6]},
+				Columns: []*schema.Column{BillingSubscriptionsColumns[1], BillingSubscriptionsColumns[7]},
+			},
+			{
+				Name:    "billingsubscription_account_id_tier_id",
+				Unique:  true,
+				Columns: []*schema.Column{BillingSubscriptionsColumns[8], BillingSubscriptionsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "is_default",
+				},
 			},
 		},
 	}

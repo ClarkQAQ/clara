@@ -16,6 +16,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
 )
 
@@ -27,6 +28,7 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
+	billingfixture.Enable(t, database, 0)
 	store, err := blob.New(ctx, database, cfg)
 	if err != nil {
 		t.Fatal(err)

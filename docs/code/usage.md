@@ -24,6 +24,8 @@ Type `/` to open the two-column command menu. Use Up/Down to select, Tab to comp
 | Toggle Ultra with verification and continued execution | `/persistent` |
 | Review current Git changes without writing | `/review` |
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
+| Turn the latest Plan mode reply into a proposal | `/propose-plan` |
+| Browse execution checklist updates | `/checklist` |
 | Pause, resume, or discard a plan | `/pause`, `/continue`, or `/discard-plan` |
 | Queue follow-up instructions | `/follow TEXT` |
 | View connections or manage skills | `/mcp` or `/skills` |
@@ -49,7 +51,11 @@ The activity line above the composer shows waiting, execution, compaction, or re
 
 ## Agent and Plan modes
 
-New conversations start in Plan mode by default. Switch modes with Shift+Tab, `/agent`, or `/plan`. A completed proposal appears in a **Proposed Plan** card. Use Up/Down and Enter, or press 1–3, to approve it in the current conversation, approve it in a fresh conversation, or continue planning. Esc leaves the proposal available for review. Approval starts execution of that plan and keeps the input mode enabled.
+New conversations start in Plan mode by default. Switch modes with Shift+Tab, `/agent`, or `/plan`. A completed proposal appears in a **Proposed Plan** card. If the latest completed Plan mode reply is plain text, use `/propose-plan` to turn it into a proposal without another model call.
+
+Use Up/Down and Enter, or press 1–3, to approve the proposal in the current conversation, approve it in a fresh conversation, or continue planning. Esc leaves the proposal available for review. Approval records `Please implement the plan.` in the conversation that executes the plan. The Agent receives the full plan separately. To keep Plan mode for follow-ups, set [`disable_plan_mode_on_approval`](configuration.md#model-providers) to `false`.
+
+The latest execution checklist in a turn shows each step and its status. Earlier updates collapse to a single line. Open `/checklist` during or after execution, switch versions with Left/Right, scroll with Up/Down, and press Esc to return.
 
 In both modes, file tools and Shell use the current user's OS permissions and can reach outside the project. Plan mode allows file searches, read-only MCP calls, Shell, SSH and delegation for investigation. Plan instructions limit commands to exploration, including diagnostics, tests and builds that preserve source files and task state. Clara blocks dedicated write tools at dispatch. The tool catalog stays the same when switching modes.
 
@@ -89,7 +95,7 @@ Run `clara-code resume --cwd /path/to/project` to reopen a conversation from a t
 
 Clara stores sessions and turns in `sessions.sqlite3` in the data directory. A blank conversation stays in memory until you submit a message. Clara upgrades existing SQLite databases in place when it opens them. Legacy JSON files under `sessions/` and `turns/` stay on disk. Session discovery and resume use the SQLite database. Each session has its own lock, so separate processes can open different sessions in the same project. Closing a session ends its running subagents and Shell processes.
 
-An approved plan continues until its acceptance conditions are verified or a blocker requires attention. Interrupting execution or turning off Plan mode pauses it. Enable Plan mode and use `/continue` to resume. If a newer proposal is waiting, approve it to replace the paused plan or use `/discard-plan` before resuming the earlier plan. Mode, proposal and execution status survive app restarts. A fork carries the transcript and starts its own workflow.
+An approved plan continues until its acceptance conditions are verified or a blocker requires attention. Use `/pause` or Esc to pause execution. Manually turning off Plan mode during execution also pauses it. Use `/continue` in either mode to resume a paused or blocked plan. If a newer proposal is waiting, approve it to replace the paused plan or use `/discard-plan` before resuming the earlier plan. Mode, proposal and execution status survive app restarts. A fork carries the transcript and starts its own workflow.
 
 Submitted prompts and slash commands are saved in `history.jsonl` in the data directory and loaded on startup for Up/Down recall across conversations. Menu commands record their canonical form, such as `/status` for `/sta`. Clara collapses consecutive identical inputs and omits `/clear`. Each JSONL record contains `session_id`, an RFC3339 `ts`, `text`, kind, and optional attachment references. The file uses private permissions, process locking, and atomic replacement. It retains up to 1000 entries and 4 MiB. Clara reports malformed records and still loads valid ones. Command dispatch and drafts survive history write failures.
 
@@ -145,7 +151,7 @@ Select Ultra or Persistent ∞ in the Agent step of `/model` or use the correspo
 
 Ultra directs the Agent to give independent work to multiple children in parallel and integrate their changes. Persistent inherits this strategy and tracks acceptance criteria. A fresh verifier can inspect files and run checks before the answer is shown. If work remains, the Agent prioritizes follow-ups with the original children, delegates independent fixes in parallel and checks the integrated result again in the same turn. A required decision or concrete blocker can end the turn. In Plan mode, both settings delegate investigation only and require approval before implementation.
 
-Keep Clara Code running during a timed wait. After closing the process, reopen the session and use `/continue` in Persistent execution mode to resume unfinished work. For a paused approved plan, use `/continue` in Plan mode.
+Keep Clara Code running during a timed wait. After closing the process, reopen the session and use `/continue` in Persistent execution mode to resume unfinished work. A paused or blocked approved plan takes priority.
 
 ## Delegated tasks
 

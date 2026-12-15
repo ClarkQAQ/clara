@@ -22,7 +22,6 @@ export function subscriptionInput(draft: SubscriptionTier, form: FormData) {
 
 export function validateSubscription(tier: SubscriptionTier) {
   if (!tier.name) throw new DisplayError('请填写档位名称')
-  if (tier.published && !tier.offers.length) throw new DisplayError('上架前请添加售价')
   if (tier.offers.some(offer => !offer.name || !/[1-9]/.test(offer.price))) {
     throw new DisplayError('请为每个购买期限填写名称和大于零的售价')
   }
@@ -30,12 +29,14 @@ export function validateSubscription(tier: SubscriptionTier) {
   if (tier.windows.some(window => !window.name)) throw new DisplayError('请填写额度名称')
 }
 
-export function saveTier(catalog: BillingCatalog, tier: SubscriptionTier) {
+export function saveTier(catalog: BillingCatalog, tier: SubscriptionTier, isDefault = catalog.defaultTierId === tier.id) {
   const tiers = catalog.tiers.slice()
   const index = tiers.findIndex(item => item.id === tier.id)
   if (index < 0) tiers.push(tier)
   else tiers[index] = tier
-  const defaultTierId = tier.archived && catalog.defaultTierId === tier.id ? '' : catalog.defaultTierId
+  let defaultTierId = catalog.defaultTierId
+  if (isDefault && !tier.archived) defaultTierId = tier.id
+  else if (defaultTierId === tier.id) defaultTierId = ''
   return {...catalog, defaultTierId, tiers}
 }
 

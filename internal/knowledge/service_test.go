@@ -18,6 +18,7 @@ import (
 	"clara/internal/db/ent/wikirevision"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
 	"clara/internal/testutil/sharefixture"
 
@@ -37,8 +38,9 @@ func wikiFixture(t *testing.T, databaseURL string, quota int64) *Service {
 			t.Fatal(err)
 		}
 	}
+	billingfixture.Enable(t, database, quota)
 	storage, err := blob.New(t.Context(), database, config.Env{DataRoot: root, BlobBackend: "localfs",
-		MaxFileBytes: 1 << 20, QuotaStorageBytes: quota, TrashRetention: time.Hour})
+		MaxFileBytes: 1 << 20, TrashRetention: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}

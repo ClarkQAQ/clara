@@ -18,6 +18,8 @@ const (
 	FieldTierID = "tier_id"
 	// FieldTierName holds the string denoting the tier_name field in the database.
 	FieldTierName = "tier_name"
+	// FieldIsDefault holds the string denoting the is_default field in the database.
+	FieldIsDefault = "is_default"
 	// FieldDefaultDurationMs holds the string denoting the default_duration_ms field in the database.
 	FieldDefaultDurationMs = "default_duration_ms"
 	// FieldUnlimited holds the string denoting the unlimited field in the database.
@@ -54,6 +56,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldTierID,
 	FieldTierName,
+	FieldIsDefault,
 	FieldDefaultDurationMs,
 	FieldUnlimited,
 	FieldStartsAt,
@@ -69,6 +72,11 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultIsDefault holds the default value on creation for the "is_default" field.
+	DefaultIsDefault bool
+)
 
 // OrderOption defines the ordering options for the BillingSubscription queries.
 type OrderOption func(*sql.Selector)
@@ -91,6 +99,11 @@ func ByTierID(opts ...sql.OrderTermOption) OrderOption {
 // ByTierName orders the results by the tier_name field.
 func ByTierName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTierName, opts...).ToFunc()
+}
+
+// ByIsDefault orders the results by the is_default field.
+func ByIsDefault(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIsDefault, opts...).ToFunc()
 }
 
 // ByDefaultDurationMs orders the results by the default_duration_ms field.

@@ -16,6 +16,7 @@ import (
 	"clara/internal/db/entstore"
 	"clara/internal/id"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -38,8 +39,15 @@ func openBlobTestDB(t *testing.T, root string) *entstore.Store {
 
 func testLibrary(t *testing.T, quota int64) (*Store, *entstore.Store) {
 	t.Helper()
+	store, database := newTestLibrary(t)
+	billingfixture.Enable(t, database, quota)
+	return store, database
+}
+
+func newTestLibrary(t *testing.T) (*Store, *entstore.Store) {
+	t.Helper()
 	ctx := t.Context()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, QuotaStorageBytes: quota, TrashRetention: 2 * time.Hour}
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, TrashRetention: 2 * time.Hour}
 	database := openBlobTestDB(t, cfg.DataRoot)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@example.test"); err != nil {

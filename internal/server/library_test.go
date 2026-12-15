@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/agent"
+	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
@@ -21,6 +23,7 @@ import (
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
 )
 
@@ -58,18 +61,24 @@ type libraryFixture struct {
 func testLibrary(t *testing.T, quota int64) libraryFixture {
 	t.Helper()
 	ctx := t.Context()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, QuotaStorageBytes: quota, SessionTTL: time.Hour}
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
-	return testLibraryWithStore(t, cfg, database)
+	return newLibraryFixture(t, cfg, database, quota)
 }
 
 func testLibraryWithStore(t *testing.T, cfg config.Env, database *entstore.Store) libraryFixture {
 	t.Helper()
+	return newLibraryFixture(t, cfg, database, 0)
+}
+
+func newLibraryFixture(t *testing.T, cfg config.Env, database *entstore.Store, quota int64) libraryFixture {
+	t.Helper()
 	ctx := t.Context()
+	billingfixture.Enable(t, database, quota)
 	if cfg.SecretsConfigKey == "" {
 		cfg.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	}
@@ -104,6 +113,33 @@ func (f libraryFixture) request(t *testing.T, account, method, route string, bod
 		t.Fatalf("%s %s: got %d, want %d (%q)", method, route, response.Code, want, response.Body.String())
 	}
 	return response
+}
+
+func TestUsageDistinguishesDisabledAndUnlimitedStorage(t *testing.T) {
+	ctx := t.Context()
+	fixture := testLibrary(t, 0)
+	app := fixture.app
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
+	if err := app.Blobs.Write(ctx, "one", "/data", []byte("abc"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	check := func(disabled bool) {
+		t.Helper()
+		usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, fixture.token["one"]))
+		if err != nil || usage.Msg.StorageBytes != 3 || usage.Msg.StorageQuota != 0 || usage.Msg.StorageDisabled != disabled {
+			t.Fatalf("storage disabled = %v, usage = %v, %v", disabled, usage, err)
+		}
+	}
+	check(false)
+	catalog, err := app.billingService().Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog.DefaultTierID = ""
+	if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
 }
 
 func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {

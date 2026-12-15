@@ -14,7 +14,6 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/authzen"
-	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
@@ -132,10 +131,6 @@ func (s Service) createAccountInTx(ctx context.Context, tx *ent.Tx, timezone str
 	if err != nil {
 		return nil, err
 	}
-	settings, err := (billing.Service{DB: s.DB}).CatalogInTx(ctx, tx, true)
-	if err != nil {
-		return nil, err
-	}
 	create := tx.Account.Create().SetID(id.New("account")).SetPasswordHash(credentials.passwordHash).
 		SetAdmin(!anyAccount).SetCreatedAt(time.Now().UnixMilli())
 	if credentials.email != "" {
@@ -152,9 +147,6 @@ func (s Service) createAccountInTx(ctx context.Context, tx *ent.Tx, timezone str
 		if err := tx.AccountPreference.Create().SetAccountID(created.ID).SetCalendarTimezone(timezone).Exec(ctx); err != nil {
 			return nil, err
 		}
-	}
-	if err := billing.AssignDefault(ctx, tx, settings, created.ID, created.CreatedAt); err != nil {
-		return nil, err
 	}
 	if _, err := s.createAPIKey(ctx, tx, created.ID); err != nil {
 		return nil, err

@@ -72,6 +72,20 @@ func (_u *BillingSubscriptionUpdate) SetNillableTierName(v *string) *BillingSubs
 	return _u
 }
 
+// SetIsDefault sets the "is_default" field.
+func (_u *BillingSubscriptionUpdate) SetIsDefault(v bool) *BillingSubscriptionUpdate {
+	_u.mutation.SetIsDefault(v)
+	return _u
+}
+
+// SetNillableIsDefault sets the "is_default" field if the given value is not nil.
+func (_u *BillingSubscriptionUpdate) SetNillableIsDefault(v *bool) *BillingSubscriptionUpdate {
+	if v != nil {
+		_u.SetIsDefault(*v)
+	}
+	return _u
+}
+
 // SetDefaultDurationMs sets the "default_duration_ms" field.
 func (_u *BillingSubscriptionUpdate) SetDefaultDurationMs(v int64) *BillingSubscriptionUpdate {
 	_u.mutation.ResetDefaultDurationMs()
@@ -260,6 +274,9 @@ func (_u *BillingSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.TierName(); ok {
 		_spec.SetField(billingsubscription.FieldTierName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.IsDefault(); ok {
+		_spec.SetField(billingsubscription.FieldIsDefault, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.DefaultDurationMs(); ok {
 		_spec.SetField(billingsubscription.FieldDefaultDurationMs, field.TypeInt64, value)
 	}
@@ -415,6 +432,20 @@ func (_u *BillingSubscriptionUpdateOne) SetTierName(v string) *BillingSubscripti
 func (_u *BillingSubscriptionUpdateOne) SetNillableTierName(v *string) *BillingSubscriptionUpdateOne {
 	if v != nil {
 		_u.SetTierName(*v)
+	}
+	return _u
+}
+
+// SetIsDefault sets the "is_default" field.
+func (_u *BillingSubscriptionUpdateOne) SetIsDefault(v bool) *BillingSubscriptionUpdateOne {
+	_u.mutation.SetIsDefault(v)
+	return _u
+}
+
+// SetNillableIsDefault sets the "is_default" field if the given value is not nil.
+func (_u *BillingSubscriptionUpdateOne) SetNillableIsDefault(v *bool) *BillingSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetIsDefault(*v)
 	}
 	return _u
 }
@@ -636,6 +667,9 @@ func (_u *BillingSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *Bil
 	}
 	if value, ok := _u.mutation.TierName(); ok {
 		_spec.SetField(billingsubscription.FieldTierName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.IsDefault(); ok {
+		_spec.SetField(billingsubscription.FieldIsDefault, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.DefaultDurationMs(); ok {
 		_spec.SetField(billingsubscription.FieldDefaultDurationMs, field.TypeInt64, value)

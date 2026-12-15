@@ -16,6 +16,7 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -89,6 +90,7 @@ func testTelegramRoundTrip(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	defer database.Close()
+	billingfixture.Enable(t, database, 0)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)

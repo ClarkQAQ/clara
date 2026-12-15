@@ -123,11 +123,10 @@ type Env struct {
 	WebSessionKey string `env:"WEB_SESSION_KEY" envDefault:""`
 
 	// Programmatic defaults for services constructed without a runtime settings store.
-	Registration      bool
-	SessionTTL        time.Duration
-	TrashRetention    time.Duration
-	MaxFileBytes      int64
-	QuotaStorageBytes int64
+	Registration   bool
+	SessionTTL     time.Duration
+	TrashRetention time.Duration
+	MaxFileBytes   int64
 }
 
 func (e Env) NostrAuthZENConfigured() bool {

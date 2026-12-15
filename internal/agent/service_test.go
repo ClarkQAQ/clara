@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/ent/residentevent"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 )
 
@@ -42,6 +43,7 @@ func testServiceWithDatabase(t *testing.T, database *entstore.Store, cfg config.
 	t.Helper()
 	ctx := t.Context()
 	t.Cleanup(func() { database.Close() })
+	billingfixture.Enable(t, database, 0)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)

@@ -148,6 +148,7 @@ type Config struct {
 	ReasoningEffort           model.ReasoningEffort `toml:"model_reasoning_effort"`
 	PlanEffort                model.ReasoningEffort `toml:"plan_mode_reasoning_effort"`
 	DefaultPlanMode           *bool                 `toml:"default_plan_mode"`
+	DisablePlanModeOnApproval *bool                 `toml:"disable_plan_mode_on_approval"`
 	AutoCompactContextPercent int                   `toml:"auto_compact_context_percent"`
 	Providers                 map[string]Provider   `toml:"model_providers"`
 	MCP                       map[string]MCP        `toml:"mcp_servers"`

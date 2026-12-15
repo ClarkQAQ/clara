@@ -22,6 +22,7 @@ import (
 
 	"clara/internal/config"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 )
 
 func TestS3CompatibleRoundTrip(t *testing.T) {
@@ -73,6 +74,7 @@ func TestS3CompatibleRoundTrip(t *testing.T) {
 	cfg.DataRoot = t.TempDir()
 	cfg.MaxFileBytes = 1 << 20
 	database := openBlobTestDB(t, cfg.DataRoot)
+	billingfixture.Enable(t, database, 0)
 	if err := testutil.Account(ctx, database, "one", "one@test.local"); err != nil {
 		t.Fatal(err)
 	}

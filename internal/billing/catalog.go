@@ -17,17 +17,36 @@ import (
 
 const catalogID int64 = 1
 
-func defaultCatalog() Settings {
-	return Settings{Base: Rights{PersonalAgent: true, StorageBytes: 256 << 20}}
-}
-
 func ensureCatalog(ctx context.Context, tx *ent.Tx) error {
-	raw, err := json.Marshal(defaultCatalog())
+	raw, err := json.Marshal(Settings{})
 	if err != nil {
 		return err
 	}
 	return tx.BillingCatalog.Create().SetID(catalogID).SetSettings(raw).
 		OnConflictColumns(billingcatalog.FieldID).Ignore().Exec(ctx)
+}
+
+func upgradeCatalog(ctx context.Context, tx *ent.Tx) error {
+	row, err := tx.BillingCatalog.Get(ctx, catalogID)
+	if err != nil {
+		return err
+	}
+	var settings Settings
+	if err := json.Unmarshal(row.Settings, &settings); err != nil {
+		return err
+	}
+	if settings.LegacyBase == nil && settings.LegacyDefaultTierID == "" {
+		return nil
+	}
+	if err := settings.Normalize(); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	// Keep the revision used by pending orders. Prices and offers are unchanged.
+	return tx.BillingCatalog.UpdateOneID(catalogID).SetSettings(raw).Exec(ctx)
 }
 
 func loadCatalog(ctx context.Context, tx *ent.Tx) (Settings, error) {
@@ -41,7 +60,7 @@ func readCatalog(ctx context.Context, client *ent.Client, lock bool) (Settings, 
 	}
 	row, err := q.Only(ctx)
 	if ent.IsNotFound(err) {
-		return Settings{Base: Rights{PersonalAgent: true, StorageBytes: -1}}, nil
+		return Settings{}, nil
 	}
 	if err != nil {
 		return Settings{}, err
@@ -52,11 +71,7 @@ func readCatalog(ctx context.Context, client *ent.Client, lock bool) (Settings, 
 }
 
 func (s Service) CatalogInTx(ctx context.Context, tx *ent.Tx, lock bool) (Settings, error) {
-	settings, err := readCatalog(ctx, tx.Client(), lock && s.DB.Dialect() == dialect.Postgres)
-	if settings.Base.StorageBytes < 0 {
-		settings = defaultCatalog()
-	}
-	return settings, err
+	return readCatalog(ctx, tx.Client(), lock && s.DB.Dialect() == dialect.Postgres)
 }
 
 func (s Service) accountSettings(ctx context.Context, tx *ent.Tx) (Settings, error) {
@@ -64,11 +79,7 @@ func (s Service) accountSettings(ctx context.Context, tx *ent.Tx) (Settings, err
 }
 
 func (s Service) Catalog(ctx context.Context) (Settings, error) {
-	value, err := readCatalog(ctx, s.DB.Client, false)
-	if value.Base.StorageBytes < 0 {
-		value = defaultCatalog()
-	}
-	return value, err
+	return readCatalog(ctx, s.DB.Client, false)
 }
 
 func (s Service) SaveCatalog(ctx context.Context, actor audit.Actor, revision int64, input Settings) (Settings, error) {
@@ -120,39 +131,21 @@ func (s Service) RestoreCatalog(ctx context.Context, tx *ent.Tx, before, input S
 	return next, nil
 }
 
-func (s Settings) TierRights(tier Tier) Rights {
-	rights := tier.Rights
-	if rights.Search.Inherit {
-		rights.Search = s.Base.Search
-	}
-	if rights.Speech.Inherit {
-		rights.Speech = s.Base.Speech
-	}
-	if rights.Document.Inherit {
-		rights.Document = s.Base.Document
-	}
-	if rights.ASR == nil || rights.ASR.Inherit {
-		rights.ASR = s.Base.ASR
-	}
-	if tier.InheritStorage {
-		rights.StorageBytes = s.Base.StorageBytes
-	}
-	return rights
-}
-
 func (s Settings) rights(sub *ent.BillingSubscription) Rights {
+	id := s.DefaultTierID
 	if sub != nil {
-		if tier, ok := s.tier(sub.TierID); ok {
-			return s.TierRights(tier)
-		}
+		id = sub.TierID
 	}
-	return s.Base
+	if tier, ok := s.tier(id); ok {
+		return tier.Rights
+	}
+	return Rights{StorageDisabled: true}
 }
 
 func ResolveRights(ctx context.Context, client *ent.Client, accountID string, at int64) (Rights, error) {
 	settings, err := readCatalog(ctx, client, false)
 	if err != nil || len(settings.Tiers) == 0 {
-		return settings.Base, err
+		return settings.rights(nil), err
 	}
 	sub, err := client.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(accountID), subscriptionActiveAt(at)).
 		Order(ent.Desc(billingsubscription.FieldID)).First(ctx)
@@ -168,15 +161,15 @@ func PersonalAgentAccounts(ctx context.Context, client *ent.Client, at int64) (p
 	if err != nil {
 		return nil, err
 	}
-	var differing []string
+	var enabled []string
 	for _, tier := range settings.Tiers {
-		if tier.Rights.PersonalAgent != settings.Base.PersonalAgent {
-			differing = append(differing, tier.ID)
+		if tier.Rights.PersonalAgent {
+			enabled = append(enabled, tier.ID)
 		}
 	}
-	filter := account.HasBillingSubscriptionsWith(subscriptionActiveAt(at), billingsubscription.TierIDIn(differing...))
-	if settings.Base.PersonalAgent {
-		return account.Not(filter), nil
+	filter := account.HasBillingSubscriptionsWith(subscriptionActiveAt(at), billingsubscription.TierIDIn(enabled...))
+	if settings.rights(nil).PersonalAgent {
+		filter = account.Or(filter, account.Not(account.HasBillingSubscriptionsWith(subscriptionActiveAt(at))))
 	}
 	return filter, nil
 }

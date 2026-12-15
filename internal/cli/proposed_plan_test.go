@@ -19,12 +19,16 @@ import (
 )
 
 func TestPlanImplementationPTY(t *testing.T) {
-	for _, fresh := range []bool{false, true} {
-		name := "keep context"
-		if fresh {
-			name = "fresh context"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		fresh, keepMode bool
+	}{
+		{"keep context", false, false},
+		{"fresh context", true, false},
+		{"keep plan mode", false, true},
+		{"fresh context in plan mode", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			requests := make(chan string, 8)
 			finishFirst := make(chan struct{})
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,9 +52,11 @@ func TestPlanImplementationPTY(t *testing.T) {
 					flush.Flush()
 				}
 				switch {
+				case strings.Contains(string(body), "Check follow-up mode"):
+					send("Follow-up received.")
 				case strings.Contains(string(body), "fixture_plan_completion") && strings.Contains(string(body), `"role":"tool"`):
 					send("Implementation started.")
-				case strings.Contains(string(body), "Implement the approved plan"):
+				case strings.Contains(string(body), "Please implement the plan."):
 					fmt.Fprint(w, "data: "+`{"id":"plan","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"fixture_plan_completion","type":"function","function":{"name":"update_plan","arguments":"{\"status\":\"completed\",\"summary\":\"Verification passed\",\"plan\":[{\"step\":\"Run verification\",\"status\":\"completed\"}]}"} }]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
 					flush.Flush()
 					return
@@ -90,7 +96,11 @@ func TestPlanImplementationPTY(t *testing.T) {
 				}
 			}
 
-			p := startConfiguredPTY(t, home, "--cwd", cwd)
+			args := []string{"--cwd", cwd}
+			if tc.keepMode {
+				args = append(args, "-c", "disable_plan_mode_on_approval=false")
+			}
+			p := startConfiguredPTY(t, home, args...)
 			p.await(t, 0, "Ready")
 			p.await(t, 0, "Plan mode (Shift+Tab to cycle)")
 			p.send(t, "Original planning context\r")
@@ -138,31 +148,68 @@ func TestPlanImplementationPTY(t *testing.T) {
 			}
 			p.await(t, mark, "# Revised plan")
 			p.await(t, mark, "Implement this plan?")
-			if fresh {
+			mark = len(p.output())
+			if tc.fresh {
 				p.send(t, "\x1b[B\r")
 			} else {
 				p.send(t, "\r")
 			}
 			request := nextRequest()
-			if !strings.Contains(request, `"name":"write"`) || !strings.Contains(request, "Implement the approved plan") ||
+			if !strings.Contains(request, `"name":"write"`) || strings.Count(request, "Please implement the plan.") != 1 ||
 				strings.LastIndex(request, "Current mode: execute") <= strings.LastIndex(request, "Current mode: plan") {
 				t.Fatal("approval did not start an Agent turn")
 			}
-			if strings.Contains(request, "Original planning context") == fresh || !strings.Contains(request, "# Revised plan") {
-				t.Fatalf("implementation received the wrong context (fresh=%v): %s", fresh, request)
+			if strings.Contains(request, "Original planning context") == tc.fresh || !strings.Contains(request, "# Revised plan") {
+				t.Fatalf("implementation received the wrong context (fresh=%v): %s", tc.fresh, request)
+			}
+			p.await(t, mark, "Please implement the plan.")
+			if request := nextRequest(); !strings.Contains(request, "fixture_plan_completion") {
+				t.Fatal("missing plan completion result")
 			}
 			p.await(t, mark, "Implementation started.")
-			p.await(t, strings.LastIndex(p.output(), "Implementation started."), "Ready")
-			p.await(t, mark, "Plan mode · Completed")
+			p.await(t, strings.LastIndex(p.output(), "Implementation started."), "Plan completed")
+			p.await(t, strings.LastIndex(p.output(), "Plan completed"), "Ready")
+			if strings.Contains(p.output()[mark:], "Plan mode · Completed") {
+				t.Fatal("completion remained in the status line")
+			}
 			items, err = session.List(home, space.Root)
 			count := 1
-			if fresh {
+			if tc.fresh {
 				count++
 			}
 			if err != nil || len(items) != count {
 				t.Fatalf("sessions after approval: %+v, %v", items, err)
 			}
-			if fresh {
+			var target string
+			for _, item := range items {
+				source := tc.fresh && item.ID == original
+				if item.PendingPlan != nil || item.PlanMode == nil || *item.PlanMode != (source || tc.keepMode) {
+					t.Fatalf("unexpected saved state after approval: %+v", item)
+				}
+				if !source {
+					target = item.ID
+				}
+			}
+			mark = len(p.output())
+			p.send(t, "Check follow-up mode\r")
+			follow := nextRequest()
+			if (strings.LastIndex(follow, "Current mode: plan") > strings.LastIndex(follow, "Current mode: execute")) != tc.keepMode {
+				t.Fatalf("wrong follow-up mode, expected Plan mode = %t", tc.keepMode)
+			}
+			p.await(t, mark, "Follow-up received.")
+			p.await(t, strings.LastIndex(p.output(), "Follow-up received."), "Ready")
+			mark = len(p.output())
+			p.send(t, "/new\r")
+			p.await(t, mark, "New conversation ·")
+			mark = len(p.output())
+			p.send(t, "/resume "+target+"\r")
+			p.await(t, mark, "Please implement the plan.")
+			p.await(t, mark, "Plan completed")
+			p.await(t, strings.LastIndex(p.output(), "Plan completed"), "Ready")
+			if replay := p.output()[mark:]; strings.Contains(replay, "Implement this plan?") || strings.Contains(replay, "Implement the approved plan") {
+				t.Fatalf("replay reopened approval or showed the legacy prompt: %q", replay)
+			}
+			if tc.fresh {
 				resumed := startConfiguredPTY(t, home, "--cwd", cwd, "resume", original)
 				resumed.await(t, 0, "# Revised plan")
 				resumed.await(t, 0, "Ready")

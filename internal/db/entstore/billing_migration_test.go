@@ -58,21 +58,19 @@ func checkBillingMigration(t *testing.T, dsn string) {
 			t.Fatal(err)
 		}
 		var value struct {
-			Base struct {
-				Personal bool  `json:"personal_agent"`
-				Storage  int64 `json:"storage_bytes"`
-			} `json:"base"`
-			Default string `json:"default_tier_id"`
+			Base    json.RawMessage `json:"base"`
+			Default string          `json:"default_tier_id"`
 			Tiers   []struct {
 				ID       string `json:"id"`
 				Duration int64  `json:"default_duration_ns"`
 				Inherit  bool   `json:"inherit_storage"`
 				Rights   struct {
-					Personal bool `json:"personal_agent"`
+					Personal bool  `json:"personal_agent"`
+					Storage  int64 `json:"storage_bytes"`
 				} `json:"rights"`
 			} `json:"tiers"`
 		}
-		if err := json.Unmarshal(row.Settings, &value); err != nil || !value.Base.Personal || value.Base.Storage != 321 || value.Default != "pro" || len(value.Tiers) != 1 || value.Tiers[0].ID != "pro" || value.Tiers[0].Duration != 31536000000000000 || !value.Tiers[0].Inherit || !value.Tiers[0].Rights.Personal {
+		if err := json.Unmarshal(row.Settings, &value); err != nil || value.Base != nil || value.Default != "" || len(value.Tiers) != 1 || value.Tiers[0].ID != "pro" || value.Tiers[0].Duration != 31536000000000000 || value.Tiers[0].Inherit || value.Tiers[0].Rights.Storage != 321 || !value.Tiers[0].Rights.Personal {
 			t.Fatalf("billing catalog after migration = %s, %v", row.Settings, err)
 		}
 		if settings, err := upgraded.RuntimeSetting.Get(ctx, 1); err != nil || settings.Revision != 5 || settings.MaxConcurrentTurns != 6 {
