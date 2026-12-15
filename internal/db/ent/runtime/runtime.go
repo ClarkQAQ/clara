@@ -21,6 +21,7 @@ import (
 	"clara/internal/db/ent/billingcharge"
 	"clara/internal/db/ent/billingorder"
 	"clara/internal/db/ent/billingpreference"
+	"clara/internal/db/ent/billingsubscription"
 	"clara/internal/db/ent/billingwindow"
 	"clara/internal/db/ent/blob"
 	"clara/internal/db/ent/blobtransfer"
@@ -492,6 +493,12 @@ func init() {
 	billingpreferenceDescCheckBalance := billingpreferenceFields[13].Descriptor()
 	// billingpreference.DefaultCheckBalance holds the default value on creation for the check_balance field.
 	billingpreference.DefaultCheckBalance = billingpreferenceDescCheckBalance.Default.(bool)
+	billingsubscriptionFields := schema.BillingSubscription{}.Fields()
+	_ = billingsubscriptionFields
+	// billingsubscriptionDescIsDefault is the schema descriptor for is_default field.
+	billingsubscriptionDescIsDefault := billingsubscriptionFields[4].Descriptor()
+	// billingsubscription.DefaultIsDefault holds the default value on creation for the is_default field.
+	billingsubscription.DefaultIsDefault = billingsubscriptionDescIsDefault.Default.(bool)
 	billingwindowFields := schema.BillingWindow{}.Fields()
 	_ = billingwindowFields
 	// billingwindowDescUsed is the schema descriptor for used field.

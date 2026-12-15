@@ -31,9 +31,10 @@ func TestSubscriptionModelVisibilityAndExpiry(t *testing.T) {
 		}
 	}
 	catalog := billing.Service{DB: s.DB}
-	if _, err := catalog.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{
+	settings, err := catalog.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{
 		Tiers: []billing.Tier{{ID: "plus", Name: "Plus", Unlimited: true, NoExpiration: true, Rights: billing.Rights{ModelIDs: []string{"private"}}}},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	sub, err := s.DB.BillingSubscription.Create().SetAccountID("subscriber").SetTierID("plus").SetTierName("Plus").
@@ -79,6 +80,12 @@ func TestSubscriptionModelVisibilityAndExpiry(t *testing.T) {
 			t.Fatalf("unpriced model after expiry: %d %s", out.Code, out.Body.String())
 		}
 	}
+	settings.DefaultTierID = "plus"
+	if _, err := catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings); err != nil {
+		t.Fatal(err)
+	}
+	check("subscriber", 2, "private")
+	check("other", 2, "private")
 	channels, models := exportRouting(t, s, true, true)
 	target := backupRelay(t, 2, "")
 	if err := applyRouting(t, target, channels, models, false, ""); err != nil {

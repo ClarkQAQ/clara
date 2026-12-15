@@ -143,18 +143,21 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		if file.Catalog == nil {
 			file.Catalog = &billing.Settings{}
 		}
-		file.Catalog.Base = billing.Rights{PersonalAgent: true, StorageBytes: 256 << 20}
+		limit := int64(256 << 20)
 		if v.Storage.Quota != nil {
-			file.Catalog.Base.StorageBytes = *v.Storage.Quota
+			limit = *v.Storage.Quota
 		}
 		for i := range file.Catalog.Tiers {
 			tier := &file.Catalog.Tiers[i]
 			tier.Rights.PersonalAgent = true
-			tier.InheritStorage = true
+			tier.Rights.StorageBytes = limit
 		}
 		v.Billing = nil
 		v.Storage.Quota = nil
 		v.Agent.MonthlyQuota = 0
+	}
+	if file.Catalog != nil {
+		file.Catalog.UpgradeLegacy()
 	}
 	return file, nil
 }

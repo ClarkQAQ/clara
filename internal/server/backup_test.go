@@ -31,7 +31,6 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil/postgresfixture"
-	"clara/internal/toolchannel"
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
 )
@@ -169,10 +168,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := source.billingService().SaveCatalog(ctx, actor, 0, billing.Settings{
-			Base:          billing.Rights{Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}, ASR: &billing.ToolRight{ChannelID: asr.Msg.Channel.Id}},
 			DefaultTierID: "welcome",
 			Tiers: []billing.Tier{
-				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true, Rights: billing.Rights{ASR: &billing.ToolRight{}}},
+				{ID: "welcome", Name: "Welcome", NoExpiration: true, Unlimited: true, Rights: billing.Rights{Document: billing.ToolRight{ChannelID: doc.Msg.Channel.Id}, ASR: &billing.ToolRight{ChannelID: asr.Msg.Channel.Id}}},
 			},
 		}); err != nil {
 			t.Fatal(err)
@@ -295,8 +293,8 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if c, err := tools.Resolve(ctx, targetAdmin.ID, "asr"); err != nil || c.Secret != "backup-asr-key" || c.Price != "2.5" {
 			t.Fatalf("ASR channel not restored: %v", err)
 		}
-		if _, err := tools.Resolve(ctx, member.ID, "asr"); !errors.Is(err, toolchannel.ErrUnavailable) {
-			t.Fatalf("explicitly disabled ASR was not restored: %v", err)
+		if ch, err := tools.Resolve(ctx, member.ID, "asr"); err != nil || ch.ID != asr.Msg.Channel.Id {
+			t.Fatalf("default ASR channel was not restored: %v", err)
 		}
 
 		catalogPreview := readBackupTestPreview(t, backupUploadRequest(t, to, "preview", targetToken, data, catalogOnly, false, ""), http.StatusOK, "")
@@ -315,9 +313,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if value, err := target.Auth.Login(ctx, member.Email, "backup-test-password"); err != nil || value.ID != member.ID {
 			t.Fatalf("restored account cannot sign in: %v", err)
 		}
-		if value, err := target.billingService().Overview(ctx, member.ID); err != nil || value.Subscription == nil ||
-			value.Subscription.TierID != "welcome" || value.Subscription.EndsAt != 0 || !value.Subscription.Active {
-			t.Fatalf("restored account did not receive restored default tier: %+v, %v", value.Subscription, err)
+		if value, err := target.billingService().Overview(ctx, member.ID); err != nil || value.Subscription != nil ||
+			value.DefaultPlan == nil || value.DefaultPlan.TierID != "welcome" || !value.DefaultPlan.Unlimited {
+			t.Fatalf("restored account did not receive restored default tier: %+v, %v", value, err)
 		}
 		if _, err := target.Blobs.Scope(blob.Instructions).Read(ctx, member.ID, blob.InstructionsPath); err != nil {
 			t.Fatalf("restored account is missing default instructions: %v", err)
@@ -390,18 +388,11 @@ func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
 		}
 		catalog.Tiers[0].DefaultDuration = 2 * time.Hour
 		save()
-		stale := readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, before.Fingerprint), http.StatusConflict, "backup_changed")
-		if stale.Fingerprint == before.Fingerprint {
-			t.Fatal("default tier settings did not change the preview fingerprint")
-		}
-		startedAt := time.Now().UnixMilli()
-		readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, stale.Fingerprint), http.StatusOK, "")
+		readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, true, before.Fingerprint), http.StatusOK, "")
 
 		value, err := app.billingService().Overview(ctx, importedID)
-		subscription := value.Subscription
-		if err != nil || subscription == nil || subscription.TierID != "local" || !subscription.Active ||
-			subscription.StartsAt < startedAt || subscription.EndsAt-subscription.StartsAt != (2*time.Hour).Milliseconds() {
-			t.Fatalf("imported account default subscription = %+v, %v", subscription, err)
+		if err != nil || value.Subscription != nil || value.DefaultPlan == nil || value.DefaultPlan.TierID != "local" {
+			t.Fatalf("imported account default plan = %+v, %v", value, err)
 		}
 		if updated, err := db.Account.Get(ctx, existing.ID); err != nil || updated.DisplayName != "Restored" {
 			t.Fatalf("existing account was not overwritten: %v, %v", updated, err)
@@ -459,13 +450,36 @@ func TestLegacyBillingBackup(t *testing.T) {
 	if err != nil || !slices.Equal(f.available(), []string{backupRuntime, backupCatalog}) {
 		t.Fatalf("legacy sections = %v, %v", f.available(), err)
 	}
-	tier, ok := f.Catalog.DefaultTier()
-	if !ok || !tier.InheritStorage || !tier.Rights.PersonalAgent || !f.Catalog.Base.PersonalAgent || f.Catalog.TierRights(tier).StorageBytes != 12345 {
+	if f.Catalog.DefaultTierID != "" || len(f.Catalog.Tiers) != 1 || !f.Catalog.Tiers[0].Rights.PersonalAgent || f.Catalog.Tiers[0].Rights.StorageBytes != 12345 {
 		t.Fatalf("legacy catalog = %+v", f.Catalog)
 	}
 	result, err := encodeBackupFile(f)
 	if err != nil || bytes.Contains(result, []byte("quota_tokens_per_month")) || bytes.Contains(result, []byte("quota_storage_bytes")) ||
 		bytes.Contains(result, []byte(`"billing":`)) || bytes.Contains(result, []byte(`"tools":`)) {
 		t.Fatalf("legacy field in export = %s, %v", result, err)
+	}
+}
+
+func TestLegacyCatalogBackup(t *testing.T) {
+	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","billing_currency":"CNY","billing_catalog":{
+		"base":{"storage_bytes":125,"search":{"channel_id":"web"},"asr":{"channel_id":"asr"}},
+		"default_tier_id":"welcome","tiers":[{"id":"welcome","name":"Welcome","no_expiration":true,"unlimited":true,"inherit_storage":true,"rights":{"search":{"inherit":true},"asr":{}}}]
+	}}`)
+	f, err := decodeBackupFile(raw)
+	if err != nil || f.Catalog == nil || len(f.Catalog.Tiers) != 1 || f.Catalog.DefaultTierID != "" {
+		t.Fatalf("legacy catalog: %+v, %v", f.Catalog, err)
+	}
+	rights := f.Catalog.Tiers[0].Rights
+	if rights.StorageBytes != 125 || rights.Search.ChannelID != "web" || rights.ASR == nil || rights.ASR.ChannelID != "" {
+		t.Fatalf("legacy rights: %+v", rights)
+	}
+	f.Catalog.DefaultTierID = "welcome"
+	data, err := encodeBackupFile(f)
+	if err != nil || bytes.Contains(data, []byte("inherit")) || bytes.Contains(data, []byte("default_tier_id")) || bytes.Contains(data, []byte(`"base"`)) {
+		t.Fatalf("legacy configuration in export: %s, %v", data, err)
+	}
+	restored, err := decodeBackupFile(data)
+	if err != nil || restored.Catalog.DefaultTierID != "welcome" {
+		t.Fatalf("new default lost: %v, %v", restored.Catalog, err)
 	}
 }

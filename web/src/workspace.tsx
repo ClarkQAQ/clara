@@ -128,14 +128,15 @@ function useStorageUsage(revision: number, report?: Report) {
     return () => controller.abort()
   }, [revision, report])
   if (!usage) return
-  const {storageBytes, storageQuota} = usage
-  return {storageBytes, storageQuota, used: formatBytes(storageBytes), quota: storageQuota ? formatBytes(storageQuota) : '不限'}
+  const {storageBytes, storageQuota, storageDisabled} = usage
+  const quota = storageDisabled ? '不可用' : storageQuota ? formatBytes(storageQuota) : '不限'
+  return {storageBytes, storageQuota, storageDisabled, used: formatBytes(storageBytes), quota}
 }
 
 export function LibraryStorageUsage({revision}: {revision: number}) {
   const usage = useStorageUsage(revision)
   return usage && <span className="library-storage-usage" role="status" aria-label="存储用量">
-    {usage.used} / {usage.quota}
+    {usage.storageDisabled ? '已用 ' + usage.used + ' · 存储已关闭' : usage.used + ' / ' + usage.quota}
   </span>
 }
 
@@ -149,7 +150,7 @@ export function Storage({ openFiles,report }: {openFiles:()=>void;report:Report}
       <SettingRow label="存储配额">
         <span className="storage-amount">{usage?.quota ?? '—'}</span>
       </SettingRow>
-      {!!usage?.storageQuota && <progress aria-label="存储使用率"
+      {!!usage?.storageQuota && !usage.storageDisabled && <progress aria-label="存储使用率"
         value={Number(usage.storageBytes > usage.storageQuota ? usage.storageQuota : usage.storageBytes)} max={Number(usage.storageQuota)} />}
       <SettingRow label="文件">
         <button type="button" className="chip" aria-label="打开文件" onClick={openFiles}>打开</button>

@@ -15,6 +15,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
@@ -36,6 +37,7 @@ func workspaceStoreWithDB(t *testing.T) (*blob.Store, string, *entstore.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
+	billingfixture.Enable(t, database, 0)
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@test.local"); err != nil {
 			t.Fatal(err)

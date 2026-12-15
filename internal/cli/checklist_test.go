@@ -1,0 +1,118 @@
+//go:build unix
+
+package cli
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"clara/internal/coding"
+	"clara/internal/session"
+)
+
+func TestChecklistPTY(t *testing.T) {
+	const draft = "Inspect the workspace and verify the changes."
+	const reply = "Verification succeeded."
+	next, finish := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		body := string(data)
+		w.Header().Set("Content-Type", "text/event-stream")
+		text := func(content string) {
+			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"content":%q},"finish_reason":"stop"}]}`+"\n\n", content)
+		}
+		update := func(id, args string) {
+			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":"update_plan","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", id, args)
+		}
+		switch {
+		case strings.Contains(body, "fixture_checklist_v2"):
+			select {
+			case <-finish:
+				text(reply)
+			case <-r.Context().Done():
+				return
+			}
+		case strings.Contains(body, "fixture_checklist_v1"):
+			select {
+			case <-next:
+				update("fixture_checklist_v2", `{"plan":[{"step":"Inspect files","status":"completed"},{"step":"Verify changes","status":"completed"}],"status":"completed","summary":"Checks passed"}`)
+			case <-r.Context().Done():
+				return
+			}
+		case strings.Contains(body, "Please implement the plan."):
+			update("fixture_checklist_v1", `{"plan":[{"step":"Inspect files","status":"completed"},{"step":"Verify changes","status":"in_progress"}]}`)
+		default:
+			text(draft)
+		}
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("CLARA_CODE_ENDPOINT", server.URL+"/v1")
+	t.Setenv("CLARA_CODE_PROTOCOL", "completions")
+	t.Setenv("CLARA_CODE_MODEL", "fixture")
+	t.Setenv("CLARA_CODE_API_KEY", "fixture")
+	t.Setenv("NO_COLOR", "1")
+	home, cwd := t.TempDir(), t.TempDir()
+	p := startConfiguredPTY(t, home, "--cwd", cwd)
+	press := func(keys string, expected ...string) {
+		t.Helper()
+		mark := len(p.output())
+		p.send(t, keys)
+		for _, label := range expected {
+			p.await(t, mark, label)
+		}
+	}
+	p.await(t, 0, "Ready")
+	p.await(t, 0, "Plan mode (Shift+Tab to cycle)")
+	press("Outline the work\r", draft)
+	p.await(t, strings.LastIndex(p.output(), draft), "Ready")
+	if strings.Contains(p.output(), "Implement this plan?") {
+		t.Fatal("plain reply opened approval before conversion")
+	}
+	press("/propose-plan\r", "Proposed Plan", "Implement this plan?")
+	const timer = "💡 Implementing plan · "
+	press("\r", "Please implement the plan.", timer, "✓ Inspect files", "Verify changes")
+	mark := len(p.output())
+	close(next)
+	p.await(t, mark, "▸ Checklist 1/2")
+	p.await(t, mark, "✓ Verify changes")
+	if strings.Contains(p.output(), "✓ Plan completed") {
+		t.Fatal("completion appeared before the final reply")
+	}
+	const latest = "Checklist 2/2 · Version 2/2"
+	const earlier = "Checklist 1/2 · Version 1/2"
+	press("/checklist\r", latest)
+	press("\x1b[D", earlier, "◌ Verify changes")
+	press("\x1b[C", latest, "✓ Verify changes")
+	press("\x1b", timer)
+	mark = len(p.output())
+	close(finish)
+	p.await(t, mark, reply)
+	p.await(t, strings.LastIndex(p.output(), reply), "✓ Plan completed")
+	p.await(t, strings.LastIndex(p.output(), "✓ Plan completed"), "Ready")
+
+	space, err := coding.ResolveWorkspace(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := session.List(home, space.Root)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("sessions: %+v, %v", items, err)
+	}
+	press("/new\r", "New conversation ·")
+	mark = len(p.output())
+	press("/resume "+items[0].ID+"\r", "Proposed Plan", "▸ Checklist 1/2", "✓ Verify changes", "✓ Plan completed", "Ready")
+	if replay := p.output()[mark:]; strings.Contains(replay, timer) || strings.Contains(replay, "Implement this plan?") {
+		t.Fatal("resuming a completed plan reopened approval or restarted the timer")
+	}
+	press("/checklist\r", latest)
+	press("\x1b[D", earlier, "◌ Verify changes")
+}

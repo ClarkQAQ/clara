@@ -48,12 +48,13 @@ type Meta struct {
 	LegacyPathContext                     bool   `json:",omitempty"`
 	ID, Project, Cwd, Parent, FirstPrompt string
 	Model, Effort                         string
-	Provider                              string     `json:",omitempty"`
-	PlanEffort                            string     `json:",omitempty"`
-	PlanMode                              *bool      `json:",omitempty"`
-	Plan, PendingPlan                     *Plan      `json:",omitempty"`
-	PlanWorkflowInitialized               bool       `json:",omitempty"`
-	ForkPoint                             *ForkPoint `json:",omitempty"`
+	Provider                              string          `json:",omitempty"`
+	PlanEffort                            string          `json:",omitempty"`
+	PlanMode                              *bool           `json:",omitempty"`
+	Plan, PendingPlan                     *Plan           `json:",omitempty"`
+	ConvertedPlans                        *convertedPlans `json:",omitempty"`
+	PlanWorkflowInitialized               bool            `json:",omitempty"`
+	ForkPoint                             *ForkPoint      `json:",omitempty"`
 	Updated                               time.Time
 	LastUsage                             *modelapi.Usage `json:",omitempty"`
 	ContextTokens                         *int64          `json:",omitempty"`
@@ -79,9 +80,10 @@ type CompactionMarker struct {
 
 type Cell struct {
 	Kind, Text  string
-	Attachments []Attachment  `json:",omitempty"`
-	Tool        *ToolActivity `json:",omitempty"`
-	Compaction  *Compaction   `json:",omitempty"`
+	Attachments []Attachment    `json:",omitempty"`
+	Tool        *ToolActivity   `json:",omitempty"`
+	Compaction  *Compaction     `json:",omitempty"`
+	Checklist   *tool.PlanState `json:",omitempty"`
 }
 
 type Turn struct {
@@ -95,10 +97,12 @@ type Turn struct {
 	Cells         []Cell
 	Cursor        uint64
 	Staged        bool
-	Planning      bool   `json:",omitempty"`
-	PlanID        string `json:",omitempty"`
-	PlanDocument  string `json:",omitempty"`
-	Internal      bool   `json:",omitempty"`
+	Planning      bool    `json:",omitempty"`
+	PlanID        string  `json:",omitempty"`
+	PlanCompleted bool    `json:",omitempty"`
+	PlanDocument  string  `json:",omitempty"`
+	PlanCandidate *string `json:",omitempty"`
+	Internal      bool    `json:",omitempty"`
 	Partial       string
 	Bytes         int
 	StreamedText  string   `json:",omitempty"`
@@ -445,6 +449,9 @@ func (s *Store) Save(ctx context.Context, state core.State) (err error) {
 		next.Active = &turn
 		if state.ActiveRun == "" {
 			next.finishPlan(turn)
+			plan := next.Meta.Plan
+			turn.PlanCompleted = turn.Status == "completed" && turn.PlanID != "" &&
+				plan != nil && plan.ID == turn.PlanID && plan.Status == PlanCompleted
 			if turn.Status == "completed" && !turn.started.IsZero() {
 				turn.DurationMS = new(time.Since(turn.started).Milliseconds())
 			}
@@ -784,6 +791,7 @@ func (s *Store) ReadTurn(index int) (Turn, error) {
 	if err != nil {
 		return Turn{}, err
 	}
+	s.data.Meta.applyConvertedPlan(&turn, index)
 	for i, cell := range turn.Cells {
 		if cell.Tool == nil {
 			continue
@@ -869,6 +877,7 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	if meta.Parent != "" {
 		meta.ForkPoint = &ForkPoint{AfterTurn: len(turns), Title: s.data.Meta.FirstPrompt}
 	}
+	meta.keepConvertedPlans(len(turns))
 	child := New(s.home, meta)
 	if len(turns) == 0 && len(prefix.Messages) == 0 {
 		child.draft = true
@@ -981,6 +990,16 @@ func (s *Store) ActiveTurn() *Turn {
 	}
 	turn := *s.data.Active
 	turn.Cells = slices.Clone(turn.Cells)
+	if turn.PlanCandidate != nil {
+		turn.PlanCandidate = new(*turn.PlanCandidate)
+	}
+	for i, cell := range turn.Cells {
+		if cell.Checklist != nil {
+			checklist := *cell.Checklist
+			checklist.Steps = slices.Clone(checklist.Steps)
+			turn.Cells[i].Checklist = &checklist
+		}
+	}
 	return &turn
 }
 

@@ -228,6 +228,9 @@ func (a *app) onToolActivity(activity session.ToolActivity) {
 	if activity.CallID == "" {
 		return
 	}
+	if isChecklistTool(&activity) && (activity.Active() || activity.Status == "succeeded") {
+		return
+	}
 	if a.conv != nil {
 		for _, latest := range a.conv.Store.Commands() {
 			if latest.Key() == activity.Key() {

@@ -11,7 +11,6 @@ import (
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
-	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent/auditentry"
@@ -20,6 +19,7 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -110,7 +110,10 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{Identity: admin.ID}, 0, billing.Settings{Base: billing.Rights{PersonalAgent: true, StorageBytes: 6}}); err != nil {
+		if usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken)); err != nil || !usage.Msg.StorageDisabled {
+			t.Fatalf("storage without a plan: %v, %v", usage, err)
+		}
+		if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{Identity: admin.ID}, 0, billingfixture.Settings(6)); err != nil {
 			t.Fatal(err)
 		}
 		if err := objects.Write(ctx, member.ID, "/oversize", []byte("12345"), 0600, true, false); !errors.Is(err, fs.ErrInvalid) {
@@ -123,7 +126,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 			t.Fatalf("storage quota: %v", err)
 		}
 		usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken))
-		if err != nil || usage.Msg.StorageQuota != 6 || usage.Msg.StorageBytes != 4 {
+		if err != nil || usage.Msg.StorageDisabled || usage.Msg.StorageQuota != 6 || usage.Msg.StorageBytes != 4 {
 			t.Fatalf("usage = %v, error = %v", usage, err)
 		}
 	})

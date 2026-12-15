@@ -100,18 +100,17 @@ type SubscriptionTier struct {
 	// Go duration with a unit, or "unlimited" for a subscription without expiration.
 	DefaultDuration string `protobuf:"bytes,3,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
 	// Whether usage is unlimited.
-	Unlimited      bool                       `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
-	Windows        []*SubscriptionQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
-	Description    string                     `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
-	Featured       bool                       `protobuf:"varint,7,opt,name=featured,proto3" json:"featured,omitempty"`
-	Published      bool                       `protobuf:"varint,8,opt,name=published,proto3" json:"published,omitempty"`
-	Archived       bool                       `protobuf:"varint,9,opt,name=archived,proto3" json:"archived,omitempty"`
-	BalanceOnly    bool                       `protobuf:"varint,10,opt,name=balance_only,json=balanceOnly,proto3" json:"balance_only,omitempty"`
-	Offers         []*BillingOffer            `protobuf:"bytes,11,rep,name=offers,proto3" json:"offers,omitempty"`
-	Rights         *BillingRights             `protobuf:"bytes,12,opt,name=rights,proto3" json:"rights,omitempty"`
-	InheritStorage bool                       `protobuf:"varint,13,opt,name=inherit_storage,json=inheritStorage,proto3" json:"inherit_storage,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Unlimited     bool                       `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
+	Windows       []*SubscriptionQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
+	Description   string                     `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	Featured      bool                       `protobuf:"varint,7,opt,name=featured,proto3" json:"featured,omitempty"`
+	Published     bool                       `protobuf:"varint,8,opt,name=published,proto3" json:"published,omitempty"`
+	Archived      bool                       `protobuf:"varint,9,opt,name=archived,proto3" json:"archived,omitempty"`
+	BalanceOnly   bool                       `protobuf:"varint,10,opt,name=balance_only,json=balanceOnly,proto3" json:"balance_only,omitempty"`
+	Offers        []*BillingOffer            `protobuf:"bytes,11,rep,name=offers,proto3" json:"offers,omitempty"`
+	Rights        *BillingRights             `protobuf:"bytes,12,opt,name=rights,proto3" json:"rights,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubscriptionTier) Reset() {
@@ -226,13 +225,6 @@ func (x *SubscriptionTier) GetRights() *BillingRights {
 		return x.Rights
 	}
 	return nil
-}
-
-func (x *SubscriptionTier) GetInheritStorage() bool {
-	if x != nil {
-		return x.InheritStorage
-	}
-	return false
 }
 
 // BillingQuotaWindow reports the remaining allowance and next reset time.
@@ -404,9 +396,11 @@ type BillingOverview struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Currency string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
 	// Balance available for model and tool calls. Debt is represented by a negative value.
-	Balance       string               `protobuf:"bytes,2,opt,name=balance,proto3" json:"balance,omitempty"`
-	Subscription  *BillingSubscription `protobuf:"bytes,3,opt,name=subscription,proto3" json:"subscription,omitempty"`
-	Rights        *BillingRights       `protobuf:"bytes,4,opt,name=rights,proto3" json:"rights,omitempty"`
+	Balance      string               `protobuf:"bytes,2,opt,name=balance,proto3" json:"balance,omitempty"`
+	Subscription *BillingSubscription `protobuf:"bytes,3,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	Rights       *BillingRights       `protobuf:"bytes,4,opt,name=rights,proto3" json:"rights,omitempty"`
+	// Effective fallback when there is no active subscription. It has no term.
+	DefaultPlan   *BillingSubscription `protobuf:"bytes,5,opt,name=default_plan,json=defaultPlan,proto3" json:"default_plan,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -465,6 +459,13 @@ func (x *BillingOverview) GetSubscription() *BillingSubscription {
 func (x *BillingOverview) GetRights() *BillingRights {
 	if x != nil {
 		return x.Rights
+	}
+	return nil
+}
+
+func (x *BillingOverview) GetDefaultPlan() *BillingSubscription {
+	if x != nil {
+		return x.DefaultPlan
 	}
 	return nil
 }
@@ -1307,7 +1308,6 @@ func (x *ListMyRequestLogsResponse) GetStats() *RequestStats {
 type ToolRight struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChannelId     string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	Inherit       bool                   `protobuf:"varint,2,opt,name=inherit,proto3" json:"inherit,omitempty"`
 	Enabled       bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1350,13 +1350,6 @@ func (x *ToolRight) GetChannelId() string {
 	return ""
 }
 
-func (x *ToolRight) GetInherit() bool {
-	if x != nil {
-		return x.Inherit
-	}
-	return false
-}
-
 func (x *ToolRight) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
@@ -1364,18 +1357,19 @@ func (x *ToolRight) GetEnabled() bool {
 	return false
 }
 
-// A zero storage limit indicates unlimited capacity.
+// A zero storage limit indicates unlimited capacity when storage is enabled.
 type BillingRights struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PersonalAgent bool                   `protobuf:"varint,1,opt,name=personal_agent,json=personalAgent,proto3" json:"personal_agent,omitempty"`
-	StorageBytes  int64                  `protobuf:"varint,2,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
-	ModelIds      []string               `protobuf:"bytes,3,rep,name=model_ids,json=modelIds,proto3" json:"model_ids,omitempty"`
-	Search        *ToolRight             `protobuf:"bytes,4,opt,name=search,proto3" json:"search,omitempty"`
-	Speech        *ToolRight             `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
-	Document      *ToolRight             `protobuf:"bytes,6,opt,name=document,proto3" json:"document,omitempty"`
-	Asr           *ToolRight             `protobuf:"bytes,7,opt,name=asr,proto3" json:"asr,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	PersonalAgent   bool                   `protobuf:"varint,1,opt,name=personal_agent,json=personalAgent,proto3" json:"personal_agent,omitempty"`
+	StorageBytes    int64                  `protobuf:"varint,2,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
+	ModelIds        []string               `protobuf:"bytes,3,rep,name=model_ids,json=modelIds,proto3" json:"model_ids,omitempty"`
+	Search          *ToolRight             `protobuf:"bytes,4,opt,name=search,proto3" json:"search,omitempty"`
+	Speech          *ToolRight             `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
+	Document        *ToolRight             `protobuf:"bytes,6,opt,name=document,proto3" json:"document,omitempty"`
+	Asr             *ToolRight             `protobuf:"bytes,7,opt,name=asr,proto3" json:"asr,omitempty"`
+	StorageDisabled bool                   `protobuf:"varint,8,opt,name=storage_disabled,json=storageDisabled,proto3" json:"storage_disabled,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *BillingRights) Reset() {
@@ -1455,6 +1449,13 @@ func (x *BillingRights) GetAsr() *ToolRight {
 		return x.Asr
 	}
 	return nil
+}
+
+func (x *BillingRights) GetStorageDisabled() bool {
+	if x != nil {
+		return x.StorageDisabled
+	}
+	return false
 }
 
 type BillingOffer struct {
@@ -1586,13 +1587,13 @@ func (x *BillingTopup) GetAmount() string {
 }
 
 type BillingCatalog struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Revision      int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
-	Currency      string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	Base          *BillingRights         `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
-	Tiers         []*SubscriptionTier    `protobuf:"bytes,4,rep,name=tiers,proto3" json:"tiers,omitempty"`
-	DefaultTierId string                 `protobuf:"bytes,5,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
-	Topups        []*BillingTopup        `protobuf:"bytes,6,rep,name=topups,proto3" json:"topups,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Revision int64                  `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	Currency string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
+	Tiers    []*SubscriptionTier    `protobuf:"bytes,4,rep,name=tiers,proto3" json:"tiers,omitempty"`
+	// Administrator-only fallback tier for accounts without an active subscription.
+	DefaultTierId string          `protobuf:"bytes,5,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
+	Topups        []*BillingTopup `protobuf:"bytes,6,rep,name=topups,proto3" json:"topups,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1639,13 +1640,6 @@ func (x *BillingCatalog) GetCurrency() string {
 		return x.Currency
 	}
 	return ""
-}
-
-func (x *BillingCatalog) GetBase() *BillingRights {
-	if x != nil {
-		return x.Base
-	}
-	return nil
 }
 
 func (x *BillingCatalog) GetTiers() []*SubscriptionTier {
@@ -3636,7 +3630,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06period\x18\x03 \x01(\tR\x06period\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\tR\x06amount\"\xe1\x03\n" +
+	"\x06amount\x18\x04 \x01(\tR\x06amount\"\xcf\x03\n" +
 	"\x10SubscriptionTier\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -3650,8 +3644,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\fbalance_only\x18\n" +
 	" \x01(\bR\vbalanceOnly\x12.\n" +
 	"\x06offers\x18\v \x03(\v2\x16.cloud.v1.BillingOfferR\x06offers\x12/\n" +
-	"\x06rights\x18\f \x01(\v2\x17.cloud.v1.BillingRightsR\x06rights\x12'\n" +
-	"\x0finherit_storage\x18\r \x01(\bR\x0einheritStorage\"r\n" +
+	"\x06rights\x18\f \x01(\v2\x17.cloud.v1.BillingRightsR\x06rightsJ\x04\b\r\x10\x0eR\x0finherit_storage\"r\n" +
 	"\x12BillingQuotaWindow\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11remaining_percent\x18\x02 \x01(\x01R\x10remainingPercent\x12\x1b\n" +
@@ -3664,12 +3657,13 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\awindows\x18\x05 \x03(\v2\x1c.cloud.v1.BillingQuotaWindowR\awindows\x12\x16\n" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x12\x17\n" +
 	"\atier_id\x18\a \x01(\tR\x06tierId\x12!\n" +
-	"\fbalance_only\x18\b \x01(\bR\vbalanceOnly\"\xbb\x01\n" +
+	"\fbalance_only\x18\b \x01(\bR\vbalanceOnly\"\xfd\x01\n" +
 	"\x0fBillingOverview\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x18\n" +
 	"\abalance\x18\x02 \x01(\tR\abalance\x12A\n" +
 	"\fsubscription\x18\x03 \x01(\v2\x1d.cloud.v1.BillingSubscriptionR\fsubscription\x12/\n" +
-	"\x06rights\x18\x04 \x01(\v2\x17.cloud.v1.BillingRightsR\x06rights\"\xbe\x01\n" +
+	"\x06rights\x18\x04 \x01(\v2\x17.cloud.v1.BillingRightsR\x06rights\x12@\n" +
+	"\fdefault_plan\x18\x05 \x01(\v2\x1d.cloud.v1.BillingSubscriptionR\vdefaultPlan\"\xbe\x01\n" +
 	"\x15AdminQuotaWindowState\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3742,12 +3736,11 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\aentries\x18\x02 \x03(\v2\x16.cloud.v1.MyRequestLogR\aentries\x12\x1f\n" +
 	"\vnext_before\x18\x03 \x01(\x03R\n" +
 	"nextBefore\x12,\n" +
-	"\x05stats\x18\x04 \x01(\v2\x16.cloud.v1.RequestStatsR\x05stats\"^\n" +
+	"\x05stats\x18\x04 \x01(\v2\x16.cloud.v1.RequestStatsR\x05stats\"S\n" +
 	"\tToolRight\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x18\n" +
-	"\ainherit\x18\x02 \x01(\bR\ainherit\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\"\xaa\x02\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03R\ainherit\"\xd5\x02\n" +
 	"\rBillingRights\x12%\n" +
 	"\x0epersonal_agent\x18\x01 \x01(\bR\rpersonalAgent\x12#\n" +
 	"\rstorage_bytes\x18\x02 \x01(\x03R\fstorageBytes\x12\x1b\n" +
@@ -3755,7 +3748,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x06search\x18\x04 \x01(\v2\x13.cloud.v1.ToolRightR\x06search\x12+\n" +
 	"\x06speech\x18\x05 \x01(\v2\x13.cloud.v1.ToolRightR\x06speech\x12/\n" +
 	"\bdocument\x18\x06 \x01(\v2\x13.cloud.v1.ToolRightR\bdocument\x12%\n" +
-	"\x03asr\x18\a \x01(\v2\x13.cloud.v1.ToolRightR\x03asr\"d\n" +
+	"\x03asr\x18\a \x01(\v2\x13.cloud.v1.ToolRightR\x03asr\x12)\n" +
+	"\x10storage_disabled\x18\b \x01(\bR\x0fstorageDisabled\"d\n" +
 	"\fBillingOffer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -3764,14 +3758,13 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\fBillingTopup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05price\x18\x02 \x01(\tR\x05price\x12\x16\n" +
-	"\x06amount\x18\x03 \x01(\tR\x06amount\"\xff\x01\n" +
+	"\x06amount\x18\x03 \x01(\tR\x06amount\"\xde\x01\n" +
 	"\x0eBillingCatalog\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x1a\n" +
-	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12+\n" +
-	"\x04base\x18\x03 \x01(\v2\x17.cloud.v1.BillingRightsR\x04base\x120\n" +
+	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x120\n" +
 	"\x05tiers\x18\x04 \x03(\v2\x1a.cloud.v1.SubscriptionTierR\x05tiers\x12&\n" +
 	"\x0fdefault_tier_id\x18\x05 \x01(\tR\rdefaultTierId\x12.\n" +
-	"\x06topups\x18\x06 \x03(\v2\x16.cloud.v1.BillingTopupR\x06topups\"0\n" +
+	"\x06topups\x18\x06 \x03(\v2\x16.cloud.v1.BillingTopupR\x06topupsJ\x04\b\x03\x10\x04R\x04base\"0\n" +
 	"\x18GetBillingCatalogRequest\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\"O\n" +
 	"\x19GetBillingCatalogResponse\x122\n" +
@@ -4007,20 +4000,20 @@ var file_cloud_v1_billing_proto_depIdxs = []int32{
 	2,  // 3: cloud.v1.BillingSubscription.windows:type_name -> cloud.v1.BillingQuotaWindow
 	3,  // 4: cloud.v1.BillingOverview.subscription:type_name -> cloud.v1.BillingSubscription
 	18, // 5: cloud.v1.BillingOverview.rights:type_name -> cloud.v1.BillingRights
-	4,  // 6: cloud.v1.AdminBillingOverview.billing:type_name -> cloud.v1.BillingOverview
-	5,  // 7: cloud.v1.AdminBillingOverview.windows:type_name -> cloud.v1.AdminQuotaWindowState
-	4,  // 8: cloud.v1.GetMyBillingOverviewResponse.overview:type_name -> cloud.v1.BillingOverview
-	6,  // 9: cloud.v1.GetAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
-	6,  // 10: cloud.v1.UpdateAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
-	13, // 11: cloud.v1.ListMyRequestLogsRequest.filter:type_name -> cloud.v1.MyRequestLogFilter
-	14, // 12: cloud.v1.ListMyRequestLogsResponse.running:type_name -> cloud.v1.MyRequestLog
-	14, // 13: cloud.v1.ListMyRequestLogsResponse.entries:type_name -> cloud.v1.MyRequestLog
-	52, // 14: cloud.v1.ListMyRequestLogsResponse.stats:type_name -> cloud.v1.RequestStats
-	17, // 15: cloud.v1.BillingRights.search:type_name -> cloud.v1.ToolRight
-	17, // 16: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
-	17, // 17: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
-	17, // 18: cloud.v1.BillingRights.asr:type_name -> cloud.v1.ToolRight
-	18, // 19: cloud.v1.BillingCatalog.base:type_name -> cloud.v1.BillingRights
+	3,  // 6: cloud.v1.BillingOverview.default_plan:type_name -> cloud.v1.BillingSubscription
+	4,  // 7: cloud.v1.AdminBillingOverview.billing:type_name -> cloud.v1.BillingOverview
+	5,  // 8: cloud.v1.AdminBillingOverview.windows:type_name -> cloud.v1.AdminQuotaWindowState
+	4,  // 9: cloud.v1.GetMyBillingOverviewResponse.overview:type_name -> cloud.v1.BillingOverview
+	6,  // 10: cloud.v1.GetAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
+	6,  // 11: cloud.v1.UpdateAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
+	13, // 12: cloud.v1.ListMyRequestLogsRequest.filter:type_name -> cloud.v1.MyRequestLogFilter
+	14, // 13: cloud.v1.ListMyRequestLogsResponse.running:type_name -> cloud.v1.MyRequestLog
+	14, // 14: cloud.v1.ListMyRequestLogsResponse.entries:type_name -> cloud.v1.MyRequestLog
+	52, // 15: cloud.v1.ListMyRequestLogsResponse.stats:type_name -> cloud.v1.RequestStats
+	17, // 16: cloud.v1.BillingRights.search:type_name -> cloud.v1.ToolRight
+	17, // 17: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
+	17, // 18: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
+	17, // 19: cloud.v1.BillingRights.asr:type_name -> cloud.v1.ToolRight
 	1,  // 20: cloud.v1.BillingCatalog.tiers:type_name -> cloud.v1.SubscriptionTier
 	20, // 21: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
 	21, // 22: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog

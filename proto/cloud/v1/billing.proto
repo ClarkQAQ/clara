@@ -32,7 +32,8 @@ message SubscriptionTier {
   bool balance_only = 10;
   repeated BillingOffer offers = 11;
   BillingRights rights = 12;
-  bool inherit_storage = 13;
+  reserved 13;
+  reserved "inherit_storage";
 }
 
 // BillingQuotaWindow reports the remaining allowance and next reset time.
@@ -63,6 +64,8 @@ message BillingOverview {
   string balance = 2;
   BillingSubscription subscription = 3;
   BillingRights rights = 4;
+  // Effective fallback when there is no active subscription. It has no term.
+  BillingSubscription default_plan = 5;
 }
 
 message AdminQuotaWindowState {
@@ -162,11 +165,12 @@ message ListMyRequestLogsResponse {
 // ToolRight selects a channel in administration or reports availability to users.
 message ToolRight {
   string channel_id = 1;
-  bool inherit = 2;
+  reserved 2;
+  reserved "inherit";
   bool enabled = 3;
 }
 
-// A zero storage limit indicates unlimited capacity.
+// A zero storage limit indicates unlimited capacity when storage is enabled.
 message BillingRights {
   bool personal_agent = 1;
   int64 storage_bytes = 2;
@@ -175,6 +179,7 @@ message BillingRights {
   ToolRight speech = 5;
   ToolRight document = 6;
   ToolRight asr = 7;
+  bool storage_disabled = 8;
 }
 
 message BillingOffer {
@@ -193,8 +198,10 @@ message BillingTopup {
 message BillingCatalog {
   int64 revision = 1;
   string currency = 2;
-  BillingRights base = 3;
+  reserved 3;
+  reserved "base";
   repeated SubscriptionTier tiers = 4;
+  // Administrator-only fallback tier for accounts without an active subscription.
   string default_tier_id = 5;
   repeated BillingTopup topups = 6;
 }

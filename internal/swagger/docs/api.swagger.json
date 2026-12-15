@@ -7695,9 +7695,6 @@
         "currency": {
           "type": "string"
         },
-        "base": {
-          "$ref": "#/definitions/v1BillingRights"
-        },
         "tiers": {
           "type": "array",
           "items": {
@@ -7706,7 +7703,8 @@
           }
         },
         "defaultTierId": {
-          "type": "string"
+          "type": "string",
+          "description": "Administrator-only fallback tier for accounts without an active subscription."
         },
         "topups": {
           "type": "array",
@@ -7839,6 +7837,14 @@
         },
         "rights": {
           "$ref": "#/definitions/v1BillingRights"
+        },
+        "defaultPlan": {
+          "description": "Effective fallback when there is no active subscription. It has no term.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1BillingSubscription"
+            }
+          ]
         }
       }
     },
@@ -7963,9 +7969,12 @@
         },
         "asr": {
           "$ref": "#/definitions/v1ToolRight"
+        },
+        "storageDisabled": {
+          "type": "boolean"
         }
       },
-      "description": "A zero storage limit indicates unlimited capacity."
+      "description": "A zero storage limit indicates unlimited capacity when storage is enabled."
     },
     "v1BillingSubscription": {
       "type": "object",
@@ -11530,7 +11539,10 @@
         "storageQuota": {
           "type": "string",
           "format": "int64",
-          "description": "File storage quota in bytes. Zero means unlimited."
+          "description": "File storage quota in bytes. Zero means unlimited when storage is enabled."
+        },
+        "storageDisabled": {
+          "type": "boolean"
         }
       },
       "description": "Current account token and storage usage and quotas."
@@ -16377,9 +16389,6 @@
         },
         "rights": {
           "$ref": "#/definitions/v1BillingRights"
-        },
-        "inheritStorage": {
-          "type": "boolean"
         }
       },
       "description": "SubscriptionTier describes a subscription tier available for account activation."
@@ -16577,9 +16586,6 @@
       "properties": {
         "channelId": {
           "type": "string"
-        },
-        "inherit": {
-          "type": "boolean"
         },
         "enabled": {
           "type": "boolean"

@@ -74,6 +74,7 @@ func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn
 		if err := json.Unmarshal(body, &turn); err != nil {
 			return meta, nil, 0, err
 		}
+		meta.applyConvertedPlan(&turn, before-len(turns)-1)
 		turns = append(turns, turn)
 		total += len(body)
 	}

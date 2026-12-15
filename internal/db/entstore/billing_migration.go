@@ -40,20 +40,16 @@ func migrateBillingCatalog(ctx context.Context, tx *sql.Tx, columnExists, backen
 		return err
 	}
 	var catalog struct {
-		Base          json.RawMessage              `json:"base"`
-		Tiers         []map[string]json.RawMessage `json:"tiers"`
-		DefaultTierID string                       `json:"default_tier_id,omitempty"`
+		Tiers []map[string]json.RawMessage `json:"tiers"`
 	}
 	if err := json.Unmarshal([]byte(raw), &catalog); err != nil {
 		return err
 	}
-	catalog.Base = json.RawMessage(fmt.Sprintf(`{"personal_agent":true,"storage_bytes":%d}`, limit))
 	for _, tier := range catalog.Tiers {
 		if tier == nil {
 			return errors.New("invalid legacy subscription tier")
 		}
-		tier["inherit_storage"] = json.RawMessage("true")
-		tier["rights"] = json.RawMessage(`{"personal_agent":true,"storage_bytes":0}`)
+		tier["rights"] = json.RawMessage(fmt.Sprintf(`{"personal_agent":true,"storage_bytes":%d}`, limit))
 	}
 	encoded, err := json.Marshal(catalog)
 	if err != nil {

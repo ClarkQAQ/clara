@@ -41,6 +41,20 @@ func (_c *BillingSubscriptionCreate) SetTierName(v string) *BillingSubscriptionC
 	return _c
 }
 
+// SetIsDefault sets the "is_default" field.
+func (_c *BillingSubscriptionCreate) SetIsDefault(v bool) *BillingSubscriptionCreate {
+	_c.mutation.SetIsDefault(v)
+	return _c
+}
+
+// SetNillableIsDefault sets the "is_default" field if the given value is not nil.
+func (_c *BillingSubscriptionCreate) SetNillableIsDefault(v *bool) *BillingSubscriptionCreate {
+	if v != nil {
+		_c.SetIsDefault(*v)
+	}
+	return _c
+}
+
 // SetDefaultDurationMs sets the "default_duration_ms" field.
 func (_c *BillingSubscriptionCreate) SetDefaultDurationMs(v int64) *BillingSubscriptionCreate {
 	_c.mutation.SetDefaultDurationMs(v)
@@ -98,6 +112,7 @@ func (_c *BillingSubscriptionCreate) Mutation() *BillingSubscriptionMutation {
 
 // Save creates the BillingSubscription in the database.
 func (_c *BillingSubscriptionCreate) Save(ctx context.Context) (*BillingSubscription, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -123,6 +138,14 @@ func (_c *BillingSubscriptionCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *BillingSubscriptionCreate) defaults() {
+	if _, ok := _c.mutation.IsDefault(); !ok {
+		v := billingsubscription.DefaultIsDefault
+		_c.mutation.SetIsDefault(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *BillingSubscriptionCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
@@ -133,6 +156,9 @@ func (_c *BillingSubscriptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.TierName(); !ok {
 		return &ValidationError{Name: "tier_name", err: errors.New(`ent: missing required field "BillingSubscription.tier_name"`)}
+	}
+	if _, ok := _c.mutation.IsDefault(); !ok {
+		return &ValidationError{Name: "is_default", err: errors.New(`ent: missing required field "BillingSubscription.is_default"`)}
 	}
 	if _, ok := _c.mutation.DefaultDurationMs(); !ok {
 		return &ValidationError{Name: "default_duration_ms", err: errors.New(`ent: missing required field "BillingSubscription.default_duration_ms"`)}
@@ -189,6 +215,10 @@ func (_c *BillingSubscriptionCreate) createSpec() (*BillingSubscription, *sqlgra
 	if value, ok := _c.mutation.TierName(); ok {
 		_spec.SetField(billingsubscription.FieldTierName, field.TypeString, value)
 		_node.TierName = value
+	}
+	if value, ok := _c.mutation.IsDefault(); ok {
+		_spec.SetField(billingsubscription.FieldIsDefault, field.TypeBool, value)
+		_node.IsDefault = value
 	}
 	if value, ok := _c.mutation.DefaultDurationMs(); ok {
 		_spec.SetField(billingsubscription.FieldDefaultDurationMs, field.TypeInt64, value)
@@ -324,6 +354,18 @@ func (u *BillingSubscriptionUpsert) SetTierName(v string) *BillingSubscriptionUp
 // UpdateTierName sets the "tier_name" field to the value that was provided on create.
 func (u *BillingSubscriptionUpsert) UpdateTierName() *BillingSubscriptionUpsert {
 	u.SetExcluded(billingsubscription.FieldTierName)
+	return u
+}
+
+// SetIsDefault sets the "is_default" field.
+func (u *BillingSubscriptionUpsert) SetIsDefault(v bool) *BillingSubscriptionUpsert {
+	u.Set(billingsubscription.FieldIsDefault, v)
+	return u
+}
+
+// UpdateIsDefault sets the "is_default" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsert) UpdateIsDefault() *BillingSubscriptionUpsert {
+	u.SetExcluded(billingsubscription.FieldIsDefault)
 	return u
 }
 
@@ -483,6 +525,20 @@ func (u *BillingSubscriptionUpsertOne) UpdateTierName() *BillingSubscriptionUpse
 	})
 }
 
+// SetIsDefault sets the "is_default" field.
+func (u *BillingSubscriptionUpsertOne) SetIsDefault(v bool) *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.SetIsDefault(v)
+	})
+}
+
+// UpdateIsDefault sets the "is_default" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsertOne) UpdateIsDefault() *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.UpdateIsDefault()
+	})
+}
+
 // SetDefaultDurationMs sets the "default_duration_ms" field.
 func (u *BillingSubscriptionUpsertOne) SetDefaultDurationMs(v int64) *BillingSubscriptionUpsertOne {
 	return u.Update(func(s *BillingSubscriptionUpsert) {
@@ -612,6 +668,7 @@ func (_c *BillingSubscriptionCreateBulk) Save(ctx context.Context) ([]*BillingSu
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*BillingSubscriptionMutation)
 				if !ok {
@@ -812,6 +869,20 @@ func (u *BillingSubscriptionUpsertBulk) SetTierName(v string) *BillingSubscripti
 func (u *BillingSubscriptionUpsertBulk) UpdateTierName() *BillingSubscriptionUpsertBulk {
 	return u.Update(func(s *BillingSubscriptionUpsert) {
 		s.UpdateTierName()
+	})
+}
+
+// SetIsDefault sets the "is_default" field.
+func (u *BillingSubscriptionUpsertBulk) SetIsDefault(v bool) *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.SetIsDefault(v)
+	})
+}
+
+// UpdateIsDefault sets the "is_default" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsertBulk) UpdateIsDefault() *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.UpdateIsDefault()
 	})
 }
 

@@ -28,6 +28,7 @@
 .subscription-price {font-size:1.05em; color:var(--text-secondary);}
 .subscription-price strong {font-size:1.65em; line-height:1.3; font-weight:550; color:var(--foreground);}
 .subscription-card-action {display:flex; flex-wrap:wrap; gap:8px; align-items:center;}
+.subscription-card > footer {margin-top:auto; border-top:1px solid var(--line); padding-top:16px;}
 .subscription-card-action > button:only-child {
   display:flex;
   align-items:center;

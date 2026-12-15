@@ -20,7 +20,7 @@ On the destination, sign in as an administrator, select the file and sections, a
 
 Import model channels alongside models unless the required channels and keys already exist at the destination. A billing catalog requires its referenced tool channels on the destination or in the same import. Tool channel imports require a matching billing currency. OIDC sign-in requires the same issuer, and passkeys require the same relying party ID. The destination uses its own deployment key to encrypt imported credentials. Use the installation backup above to recover conversations, files, sessions, subscriptions, balances, redemption codes, payment preferences, orders, and billing history.
 
-The billing catalog includes base entitlements, subscription tiers and offers, the default tier for new accounts, and top-up options. Importing a catalog with tiers or top-up options requires the same billing currency. Catalog changes apply to active subscriptions that reference matching tier IDs. Newly imported accounts receive the default tier from the imported catalog or, when that section is omitted, from the destination. Existing accounts keep their subscriptions. Older JSON files that include subscription settings or storage quotas expose a separate billing catalog section in the import preview.
+The billing catalog includes subscription tiers, offers, the optional default tier, and top-up options. Importing a catalog with tiers or top-up options requires the same billing currency. Changes apply to active subscriptions that reference matching tier IDs. Account imports preserve existing subscriptions. Accounts without an active subscription use the destination's current default, including any default selected in a newly imported catalog. Older JSON files that include subscription settings or storage quotas expose a separate billing catalog section in the import preview.
 
 Account exports store `/v1` API key digests. A key restored from a digest continues to authenticate existing clients when the owner opens **Settings → Security**. The page uses `GetAPIKey` with `readOnly` enabled. Explicit rotation or a call to `GetAPIKey` without `readOnly` issues a copyable replacement and invalidates the restored key. Importing an older account record without a key issues a new key and replaces any key on the overwritten account.
 
@@ -36,15 +36,17 @@ If the new release changes persisted data in a way the previous binary cannot re
 
 Cloud now checks the account entitlement and the selected [tool channel](configuration.md#tool-channels) instance. The deployment-wide switches have been removed. An enabled instance assigned to an account becomes available immediately on upgrade, even if its previous deployment switch was off. Earlier backups remain readable and their old switches are ignored. Existing instance settings and assignments are preserved.
 
-Speech recognition starts disabled in base entitlements. New tiers and tiers without a speech recognition setting inherit the base selection. An explicit tier override stays in effect when the base selection changes.
-
-For deployments that still use environment variables for search or global Breeze settings, recreate those channels, set prices, and assign them to base entitlements and subscription tiers.
+When upgrading from environment variables for search or global Breeze settings, recreate those channels, set prices, and assign them to the appropriate subscription tiers.
 
 ### Subscription tiers and balance history
 
-Cloud moves the previous storage limit and subscription tiers into the billing catalog. Existing tiers retain personal Agent access and inherit the base storage limit. They remain available for administrative assignment. To sell a migrated tier, add a purchase option and publish it. Existing subscriptions keep their original validity periods, usage windows, and usage counters.
+**Select a default tier after upgrading** if you want accounts without an active subscription to receive features and allowances. Open **Administration → Subscriptions** and select **Set as default tier** from the tier menu. The old new-account grant is cleared on upgrade and when importing an older catalog. Subscriptions already granted keep their original validity periods, usage windows, and consumption.
 
-The old per-account monthly token limit is retired. Monthly token usage remains available through `GetUsage`. Connect clients use `GetBillingCatalog` and `UpdateBillingCatalog` to manage tiers and base entitlements. Balance history includes prior account adjustments and model deductions. Historical entries may lack the model alias and balance after the transaction.
+Cloud copies inherited storage limits and tool assignments into each tier, including the previous speech recognition selection when a tier omitted it. Explicitly disabled tools stay disabled. The former base settings no longer grant access. Without a subscription or a default tier, users can read and clean up their files, but cannot increase storage usage. See [Subscriptions and balances](configuration.md#subscriptions-and-balances).
+
+Regenerate Connect clients for the updated billing messages. `BillingCatalog.default_tier_id` selects the fallback. Remove references to `base`, `inherit_storage`, and tool `inherit`. Use `BillingOverview.default_plan` for the effective fallback and `subscription` for the actual subscription. Check `storage_disabled` in `BillingRights` and `GetUsageResponse` before interpreting a zero capacity as unlimited.
+
+The old per-account monthly token limit is retired. Monthly token usage remains available through `GetUsage`. Balance history includes prior account adjustments and model deductions. Historical entries may lack the model alias and balance after the transaction.
 
 ### File IDs
 

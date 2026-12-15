@@ -1,6 +1,8 @@
 package billing_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,28 +16,85 @@ import (
 	"clara/internal/testutil/postgresfixture"
 )
 
-func TestLegacyCatalogASRRights(t *testing.T) {
-	catalog, err := billing.DecodeSettings([]byte(`{"tiers":[{"id":"pro","name":"Pro","no_expiration":true,"unlimited":true}]}`))
+func TestLegacyCatalogUpgrade(t *testing.T) {
+	raw := []byte(`{"default_tier_id":"pro","base":{"personal_agent":true,"storage_bytes":500,"asr":{"channel_id":"asr"},"search":{"channel_id":"web"},"speech":{"channel_id":"voice"},"document":{"channel_id":"ocr"}},"tiers":[
+		{"id":"pro","name":"Pro","no_expiration":true,"unlimited":true,"inherit_storage":true,"rights":{"search":{"inherit":true},"speech":{"inherit":true},"document":{"inherit":true}}},
+		{"id":"lite","name":"Lite","no_expiration":true,"balance_only":true,"rights":{"storage_bytes":123,"asr":{}}}
+	]}`)
+	catalog, err := billing.DecodeSettings(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tier := catalog.Tiers[0]
-	if catalog.Base.ASR != nil || tier.Rights.ASR == nil || !tier.Rights.ASR.Inherit || catalog.TierRights(tier).ASR != nil {
-		t.Fatal("legacy tiers should inherit the disabled base ASR right")
-	}
-	catalog.Base.ASR = &billing.ToolRight{ChannelID: "base-asr"}
-	if effective := catalog.TierRights(tier).ASR; effective == nil || effective.ChannelID != "base-asr" {
-		t.Fatal("legacy tier did not follow the updated base ASR channel")
+	pro, lite := catalog.Tiers[0].Rights, catalog.Tiers[1].Rights
+	if catalog.DefaultTierID != "" || pro.StorageBytes != 500 || pro.PersonalAgent || pro.ASR == nil || pro.ASR.ChannelID != "asr" ||
+		pro.Search.ChannelID != "web" || pro.Speech.ChannelID != "voice" || pro.Document.ChannelID != "ocr" ||
+		lite.StorageBytes != 123 || lite.ASR != nil || lite.Search.ChannelID != "" {
+		t.Fatalf("legacy catalog = %+v", catalog)
 	}
 	copy := catalog.Clone()
-	copy.Base.ASR.ChannelID = "other-asr"
-	copy.Tiers[0].Rights.ASR.Inherit = false
-	if catalog.Base.ASR.ChannelID != "base-asr" || !tier.Rights.ASR.Inherit {
+	copy.Tiers[0].Rights.ASR.ChannelID = "other"
+	if pro.ASR.ChannelID != "asr" {
 		t.Fatal("clone shares ASR rights with its source")
 	}
-	copy.Base.ASR = &billing.ToolRight{Inherit: true}
-	if _, err := copy.ToolReferences(); !errors.Is(err, billing.ErrToolChannel) {
-		t.Fatalf("base ASR cannot inherit: %v", err)
+	encoded, err := json.Marshal(catalog)
+	if err != nil || bytes.Contains(encoded, []byte("inherit")) || bytes.Contains(encoded, []byte("default_tier_id")) || bytes.Contains(encoded, []byte(`"base"`)) {
+		t.Fatalf("legacy fields survived upgrade: %s, %v", encoded, err)
+	}
+}
+
+func TestUpgradeDefaultTier(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkUpgradeDefaultTier(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { checkUpgradeDefaultTier(t, postgresfixture.DSN(t)) })
+}
+
+func checkUpgradeDefaultTier(t *testing.T, dsn string) {
+	ctx := t.Context()
+	svc, catalog, now := newBillingFixture(t, dsn)
+	initial := update(t, svc, billing.AccountUpdate{Operation: "open", TierID: "pro", IdempotencyKey: "open"})
+	id, err := reserve(t, svc, *now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish(t, svc, id, "2")
+	catalog.LegacyDefaultTierID = "pro"
+	catalog.LegacyBase = &billing.Rights{PersonalAgent: true, StorageBytes: 128}
+	catalog.Tiers[0].LegacyInheritStorage = true
+	raw, err := json.Marshal(catalog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DB.BillingCatalog.UpdateOneID(1).SetSettings(raw).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.EnsureCurrency(ctx); err != nil {
+		t.Fatal(err)
+	}
+	row, err := svc.DB.BillingCatalog.Get(ctx, 1)
+	if err != nil || row.Revision != catalog.Revision || bytes.Contains(row.Settings, []byte("default_tier_id")) ||
+		bytes.Contains(row.Settings, []byte("inherit_storage")) || bytes.Contains(row.Settings, []byte(`"base"`)) {
+		t.Fatalf("stored catalog after upgrade = %v, %v", row, err)
+	}
+	if value := overview(t, svc); value.Subscription.ID != initial.Subscription.ID || value.Subscription.EndsAt != initial.Subscription.EndsAt ||
+		value.Rights.StorageBytes != 128 || value.Windows[0].Used != "2" {
+		t.Fatalf("upgrade changed active subscription: %+v", value)
+	}
+	*now = time.UnixMilli(initial.Subscription.EndsAt)
+	if value := overview(t, svc); value.DefaultPlan != nil || !value.Rights.StorageDisabled || value.Rights.PersonalAgent {
+		t.Fatalf("legacy signup grant became a fallback: %+v", value)
+	}
+	current, err := svc.Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current.DefaultTierID = "pro"
+	if _, err := svc.SaveCatalog(ctx, audit.Actor{}, current.Revision, current); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.EnsureCurrency(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if value := overview(t, svc); value.DefaultPlan == nil || value.DefaultPlan.TierID != "pro" || value.Windows[0].Used != "0" {
+		t.Fatalf("new default lost after restart: %+v", value)
 	}
 }
 
@@ -69,7 +128,8 @@ func checkCatalog(t *testing.T, dsn string) {
 			t.Fatalf("scheduler rights = %v, %v", enabled, err)
 		}
 	}
-	catalog.Base = billing.Rights{StorageBytes: 100}
+	catalog.Tiers = append(catalog.Tiers, billing.Tier{ID: "free", Name: "Free", BalanceOnly: true, NoExpiration: true, Rights: billing.Rights{StorageBytes: 100}})
+	catalog.DefaultTierID = "free"
 	catalog.Tiers[0].Rights = billing.Rights{PersonalAgent: true, StorageBytes: 500, ModelIDs: []string{"model/private"}}
 	save()
 	checkRights(false, 100)
@@ -84,8 +144,8 @@ func checkCatalog(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog.Base.StorageBytes = 200
-	catalog.Tiers[0].InheritStorage = true
+	catalog.Tiers[1].Rights.StorageBytes = 300
+	catalog.Tiers[0].Rights.StorageBytes = 200
 	catalog.Tiers[0].Rights.PersonalAgent = false
 	catalog.Tiers[0].Windows[0].Amount = "7"
 	catalog.Tiers[0].Windows[1] = billing.QuotaWindow{ID: "daily", Name: "Daily", Period: 24 * time.Hour, Amount: "6"}
@@ -121,7 +181,7 @@ func checkCatalog(t *testing.T, dsn string) {
 	}
 	finish(t, svc, unlimited, "22")
 	*now = time.UnixMilli(initial.Subscription.EndsAt)
-	checkRights(false, 200)
+	checkRights(false, 300)
 	if _, err := reserve(t, svc, *now); !errors.Is(err, billing.ErrInsufficient) {
 		t.Fatalf("expired allowance: %v", err)
 	}

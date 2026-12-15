@@ -69,6 +69,11 @@ func TierName(v string) predicate.BillingSubscription {
 	return predicate.BillingSubscription(sql.FieldEQ(FieldTierName, v))
 }
 
+// IsDefault applies equality check predicate on the "is_default" field. It's identical to IsDefaultEQ.
+func IsDefault(v bool) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEQ(FieldIsDefault, v))
+}
+
 // DefaultDurationMs applies equality check predicate on the "default_duration_ms" field. It's identical to DefaultDurationMsEQ.
 func DefaultDurationMs(v int64) predicate.BillingSubscription {
 	return predicate.BillingSubscription(sql.FieldEQ(FieldDefaultDurationMs, v))
@@ -282,6 +287,16 @@ func TierNameEqualFold(v string) predicate.BillingSubscription {
 // TierNameContainsFold applies the ContainsFold predicate on the "tier_name" field.
 func TierNameContainsFold(v string) predicate.BillingSubscription {
 	return predicate.BillingSubscription(sql.FieldContainsFold(FieldTierName, v))
+}
+
+// IsDefaultEQ applies the EQ predicate on the "is_default" field.
+func IsDefaultEQ(v bool) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEQ(FieldIsDefault, v))
+}
+
+// IsDefaultNEQ applies the NEQ predicate on the "is_default" field.
+func IsDefaultNEQ(v bool) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldNEQ(FieldIsDefault, v))
 }
 
 // DefaultDurationMsEQ applies the EQ predicate on the "default_duration_ms" field.

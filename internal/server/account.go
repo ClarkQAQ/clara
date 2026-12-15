@@ -11,6 +11,7 @@ import (
 	"clara/internal/agent"
 	"clara/internal/audit"
 	"clara/internal/auth"
+	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/billingsubscription"
@@ -205,8 +206,8 @@ func (s *Server) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	quota, err := s.Blobs.StorageQuotaBytes(ctx, account.ID)
-	msg := &v1.GetUsageResponse{Tokens: tokens, StorageBytes: bytes, StorageQuota: quota}
+	rights, err := billing.ResolveRights(ctx, s.Auth.DB.Client, account.ID, time.Now().UnixMilli())
+	msg := &v1.GetUsageResponse{Tokens: tokens, StorageBytes: bytes, StorageQuota: rights.StorageBytes, StorageDisabled: rights.StorageDisabled}
 	return response(msg, s.rpcError(ctx, err))
 }
 
@@ -292,22 +293,31 @@ func (s *Server) ListAccounts(ctx context.Context, req *connect.Request[v1.ListA
 		msg.Accounts = append(msg.Accounts, asAccount(value))
 	}
 	if input.IncludeBilling && len(rows) > 0 {
-		currency := s.billingService().Currency
+		svc := s.billingService()
+		catalog, err := svc.Catalog(ctx)
+		if err != nil {
+			return nil, s.billingError(ctx, err)
+		}
+		var fallback *v1.BillingSubscription
+		if tier, ok := catalog.DefaultTier(); ok {
+			fallback = &v1.BillingSubscription{Name: tier.Name, TierId: tier.ID, Active: true, Unlimited: tier.Unlimited, BalanceOnly: tier.BalanceOnly}
+		}
 		ids := make([]string, 0, len(rows))
 		msg.Billing = make(map[string]*v1.BillingOverview, len(rows))
 		for _, row := range rows {
 			ids = append(ids, row.ID)
-			msg.Billing[row.ID] = &v1.BillingOverview{Balance: row.BillingBalance, Currency: currency}
+			msg.Billing[row.ID] = &v1.BillingOverview{Balance: row.BillingBalance, Currency: svc.Currency, DefaultPlan: fallback}
 		}
 		at := time.Now().UnixMilli()
 		subs, err := s.Auth.DB.BillingSubscription.Query().Where(
-			billingsubscription.AccountIDIn(ids...), billingsubscription.StartsAtLTE(at),
+			billingsubscription.AccountIDIn(ids...), billingsubscription.IsDefaultEQ(false), billingsubscription.StartsAtLTE(at),
 			billingsubscription.Or(billingsubscription.EndsAtEQ(0), billingsubscription.EndsAtGT(at)),
 		).All(ctx)
 		if err != nil {
 			return nil, s.rpcError(ctx, err)
 		}
 		for _, sub := range subs {
+			msg.Billing[sub.AccountID].DefaultPlan = nil
 			msg.Billing[sub.AccountID].Subscription = &v1.BillingSubscription{
 				Name: sub.TierName, TierId: sub.TierID, StartsAt: sub.StartsAt, EndsAt: sub.EndsAt,
 				Active: true, Unlimited: sub.Unlimited,

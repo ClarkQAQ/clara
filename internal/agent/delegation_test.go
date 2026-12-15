@@ -21,6 +21,7 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"clara/pkg/util/id"
 )
@@ -363,6 +364,7 @@ func TestDelegationCallbackSurvivesRestartPauseAndQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
+	billingfixture.Enable(t, database, 0)
 	if err := testutil.Account(ctx, database, "one", "one@test.local"); err != nil {
 		t.Fatal(err)
 	}

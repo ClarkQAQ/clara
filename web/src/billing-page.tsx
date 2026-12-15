@@ -4,7 +4,7 @@ import { CirclePlus, Gift, Settings2 } from 'lucide-react'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { UsageAnalysis } from './account-usage'
-import { billingAmountLabel, billingBalanceLabel, billingUnits, subscriptionEndLabel } from './billing-display'
+import { billingAmountLabel, billingBalanceLabel, billingUnits, effectivePlan, nextBillingUpdate, planLabel, subscriptionEndLabel } from './billing-display'
 import { BillingHistory } from './billing-history'
 import { Checkout, type CheckoutInput } from './checkout'
 import { usePreferences } from './preferences'
@@ -53,10 +53,7 @@ export default function BillingPage({section, select, heading}: {
     if (!data) return
     const {overview, preferences} = data
     const sub = overview.subscription
-    let next = sub?.active && sub.endsAt ? Number(sub.endsAt) : Infinity
-    for (const window of sub?.windows ?? []) {
-      if (window.resetsAt) next = Math.min(next, Number(window.resetsAt))
-    }
+    const next = nextBillingUpdate(overview)
     const topupDue = preferences.autoTopup && billingUnits(overview.balance) < billingUnits(preferences.threshold)
     const renewalDue = preferences.autoRenew && !sub?.active
     const checking = topupDue || renewalDue || preferences.topupStatus === 'processing' || preferences.renewalStatus === 'processing'
@@ -96,8 +93,10 @@ function BillingContent({section, overview, catalog, preferences, sub, renewable
       {catalog.tiers.length > 0 && <div className="storefront">
         <h2>选择套餐</h2>
         <div className="storefront-grid">
-          {catalog.tiers.map(tier => <PurchaseCard key={tier.id} tier={tier} currency={catalog.currency}
-            active={sub?.tierId === tier.id} permanent={sub?.endsAt === 0n} buy={buy} />)}
+          {catalog.tiers.map(tier => tier.offers.length
+            ? <PurchaseCard key={tier.id} tier={tier} currency={catalog.currency}
+                active={sub?.tierId === tier.id} permanent={sub?.endsAt === 0n} buy={buy} />
+            : <SubscriptionCard key={tier.id} tier={tier} currency={catalog.currency} current={effectivePlan(overview)?.tierId === tier.id} />)}
         </div>
       </div>}
     </>
@@ -125,7 +124,7 @@ function PurchaseCard({tier, currency, active, permanent, buy}: {
   const [id, select] = useState('')
   const offer = tier.offers.find(o => o.id === id) ?? tier.offers[0]
   return <SubscriptionCard tier={tier} currency={currency} current={active} offerId={offer?.id} onOfferChange={select}>
-    <button className={active ? 'chip' : 'primary'} disabled={!offer || (active && permanent)}
+    <button className={active ? 'chip' : 'primary'} disabled={active && permanent}
       onClick={() => buy({tierId: tier.id, offerId: offer.id})}>
       {active ? permanent ? '永久订阅' : '续费' : '选择 ' + tier.name}
     </button>
@@ -134,25 +133,28 @@ function PurchaseCard({tier, currency, active, permanent, buy}: {
 
 function CurrentPlan({overview}: {overview: BillingOverview}) {
   const {timezone} = usePreferences()
-  const {subscription, balance, currency} = overview
-  const sub = subscription?.active ? subscription : undefined
-  const rights = overview.rights
+  const {subscription, balance, currency, rights} = overview
+  const plan = effectivePlan(overview)
+  const features = [
+    rights && !rights.storageDisabled && capacityLabel(rights.storageBytes) + ' 存储空间',
+    rights?.personalAgent && '个人 Agent 和自动化',
+  ].filter(Boolean).join(' · ')
   return <div className="current-plan">
     <div>
-      <strong>{sub?.name || '基础权益'}</strong>
+      <strong>{planLabel(overview) || '未订阅'}</strong>
       {subscription && <>
-        {!sub && <p>{subscription.name} · 已结束</p>}
+        {!subscription.active && <p>{subscription.name} · 已结束</p>}
         <p>生效时间 {formatAccountTime(subscription.startsAt, timezone)}</p>
         <p>{subscription.endsAt ? '到期时间 ' : ''}{subscriptionEndLabel(subscription.endsAt, timezone)}</p>
       </>}
-      <p>{capacityLabel(rights?.storageBytes)} 存储空间{rights?.personalAgent && ' · 个人 Agent 和自动化'}</p>
+      {features && <p>{features}</p>}
       {toolLabels(rights) && <p>{toolLabels(rights)}</p>}
       {!!rights?.modelIds.length && <p>专属模型 · {rights.modelIds.join('、')}</p>}
     </div>
     <div>
-      {sub?.unlimited && <span>不限使用额度</span>}
-      {(!sub || sub.balanceOnly) && <span>按余额计费</span>}
-      {sub?.windows.map((item, i) => <div key={i} className="usage-quota">
+      {plan?.unlimited && <span>不限使用额度</span>}
+      {(!plan || plan.balanceOnly) && <span>按余额计费</span>}
+      {plan?.windows.map((item, i) => <div key={i} className="usage-quota">
         <div className="usage-line"><span>{item.name}</span><span>剩余 {+item.remainingPercent.toFixed(1)}%</span></div>
         <progress value={item.remainingPercent} max={100} aria-label={item.name + '剩余额度'} />
         {item.resetsAt > 0n && <small className="subtle">{formatAccountTime(item.resetsAt, timezone)} 重置</small>}

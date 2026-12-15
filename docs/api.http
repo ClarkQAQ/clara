@@ -1268,31 +1268,6 @@ Authorization: Bearer {{token}}
   "catalog": {
     "revision": "0",
     "currency": "<currency>",
-    "base": {
-      "personalAgent": false,
-      "storageBytes": "0",
-      "modelIds": [],
-      "search": {
-        "channelId": "<channelId>",
-        "inherit": false,
-        "enabled": false
-      },
-      "speech": {
-        "channelId": "<channelId>",
-        "inherit": false,
-        "enabled": false
-      },
-      "document": {
-        "channelId": "<channelId>",
-        "inherit": false,
-        "enabled": false
-      },
-      "asr": {
-        "channelId": "<channelId>",
-        "inherit": false,
-        "enabled": false
-      }
-    },
     "tiers": [],
     "defaultTierId": "<defaultTierId>",
     "topups": []

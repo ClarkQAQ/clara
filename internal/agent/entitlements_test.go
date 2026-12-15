@@ -44,7 +44,12 @@ func TestPersonalAgentEntitlementLossAndRestoration(t *testing.T) {
 	}
 	submitTest(t, s, chat.ID, "pending", "steer")
 	catalog := billing.Service{DB: s.DB}
-	settings, err := catalog.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{Base: billing.Rights{PersonalAgent: false}})
+	settings, err := catalog.Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.DefaultTierID = ""
+	settings, err = catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +96,7 @@ func TestPersonalAgentEntitlementLossAndRestoration(t *testing.T) {
 	ordinary := ordinaryTest(t, s)
 	submitTest(t, s, ordinary.ID, "still available", "steer")
 	s.QuotaConcurrentTurns = 0
-	settings.Base.PersonalAgent = true
+	settings.DefaultTierID = settings.Tiers[0].ID
 	if _, err := catalog.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings); err != nil {
 		t.Fatal(err)
 	}

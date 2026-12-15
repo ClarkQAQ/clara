@@ -17,6 +17,7 @@ import (
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
@@ -24,6 +25,7 @@ import (
 func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
+		billingfixture.Enable(t, database, 0)
 		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
 		owner := seedServerAccount(t, ctx, database, "resume@example.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)

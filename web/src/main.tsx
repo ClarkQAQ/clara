@@ -22,6 +22,7 @@ import { AccountSecurityHistory, AccountSessions } from './account-activity'
 import { AuthenticatorCodeForm } from './account-mfa'
 import { accountIdentity, accountInitials } from './account-identity'
 import { UsagePopover, useSidebarBilling } from './account-usage'
+import { effectivePlan, planLabel } from './billing-display'
 import { accountDate, clockTime, formatAccountTime } from './account-time'
 import { assertPasskey, passkeyError, supportsPasskeys, type SecurityReturn } from './account-security-auth'
 import { NostrDialog, nostrLogin } from './nostr-auth'
@@ -417,12 +418,13 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
   const billing = useSidebarBilling(usageOpen)
   const viewPlans = billing.overview?.rights?.personalAgent === false ? () => openSetting('subscription') : undefined
   const modelAccess = billing.overview?.rights?.modelIds.join(',') ?? ''
-  const subscription = billing.overview?.subscription?.active ? billing.overview.subscription : undefined
-  const balanceOnly = !!billing.overview && !billing.error && (!subscription || subscription.balanceOnly)
-  const windows = subscription?.windows.map(w=>w.remainingPercent).filter(Number.isFinite) || []
-  const remaining = windows.length && !subscription?.unlimited ? Math.max(0,Math.min(100,Math.min(...windows))) : undefined
+  const plan = effectivePlan(billing.overview)
+  const planName = planLabel(billing.overview)
+  const balanceOnly = !!billing.overview && !billing.error && (!plan || plan.balanceOnly)
+  const windows = plan?.windows.map(w=>w.remainingPercent).filter(Number.isFinite) || []
+  const remaining = windows.length && !plan?.unlimited ? Math.max(0,Math.min(100,Math.min(...windows))) : undefined
   const quotaLabel = billing.error ? '额度读取失败' : !billing.overview ? '正在读取额度' :
-    remaining !== undefined ? '剩余额度 '+Math.round(remaining)+'%' : subscription?.unlimited ? '不限额度' : '账户余额'
+    remaining !== undefined ? '剩余额度 '+Math.round(remaining)+'%' : plan?.unlimited ? '不限额度' : '账户余额'
   const [search, setSearch] = useState(false)
   const [sendingDraft, setSendingDraft] = useState<number>()
   const [homeDraft, setHomeDraft] = useState(0)
@@ -1089,7 +1091,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
         </div>
         <div className="workspace-account"><button ref={profileButton} className="account-trigger" aria-label="账号菜单" aria-controls={profile ? "account-menu" : undefined} aria-expanded={profile} onClick={()=>toggleRailMenu('profile')}>
           <span className="avatar">{accountInitials(account)}</span>
-          <span>{accountIdentity(account)}{subscription?.name && <small>{subscription.name}</small>}</span>
+          <span>{accountIdentity(account)}{planName && <small>{planName}</small>}</span>
         </button>
           {profile && <div ref={profileMenu} id="account-menu" className="profile-menu" role="group" aria-label="账号菜单">
             <strong>{accountIdentity(account)}</strong>
@@ -1103,7 +1105,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
           </div>}
           <div className="rail-usage"><TooltipButton ref={usageButton} className="icon" label={quotaLabel} aria-controls="usage-menu" aria-expanded={usageOpen} onClick={()=>toggleRailMenu('usage')}>
             <span className="quota-ring" data-balance={balanceOnly || undefined} style={{'--quota':(remaining??0)+'%'} as React.CSSProperties}>
-              {billing.error ? '!' : subscription?.unlimited ? '∞' : !balanceOnly && remaining === undefined ? '·' : ''}
+              {billing.error ? '!' : plan?.unlimited ? '∞' : !balanceOnly && remaining === undefined ? '·' : ''}
             </span></TooltipButton>
             <UsagePopover ref={usageMenu} open={usageOpen} manage={() => openSetting('subscription')} billing={billing}/></div></div>
       </aside>
@@ -1139,7 +1141,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
       </header>}
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
       {settings && settings !== 'archive' && <SettingsPage key={settingsPageSection(settings)} section={settings} openFiles={() => openLibrary('files')} report={report}
-        subscriptionName={subscription?.name}
+        subscriptionName={planName}
         account={account} openSetting={openSettings} updateAccount={setAccount} revokeCurrent={logout}
         securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} />}
       {page === 'spaces' && spaceRoute && !spaceRoute.spaceId && !spaceRoute.view && <section className="library-workspace">

@@ -19,6 +19,7 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 )
 
@@ -52,7 +53,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	const owner, peer = "owner", "-1000000000042"
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1024, QuotaStorageBytes: 512,
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1024,
 		SecretsConfigKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 		TelegramBotToken: "123:" + strings.Repeat("a", 25), TelegramAPIID: 1, TelegramAPIHash: "test-api-hash"}
 	database, err := entstore.Initialize(ctx, entstore.Config{DataRoot: cfg.DataRoot})
@@ -63,6 +64,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 	if err := testutil.Account(ctx, database, owner, "owner@test.local"); err != nil {
 		t.Fatal(err)
 	}
+	billingfixture.Enable(t, database, 512)
 	blobs, err := blob.New(ctx, database, cfg)
 	if err != nil {
 		t.Fatal(err)

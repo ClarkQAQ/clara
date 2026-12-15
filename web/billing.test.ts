@@ -1,10 +1,16 @@
 import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './src/admin-model-pricing-values'
 import { billingDurationSetting } from './src/admin-settings-values'
 import { inputTerm, moveTier, saveTier, subscriptionInput, validateSubscription } from './src/admin-billing-values'
-import { BillingCatalogSchema, SubscriptionTierSchema } from './src/rpc/cloud/v1/billing_pb'
-import { billingAmountLabel, billingBalanceLabel, billingUnits, requestSourceLabel, requestUsageLabel, subscriptionEndLabel, toolQuantityLabel, topupSavings } from './src/billing-display'
+import { BillingCatalogSchema, BillingOverviewSchema, SubscriptionTierSchema } from './src/rpc/cloud/v1/billing_pb'
+import {
+  billingAmountLabel, billingBalanceLabel, billingUnits, effectivePlan, nextBillingUpdate, planLabel,
+  requestSourceLabel, requestUsageLabel, subscriptionEndLabel, toolQuantityLabel, topupSavings,
+} from './src/billing-display'
+import { SubscriptionCard } from './src/subscription-card'
 import { ModelPriceSchema } from './src/rpc/cloud/v1/models_pb'
 
 test('tool usage is shown with its own units and keeps model token counts separate', () => {
@@ -123,8 +129,17 @@ test('permanent terms and unlimited or balance-only model usage stay independent
   })
   expect(subscriptionInput({...draft, balanceOnly: true}, form).windows).toEqual([])
   expect(subscriptionInput({...draft, unlimited: true}, form).windows).toEqual([])
-  expect(() => validateSubscription({...draft, published: true})).toThrow('上架前请添加售价')
   expect(() => validateSubscription({...draft, windows: []})).toThrow('请添加周期额度')
+})
+
+test('publishing without offers is valid but configured offers still need a price', () => {
+  const tier = create(SubscriptionTierSchema, {id: 'free', name: '免费', published: true, defaultDuration: 'unlimited', balanceOnly: true})
+  validateSubscription(tier)
+  const catalog = saveTier(create(BillingCatalogSchema), tier, true)
+  expect(catalog.defaultTierId).toBe('free')
+  expect(catalog.tiers[0]).toMatchObject({published: true, offers: []})
+  const invalid = create(SubscriptionTierSchema, {...tier, offers: [{name: '月付', price: '0'}]})
+  expect(() => validateSubscription(invalid)).toThrow('请为每个购买期限填写名称和大于零的售价')
 })
 
 test('moving and archiving a default tier preserves unrelated catalog entries', () => {
@@ -141,6 +156,49 @@ test('moving and archiving a default tier preserves unrelated catalog entries', 
   expect(archived.revision).toBe(7n)
   expect(catalog.tiers[2].archived).toBe(false)
   expect(catalog.defaultTierId).toBe('pro')
+  expect(saveTier(archived, {...archived.tiers[0], archived: false}).defaultTierId).toBe('')
+})
+
+test('an unpublished tier can replace or clear the default without changing other tiers', () => {
+  const catalog = create(BillingCatalogSchema, {defaultTierId: 'pro', tiers: [{id: 'pro', published: true}]})
+  const free = create(SubscriptionTierSchema, {id: 'free', balanceOnly: true, rights: {storageDisabled: true}})
+  const updated = saveTier(catalog, free, true)
+  expect(updated.defaultTierId).toBe('free')
+  expect(updated.tiers[0]).toEqual(catalog.tiers[0])
+  expect(saveTier(updated, {...free, name: '入门'}).defaultTierId).toBe('free')
+  expect(saveTier(updated, updated.tiers[0], false).defaultTierId).toBe('free')
+  expect(saveTier(updated, free, false).defaultTierId).toBe('')
+})
+
+test('default allowances apply only without an active subscription and ignore subscription dates', () => {
+  const overview = create(BillingOverviewSchema, {
+    subscription: {tierId: 'pro', name: '专业', active: true, endsAt: 5000n, windows: [{resetsAt: 7000n}]},
+    defaultPlan: {tierId: 'free', name: '入门', windows: [{resetsAt: 8000n}, {resetsAt: 6000n}]},
+  })
+  expect(effectivePlan(overview)).toBe(overview.subscription)
+  expect(planLabel(overview)).toBe('专业')
+  expect(nextBillingUpdate(overview)).toBe(5000)
+  overview.subscription!.active = false
+  expect(effectivePlan(overview)).toBe(overview.defaultPlan)
+  expect(planLabel(overview)).toBe('入门（默认）')
+  expect(nextBillingUpdate(overview)).toBe(6000)
+  overview.defaultPlan = undefined
+  expect(effectivePlan(overview)).toBeUndefined()
+  expect(planLabel(overview)).toBeUndefined()
+  expect(nextBillingUpdate(overview)).toBe(Infinity)
+})
+
+test('tier cards distinguish disabled, limited and unlimited storage and keep purchase actions above benefits', () => {
+  const render = (storageDisabled: boolean, storageBytes: bigint) => {
+    const tier = create(SubscriptionTierSchema, {balanceOnly: true, rights: {storageDisabled, storageBytes}})
+    return renderToStaticMarkup(createElement(SubscriptionCard, {tier, currency: 'CNY', footer: '编辑'}, '购买'))
+  }
+  const disabled = render(true, 0n)
+  expect(disabled).not.toContain('存储空间')
+  expect(disabled.indexOf('购买')).toBeLessThan(disabled.indexOf('按余额计费'))
+  expect(disabled.indexOf('编辑')).toBeGreaterThan(disabled.indexOf('按余额计费'))
+  expect(render(false, 1024n)).toContain('1 KB 存储空间')
+  expect(render(false, 0n)).toContain('不限容量 存储空间')
 })
 
 test('billing expiry shows a permanent term and keeps finite times in the account timezone', () => {

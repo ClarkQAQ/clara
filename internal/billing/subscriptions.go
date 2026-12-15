@@ -17,24 +17,12 @@ import (
 const noExpiration int64 = 0
 
 func isSubscriptionActive(sub *ent.BillingSubscription, at int64) bool {
-	return sub != nil && sub.StartsAt <= at && (sub.EndsAt == noExpiration || at < sub.EndsAt)
+	return sub != nil && !sub.IsDefault && sub.StartsAt <= at && (sub.EndsAt == noExpiration || at < sub.EndsAt)
 }
 
 func subscriptionActiveAt(at int64) predicate.BillingSubscription {
-	return billingsubscription.And(billingsubscription.StartsAtLTE(at),
+	return billingsubscription.And(billingsubscription.IsDefaultEQ(false), billingsubscription.StartsAtLTE(at),
 		billingsubscription.Or(billingsubscription.EndsAtEQ(noExpiration), billingsubscription.EndsAtGT(at)))
-}
-
-// AssignDefault starts the configured tier in the account creation transaction.
-func AssignDefault(ctx context.Context, tx *ent.Tx, settings Settings, accountID string, at int64) error {
-	if settings.DefaultTierID == "" {
-		return nil
-	}
-	tier, ok := settings.DefaultTier()
-	if !ok {
-		return errDefaultTierNotFound
-	}
-	return startSubscription(ctx, tx, accountID, tier, at, 0)
 }
 
 func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, settings Settings, input AccountUpdate, at int64) error {
@@ -109,17 +97,59 @@ func startSubscription(ctx context.Context, tx *ent.Tx, accountID string, tier T
 	if err != nil {
 		return err
 	}
+	return createWindows(ctx, tx, latest, tier, at)
+}
+
+// Default usage is scoped to the account and tier, even while another plan is active.
+// Only reservations materialize the ledger, under the account lock.
+func defaultWindows(ctx context.Context, tx *ent.Tx, account *ent.Account, tier Tier, at int64, reserve bool) ([]*ent.BillingWindow, error) {
+	if len(tier.Windows) == 0 {
+		return nil, nil
+	}
+	sub, err := tx.BillingSubscription.Query().Where(billingsubscription.AccountIDEQ(account.ID),
+		billingsubscription.TierIDEQ(tier.ID), billingsubscription.IsDefaultEQ(true)).Only(ctx)
+	if ent.IsNotFound(err) {
+		if !reserve {
+			windows := make([]*ent.BillingWindow, 0, len(tier.Windows))
+			for _, rule := range tier.Windows {
+				period := rule.Period.Milliseconds()
+				windows = append(windows, &ent.BillingWindow{RuleID: rule.ID, Name: rule.Name, Amount: rule.Amount,
+					StartsAt: account.CreatedAt, PeriodMs: period, NextPeriodMs: period, Used: "0"})
+			}
+			return windows, nil
+		}
+		sub, err = tx.BillingSubscription.Create().SetAccountID(account.ID).SetTierID(tier.ID).SetTierName(tier.Name).
+			SetIsDefault(true).SetDefaultDurationMs(0).SetUnlimited(false).SetStartsAt(account.CreatedAt).SetEndsAt(noExpiration).Save(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := createWindows(ctx, tx, sub, tier, at); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
+		return nil, err
+	}
+	if reserve {
+		return windowsAt(ctx, tx, sub.ID, at)
+	}
+	return currentWindows(ctx, tx, sub.ID)
+}
+
+func createWindows(ctx context.Context, tx *ent.Tx, sub *ent.BillingSubscription, tier Tier, at int64) error {
 	for position, window := range tier.Windows {
-		if err := addWindow(ctx, tx, latest.ID, at, position, window); err != nil {
+		if err := addWindow(ctx, tx, sub, at, position, window); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func addWindow(ctx context.Context, tx *ent.Tx, subscriptionID, at int64, position int, window QuotaWindow) error {
+func addWindow(ctx context.Context, tx *ent.Tx, sub *ent.BillingSubscription, at int64, position int, window QuotaWindow) error {
 	period := window.Period.Milliseconds()
-	return tx.BillingWindow.Create().SetSubscriptionID(subscriptionID).SetRuleID(window.ID).SetName(window.Name).
+	if sub.IsDefault {
+		at = sub.StartsAt + (at-sub.StartsAt)/period*period
+	}
+	return tx.BillingWindow.Create().SetSubscriptionID(sub.ID).SetRuleID(window.ID).SetName(window.Name).
 		SetPosition(position).SetStartsAt(at).SetPeriodMs(period).SetNextPeriodMs(period).SetAmount(window.Amount).Exec(ctx)
 }
 
@@ -207,7 +237,8 @@ func ApplySettings(ctx context.Context, db *entstore.Store, tx *ent.Tx, before, 
 		return nil
 	}
 	at := now.UnixMilli()
-	subs, err := tx.BillingSubscription.Query().Where(billingsubscription.TierIDIn(changed...), subscriptionActiveAt(at)).
+	subs, err := tx.BillingSubscription.Query().Where(billingsubscription.TierIDIn(changed...),
+		billingsubscription.Or(billingsubscription.IsDefaultEQ(true), subscriptionActiveAt(at))).
 		Order(ent.Asc(billingsubscription.FieldAccountID)).All(ctx)
 	if err != nil {
 		return err
@@ -244,7 +275,7 @@ func applyTier(ctx context.Context, tx *ent.Tx, sub *ent.BillingSubscription, ti
 	for position, rule := range tier.Windows {
 		w, ok := existing[rule.ID]
 		if !ok {
-			if err := addWindow(ctx, tx, sub.ID, at, position, rule); err != nil {
+			if err := addWindow(ctx, tx, sub, at, position, rule); err != nil {
 				return err
 			}
 			continue

@@ -4,7 +4,7 @@ import { api } from './api'
 import { SubscriptionDuration } from './admin-settings-inputs'
 import { billingAmountPattern } from './admin-settings-values'
 import { inputTerm } from './admin-billing-values'
-import { billingAmountLabel, subscriptionEndLabel } from './billing-display'
+import { billingAmountLabel, planLabel, subscriptionEndLabel } from './billing-display'
 import { Dialog } from './dialog'
 import { DisplayError } from './errors'
 import { DataTable, EditDialog, field, PanelStatus, usePanel } from './panels'
@@ -94,10 +94,10 @@ function SubscriptionEditor({label, overview, tiers, close, save}: {
 
   const summary = <dl className="log-fields">
     <dt>账号</dt><dd>{label}</dd>
-    <dt>当前档位</dt><dd>{active ? subscription.name : '未订阅'}</dd>
+    <dt>当前档位</dt><dd>{planLabel(overview.billing) || '未订阅'}</dd>
     {active && <><dt>到期时间</dt><dd>{subscriptionEndLabel(subscription.endsAt, timezone)}</dd></>}
     {rights && <>
-      <dt>存储空间</dt><dd>{rights.storageBytes ? formatBytes(rights.storageBytes) : '不限'}</dd>
+      <dt>存储空间</dt><dd>{rights.storageDisabled ? '不可用' : rights.storageBytes ? formatBytes(rights.storageBytes) : '不限'}</dd>
       <dt>个人 Agent 与自动化</dt><dd>{rights.personalAgent ? '可用' : '不可用'}</dd>
       {toolLabels(rights) && <><dt>工具</dt><dd>{toolLabels(rights)}</dd></>}
       {rights.modelIds.length > 0 && <><dt>专属模型</dt><dd>{rights.modelIds.join('、')}</dd></>}

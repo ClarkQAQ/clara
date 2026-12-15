@@ -8,9 +8,16 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
-const ContextCompactedKind = "context.compacted"
+const (
+	ContextCompactedKind   = "context.compacted"
+	ChecklistKind          = "plan.updated"
+	maxDisplayCells        = 4096
+	maxDisplayBytes        = 1 << 20
+	displayTruncatedSuffix = "\n[Display truncated. Full messages remain in session context.]"
+)
 
 type Compaction struct {
 	DurationMS *int64 `json:",omitempty"`
@@ -21,6 +28,64 @@ func (c Compaction) clone() Compaction {
 		c.DurationMS = new(*c.DurationMS)
 	}
 	return c
+}
+
+func (c Cell) DisplayBytes() int {
+	size := len(c.Text)
+	if c.Tool != nil {
+		size += c.Tool.DisplayBytes()
+	}
+	if c.Checklist != nil {
+		size += len(c.Checklist.Explanation)
+		for _, step := range c.Checklist.Steps {
+			size += len(step.Step) + len(step.Status)
+		}
+	}
+	return size
+}
+
+// ParseChecklist ignores unusable snapshots and repeated steps from outcome-only updates.
+func ParseChecklist(data []byte, previous *tool.PlanState) *tool.PlanState {
+	var state tool.PlanState
+	if json.Unmarshal(data, &state) != nil || len(state.Steps) == 0 {
+		return nil
+	}
+	if previous != nil && slices.Equal(previous.Steps, state.Steps) {
+		return nil
+	}
+	for _, step := range state.Steps {
+		if strings.TrimSpace(step.Step) == "" {
+			return nil
+		}
+		switch step.Status {
+		case "pending", "in_progress", "completed":
+		default:
+			return nil
+		}
+	}
+	return &state
+}
+
+func (t *Turn) appendChecklist(data []byte) {
+	var previous *tool.PlanState
+	for _, cell := range slices.Backward(t.Cells) {
+		if cell.Checklist != nil {
+			previous = cell.Checklist
+			break
+		}
+	}
+	checklist := ParseChecklist(data, previous)
+	if checklist == nil {
+		return
+	}
+	cell := Cell{Kind: ChecklistKind, Checklist: checklist}
+	size := cell.DisplayBytes()
+	if len(t.Cells) >= maxDisplayCells || t.Bytes+size > maxDisplayBytes {
+		t.markTruncated()
+		return
+	}
+	t.Cells = append(t.Cells, cell)
+	t.Bytes += size
 }
 
 func Text(message model.Message) string {
@@ -44,6 +109,8 @@ func (t *Turn) collect(events []core.Event) {
 		switch event.Kind {
 		case "team", "runtime":
 			t.append(event.Kind, string(event.Data))
+		case ChecklistKind:
+			t.appendChecklist(event.Data)
 		case "run.started":
 			t.StartedAt = event.At
 		case "run.completed":
@@ -74,7 +141,7 @@ func (t *Turn) collect(events []core.Event) {
 			t.discardStreamedCells()
 		case "step.completed":
 			if t.Planning {
-				t.PlanDocument = ""
+				t.PlanDocument, t.PlanCandidate = "", new("")
 				var response model.Response
 				if json.Unmarshal(event.Data, &response) == nil && response.FinishReason == model.FinishReasonStop {
 					var text strings.Builder
@@ -83,7 +150,7 @@ func (t *Turn) collect(events []core.Event) {
 							text.WriteString(value.Text)
 						}
 					}
-					t.PlanDocument = CompletePlan(text.String())
+					t.PlanDocument, t.PlanCandidate = planReply(text.String())
 				}
 			}
 			partial.Reset()
@@ -112,6 +179,7 @@ func (t *Turn) collect(events []core.Event) {
 			}
 		case "run.cancelled":
 			t.FinishedAt, t.Status = event.At, "cancelled"
+			t.PlanCandidate = nil
 			t.appendAssistant(partial.String())
 			partial.Reset()
 			if t.Failure != nil && t.Failure.Kind == "timeout" {
@@ -123,6 +191,7 @@ func (t *Turn) collect(events []core.Event) {
 			}
 		case "run.failed":
 			t.FinishedAt, t.Status = event.At, "failed"
+			t.PlanCandidate = nil
 			t.finishTools("failed", event.At)
 			t.appendAssistant(partial.String())
 			partial.Reset()
@@ -237,15 +306,20 @@ func (t *Turn) appendAssistant(text string) {
 	}
 }
 
+func (t *Turn) markTruncated() {
+	const note = "[Display history truncated. Full messages remain in session context.]"
+	if len(t.Cells) == 0 || t.Cells[len(t.Cells)-1].Text != note {
+		t.Cells = append(t.Cells, Cell{Kind: "notice", Text: note})
+	}
+}
+
 func (t *Turn) append(kind, text string) *Cell {
-	room := (1 << 20) - t.Bytes
+	room := maxDisplayBytes - t.Bytes
 	if text == "" {
 		return nil
 	}
-	if len(t.Cells) >= 4096 || room <= 0 {
-		if len(t.Cells) == 0 || t.Cells[len(t.Cells)-1].Text != "[Display history truncated. Full messages remain in session context.]" {
-			t.Cells = append(t.Cells, Cell{Kind: "notice", Text: "[Display history truncated. Full messages remain in session context.]"})
-		}
+	if len(t.Cells) >= maxDisplayCells || room <= 0 {
+		t.markTruncated()
 		return nil
 	}
 	limit := 16 << 10
@@ -254,9 +328,8 @@ func (t *Turn) append(kind, text string) *Cell {
 	}
 	limit = min(room, limit)
 	if len(text) > limit {
-		const note = "\n[Display truncated. Full messages remain in session context.]"
-		if limit > len(note) {
-			text = excerpt(text, limit-len(note)) + note
+		if limit > len(displayTruncatedSuffix) {
+			text = excerpt(text, limit-len(displayTruncatedSuffix)) + displayTruncatedSuffix
 		} else {
 			text = excerpt(text, limit)
 		}
@@ -282,18 +355,18 @@ func (t *Turn) upsertTool(activity ToolActivity) {
 	}
 	for i, cell := range t.Cells {
 		if cell.Tool != nil && cell.Tool.Key() == activity.Key() {
-			budget := max(512, (1<<20)-t.Bytes+cell.Tool.DisplayBytes())
+			budget := max(512, maxDisplayBytes-t.Bytes+cell.Tool.DisplayBytes())
 			activity = activity.Bounded(budget)
 			t.Bytes += activity.DisplayBytes() - cell.Tool.DisplayBytes()
 			t.Cells[i].Tool = &activity
 			return
 		}
 	}
-	if len(t.Cells) >= 4096 || t.Bytes >= 1<<20 {
-		t.append("notice", "[Additional tool display records omitted.]")
+	if len(t.Cells) >= maxDisplayCells || t.Bytes >= maxDisplayBytes {
+		t.markTruncated()
 		return
 	}
-	activity = activity.Bounded(max(512, (1<<20)-t.Bytes))
+	activity = activity.Bounded(max(512, maxDisplayBytes-t.Bytes))
 	t.Cells = append(t.Cells, Cell{Kind: "tool", Tool: &activity})
 	t.Bytes += activity.DisplayBytes()
 }

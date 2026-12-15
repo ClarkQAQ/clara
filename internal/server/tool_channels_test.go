@@ -68,19 +68,17 @@ func TestToolChannelRouting(t *testing.T) {
 			}
 			return r.Msg.Catalog, nil
 		}
-		catalog := &v1.BillingCatalog{Base: &v1.BillingRights{Document: &v1.ToolRight{ChannelId: a.Id}}}
+		free := &v1.SubscriptionTier{Id: "free", Name: "Free", DefaultDuration: "unlimited", BalanceOnly: true, Rights: &v1.BillingRights{Document: &v1.ToolRight{ChannelId: a.Id}}}
+		catalog := &v1.BillingCatalog{DefaultTierId: free.Id, Tiers: []*v1.SubscriptionTier{free}}
 		if _, err := change(catalog); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("wrong feature: %v", err)
 		}
-		catalog.Base = &v1.BillingRights{Search: &v1.ToolRight{ChannelId: a.Id}, Asr: &v1.ToolRight{ChannelId: asr.Id}}
-		tier := &v1.SubscriptionTier{Id: "paid", Name: "Paid", DefaultDuration: "24h", Unlimited: true, Rights: &v1.BillingRights{Search: &v1.ToolRight{ChannelId: b.Id}}}
-		catalog.Tiers = []*v1.SubscriptionTier{tier}
+		free.Rights = &v1.BillingRights{Search: &v1.ToolRight{ChannelId: a.Id}, Asr: &v1.ToolRight{ChannelId: asr.Id}}
+		tier := &v1.SubscriptionTier{Id: "paid", Name: "Paid", DefaultDuration: "24h", Unlimited: true, Rights: &v1.BillingRights{Search: &v1.ToolRight{ChannelId: b.Id}, Asr: &v1.ToolRight{ChannelId: asr.Id}}}
+		catalog.Tiers = []*v1.SubscriptionTier{tier, free}
 		catalog, err = change(catalog)
 		if err != nil {
 			t.Fatal(err)
-		}
-		if !catalog.Tiers[0].Rights.Asr.GetInherit() {
-			t.Fatal("missing ASR selection did not inherit base rights")
 		}
 		check := func(account, expected, key string) {
 			t.Helper()
@@ -106,7 +104,7 @@ func TestToolChannelRouting(t *testing.T) {
 		check(owner.ID, a.Id, "channel-a-secret")
 		check(account.ID, b.Id, "channel-b-secret")
 		if c, err := svc.Resolve(ctx, account.ID, toolchannel.ASR); err != nil || c.ID != asr.Id || c.Secret != "asr-secret" {
-			t.Fatalf("inherited ASR channel = %s, %v", c.ID, err)
+			t.Fatalf("selected ASR channel = %s, %v", c.ID, err)
 		}
 		if available, err := svc.Available(ctx, account.ID); err != nil || available[toolchannel.ASR].ID != asr.Id || available[toolchannel.ASR].Secret != "" {
 			t.Fatalf("unexpected ASR discovery: %v", err)
@@ -143,7 +141,7 @@ func TestToolChannelRouting(t *testing.T) {
 		if _, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: b}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("enable channel without key: %v", err)
 		}
-		catalog.Tiers[0].Rights.Search = &v1.ToolRight{Inherit: true}
+		catalog.Tiers[0].Rights.Search = &v1.ToolRight{ChannelId: a.Id}
 		catalog.Tiers[0].Rights.Asr = &v1.ToolRight{}
 		catalog, err = change(catalog)
 		if err != nil {
@@ -168,7 +166,7 @@ func TestToolChannelRouting(t *testing.T) {
 		update("end", "")
 		check(account.ID, a.Id, "channel-a-secret")
 		if c, err := svc.Resolve(ctx, account.ID, toolchannel.ASR); err != nil || c.ID != asr.Id {
-			t.Fatalf("base ASR after subscription ended: %s, %v", c.ID, err)
+			t.Fatalf("default ASR after subscription ended: %s, %v", c.ID, err)
 		}
 	})
 }

@@ -1,4 +1,5 @@
 import { formatAccountTime } from './account-time'
+import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
 
 const requestSources: Record<string, string> = {agent: 'Agent', api: 'API', tool: '工具', other: '其他'}
 
@@ -35,6 +36,25 @@ export const requestStateLabels: Record<string, string> = {
 
 export function subscriptionEndLabel(endsAt: bigint, timezone: string) {
   return endsAt === 0n ? '永不过期' : formatAccountTime(endsAt, timezone)
+}
+
+export function effectivePlan(overview?: BillingOverview) {
+  return overview?.subscription?.active ? overview.subscription : overview?.defaultPlan
+}
+
+export function planLabel(overview?: BillingOverview) {
+  const plan = effectivePlan(overview)
+  if (!plan) return
+  return plan === overview?.defaultPlan ? plan.name + '（默认）' : plan.name
+}
+
+export function nextBillingUpdate(overview: BillingOverview) {
+  const sub = overview.subscription
+  let next = sub?.active && sub.endsAt ? Number(sub.endsAt) : Infinity
+  for (const window of effectivePlan(overview)?.windows ?? []) {
+    if (window.resetsAt) next = Math.min(next, Number(window.resetsAt))
+  }
+  return next
 }
 
 const currencyTemplates = new Map([

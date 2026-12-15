@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"clara/pkg/core/prompt"
+	"clara/pkg/tool"
 )
 
 type choice struct {
@@ -12,6 +13,7 @@ type choice struct {
 type picker struct {
 	skillState             *skillManager
 	history                *historySearch
+	checklists             []*tool.PlanState
 	kind, title, model     string
 	provider               string
 	effortMode             prompt.Mode
@@ -59,7 +61,7 @@ func (a *app) handlePicker(input key) bool {
 	if p.kind == "skills" || p.kind == "skill-toggle" {
 		return a.handleSkillPicker(input)
 	}
-	if p.kind == "rewind" || p.kind == "diff" {
+	if p.kind == "rewind" || p.kind == "diff" || p.kind == checklistPicker {
 		return a.handleTranscriptPicker(input)
 	}
 	if input.code == "escape" || input.code == "ctrl-c" {

@@ -37,6 +37,7 @@ func (BillingSubscription) Fields() []ent.Field {
 		field.String("account_id"),
 		field.String("tier_id"),
 		field.String("tier_name"),
+		field.Bool("is_default").Default(false),
 		field.Int64("default_duration_ms"),
 		field.Bool("unlimited"),
 		field.Int64("starts_at"),
@@ -55,6 +56,7 @@ func (BillingSubscription) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("account_id", "id"),
 		index.Fields("tier_id", "ends_at"),
+		index.Fields("account_id", "tier_id").Unique().Annotations(entsql.IndexWhere("is_default")),
 	}
 }
 

@@ -40,6 +40,7 @@ type app struct {
 	runGoalMarkers       []string
 	runHasPlan           bool
 	runPlanning          bool
+	checklist            *toolapi.PlanState
 	ctx                  context.Context
 	options              Options
 	view                 painter
@@ -425,10 +426,8 @@ func (a *app) install(result operationResult) error {
 		a.setDraft(result.draft, result.attachments)
 	}
 	meta := a.conv.Store.Meta()
-	a.mode = prompt.Execute
-	if meta.PlanMode != nil && *meta.PlanMode {
-		a.mode = prompt.Plan
-	}
+	a.syncPlanMode(meta)
+	a.checklist = nil
 	a.view.welcome(a.options.Version, modelLabel(meta), a.space.Cwd)
 	if err := a.loadInputHistory(); err != nil {
 		a.view.rememberCell(session.Cell{Kind: "error", Text: a.host.Config.Redact(err.Error())})
@@ -471,10 +470,13 @@ func (a *app) install(result operationResult) error {
 		if !result.resumed && len(turn.Attachments) > 0 {
 			a.view.rememberCell(session.Cell{Kind: "attachments", Attachments: slices.Clone(turn.Attachments)})
 		}
-		for _, cell := range turn.Cells {
+		for _, cell := range displayCells(turn) {
 			if !result.resumed || resumeTranscriptCell(cell) {
 				a.view.rememberCell(cell)
 			}
+		}
+		if turn.PlanCompleted {
+			a.view.remember(planCompletedKind, planCompletedLabel)
 		}
 		a.view.remember(turnCompletedKind, turnCompletion(turn))
 	}
@@ -637,7 +639,7 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 			}
 			send(update)
 			return
-		case "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", "plan.updated", "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
+		case "text_start", "text_delta", "text_end", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
 			if !send(runEvent{event: event}) {
 				return
 			}
@@ -668,6 +670,7 @@ func (a *app) onRunEvent(update runEvent) {
 			a.resyncNeeded = false
 		}
 		a.flushStream()
+		a.commitChecklist(session.ChecklistKind)
 		a.sawText = false
 		a.activity.retry = nil
 		a.stopRun()
@@ -692,6 +695,9 @@ func (a *app) onRunEvent(update runEvent) {
 				}
 			}
 			if update.event.Kind == "run.completed" && update.err == nil {
+				if turn.PlanCompleted {
+					a.view.message(planCompletedKind, planCompletedLabel)
+				}
 				completion = turnCompletion(turn)
 			}
 		}
@@ -832,14 +838,9 @@ func (a *app) onRunEvent(update runEvent) {
 			cell := session.ToolOutput(result)
 			a.view.message(cell.Kind, cell.Text)
 		}
-	case "plan.updated":
-		var plan toolapi.PlanState
-		if json.Unmarshal(event.Data, &plan) == nil && len(plan.Steps) > 0 {
-			var lines []string
-			for _, step := range plan.Steps {
-				lines = append(lines, step.Status+"  "+step.Step)
-			}
-			a.view.message("activity", "Updated plan\n"+strings.Join(lines, "\n"))
+	case session.ChecklistKind:
+		if plan := session.ParseChecklist(event.Data, a.checklist); plan != nil {
+			a.updateChecklist(plan)
 		}
 	case session.GoalUpdatedKind:
 		var cell session.Cell
@@ -945,6 +946,9 @@ func (a *app) pane() layout {
 		if a.picker.kind == planPicker {
 			return layout{rows: a.planPickerRows()}
 		}
+		if a.picker.kind == checklistPicker {
+			return layout{rows: a.checklistPanelRows()}
+		}
 		if a.picker.kind == "skills" || a.picker.kind == "skill-toggle" {
 			return a.skillPickerLayout()
 		}
@@ -985,19 +989,30 @@ func (a *app) pane() layout {
 	}
 	var lines []string
 	hasActivity := false
+	now := time.Now()
 	if a.stream == "" || a.activity.retry != nil {
 		for _, tool := range a.toolGroup {
-			lines = append(lines, p.toolRows(tool, time.Now())...)
+			lines = append(lines, p.toolRows(tool, now)...)
 		}
-		activity := a.activityRows(time.Now())
+	}
+	if a.stream == "" || a.activity.retry != nil || a.runHasPlan {
+		activity := a.activityRows(now)
 		hasActivity = len(activity) > 0
 		lines = append(lines, activity...)
 	}
 	if summary := a.backgroundSummary(); summary != "" && !hasActivity {
 		lines = append(lines, p.style(dim, truncate("  "+summary, p.width)), "")
 	}
-	if maxRows := max(0, height-len(input.rows)-len(footer)); len(lines) > maxRows {
+	maxRows := max(0, height-len(input.rows)-len(footer))
+	if len(lines) > maxRows {
 		lines = lines[len(lines)-maxRows:]
+	}
+	if a.checklist != nil {
+		room := min(maxRows-len(lines), height/2)
+		if a.stream != "" {
+			room = min(room, maxRows-len(lines)-2)
+		}
+		lines = append(p.liveChecklistRows(a.checklist, now, room), lines...)
 	}
 	view := layout{rows: lines}
 	view.append(input)

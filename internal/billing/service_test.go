@@ -11,6 +11,7 @@ import (
 	"clara/internal/billing"
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
+	"clara/internal/requestlog"
 	"clara/internal/testutil/postgresfixture"
 )
 
@@ -171,18 +172,12 @@ func permanentSubscriptionBilling(t *testing.T, dsn string) {
 	tier := &settings.Tiers[0]
 	tier.DefaultDuration = 0
 	tier.NoExpiration = true
-	settings.DefaultTierID = tier.ID
 	settings, err := svc.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.DB.Write(ctx, func(tx *ent.Tx) error {
-		return billing.AssignDefault(ctx, tx, settings, accountID, now.UnixMilli())
-	}); err != nil {
-		t.Fatal(err)
-	}
 	start := *now
-	current := overview(t, svc)
+	current := update(t, svc, billing.AccountUpdate{Operation: "open", TierID: "pro", IdempotencyKey: "open"})
 	if sub := current.Subscription; sub == nil || !sub.Active || sub.Unlimited || sub.EndsAt != 0 || sub.DefaultDuration != 0 {
 		t.Fatalf("unexpected permanent subscription: %+v", sub)
 	}
@@ -340,17 +335,9 @@ func newBillingFixture(t *testing.T, dsn string) (billing.Service, billing.Setti
 
 func reserve(t *testing.T, svc billing.Service, at time.Time) (int64, error) {
 	t.Helper()
-	ctx := t.Context()
-	var id int64
-	err := svc.DB.Write(ctx, func(tx *ent.Tx) error {
-		row, err := tx.RequestLog.Create().SetAccountID(accountID).SetAlias("model").SetProtocol("responses").
-			SetCreatedAt(at.UnixMilli()).SetState("running").Save(ctx)
-		if err != nil {
-			return err
-		}
-		id = row.ID
-		return svc.Reserve(ctx, tx, accountID, id, at.UnixMilli())
-	})
+	id, _, err := requestlog.New(svc.DB).StartBilled(t.Context(), requestlog.Entry{
+		Account: accountID, Alias: "model", Protocol: "responses", Started: at.UnixMilli(),
+	}, requestlog.Body{}, false, svc)
 	return id, err
 }
 

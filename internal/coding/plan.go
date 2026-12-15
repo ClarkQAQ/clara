@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"clara/internal/session"
+	"clara/internal/setting"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
@@ -86,6 +87,9 @@ func (c *Conversation) startPlan(ctx context.Context, store *session.Store, id s
 	if err != nil {
 		return nil, err
 	}
+	if approval {
+		execution.ModeAfterApproval = new(!setting.Enabled(c.Host.Config.DisablePlanModeOnApproval))
+	}
 	if err := c.compactRunHistory(ctx, prompt.Execute); err != nil {
 		return nil, err
 	}
@@ -98,8 +102,7 @@ func planExecution(ctx context.Context, store *session.Store, id string, approva
 	if approval && (meta.PlanMode == nil || !*meta.PlanMode) {
 		return nil, errs.ErrConflict
 	}
-	if !approval && (meta.PendingPlan != nil || meta.Plan == nil ||
-		(meta.Plan.Status != session.PlanPaused && meta.Plan.Status != session.PlanBlocked && meta.Plan.Status != session.PlanActive)) {
+	if !approval && (meta.PendingPlan != nil || !meta.Plan.Unfinished()) {
 		return nil, errs.ErrConflict
 	}
 	plan, document, err := store.PlanDocument(ctx, id, approval)

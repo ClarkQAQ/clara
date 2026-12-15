@@ -14,6 +14,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/db/ent/file"
 	"clara/internal/testutil"
+	"clara/internal/testutil/billingfixture"
 )
 
 func TestLegacyBlobReusedBySHA512Writer(t *testing.T) {
@@ -50,6 +51,7 @@ func TestDedupAndCleanup(t *testing.T) {
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
 	database := openBlobTestDB(t, cfg.DataRoot)
+	billingfixture.Enable(t, database, 0)
 	store, err := New(ctx, database, cfg)
 	if err != nil {
 		t.Fatal(err)

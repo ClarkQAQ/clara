@@ -8,6 +8,7 @@ import (
 
 	"clara/internal/session"
 	"clara/pkg/core/prompt"
+	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
@@ -46,6 +47,64 @@ func TestPlanModeAndPendingProposalRestore(t *testing.T) {
 	}
 }
 
+func TestContinueApprovedPlanBeforePersistentWork(t *testing.T) {
+	a := testApp(t)
+	a.setPlanMode(true)
+	a.submit("Plan the change.\n<proposed_plan>\n# Verify the change\n</proposed_plan>")
+	finishGoalViewTurn(t, a)
+	if a.picker == nil || a.picker.kind != planPicker {
+		t.Fatal("missing plan approval")
+	}
+	a.picker = nil
+	a.submit("/persistent")
+	a.submit("/continue")
+	if a.run != nil {
+		t.Fatal("Persistent work bypassed a pending proposal")
+	}
+	a.conv.Host.Models = func(context.Context, string) (model.LanguageModel, error) {
+		return cacheStatusModel{gate: make(chan struct{})}, nil
+	}
+	if err := a.conv.ChangeModel(t.Context(), "demo", ""); err != nil {
+		t.Fatal(err)
+	}
+	a.editor.replace("Keep this draft")
+	a.selectPlanAction("implement", "")
+	if a.run == nil || !a.runHasPlan || a.mode != prompt.Execute || a.editor.text != "Keep this draft" {
+		t.Fatal("approval should switch to execution and keep the draft")
+	}
+	a.handle(key{code: "backtab"})
+	if a.mode != prompt.Execute || strings.Contains(a.statusLine(), "Executing") {
+		t.Fatal("active execution restored Plan mode or duplicated the activity indicator")
+	}
+	a.submit("/pause")
+	finishGoalViewTurn(t, a)
+	if !strings.Contains(a.statusLine(), "Paused (/continue)") {
+		t.Fatalf("missing Agent mode resume hint: %q", a.statusLine())
+	}
+	a.submit("/continue")
+	if a.run == nil || !a.runHasPlan || a.mode != prompt.Execute {
+		t.Fatal("Persistent mode did not resume the approved plan")
+	}
+	if err := a.conv.Store.ReviewPlan(t.Context(), a.conv.Store.Meta().Plan.ID, "blocked", "Check the target"); err != nil {
+		t.Fatal(err)
+	}
+	a.interrupt()
+	finishGoalViewTurn(t, a)
+	a.setPlanMode(true)
+	if !strings.Contains(a.statusLine(), "Plan mode · Blocked (/continue)") {
+		t.Fatalf("missing Plan mode resume hint: %q", a.statusLine())
+	}
+	a.submit("/continue")
+	if a.run == nil || !a.runHasPlan || a.mode != prompt.Plan {
+		t.Fatal("resuming a blocked plan changed the input mode")
+	}
+	a.handle(key{code: "backtab"})
+	finishGoalViewTurn(t, a)
+	if a.mode != prompt.Execute || a.conv.Store.Meta().Plan.Status != session.PlanPaused {
+		t.Fatal("manually leaving Plan mode should pause the approved plan")
+	}
+}
+
 func TestLegacyGoalIsTranscriptOnly(t *testing.T) {
 	a := testApp(t)
 	if _, err := a.conv.Store.SaveGoal(tool.GoalState{Status: tool.GoalActive, Objective: "Legacy work"}); err != nil {
@@ -68,5 +127,28 @@ func finishGoalViewTurn(t *testing.T, a *app) {
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())
 		}
+	}
+}
+
+func TestProposePlanConvertsExistingReplyOnce(t *testing.T) {
+	a := testApp(t)
+	a.setPlanMode(true)
+	a.submit("Review the release")
+	finishGoalViewTurn(t, a)
+	a.editor.replace("Follow-up draft")
+	a.submit("/propose-plan")
+	if a.picker == nil || a.picker.kind != planPicker || a.picker.preview != "Demo response: Review the release" {
+		t.Fatalf("missing approval for the existing reply %+v", a.picker)
+	}
+	a.view.rebuild()
+	rows := a.view.buf.String()
+	if !strings.Contains(rows, "Proposed Plan") || strings.Count(rows, a.picker.preview) != 1 {
+		t.Fatalf("unexpected conversion %q", rows)
+	}
+	a.handle(key{code: "escape"})
+	a.submit("/discard-plan")
+	a.submit("/propose-plan")
+	if a.conv.Store.TurnCount() != 1 || a.run != nil || a.picker != nil || a.conv.Store.Meta().PendingPlan != nil || a.editor.text != "Follow-up draft" {
+		t.Fatal("discarding and re-proposing created extra work or lost the draft")
 	}
 }

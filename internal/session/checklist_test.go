@@ -1,0 +1,129 @@
+package session
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"clara/pkg/core"
+	"clara/pkg/model"
+	"clara/pkg/tool"
+)
+
+func TestChecklistSnapshots(t *testing.T) {
+	const first = `{"plan":[{"step":"Run checks","status":"in_progress"}]}`
+	const last = `{"plan":[{"step":"Run checks","status":"completed"}]}`
+	var turn Turn
+	emit := func(kind, body string) {
+		turn.collect([]core.Event{{Sequence: turn.Cursor + 1, Kind: kind, Data: json.RawMessage(body)}})
+	}
+	emit(ChecklistKind, first)
+	emit("tool.activity", `{"call_id":"broken","name":"update_plan","status":"failed","error":"missing status"}`)
+	emit(ChecklistKind, first)
+	for _, invalid := range []string{`{`, `{}`, `{"plan":[]}`, `{"plan":[{"step":"  ","status":"completed"}]}`, `{"plan":[{"step":"Run","status":"unknown"}]}`} {
+		emit(ChecklistKind, invalid)
+	}
+	emit(ChecklistKind, last)
+	emit(ChecklistKind, `{"explanation":"Verified","plan":[{"step":"Run checks","status":"completed"}]}`)
+	if len(turn.Cells) != 3 || turn.Cells[0].Checklist.Steps[0].Status != "in_progress" ||
+		turn.Cells[1].Tool.Error != "missing status" || turn.Cells[2].Checklist.Steps[0].Status != "completed" {
+		t.Fatalf("unexpected snapshots: %+v", turn.Cells)
+	}
+	total := 0
+	for _, cell := range turn.Cells {
+		total += cell.DisplayBytes()
+	}
+	if turn.Bytes != total || total <= len("missing status") {
+		t.Fatalf("display bytes = %d, want %d", turn.Bytes, total)
+	}
+}
+
+func TestChecklistTranscriptBudget(t *testing.T) {
+	plan := tool.PlanState{Steps: make([]tool.PlanStep, 64)}
+	for i := range plan.Steps {
+		plan.Steps[i] = tool.PlanStep{Step: strings.Repeat("x", 1024), Status: "pending"}
+	}
+	data, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var turn Turn
+	turn.appendChecklist(data)
+	if len(turn.Cells) != 1 || len(turn.Cells[0].Checklist.Steps) != 64 || turn.Bytes <= 16<<10 {
+		t.Fatal("structured checklist was truncated at the plain text limit")
+	}
+	turn.Bytes = maxDisplayBytes - 1
+	for range 2 {
+		turn.appendChecklist([]byte(`{"plan":[{"step":"Check result","status":"completed"}]}`))
+	}
+	if len(turn.Cells) != 2 || turn.Cells[1].Kind != "notice" || turn.Bytes >= maxDisplayBytes {
+		t.Fatal("oversized snapshots should leave a single truncation notice")
+	}
+}
+
+func TestTurnPlanOutcomeSurvivesReopen(t *testing.T) {
+	for _, tc := range []struct {
+		run, outcome string
+		completed    bool
+	}{
+		{"completed", PlanCompleted, true},
+		{"completed", PlanBlocked, false},
+		{"completed", "", false},
+		{"failed", PlanCompleted, false},
+		{"cancelled", PlanCompleted, false},
+	} {
+		t.Run(tc.run+"-"+tc.outcome, func(t *testing.T) {
+			ctx, home := t.Context(), t.TempDir()
+			plan := Plan{ID: "run_proposal", Source: "session_plan", Status: PlanAwaitingApproval}
+			store := New(home, Meta{Project: "/project", PendingPlan: &plan})
+			defer store.Close()
+			state := core.State{ID: plan.Source, Revision: 1, ActiveRun: "run_execution",
+				Messages: []model.Message{model.NewUserMessage("Please implement the plan.")},
+				Events:   []core.Event{{Sequence: 1, RunID: "run_execution", Kind: "run.started"}},
+			}
+			if err := store.Save(WithPlanExecution(ctx, PlanExecution{Plan: plan, Approval: true}), state); err != nil {
+				t.Fatal(err)
+			}
+			steps := []tool.PlanStep{{Step: "Inspect", Status: "completed"}}
+			update := tool.PlanUpdate{Steps: steps, Status: tc.outcome}
+			if tc.outcome != "" {
+				update.Summary = "Checked the output."
+			}
+			if err := store.UpdateTrackedPlan(ctx, plan.ID, update); err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(tool.PlanState{Steps: steps})
+			if err != nil {
+				t.Fatal(err)
+			}
+			state.Events = append(state.Events, core.Event{Sequence: 2, RunID: state.ActiveRun, Kind: ChecklistKind, Data: raw})
+			state.Revision++
+			if err := store.Save(ctx, state); err != nil {
+				t.Fatal(err)
+			}
+			active := store.ActiveTurn()
+			if active.PlanCompleted || len(active.Cells) != 1 || active.Cells[0].Checklist == nil {
+				t.Fatalf("active turn: %+v", active)
+			}
+			active.Cells[0].Checklist.Steps[0].Step = "Changed copy"
+			state.Events = append(state.Events, core.Event{Sequence: 3, RunID: state.ActiveRun, Kind: "run." + tc.run})
+			state.ActiveRun = ""
+			state.Revision++
+			if err := store.Save(ctx, state); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Close(); err != nil {
+				t.Fatal(err)
+			}
+			restored, err := Open(home, state.ID, "/project")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer restored.Close()
+			turn, err := restored.ReadTurn(0)
+			if err != nil || turn.PlanCompleted != tc.completed || turn.Cells[0].Checklist.Steps[0] != steps[0] {
+				t.Fatalf("restored turn = %+v, %v", turn, err)
+			}
+		})
+	}
+}
