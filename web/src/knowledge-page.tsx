@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { DocumentWorkspace } from './document-workspace'
 import { DisplayError, errorMessage, errorReason } from './errors'
 import { ConfirmAction, Dialog, type ConfirmActionOptions } from './dialog'
 import { useErrorReporter } from './error-provider'
@@ -8,8 +9,10 @@ import { imageUploadAccept, prepareImageUpload } from './image-upload'
 import { knowledgeApi, uploadKnowledgeAttachment, type PageKey } from './knowledge-api'
 import { useKnowledgeChatTarget } from './knowledge-chat-context'
 import { knowledgeDirectoryChanged } from './knowledge-data'
-import type { KnowledgeEditorHandle, WikiSyncStatus } from './knowledge-editor'
-import { usePageMetadata, validateWikiTags, wikiTagsWithInput, WikiPageMetadata, WikiTagInput } from './knowledge-page-metadata'
+import type { MarkdownEditorHandle, WikiSyncStatus } from './markdown-editor'
+import { DocumentHeader, WikiTagInput } from './document-header'
+import { wikiTagsWithInput } from './document-metadata'
+import { usePageMetadata, validateWikiTags } from './knowledge-page-metadata'
 import { PageAttachments } from './knowledge-page-panels'
 import { knowledgePath, knowledgeRoute, setPendingKnowledgeEdits, type KnowledgeRoute } from './knowledge-route'
 import { MembersDialog } from './knowledge-spaces'
@@ -26,7 +29,7 @@ import type { KnowledgeAttachment, KnowledgePage, KnowledgeSpace } from './rpc/c
 import { useStartUpload, useUploadBusy } from './upload-tasks'
 import { FilePicker } from './workspace'
 
-const KnowledgeEditor = lazy(() => import('./knowledge-editor'))
+const MarkdownEditor = lazy(() => import('./markdown-editor'))
 type Navigate = (route: KnowledgeRoute) => void
 
 export function PageForm({spaceId,existing,revision,close,saved}: {
@@ -131,7 +134,7 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
   const [toolbar,setToolbar] = useState<HTMLDivElement | null>(null)
   const uploader = useRef<HTMLInputElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
-  const editor = useRef<KnowledgeEditorHandle>(null)
+  const editor = useRef<MarkdownEditorHandle>(null)
   const accessRequest = useRef<AbortController>(null)
   const copyPending = useRef(false)
   const uploadChoice = useRef({inline:false, image:false})
@@ -381,15 +384,13 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     sync?.source?.conflict ? '原文有同步冲突' : sync?.draft !== undefined ? '有待处理的本地草稿' :
     metadata.busy ? '正在保存页面属性…' : sync?.dirty ? '正在同步…' :
     sync?.connection === 'live' ? writable ? '已同步' : '只读' : '正在连接…')
-  const topbar = <KnowledgeTopbar>
-    <div className="wiki-topbar-leading">
+  const titleMenu = (
       <button type="button" className="wiki-title-menu" aria-label="页面菜单" aria-haspopup="menu" aria-expanded={!!menu}
         onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
         <FileIcon /><span>{page.title}</span><ChevronDownIcon />
       </button>
-      <div className="wiki-page-toolbar" ref={setToolbar} />
-    </div>
-    <div className="wiki-topbar-actions">
+  )
+  const actions = <>
       <span className="wiki-sync-state" data-status={sync?.error || sync?.source?.conflict || sync?.connection === 'offline' ? 'error' : sync?.dirty || metadata.busy ? 'pending' : 'ready'}
         role="status" title={syncMessage}>
         <span className="wiki-sync-dot" /><span className="wiki-sync-copy">{syncMessage}</span>
@@ -398,17 +399,15 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
         <span className="wiki-member-avatar" aria-hidden="true">{space.name.slice(0,1)}</span><span className="wiki-share-label">{role === 'owner' ? '分享' : '空间成员'}</span>
       </button>
       {closePage}
-    </div>
-  </KnowledgeTopbar>
+  </>
   const pageContent = <section className="knowledge-screen wiki-page-screen workspace-page" aria-label={page.title}>
-    <div className="wiki-page-header">
-      <WikiPageMetadata page={page} writable={writable} editor={metadata} />
-      {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
-    </div>
+    <DocumentHeader value={page} editor={metadata} readOnly={!writable} titleLabel="页面标题"
+      descriptionLabel="页面描述" tagLabel="新标签" />
+    {(sync?.error || sync?.connection === 'offline') && <p className="wiki-sync-alert" role="status">{syncMessage}</p>}
     <div className="wiki-page-layout" data-pane={attachmentsOpen}>
       <div ref={canvas} className="wiki-canvas">
         <Suspense fallback={<p role="status" className="wiki-state">正在加载编辑器…</p>}>
-          <KnowledgeEditor key={editorGeneration} ref={editor} toolbar={toolbar} page={page} editable={writable} accountId={accountId} onStatus={setSync}
+          <MarkdownEditor key={editorGeneration} ref={editor} toolbar={toolbar} page={page} editable={writable} accountId={accountId} onStatus={setSync}
             onRevoked={() => void reloadAccess(true)} onAttachment={image => chooseFile(true,image)}
             onLink={href => {
               const route = knowledgeRoute(href)
@@ -438,7 +437,6 @@ export function KnowledgePageView({space,pageId,navigate,accountId}: {
     {menu && <SidebarMenu anchor={menu} close={() => setMenu(undefined)} label="页面菜单" items={menuItems} />}
   </section>
   return <div className="wiki-page-workspace">
-    {topbar}
-    {pageContent}
+    <DocumentWorkspace title={titleMenu} toolbar={setToolbar} actions={actions}>{pageContent}</DocumentWorkspace>
   </div>
 }

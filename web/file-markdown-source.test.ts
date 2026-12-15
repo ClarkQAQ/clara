@@ -56,3 +56,26 @@ for (const source of ['* First\n\n- Second\n', '1. First\n\n1) Second\n']) {
     expect(parseWikiMarkdown(result).eq(next)).toBe(true)
   })
 }
+
+test('reordering blocks keeps original syntax, without adding a leading blank line', () => {
+  const source = '##  First ##\n\nSecond &amp; third\n\nLast\n'
+  const {doc,write} = openFileMarkdown(source)
+  const moved = wikiSchema.node('doc', null, [doc.child(2),doc.child(0),doc.child(1)])
+  const result = write(moved)
+  expect(result).toBe('Last\n\n##  First ##\n\nSecond &amp; third\n')
+  expect(parseWikiMarkdown(result).eq(moved)).toBe(true)
+})
+
+test('footnote definitions and math keep their source positions when editing another block', () => {
+  const source = 'first $x$[^note]\n\n[^note]: body\n\n    extra\n\n$$a^2$$\n\nLast\n'
+  const {doc, write} = openFileMarkdown(source)
+  const state = EditorState.create({doc})
+  expect(write(state.tr.insertText('!',doc.content.size - 1).doc)).toBe(source.replace('Last','Last!'))
+})
+
+test('editing a multiline footnote replaces its marker only once', () => {
+  const {doc,write} = openFileMarkdown('Text[^a]\n\n[^a]:\n    Body\n')
+  const state = EditorState.create({doc})
+  const next = state.tr.insertText('!',doc.content.size - 2).doc
+  expect(write(next)).toBe('Text[^a]\n\n[^a]: Body!\n')
+})

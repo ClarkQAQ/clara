@@ -178,7 +178,7 @@ func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
-	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
+	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: agent.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
 	message.SendKey = sendMessageKey(value.Key, value.SendKey)
 	if file, err := agent.MessageFile(value); err == nil && file != nil {
 		message.Attachment = asFileAttachment(file)
@@ -210,9 +210,11 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 		}
 	}
 	if value.PlanProposal {
-		if proposal, ok := agent.ParseProposal(value.Body); ok {
-			message.Proposal = &v1.ProposedPlan{Markdown: proposal.Markdown, Before: proposal.Before, After: proposal.After}
+		proposal, ok := agent.ParseProposal(value.Body)
+		if !ok {
+			proposal.Markdown = value.Body
 		}
+		message.Proposal = &v1.ProposedPlan{Markdown: proposal.Markdown, Before: proposal.Before, After: proposal.After}
 	}
 	return message
 }

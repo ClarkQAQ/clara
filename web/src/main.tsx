@@ -36,14 +36,14 @@ import { adminNavGroups, adminPath, adminSection, pendingManagementLogin, rememb
 import { appPages, canonicalPagePath } from './app-routes'
 import { ChannelBindings, VoiceSettings, channelPlatforms } from './integrations'
 import { ClaraAction, MessageFeedback } from './rpc/cloud/v1/conversations_pb'
-import { ContextOperationStatus, Markdown, MessageActions, ModelPartialReply, PlanPrompt, TaskRetryStatus, TimelineControls, TurnProcess, type FeedbackActionProps } from './agent-timeline'
+import { ContextOperationStatus, Markdown, MessageActions, ModelPartialReply, planCandidateId, PlanCompletion, PlanPrompt, TaskRetryStatus, TimelineControls, TurnProcess, type FeedbackActionProps } from './agent-timeline'
 import { isActiveContextOperation, isActiveTurn, modelRetryLabels, turnActivity } from './agent-execution'
 import { createMessageSpeechCache, useMessageSpeech, type MessageSpeechCache } from './message-speech'
 import type { MessageSpeechAction } from './message-speech-button'
 import { QuestionCard } from './agent-questions'
 import { updatePendingQuestions } from './question-events'
 import { buildAgentTurnGroups, messageDisplayText, type AgentTurnGroup } from './agent-turn-groups'
-import { collectTurnFiles, type TurnFile } from './agent-turn-files'
+import { attachmentCanvasId, collectTurnFiles, type TurnFile } from './agent-turn-files'
 import { FileAttachment, OpenFilePreview } from './file-preview'
 import { TaskThreadHost } from './task-thread'
 import { AgentTurnNavigation } from './agent-turn-navigation'
@@ -123,6 +123,7 @@ import './composer.css'
 import './clara-chat.css'
 import './delegation.css'
 import type { ReplyReveal } from './reply-playback'
+import { ReplyControls, type DraftActions } from './reply-blocks'
 import './temporary-chat.css'
 import './library-workspace.css'
 
@@ -1276,8 +1277,9 @@ function DesktopSharedComposer(props: DesktopComposerProps) {
 type ComposerUploadRequest = {controller: AbortController; files: Map<string, 'queued' | 'active' | 'removed'>}
 const ComposerEnvironment = React.createContext({mobile: false, visible: false, asr: false})
 
-function Composer({ personal = false, onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, sleeping = false, allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, filePath, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, planIconOnly = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState }: {
+function Composer({ personal = false, onSend, busy, placeholder, reply, clearReply, stop, stopLabel = '停止回复', stopping = false, sleeping = false, allowFollowups = !!stop, forceQueue = false, catalog, choice, changeModel, refreshCatalog, report, plan, planPrompt, commands = [], openChatSearch, focusRequest, conversationId, queue, setQueue, queueReceipt, project, knowledgeEnabled = true, filePath, knowledgeContext, knowledgePending = false, suspended = false, questionOpen = false, compact = false, docked = false, planIconOnly = false, onInputActivity, onActionsOpenChange, pageActive = true, visible = true, timelineRevision, contextUsageRevision, localImages, workspaceBar, draft: homeDraftState, draftActions }: {
   personal?: boolean
+  draftActions?: React.Ref<DraftActions | null>
   conversationId?: string; queue?: MessageQueue; setQueue?: (queue: MessageQueue) => void; contextUsageRevision?: string
   queueReceipt?: (id: string) => ReceiptText | undefined
   onSend: (text: string, paths: string[], requestId: string, options: ComposerSubmission) => Promise<void>; busy?: boolean; placeholder: string; reply?: ChatMessage;
@@ -1352,6 +1354,14 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
   const previewedAttachment = attachmentPreviewPath && pageActive
     ? attachments.find(file => file.path === attachmentPreviewPath) : undefined
   const canEditAttachments = pageActive && !suspended && !hideComposer && !draftLocked && !confirmation && !pendingWithdrawal && projectReady
+  React.useImperativeHandle<DraftActions | null, DraftActions | null>(draftActions, () => canEditAttachments ? {
+    append(text: string) {
+      requestId.current = ''
+      setActionSearch(undefined)
+      setValue(current => current ? current + '\n' + text : text)
+      input.current?.focus({preventScroll: true})
+    },
+  } : null, [canEditAttachments])
   const canDictate = dictationActive && canEditAttachments && !addMenu && !uploading && !busy && !stopping && !previewedAttachment
   const canAddAttachments = canEditAttachments && !uploading && (!localImages || attachments.length < maxDesktopComposerAttachments)
   const inputActivity = useInputActivity(onInputActivity, visible && !suspended && !hideComposer && !addMenu && !sending && !acting)
@@ -1738,7 +1748,7 @@ function Composer({ personal = false, onSend, busy, placeholder, reply, clearRep
   return <>
   {previewedAttachment && <OpenFilePreview key={previewedAttachment.path} file={previewedAttachment}
     close={() => setAttachmentPreviewPath(undefined)} report={report} />}
-  {!suspended && <>{!questionOpen && planPrompt && <div className="plan-composer">{planPrompt}</div>}
+  {!suspended && <>{!questionOpen && planPrompt}
   {queue && !hideComposer && <ComposerQueue queue={queue} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} receipt={queueReceipt} action={queueAction} report={report} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
   {!hideComposer && workspaceBar?.(() => {
@@ -2340,6 +2350,11 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   const turnTargetTimer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(turnTargetTimer.current), [])
   const [panel, setPanel] = useState<false | true | 'activity'>(false)
+  const [draftActions, setDraftActions] = useState<DraftActions | null>(null)
+  const [expandedPreview, expandPreview] = useState<string>()
+  useLayoutEffect(() => {
+    if (!chatOpen) expandPreview(undefined)
+  }, [chatOpen])
   const activityButton = useRef<HTMLButtonElement>(null)
   const [startAtTop] = useState(conversation.temporary)
   const [contactPlatform, setContactPlatform] = useState<string>()
@@ -2462,6 +2477,8 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   const planModeDisabled = !canEditChat || stopping || changingPlan || retrying || forceQueue || !!contextRequest ||
     (!canPausePlan && !!running)
   const planActionsDisabled = !canEditChat || !!running || forceQueue || !!contextRequest || changingPlan || retrying || stopping || savingModel
+  const planCandidate = planActionsDisabled || editingInput || recoveryPending ? undefined
+    : planCandidateId({messages, turns, planMode, pendingPlan})
 
   const {scroll, preservePagePosition, followReveal, jumpToLatest, jumpToMessage, onScroll, awayFromLatest} = useChatScroll(
     conversation.clara, forceQueue, [messages, events, turns, contextOperations, optimisticContextOperation, pendingPlan?.id, approvedPlan?.state, receipts, claraTyping],
@@ -2582,8 +2599,10 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
     try {
       await action()
       await refreshTimeline()
-    } catch (reason) {report(reason)}
-    finally {planChange.current = false;setChangingPlan(false)}
+    } catch (reason) {
+      if (errorReason(reason) === 'plan_stale' || uncertainMutation(reason)) void refreshTimeline()
+      report(reason)
+    } finally {planChange.current = false;setChangingPlan(false)}
   }
 
   function togglePlanMode(enabled: boolean) {
@@ -2633,14 +2652,14 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   function approvePlan(messageId: string) {
     if (planActionsDisabled || !planMode) return
     void changePlan(async () => {
-      await api.approvePlan({id: conversation.id, messageId, modelSelection: choice, displayText: '是的，实施此计划'})
+      await api.approvePlan({id: conversation.id, messageId, modelSelection: choice})
       setReply(undefined)
       jumpToLatest()
     })
   }
 
-  function controlPlan(planId: string, action: 'resume' | 'discard') {
-    if (planActionsDisabled || (action === 'resume' && !planMode)) return
+  function controlPlan(planId: string, action: 'resume' | 'discard' | 'propose') {
+    if (planActionsDisabled || (action === 'propose' && !planMode)) return
     void changePlan(() => api.controlPlan({id: conversation.id, planId, action}))
   }
 
@@ -2807,7 +2826,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   const residentActive = !viewPlans && online && !conversation.paused && !stopping && (heartbeatRunning || forceQueue || !!running)
   const latestResidentResult = conversation.clara ? turns.find(turn => !isActiveTurn(turn)) : undefined
 
-  function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => React.ReactNode) {
+  function process(turn: Turn, final?: ChatMessage, renderFinal?: (draft?: string, reveals?: ReplyReveal[], live?: boolean) => React.ReactNode) {
     const group = processes.get(turn.id) ?? []
     const latestDelivery = group.findLast(item => item.kind === 'channel.interrupted' || item.kind === 'channel.retry')
     const delivery = !conversation.clara && latestDelivery?.kind === 'channel.interrupted' ? latestDelivery : undefined
@@ -2838,7 +2857,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
       const action = continueAction ?? (canRegenerate && <button type="button" className="chip turn-retry" disabled={retryDisabled || !!editingInput}
         onClick={() => void regenerate({case: 'turnId', value: turn.id})}>
         <RegenerateIcon />{retryRevision === timelineRevision ? '正在重新生成…' : '重新生成回复'}</button>)
-      return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal}
+      return <TurnProcess key={turn.id} turn={turn} events={group} finalText={final?.text} structured={!!final?.proposal} away={awayFromLatest}
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
         contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
@@ -2886,10 +2905,13 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
     if (message.role === 'assistant' && !message.attachment && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
   }
   for (const group of turnFiles) addFileMessages(group.groupId, group.messages)
+  const completedPlanMessageId = approvedPlan?.state === 'completed'
+    ? finalMessages.get(approvedPlan.turnId) ?? outputMessagesByTurn.get(approvedPlan.turnId)?.at(-1)?.id
+    : undefined
   const filesByGroup = new Map<string, TurnFile[]>()
   for (const [groupId, members] of fileMessagesByGroup) {
     const ordered = [...members.values()].sort((a, b) => a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0)
-    filesByGroup.set(groupId, collectTurnFiles(ordered))
+    filesByGroup.set(groupId, collectTurnFiles(ordered, byMessage))
   }
   const today = accountDate(Date.now(), timezone)
   let previousDate: ReturnType<typeof accountDate> | undefined
@@ -2938,8 +2960,8 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
     if (rows.length) previousDate = undefined
     return rows
   }
-  function renderTimelineMessage(message: ChatMessage, {draft, reveals, retry}: {
-    draft?: string; reveals?: ReplyReveal[]; retry?: () => void
+  function renderTimelineMessage(message: ChatMessage, {draft, reveals, retry, live}: {
+    draft?: string; reveals?: ReplyReveal[]; retry?: () => void; live?: boolean
   } = {}) {
     const groupId = turnGroups?.byMessage.get(message.id)
     const files = groupId ? filesByGroup.get(groupId) : undefined
@@ -2977,11 +2999,13 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
       } : undefined}
       reaction={reaction}
       timelineTurn={groupId} turnTarget={turnTarget === message.id} turnFiles={files}
-      reveals={reveals} live={liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked || viewPlans ? undefined : () => {
+      reveals={reveals} live={live ?? liveMessages.has(message.id)} quote={byMessage.get(message.replyTo)} onReply={conversation.locked || viewPlans ? undefined : () => {
       setReply(message)
       if (!conversation.clara) setFocusRequest(value => value + 1)
     }} report={report} speech={speech} ordinary={!conversation.clara ? {
+      planCompleted: message.id === completedPlanMessageId,
       branch: supportsBranch && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
+      proposePlan: message.id === planCandidate && finalMessages.get(message.turnId) === message.id ? () => controlPlan(message.id, 'propose') : undefined,
       regenerate: retry, retrying: retryDisabled || !!editingInput, edit,
     } : undefined} />
   }
@@ -2996,7 +3020,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
     const rows = timelineMarkersBefore(message.sequence)
     if (!output || endOfUnfinished) rows.push(timelineDate(message.id, message.createdAt))
     if (final && !conversation.clara) {
-      rows.push(process(turn, message, (draft, reveals) => renderTimelineMessage(message, {draft, reveals, retry})))
+      rows.push(process(turn, message, (draft, reveals, live) => renderTimelineMessage(message, {draft, reveals, retry, live})))
     } else if (!output) {
       rows.push(renderTimelineMessage(message, {retry}))
     }
@@ -3136,14 +3160,17 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
             <div className="timeline-body">
               {!online && <p className="subtle centered">正在重新连接…</p>}
               {!viewPlans && conversation.clara && messages.length === 0 && <div className="clara-welcome"><button className="chip" onClick={()=>setCustomize(true)}>定制 {conversation.title} <ChevronRight /></button></div>}
-              {timelineRows}
-              {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
+              <ReplyControls value={{draft: draftActions, expanded: expandedPreview, expand: expandPreview}}>
+                {timelineRows}
+                {[...turns].reverse().filter(turn => (conversation.clara || !finalMessages.has(turn.id)) && (conversation.clara || !lastMessages.has(turn.id) || (isActiveTurn(turn) && messages.at(-1)?.turnId !== turn.id))).map(turn => process(turn))}
+              </ReplyControls>
               {conversation.clara && <ClaraTyping open={claraTyping && !residentRetry} name={conversation.title} />}
             </div>
           </div>
         </div>
         {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
         <TimelineControls away={awayFromLatest} activity={timelineActivity} personal={conversation.clara}
+          planRunning={!pendingPlan && approvedPlan?.state === 'running' && running?.state === 'running' && approvedPlan.turnId === running.id}
           runtimeMode={running?.state === 'running' ? running.runtimeMode : undefined} startedAt={running?.startedAt}
           onJump={event => {
             if (conversation.clara && event.detail === 0) scroll.current?.focus({preventScroll: true})
@@ -3174,7 +3201,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
         {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} questionOpen={questionOpen} compact={dock || conversation.clara || conversation.temporary} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? '发送消息'} reply={reply} clearReply={() => setReply(undefined)} focusRequest={focusRequest} project={project} timelineRevision={timelineRevision} contextUsageRevision={contextUsageRevision}
-          draft={draft} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
+          draft={draft} draftActions={conversation.clara ? undefined : setDraftActions} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
           queueReceipt={conversation.clara ? id => {const receipt = receipts.get(id); return receipt?.queued ? receipt.text : undefined} : undefined}
@@ -3249,7 +3276,7 @@ function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?: React.
 
 function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
-  ordinary?: {branch?: () => void; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
+  ordinary?: {branch?: () => void; proposePlan?: () => void; planCompleted?: boolean; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
   submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
   reaction?: ClaraReactionProps
@@ -3291,7 +3318,7 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
   const reactionBadges = reaction && <ClaraReactionBadges userEmoji={reaction.userEmoji} claraEmoji={reaction.claraEmoji}
     onRemove={() => reaction.onSelect('')} disabled={reaction.disabled} />
   const fileBubble = attachment && <div className="message-file-bubble" data-message-bubble>
-    <FileAttachment file={attachment} report={report} />
+    <FileAttachment key={attachment.path} file={attachment} canvasId={attachmentCanvasId(message)} report={report} />
     {reactionBadges}
   </div>
   const textBubble = <div className="bubble" data-message-bubble>
@@ -3301,11 +3328,12 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
       ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
         <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />
       </Suspense> :
-      <Markdown text={text} reveals={reveals} files={turnFiles} report={report} />}
+      <Markdown text={text} reveals={reveals} files={turnFiles} report={report}
+        reply={ordinary && message.role === 'assistant' ? draft !== undefined ? 'streaming' : live ? 'live' : 'history' : undefined} />}
     {reactionBadges}
   </div>
   const actions = draft === undefined && <MessageActions message={message} report={report} reply={onReply} branch={ordinary?.branch}
-    speech={speech} reaction={reaction} feedback={feedback} regenerate={ordinary?.regenerate}
+    speech={speech} reaction={reaction} feedback={feedback} regenerate={ordinary?.regenerate} proposePlan={ordinary?.proposePlan}
     edit={edit?.start} editTrigger={editTrigger} retrying={ordinary?.retrying} placement={clara ? 'side' : 'below'} />
   return <article className={'message ' + (mine ? 'mine' : 'theirs') + (ordinary ? ' ordinary-message' : '') + (manager ? ' manager-message' : '')} data-timeline-message={message.id}
     data-timeline-turn={timelineTurn} data-turn-target={turnTarget ? '' : undefined}
@@ -3321,7 +3349,12 @@ function Message({ message, draft, reveals, live, quote, onReply, report, speech
         edit?.active ? <><MessageEditor edit={edit} quote={quoteMarkup} cancel={() => {
           restoreEditFocus.current = true
           edit.cancel()
-        }} />{fileBubble}</> : <>{(!attachment || attachmentWithText) && textBubble}{fileBubble}{actions}</>}
+        }} />{fileBubble}</> : <>
+          {(!attachment || attachmentWithText) && textBubble}
+          {fileBubble}
+          {ordinary?.planCompleted && draft === undefined && <PlanCompletion />}
+          {actions}
+        </>}
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} placement="message" />}
       {!ordinary && message.channelId !== 'web' && <div className="message-channel" data-channel={message.channelId}>
         <span className="channel-name" title={message.channelLabel || '历史渠道未知'}>{message.channelLabel || '历史渠道未知'}</span>

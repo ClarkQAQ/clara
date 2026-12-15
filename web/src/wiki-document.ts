@@ -1,3 +1,5 @@
+import {tex} from '@mdit/plugin-tex'
+import footnote from 'markdown-it-footnote'
 import MarkdownIt from 'markdown-it'
 import {Schema, type Node, type NodeSpec} from 'prosemirror-model'
 import {MarkdownParser, MarkdownSerializer, defaultMarkdownSerializer} from 'prosemirror-markdown'
@@ -93,6 +95,26 @@ export const wikiSchema = new Schema({
       }}],
       toDOM: node => ['img', {src: node.attrs.src, alt: node.attrs.alt, title: node.attrs.title}],
     },
+    math_inline: {
+      inline: true, group: 'inline', attrs: {latex: {}},
+      toDOM: node => ['span', {'data-math': node.attrs.latex}, '$' + node.attrs.latex + '$'],
+      parseDOM: [{tag: 'span[data-math]', getAttrs: el => ({latex: el.dataset.math})}],
+    },
+    math_block: {
+      group: 'block', attrs: {latex: {}},
+      toDOM: node => ['div', {'data-math': node.attrs.latex}, '$$\n' + node.attrs.latex + '\n$$'],
+      parseDOM: [{tag: 'div[data-math]', getAttrs: el => ({latex: el.dataset.math})}],
+    },
+    footnote_ref: {
+      inline: true, group: 'inline', attrs: {label: {}},
+      toDOM: node => ['sup', {'data-footnote-ref': node.attrs.label}, '[^' + node.attrs.label + ']'],
+      parseDOM: [{tag: 'sup[data-footnote-ref]', getAttrs: el => ({label: el.dataset.footnoteRef})}],
+    },
+    footnote: {
+      group: 'block', content: 'block+', defining: true, attrs: {label: {}},
+      toDOM: node => ['aside', {'data-footnote': node.attrs.label}, 0],
+      parseDOM: [{tag: 'aside[data-footnote]', getAttrs: el => ({label: el.dataset.footnote})}],
+    },
     hard_break: {inline: true, group: 'inline', selectable: false, parseDOM: [{tag: 'br'}], toDOM: () => ['br']},
   },
   marks: {
@@ -112,6 +134,10 @@ export const wikiSchema = new Schema({
 })
 
 const tokenizer = new MarkdownIt({html: false})
+  .use(tex, {render: (latex: string) => latex})
+  .use(footnote)
+  // Keep definitions in source order, including unreferenced definitions.
+  .disable(['footnote_tail', 'footnote_inline'])
 tokenizer.core.ruler.before('inline', 'wiki_cell_paragraphs', state => {
   const tokens = []
   for (const token of state.tokens) {
@@ -137,6 +163,10 @@ tokenizer.core.ruler.after('inline', 'wiki_tasks', state => {
 })
 
 const parser = new MarkdownParser(wikiSchema, tokenizer, {
+  math_inline: {node: 'math_inline', getAttrs: token => ({latex: token.content})},
+  math_block: {node: 'math_block', getAttrs: token => ({latex: token.content.replace(/\n$/, '')})},
+  footnote_ref: {node: 'footnote_ref', getAttrs: token => ({label: token.meta.label})},
+  footnote_reference: {block: 'footnote', getAttrs: token => ({label: token.meta.label})},
   blockquote: {block: 'blockquote'},
   paragraph: {block: 'paragraph'},
   list_item: {block: 'list_item', getAttrs: token => ({checked: token.meta?.checked ?? null})},
@@ -162,9 +192,22 @@ const parser = new MarkdownParser(wikiSchema, tokenizer, {
 })
 
 const marks = {...defaultMarkdownSerializer.marks, strike: {open: '~~', close: '~~', mixable: true, expelEnclosingWhitespace: true}}
-const inlineSerializer = new MarkdownSerializer(defaultMarkdownSerializer.nodes, marks)
-const serializer = new MarkdownSerializer({
+const inlineSerializer = new MarkdownSerializer({
   ...defaultMarkdownSerializer.nodes,
+  math_inline(state, node) { state.write('$' + node.attrs.latex + '$') },
+  footnote_ref(state, node) { state.write('[^' + node.attrs.label + ']') },
+}, marks)
+const serializer = new MarkdownSerializer({
+  ...inlineSerializer.nodes,
+  math_block(state, node) {
+    state.write('$$\n')
+    state.text(node.attrs.latex, false)
+    state.write('\n$$')
+    state.closeBlock(node)
+  },
+  footnote(state, node) {
+    state.wrapBlock('    ', '[^' + node.attrs.label + ']: ', node, () => state.renderContent(node))
+  },
   list_item(state, node) {
     if (node.attrs.checked !== null) state.write(node.attrs.checked ? '[x] ' : '[ ] ')
     state.renderContent(node)
@@ -174,7 +217,7 @@ const serializer = new MarkdownSerializer({
       const cells: string[] = []
       const columns: string[] = []
       row.forEach(cell => {
-        const text = inlineSerializer.serialize(wikiSchema.node('doc', null, cell.firstChild!))
+        const text = inlineSerializer.serialize(cell.type.schema.node('doc', null, cell.firstChild!))
         cells.push(text.trim().replace(/(?<!\\)\|/g, '\\|'))
         columns.push(tableAlignments.get(cell.attrs.align) ?? '---')
       })
@@ -190,10 +233,18 @@ const serializer = new MarkdownSerializer({
 }, marks)
 
 export function checkWikiDocument(doc: Node) {
-  if (doc.type !== wikiSchema.topNodeType) throw new Error('invalid document')
+  if (doc.type !== doc.type.schema.topNodeType) throw new Error('invalid document')
   doc.check()
   doc.descendants((node, _pos, parent) => {
     switch (node.type.name) {
+      case 'math_inline':
+      case 'math_block':
+        if (typeof node.attrs.latex !== 'string') throw new Error('invalid formula')
+        break
+      case 'footnote':
+      case 'footnote_ref':
+        if (typeof node.attrs.label !== 'string' || !/^[^\]\s]+$/.test(node.attrs.label)) throw new Error('invalid footnote')
+        break
       case 'heading':
         if (!Number.isInteger(node.attrs.level) || node.attrs.level < 1 || node.attrs.level > 6) throw new Error('invalid heading')
         break
@@ -234,11 +285,34 @@ export function checkWikiDocument(doc: Node) {
 export function wikiMarkdownTokens(markdown: string) {
   const context = {references: {}}
   const tokens = tokenizer.parse(markdown, context)
+  // Footnote definitions have no source map of their own.
+  const notes = []
+  let lines: string[] | undefined
+  for (const token of tokens) {
+    if (token.type === 'footnote_reference_open') notes.push(token)
+    if (token.type === 'footnote_reference_close') {
+      const note = notes.pop()
+      if (note?.map && note.meta && !note.level) {
+        lines ??= markdown.split('\n')
+        const label = '[^' + note.meta.label + ']:'
+        let start = note.map[0]
+        if (!lines[start]?.trimStart().startsWith(label)) {
+          while (start > 0 && !lines[start - 1].trim()) start--
+          if (start && lines[start - 1].trim() === label) note.map[0] = start - 1
+        }
+      }
+    }
+    if (token.map) for (const note of notes) {
+      if (!note.map) note.map = [...token.map]
+      else note.map[1] = Math.max(note.map[1], token.map[1])
+    }
+  }
   return {tokens, references: Object.keys(context.references).length > 0}
 }
 
-export function parseWikiMarkdown(markdown: string): Node {
-  const doc = parser.parse(markdown)
+export function parseWikiMarkdown(markdown: string, schema: Schema = wikiSchema): Node {
+  const reader = schema === wikiSchema ? parser : new MarkdownParser(schema, tokenizer, parser.tokens)
+  const doc = reader.parse(markdown)
   checkWikiDocument(doc)
   return doc
 }

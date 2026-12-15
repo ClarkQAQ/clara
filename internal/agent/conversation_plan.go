@@ -89,19 +89,71 @@ func discardPendingPlans(ctx context.Context, tx *ent.Tx, conversation string) (
 		SetState(planDiscarded).Save(ctx)
 }
 
-func persistProposal(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job, key string, proposal Proposal) error {
-	if _, err := discardPendingPlans(ctx, tx, j.conversation); err != nil {
-		return err
+func persistProposal(ctx context.Context, store *entstore.Store, tx *ent.Tx, reply *ent.Message, markdown string) (*ent.ConversationPlan, error) {
+	plan, err := tx.ConversationPlan.Create().SetID(reply.Key).SetConversationID(reply.ConversationID).
+		SetMarkdown(markdown).SetState(planPending).SetCreatedAt(now()).Save(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if err := tx.ConversationPlan.Create().SetID(key).SetConversationID(j.conversation).SetMarkdown(proposal.Markdown).
-		SetState(planPending).SetCreatedAt(now()).Exec(ctx); err != nil {
-		return err
-	}
-	return planChanged(ctx, store, tx, j.conversation, j.turn)
+	return plan, planChanged(ctx, store, tx, reply.ConversationID, reply.TurnID)
 }
 
-func bindPlanRun(ctx context.Context, tx *ent.Tx, chat, key, turn string) error {
-	row, err := tx.ConversationPlan.Query().Where(conversationplan.IDEQ(key), conversationplan.ConversationIDEQ(chat),
+func (s *Service) proposeReply(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key string) (*ent.ConversationPlan, error) {
+	if err := ensureIdle(ctx, tx, chat.ID); err != nil {
+		return nil, err
+	}
+	latest, err := tx.Message.Query().Where(message.ConversationIDEQ(chat.ID)).Order(ent.Desc(message.FieldID)).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if latest == nil || latest.Key != key || latest.Role != "assistant" || len(latest.Attachment) != 0 ||
+		latest.PlanProposal || strings.TrimSpace(latest.Body) == "" {
+		return nil, ErrStalePlan
+	}
+	if _, tagged := ParseProposal(latest.Body); tagged {
+		return nil, ErrStalePlan
+	}
+	current, err := latestOrdinaryRecoveryRun(ctx, tx.Client(), chat.ID)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if current == nil || current.ID != latest.TurnID || current.State != run.StateCompleted ||
+		current.PlanMode == nil || !*current.PlanMode {
+		return nil, ErrStalePlan
+	}
+	pending, err := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(chat.ID),
+		conversationplan.StateEQ(planPending)).Exist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if pending {
+		return nil, ErrStalePlan
+	}
+	if err := tx.Message.UpdateOne(latest).SetPlanProposal(true).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return persistProposal(ctx, s.DB, tx, latest, latest.Body)
+}
+
+func approvalInput(ctx context.Context, client *ent.Client, j job, key string) (string, error) {
+	if j.planID == key {
+		// The approved_plan context supplies the full Markdown for tracked runs.
+		return approvalCommand, nil
+	}
+	// Approvals queued before plan tracking only reference the original tagged reply.
+	reply, err := replyMessage(ctx, client, j.conversation, key)
+	if err != nil {
+		return "", err
+	}
+	proposal, ok := ParseProposal(reply.Body)
+	if !ok {
+		return "", ErrInvalid
+	}
+	return approvedPlanInstruction + proposal.Markdown, nil
+}
+
+func bindPlanRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, turn string) error {
+	row, err := tx.ConversationPlan.Query().Where(conversationplan.IDEQ(key), conversationplan.ConversationIDEQ(chat.ID),
 		conversationplan.StateIn(planPending, planPaused, planBlocked)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return ErrStalePlan
@@ -109,7 +161,19 @@ func bindPlanRun(ctx context.Context, tx *ent.Tx, chat, key, turn string) error 
 	if err != nil {
 		return err
 	}
-	active := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(chat),
+	if row.State == planPending && chat.PlanMode {
+		settings, err := readPlanModeSettings(ctx, tx.Client(), chat.AccountID)
+		if err != nil {
+			return err
+		}
+		if settings.DisablePlanModeOnApproval {
+			if err := tx.Conversation.UpdateOneID(chat.ID).SetPlanMode(false).Exec(ctx); err != nil {
+				return err
+			}
+			entstore.MarkChangeAfterCommit(ctx, tx)
+		}
+	}
+	active := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(chat.ID),
 		conversationplan.StateIn(planRunning, planPaused, planBlocked))
 	prior, err := active.Only(ctx)
 	if err != nil && !ent.IsNotFound(err) {
@@ -142,7 +206,7 @@ func finishPlanRun(ctx context.Context, store *entstore.Store, tx *ent.Tx, curre
 }
 
 func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, action string) (*ent.ConversationPlan, string, error) {
-	if key == "" || (action != "resume" && action != "discard") {
+	if key == "" || (action != "propose" && action != "resume" && action != "discard") {
 		return nil, "", ErrInvalid
 	}
 	var result *ent.ConversationPlan
@@ -161,11 +225,15 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 		if chat.Archived {
 			return ErrArchived
 		}
-		if action == "resume" && !chat.PlanMode {
+		if action == "propose" && !chat.PlanMode {
 			return ErrStalePlan
 		}
 		row, err := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(conversation),
 			conversationplan.IDEQ(key)).Only(ctx)
+		if ent.IsNotFound(err) && action == "propose" {
+			result, err = s.proposeReply(ctx, tx, chat, key)
+			return err
+		}
 		if ent.IsNotFound(err) && action == "discard" {
 			row, err = legacyPendingPlan(ctx, tx.Client(), chat)
 			if err == nil && row != nil && row.ID == key {
@@ -182,6 +250,13 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 				return ErrStalePlan
 			}
 			return err
+		}
+		if action == "propose" {
+			if row.State != planPending {
+				return ErrStalePlan
+			}
+			result = row
+			return nil
 		}
 		if action == "resume" && row.State == planRunning || action == "discard" && row.State == planDiscarded {
 			result, turn = row, row.TurnID

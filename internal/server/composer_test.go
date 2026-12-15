@@ -45,6 +45,9 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage != nil || settings.ShowUltraMode != nil || settings.ShowPersistentMode != nil {
 		t.Fatal("legacy composer preferences should leave visibility settings at their defaults")
 	}
+	if result.Msg.Preferences.Composer.DisablePlanModeOnApproval != nil {
+		t.Fatal("legacy composer preferences should leave plan approval behavior at its default")
+	}
 	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "steer"}}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale preference accepted: %v", err)
@@ -107,7 +110,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	}
 	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer", DefaultPlanMode: proto.Bool(false),
-			ShowUltraMode: proto.Bool(false), ShowPersistentMode: proto.Bool(true)}, Version: 4,
+			DisablePlanModeOnApproval: proto.Bool(false),
+			ShowUltraMode:             proto.Bool(false), ShowPersistentMode: proto.Bool(true)}, Version: 4,
 	}, token))
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil {
 		t.Fatalf("explicitly disabled plan default was not saved: %v", err)
@@ -121,11 +125,18 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; settings.ShowUltraMode == nil || settings.GetShowUltraMode() || !settings.GetShowPersistentMode() {
 		t.Fatalf("an older client changed runtime visibility: %v", settings)
 	}
+	if settings := result.Msg.Preferences.Composer; settings.DisablePlanModeOnApproval == nil || settings.GetDisablePlanModeOnApproval() {
+		t.Fatalf("an older client changed plan approval behavior: %v", settings)
+	}
 	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
-		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowPersistentMode: proto.Bool(false)}, Version: 6,
+		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowPersistentMode: proto.Bool(false),
+			DisablePlanModeOnApproval: proto.Bool(true)}, Version: 6,
 	}, token))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !result.Msg.Preferences.Composer.GetDisablePlanModeOnApproval() {
+		t.Fatal("re-enabling automatic plan mode exit was not saved")
 	}
 	if settings := result.Msg.Preferences.Composer; settings.ShowUltraMode == nil || settings.GetShowUltraMode() ||
 		settings.ShowPersistentMode == nil || settings.GetShowPersistentMode() || !settings.GetShowContextUsage() {

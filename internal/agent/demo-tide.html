@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潮汐实验室</title>
+<style>
+  body {
+    margin: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 240px;
+    background: #07172f;
+    color: #eaffff;
+    font: 14px system-ui, sans-serif;
+  }
+  main {
+    position: relative;
+    background: radial-gradient(ellipse at 74% 36%, #fabf9d, transparent 35%),
+      linear-gradient(165deg, #09153c 8%, #493e86 40%, #fa918f 72%);
+  }
+  canvas { width: 100%; height: 100%; display: block }
+  header { position: absolute; top: 24px; left: 6% }
+  h1 { margin: 0; font-size: clamp(24px, 5vw, 44px); letter-spacing: .15em }
+  output { font-size: 18px; font-variant-numeric: tabular-nums }
+  footer, label { display: flex; align-items: center; gap: 16px }
+  footer { padding: 16px 6%; background: #07172f }
+  label { flex: 1; min-width: 0; white-space: nowrap }
+  input { width: 100%; min-width: 0; accent-color: #94f8f0 }
+  button {
+    font: inherit;
+    color: #072335;
+    background: #94f8f0;
+    padding: 9px 22px;
+    border: 0;
+    border-radius: 40px;
+    cursor: pointer;
+  }
+</style>
+<main>
+  <canvas aria-label="夕阳下起伏的海浪"></canvas>
+  <header>
+    <h1>暮色潮汐</h1>
+    <output for="height"></output>
+  </header>
+</main>
+<footer>
+  <label>波高<input id="height" type="range" min="1" max="40" value="18"></label>
+  <button></button>
+</footer>
+<script>
+  const canvas = document.querySelector('canvas')
+  const ctx = canvas.getContext('2d')
+  const slider = document.querySelector('input')
+  const output = document.querySelector('output')
+  const button = document.querySelector('button')
+  let phase = 0
+  let frame
+  let previous
+
+  function draw() {
+    const w = canvas.clientWidth, h = canvas.clientHeight
+    const amplitude = slider.valueAsNumber / 40 * h * .14
+    ctx.clearRect(0, 0, w, h)
+    ctx.fillStyle = '#fff6d7'
+    ctx.beginPath()
+    ctx.arc(w * .74, h * .38, Math.min(h * .115, w * .17), 0, 2 * Math.PI)
+    ctx.fill()
+    for (let i = 0; i < 36; i++) {
+      ctx.beginPath()
+      for (let x = 0; x <= w + 3; x += 3) {
+        const wave = Math.sin(x / w * 8 - phase + i * .2)
+          + .48 * Math.cos(x / w * 17 + phase * .84 + i * .08)
+        ctx.lineTo(x, h * (.54 + i * .016) + amplitude * wave)
+      }
+      ctx.lineTo(w, h)
+      ctx.lineTo(0, h)
+      ctx.fillStyle = 'hsl(' + (192 + i) + ' 74% ' + (32 - i * .65) + '%)'
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(143, 252, 246, ' + Math.max(0, .7 - i * .022) + ')'
+      ctx.stroke()
+    }
+  }
+
+  function animate(now) {
+    phase += Math.min(50, now - previous) / 800
+    previous = now
+    draw()
+    frame = requestAnimationFrame(animate)
+  }
+
+  function play(active) {
+    cancelAnimationFrame(frame)
+    button.textContent = active ? '暂停' : '播放'
+    previous = performance.now()
+    frame = active ? requestAnimationFrame(animate) : undefined
+  }
+
+  new ResizeObserver(() => {
+    const ratio = window.devicePixelRatio
+    canvas.width = canvas.clientWidth * ratio
+    canvas.height = canvas.clientHeight * ratio
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    draw()
+  }).observe(canvas)
+  slider.oninput = () => {
+    output.value = (slider.valueAsNumber / 10).toFixed(1) + ' 米'
+    draw()
+  }
+  slider.oninput()
+  button.onclick = () => play(frame === undefined)
+  play(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+</script>
+</html>

@@ -15,8 +15,22 @@ const documentTypes = new Map<string, DocumentPreviewKind>([
   ['application/pdf', 'pdf'],
 ])
 
+function mimeType(contentType: string) {
+  return contentType.split(';', 1)[0].trim().toLowerCase()
+}
+
+export function isHTMLFile(file: PreviewFile, contentType?: string): boolean {
+  if (file.directory) return false
+  if (contentType !== undefined) {
+    const mime = mimeType(contentType)
+    if (mime === 'text/html') return true
+    if (mime !== 'text/plain') return false
+  }
+  return /\.html?$/i.test(file.name) || mimeType(file.mime ?? '') === 'text/html'
+}
+
 export function filePreviewKind(contentType: string): FilePreviewKind | undefined {
-  const mime = contentType.split(';', 1)[0].trim().toLowerCase()
+  const mime = mimeType(contentType)
   if (mime.startsWith('image/') && mime !== 'image/svg+xml') return 'image'
   if (mime.startsWith('audio/')) return 'audio'
   if (mime.startsWith('video/')) return 'video'

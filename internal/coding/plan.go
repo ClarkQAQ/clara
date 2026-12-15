@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"clara/internal/session"
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -94,7 +95,7 @@ func (c *Conversation) startPlan(ctx context.Context, store *session.Store, id s
 
 func planExecution(ctx context.Context, store *session.Store, id string, approval bool) (*planRun, error) {
 	meta := store.Meta()
-	if meta.PlanMode == nil || !*meta.PlanMode {
+	if approval && (meta.PlanMode == nil || !*meta.PlanMode) {
 		return nil, errs.ErrConflict
 	}
 	if !approval && (meta.PendingPlan != nil || meta.Plan == nil ||
@@ -110,10 +111,12 @@ func planExecution(ctx context.Context, store *session.Store, id string, approva
 
 func (c *Conversation) planCall(execution *planRun) core.AgentStreamCall {
 	call := c.call(prompt.Execute, false, execution)
-	if execution.Approval {
-		call.Messages = []model.Message{model.NewUserMessage("Implement the approved plan and verify its acceptance criteria.\n\n" + execution.document)}
-	} else {
+	if !execution.Approval {
 		call.Messages = []model.Message{continuePlan("Continue the approved plan.")}
+	} else if execution.ModeAfterApproval != nil {
+		call.Messages = []model.Message{model.NewUserMessage(appwire.PlanApprovalPrompt)}
+	} else {
+		call.Messages = []model.Message{model.NewUserMessage("Implement the approved plan and verify its acceptance criteria.\n\n" + execution.document)}
 	}
 	return call
 }

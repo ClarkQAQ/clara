@@ -26,8 +26,9 @@ type Plan struct {
 }
 
 type PlanExecution struct {
-	Plan     Plan
-	Approval bool
+	Plan              Plan
+	Approval          bool
+	ModeAfterApproval *bool
 }
 
 type planExecutionKey struct{}
@@ -57,15 +58,18 @@ func (d *sessionData) beginPlan(ctx context.Context) error {
 		return nil
 	}
 	plan := execution.Plan
-	if d.Meta.PlanMode != nil && !*d.Meta.PlanMode {
-		return errs.ErrConflict
-	}
 	if execution.Approval {
+		if d.Meta.PlanMode != nil && !*d.Meta.PlanMode {
+			return errs.ErrConflict
+		}
 		if plan.Source == d.Meta.ID && (d.Meta.PendingPlan == nil || d.Meta.PendingPlan.ID != plan.ID) {
 			return errs.ErrConflict
 		}
 		if plan.Source != d.Meta.ID && d.Meta.PendingPlan != nil {
 			return errs.ErrConflict
+		}
+		if execution.ModeAfterApproval != nil {
+			d.Meta.PlanMode = execution.ModeAfterApproval
 		}
 		d.Meta.PendingPlan = nil
 		d.PlanSteps = tool.PlanState{}

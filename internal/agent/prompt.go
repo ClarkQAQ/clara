@@ -363,6 +363,9 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		{"agent_role", roleTemplate},
 		{"context_instructions", "context-instructions"},
 	}
+	if role == codingRole {
+		selected = append(selected, policyTemplate{"interactive_replies", "interactive-replies"})
+	}
 	if command != "" {
 		selected = append(selected, policyTemplate{"tool_workflow", "tool-workflow"})
 	}

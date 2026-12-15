@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronRight, File as FileIcon, FilePlus, Folder, MoreHorizontal, Upload } from 'lucide-react'
 import { libraryRequest } from './api'
 import { checkHttpResponse, DisplayError, errorMessage } from './errors'
+import { DocumentHeader } from './document-header'
+import { localMarkdownPath } from './markdown-path'
 import { Dialog } from './dialog'
 import { filePreviewKind, mediaPreviewHint } from './file-preview-types'
 import { ImageCanvas } from './image-canvas'
@@ -12,12 +14,13 @@ import { libraryJSON, mutation, notifyLibraryChanged, type LibraryNode } from '.
 type Member = { path: string; directory: boolean; size: number; origin?: string; blob?: Blob; text?: string }
 type Skill = { revision: string; files: Member[]; name: string; description: string; body: string }
 type Change = { path: string; to?: string; remove?: boolean; directory?: boolean; text?: string; data?: string }
+const MarkdownEditor = lazy(() => import('./markdown-editor'))
 const FileFormatContent = lazy(() => import('./file-format-content'))
 const manifest = 'SKILL.md'
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/')
 const baseName = (path: string) => path.split('/').at(-1) || path
 const textName = (path: string) =>
-  /(?:^|\/)(?:LICENSE|README|Makefile|Dockerfile)$|\.(?:md|txt|yaml|yml|json|toml|xml|html?|css|svg|py|go|js|ts|tsx|jsx|sh|sql|csv|ini|cfg|log|env)$/i.test(
+  /(?:^|\/)(?:LICENSE|README|Makefile|Dockerfile)$|\.(?:md|markdown|txt|yaml|yml|json|toml|xml|html?|css|svg|py|go|js|ts|tsx|jsx|sh|sql|csv|ini|cfg|log|env)$/i.test(
     path
   )
 function base64(blob: Blob) {
@@ -30,6 +33,7 @@ function base64(blob: Blob) {
 }
 
 export function SkillEditor({
+  toolbar,
   node,
   dirtyChanged,
   actions,
@@ -38,6 +42,7 @@ export function SkillEditor({
   busy,
   setBusy,
 }: {
+  toolbar: HTMLElement | null
   node: LibraryNode
   savedSizeChanged:(size:number)=>void
   busy: boolean
@@ -64,7 +69,7 @@ export function SkillEditor({
     !!skill &&
     (operations.length > 0 ||
       files.some((f) => f.text !== undefined || f.blob) ||
-      Object.entries(fields).some(([k, v]) => v !== skill[k as keyof typeof fields]))
+      fields.name !== skill.name || fields.description !== skill.description || fields.body !== skill.body)
   useEffect(() => {
     dirtyChanged(dirty)
     return () => dirtyChanged(false)
@@ -109,7 +114,7 @@ export function SkillEditor({
             : new Blob([''], { type: 'text/plain' }))
         if (controller.signal.aborted) return
         if (textName(selection) || data.type.startsWith('text/') || (!origin && !blob)) {
-          const value = await data.text()
+          const value = new TextDecoder('utf-8', {ignoreBOM:true}).decode(await data.arrayBuffer())
           if (!controller.signal.aborted) setText({ path: selection, value })
         } else {
           const kind = filePreviewKind(data.type)
@@ -320,35 +325,37 @@ export function SkillEditor({
         )}
         {!skill ? (
           <p role="status">正在读取技能…</p>
-        ) : selection === manifest ? (
-          <>
-            <div className="skill-metadata">
-              <label>
-                名称
-                <input
-                  value={fields.name}
-                  readOnly={!writable}
-                  onChange={(e) => setFields({ ...fields, name: e.target.value })}
-                />
-              </label>
-              <label>
-                描述
-                <textarea
-                  value={fields.description}
-                  readOnly={!writable}
-                  onChange={(e) => setFields({ ...fields, description: e.target.value })}
-                />
-              </label>
-            </div>
-            <textarea
-              className="skill-source"
-              aria-label="技能正文"
-              spellCheck={false}
-              value={fields.body}
-              readOnly={!writable}
-              onChange={(e) => setFields({ ...fields, body: e.target.value })}
-            />
-          </>
+        ) : selection === manifest || (/\.(?:md|markdown)$/i.test(selection) && (selected?.text !== undefined || text?.path === selection)) ? (
+          <div className="md-document workspace-page">
+            {selection === manifest && <DocumentHeader key={skill.revision} titleLabel="名称" readOnly={!writable} disabled={busy} showTags={false}
+              value={{title:fields.name,description:fields.description,tags:[]}}
+              onChange={({title,description}) => setFields(current => ({...current,name:title,description}))} />}
+            <Suspense fallback={<p role="status">正在打开编辑器…</p>}>
+              <MarkdownEditor key={skill.revision + ':' + selection} editable={writable} toolbar={toolbar}
+                onLink={href => {
+                  const path = localMarkdownPath(href,selection)?.slice(1)
+                  if (!path || !files.some(file => file.path === path && !file.directory)) return false
+                  activate(path)
+                  return true
+                }}
+                file={{
+                  name:selection === manifest ? undefined : baseName(selection),
+                  source:selection === manifest ? fields.body : selected?.text ?? text?.value ?? '',
+                  label:selection === manifest ? '技能正文' : selection, path:selection,
+                  image:async (path,signal) => {
+                    const file = files.find(file => file.path === path)
+                    if (file?.blob) return file.blob
+                    if (!file?.origin) throw new DisplayError('找不到图片')
+                    return checkHttpResponse(await libraryRequest('skill/file',{id:node.id,path:file.origin},{signal})).blob()
+                  },
+                  change:write => {
+                    const body = write()
+                    if (selection === manifest) setFields(current => ({...current,body}))
+                    else changeFile(selection,body)
+                  },
+                }} />
+            </Suspense>
+          </div>
         ) : selected?.text !== undefined || text?.path === selection ? (
           <textarea
             className="skill-source"

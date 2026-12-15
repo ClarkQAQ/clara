@@ -1028,7 +1028,7 @@ export const CloudService: GenService<{
     output: typeof ApprovePlanResponseSchema;
   },
   /**
-   * ControlPlan resumes or discards a plan in an ordinary conversation.
+   * ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.
    *
    * @generated from rpc cloud.v1.CloudService.ControlPlan
    */

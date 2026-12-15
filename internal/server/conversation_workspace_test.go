@@ -230,6 +230,98 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, store *en
 	}
 }
 
+func TestTimelineProposesLatestPlainReply(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		fixture, client := testConversationStreams(t, store)
+		ctx := t.Context()
+		token := fixture.token["one"]
+		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan a page", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const turn, key = "page", "page:answer"
+		const body = "# Offline page\n\n- Draw the scene.\n- Verify touch controls."
+		if err := store.Run.Create().SetID(turn).SetConversationID(chat.ID).SetKind(run.KindOrdinary).
+			SetState(run.StateCompleted).SetPlanMode(true).SetStartedAt(1).SetSequence(1).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID(turn).
+			SetRole("assistant").SetBody(body).SetCreatedAt(2).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		timeline := func() *v1.GetTimelineResponse {
+			t.Helper()
+			snapshot, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(snapshot.Msg.Messages) != 1 || snapshot.Msg.Messages[0].Text != body {
+				t.Fatalf("changed original reply: %v", snapshot.Msg.Messages)
+			}
+			return snapshot.Msg
+		}
+		before := timeline()
+		if before.PendingPlan != nil || before.Messages[0].Proposal != nil {
+			t.Fatal("plain reply automatically created a proposal")
+		}
+		request := &v1.ControlPlanRequest{Id: chat.ID, PlanId: key, Action: "propose"}
+		if _, err := client.ControlPlan(ctx, preferenceRequest(request, fixture.token["two"])); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("cross-account conversion: %v", err)
+		}
+		response, err := client.ControlPlan(ctx, preferenceRequest(request, token))
+		if err != nil || response.Msg.GetPlan().GetState() != "pending" || response.Msg.TurnId != "" {
+			t.Fatalf("proposal response = %v, %v", response, err)
+		}
+		after := timeline()
+		if after.Cursor <= before.Cursor || after.GetPendingPlan().GetId() != key || after.Messages[0].GetProposal().GetMarkdown() != body {
+			t.Fatalf("missing proposal after refresh: %v", after)
+		}
+		if _, err := client.ControlPlan(ctx, preferenceRequest(&v1.ControlPlanRequest{Id: chat.ID, PlanId: key, Action: "discard"}, token)); err != nil {
+			t.Fatal(err)
+		}
+		if skipped := timeline(); skipped.PendingPlan != nil || skipped.Messages[0].GetProposal().GetMarkdown() != body {
+			t.Fatalf("skipping should only remove the approval controls: %v", skipped)
+		}
+	})
+}
+
+func TestTimelinePlanApprovalKeepsManualQuotes(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
+		fixture, client := testConversationStreams(t, store)
+		ctx, token := t.Context(), fixture.token["one"]
+		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan approval", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const key, body = "proposal", "# Check the delivery"
+		if err := store.Message.Create().SetKey(key).SetConversationID(chat.ID).SetTurnID("").SetRole("assistant").
+			SetBody(body).SetPlanProposal(true).SetCreatedAt(1).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ConversationPlan.Create().SetID(key).SetConversationID(chat.ID).SetMarkdown(body).
+			SetState("pending").SetCreatedAt(1).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		request := &v1.ApprovePlanRequest{Id: chat.ID, MessageId: key}
+		if _, err := client.ApprovePlan(ctx, preferenceRequest(request, token)); err != nil {
+			t.Fatal(err)
+		}
+		const command = "Please implement the plan."
+		if _, err := fixture.app.Agents.Send(ctx, "one", chat.ID, command, key, "manual", "user"); err != nil {
+			t.Fatal(err)
+		}
+		snapshot, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+		if err != nil {
+			t.Fatal(err)
+		}
+		messages := snapshot.Msg.Messages
+		if snapshot.Msg.PlanMode || snapshot.Msg.GetPlan().GetState() != "running" || len(messages) != 3 ||
+			messages[1].Text != command || messages[1].ReplyTo != "" || messages[2].ReplyTo != key {
+			t.Fatalf("unexpected approval timeline: %v", snapshot.Msg)
+		}
+	})
+}
+
 func TestConversationTimelineStreamsPlanAndResumes(t *testing.T) {
 	forEachServerDatabase(t, checkConversationTimelineStreamsPlanAndResumes)
 }

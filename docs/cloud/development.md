@@ -24,6 +24,12 @@ For added or changed frontend features, verify the affected flows in a browser w
 
 Run the avatar unit tests separately with `(cd web && bun test ./face-state.test.ts ./face-motion.test.ts)`. Open `/debug/clara-face` on the running Cloud or Vite server to verify the expression gallery, run states, typing responses, actual sizes, and reduced motion. The preview runs in the browser and is available without signing in.
 
+### Verify interactive replies
+
+In an ordinary chat on the demo server, send `UI_TEST` for a dashboard and form, `HTML_TEST` for a streamed animation, or `HTML_CODE_TEST` for a manual example. Use the Go-served web build to check the preview page at `/api/html-preview` with production response headers. Pause the animation, expand it, switch to code, and return to the preview. The animation should stay paused until you resume or rerun it.
+
+Send `HTML_FILE_TEST` with Plan Mode off or in the personal Agent's web chat to create and send an HTML file. In ordinary chats the reply includes an attachment link. Pause the preview and follow the link to verify that the same page expands. Open the filename to check the library viewer and its source editor.
+
 ### Verify the Ent persistence layer
 
 Ent schemas live in `internal/db/ent/schema/`. Run `go generate ./internal/db/ent` to generate with the pinned `go tool ent`. This works offline after the Go dependency cache is populated, without scripts, the Atlas CLI, or hosted services.

@@ -88,6 +88,8 @@ message ComposerSettings {
   optional bool show_ultra_mode = 4;
   // Whether to show Persistent in the model picker. Defaults to true when omitted.
   optional bool show_persistent_mode = 5;
+  // Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted.
+  optional bool disable_plan_mode_on_approval = 6;
 }
 
 // Replaces composer preferences using the current version.

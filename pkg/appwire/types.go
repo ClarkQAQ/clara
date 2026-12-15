@@ -2,14 +2,16 @@
 package appwire
 
 const (
-	Version           = 1
-	Namespace         = "dev.claracode/"
-	Prefix            = "_" + Namespace
-	Capability        = Namespace + "extensions"
-	PlanCapability    = Namespace + "planWorkflow"
-	RuntimeCapability = Namespace + "runtimeMode"
-	ApprovePlan       = Namespace + "approvePlan"
-	ResumePlan        = Namespace + "resumePlan"
+	Version               = 1
+	Namespace             = "dev.claracode/"
+	Prefix                = "_" + Namespace
+	Capability            = Namespace + "extensions"
+	PlanCapability        = Namespace + "planWorkflow"
+	RuntimeCapability     = Namespace + "runtimeMode"
+	ApprovePlan           = Namespace + "approvePlan"
+	ResumePlan            = Namespace + "resumePlan"
+	PlanModeAfterApproval = Namespace + "planModeAfterApproval"
+	PlanApprovalPrompt    = "Please implement the plan."
 )
 
 type Workspace struct {

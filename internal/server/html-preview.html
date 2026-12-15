@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HTML</title>
+<style>
+  body { margin: 0; }
+  iframe { display: block; width: 100vw; height: 100vh; border: 0; }
+</style>
+<template>
+  <script>
+    (() => {
+      const sendError = message => parent.postMessage({type: 'clara-preview-error', message}, '*')
+      addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement) sendError('Failed to load ' + event.target.src)
+        else if (event instanceof ErrorEvent) sendError(event.message)
+      }, true)
+      addEventListener('unhandledrejection', event => sendError(String(event.reason)))
+      addEventListener('keydown', event => {
+        if (event.key === 'Escape') parent.postMessage({type: 'clara-preview-escape'}, '*')
+      }, true)
+      addEventListener('load', () => parent.postMessage({type: 'clara-preview-loaded'}, '*'), {once: true})
+    })()
+  </script>
+</template>
+<iframe title="HTML"></iframe>
+<script>
+  const frame = document.querySelector('iframe')
+  let failed = false
+  addEventListener('message', ({source, data}) => {
+    if (source === parent && data?.type === 'clara-preview-render' && typeof data.html === 'string' && !frame.hasAttribute('srcdoc')) {
+      // Use the browser's parser so CDN scripts and their dependents run in document order.
+      const page = new DOMParser().parseFromString(data.html, 'text/html')
+      page.head.prepend(document.querySelector('template').content)
+      frame.srcdoc = '<!doctype html>' + page.documentElement.outerHTML
+      return
+    }
+    if (source !== frame.contentWindow) return
+    if (data?.type === 'clara-preview-error' && typeof data.message === 'string') {
+      failed = true
+      parent.postMessage({type: data.type, message: data.message}, '*')
+    } else if (data?.type === 'clara-preview-escape' || data?.type === 'clara-preview-loaded' && !failed) {
+      parent.postMessage({type: data.type}, '*')
+    }
+  })
+  parent.postMessage({type: 'clara-preview-ready'}, '*')
+</script>

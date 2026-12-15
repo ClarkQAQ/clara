@@ -33,6 +33,31 @@ func TestWikiMarkdownRichRoundTrip(t *testing.T) {
 	}
 }
 
+func TestWikiEditorEquationsDiagramsAndFootnotes(t *testing.T) {
+	const source = "Inline $\\alpha + 1$.[^a]\n\n$$\nx = y^2\n$$\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n[^a]: See **note**.\n"
+	before, err := ParseEditorMarkdown("Existing page")
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, err := ReplaceEditorMarkdown(before, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, markdown, err := ApplyEditorSteps(before, steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{"math_inline", "math_block", "mermaid", "footnote_ref", "footnote"} {
+		if !strings.Contains(string(doc), "\""+fragment+"\"") {
+			t.Fatalf("missing %s in %s", fragment, doc)
+		}
+	}
+	reparsed, err := ParseEditorMarkdown(markdown)
+	if err != nil || string(reparsed) != string(doc) {
+		t.Fatalf("round trip changed document: %v\n%s\n%s\n%s", err, markdown, doc, reparsed)
+	}
+}
+
 func TestWikiEditorRejectsInvalidStepsAndKeepsEmojiOffsets(t *testing.T) {
 	document, err := ParseEditorMarkdown("\u4e2d\U0001f408\u8bed")
 	if err != nil {

@@ -81,8 +81,8 @@ func TestApprovedPlanContinuesInTheSameTurnUntilVerified(t *testing.T) {
 		t.Fatal(err)
 	}
 	fresh, err := s.Get(ctx, "one", chat.ID)
-	if err != nil || !fresh.PlanMode {
-		t.Fatalf("approval changed conversation mode: %v", err)
+	if err != nil || fresh.PlanMode {
+		t.Fatalf("approval did not exit plan mode: %v", err)
 	}
 	fixture := &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if strings.Count(promptLayerText(call, model.MessageRoleUser), "Verified delivery") != 1 {
@@ -132,11 +132,18 @@ func TestApprovedPlanContinuesInTheSameTurnUntilVerified(t *testing.T) {
 func TestCloudPlanPauseReviseDiscardAndResume(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
+	if err := s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).
+		SetComposer([]byte(`{"disablePlanModeOnApproval":false}`)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	chat := ordinaryTest(t, s)
 	first := saveTestProposal(t, s, chat.ID, "# First")
 	turn, err := s.ApprovePlan(ctx, "one", chat.ID, first, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if fresh, err := s.Get(ctx, "one", chat.ID); err != nil || !fresh.PlanMode || nextJob(t, s, chat.ID).plan {
+		t.Fatalf("expected execution with plan mode preserved for follow-ups: %v", err)
 	}
 	if err := s.SetPlanMode(ctx, "one", chat.ID, false); err != nil {
 		t.Fatal(err)
@@ -148,8 +155,8 @@ func TestCloudPlanPauseReviseDiscardAndResume(t *testing.T) {
 	if queue := queueTest(t, s, chat.ID); len(queue.Messages) != 0 {
 		t.Fatalf("approval was requeued as an ordinary message: %+v", queue.Messages)
 	}
-	if _, _, err := s.ControlPlan(ctx, "one", chat.ID, first, "resume"); !errors.Is(err, ErrStalePlan) {
-		t.Fatalf("disabled Plan Mode allowed resuming: %v", err)
+	if _, _, err := s.ControlPlan(ctx, "one", chat.ID, first, "propose"); !errors.Is(err, ErrStalePlan) {
+		t.Fatalf("disabled Plan Mode allowed proposing: %v", err)
 	}
 	second := saveTestProposal(t, s, chat.ID, "# Second")
 	approved, pending, err := ReadConversationPlans(ctx, s.DB.Client, chat)

@@ -3,6 +3,7 @@ package agent
 import (
 	"fmt"
 
+	"clara/internal/db/ent"
 	"clara/internal/id"
 )
 
@@ -25,6 +26,14 @@ func isApprovalMessage(conversation, key, reply string) bool {
 	}
 	short, legacy := approvalMessageKeys(conversation, reply)
 	return key == short || key == legacy
+}
+
+// VisibleReplyTo excludes the link used internally to identify a plan approval.
+func VisibleReplyTo(row *ent.Message) string {
+	if isApprovalMessage(row.ConversationID, row.Key, row.ReplyTo) {
+		return ""
+	}
+	return row.ReplyTo
 }
 
 func outputMessageKeys(run, call string) (short, legacy string) {

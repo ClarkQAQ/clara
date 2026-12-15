@@ -58,6 +58,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	configureHTTPMiddleware(app, transferOrigins...)
 
 	api := app.Group(apipath.Prefix)
+	registerGet(api, "/html-preview", http.HandlerFunc(serveHTMLPreview))
 	api.Match([]string{http.MethodGet, http.MethodHead}, healthPath, func(c *echo.Context) error {
 		c.Response().Header().Set("Cache-Control", "no-store")
 		c.Response().Header().Set("X-Clara-Status", "ok")

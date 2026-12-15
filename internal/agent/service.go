@@ -308,11 +308,11 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	create := tx.Conversation.Create().SetID(key).SetAccountID(account).SetTitle(title).SetKind(kind).
 		SetGroupID(project).SetUpdatedAt(now()).SetCwd("local:///mnt/space").SetManualOrder(order - 1)
 	if kind == conv.KindOrdinary {
-		enabled, err := defaultPlanMode(ctx, tx.Client(), account)
+		settings, err := readPlanModeSettings(ctx, tx.Client(), account)
 		if err != nil {
 			return nil, err
 		}
-		create.SetPlanMode(enabled)
+		create.SetPlanMode(settings.DefaultPlanMode)
 	}
 	configure(create)
 	value, err := create.Save(ctx)
@@ -335,23 +335,24 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	return value, nil
 }
 
-func defaultPlanMode(ctx context.Context, client *ent.Client, account string) (bool, error) {
-	settings, err := client.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Select(accountpreference.FieldComposer).Only(ctx)
+type planModeSettings struct {
+	DefaultPlanMode           bool `json:"defaultPlanMode"`
+	DisablePlanModeOnApproval bool `json:"disablePlanModeOnApproval"`
+}
+
+func readPlanModeSettings(ctx context.Context, client *ent.Client, account string) (planModeSettings, error) {
+	settings := planModeSettings{DefaultPlanMode: true, DisablePlanModeOnApproval: true}
+	row, err := client.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Select(accountpreference.FieldComposer).Only(ctx)
 	if ent.IsNotFound(err) {
-		return true, nil
+		return settings, nil
 	}
 	if err != nil {
-		return false, err
+		return settings, err
 	}
-	var composer struct {
-		DefaultPlanMode *bool `json:"defaultPlanMode"`
+	if len(row.Composer) != 0 {
+		err = json.Unmarshal(row.Composer, &settings)
 	}
-	if len(settings.Composer) != 0 {
-		if err := json.Unmarshal(settings.Composer, &composer); err != nil {
-			return false, err
-		}
-	}
-	return composer.DefaultPlanMode == nil || *composer.DefaultPlanMode, nil
+	return settings, err
 }
 
 func (s *Service) Update(ctx context.Context, account, conversation string, title *string, archived, hide *bool, manager bool, metaPatch ...json.RawMessage) (*ent.Conversation, error) {
@@ -1145,7 +1146,7 @@ func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, ke
 		planID = tracked[0]
 	}
 	if planID != "" {
-		if err := bindPlanRun(ctx, tx, chat.ID, planID, key); err != nil {
+		if err := bindPlanRun(ctx, tx, chat, planID, key); err != nil {
 			return nil, err
 		}
 	} else if plan && chat.Kind == conv.KindOrdinary {

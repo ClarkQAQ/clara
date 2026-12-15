@@ -6,6 +6,9 @@ import { TurnFileLink, turnFileHref, type TurnFile } from './agent-turn-files'
 import { MarkdownCheckbox } from './checkbox'
 import { DiffLines } from './diff-code'
 import { replyFadeDuration, type ReplyReveal } from './reply-playback'
+import { replyBlock, ReplyControls, type ReplyPhase } from './reply-blocks'
+import { GeneratingCard, HTMLCard, SourceFallback } from './html-card'
+import InlineUI from './inline-ui'
 
 function replyChunk(value: string, at: number, start: number): Element {
   return {
@@ -57,6 +60,30 @@ function RevealedChunk({at, ...props}: ComponentProps<'span'> & {at: number}) {
 }
 
 const FileReferences = createContext<{ links: Map<string, TurnFile>; report: (error: unknown) => void } | undefined>(undefined)
+const Reply = createContext<{text: string; phase: ReplyPhase; report: (error: unknown) => void} | undefined>(undefined)
+
+function MarkdownPre({node, ...props}: ComponentProps<'pre'> & ExtraProps) {
+  const reply = useContext(Reply)
+  const controls = useContext(ReplyControls)
+  const fallback = <pre {...props} />
+  const start = node?.position?.start.offset
+  const end = node?.position?.end.offset
+  if (!reply || !controls || start === undefined || end === undefined) return fallback
+  const block = replyBlock(reply.text.slice(start, end))
+  if (!block) return fallback
+  const prefix = reply.text.slice(reply.text.lastIndexOf('\n', start - 1) + 1, start)
+  if (!/^ {0,3}$/.test(prefix)) return fallback
+  const {source, language, title, closed} = block
+  const ui = language === 'clara-ui'
+  if (reply.phase === 'streaming') {
+    return language === 'html' ? fallback : <GeneratingCard source={source} title={title} ui={ui} />
+  }
+  const raw = <SourceFallback source={source} report={reply.report}>{fallback}</SourceFallback>
+  if (reply.phase === 'partial' || !closed || !source.trim()) return raw
+  if (ui) return <InlineUI source={source} onAppend={controls.draft?.append} fallback={raw} />
+  return <HTMLCard key={source} source={source} title={title} manual={language === 'html'}
+    live={reply.phase === 'live'} report={reply.report} />
+}
 
 function MarkdownLink({ href, children, node: _, ...props }: ComponentProps<'a'> & ExtraProps) {
   const references = useContext(FileReferences)
@@ -67,6 +94,7 @@ function MarkdownLink({ href, children, node: _, ...props }: ComponentProps<'a'>
 
 const components: ComponentProps<typeof ReactMarkdown>['components'] = {
   a: MarkdownLink,
+  pre: MarkdownPre,
   input: MarkdownCheckbox,
   code: ({className, children, node: _, ...props}) =>
     <code className={className} {...props}>{/language-(diff|patch)(?:\s|$)/.test(className ?? '') ? <DiffLines text={String(children)} /> : children}</code>,
@@ -78,8 +106,9 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
   },
 }
 
-export default function Markdown({ text, reveals, files, report }: {
+export default function Markdown({ text, reveals, files, report, reply }: {
   text: string; reveals?: ReplyReveal[]; files?: readonly TurnFile[]; report?: (error: unknown) => void
+  reply?: ReplyPhase
 }) {
   const links = new Map<string, TurnFile>()
   if (files && report) {
@@ -89,9 +118,11 @@ export default function Markdown({ text, reveals, files, report }: {
     }
   }
   return <FileReferences.Provider value={report && links.size ? { links, report } : undefined}>
-    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined}
-      components={components} urlTransform={(url, attr, node) => (
-        attr === 'href' && node.tagName === 'a' && links.has(url) ? url : defaultUrlTransform(url)
-      )}>{text}</ReactMarkdown>
+    <Reply value={reply && report ? {text, phase: reply, report} : undefined}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={reveals?.length ? [markReplyChunks(text, reveals)] : undefined}
+        components={components} urlTransform={(url, attr, node) => (
+          attr === 'href' && node.tagName === 'a' && links.has(url) ? url : defaultUrlTransform(url)
+        )}>{text}</ReactMarkdown>
+    </Reply>
   </FileReferences.Provider>
 }

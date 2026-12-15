@@ -234,6 +234,9 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 		if err != nil {
 			return ctx, core.AgentStreamCall{}, acp.NewInvalidParams("the selected plan is no longer available")
 		}
+		if mode, ok := req.Meta[wire.PlanModeAfterApproval].(bool); approve && ok {
+			execution.ModeAfterApproval = new(mode)
+		}
 		return session.WithPlanExecution(ctx, execution.PlanExecution), e.chat.planCall(execution), nil
 	}
 	mode := e.currentMode()

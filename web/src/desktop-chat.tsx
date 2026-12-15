@@ -305,16 +305,20 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
   }
 
   function beginPlan(planId: string, action: 'approve' | 'resume') {
-    if (!sessionId || planActionsDisabled || !planMode) return
+    const approving = action === 'approve'
+    if (!sessionId || planActionsDisabled || (approving && !planMode)) return
     void changePlan(async () => {
       if (planSend.current?.planId !== planId || planSend.current.action !== action) {
         planSend.current = {planId, action, id: crypto.randomUUID()}
       }
       const {id} = planSend.current
-      await desktopCall(deviceId, 'send', {session_id: sessionId, text: '', model: selectedChoice.alias, effort: selectedChoice.effort, runtime_mode: selectedChoice.runtimeMode ?? '',
-        approve_plan: action === 'approve' ? planId : undefined, resume_plan: action === 'resume' ? planId : undefined}, undefined, id)
+      const planAction = approving
+        ? {approve_plan: planId, plan: preferences.disablePlanModeOnApproval === false}
+        : {resume_plan: planId}
+      await desktopCall(deviceId, 'send', {session_id: sessionId, text: '', ...planAction,
+        model: selectedChoice.alias, effort: selectedChoice.effort, runtime_mode: selectedChoice.runtimeMode ?? ''}, undefined, id)
       planSend.current = undefined
-      setSubmitted({id, text: '', prior: snapshot?.turns?.at(-1)?.id})
+      setSubmitted({id, text: approving ? 'Please implement the plan.' : '', prior: snapshot?.turns?.at(-1)?.id})
       jumpToLatest()
     })
   }
@@ -458,6 +462,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
           </div>
         </div>
         <TimelineControls away={awayFromLatest} activity={activity} onJump={jumpToLatest}
+          planRunning={!pendingPlan && approved?.state === 'running'}
           runtimeMode={active?.runtimeMode ?? snapshot?.session.selection?.runtimeMode} startedAt={active?.startedAt} />
       </div>
     </div>

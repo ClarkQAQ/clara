@@ -1,6 +1,6 @@
 export type SourceRange = {value: string; from: number; to: number}
 export type SourceEdit = {from: number; to: number; text: string; selectFrom?: number; selectTo?: number}
-export type SourceFormatCommand = 'bold' | 'italic' | 'heading' | 'paragraph' | 'bullet' | 'ordered' | 'task' | 'quote' | 'code' | 'divider'
+export type SourceFormatCommand = 'bold' | 'italic' | 'heading' | 'heading1' | 'heading3' | 'paragraph' | 'bullet' | 'ordered' | 'task' | 'quote' | 'code' | 'divider'
 
 type LineCommand = Exclude<SourceFormatCommand, 'bold' | 'italic' | 'code' | 'divider'>
 
@@ -129,9 +129,10 @@ function lineFormat(range: SourceRange, command: LineCommand): SourceEdit {
   const parsed = lines.map(parseLine)
   const nonblank = parsed.filter((_,index) => !!lines[index].trim())
   const quoted = /^([ \t]*)>[ \t]?/
+  const headingMarker = command === 'heading1' ? '#' : command === 'heading3' ? '###' : '##'
   const remove = nonblank.length > 0 && nonblank.every(({context,heading,marker,checked}) => {
     if (command === 'quote') return quoted.test(context)
-    if (command === 'heading') return heading === '##'
+    if (command.startsWith('heading')) return heading === headingMarker
     if (command === 'bullet') return /^[-+*]$/.test(marker) && checked === undefined
     if (command === 'ordered') return /^\d/.test(marker) && checked === undefined
     return false
@@ -149,7 +150,7 @@ function lineFormat(range: SourceRange, command: LineCommand): SourceEdit {
     const {context, body, heading, marker, checked} = parsed[index]
     const plain = heading ? withoutClosingHashes(body) : body
     if (remove || command === 'paragraph') return context + plain
-    if (command === 'heading') return context + '## ' + body
+    if (command.startsWith('heading')) return context + headingMarker + ' ' + body
     if (command === 'bullet') return context + '- ' + plain
     if (command === 'ordered') return context + (++ordinal) + '. ' + plain
     return context + (marker || '-') + ' [' + (checked === ' ' ? 'x' : ' ') + '] ' + plain

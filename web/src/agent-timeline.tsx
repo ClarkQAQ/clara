@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowRight, Brain, FaceSlightlySmilingPlus, Infinity as InfinityIcon, ListEnd, Mic, ScanText, Volume2, Wrench } from 'lucide-react'
+import { lazy, memo, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowRight, Brain, Circle, CircleCheck, FaceSlightlySmilingPlus, Infinity as InfinityIcon, Lightbulb, ListChecks, ListEnd, Mic, ScanText, Volume2, Wrench } from 'lucide-react'
 import { LiveStatus, TeamActivity, teamControl } from './team-activity'
-import { DisplayError } from './errors'
+import { CopyAction } from './message-action'
 import { api } from './api'
 import { formatAccountDateTime } from './account-time'
 import { executionStatus, isActiveContextOperation, isActiveTurn, modelPartialReply, modelRetryLabels, type TurnActivity } from './agent-execution'
-import type { TurnFile } from './agent-turn-files'
+import { attachmentCanvasId, type TurnFile } from './agent-turn-files'
 import { TooltipButton } from './tooltip'
 import { useReplyPlayback, type ReplyReveal } from './reply-playback'
 import { useStreamingScroll } from './chat-scroll'
@@ -17,11 +17,13 @@ import { MessageSpeechButton, type MessageSpeechAction } from './message-speech-
 import { QuestionHistory } from './agent-questions'
 import { isQuestionEvent, readQuestionResolution } from './question-events'
 import {
-  ArrowDownIcon, BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, CopyIcon, DotsIcon, EditIcon,
+  ArrowDownIcon, BookOpenIcon, BranchIcon, CheckIcon, ChevronRightIcon, ClockIcon, DotsIcon, EditIcon,
   GlobeIcon, RegenerateIcon, ReplyIcon, SearchIcon, TerminalIcon, ThumbDownFilledIcon,
   ThumbDownIcon, ThumbUpFilledIcon, ThumbUpIcon,
 } from './openai-icons'
-import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetToolCallDetailsResponse, type Turn } from './rpc/cloud/v1/conversations_pb'
+import { MessageFeedback, TurnMode, type ChatMessage, type ContextOperation, type Event, type GetTimelineResponse, type GetToolCallDetailsResponse, type Turn } from './rpc/cloud/v1/conversations_pb'
+
+export { Action, CopyAction } from './message-action'
 
 type Report = (error: unknown) => void
 
@@ -50,9 +52,26 @@ function toolCategory(event: Event): Category {
 
 type ReasoningItem = {kind: 'reasoning'; step: bigint; text: string; streaming: boolean; revision?: number}
 
+const stepLabels = {pending: '待处理', in_progress: '进行中', completed: '已完成'}
+type PlanStep = {step: string; status: keyof typeof stepLabels}
+const planSnapshots = new WeakMap<Event, PlanStep[]>()
+
+function readPlanSteps(event: Event): PlanStep[] | undefined {
+  const cached = planSnapshots.get(event)
+  if (cached) return cached
+  try {
+    const steps = JSON.parse(event.text)?.plan
+    if (!Array.isArray(steps) || !steps.length || !steps.every(item =>
+      typeof item?.step === 'string' && item.step.trim() && typeof item.status === 'string' && Object.hasOwn(stepLabels, item.status))) return
+    planSnapshots.set(event, steps)
+    return steps
+  } catch { /* Older plan events may have no usable snapshot. */ }
+}
+
 type ProcessItem =
   | {kind: 'team'; events: Event[]}
   | {kind: 'tools'; events: Event[]}
+  | {kind: 'plan'; event: Event; steps: PlanStep[]}
   | {kind: 'question'; event: Event; resolution?: ReturnType<typeof readQuestionResolution>}
   | {kind: 'activity'; event: Event}
   | ReasoningItem
@@ -144,6 +163,7 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
   const repeatedFinal = finalText ? ordered.findLast(event => (event.kind === 'step.text' || event.kind === 'progress') && event.text === finalText) : undefined
   const hasTeam = ordered.some(event=>event.kind==='team')
   let team: Extract<ProcessItem,{kind:'team'}> | undefined
+  let latestPlan: bigint | undefined
   for (const event of ordered) {
     if (hasTeam && (event.kind==='task' || teamControl(event.tool?.name) && results.get(event.sequence)?.tool?.status!=='failed')) continue
     if (event.kind==='team' || event.kind==='runtime') {
@@ -174,6 +194,12 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
       const last = items.at(-1)
       if (last?.kind === 'tools') last.events.push(event)
       else items.push({kind: 'tools', events: [event]})
+    } else if (event.kind === 'plan') {
+      const steps = readPlanSteps(event)
+      if (steps) {
+        latestPlan = event.sequence
+        items.push({kind: 'plan', event, steps})
+      } else items.push({kind: 'activity', event})
     } else if (event.kind === 'reasoning.summary' || event.kind === 'reasoning.text') {
       items.push({kind: 'reasoning', step: reasoningSteps.get(event.sequence) ?? event.sequence, text: event.text, streaming: false})
     } else {
@@ -182,7 +208,7 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
   }
   const streamingReasoning = !!preview?.streaming && !liveText
   if (preview) items.push({...preview, streaming: streamingReasoning})
-  return {items, results, liveText, streamingReasoning, pendingTools, modelStep}
+  return {items, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan}
 }
 
 function elapsedTime(milliseconds: number) {
@@ -213,22 +239,27 @@ function useElapsedTime(startedAt: bigint | number, finishedAt: bigint, running:
 
 const activityLabels: Record<TurnActivity, string> = {working: '运行中', sleeping: '休眠中', question: '等待回答'}
 
-function PersistentTimer({startedAt, activity, leaving}: {startedAt: number; activity: TurnActivity; leaving: boolean}) {
+function TimelineTimer({startedAt, activity, persistent, planRunning, leaving}: {
+  startedAt: number; activity: TurnActivity; persistent: boolean; planRunning: boolean; leaving: boolean
+}) {
   const elapsed = useElapsedTime(startedAt, 0n, true)
-  return <div className="persistent-timer" role="timer" data-activity={activity} aria-hidden={leaving || undefined}>
-    <span className="persistent-symbol" aria-hidden="true"><InfinityIcon /><InfinityIcon /></span>
-    {activityLabels[activity]}
+  return <div className="timeline-timer" role="timer" data-activity={activity} aria-hidden={leaving || undefined}>
+    <span className="timeline-timer-symbol" aria-hidden="true">
+      {persistent ? <><InfinityIcon /><InfinityIcon /></> : <Lightbulb />}
+    </span>
+    {planRunning && activity === 'working' ? '正在实施计划' : activityLabels[activity]}
     {elapsed && <span>{elapsed}</span>}
   </div>
 }
 
-export function TimelineControls({away, activity, runtimeMode, startedAt, personal, onJump}: {
-  away: boolean; activity?: TurnActivity; runtimeMode?: string; startedAt?: number | bigint; personal?: boolean
+export function TimelineControls({away, activity, runtimeMode, planRunning = false, startedAt, personal, onJump}: {
+  away: boolean; activity?: TurnActivity; runtimeMode?: string; planRunning?: boolean; startedAt?: number | bigint; personal?: boolean
   onJump: React.MouseEventHandler<HTMLButtonElement>
 }) {
   const {reducedMotion} = usePreferences()
-  const current = useMemo(() => activity && !personal && runtimeMode === 'persistent'
-    ? {activity, startedAt: Number(startedAt ?? 0)} : undefined, [activity, personal, runtimeMode, startedAt])
+  const persistent = runtimeMode === 'persistent'
+  const current = useMemo(() => activity && !personal && (persistent || planRunning)
+    ? {activity, persistent, planRunning, startedAt: Number(startedAt ?? 0)} : undefined, [activity, personal, persistent, planRunning, startedAt])
   const [previous, setPrevious] = useState(current)
   useEffect(() => {
     if (current || reducedMotion) {
@@ -247,7 +278,7 @@ export function TimelineControls({away, activity, runtimeMode, startedAt, person
       <ArrowDownIcon />
       <span className="jump-dots" aria-hidden="true"><i /><i /><i /></span>
     </TooltipButton>}
-    {timer && <PersistentTimer key={timer.startedAt} {...timer} leaving={!current} />}
+    {timer && <TimelineTimer key={timer.startedAt} {...timer} leaving={!current} />}
   </div>
 }
 
@@ -311,9 +342,31 @@ function FoldContent({open, children}: {open: boolean; children: ReactNode}) {
   </div>
 }
 
+const PlanChecklist = memo(function PlanChecklist({steps, current, live}: {steps: PlanStep[]; current: boolean; live: boolean}) {
+  const [expanded, setExpanded] = useState(false)
+  return <div className="plan-update">
+    {!current && <button type="button" className="turn-activity" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <ListChecks aria-hidden="true" />执行清单
+      <span>{steps.filter(item => item.status === 'completed').length}/{steps.length}</span>
+      <ChevronRightIcon className="disclosure-chevron" />
+    </button>}
+    <FoldContent open={current || expanded}>
+      <ol className="plan-checklist" aria-label="执行清单" data-live={live || undefined}>
+        {steps.map(({step, status}, index) => <li key={index} data-status={status}>
+          <span role="img" aria-label={stepLabels[status]}>
+            {status === 'completed' ? <CircleCheck /> : status === 'pending' ? <Circle /> :
+              <span className="plan-dots"><i /><i /><i /><i /></span>}
+          </span>
+          <span>{step}</span>
+        </li>)}
+      </ol>
+    </FoldContent>
+  </div>
+})
+
 export function ModelPartialReply({turn, events, files, report}: {turn: Turn; events: Event[]; files?: TurnFile[]; report: Report}) {
   const text = turn.state === 'failed' ? modelPartialReply(events) : undefined
-  return text && <div className="turn-progress turn-partial" role="group" aria-label="未完成的回复"><Markdown text={text} files={files} report={report} /></div>
+  return text && <div className="turn-progress turn-partial" role="group" aria-label="未完成的回复"><Markdown text={text} files={files} report={report} reply="partial" /></div>
 }
 
 export function TaskRetryStatus({events, fallback}: {events: Event[]; fallback?: ReactNode}) {
@@ -325,19 +378,23 @@ export function TaskRetryStatus({events, fallback}: {events: Event[]; fallback?:
 
 export type InlineTools = Map<bigint, Pick<GetToolCallDetailsResponse, 'input' | 'output' | 'inputTruncated' | 'outputTruncated' | 'status'>>
 
-export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action }: {
-  turn: Turn; events: Event[]; inlineTools?: InlineTools; inlineMessages?: Map<bigint, ReactNode>; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[]) => ReactNode; structured?: boolean
+export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action, away }: {
+  turn: Turn; events: Event[]; inlineTools?: InlineTools; inlineMessages?: Map<bigint, ReactNode>; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[], live?: boolean) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
-  pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; action?: ReactNode
+  pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; action?: ReactNode; away?: boolean
 }) {
   const active = isActiveTurn(turn)
+  const [startedActive] = useState(active)
   const planning = turn.mode === TurnMode.PLAN
   const [override, setOverride] = useState<{active?: boolean; open: boolean}>()
   if (override?.active !== undefined && override.active !== active) setOverride(undefined)
   const open = override && (override.active === undefined || override.active === active) ? override.open : active
   const retry = turn.state === 'running' ? modelRetryLabels(events, 'main').get('') : undefined
   const running = turn.state === 'running' && !retry && !contextOperationRunning
-  const {items, results, liveText, streamingReasoning, pendingTools, modelStep} = processItems(events, running, finalText)
+  const {items, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan} = processItems(events, running, finalText)
+  // Keep the last visible checklist in place while the reader is scrolled up.
+  const [lastFollowedPlan, setLastFollowedPlan] = useState(latestPlan)
+  if (!away && lastFollowedPlan !== latestPlan) setLastFollowedPlan(latestPlan)
   const lastResume = events.findLast(event => event.kind === 'resume')?.sequence ?? 0n
   const hasDetails = items.some(item=>item.kind !== 'activity' || item.event.kind !== 'task.message') || (active && !!liveText)
   const waitingForQuestion = turn.state === 'running' && items.some(item => item.kind === 'question' && item.event.kind === 'question' && pendingQuestions.has(item.event.sequence))
@@ -368,6 +425,11 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalTe
           return <Reasoning key={'reasoning:' + item.step} item={reasoning} epoch={epoch} animateInitial={animateInitial} />
         }
         const key = String(item.event.sequence)
+        if (item.kind === 'plan') {
+          const latest = item.event.sequence === latestPlan
+          return <PlanChecklist key={key} steps={item.steps} current={latest || item.event.sequence === lastFollowedPlan}
+            live={latest && running && !waitingForQuestion && item.event.sequence > lastResume} />
+        }
         if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
         if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
@@ -375,7 +437,7 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalTe
         }
         return <div className="turn-activity" key={key}><ClockIcon />{item.event.kind === 'plan' ? '更新执行清单' : item.event.kind === 'resume' ? '已从检查点接续' : item.event.text}</div>
       })}
-      {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} /></div>}
+      {active && liveText && shown && <div className="turn-progress" data-streaming-reply data-timeline-turn={turn.id}><Markdown text={shown} reveals={reveals} files={files} report={report} reply="streaming" /></div>}
     </div></FoldContent>
     {!open && inlineMessages && [...inlineMessages.values()]}
     {retry && <p className="turn-retry-status" role="status">{retry}</p>}
@@ -384,7 +446,7 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalTe
     {notices}
   </section>
     {outputs}
-    {renderFinal?.(showingFinalDraft ? shown : undefined, reveals)}
+    {renderFinal?.(showingFinalDraft ? shown : undefined, reveals, startedActive || animateInitial)}
     {action}
   </>
 }
@@ -484,26 +546,6 @@ function prettyInput(input: string, shell: boolean) {
   } catch {
     return input
   }
-}
-
-export function Action({ label, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {label: string}) {
-  return <TooltipButton className="icon" label={label} side="above" {...props}>{children}</TooltipButton>
-}
-
-export function CopyAction({ text, label, tooltip, report }: {text: string; label: string; tooltip?: string; report: Report}) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), 1400)
-    return () => window.clearTimeout(timer)
-  }, [copied])
-  return <TooltipButton className="icon" side="above" label={copied ? '已复制' : label} tooltip={copied ? undefined : tooltip} onClick={() => {
-    if (!navigator.clipboard) {
-      report(new DisplayError('当前页面无法访问剪贴板'))
-      return
-    }
-    void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(report)
-  }}><CopyIcon /></TooltipButton>
 }
 
 function MessageActionMenu({ label, tooltip, menuLabel, icon, alignEnd, pressed, busy, focusFirst, triggerRef, onOpen, className, children }: {
@@ -611,10 +653,18 @@ export function FeedbackAction({ value, busy, select }: FeedbackActionProps) {
   </MessageActionMenu>
 }
 
-export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, edit, editTrigger, retrying, placement }: {
+export function planCandidateId({messages, turns, planMode, pendingPlan}: Pick<GetTimelineResponse, 'messages' | 'turns' | 'planMode' | 'pendingPlan'>) {
+  const turn = turns[0]
+  if (!planMode || pendingPlan || turn?.state !== 'completed' || turn.mode !== TurnMode.PLAN) return
+  const message = messages.at(-1)
+  if (message?.role !== 'assistant' || message.turnId !== turn.id || message.attachment || message.proposal || !message.text.trim()) return
+  return message.id
+}
+
+export function MessageActions({ message, report, reply, branch, speech, reaction, feedback, regenerate, proposePlan, edit, editTrigger, retrying, placement }: {
   message: ChatMessage; report: Report; reply?: () => void; branch?: () => void; speech?: MessageSpeechAction
   reaction?: ClaraReactionProps; feedback?: FeedbackActionProps; regenerate?: () => void; retrying?: boolean; placement: 'below' | 'side'
-  edit?: () => void; editTrigger?: RefObject<HTMLButtonElement | null>
+  proposePlan?: () => void; edit?: () => void; editTrigger?: RefObject<HTMLButtonElement | null>
 }) {
   const {timezone} = usePreferences()
   const sent = new Date(Number(message.createdAt))
@@ -630,6 +680,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     {close => <>
       <time dateTime={sent.toISOString()}>{formatAccountDateTime(sent, timezone)}</time>
       {!attachment && regenerate && <button type="button" className="nav-row" disabled={retrying} onClick={() => {close(); regenerate()}}><RegenerateIcon />重新生成回复</button>}
+      {proposePlan && <button type="button" className="nav-row" onClick={() => {close(true); proposePlan()}}><Lightbulb />转为计划</button>}
       {reply && <button type="button" className="nav-row" onClick={() => {close(side || !!attachment); reply()}}><ReplyIcon />引用回复</button>}
       {side && speech && !attachment && <MessageSpeechButton inMenu phase={speech.phase} onClick={() => {close(true); speech.onClick()}} />}
       {side && reaction && <button type="button" className="nav-row" aria-haspopup="dialog" disabled={reaction.disabled} onClick={() => {
@@ -646,7 +697,7 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
     data-speech-active={side && !!speech && speech.phase !== 'idle' || undefined}>
     {moreFirst && more}
     {edit && <TooltipButton ref={editTrigger} className="icon" side="above" label="编辑消息" onClick={edit}><EditIcon /></TooltipButton>}
-    {attachment && <DownloadFileButton file={attachment} report={report} />}
+    {attachment && !attachmentCanvasId(message) && <DownloadFileButton file={attachment} report={report} />}
     {text && (!attachment || (!side && message.role === 'user')) && <CopyAction text={text} label="复制消息" tooltip={assistant ? '复制回复' : undefined} report={report} />}
     {!side && !attachment && assistant && !message.proposal && feedback && <FeedbackAction {...feedback} />}
     {!side && !attachment && speech && <MessageSpeechButton {...speech} />}
@@ -655,9 +706,11 @@ export function MessageActions({ message, report, reply, branch, speech, reactio
   </div>
 }
 
-const planStatusLabels = {
-  pending: '实施此计划？', running: '正在实施计划', paused: '计划已暂停', blocked: '计划受阻', completed: '计划已完成',
+export function PlanCompletion() {
+  return <div className="plan-completion"><CircleCheck aria-hidden="true" />计划已完成</div>
 }
+
+const planStatusLabels = {pending: '实施此计划？', paused: '计划已暂停', blocked: '计划受阻'}
 
 export function PlanPrompt({approved, pendingId, enabled, busy, disabled, approve, resume, revise, discard}: {
   approved?: {id: string; state: string; summary?: string}; pendingId?: string; enabled: boolean; busy?: boolean; disabled?: boolean
@@ -665,18 +718,17 @@ export function PlanPrompt({approved, pendingId, enabled, busy, disabled, approv
 }) {
   const pending = !!pendingId
   const state = pending ? 'pending' : approved?.state
-  if (state !== 'pending' && state !== 'running' && state !== 'paused' && state !== 'blocked' && state !== 'completed') return null
+  if (state !== 'pending' && state !== 'paused' && state !== 'blocked') return null
   const title = planStatusLabels[state]
   const id = pendingId || approved?.id
-  const resumable = state === 'paused' || state === 'blocked'
-  const summary = (resumable || state === 'completed') && approved?.summary
+  const summary = !pending && approved?.summary
   return <section className="plan-prompt" aria-label={title} aria-busy={busy || undefined}>
     <header><strong>{title}</strong></header>
     {summary && <div className="plan-prompt-summary"><Markdown text={summary} /></div>}
-    {id && (pending || resumable) && <button type="button" className="plan-approve" onClick={() => (pending ? approve : resume)(id)} disabled={busy || disabled || !enabled}>
+    {id && <button type="button" className="plan-approve" onClick={() => (pending ? approve : resume)(id)} disabled={busy || disabled || (pending && !enabled)}>
       <span aria-hidden="true">●</span>{pending ? '是，实施此计划' : '继续实施'}<ArrowRight />
     </button>}
-    {id && (pending || resumable) && <div className="plan-prompt-actions">
+    {id && <div className="plan-prompt-actions">
       {pending && <button type="button" className="plan-revise" onClick={revise} disabled={busy || disabled || !enabled}><EditIcon />修改方案</button>}
       <button type="button" className="chip plan-discard" onClick={() => discard(id)} disabled={busy || disabled}>{pending ? '跳过' : '放弃计划'}</button>
     </div>}

@@ -50,6 +50,31 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 	}
 }
 
+func TestPlanProposalInstructions(t *testing.T) {
+	config := prompt.Config{
+		Mode: prompt.Plan, RuntimeMode: core.Persistent,
+		Tools: []core.AgentTool{namedTool("request_user_input"), namedTool("update_plan")},
+	}
+	plan := prompt.System(config)
+	if strings.Count(plan, "\n<proposed_plan>\n# ") != 1 || strings.Count(plan, "\n</proposed_plan>\n") != 1 {
+		t.Fatal("expected one proposal example with standalone tags and a Markdown title")
+	}
+	for _, text := range []string{"# Planning\n", "update_plan", "# Execution checklist"} {
+		if strings.Contains(plan, text) {
+			t.Errorf("planning prompt contains execution guidance %q", text)
+		}
+	}
+	config.Subagent = true
+	if strings.Contains(prompt.System(config), "<proposed_plan>") {
+		t.Error("child received proposal instructions")
+	}
+	config.Subagent, config.Mode = false, prompt.Execute
+	execute := prompt.System(config)
+	if strings.Contains(execute, "<proposed_plan>") || !strings.Contains(execute, "# Execution checklist") {
+		t.Error("expected only checklist instructions during execution")
+	}
+}
+
 func TestRuntimeWorkflows(t *testing.T) {
 	for _, tc := range []struct {
 		config prompt.Config
