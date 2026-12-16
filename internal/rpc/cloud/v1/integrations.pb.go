@@ -2058,13 +2058,15 @@ func (x *ListAgentTicksRequest) GetBefore() int64 {
 type ListAgentTicksResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	IntervalMs int64                  `protobuf:"varint,1,opt,name=interval_ms,json=intervalMs,proto3" json:"interval_ms,omitempty"`
-	// Next due time in Unix milliseconds. Zero until scheduled.
+	// Next due time in Unix milliseconds. Zero when disabled, running or unscheduled.
 	NextAt  int64           `protobuf:"varint,2,opt,name=next_at,json=nextAt,proto3" json:"next_at,omitempty"`
 	Paused  bool            `protobuf:"varint,3,opt,name=paused,proto3" json:"paused,omitempty"`
 	Running bool            `protobuf:"varint,4,opt,name=running,proto3" json:"running,omitempty"`
 	Runs    []*AgentTickRun `protobuf:"bytes,5,rep,name=runs,proto3" json:"runs,omitempty"`
 	// Cursor for older runs. Zero when there is no next page.
-	NextBefore    int64 `protobuf:"varint,6,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	NextBefore int64 `protobuf:"varint,6,opt,name=next_before,json=nextBefore,proto3" json:"next_before,omitempty"`
+	// Heartbeats are disabled deployment-wide. A current run may still be finishing.
+	Disabled      bool `protobuf:"varint,8,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2139,6 +2141,13 @@ func (x *ListAgentTicksResponse) GetNextBefore() int64 {
 		return x.NextBefore
 	}
 	return 0
+}
+
+func (x *ListAgentTicksResponse) GetDisabled() bool {
+	if x != nil {
+		return x.Disabled
+	}
+	return false
 }
 
 type ListTickSubscriptionsRequest struct {
@@ -3398,7 +3407,7 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\x15ListAgentTicksRequest\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12%\n" +
 	"\x0ehide_scheduled\x18\x03 \x01(\bR\rhideScheduled\x12\x16\n" +
-	"\x06before\x18\x01 \x01(\x03R\x06before\"\xdf\x01\n" +
+	"\x06before\x18\x01 \x01(\x03R\x06before\"\xfb\x01\n" +
 	"\x16ListAgentTicksResponse\x12\x1f\n" +
 	"\vinterval_ms\x18\x01 \x01(\x03R\n" +
 	"intervalMs\x12\x17\n" +
@@ -3407,7 +3416,8 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"\arunning\x18\x04 \x01(\bR\arunning\x12*\n" +
 	"\x04runs\x18\x05 \x03(\v2\x16.cloud.v1.AgentTickRunR\x04runs\x12\x1f\n" +
 	"\vnext_before\x18\x06 \x01(\x03R\n" +
-	"nextBeforeJ\x04\b\a\x10\bR\x06memory\"\x1e\n" +
+	"nextBefore\x12\x1a\n" +
+	"\bdisabled\x18\b \x01(\bR\bdisabledJ\x04\b\a\x10\bR\x06memory\"\x1e\n" +
 	"\x1cListTickSubscriptionsRequest\"a\n" +
 	"\x1dListTickSubscriptionsResponse\x12@\n" +
 	"\rsubscriptions\x18\x01 \x03(\v2\x1a.cloud.v1.TickSubscriptionR\rsubscriptions\"D\n" +

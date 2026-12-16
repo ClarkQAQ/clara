@@ -1,5 +1,5 @@
 import { useState, type Ref } from 'react'
-import { UserRound, Layers } from 'lucide-react'
+import { CreditCard, Gauge, UserRound } from 'lucide-react'
 import { ArchiveIcon, ArrowLeftIcon, DesktopIcon, PaletteIcon, SettingsIcon, SettingsSliderIcon, ShieldLockIcon, StorageIcon } from './openai-icons'
 import { NavList, NavSearch, type NavigationIcon } from './panels'
 import { isSecuritySubpage, securityPageTitles, settingsPageSection, type SettingsSection } from './settings-route'
@@ -15,7 +15,8 @@ export const settingsNavGroups = [
   {title: '账号', items: [
     ['account', '账号', UserRound],
     ['security', '安全', ShieldLockIcon],
-    ['subscription', '订阅与用量', Layers],
+    ['usage', '使用情况', Gauge],
+    ['subscription', '账单', CreditCard],
   ]},
   {title: '数据与隐私', items: [
     ['archive', '已归档的聊天', ArchiveIcon],

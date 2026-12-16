@@ -22,6 +22,8 @@ const (
 	FieldRenewalPrice = "renewal_price"
 	// FieldRenewalDurationMs holds the string denoting the renewal_duration_ms field in the database.
 	FieldRenewalDurationMs = "renewal_duration_ms"
+	// FieldRenewalMonthly holds the string denoting the renewal_monthly field in the database.
+	FieldRenewalMonthly = "renewal_monthly"
 	// FieldRenewalStatus holds the string denoting the renewal_status field in the database.
 	FieldRenewalStatus = "renewal_status"
 	// FieldRenewAt holds the string denoting the renew_at field in the database.
@@ -59,6 +61,7 @@ var Columns = []string{
 	FieldOfferID,
 	FieldRenewalPrice,
 	FieldRenewalDurationMs,
+	FieldRenewalMonthly,
 	FieldRenewalStatus,
 	FieldRenewAt,
 	FieldThreshold,
@@ -88,6 +91,8 @@ var (
 	DefaultRenewalPrice string
 	// DefaultRenewalDurationMs holds the default value on creation for the "renewal_duration_ms" field.
 	DefaultRenewalDurationMs int64
+	// DefaultRenewalMonthly holds the default value on creation for the "renewal_monthly" field.
+	DefaultRenewalMonthly bool
 	// DefaultRenewalStatus holds the default value on creation for the "renewal_status" field.
 	DefaultRenewalStatus string
 	// DefaultRenewAt holds the default value on creation for the "renew_at" field.
@@ -137,6 +142,11 @@ func ByRenewalPrice(opts ...sql.OrderTermOption) OrderOption {
 // ByRenewalDurationMs orders the results by the renewal_duration_ms field.
 func ByRenewalDurationMs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRenewalDurationMs, opts...).ToFunc()
+}
+
+// ByRenewalMonthly orders the results by the renewal_monthly field.
+func ByRenewalMonthly(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRenewalMonthly, opts...).ToFunc()
 }
 
 // ByRenewalStatus orders the results by the renewal_status field.

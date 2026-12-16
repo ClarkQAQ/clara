@@ -100,16 +100,15 @@ func (s Service) BeginNostrAction(ctx context.Context, authorization, origin, ac
 		return "", err
 	}
 	err = s.write(ctx, func(tx *ent.Tx) error {
-		value, login, err := directSecuritySession(ctx, tx.Client(), source, action == NostrLink)
+		value, _, err := directSecuritySession(ctx, tx.Client(), source, action == NostrLink)
 		if err != nil {
 			return err
 		}
 		if action == NostrReauth && value.NostrPubkey == "" {
 			return ErrCredentials
 		}
-		expiresAt := min(time.Now().Add(nostrChallengeTTL).UnixMilli(), login.ExpiresAt)
 		return tx.NostrChallenge.Create().SetID(digest(challenge)).SetSessionID(source).
-			SetOrigin(origin).SetAction(action).SetExpiresAt(expiresAt).Exec(ctx)
+			SetOrigin(origin).SetAction(action).SetExpiresAt(time.Now().Add(nostrChallengeTTL).UnixMilli()).Exec(ctx)
 	})
 	if err != nil {
 		return "", err

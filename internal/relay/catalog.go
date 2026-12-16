@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -43,6 +44,7 @@ type Header struct {
 type Channel struct {
 	ID, Name, Endpoint     string
 	Protocols, Models      []string
+	ModelProtocols         map[string]string `json:"model_protocols,omitempty"`
 	Enabled, HasParameters bool
 	Keys                   []Key
 	Headers                []Header
@@ -262,6 +264,13 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 			if err := checkReferences(ctx, tx.Client(), value.ID, value.Models, value.Keys); err != nil {
 				return err
 			}
+			// Clients predating per-model protocols omit the map. An empty map clears it.
+			if value.ModelProtocols == nil && len(value.Protocols) > 1 {
+				value.ModelProtocols = maps.Clone(old.ModelProtocols)
+				maps.DeleteFunc(value.ModelProtocols, func(model, protocol string) bool {
+					return !slices.Contains(value.Models, model) || !slices.Contains(value.Protocols, protocol)
+				})
+			}
 		}
 		next, err := prepareChannelCredentials(&value, previous)
 		if err != nil {
@@ -297,6 +306,14 @@ func normalizeChannel(value *Channel) error {
 		if strings.TrimSpace(m) != m || m == "" || len(m) > 255 {
 			return ErrRoute
 		}
+	}
+	for model, protocol := range value.ModelProtocols {
+		if !slices.Contains(value.Models, model) || !slices.Contains(value.Protocols, protocol) {
+			return ErrRoute
+		}
+	}
+	if len(value.Protocols) == 1 {
+		value.ModelProtocols = nil
 	}
 	return nil
 }
@@ -521,6 +538,23 @@ func (s *Service) RevealChannelValue(ctx context.Context, actor audit.Actor, cha
 		return "", err
 	}
 	return value, nil
+}
+
+func (s *Service) RevealChannelValues(ctx context.Context, actor audit.Actor, channelID string) (keys, headers map[string]string, err error) {
+	err = s.writeRouting(ctx, nil, func(tx *ent.Tx) error {
+		_, secrets, err := s.channel(ctx, tx.Client(), channelID)
+		if err != nil {
+			return err
+		}
+		keys, headers = secrets.Keys, secrets.Headers
+		return audit.Record(ctx, tx, actor, "model_channel.value.reveal", channelID, nil, nil, map[string]int{
+			"key_count": len(keys), "header_count": len(headers),
+		})
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return keys, headers, nil
 }
 
 func (s *Service) DeleteChannel(ctx context.Context, actor audit.Actor, id string) error {

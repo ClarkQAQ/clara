@@ -27,6 +27,8 @@ type BillingPreference struct {
 	RenewalPrice string `json:"renewal_price,omitempty"`
 	// RenewalDurationMs holds the value of the "renewal_duration_ms" field.
 	RenewalDurationMs int64 `json:"renewal_duration_ms,omitempty"`
+	// RenewalMonthly holds the value of the "renewal_monthly" field.
+	RenewalMonthly bool `json:"renewal_monthly,omitempty"`
 	// RenewalStatus holds the value of the "renewal_status" field.
 	RenewalStatus string `json:"renewal_status,omitempty"`
 	// RenewAt holds the value of the "renew_at" field.
@@ -74,7 +76,7 @@ func (*BillingPreference) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case billingpreference.FieldCheckBalance:
+		case billingpreference.FieldRenewalMonthly, billingpreference.FieldCheckBalance:
 			values[i] = new(sql.NullBool)
 		case billingpreference.FieldID, billingpreference.FieldSubscriptionID, billingpreference.FieldRenewalDurationMs, billingpreference.FieldRenewAt:
 			values[i] = new(sql.NullInt64)
@@ -130,6 +132,12 @@ func (_m *BillingPreference) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field renewal_duration_ms", values[i])
 			} else if value.Valid {
 				_m.RenewalDurationMs = value.Int64
+			}
+		case billingpreference.FieldRenewalMonthly:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field renewal_monthly", values[i])
+			} else if value.Valid {
+				_m.RenewalMonthly = value.Bool
 			}
 		case billingpreference.FieldRenewalStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -234,6 +242,9 @@ func (_m *BillingPreference) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("renewal_duration_ms=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RenewalDurationMs))
+	builder.WriteString(", ")
+	builder.WriteString("renewal_monthly=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RenewalMonthly))
 	builder.WriteString(", ")
 	builder.WriteString("renewal_status=")
 	builder.WriteString(_m.RenewalStatus)

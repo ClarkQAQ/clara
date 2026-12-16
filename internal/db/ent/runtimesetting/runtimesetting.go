@@ -15,14 +15,16 @@ const (
 	FieldRevision = "revision"
 	// FieldRegistration holds the string denoting the registration field in the database.
 	FieldRegistration = "registration"
-	// FieldSessionTTLNs holds the string denoting the session_ttl_ns field in the database.
-	FieldSessionTTLNs = "session_ttl_ns"
 	// FieldNostrAdmission holds the string denoting the nostr_admission field in the database.
 	FieldNostrAdmission = "nostr_admission"
 	// FieldMaxConcurrentTurns holds the string denoting the max_concurrent_turns field in the database.
 	FieldMaxConcurrentTurns = "max_concurrent_turns"
 	// FieldQuotaConcurrentTurns holds the string denoting the quota_concurrent_turns field in the database.
 	FieldQuotaConcurrentTurns = "quota_concurrent_turns"
+	// FieldTickEnabled holds the string denoting the tick_enabled field in the database.
+	FieldTickEnabled = "tick_enabled"
+	// FieldTickIntervalNs holds the string denoting the tick_interval_ns field in the database.
+	FieldTickIntervalNs = "tick_interval_ns"
 	// FieldMaxFileBytes holds the string denoting the max_file_bytes field in the database.
 	FieldMaxFileBytes = "max_file_bytes"
 	// FieldTrashRetentionNs holds the string denoting the trash_retention_ns field in the database.
@@ -50,10 +52,11 @@ var Columns = []string{
 	FieldID,
 	FieldRevision,
 	FieldRegistration,
-	FieldSessionTTLNs,
 	FieldNostrAdmission,
 	FieldMaxConcurrentTurns,
 	FieldQuotaConcurrentTurns,
+	FieldTickEnabled,
+	FieldTickIntervalNs,
 	FieldMaxFileBytes,
 	FieldTrashRetentionNs,
 	FieldSpeechVoices,
@@ -80,6 +83,10 @@ var (
 	DefaultRevision int64
 	// DefaultNostrAdmission holds the default value on creation for the "nostr_admission" field.
 	DefaultNostrAdmission int32
+	// DefaultTickEnabled holds the default value on creation for the "tick_enabled" field.
+	DefaultTickEnabled bool
+	// DefaultTickIntervalNs holds the default value on creation for the "tick_interval_ns" field.
+	DefaultTickIntervalNs int64
 )
 
 // OrderOption defines the ordering options for the RuntimeSetting queries.
@@ -100,11 +107,6 @@ func ByRegistration(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRegistration, opts...).ToFunc()
 }
 
-// BySessionTTLNs orders the results by the session_ttl_ns field.
-func BySessionTTLNs(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSessionTTLNs, opts...).ToFunc()
-}
-
 // ByNostrAdmission orders the results by the nostr_admission field.
 func ByNostrAdmission(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNostrAdmission, opts...).ToFunc()
@@ -118,6 +120,16 @@ func ByMaxConcurrentTurns(opts ...sql.OrderTermOption) OrderOption {
 // ByQuotaConcurrentTurns orders the results by the quota_concurrent_turns field.
 func ByQuotaConcurrentTurns(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQuotaConcurrentTurns, opts...).ToFunc()
+}
+
+// ByTickEnabled orders the results by the tick_enabled field.
+func ByTickEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickEnabled, opts...).ToFunc()
+}
+
+// ByTickIntervalNs orders the results by the tick_interval_ns field.
+func ByTickIntervalNs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTickIntervalNs, opts...).ToFunc()
 }
 
 // ByMaxFileBytes orders the results by the max_file_bytes field.

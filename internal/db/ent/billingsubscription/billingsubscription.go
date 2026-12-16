@@ -22,6 +22,10 @@ const (
 	FieldIsDefault = "is_default"
 	// FieldDefaultDurationMs holds the string denoting the default_duration_ms field in the database.
 	FieldDefaultDurationMs = "default_duration_ms"
+	// FieldMonthlyAnchor holds the string denoting the monthly_anchor field in the database.
+	FieldMonthlyAnchor = "monthly_anchor"
+	// FieldMonthlyTimezone holds the string denoting the monthly_timezone field in the database.
+	FieldMonthlyTimezone = "monthly_timezone"
 	// FieldUnlimited holds the string denoting the unlimited field in the database.
 	FieldUnlimited = "unlimited"
 	// FieldStartsAt holds the string denoting the starts_at field in the database.
@@ -58,6 +62,8 @@ var Columns = []string{
 	FieldTierName,
 	FieldIsDefault,
 	FieldDefaultDurationMs,
+	FieldMonthlyAnchor,
+	FieldMonthlyTimezone,
 	FieldUnlimited,
 	FieldStartsAt,
 	FieldEndsAt,
@@ -76,6 +82,10 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultIsDefault holds the default value on creation for the "is_default" field.
 	DefaultIsDefault bool
+	// DefaultMonthlyAnchor holds the default value on creation for the "monthly_anchor" field.
+	DefaultMonthlyAnchor int64
+	// DefaultMonthlyTimezone holds the default value on creation for the "monthly_timezone" field.
+	DefaultMonthlyTimezone string
 )
 
 // OrderOption defines the ordering options for the BillingSubscription queries.
@@ -109,6 +119,16 @@ func ByIsDefault(opts ...sql.OrderTermOption) OrderOption {
 // ByDefaultDurationMs orders the results by the default_duration_ms field.
 func ByDefaultDurationMs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDefaultDurationMs, opts...).ToFunc()
+}
+
+// ByMonthlyAnchor orders the results by the monthly_anchor field.
+func ByMonthlyAnchor(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMonthlyAnchor, opts...).ToFunc()
+}
+
+// ByMonthlyTimezone orders the results by the monthly_timezone field.
+func ByMonthlyTimezone(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMonthlyTimezone, opts...).ToFunc()
 }
 
 // ByUnlimited orders the results by the unlimited field.

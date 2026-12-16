@@ -26,10 +26,10 @@ const (
 )
 
 type TickStatus struct {
-	Interval           time.Duration
-	NextAt, NextBefore int64
-	Paused, Running    bool
-	Runs               []TickRun
+	Interval                  time.Duration
+	NextAt, NextBefore        int64
+	Disabled, Paused, Running bool
+	Runs                      []TickRun
 }
 
 type TickRun struct {
@@ -62,7 +62,8 @@ func (s *Service) ListAgentTicks(ctx context.Context, account string, before int
 }
 
 func (s *Service) ListFilteredAgentTicks(ctx context.Context, account string, before int64, status string, hideScheduled bool) (TickStatus, error) {
-	result := TickStatus{Interval: s.agentTickInterval()}
+	settings := s.Limits()
+	result := TickStatus{Interval: settings.TickInterval, Disabled: !settings.TickEnabled}
 	if before < 0 {
 		return result, ErrInvalid
 	}
@@ -97,7 +98,7 @@ func (s *Service) ListFilteredAgentTicks(ctx context.Context, account string, be
 		if err != nil {
 			return err
 		}
-		if result.Running {
+		if result.Disabled || result.Running {
 			result.NextAt = 0
 		}
 		query := agent.QueryTickRuns().Where(filters...)

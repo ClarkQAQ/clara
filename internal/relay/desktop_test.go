@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"clara/internal/audit"
 	"clara/internal/auth"
@@ -20,7 +19,7 @@ import (
 
 func TestDesktopResponsesUsesAgentCatalog(t *testing.T) {
 	ctx := t.Context()
-	cfg := config.Env{DataRoot: t.TempDir(), SessionTTL: time.Hour, SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	cfg := config.Env{DataRoot: t.TempDir(), SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)

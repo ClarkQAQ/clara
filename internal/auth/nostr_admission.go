@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"time"
 
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
@@ -54,9 +53,6 @@ func (s Service) checkSessionAdmission(ctx context.Context, digest string) error
 	}
 	if err != nil {
 		return err
-	}
-	if login.ExpiresAt <= time.Now().UnixMilli() {
-		return ErrCredentials
 	}
 	return s.checkAdmissionSource(ctx, login.NostrPubkey, login.AccountID, login.OriginID)
 }

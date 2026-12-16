@@ -24,7 +24,7 @@ func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	s := Service{DB: root, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	s := Service{DB: root, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	admin, err := s.Register(ctx, "owner@example.test", "owner-password")
 	if err != nil {
 		t.Fatal(err)
@@ -66,6 +66,16 @@ func TestDelegationIsSingleUseAndKeepsOriginalActor(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Fatalf("successful redemptions: %d", calls.Load())
 	}
+	pending, _, err := s.Grant(ctx, "Bearer "+token, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PruneCredentials(ctx, time.Now().AddDate(1, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Redeem(ctx, pending); !errors.Is(err, ErrCredentials) {
+		t.Fatalf("expired grant was not pruned: %v", err)
+	}
 	bearer := "Bearer " + redeemed
 	value, err := s.Authenticate(ctx, bearer)
 	if err != nil || !value.Admin {
@@ -102,7 +112,7 @@ func TestAccountChangesRevokeCredentialsAndDeleteOwners(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	s := Service{DB: root, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	s := Service{DB: root, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	admin, err := s.Register(ctx, "owner@example.test", "owner-password")
 	if err != nil {
 		t.Fatal(err)

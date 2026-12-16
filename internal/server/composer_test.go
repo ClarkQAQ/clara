@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -22,7 +21,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "composer@test.local", false)
 	other := seedServerAccount(t, ctx, database, "other-composer@test.local", false)
 	token, err := accounts.Issue(ctx, owner.ID)

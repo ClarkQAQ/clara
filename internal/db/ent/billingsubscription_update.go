@@ -107,6 +107,41 @@ func (_u *BillingSubscriptionUpdate) AddDefaultDurationMs(v int64) *BillingSubsc
 	return _u
 }
 
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (_u *BillingSubscriptionUpdate) SetMonthlyAnchor(v int64) *BillingSubscriptionUpdate {
+	_u.mutation.ResetMonthlyAnchor()
+	_u.mutation.SetMonthlyAnchor(v)
+	return _u
+}
+
+// SetNillableMonthlyAnchor sets the "monthly_anchor" field if the given value is not nil.
+func (_u *BillingSubscriptionUpdate) SetNillableMonthlyAnchor(v *int64) *BillingSubscriptionUpdate {
+	if v != nil {
+		_u.SetMonthlyAnchor(*v)
+	}
+	return _u
+}
+
+// AddMonthlyAnchor adds value to the "monthly_anchor" field.
+func (_u *BillingSubscriptionUpdate) AddMonthlyAnchor(v int64) *BillingSubscriptionUpdate {
+	_u.mutation.AddMonthlyAnchor(v)
+	return _u
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (_u *BillingSubscriptionUpdate) SetMonthlyTimezone(v string) *BillingSubscriptionUpdate {
+	_u.mutation.SetMonthlyTimezone(v)
+	return _u
+}
+
+// SetNillableMonthlyTimezone sets the "monthly_timezone" field if the given value is not nil.
+func (_u *BillingSubscriptionUpdate) SetNillableMonthlyTimezone(v *string) *BillingSubscriptionUpdate {
+	if v != nil {
+		_u.SetMonthlyTimezone(*v)
+	}
+	return _u
+}
+
 // SetUnlimited sets the "unlimited" field.
 func (_u *BillingSubscriptionUpdate) SetUnlimited(v bool) *BillingSubscriptionUpdate {
 	_u.mutation.SetUnlimited(v)
@@ -282,6 +317,15 @@ func (_u *BillingSubscriptionUpdate) sqlSave(ctx context.Context) (_node int, er
 	}
 	if value, ok := _u.mutation.AddedDefaultDurationMs(); ok {
 		_spec.AddField(billingsubscription.FieldDefaultDurationMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MonthlyAnchor(); ok {
+		_spec.SetField(billingsubscription.FieldMonthlyAnchor, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMonthlyAnchor(); ok {
+		_spec.AddField(billingsubscription.FieldMonthlyAnchor, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MonthlyTimezone(); ok {
+		_spec.SetField(billingsubscription.FieldMonthlyTimezone, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Unlimited(); ok {
 		_spec.SetField(billingsubscription.FieldUnlimited, field.TypeBool, value)
@@ -468,6 +512,41 @@ func (_u *BillingSubscriptionUpdateOne) SetNillableDefaultDurationMs(v *int64) *
 // AddDefaultDurationMs adds value to the "default_duration_ms" field.
 func (_u *BillingSubscriptionUpdateOne) AddDefaultDurationMs(v int64) *BillingSubscriptionUpdateOne {
 	_u.mutation.AddDefaultDurationMs(v)
+	return _u
+}
+
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (_u *BillingSubscriptionUpdateOne) SetMonthlyAnchor(v int64) *BillingSubscriptionUpdateOne {
+	_u.mutation.ResetMonthlyAnchor()
+	_u.mutation.SetMonthlyAnchor(v)
+	return _u
+}
+
+// SetNillableMonthlyAnchor sets the "monthly_anchor" field if the given value is not nil.
+func (_u *BillingSubscriptionUpdateOne) SetNillableMonthlyAnchor(v *int64) *BillingSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetMonthlyAnchor(*v)
+	}
+	return _u
+}
+
+// AddMonthlyAnchor adds value to the "monthly_anchor" field.
+func (_u *BillingSubscriptionUpdateOne) AddMonthlyAnchor(v int64) *BillingSubscriptionUpdateOne {
+	_u.mutation.AddMonthlyAnchor(v)
+	return _u
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (_u *BillingSubscriptionUpdateOne) SetMonthlyTimezone(v string) *BillingSubscriptionUpdateOne {
+	_u.mutation.SetMonthlyTimezone(v)
+	return _u
+}
+
+// SetNillableMonthlyTimezone sets the "monthly_timezone" field if the given value is not nil.
+func (_u *BillingSubscriptionUpdateOne) SetNillableMonthlyTimezone(v *string) *BillingSubscriptionUpdateOne {
+	if v != nil {
+		_u.SetMonthlyTimezone(*v)
+	}
 	return _u
 }
 
@@ -676,6 +755,15 @@ func (_u *BillingSubscriptionUpdateOne) sqlSave(ctx context.Context) (_node *Bil
 	}
 	if value, ok := _u.mutation.AddedDefaultDurationMs(); ok {
 		_spec.AddField(billingsubscription.FieldDefaultDurationMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MonthlyAnchor(); ok {
+		_spec.SetField(billingsubscription.FieldMonthlyAnchor, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedMonthlyAnchor(); ok {
+		_spec.AddField(billingsubscription.FieldMonthlyAnchor, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.MonthlyTimezone(); ok {
+		_spec.SetField(billingsubscription.FieldMonthlyTimezone, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Unlimited(); ok {
 		_spec.SetField(billingsubscription.FieldUnlimited, field.TypeBool, value)

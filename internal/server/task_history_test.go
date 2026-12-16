@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log/slog"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -18,7 +17,7 @@ import (
 func TestTaskHistoryScopeAndPaging(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
-		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 		owner := seedServerAccount(t, ctx, database, "tasks@example.test", false)
 		other := seedServerAccount(t, ctx, database, "other@example.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)

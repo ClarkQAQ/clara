@@ -143,8 +143,8 @@ func (a *Agent) ShareFolder(path string, shared bool) error {
 	return setFolderShared(a.accountHome(), path, shared)
 }
 
-// Run serves reverse calls until ctx is canceled or the device session expires.
-// An expired credential is cleared and reported as ErrSignedOut.
+// Run serves reverse calls until ctx is canceled or the device session is revoked.
+// A rejected credential is cleared and reported as ErrSignedOut.
 func (a *Agent) Run(ctx context.Context) error {
 	p, err := a.startProfile(ctx)
 	if err != nil {

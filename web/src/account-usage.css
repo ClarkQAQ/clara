@@ -109,6 +109,58 @@
   overflow-wrap: anywhere;
 }
 
-.account-usage .log-heatmap {
-  padding-bottom: 16px;
+.usage-chart {padding: 12px 0;}
+.usage-chart .usage-line {align-items: center; margin-bottom: 12px;}
+.usage-chart .icon {width: 36px; height: 36px;}
+.usage-chart [role=group] button {min-height: 36px; padding: 6px 12px; color: var(--muted); border-radius: 24px;}
+.usage-chart [role=group] button[aria-pressed=true] {background: var(--raised); color: var(--foreground);}
+.usage-chart .usage-line + .usage-line {font-size: .93rem; color: var(--text-secondary);}
+.usage-bars {
+  display: flex;
+  height: 128px;
+  background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid var(--line);
+  margin: 12px 8px 36px;
 }
+.usage-bars button {
+  position: relative;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+}
+.usage-bars button:hover, .usage-bars button:focus-visible {background: color-mix(in srgb, var(--foreground) 5%, transparent);}
+.usage-bars button span {width: 58%; max-width: 44px; background: var(--accent); border-radius: 4px 4px 0 0;}
+.usage-bars button small {position: absolute; top: calc(100% + 6px); white-space: nowrap;}
+.usage-bars button:first-child small {left: 0;}
+.usage-bars button:last-child small {right: 0;}
+.usage-chart p {padding-left: 10px; border-left: 3px solid var(--accent); color: var(--text-secondary);}
+.usage-chart p strong {color: var(--foreground); font-size: 1.14rem; font-weight: 500;}
+.account-usage .log-stats {display: flex; gap: 12px; flex-wrap: wrap; margin-block: 16px;}
+.account-usage .log-stats > div {display: grid; gap: 4px; flex: 1; min-width: 80px;}
+.account-usage .log-stats strong {font-size: 1.3rem; font-weight: 500; overflow-wrap: anywhere;}
+.usage-empty {padding-block: 16px;}
+.usage-requests details + details {border-top: 1px solid var(--line);}
+.usage-requests summary {
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+  cursor: pointer;
+}
+.usage-requests summary::-webkit-details-marker {display: none;}
+.usage-requests summary::before {content: ''; width: 6px; height: 6px; border: solid var(--muted); border-width: 1px 1px 0 0; transform: rotate(45deg);}
+.usage-requests details[open] summary::before {transform: rotate(135deg);}
+.usage-requests dl {display: grid; grid-template-columns: auto 1fr; gap: 8px; color: var(--text-secondary); margin: 0 0 16px 24px;}
+.usage-requests dd {margin: 0; text-align: right; overflow-wrap: anywhere;}
+@media (max-width: 600px) {
+  .usage-requests summary {grid-template-columns: auto 1fr auto;}
+  .usage-requests summary small {grid-column: 2; grid-row: 2;}
+  .usage-requests .settings-status {grid-column: 3; grid-row: 1 / 3;}
+}
+.account-usage .workspace-filter-fields {flex: 1 1 100%;}

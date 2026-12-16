@@ -46,7 +46,7 @@ func markBalanceChanged(ctx context.Context, tx *ent.Tx, accountID string) error
 
 func clearRenewal(ctx context.Context, tx *ent.Tx, accountID string) error {
 	count, err := tx.BillingPreference.Update().Where(bp.AccountIDEQ(accountID), bp.RenewalStatusNEQ("")).
-		SetRenewalStatus("").SetSubscriptionID(0).SetOfferID("").SetRenewAt(0).SetRenewalPrice("").SetRenewalDurationMs(0).Save(ctx)
+		SetRenewalStatus("").SetSubscriptionID(0).SetOfferID("").SetRenewAt(0).SetRenewalPrice("").SetRenewalDurationMs(0).SetRenewalMonthly(false).Save(ctx)
 	if err != nil || count == 0 {
 		return err
 	}
@@ -148,7 +148,7 @@ func (s Service) configureRenewal(ctx context.Context, tx *ent.Tx, settings Sett
 		if input.Section == "" && !enabled(old.RenewalStatus) {
 			return nil
 		}
-		q.SetRenewalStatus("").SetSubscriptionID(0).SetOfferID("").SetRenewAt(0).SetRenewalPrice("").SetRenewalDurationMs(0)
+		q.SetRenewalStatus("").SetSubscriptionID(0).SetOfferID("").SetRenewAt(0).SetRenewalPrice("").SetRenewalDurationMs(0).SetRenewalMonthly(false)
 	} else {
 		// Keep the agreed price and term, even if an unrelated edit echoed these options.
 		if enabled(old.RenewalStatus) && old.OfferID == input.OfferID {
@@ -163,11 +163,11 @@ func (s Service) configureRenewal(ctx context.Context, tx *ent.Tx, settings Sett
 		}
 		tier, _ := settings.tier(sub.TierID)
 		offer, ok := saleOffer(tier, input.OfferID)
-		if !ok || offer.NoExpiration {
+		if !ok || offer.NoExpiration || offer.Monthly != (sub.MonthlyTimezone != "") {
 			return ErrOffer
 		}
 		q.SetRenewalStatus("enabled").SetSubscriptionID(sub.ID).SetOfferID(offer.ID).
-			SetRenewalPrice(offer.Price).SetRenewalDurationMs(offer.Duration.Milliseconds()).SetRenewAt(sub.EndsAt)
+			SetRenewalPrice(offer.Price).SetRenewalDurationMs(offer.Duration.Milliseconds()).SetRenewalMonthly(offer.Monthly).SetRenewAt(sub.EndsAt)
 	}
 	if old.RenewalStatus == payment.Processing {
 		return cancelAutomatic(ctx, tx, old.AccountID, "subscription")
@@ -214,9 +214,9 @@ func automaticValid(ctx context.Context, tx *ent.Tx, owner *ent.Account, setting
 		}
 		tier, _ := settings.tier(o.Tier.ID)
 		offer, ok := saleOffer(tier, pref.OfferID)
-		return ok && sub != nil && pref.SubscriptionID == sub.ID &&
+		return ok && !offer.NoExpiration && sub != nil && pref.SubscriptionID == sub.ID && sub.TierID == o.Tier.ID && sub.EndsAt == o.StartsAt &&
 			pref.RenewalStatus == payment.Processing && offer.ID == o.Purchase.OfferID &&
-			offer.Price == o.Price && offer.Duration == o.Duration, nil
+			offer.Price == o.Price && offer.Duration == o.Duration && offer.Monthly == o.Monthly, nil
 	}
 	if pref.TopupStatus != payment.Processing {
 		return false, nil
@@ -292,7 +292,8 @@ func (s Service) schedule(ctx context.Context, account string) error {
 			}
 			tier, _ := settings.tier(sub.TierID)
 			offer, ok := saleOffer(tier, pref.OfferID)
-			if !ok || offer.Price != pref.RenewalPrice || offer.Duration.Milliseconds() != pref.RenewalDurationMs {
+			if !ok || offer.NoExpiration || offer.Price != pref.RenewalPrice || offer.Monthly != pref.RenewalMonthly ||
+				offer.Duration.Milliseconds() != pref.RenewalDurationMs {
 				return update.SetRenewalStatus("paused").Exec(ctx)
 			}
 			purchase = Purchase{TierID: tier.ID, OfferID: offer.ID}
@@ -314,13 +315,13 @@ func (s Service) schedule(ctx context.Context, account string) error {
 		} else {
 			return nil
 		}
-		o, err := s.quote(ctx, tx, settings, account, purchase, at, at, false)
+		o, err := s.quote(ctx, tx, settings, account, purchase, at, at, automaticQuote)
 		if err != nil {
 			return err
 		}
 		o.Automatic = true
-		if o.Kind == "subscription" {
-			o.Operation = "renew"
+		if o.Kind == "subscription" && o.EndsAt <= at {
+			return update.SetRenewalStatus("paused").Exec(ctx)
 		}
 		o.Provider = payment.Debug
 		if err := s.insertOrder(ctx, tx, owner, settings, &o, id.New("automatic"), at); err != nil {

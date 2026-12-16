@@ -27,11 +27,11 @@ function RequestStatus({entry}: {entry: RequestLog}) {
 }
 
 export function RequestTable({label,entries,details,account,speeds,empty}: {
-  label:string;entries:RequestLog[];details:(entry:RequestLog)=>void;account:(account:AccountReference)=>void;speeds:Map<bigint,number>;empty?:string
+  label:string;entries:RequestLog[];details:(entry:RequestLog)=>void;account:(account:AccountReference)=>void;speeds?:Map<bigint,number>;empty?:string
 }) {
   const {timezone} = usePreferences()
   return <DataTable variant="workspace" label={label} nowrap empty={empty} columns={['开始时间','账号','模型或工具','上游','用量（输入 / 输出）','缓存命中率','请求金额','状态','耗时','速度','操作']} rows={entries.map(item=>{
-    const value=item.finishedAt?item.tps:speeds.get(item.sequence)
+    const value=item.finishedAt?item.tps:speeds?.get(item.sequence)
     const tool=toolKindLabels[item.kind]
     const channel=item.upstream?.channelName||item.upstream?.channelId||'环境配置'
     return {id:String(item.sequence),cells:[

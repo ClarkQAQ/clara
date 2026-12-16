@@ -12,7 +12,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -94,7 +93,7 @@ type storedBackupAccount struct {
 
 // VerifyBackupAdmin checks the current administrator session in the backup transaction.
 func (s Service) VerifyBackupAdmin(ctx context.Context, tx *ent.Tx, authorization string) error {
-	_, _, err := entAdminSession(ctx, tx, sessionDigest(authorization), time.Now().UnixMilli())
+	_, _, err := entAdminSession(ctx, tx, sessionDigest(authorization))
 	return err
 }
 

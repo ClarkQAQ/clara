@@ -19,7 +19,7 @@ import (
 func TestFirstPasswordRequiresRecentlyVerifiedDirectSession(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
-		cfg := config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}
+		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
 		app := &Server{Auth: auth.Service{DB: store, Config: cfg}}
 		site := httptest.NewServer(app.Handler(cfg))
 		t.Cleanup(site.Close)

@@ -4,11 +4,9 @@ import (
 	"encoding/json"
 	"log/slog"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
-	"clara/internal/config"
 	"clara/internal/db/ent/agentcontext"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/ent/submission"
@@ -22,7 +20,7 @@ func TestTimelineOffersCorrectionWithContinuation(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "timeline-correction@example.test", false)
-		accounts := auth.Service{DB: database, Config: config.Env{SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database}
 		token, err := accounts.Issue(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)

@@ -61,7 +61,7 @@ type libraryFixture struct {
 func testLibrary(t *testing.T, quota int64) libraryFixture {
 	t.Helper()
 	ctx := t.Context()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour}
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)

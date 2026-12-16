@@ -16,8 +16,8 @@ export function Switch({label,visuallyHiddenLabel,...props}: Omit<ComponentProps
   </label>
 }
 
-export function ChipSelect({label,options=[],value,change,placeholder='搜索并选择',allowCustom=false,load,sourceKey='',total}: {
-  label:string;options?:readonly DropdownOption[];value:string[];change:(value:string[])=>void;placeholder?:string;
+export function ChipSelect({label,options=[],value,change,placeholder='搜索并选择',emptyPlaceholder,allowCustom=false,load,sourceKey='',total}: {
+  label:string;options?:readonly DropdownOption[];value:string[];change:(value:string[])=>void;placeholder?:string;emptyPlaceholder?:string;
   allowCustom?:boolean;load?:LoadOptions;sourceKey?:string;total?:number
 }) {
   const id=useId()
@@ -36,6 +36,7 @@ export function ChipSelect({label,options=[],value,change,placeholder='搜索并
   const items=canAdd?[...choices,{value:term,label:'添加「'+term+'」'}]:[...choices]
   const active=Math.min(index,Math.max(0,items.length-1))
   const remaining=load?(term?total:remote.total??total):options.filter(option=>!value.includes(option.value)).length
+  const hint=total!==undefined||options.length||value.length?'剩余 '+(remaining??0)+' 个':placeholder
   function select(option:DropdownOption) {
     change([...value,option.value])
     setQuery('')
@@ -53,7 +54,7 @@ export function ChipSelect({label,options=[],value,change,placeholder='搜索并
       </span>)}
       <input ref={input} role="combobox" aria-labelledby={id+'-label'} aria-controls={id} aria-expanded={open}
         aria-autocomplete="list" aria-activedescendant={open&&items.length?id+'-'+active:undefined}
-        value={query} maxLength={255} placeholder={total!==undefined||options.length||value.length?'剩余 '+(remaining??0)+' 个':placeholder} autoComplete="off"
+        value={query} maxLength={255} placeholder={!value.length && emptyPlaceholder ? emptyPlaceholder : hint} autoComplete="off"
         onFocus={()=>setOpen(true)} onChange={event=>{setQuery(event.target.value);setIndex(0);setOpen(true)}}
         onKeyDown={event=>{
           if(!open && ['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();setOpen(true);return}

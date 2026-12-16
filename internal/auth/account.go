@@ -244,8 +244,7 @@ func (s Service) Actor(ctx context.Context, authorization, identity string) (aud
 
 func (s Service) LiveActor(ctx context.Context, authorization, identity string) (audit.Actor, error) {
 	token := strings.TrimPrefix(authorization, "Bearer ")
-	row, err := s.DB.Session.Query().Where(session.IDEQ(digest(token)),
-		session.AccountIDEQ(identity), session.ExpiresAtGT(time.Now().UnixMilli())).Only(ctx)
+	row, err := s.DB.Session.Query().Where(session.IDEQ(digest(token)), session.AccountIDEQ(identity)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return audit.Actor{}, ErrCredentials
 	}
@@ -258,9 +257,6 @@ func (s Service) LiveActor(ctx context.Context, authorization, identity string) 
 func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
 	return s.write(ctx, func(tx *ent.Tx) error {
 		expired := cutoff.UnixMilli()
-		if err := entstore.PruneExpiredSessions(ctx, tx, cutoff); err != nil {
-			return err
-		}
 		if _, err := tx.LoginGrant.Delete().Where(logingrant.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
 			return err
 		}

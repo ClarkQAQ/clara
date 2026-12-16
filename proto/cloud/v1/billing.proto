@@ -16,11 +16,38 @@ message SubscriptionQuotaWindow {
   string amount = 4;
 }
 
+// SubscriptionPlan groups independently billable tiers on a single card.
+message SubscriptionPlan {
+  string id = 1;
+  string name = 2;
+  string headline = 3;
+  string description = 4;
+  // "monthly" renews on the original local anniversary. "unlimited" never expires.
+  string term = 5;
+  repeated SubscriptionNote notes = 6;
+  bool featured = 7;
+  bool published = 8;
+  bool archived = 9;
+  repeated SubscriptionTier tiers = 10;
+}
+
+message SubscriptionNote {
+  string text = 1;
+  string link_text = 2;
+  string url = 3;
+}
+
+// Display copy only. Authorization comes from BillingRights and quota windows.
+message SubscriptionBenefit {
+  string icon = 1;
+  string text = 2;
+}
+
 // SubscriptionTier describes a subscription tier available for account activation.
 message SubscriptionTier {
   string id = 1;
   string name = 2;
-  // Go duration with a unit, or "unlimited" for a subscription without expiration.
+  // Inherited from the plan. Legacy tiers may carry a fixed duration.
   string default_duration = 3;
   // Whether usage is unlimited.
   bool unlimited = 4;
@@ -34,6 +61,11 @@ message SubscriptionTier {
   BillingRights rights = 12;
   reserved 13;
   reserved "inherit_storage";
+  // Selector label within the plan.
+  string label = 14;
+  // An empty price means that the tier cannot be purchased.
+  string price = 15;
+  repeated SubscriptionBenefit benefits = 16;
 }
 
 // BillingQuotaWindow reports the remaining allowance and next reset time.
@@ -56,6 +88,8 @@ message BillingSubscription {
   bool active = 6;
   string tier_id = 7;
   bool balance_only = 8;
+  // True for subscriptions activated on a calendar-month schedule.
+  bool monthly = 9;
 }
 
 message BillingOverview {
@@ -83,7 +117,7 @@ message AdminBillingOverview {
   int64 subscription_id = 2;
   string tier_id = 3;
   repeated AdminQuotaWindowState windows = 4;
-  // Default duration recorded for this subscription, or "unlimited".
+  // "monthly", "unlimited", or a legacy fixed duration.
   string default_duration = 5;
 }
 
@@ -108,7 +142,7 @@ message UpdateAccountBillingRequest {
   // open, renew, change, or end. Omit to adjust only the balance.
   string operation = 3;
   string tier_id = 4;
-  // Go duration with a unit. Omit to use the default activation or renewal duration.
+  // Omit to use the plan term. Fixed-duration overrides are for legacy tiers.
   string duration = 5;
   // Signed exact decimal amount to add to the balance.
   string balance_delta = 6;
@@ -153,6 +187,8 @@ message ListMyRequestLogsRequest {
   int64 before = 2;
   string timezone = 3;
   string calendar_end = 4;
+  // Return the completed page only, skipping the active snapshot and aggregates.
+  bool history_only = 5;
 }
 
 message ListMyRequestLogsResponse {
@@ -174,6 +210,7 @@ message ToolRight {
 message BillingRights {
   bool personal_agent = 1;
   int64 storage_bytes = 2;
+  // A tier allows all enabled models when empty, or only the listed IDs otherwise.
   repeated string model_ids = 3;
   ToolRight search = 4;
   ToolRight speech = 5;
@@ -204,6 +241,7 @@ message BillingCatalog {
   // Administrator-only fallback tier for accounts without an active subscription.
   string default_tier_id = 5;
   repeated BillingTopup topups = 6;
+  repeated SubscriptionPlan plans = 7;
 }
 
 message GetBillingCatalogRequest {
@@ -234,6 +272,8 @@ message BalanceEntry {
   string currency = 8;
   // Billable units for tool charges.
   int64 quantity = 9;
+  // Stable identifier across charge and adjustment records.
+  string id = 10;
 }
 
 message ListBalanceEntriesRequest {

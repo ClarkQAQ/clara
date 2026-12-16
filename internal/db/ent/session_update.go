@@ -46,27 +46,6 @@ func (_u *SessionUpdate) SetNillableAccountID(v *string) *SessionUpdate {
 	return _u
 }
 
-// SetExpiresAt sets the "expires_at" field.
-func (_u *SessionUpdate) SetExpiresAt(v int64) *SessionUpdate {
-	_u.mutation.ResetExpiresAt()
-	_u.mutation.SetExpiresAt(v)
-	return _u
-}
-
-// SetNillableExpiresAt sets the "expires_at" field if the given value is not nil.
-func (_u *SessionUpdate) SetNillableExpiresAt(v *int64) *SessionUpdate {
-	if v != nil {
-		_u.SetExpiresAt(*v)
-	}
-	return _u
-}
-
-// AddExpiresAt adds value to the "expires_at" field.
-func (_u *SessionUpdate) AddExpiresAt(v int64) *SessionUpdate {
-	_u.mutation.AddExpiresAt(v)
-	return _u
-}
-
 // SetOriginID sets the "origin_id" field.
 func (_u *SessionUpdate) SetOriginID(v string) *SessionUpdate {
 	_u.mutation.SetOriginID(v)
@@ -398,12 +377,6 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.ExpiresAt(); ok {
-		_spec.SetField(session.FieldExpiresAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedExpiresAt(); ok {
-		_spec.AddField(session.FieldExpiresAt, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.OriginID(); ok {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)
 	}
@@ -637,27 +610,6 @@ func (_u *SessionUpdateOne) SetNillableAccountID(v *string) *SessionUpdateOne {
 	if v != nil {
 		_u.SetAccountID(*v)
 	}
-	return _u
-}
-
-// SetExpiresAt sets the "expires_at" field.
-func (_u *SessionUpdateOne) SetExpiresAt(v int64) *SessionUpdateOne {
-	_u.mutation.ResetExpiresAt()
-	_u.mutation.SetExpiresAt(v)
-	return _u
-}
-
-// SetNillableExpiresAt sets the "expires_at" field if the given value is not nil.
-func (_u *SessionUpdateOne) SetNillableExpiresAt(v *int64) *SessionUpdateOne {
-	if v != nil {
-		_u.SetExpiresAt(*v)
-	}
-	return _u
-}
-
-// AddExpiresAt adds value to the "expires_at" field.
-func (_u *SessionUpdateOne) AddExpiresAt(v int64) *SessionUpdateOne {
-	_u.mutation.AddExpiresAt(v)
 	return _u
 }
 
@@ -1021,12 +973,6 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.ExpiresAt(); ok {
-		_spec.SetField(session.FieldExpiresAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedExpiresAt(); ok {
-		_spec.AddField(session.FieldExpiresAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.OriginID(); ok {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)

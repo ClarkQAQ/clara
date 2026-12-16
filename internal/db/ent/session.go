@@ -19,8 +19,6 @@ type Session struct {
 	ID string `json:"id,omitempty"`
 	// AccountID holds the value of the "account_id" field.
 	AccountID string `json:"account_id,omitempty"`
-	// ExpiresAt holds the value of the "expires_at" field.
-	ExpiresAt int64 `json:"expires_at,omitempty"`
 	// OriginID holds the value of the "origin_id" field.
 	OriginID string `json:"origin_id,omitempty"`
 	// NostrPubkey holds the value of the "nostr_pubkey" field.
@@ -107,7 +105,7 @@ func (*Session) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case session.FieldDesktop:
 			values[i] = new(sql.NullBool)
-		case session.FieldExpiresAt, session.FieldSecurityVerifiedAt, session.FieldSignedInAt:
+		case session.FieldSecurityVerifiedAt, session.FieldSignedInAt:
 			values[i] = new(sql.NullInt64)
 		case session.FieldID, session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey, session.FieldAuthenticatorID, session.FieldClientID, session.FieldBrowser, session.FieldPlatform, session.FieldDeviceName:
 			values[i] = new(sql.NullString)
@@ -137,12 +135,6 @@ func (_m *Session) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field account_id", values[i])
 			} else if value.Valid {
 				_m.AccountID = value.String
-			}
-		case session.FieldExpiresAt:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field expires_at", values[i])
-			} else if value.Valid {
-				_m.ExpiresAt = value.Int64
 			}
 		case session.FieldOriginID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -262,9 +254,6 @@ func (_m *Session) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("account_id=")
 	builder.WriteString(_m.AccountID)
-	builder.WriteString(", ")
-	builder.WriteString("expires_at=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ExpiresAt))
 	builder.WriteString(", ")
 	builder.WriteString("origin_id=")
 	builder.WriteString(_m.OriginID)

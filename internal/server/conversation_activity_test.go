@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -28,7 +27,7 @@ func TestConversationActivityAndLock(t *testing.T) {
 func checkConversationActivityAndLock(t *testing.T, database *entstore.Store) {
 	ctx := t.Context()
 	billingfixture.Enable(t, database, 0)
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
 	account := func(email string) (string, string) {

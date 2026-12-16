@@ -4,6 +4,11 @@
   gap: 16px;
 }
 
+.billing-toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .admin-tier-status,
 .admin-tier-controls,
 .billing-duration-label,
@@ -17,6 +22,90 @@
 
 .admin-tier-controls {
   margin-inline-start: auto;
+}
+
+.admin-tier-grid .subscription-card-action {
+  container: plan-actions / inline-size;
+  gap: 4px;
+}
+
+@container plan-actions (max-width: 260px) {
+  .billing-sort {
+    margin-inline-start: -8px;
+  }
+  .admin-tier-status {
+    gap: 4px;
+  }
+  .admin-tier-controls {
+    gap: 0;
+    margin-inline-end: -8px;
+  }
+  .admin-tier-controls .chip {
+    padding-inline: 8px;
+  }
+}
+
+.billing-sort-row {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.billing-tier-choice {
+  padding: 4px;
+}
+
+.billing-tier-choice:hover {
+  background: var(--hover);
+}
+
+.billing-tier-choice[data-selected] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+}
+
+.billing-tier-choice > button[aria-pressed] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--action-height);
+  min-width: 0;
+  padding: 4px 8px;
+  text-align: start;
+}
+
+.billing-tier-choice > button > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.billing-sort {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+:is(.subscription-card, .billing-sort-row)[data-dragging] {
+  opacity: .65;
+}
+
+.billing-sort:active {
+  cursor: grabbing;
+}
+
+:is(.subscription-card, .billing-sort-row)[data-drop] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.billing-sort-row[data-drop="before"] {
+  box-shadow: 0 -4px var(--accent);
+}
+
+.billing-sort-row[data-drop="after"] {
+  box-shadow: 0 4px var(--accent);
 }
 
 .admin-tier-controls .icon,
@@ -41,6 +130,10 @@
   background: var(--base);
   border-bottom: 1px solid var(--line);
   box-shadow: 0 -32px var(--base);
+}
+
+.billing-tier-form > .settings-page-heading > h1 {
+  margin: 0;
 }
 
 .billing-tier-form .billing-save-error {
@@ -69,6 +162,12 @@
 }
 
 .billing-tier-form fieldset {
+  gap: 16px;
+}
+
+.billing-tier-form [data-editor-tier]:not([hidden]) {
+  display: grid;
+  min-width: 0;
   gap: 16px;
 }
 
@@ -138,7 +237,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 194px), 1fr));
 }
 
-.billing-duration,
 .billing-limit {
   display: grid;
   min-width: 0;

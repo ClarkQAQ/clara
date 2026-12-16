@@ -114,8 +114,12 @@ func checkCatalog(t *testing.T, dsn string) {
 			t.Fatal(err)
 		}
 	}
-	checkRights := func(personal bool, storage int64, models ...string) {
+	checkRights := func(tierID string, personal bool, storage int64, models ...string) {
 		t.Helper()
+		tier, ok, err := billing.ResolveEffectiveTier(ctx, svc.DB.Client, accountID, now.UnixMilli())
+		if err != nil || ok != (tierID != "") || tier.ID != tierID || !slices.Equal(tier.Rights.ModelIDs, models) {
+			t.Fatalf("effective tier = %+v, %v, %v", tier, ok, err)
+		}
 		rights, err := billing.ResolveRights(ctx, svc.DB.Client, accountID, now.UnixMilli())
 		if err != nil || rights.PersonalAgent != personal || rights.StorageBytes != storage || !slices.Equal(rights.ModelIDs, models) {
 			t.Fatalf("rights = %+v, %v", rights, err)
@@ -128,13 +132,14 @@ func checkCatalog(t *testing.T, dsn string) {
 			t.Fatalf("scheduler rights = %v, %v", enabled, err)
 		}
 	}
+	checkRights("", false, 0)
 	catalog.Tiers = append(catalog.Tiers, billing.Tier{ID: "free", Name: "Free", BalanceOnly: true, NoExpiration: true, Rights: billing.Rights{StorageBytes: 100}})
 	catalog.DefaultTierID = "free"
 	catalog.Tiers[0].Rights = billing.Rights{PersonalAgent: true, StorageBytes: 500, ModelIDs: []string{"model/private"}}
 	save()
-	checkRights(false, 100)
+	checkRights("free", false, 100)
 	initial := update(t, svc, billing.AccountUpdate{Operation: "open", TierID: "pro", IdempotencyKey: "open", BalanceDelta: "1"})
-	checkRights(true, 500, "model/private")
+	checkRights("pro", true, 500, "model/private")
 	first, err := reserve(t, svc, *now)
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +155,7 @@ func checkCatalog(t *testing.T, dsn string) {
 	catalog.Tiers[0].Windows[0].Amount = "7"
 	catalog.Tiers[0].Windows[1] = billing.QuotaWindow{ID: "daily", Name: "Daily", Period: 24 * time.Hour, Amount: "6"}
 	save()
-	checkRights(false, 200, "model/private")
+	checkRights("pro", false, 200, "model/private")
 	current := overview(t, svc)
 	if current.Subscription.ID != initial.Subscription.ID || len(current.Windows) != 2 || current.Windows[0].Used != "3" || current.Windows[0].Remaining != "4" || current.Windows[1].ID != "daily" || current.Windows[1].Used != "0" {
 		t.Fatalf("edited windows = %+v", current.Windows)
@@ -174,14 +179,14 @@ func checkCatalog(t *testing.T, dsn string) {
 	catalog.Tiers[0].Archived = true
 	catalog.Tiers[0].Rights.PersonalAgent = true
 	save()
-	checkRights(true, 200, "model/private")
+	checkRights("pro", true, 200, "model/private")
 	unlimited, err := reserve(t, svc, *now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	finish(t, svc, unlimited, "22")
 	*now = time.UnixMilli(initial.Subscription.EndsAt)
-	checkRights(false, 300)
+	checkRights("free", false, 300)
 	if _, err := reserve(t, svc, *now); !errors.Is(err, billing.ErrInsufficient) {
 		t.Fatalf("expired allowance: %v", err)
 	}
@@ -251,8 +256,8 @@ func checkBalanceEntries(t *testing.T, dsn string) {
 			t.Fatal(err)
 		}
 		for _, e := range entries {
-			key := e.Reference
-			if key == "" || seen[key] || e.BalanceAfter == "" || e.Currency != "CNY" || e.AccountID != accountID {
+			key := e.ID()
+			if key == "" || seen[key] || e.Reference == "" || e.BalanceAfter == "" || e.Currency != "CNY" || e.AccountID != accountID {
 				t.Fatalf("missing or duplicate balance entry = %+v", e)
 			}
 			seen[key] = true
@@ -265,6 +270,9 @@ func checkBalanceEntries(t *testing.T, dsn string) {
 		}
 		if cursor == "" {
 			break
+		}
+		if entries[len(entries)-1].ID() != cursor {
+			t.Fatalf("incorrect balance cursor: %s", cursor)
 		}
 		filter.Cursor = cursor
 	}

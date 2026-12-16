@@ -22,14 +22,16 @@ type RuntimeSetting struct {
 	Revision int64 `json:"revision,omitempty"`
 	// Registration holds the value of the "registration" field.
 	Registration bool `json:"registration,omitempty"`
-	// SessionTTLNs holds the value of the "session_ttl_ns" field.
-	SessionTTLNs int64 `json:"session_ttl_ns,omitempty"`
 	// NostrAdmission holds the value of the "nostr_admission" field.
 	NostrAdmission int32 `json:"nostr_admission,omitempty"`
 	// MaxConcurrentTurns holds the value of the "max_concurrent_turns" field.
 	MaxConcurrentTurns int `json:"max_concurrent_turns,omitempty"`
 	// QuotaConcurrentTurns holds the value of the "quota_concurrent_turns" field.
 	QuotaConcurrentTurns int `json:"quota_concurrent_turns,omitempty"`
+	// TickEnabled holds the value of the "tick_enabled" field.
+	TickEnabled bool `json:"tick_enabled,omitempty"`
+	// TickIntervalNs holds the value of the "tick_interval_ns" field.
+	TickIntervalNs int64 `json:"tick_interval_ns,omitempty"`
 	// MaxFileBytes holds the value of the "max_file_bytes" field.
 	MaxFileBytes int64 `json:"max_file_bytes,omitempty"`
 	// TrashRetentionNs holds the value of the "trash_retention_ns" field.
@@ -58,11 +60,11 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case runtimesetting.FieldSpeechVoices:
 			values[i] = new([]byte)
-		case runtimesetting.FieldRegistration:
+		case runtimesetting.FieldRegistration, runtimesetting.FieldTickEnabled:
 			values[i] = new(sql.NullBool)
 		case runtimesetting.FieldSpeechCfgScale:
 			values[i] = new(sql.NullFloat64)
-		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
+		case runtimesetting.FieldID, runtimesetting.FieldRevision, runtimesetting.FieldNostrAdmission, runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns, runtimesetting.FieldTickIntervalNs, runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs, runtimesetting.FieldSpeechSeed, runtimesetting.FieldSpeechRequestTimeoutNs, runtimesetting.FieldSpeechMaxAudioBytes:
 			values[i] = new(sql.NullInt64)
 		case runtimesetting.FieldSpeechDefaultVoice, runtimesetting.FieldSpeechInstruction:
 			values[i] = new(sql.NullString)
@@ -99,12 +101,6 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Registration = value.Bool
 			}
-		case runtimesetting.FieldSessionTTLNs:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field session_ttl_ns", values[i])
-			} else if value.Valid {
-				_m.SessionTTLNs = value.Int64
-			}
 		case runtimesetting.FieldNostrAdmission:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field nostr_admission", values[i])
@@ -122,6 +118,18 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field quota_concurrent_turns", values[i])
 			} else if value.Valid {
 				_m.QuotaConcurrentTurns = int(value.Int64)
+			}
+		case runtimesetting.FieldTickEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_enabled", values[i])
+			} else if value.Valid {
+				_m.TickEnabled = value.Bool
+			}
+		case runtimesetting.FieldTickIntervalNs:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tick_interval_ns", values[i])
+			} else if value.Valid {
+				_m.TickIntervalNs = value.Int64
 			}
 		case runtimesetting.FieldMaxFileBytes:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -221,9 +229,6 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString("registration=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Registration))
 	builder.WriteString(", ")
-	builder.WriteString("session_ttl_ns=")
-	builder.WriteString(fmt.Sprintf("%v", _m.SessionTTLNs))
-	builder.WriteString(", ")
 	builder.WriteString("nostr_admission=")
 	builder.WriteString(fmt.Sprintf("%v", _m.NostrAdmission))
 	builder.WriteString(", ")
@@ -232,6 +237,12 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("quota_concurrent_turns=")
 	builder.WriteString(fmt.Sprintf("%v", _m.QuotaConcurrentTurns))
+	builder.WriteString(", ")
+	builder.WriteString("tick_enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickEnabled))
+	builder.WriteString(", ")
+	builder.WriteString("tick_interval_ns=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TickIntervalNs))
 	builder.WriteString(", ")
 	builder.WriteString("max_file_bytes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MaxFileBytes))

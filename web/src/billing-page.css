@@ -6,56 +6,21 @@
   min-height: 36px;
 }
 .checkout-column button svg {width:17px; height:17px;}
-@media (max-width: 380px) {
-  .billing-page .settings-page-heading {column-gap:12px;}
-  .billing-page .settings-page-actions > button > svg {display:none;}
-  .billing-page .settings-tabs {gap:6px;}
-}
-.current-plan {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  align-items: center;
-  gap: 24px;
-  padding-block-end: 24px;
-  overflow-wrap: anywhere;
-}
-.current-plan-balance {margin-top:16px; padding-top:16px; border-top:1px solid var(--line);}
-.current-plan strong, .wallet-summary strong {font-size:1.6em; font-weight:550;}
-.current-plan p {margin-top:8px; color:var(--text-secondary);}
-.current-plan .usage-quota {padding: 8px 0;}
-.current-plan .usage-quota + .usage-quota {border-block-start:0;}
-.wallet-summary {display:grid; gap:8px; padding:16px 0 24px; overflow-wrap:anywhere;}
-.wallet-summary strong {font-size:2.35em; font-variant-numeric:tabular-nums;}
-.wallet-summary span {color:var(--text-secondary);}
-.storefront-grid {
-  display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));
-  gap:16px;
-}
-.storefront-grid .subscription-card {min-height:380px;}
-@media (min-width:761px) {
-  .storefront-grid .subscription-card {display:grid;grid-row:span 5;grid-template-rows:subgrid;align-items:start;}
-  .storefront-grid .subscription-price {grid-row:3;}
-  .storefront-grid .subscription-card-action {grid-row:4;}
-  .storefront-grid ul {grid-row:5;}
-}
-.storefront-grid .subscription-card-action {margin-top:4px;}
-.storefront-grid .subscription-card li svg {margin-top:1px;}
 .billing-options, .billing-options > label:not(.field-switch) {display:grid; gap:16px;}
 .billing-options > label:not(.field-switch) {gap:8px;}
 .billing-options select {width:100%;}
 .billing-options > .field-switch {justify-content:space-between;}
 .billing-options .dialog-actions {margin-top:8px;}
-.work-dialog.checkout-screen {
+.work-dialog:is(.checkout-screen, .plans-screen) {
   width:100%;
   height:var(--visible-height,100dvh);
   max-width:none;
   max-height:none;
   border:0;
   border-radius:0;
-  background:var(--base);
   margin:0;
 }
+.work-dialog.checkout-screen {background:var(--base);}
 .checkout-screen .dialog-content {padding:0 24px 48px;}
 .checkout-screen .dialog-content > header {
   position:sticky;
@@ -126,10 +91,83 @@
 @media(max-width: 760px) {
   .checkout-screen .dialog-content {padding-inline:16px;}
   .checkout-column {margin-block:16px;gap:24px;}
-  .storefront-grid .subscription-card {min-height:0;}
-  .current-plan {gap:12px;}
 }
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-reduced-motion=true]) .checkout-column {animation: checkout-in 160ms ease-out;}
   @keyframes checkout-in {from{transform:translateY(4px);opacity:0;}}
+}
+
+.billing-summary {
+  --settings-group-gap: 48px;
+  overflow-wrap: anywhere;
+}
+.billing-summary .chip, .manage-plan .chip {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.billing-summary .chip:hover, .manage-plan .chip:hover {background: var(--hover);}
+.billing-history-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+}
+.billing-history-link + .billing-history-link {border-top: 1px solid var(--line);}
+.billing-history-link svg {width: 16px; color: var(--muted);}
+.billing-history-link:hover {color: var(--text-secondary);}
+.billing-page .settings-tabs {
+  gap: 0;
+  border: 0;
+  margin: 32px 0;
+}
+.billing-page .settings-tabs > button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 24px;
+}
+.billing-page .settings-tabs > button[aria-selected=true] {background: var(--raised);}
+.billing-page .usage-limits > .settings-group-body {
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.usage-limits p {padding-block: 16px;}
+.usage-limits .usage-line {color: var(--text-secondary);}
+.usage-limits .usage-quota {gap: 4px;}
+.usage-limits progress {
+  appearance: none;
+  background: var(--raised);
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  height: 6px;
+}
+.usage-limits progress::-webkit-progress-bar {background: var(--raised);}
+.usage-limits progress::-webkit-progress-value {background: var(--foreground); border-radius: 8px;}
+.usage-limits progress::-moz-progress-bar {background: var(--foreground); border-radius: 8px;}
+.work-dialog.manage-plan {
+  width: min(448px, calc(100% - 28px));
+  background: light-dark(white, #2b2b2b);
+  border-radius: 24px;
+  border: 0;
+}
+.manage-plan .dialog-content {padding: 32px;}
+.manage-plan .dialog-content > header {justify-content: end; margin: -20px -20px 0;}
+.manage-plan .dialog-content > svg {display: block; margin: -12px auto 12px; width: 44px; height: 44px; stroke-width: 1.4;}
+.manage-plan .dialog-content > h2 {margin: 0; font-size: calc(20rem / 14); font-weight: 550; text-align: center;}
+.manage-plan dl {margin: 28px 0;}
+.manage-plan dl > div {display: flex; justify-content: space-between; align-items: center; padding: 14px 0; gap: 12px;}
+.manage-plan dl > div + div {border-top: 1px solid var(--edge);}
+.manage-plan dt {flex: none; font-weight: 500;}
+.manage-plan dd {display: flex; gap: 12px; text-align: end; margin: 0; overflow-wrap: anywhere;}
+.manage-plan .dialog-actions {gap: 12px;}
+@media (max-width: 760px) {
+  .manage-plan .dialog-content {padding: 24px;}
+  .billing-summary {--settings-group-gap: 32px;}
+}
+:root:not([data-reduced-motion=true]) .work-dialog:is(.manage-plan, .plans-screen)[open] {
+  animation: checkout-in 160ms ease-out;
 }

@@ -20,11 +20,12 @@ const nostrAdmissions = [
 ] as const
 
 function completeSettings(settings?: RuntimeSettings) {
-  if (!settings?.account || !settings.agent || !settings.storage) {
+  if (!settings?.account || !settings.agent?.tickInterval || settings.agent.tickEnabled === undefined || !settings.storage) {
     throw new DisplayError('运行设置响应不完整')
   }
   return {
-    revision: settings.revision, account: settings.account, agent: settings.agent,
+    revision: settings.revision, account: settings.account,
+    agent: {...settings.agent, tickInterval: settings.agent.tickInterval},
     storage: settings.storage,
     nostrAuthzenConfigured: settings.nostrAuthzenConfigured,
   }
@@ -49,6 +50,7 @@ type RuntimePatch = ReturnType<typeof runtimePatch>
 function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettings>>}) {
   const registrationId = useId()
   const nostrAdmissionId = useId()
+  const tickEnabledId = useId()
   const [settings, setSettings] = useState(initial)
   const [reset, setReset] = useState(0)
   const [busy, setBusy] = useState<'save' | 'reload'>()
@@ -121,9 +123,6 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
         <SettingRow label="开放密码注册" controlId={registrationId}>
           <Switch id={registrationId} label="开放密码注册" visuallyHiddenLabel name="registration" defaultChecked={account.registration} />
         </SettingRow>
-        <SettingRow label="新会话有效期" className="runtime-setting-field">
-          <DurationInput name="sessionTtl" label="新会话有效期" value={account.sessionTtl} />
-        </SettingRow>
         {(settings.nostrAuthzenConfigured || nostrAdmission !== NostrAdmission.OFF) && <SettingRow
           label="Nostr 准入" controlId={nostrAdmissionId} className="runtime-setting-field"
           description={settings.nostrAuthzenConfigured ? undefined : 'AuthZEN 网关未配置'}>
@@ -134,9 +133,15 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
         </SettingRow>}
       </SettingsGroup>
 
-      <SettingsGroup title="Agent 并发" variant="card">
+      <SettingsGroup title="Agent" variant="card">
         <IntegerSetting name="maxConcurrentTurns" label="部署并发轮数" value={agent.maxConcurrentTurns} positive />
         <IntegerSetting name="quotaConcurrentTurns" label="账号并发轮数" value={agent.quotaConcurrentTurns} unlimited />
+        <SettingRow label="个人 Agent 心跳" controlId={tickEnabledId}>
+          <Switch id={tickEnabledId} label="个人 Agent 心跳" visuallyHiddenLabel name="tickEnabled" defaultChecked={agent.tickEnabled} />
+        </SettingRow>
+        <SettingRow label="心跳间隔" className="runtime-setting-field">
+          <DurationInput name="tickInterval" label="心跳间隔" value={agent.tickInterval} />
+        </SettingRow>
       </SettingsGroup>
 
       <SettingsGroup title="文件与存储" variant="card">
@@ -170,16 +175,17 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
   </form>
 }
 
-function runtimePatch(form: FormData) {
+export function runtimePatch(form: FormData) {
   return {
     account: {
       registration: form.has('registration'),
-      sessionTtl: durationSetting(form, 'sessionTtl', '新会话有效期', millisecond),
       nostrAdmission: form.has('nostrAdmission') ? Number(field(form, 'nostrAdmission')) as NostrAdmission : undefined,
     },
     agent: {
       maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), '部署并发轮数', 1n),
       quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), '账号并发轮数', 0n),
+      tickEnabled: form.has('tickEnabled'),
+      tickInterval: durationSetting(form, 'tickInterval', '心跳间隔', millisecond),
     },
     storage: {
       maxFileBytes: byteSizeSetting(form, 'maxFileBytes', '单文件上限', 1n),

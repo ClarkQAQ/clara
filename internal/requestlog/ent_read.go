@@ -103,27 +103,29 @@ var accountLogFields = []string{
 
 func (s Store) snapshot(ctx context.Context, filter Filter, before int64, accountOnly bool) (out Snapshot, err error) {
 	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
-		runningQuery := tx.RequestLog.Query().Where(requestlog.FinishedAtEQ(0))
-		if accountOnly {
-			filterEntLogs(runningQuery, filter).Select(accountLogFields...)
-		} else {
-			settings, err := tx.RequestSetting.Get(ctx, 1)
+		if !filter.HistoryOnly {
+			runningQuery := tx.RequestLog.Query().Where(requestlog.FinishedAtEQ(0))
+			if accountOnly {
+				filterEntLogs(runningQuery, filter).Select(accountLogFields...)
+			} else {
+				settings, err := tx.RequestSetting.Get(ctx, 1)
+				if err != nil {
+					return err
+				}
+				latest, err := tx.RequestChange.Query().Order(requestchange.ByID(entsql.OrderDesc())).FirstID(ctx)
+				if err != nil && !ent.IsNotFound(err) {
+					return err
+				}
+				out.Cursor = max(settings.CursorFloor, latest)
+			}
+			running, err := runningQuery.Order(requestlog.ByID(entsql.OrderDesc())).All(ctx)
 			if err != nil {
 				return err
 			}
-			latest, err := tx.RequestChange.Query().Order(requestchange.ByID(entsql.OrderDesc())).FirstID(ctx)
-			if err != nil && !ent.IsNotFound(err) {
+			out.Running, err = entEntries(running)
+			if err != nil {
 				return err
 			}
-			out.Cursor = max(settings.CursorFloor, latest)
-		}
-		running, err := runningQuery.Order(requestlog.ByID(entsql.OrderDesc())).All(ctx)
-		if err != nil {
-			return err
-		}
-		out.Running, err = entEntries(running)
-		if err != nil {
-			return err
 		}
 		query := filteredEntLogs(tx.RequestLog.Query(), filter)
 		page := query.Clone().Order(requestlog.ByID(entsql.OrderDesc())).Limit(51)
@@ -144,6 +146,9 @@ func (s Store) snapshot(ctx context.Context, filter Filter, before int64, accoun
 		if len(out.Entries) > 50 {
 			out.Entries = out.Entries[:50]
 			out.Next = out.Entries[len(out.Entries)-1].Sequence
+		}
+		if filter.HistoryOnly {
+			return nil
 		}
 		return entLogStats(ctx, query, filter, &out)
 	})

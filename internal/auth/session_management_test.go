@@ -25,7 +25,7 @@ func testDeviceTrustAndAllSignOut(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const password = "fixture account password"
 	owner, err := service.Register(ctx, "owner@example.test", password)
 	if err != nil {

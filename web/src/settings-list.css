@@ -59,6 +59,58 @@
   border-block: 1px solid var(--line);
 }
 
+.admin-content[data-admin='accounts'] td[data-column='当前档位'] {
+  white-space: nowrap;
+}
+.admin-content[data-admin='accounts'] td[data-column='当前档位'] .settings-status {
+  max-width: min(100%, 12rem);
+}
+
+.list-sentinel { height: 1px; }
+.list-skeleton {
+  container: loading-list / inline-size;
+  min-width: 0;
+}
+.list-skeleton > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.list-skeleton i {
+  display: block;
+  width: 78%;
+  height: .75rem;
+  border-radius: 999px;
+  background: var(--control);
+}
+.list-skeleton i:nth-child(even) { width: 55%; }
+.list-skeleton > div:nth-child(even) i:first-child { width: 66%; }
+
+@container loading-list (max-width: 44rem) {
+  .list-skeleton > div:has(i:nth-child(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px 8px;
+  }
+}
+@keyframes list-loading {
+  from { opacity: .5; }
+  to { opacity: 1; }
+}
+:root[data-reduced-motion="false"] .list-skeleton i {
+  animation: list-loading 1.2s ease-in-out alternate infinite;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion]) .list-skeleton i {
+    animation: list-loading 1.2s ease-in-out alternate infinite;
+  }
+}
+
 .workspace-filters.panel-filters {
   display: grid;
   gap: 12px;
@@ -82,7 +134,7 @@
 .workspace-filter-actions > button { min-height: var(--action-height); }
 .workspace-filters.panel-filters .workspace-filter-fields :is(input, select) {
   border-radius: 8px;
-  background: color-mix(in srgb, var(--panel) 65%, var(--base));
+  background-color: color-mix(in srgb, var(--panel) 65%, var(--base));
 }
 .workspace-filter-actions > button > svg { width: 16px; height: 16px; }
 .workspace-filter-actions > button[aria-expanded='true'] { background: var(--raised); }
@@ -92,11 +144,6 @@
   border-radius: 10px;
 }
 .workspace-filter-extra[hidden] { display: none; }
-.workspace-pager {
-  justify-content: flex-end;
-  padding-block: 4px;
-}
-.workspace-pager > button { min-height: var(--action-height); }
 
 @media (hover: hover) {
   .workspace-table tbody tr:hover > td { background: var(--workspace-table-hover); }

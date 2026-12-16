@@ -22,7 +22,7 @@ import (
 func testConversationStreams(t *testing.T, store *entstore.Store) (libraryFixture, cloudv1connect.CloudServiceClient) {
 	t.Helper()
 	fixture := testLibraryWithStore(t, config.Env{
-		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
+		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 	}, store)
 	app := fixture.app
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())

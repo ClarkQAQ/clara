@@ -10,23 +10,49 @@ import (
 	"clara/internal/db/ent/residentagent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 )
 
 func TestAgentTickSubscriptionsRPC(t *testing.T) {
+	ctx := t.Context()
 	fixture := testLibrary(t, 1<<20)
 	app := fixture.app
+	if err := app.Auth.Promote(ctx, "one@library.test"); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := runtimesettings.Open(ctx, app.Auth.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Auth.Settings = settings
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
-	app.Agents.TickInterval = 12 * time.Minute
+	app.Agents.Settings = settings
 	server := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer server.Close()
 	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
-	ctx := t.Context()
 	owner, other := fixture.token["one"], fixture.token["two"]
 
 	if _, err := client.ListAgentTicks(ctx, connect.NewRequest(&v1.ListAgentTicksRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthenticated Tick history: %v", err)
 	}
+	initial, err := client.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, owner))
+	if err != nil || !initial.Msg.Settings.Agent.GetTickEnabled() || initial.Msg.Settings.Agent.GetTickInterval() != (2*time.Hour).String() {
+		t.Fatalf("default Tick settings: %v, %v", initial, err)
+	}
+	current := initial.Msg.Settings
+	configure := func(enabled *bool, interval *string) {
+		t.Helper()
+		current.Agent.TickEnabled, current.Agent.TickInterval = enabled, interval
+		saved, err := client.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
+			Revision: current.Revision, Group: &v1.UpdateRuntimeSettingsRequest_Agent{Agent: current.Agent},
+		}, owner))
+		if err != nil {
+			t.Fatal(err)
+		}
+		current = saved.Msg.Settings
+	}
+	configure(nil, new("12m"))
 	created, err := client.PutTickSubscription(ctx, preferenceRequest(&v1.PutTickSubscriptionRequest{Target: "Clara releases"}, owner))
 	if err != nil || created.Msg.GetSubscription().GetId() == "" {
 		t.Fatalf("create subscription: %v", err)
@@ -47,8 +73,22 @@ func TestAgentTickSubscriptionsRPC(t *testing.T) {
 		t.Fatalf("edit subscription: %v", err)
 	}
 	status, err := client.ListAgentTicks(ctx, preferenceRequest(&v1.ListAgentTicksRequest{}, owner))
-	if err != nil || status.Msg.IntervalMs != (12*time.Minute).Milliseconds() || status.Msg.NextAt == 0 || status.Msg.NextAt > time.Now().UnixMilli() {
+	if err != nil || status.Msg.Disabled || status.Msg.IntervalMs != (12*time.Minute).Milliseconds() || status.Msg.NextAt == 0 || status.Msg.NextAt > time.Now().UnixMilli() {
 		t.Fatalf("check schedule: %v, %v", status, err)
+	}
+	configure(new(false), nil)
+	status, err = client.ListAgentTicks(ctx, preferenceRequest(&v1.ListAgentTicksRequest{}, owner))
+	if err != nil || !status.Msg.Disabled || status.Msg.NextAt != 0 || status.Msg.Paused {
+		t.Fatalf("disabled Tick schedule: %v, %v", status, err)
+	}
+	listed, err = client.ListTickSubscriptions(ctx, preferenceRequest(&v1.ListTickSubscriptionsRequest{}, owner))
+	if err != nil || len(listed.Msg.Subscriptions) != 1 || listed.Msg.Subscriptions[0].Id != key {
+		t.Fatalf("disabled Tick subscriptions: %v, %v", listed, err)
+	}
+	configure(new(true), nil)
+	status, err = client.ListAgentTicks(ctx, preferenceRequest(&v1.ListAgentTicksRequest{}, owner))
+	if err != nil || status.Msg.Disabled || status.Msg.IntervalMs != (12*time.Minute).Milliseconds() {
+		t.Fatalf("re-enabled Tick schedule: %v, %v", status, err)
 	}
 	if _, err := client.DeleteTickSubscription(ctx, preferenceRequest(&v1.DeleteTickSubscriptionRequest{Id: key}, owner)); err != nil {
 		t.Fatal(err)

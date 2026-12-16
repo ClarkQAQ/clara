@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"clara/internal/config"
 	"clara/internal/db/entstore"
@@ -31,7 +30,7 @@ func verifyAccountSecurityMigration(t *testing.T, cfg entstore.Config, driver, d
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	auth := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	auth := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const (
 		email    = "legacy@example.test"
 		password = "test account password"

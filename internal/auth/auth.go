@@ -50,15 +50,11 @@ func (s Service) writeAccountCreation(ctx context.Context, create func(*ent.Tx) 
 	})
 }
 
-func (s Service) accountSettings() runtimesettings.Account {
-	if s.Settings != nil {
-		return s.Settings.Account()
-	}
-	return runtimesettings.Account{Registration: s.Config.Registration, SessionTTL: s.Config.SessionTTL}
-}
-
 func (s Service) RegistrationEnabled() bool {
-	return s.accountSettings().Registration
+	if s.Settings != nil {
+		return s.Settings.Account().Registration
+	}
+	return s.Config.Registration
 }
 
 func (s Service) Register(ctx context.Context, email, password string) (*ent.Account, error) {
@@ -200,7 +196,7 @@ func (s Service) Issue(ctx context.Context, accountID string, clients ...Session
 		if enabled {
 			return ErrMFAReauthRequired
 		}
-		return s.issueSession(ctx, tx, accountID, token, firstSessionClient(clients), false, "")
+		return issueSession(ctx, tx, accountID, token, firstSessionClient(clients), false, "")
 	})
 	if err != nil {
 		return "", err
@@ -262,18 +258,12 @@ func (s Service) sessionProfile(ctx context.Context, header string) (entstore.Se
 	if err != nil {
 		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
 	}
-	if identity.ExpiresAt <= time.Now().UnixMilli() {
-		return entstore.SessionIdentity{}, entstore.AccountProfile{}, ErrCredentials
-	}
 	profile, err := s.accountProfile(ctx, identity.AccountID)
 	if err != nil {
 		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
 	}
 	if err := s.checkAdmissionSource(ctx, identity.NostrPubkey, identity.AccountID, identity.OriginID); err != nil {
 		return entstore.SessionIdentity{}, entstore.AccountProfile{}, err
-	}
-	if identity.ExpiresAt <= time.Now().UnixMilli() {
-		return entstore.SessionIdentity{}, entstore.AccountProfile{}, ErrCredentials
 	}
 	return identity, profile, nil
 }
@@ -301,9 +291,6 @@ func (s Service) Revoke(ctx context.Context, header string) error {
 		}
 		if err := tx.Session.DeleteOneID(row.ID).Exec(ctx); err != nil {
 			return err
-		}
-		if row.ExpiresAt <= time.Now().UnixMilli() {
-			return nil
 		}
 		ctx = audit.WithSessionClient(ctx, audit.ClientForSession(row))
 		return audit.Record(ctx, tx, audit.Actor{Origin: row.OriginID, Identity: row.AccountID}, "account.logout", row.AccountID, nil, nil, nil)

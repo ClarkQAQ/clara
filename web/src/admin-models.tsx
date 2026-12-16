@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { api } from './api'
 import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
-import { ConfirmAction } from './dialog'
+import { ConfirmAction, Dialog } from './dialog'
+import { Checkbox } from './checkbox'
+import { TooltipButton } from './tooltip'
+import { channelCredentials, channelModels, selectModels } from './admin-channel-values'
 import { useErrorReporter } from './error-provider'
 import { DisplayError, isFormError } from './errors'
 import { ModelPriceEditor } from './admin-model-pricing'
@@ -12,8 +15,8 @@ import { AsyncSelect, type LoadOptions } from './dropdown'
 import { CredentialLine, type CredentialDraft } from './credential-line'
 import { ArrowUpIcon, DownloadIcon, EditIcon, PlusIcon, TrashIcon } from './openai-icons'
 import { defaultEffortLabel, effortOrder } from './reasoning'
-import { DataTable, EditDialog, field, message, PanelStatus, RowActions, usePanel } from './panels'
-import type { ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/cloud/v1/models_pb'
+import { DataTable, EditDialog, field, message, Pager, PanelStatus, RowActions, usePanel } from './panels'
+import type { DiscoverChannelModelsResponse, ManagedModel, ModelCandidate, ModelChannel, RoutingOption } from './rpc/cloud/v1/models_pb'
 import { SettingsDisclosure, SettingsGroup, StatusLabel } from './settings-components'
 
 const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
@@ -22,6 +25,7 @@ const modalityOptions=[['text','文本'],['image','图片'],['audio','音频'],[
 let rowSequence=0
 const rowID=()=>String(++rowSequence)
 const pageSize=30
+const channelModelLimit = 500
 function routingOptions(kind:string,id='',excluded:string[]=[]):LoadOptions {
   return async (search,offset,signal)=>{
     const result = await api.listRoutingOptions({kind,id,search,offset,limit:pageSize,excluded},{signal})
@@ -61,7 +65,7 @@ export function Channels({heading}: {heading: AdminHeading}) {
           action: () => setRemove(channel)},
       ]} />,
     ]}))} />}
-    {edit && <ChannelEditor value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
+    {edit && <ChannelEditor key={edit==='new'?'new':edit.id} value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: '删除模型渠道', label: '删除渠道', danger: true,
       description: <p>删除 {remove.name}？请先从模型候选列表移除对该渠道的引用。</p>,
@@ -73,100 +77,235 @@ export function Channels({heading}: {heading: AdminHeading}) {
   </>
 }
 
-function ChannelEditor({value,close,refresh}: {value?:ModelChannel;close:()=>void;refresh:()=>Promise<void>}) {
-  const [keys,setKeys]=useState<(CredentialDraft & {row:string; id:string; hasSecret:boolean})[]>(()=>
-    (value?.keys??[]).map(key=>({row:rowID(),id:key.id,name:key.name,enabled:key.enabled,stored:true,hasSecret:key.hasSecret})))
-  const [headers,setHeaders]=useState<(CredentialDraft & {row:string; original:string})[]>(()=>
-    (value?.headers??[]).map(header=>({row:rowID(),name:header.name,original:header.name,stored:true})))
-  const [parameters,setParameters]=useState(!value?.hasParameters)
-  const [selectedProtocols,setProtocols]=useState(value?.protocols??['responses'])
-  const [models,setModels]=useState(value?.models??[])
-  const [catalog,setCatalog]=useState<{id:string;total:number}>()
-  const [catalogError,setCatalogError]=useState('')
+function ChannelEditor({value, close, refresh}: {value?: ModelChannel; close: () => void; refresh: () => Promise<void>}) {
+  const [keys, setKeys] = useState<(CredentialDraft & {row: string; id: string; hasSecret: boolean})[]>(() =>
+    (value?.keys ?? []).map(key => ({row: rowID(), id: key.id, name: key.name, enabled: key.enabled, stored: true, hasSecret: key.hasSecret})))
+  const [headers, setHeaders] = useState<(CredentialDraft & {row: string})[]>(() =>
+    (value?.headers ?? []).map(header => ({row: rowID(), name: header.name, stored: true})))
+  const [parameters, setParameters] = useState(!value?.hasParameters)
+  const needsValues = value && (value.keys.some(key => key.hasSecret) || value.headers.length > 0)
+  const credentials = usePanel(async signal => {
+    if (!needsValues) return
+    const stored = await api.revealModelChannelValues({channelId: value.id}, {signal})
+    if (value.keys.some(key => key.hasSecret && !Object.hasOwn(stored.keys, key.id)) ||
+        value.headers.some(header => !Object.hasOwn(stored.headers, header.name))) {
+      throw new DisplayError('密钥或请求头读取不完整')
+    }
+    return stored
+  })
+  const status = credentials.busy ? '正在读取…' : credentials.error
+  const [selection, setSelection] = useState(() => channelModels(
+    value?.models ?? [], value?.protocols ?? ['responses'], value?.modelProtocols?.overrides))
+  const {models, protocols: selectedProtocols, modelProtocols: {overrides}} = selection
+  const [manual, setManual] = useState('')
+  const modelId = manual.trim()
+  const duplicate = models.includes(modelId)
+  const full = models.length >= channelModelLimit
+  const [catalog, setCatalog] = useState<DiscoverChannelModelsResponse>()
+  const [catalogError, setCatalogError] = useState('')
   const report = useErrorReporter()
-  const [loading,setLoading]=useState(false)
-  const pending=useRef<AbortController>(null)
-  useEffect(()=>()=>pending.current?.abort(),[])
-  function draft(data:FormData) {
+  const [loading, setLoading] = useState(false)
+  const pending = useRef<AbortController>(null)
+  useEffect(() => () => pending.current?.abort(), [])
+
+  function invalidateDiscovery() {
+    pending.current?.abort()
+    setLoading(false)
+    setCatalog(undefined)
+    setCatalogError('')
+  }
+
+  function changeModels(next: string[], protocols = selectedProtocols, choices = overrides) {
+    invalidateDiscovery()
+    setSelection(channelModels(next, protocols, choices))
+  }
+
+  function addManual() {
+    if (!modelId || duplicate || full) return
+    changeModels([...models, modelId])
+    setManual('')
+  }
+
+  function draft(data: FormData) {
     return {
-      id:value?.id,name:field(data,'name'),endpoint:field(data,'endpoint'),protocols:selectedProtocols,
-      models,enabled:data.has('enabled'),
-      keys:keys.map(key=>({id:key.id,name:key.name.trim(),enabled:!!key.enabled,secret:key.value})),
-      headers:headers.map(header=>({name:header.name.trim(),value:header.value??(header.stored?undefined:'')})),
-      parametersJson:parameters?field(data,'parameters'):undefined,
+      id: value?.id, name: field(data, 'name'), endpoint: field(data, 'endpoint'), enabled: data.has('enabled'),
+      ...selection, ...channelCredentials(keys, headers),
+      parametersJson: parameters ? field(data, 'parameters') : undefined,
     }
   }
-  async function discover(form:HTMLFormElement|null) {
-    if(!form || loading) return
-    const channel=draft(new FormData(form))
-    if (!channel.endpoint) {setCatalogError('请先填写上游 API 地址');return}
-    const request=new AbortController()
-    pending.current=request
+
+  async function discover(form: HTMLFormElement | null) {
+    if (!form || loading) return
+    const channel = draft(new FormData(form))
+    if (!channel.endpoint) {
+      setCatalogError('请先填写上游 API 地址')
+      return
+    }
+    const request = new AbortController()
+    pending.current = request
     setLoading(true)
     setCatalogError('')
     try {
-      const result=await api.discoverChannelModels({channel,limit:pageSize},{signal:request.signal})
-      if(request.signal.aborted)return
-      setCatalog({id:result.discoveryId,total:result.total})
-      if(!result.total && !models.length) setCatalogError('上游返回了空模型列表，可手动添加模型 ID。')
+      const result = await api.discoverChannelModels({channel, limit: pageSize}, {signal: request.signal})
+      if (request.signal.aborted) return
+      if (result.total) setCatalog(result)
+      else setCatalogError('暂无可添加的上游模型')
     } catch (reason) {
       if (!request.signal.aborted) {
         if (isFormError(reason)) setCatalogError(message(reason))
         else report(reason)
       }
     } finally {
-      if(!request.signal.aborted)setLoading(false)
+      if (!request.signal.aborted) setLoading(false)
     }
   }
-  return <EditDialog className="model-editor" title={value?'编辑模型渠道':'新建模型渠道'} close={close} save={async data=>{
-    if (!selectedProtocols.length) throw new DisplayError('至少选择一种上游协议')
-    if (!models.length) throw new DisplayError('至少选择一个可用上游模型')
-    await api.putModelChannel({channel:draft(data)})
-    await refresh()
-  }}>
-    <SettingsGroup className="config-section admin-form-group" title="连接" headingLevel="h3"
-      actions={<Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled??true} />}>
-      <div className="config-grid">
-        <label>渠道名称<input name="name" required maxLength={120} defaultValue={value?.name} /></label>
-        <label>上游 API 地址<input name="endpoint" type="url" required defaultValue={value?.endpoint} placeholder="https://upstream.example/v1"
-          onChange={()=>{pending.current?.abort();setLoading(false);setCatalog(undefined);setCatalogError('')}} /></label>
+
+  return <>
+    <EditDialog className="model-editor" title={value ? '编辑模型渠道' : '新建模型渠道'} close={close} save={async data => {
+      if (!selectedProtocols.length) throw new DisplayError('至少选择一种上游协议')
+      if (!models.length) throw new DisplayError('至少选择一个可用上游模型')
+      await api.putModelChannel({channel: draft(data)})
+      await refresh()
+    }}>
+      <SettingsGroup className="config-section admin-form-group" title="连接" headingLevel="h3"
+        actions={<Switch label="启用渠道" name="enabled" defaultChecked={value?.enabled ?? true} />}>
+        <div className="config-grid">
+          <label>渠道名称<input name="name" required maxLength={120} defaultValue={value?.name} /></label>
+          <label>上游 API 地址<input name="endpoint" type="url" required defaultValue={value?.endpoint}
+            placeholder="https://upstream.example/v1" onChange={invalidateDiscovery} /></label>
+        </div>
+        <ChipSelect label="上游协议" options={protocolOptions} value={selectedProtocols} change={next => changeModels(models, next)} />
+      </SettingsGroup>
+      {credentials.error && <div className="panel-actions" role="alert">
+        密钥或请求头读取失败<button type="button" className="chip" onClick={() => void credentials.refresh()}>重试</button>
+      </div>}
+      <SettingsGroup className="config-section admin-form-group" title={'密钥（' + keys.length + '）'} headingLevel="h3" actions={
+        <TooltipButton className="icon" label="添加密钥" onClick={() => {
+          invalidateDiscovery()
+          setKeys([...keys, {id: '', name: '', stored: false, hasSecret: false, enabled: true, row: rowID()}])
+        }}><PlusIcon /></TooltipButton>
+      }>
+        {keys.map(key => <CredentialLine key={key.row} kind="密钥" draft={key}
+          storedValue={key.hasSecret ? credentials.data?.keys[key.id] : undefined} status={key.hasSecret ? status : undefined}
+          change={next => {
+            invalidateDiscovery()
+            setKeys(keys.map(item => item === key ? {...item, ...next} : item))
+          }}
+          remove={() => {
+            invalidateDiscovery()
+            setKeys(keys.filter(item => item !== key))
+          }} />)}
+      </SettingsGroup>
+      <SettingsDisclosure title="自定义请求头与参数" open={headers.length > 0 || !!value?.hasParameters || undefined}>
+        <div className="config-advanced-fields">
+          <button type="button" className="chip" onClick={() => {
+            invalidateDiscovery()
+            setHeaders([...headers, {name: '', stored: false, row: rowID()}])
+          }}><PlusIcon aria-hidden="true" />添加请求头</button>
+          {headers.map(header => <CredentialLine key={header.row} kind="请求头" draft={header}
+            storedValue={header.stored ? credentials.data?.headers[header.name] : undefined} status={header.stored ? status : undefined}
+            change={next => {
+              invalidateDiscovery()
+              setHeaders(headers.map(item => item === header ? {...item, ...next} : item))
+            }}
+            remove={() => {
+              invalidateDiscovery()
+              setHeaders(headers.filter(item => item !== header))
+            }} />)}
+          {value?.hasParameters && <Switch label="替换已存参数" checked={parameters} onChange={event => setParameters(event.target.checked)} />}
+          {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
+        </div>
+      </SettingsDisclosure>
+      <SettingsGroup className="config-section admin-form-group" title={'可用模型（' + models.length + '）'} headingLevel="h3" actions={
+        <button type="button" className="chip" disabled={loading || full} onClick={event => void discover(event.currentTarget.form)}>
+          <DownloadIcon aria-hidden="true" />{loading ? '正在拉取…' : '拉取模型'}
+        </button>
+      }>
+        {catalogError && <p className="error" role="alert">{catalogError}</p>}
+        <div className="channel-model-add">
+          <input aria-label="模型 ID" placeholder="输入模型 ID" spellCheck={false} autoComplete="off" maxLength={255}
+            value={manual} onChange={event => setManual(event.target.value)} onKeyDown={event => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              addManual()
+            }} />
+          <button type="button" className="chip" disabled={!modelId || duplicate || full} onClick={addManual}>
+            <PlusIcon aria-hidden="true" />添加
+          </button>
+        </div>
+        {duplicate && <span role="status" className="subtle">该模型已添加</span>}
+        {full && <span role="status" className="subtle">每个渠道最多添加 {channelModelLimit} 个模型</span>}
+        {models.length > 0 && <ul className="channel-model-list" aria-label="可用上游模型">
+          {models.map(id => <li key={id}>
+            <span>{id}</span>
+            {selectedProtocols.length > 1 ?
+              <select aria-label={id + ' 的出口协议'} value={Object.hasOwn(overrides, id) ? overrides[id] : ''}
+                onChange={event => changeModels(models, selectedProtocols, {...overrides, [id]: event.target.value})}>
+                <option value="">跟随渠道</option>
+                {protocolOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select> :
+              <span className="subtle">{protocolOptions.find(option => option.value === selectedProtocols[0])?.label}</span>}
+            <TooltipButton className="icon danger" label={'移除模型 ' + id}
+              onClick={() => changeModels(models.filter(model => model !== id))}><TrashIcon /></TooltipButton>
+          </li>)}
+        </ul>}
+      </SettingsGroup>
+    </EditDialog>
+    {catalog && <ChannelModelPicker catalog={catalog} excluded={models} close={() => setCatalog(undefined)}
+      add={selected => {
+        if (selected.has(modelId)) setManual('')
+        changeModels([...models, ...selected])
+      }} />}
+  </>
+}
+
+function ChannelModelPicker({catalog, excluded, close, add}: {
+  catalog: DiscoverChannelModelsResponse
+  excluded: string[]
+  close: () => void
+  add: (ids: Set<string>) => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [search, setSearch] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [selected, setSelected] = useState(() => new Set<string>())
+  const pageKey = JSON.stringify([search, offset])
+  const page = usePanel(async signal => {
+    if (!search.trim() && !offset) return {models: catalog.models, total: catalog.total}
+    const result = await routingOptions('discovery', catalog.discoveryId, excluded)(search, offset, signal)
+    return {models: result.options.map(option => option.value), total: result.total}
+  }, pageKey)
+  const {models = [], total = 0} = page.data ?? {}
+  const all = models.length > 0 && models.every(id => selected.has(id))
+  const remaining = channelModelLimit - excluded.length
+  const overLimit = selected.size > remaining
+  return <Dialog title="选择上游模型" className="channel-discovery" close={close} initialFocus={input}>
+    <div className="panel-edit">
+      <input ref={input} type="search" aria-label="搜索模型" placeholder="搜索模型" spellCheck={false} value={search}
+        onChange={event => { setSearch(event.target.value); setOffset(0) }} />
+    </div>
+    <PanelStatus {...page} />
+    {!page.busy && !page.error && (models.length ? <>
+      <div className="channel-discovery-toolbar">
+        <label><Checkbox checked={all} onChange={event => setSelected(selectModels(selected, models, event.target.checked))} />全选本页</label>
+        <span className="subtle">{offset + 1}–{offset + models.length} / {total}</span>
       </div>
-      <ChipSelect label="上游协议" options={protocolOptions} value={selectedProtocols} change={setProtocols} />
-    </SettingsGroup>
-    <SettingsGroup className="config-section admin-form-group" title={`密钥（${keys.length}）`} headingLevel="h3" actions={
-      <button type="button" className="icon" title="添加密钥" aria-label="添加密钥"
-        onClick={()=>setKeys(items=>[...items,{id:'',name:'',stored:false,hasSecret:false,enabled:true,row:rowID()}])}><PlusIcon /></button>
-    }>
-      {keys.map(key=><CredentialLine key={key.row} kind="密钥" draft={key}
-        reveal={value && key.hasSecret?async signal=>(await api.revealModelChannelValue({
-          channelId:value.id,field:{case:'keyId',value:key.id},
-        },{signal})).value:undefined}
-        change={next=>setKeys(items=>items.map(item=>item.row===key.row?{...item,...next}:item))}
-        remove={()=>setKeys(items=>items.filter(item=>item.row!==key.row))} />)}
-    </SettingsGroup>
-    <SettingsDisclosure title="自定义 Header 与参数" open={headers.length>0 || !!value?.hasParameters || undefined}>
-      <div className="config-advanced-fields">
-        <button type="button" className="chip"
-          onClick={()=>setHeaders(items=>[...items,{original:'',name:'',stored:false,row:rowID()}])}><PlusIcon aria-hidden="true" />添加 Header</button>
-        {headers.map(header=><CredentialLine key={header.row} kind="Header" draft={header} lockedName={header.stored}
-          reveal={value && header.stored?async signal=>(await api.revealModelChannelValue({
-            channelId:value.id,field:{case:'headerName',value:header.original},
-          },{signal})).value:undefined}
-          change={next=>setHeaders(items=>items.map(item=>item.row===header.row?{...item,...next}:item))}
-          remove={()=>setHeaders(items=>items.filter(item=>item.row!==header.row))} />)}
-        {value?.hasParameters && <Switch label="替换已存参数" checked={parameters} onChange={e=>setParameters(e.target.checked)} />}
-        {parameters && <label>自定义 JSON 参数<RoundedTextarea name="parameters" rows={3} spellCheck={false} placeholder={'{"temperature": 0.7}'} /></label>}
+      <div className="channel-discovery-list" key={pageKey}>
+        {models.map(id => <label key={id}><Checkbox checked={selected.has(id)}
+          onChange={event => setSelected(selectModels(selected, [id], event.target.checked))} />
+          <span>{id}</span>
+        </label>)}
       </div>
-    </SettingsDisclosure>
-    <SettingsGroup className="config-section admin-form-group" title="可用模型" headingLevel="h3" actions={
-      <button type="button" className="chip" disabled={loading} onClick={event=>void discover(event.currentTarget.form)}><DownloadIcon aria-hidden="true" />{loading?'正在拉取…':'拉取模型'}</button>
-    }>
-      {catalogError && <p className="error" role="alert">{catalogError}</p>}
-      <ChipSelect label="可用上游模型" value={models} change={setModels} placeholder="搜索模型或输入模型 ID" allowCustom
-        total={catalog?.total} sourceKey={JSON.stringify([catalog?.id,models])}
-        load={catalog?routingOptions('discovery',catalog.id,models):undefined} />
-    </SettingsGroup>
-  </EditDialog>
+      <Pager previous={offset ? () => setOffset(offset - pageSize) : undefined}
+        next={offset + models.length < total ? () => setOffset(offset + pageSize) : undefined} />
+    </> : <p className="subtle" role="status">没有匹配的模型</p>)}
+    {overLimit && <p className="error" role="alert">本渠道还可添加 {remaining} 个模型</p>}
+    <div className="dialog-actions">
+      <button type="button" className="chip" onClick={close}>取消</button>
+      <button type="button" className="primary" disabled={!selected.size || overLimit}
+        onClick={() => add(selected)}>加入所选（{selected.size}）</button>
+    </div>
+  </Dialog>
 }
 
 type Candidate = Pick<ModelCandidate,'channelId'|'upstreamModel'|'keyId'|'channelName'|'keyName'>
@@ -206,7 +345,7 @@ export function Models({heading}: {heading: AdminHeading}) {
       const name = model.displayName || model.id
       return {id:model.id,cells:[
         <AdminEntityButton label={name} detail={model.id} onClick={() => setEdit(model)} />,
-        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : '', model.subscriptionOnly && (model.apiEnabled || model.internalEnabled) ? '订阅专属' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
+        <StatusLabel>{[model.apiEnabled ? 'API' : '', model.internalEnabled ? '应用内' : '', model.subscriptionOnly && (model.apiEnabled || model.internalEnabled) ? '需要订阅档位' : ''].filter(Boolean).join('、') || '隐藏'}</StatusLabel>,
         <ActiveUpstream model={model} refresh={panel.refresh} />,model.automatic?'故障自动切换':'手动',
         model.price ? <div className="model-price-summary">
           <AdminText>{model.price.name || '默认价格'}</AdminText>
@@ -285,7 +424,7 @@ function ModelEditor({value,currency,close,refresh}: {value?:ManagedModel;curren
       <div className="config-grid">
         <Switch label="对 API 可用" name="api" defaultChecked={value?.apiEnabled??true} />
         <Switch label="在应用内可用" name="internal" defaultChecked={value?.internalEnabled??true} />
-        <Switch label="仅指定订阅可用" name="subscriptionOnly" defaultChecked={value?.subscriptionOnly??false} />
+        <Switch label="需要订阅档位" name="subscriptionOnly" defaultChecked={value?.subscriptionOnly??false} />
       </div>
       <ChipSelect label="输入模态" options={modalityOptions} value={modalities} change={setModalities} />
     </SettingsGroup>

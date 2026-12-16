@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -81,7 +82,8 @@ func TestBackupRoutingRoundTripAcrossDeploymentKeys(t *testing.T) {
 	target := backupRelay(t, 2, "USD")
 	channel, err := source.PutChannel(ctx, audit.Actor{}, Channel{
 		Name: "source", Endpoint: "https://upstream.test", Enabled: true, Protocols: []string{"responses", "completions"},
-		Models: []string{"first", "second"}, Keys: []Key{{ID: "key", Name: "Primary", Enabled: true, Secret: new("source-secret")}},
+		ModelProtocols: map[string]string{"first": "completions", "second": "responses"},
+		Models:         []string{"first", "second"}, Keys: []Key{{ID: "key", Name: "Primary", Enabled: true, Secret: new("source-secret")}},
 		Headers: []Header{{Name: "X-Tenant", Value: new("source-tenant")}}, Parameters: new(`{"temperature":0.25}`),
 	})
 	if err != nil {
@@ -107,6 +109,14 @@ func TestBackupRoutingRoundTripAcrossDeploymentKeys(t *testing.T) {
 	if len(channels) != 1 || len(models) != 1 || models[0].Active != 1 || models[0].ActiveKeyID != "key" {
 		t.Fatalf("exported invalid routing identities: %d channels, %+v models", len(channels), models)
 	}
+	raw, err := json.Marshal(channels)
+	if err != nil || !bytes.Contains(raw, []byte(`"model_protocols"`)) {
+		t.Fatalf("missing model protocols in channel backup: %v", err)
+	}
+	channels = nil
+	if err := json.Unmarshal(raw, &channels); err != nil {
+		t.Fatal(err)
+	}
 	if existing, _, err := target.Models(ctx, "reader"); err != nil || len(existing) != 0 {
 		t.Fatalf("target catalog: %+v, %v", existing, err)
 	}
@@ -130,10 +140,13 @@ func TestBackupRoutingRoundTripAcrossDeploymentKeys(t *testing.T) {
 	if err != nil || version.ModelID != value.ID {
 		t.Fatalf("restored model price history: %+v, %v", version, err)
 	}
-	_, creds, err := target.channel(ctx, target.DB.Client, channel.ID)
+	restoredChannel, creds, err := target.channel(ctx, target.DB.Client, channel.ID)
 	if err != nil || creds.Keys["key"] != "source-secret" || creds.Headers["X-Tenant"] != "source-tenant" ||
 		string(creds.Parameters["temperature"]) != "0.25" {
 		t.Fatal("restored channel values could not be decrypted with the target key")
+	}
+	if !maps.Equal(restoredChannel.ModelProtocols, channel.ModelProtocols) {
+		t.Fatalf("restored model protocols: %v", restoredChannel.ModelProtocols)
 	}
 	original, err := source.DB.ModelChannel.Get(ctx, channel.ID)
 	if err != nil {
@@ -153,6 +166,17 @@ func TestBackupRoutingRoundTripAcrossDeploymentKeys(t *testing.T) {
 	skipped = planRouting(t, target, channels, models, true, "USD")
 	if skipped.ChannelSkipped != 1 || skipped.ModelSkipped != 1 {
 		t.Fatal("overwrite should skip identical routing")
+	}
+	channels[0].ModelProtocols = map[string]string{"first": "invalid"}
+	if invalid := planRouting(t, target, channels, nil, true, "USD"); len(invalid.Issues) != 1 || invalid.Issues[0].Reason != "model_route_invalid" {
+		t.Fatalf("invalid backup model protocol: %+v", invalid.Issues)
+	}
+	channels[0].ModelProtocols = nil
+	if err := applyRouting(t, target, channels, nil, true, "USD"); err != nil {
+		t.Fatal(err)
+	}
+	if legacy, err := channelConfig(ctx, target.DB.Client, channel.ID); err != nil || len(legacy.ModelProtocols) != 0 {
+		t.Fatalf("legacy channel restore: %v, %v", legacy.ModelProtocols, err)
 	}
 }
 

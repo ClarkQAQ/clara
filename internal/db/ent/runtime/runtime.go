@@ -461,36 +461,40 @@ func init() {
 	billingpreferenceDescRenewalDurationMs := billingpreferenceFields[5].Descriptor()
 	// billingpreference.DefaultRenewalDurationMs holds the default value on creation for the renewal_duration_ms field.
 	billingpreference.DefaultRenewalDurationMs = billingpreferenceDescRenewalDurationMs.Default.(int64)
+	// billingpreferenceDescRenewalMonthly is the schema descriptor for renewal_monthly field.
+	billingpreferenceDescRenewalMonthly := billingpreferenceFields[6].Descriptor()
+	// billingpreference.DefaultRenewalMonthly holds the default value on creation for the renewal_monthly field.
+	billingpreference.DefaultRenewalMonthly = billingpreferenceDescRenewalMonthly.Default.(bool)
 	// billingpreferenceDescRenewalStatus is the schema descriptor for renewal_status field.
-	billingpreferenceDescRenewalStatus := billingpreferenceFields[6].Descriptor()
+	billingpreferenceDescRenewalStatus := billingpreferenceFields[7].Descriptor()
 	// billingpreference.DefaultRenewalStatus holds the default value on creation for the renewal_status field.
 	billingpreference.DefaultRenewalStatus = billingpreferenceDescRenewalStatus.Default.(string)
 	// billingpreferenceDescRenewAt is the schema descriptor for renew_at field.
-	billingpreferenceDescRenewAt := billingpreferenceFields[7].Descriptor()
+	billingpreferenceDescRenewAt := billingpreferenceFields[8].Descriptor()
 	// billingpreference.DefaultRenewAt holds the default value on creation for the renew_at field.
 	billingpreference.DefaultRenewAt = billingpreferenceDescRenewAt.Default.(int64)
 	// billingpreferenceDescThreshold is the schema descriptor for threshold field.
-	billingpreferenceDescThreshold := billingpreferenceFields[8].Descriptor()
+	billingpreferenceDescThreshold := billingpreferenceFields[9].Descriptor()
 	// billingpreference.DefaultThreshold holds the default value on creation for the threshold field.
 	billingpreference.DefaultThreshold = billingpreferenceDescThreshold.Default.(string)
 	// billingpreferenceDescTarget is the schema descriptor for target field.
-	billingpreferenceDescTarget := billingpreferenceFields[9].Descriptor()
+	billingpreferenceDescTarget := billingpreferenceFields[10].Descriptor()
 	// billingpreference.DefaultTarget holds the default value on creation for the target field.
 	billingpreference.DefaultTarget = billingpreferenceDescTarget.Default.(string)
 	// billingpreferenceDescTopupStatus is the schema descriptor for topup_status field.
-	billingpreferenceDescTopupStatus := billingpreferenceFields[10].Descriptor()
+	billingpreferenceDescTopupStatus := billingpreferenceFields[11].Descriptor()
 	// billingpreference.DefaultTopupStatus holds the default value on creation for the topup_status field.
 	billingpreference.DefaultTopupStatus = billingpreferenceDescTopupStatus.Default.(string)
 	// billingpreferenceDescDebugResult is the schema descriptor for debug_result field.
-	billingpreferenceDescDebugResult := billingpreferenceFields[11].Descriptor()
+	billingpreferenceDescDebugResult := billingpreferenceFields[12].Descriptor()
 	// billingpreference.DefaultDebugResult holds the default value on creation for the debug_result field.
 	billingpreference.DefaultDebugResult = billingpreferenceDescDebugResult.Default.(string)
 	// billingpreferenceDescDebugRefund is the schema descriptor for debug_refund field.
-	billingpreferenceDescDebugRefund := billingpreferenceFields[12].Descriptor()
+	billingpreferenceDescDebugRefund := billingpreferenceFields[13].Descriptor()
 	// billingpreference.DefaultDebugRefund holds the default value on creation for the debug_refund field.
 	billingpreference.DefaultDebugRefund = billingpreferenceDescDebugRefund.Default.(string)
 	// billingpreferenceDescCheckBalance is the schema descriptor for check_balance field.
-	billingpreferenceDescCheckBalance := billingpreferenceFields[13].Descriptor()
+	billingpreferenceDescCheckBalance := billingpreferenceFields[14].Descriptor()
 	// billingpreference.DefaultCheckBalance holds the default value on creation for the check_balance field.
 	billingpreference.DefaultCheckBalance = billingpreferenceDescCheckBalance.Default.(bool)
 	billingsubscriptionFields := schema.BillingSubscription{}.Fields()
@@ -499,6 +503,14 @@ func init() {
 	billingsubscriptionDescIsDefault := billingsubscriptionFields[4].Descriptor()
 	// billingsubscription.DefaultIsDefault holds the default value on creation for the is_default field.
 	billingsubscription.DefaultIsDefault = billingsubscriptionDescIsDefault.Default.(bool)
+	// billingsubscriptionDescMonthlyAnchor is the schema descriptor for monthly_anchor field.
+	billingsubscriptionDescMonthlyAnchor := billingsubscriptionFields[6].Descriptor()
+	// billingsubscription.DefaultMonthlyAnchor holds the default value on creation for the monthly_anchor field.
+	billingsubscription.DefaultMonthlyAnchor = billingsubscriptionDescMonthlyAnchor.Default.(int64)
+	// billingsubscriptionDescMonthlyTimezone is the schema descriptor for monthly_timezone field.
+	billingsubscriptionDescMonthlyTimezone := billingsubscriptionFields[7].Descriptor()
+	// billingsubscription.DefaultMonthlyTimezone holds the default value on creation for the monthly_timezone field.
+	billingsubscription.DefaultMonthlyTimezone = billingsubscriptionDescMonthlyTimezone.Default.(string)
 	billingwindowFields := schema.BillingWindow{}.Fields()
 	_ = billingwindowFields
 	// billingwindowDescUsed is the schema descriptor for used field.
@@ -1267,16 +1279,20 @@ func init() {
 	redemptioncodeDescDurationMs := redemptioncodeFields[3].Descriptor()
 	// redemptioncode.DefaultDurationMs holds the default value on creation for the duration_ms field.
 	redemptioncode.DefaultDurationMs = redemptioncodeDescDurationMs.Default.(int64)
+	// redemptioncodeDescMonthly is the schema descriptor for monthly field.
+	redemptioncodeDescMonthly := redemptioncodeFields[4].Descriptor()
+	// redemptioncode.DefaultMonthly holds the default value on creation for the monthly field.
+	redemptioncode.DefaultMonthly = redemptioncodeDescMonthly.Default.(bool)
 	// redemptioncodeDescAmount is the schema descriptor for amount field.
-	redemptioncodeDescAmount := redemptioncodeFields[4].Descriptor()
+	redemptioncodeDescAmount := redemptioncodeFields[5].Descriptor()
 	// redemptioncode.DefaultAmount holds the default value on creation for the amount field.
 	redemptioncode.DefaultAmount = redemptioncodeDescAmount.Default.(string)
 	// redemptioncodeDescUsed is the schema descriptor for used field.
-	redemptioncodeDescUsed := redemptioncodeFields[7].Descriptor()
+	redemptioncodeDescUsed := redemptioncodeFields[8].Descriptor()
 	// redemptioncode.DefaultUsed holds the default value on creation for the used field.
 	redemptioncode.DefaultUsed = redemptioncodeDescUsed.Default.(int64)
 	// redemptioncodeDescDisabled is the schema descriptor for disabled field.
-	redemptioncodeDescDisabled := redemptioncodeFields[10].Descriptor()
+	redemptioncodeDescDisabled := redemptioncodeFields[11].Descriptor()
 	// redemptioncode.DefaultDisabled holds the default value on creation for the disabled field.
 	redemptioncode.DefaultDisabled = redemptioncodeDescDisabled.Default.(bool)
 	requestbodyFields := schema.RequestBody{}.Fields()
@@ -1434,9 +1450,17 @@ func init() {
 	// runtimesetting.DefaultRevision holds the default value on creation for the revision field.
 	runtimesetting.DefaultRevision = runtimesettingDescRevision.Default.(int64)
 	// runtimesettingDescNostrAdmission is the schema descriptor for nostr_admission field.
-	runtimesettingDescNostrAdmission := runtimesettingFields[4].Descriptor()
+	runtimesettingDescNostrAdmission := runtimesettingFields[3].Descriptor()
 	// runtimesetting.DefaultNostrAdmission holds the default value on creation for the nostr_admission field.
 	runtimesetting.DefaultNostrAdmission = runtimesettingDescNostrAdmission.Default.(int32)
+	// runtimesettingDescTickEnabled is the schema descriptor for tick_enabled field.
+	runtimesettingDescTickEnabled := runtimesettingFields[6].Descriptor()
+	// runtimesetting.DefaultTickEnabled holds the default value on creation for the tick_enabled field.
+	runtimesetting.DefaultTickEnabled = runtimesettingDescTickEnabled.Default.(bool)
+	// runtimesettingDescTickIntervalNs is the schema descriptor for tick_interval_ns field.
+	runtimesettingDescTickIntervalNs := runtimesettingFields[7].Descriptor()
+	// runtimesetting.DefaultTickIntervalNs holds the default value on creation for the tick_interval_ns field.
+	runtimesetting.DefaultTickIntervalNs = runtimesettingDescTickIntervalNs.Default.(int64)
 	sshkeyFields := schema.SSHKey{}.Fields()
 	_ = sshkeyFields
 	// sshkeyDescName is the schema descriptor for name field.
@@ -1458,43 +1482,43 @@ func init() {
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescOriginID is the schema descriptor for origin_id field.
-	sessionDescOriginID := sessionFields[3].Descriptor()
+	sessionDescOriginID := sessionFields[2].Descriptor()
 	// session.DefaultOriginID holds the default value on creation for the origin_id field.
 	session.DefaultOriginID = sessionDescOriginID.Default.(string)
 	// sessionDescNostrPubkey is the schema descriptor for nostr_pubkey field.
-	sessionDescNostrPubkey := sessionFields[4].Descriptor()
+	sessionDescNostrPubkey := sessionFields[3].Descriptor()
 	// session.DefaultNostrPubkey holds the default value on creation for the nostr_pubkey field.
 	session.DefaultNostrPubkey = sessionDescNostrPubkey.Default.(string)
 	// sessionDescSecurityVerifiedAt is the schema descriptor for security_verified_at field.
-	sessionDescSecurityVerifiedAt := sessionFields[5].Descriptor()
+	sessionDescSecurityVerifiedAt := sessionFields[4].Descriptor()
 	// session.DefaultSecurityVerifiedAt holds the default value on creation for the security_verified_at field.
 	session.DefaultSecurityVerifiedAt = sessionDescSecurityVerifiedAt.Default.(int64)
 	// sessionDescAuthenticatorID is the schema descriptor for authenticator_id field.
-	sessionDescAuthenticatorID := sessionFields[6].Descriptor()
+	sessionDescAuthenticatorID := sessionFields[5].Descriptor()
 	// session.DefaultAuthenticatorID holds the default value on creation for the authenticator_id field.
 	session.DefaultAuthenticatorID = sessionDescAuthenticatorID.Default.(string)
 	// sessionDescDesktop is the schema descriptor for desktop field.
-	sessionDescDesktop := sessionFields[7].Descriptor()
+	sessionDescDesktop := sessionFields[6].Descriptor()
 	// session.DefaultDesktop holds the default value on creation for the desktop field.
 	session.DefaultDesktop = sessionDescDesktop.Default.(bool)
 	// sessionDescClientID is the schema descriptor for client_id field.
-	sessionDescClientID := sessionFields[8].Descriptor()
+	sessionDescClientID := sessionFields[7].Descriptor()
 	// session.DefaultClientID holds the default value on creation for the client_id field.
 	session.DefaultClientID = sessionDescClientID.Default.(string)
 	// sessionDescBrowser is the schema descriptor for browser field.
-	sessionDescBrowser := sessionFields[9].Descriptor()
+	sessionDescBrowser := sessionFields[8].Descriptor()
 	// session.DefaultBrowser holds the default value on creation for the browser field.
 	session.DefaultBrowser = sessionDescBrowser.Default.(string)
 	// sessionDescPlatform is the schema descriptor for platform field.
-	sessionDescPlatform := sessionFields[10].Descriptor()
+	sessionDescPlatform := sessionFields[9].Descriptor()
 	// session.DefaultPlatform holds the default value on creation for the platform field.
 	session.DefaultPlatform = sessionDescPlatform.Default.(string)
 	// sessionDescDeviceName is the schema descriptor for device_name field.
-	sessionDescDeviceName := sessionFields[11].Descriptor()
+	sessionDescDeviceName := sessionFields[10].Descriptor()
 	// session.DefaultDeviceName holds the default value on creation for the device_name field.
 	session.DefaultDeviceName = sessionDescDeviceName.Default.(string)
 	// sessionDescSignedInAt is the schema descriptor for signed_in_at field.
-	sessionDescSignedInAt := sessionFields[12].Descriptor()
+	sessionDescSignedInAt := sessionFields[11].Descriptor()
 	// session.DefaultSignedInAt holds the default value on creation for the signed_in_at field.
 	session.DefaultSignedInAt = sessionDescSignedInAt.Default.(int64)
 	// sessionDescID is the schema descriptor for id field.

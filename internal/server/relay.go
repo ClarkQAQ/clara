@@ -11,6 +11,9 @@ import (
 
 func asModelChannel(c relay.Channel) *v1.ModelChannel {
 	out := &v1.ModelChannel{Id: c.ID, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, HasParameters: c.HasParameters}
+	if len(c.ModelProtocols) > 0 {
+		out.ModelProtocols = &v1.ModelChannelProtocols{Overrides: c.ModelProtocols}
+	}
 	for _, k := range c.Keys {
 		out.Keys = append(out.Keys, &v1.ModelChannelKey{Id: k.ID, Name: k.Name, Enabled: k.Enabled, HasSecret: k.HasSecret})
 	}
@@ -37,6 +40,12 @@ func modelChannelInput(c *v1.ModelChannel) relay.Channel {
 		return relay.Channel{}
 	}
 	value := relay.Channel{ID: c.Id, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, Parameters: c.ParametersJson}
+	if c.ModelProtocols != nil {
+		value.ModelProtocols = c.ModelProtocols.Overrides
+		if value.ModelProtocols == nil {
+			value.ModelProtocols = map[string]string{}
+		}
+	}
 	for _, k := range c.Keys {
 		value.Keys = append(value.Keys, relay.Key{ID: k.GetId(), Name: k.GetName(), Enabled: k.GetEnabled(), Secret: k.Secret})
 	}
@@ -266,12 +275,16 @@ func (s *Server) RevealModelChannelValue(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	value, err := s.Relay.RevealChannelValue(ctx, actor, req.Msg.ChannelId, req.Msg.GetKeyId(), req.Msg.GetHeaderName())
+	return securityResponse(&v1.RevealModelChannelValueResponse{Value: value}, s.rpcError(ctx, err))
+}
+
+func (s *Server) RevealModelChannelValues(ctx context.Context, req *connect.Request[v1.RevealModelChannelValuesRequest]) (*connect.Response[v1.RevealModelChannelValuesResponse], error) {
+	actor, err := s.adminActor(ctx, req.Header())
 	if err != nil {
-		return nil, s.rpcError(ctx, err)
+		return nil, err
 	}
-	result := connect.NewResponse(&v1.RevealModelChannelValueResponse{Value: value})
-	result.Header().Set("Cache-Control", "no-store")
-	return result, nil
+	keys, headers, err := s.Relay.RevealChannelValues(ctx, actor, req.Msg.ChannelId)
+	return securityResponse(&v1.RevealModelChannelValuesResponse{Keys: keys, Headers: headers}, s.rpcError(ctx, err))
 }
 
 func (s *Server) SwitchManagedModelUpstream(ctx context.Context, req *connect.Request[v1.SwitchManagedModelUpstreamRequest]) (*connect.Response[v1.SwitchManagedModelUpstreamResponse], error) {

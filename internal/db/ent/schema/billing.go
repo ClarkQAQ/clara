@@ -39,6 +39,8 @@ func (BillingSubscription) Fields() []ent.Field {
 		field.String("tier_name"),
 		field.Bool("is_default").Default(false),
 		field.Int64("default_duration_ms"),
+		field.Int64("monthly_anchor").Default(0),
+		field.String("monthly_timezone").Default(""),
 		field.Bool("unlimited"),
 		field.Int64("starts_at"),
 		field.Int64("ends_at"),

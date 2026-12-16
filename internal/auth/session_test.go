@@ -5,7 +5,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"clara/internal/audit"
 	"clara/internal/config"
@@ -51,7 +50,7 @@ func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const password = "a browser password"
 	first, err := service.Register(ctx, "browser@example.test", password)
 	if err != nil {
@@ -123,7 +122,7 @@ func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 		t.Fatalf("active sessions = %+v, %v", rows, err)
 	}
 	for _, row := range rows {
-		if !row.BrowserClient || row.SignedInAt <= 0 || row.Expires <= row.SignedInAt {
+		if !row.BrowserClient || row.SignedInAt <= 0 {
 			t.Fatalf("invalid browser session metadata: %+v", row)
 		}
 		if row.Current != (row.ID == digest(active[0])) || (row.Current && (row.Browser != "Firefox" || row.Platform != "windows")) {

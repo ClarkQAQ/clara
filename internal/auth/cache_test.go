@@ -28,7 +28,7 @@ func cachedAuthFixture(t *testing.T) Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Service{DB: store, Config: config.Env{SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	return Service{DB: store, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}
 }
 
 func issueCachedBearer(t *testing.T, service Service) (string, string) {
@@ -169,37 +169,31 @@ func TestCredentialCachesFollowAccountCommit(t *testing.T) {
 	}
 }
 
-func TestCredentialCacheHonorsSessionExpiry(t *testing.T) {
+func TestCredentialPruningPreservesSessions(t *testing.T) {
 	ctx := t.Context()
 	service := cachedAuthFixture(t)
 	header, id := issueCachedBearer(t, service)
-	expiresAt := time.Now().Add(time.Second).Truncate(time.Millisecond)
-	if err := service.DB.Session.UpdateOneID(id).SetExpiresAt(expiresAt.UnixMilli()).Exec(ctx); err != nil {
+	if err := service.DB.Session.UpdateOneID(id).SetSignedInAt(time.Now().AddDate(-10, 0, 0).UnixMilli()).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var sessions atomic.Int32
-	service.DB.Session.Intercept(countCacheQueries(&sessions))
+	_, newerID := issueCachedBearer(t, service)
 	if _, err := service.AuthenticateSession(ctx, header); err != nil {
-		t.Fatalf("session before expiry: %v", err)
-	}
-	if _, err := service.Actor(ctx, header, cachedAccountID); err != nil || sessions.Load() != 1 {
-		t.Fatalf("expected a cached session: %d queries, %v", sessions.Load(), err)
-	}
-	time.Sleep(time.Until(expiresAt))
-	if _, err := service.AuthenticateSession(ctx, header); !errors.Is(err, ErrCredentials) {
-		t.Fatalf("session at expiry: %v", err)
-	}
-
-	current, _ := issueCachedBearer(t, service)
-	if _, err := service.AuthenticateSession(ctx, current); err != nil {
 		t.Fatal(err)
 	}
-	before := sessions.Load()
-	if err := service.PruneCredentials(ctx, time.Now()); err != nil {
+	var queries atomic.Int32
+	service.DB.Session.Intercept(countCacheQueries(&queries))
+	if err := service.PruneCredentials(ctx, time.Now().AddDate(10, 0, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.AuthenticateSession(ctx, current); err != nil || sessions.Load() != before {
-		t.Fatalf("expired session pruning evicted a valid session: %d new queries, %v", sessions.Load()-before, err)
+	if _, err := service.AuthenticateSession(ctx, header); err != nil || queries.Load() != 0 {
+		t.Fatalf("pruning evicted a cached session: %d queries, %v", queries.Load(), err)
+	}
+	if _, err := service.Authenticate(ctx, header); err != nil {
+		t.Fatalf("session missing after pruning: %v", err)
+	}
+	rows, err := service.Sessions(ctx, cachedAccountID, header)
+	if err != nil || len(rows) != 2 || rows[0].ID != newerID || rows[1].ID != id || !rows[1].Current {
+		t.Fatalf("sessions in sign-in order: %+v, %v", rows, err)
 	}
 }
 

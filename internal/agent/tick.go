@@ -20,14 +20,14 @@ import (
 	"clara/internal/id"
 	"clara/internal/logging"
 	"clara/internal/relay"
+	"clara/internal/runtimesettings"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
 const (
-	defaultAgentTickInterval = 2 * time.Hour
-	tickPollInterval         = time.Second
-	tickExecutionTimeout     = 5 * time.Minute
-	tickDispatchBatch        = 64
+	tickPollInterval     = time.Second
+	tickExecutionTimeout = 5 * time.Minute
+	tickDispatchBatch    = 64
 )
 
 type tickResidentInput struct {
@@ -45,11 +45,11 @@ type tickClaim struct {
 	subscriptions []*ent.AgentTickSubscription
 }
 
-func (s *Service) agentTickInterval() time.Duration {
-	if s.TickInterval > 0 {
-		return s.TickInterval
+func (s *Service) tickSettingsInTx(ctx context.Context, tx *ent.Tx) (runtimesettings.Agent, error) {
+	if s.Settings == nil {
+		return s.Limits(), nil
 	}
-	return defaultAgentTickInterval
+	return s.Settings.AgentInTx(ctx, tx)
 }
 
 func (s *Service) signalAgentTick() {
@@ -65,16 +65,17 @@ func (s *Service) RunAgentTicks(ctx context.Context) {
 	var workers sync.WaitGroup
 	defer workers.Wait()
 	var recovered bool
+	var interval time.Duration
 	for ctx.Err() == nil {
 		var err error
 		if !recovered {
 			err = s.recoverAgentTicks(ctx, now())
-			if err == nil {
-				err = s.capAgentTickSchedules(ctx)
-			}
 			recovered = err == nil
 		}
 		if recovered {
+			interval, err = s.syncAgentTickSchedules(ctx, interval)
+		}
+		if err == nil && interval > 0 {
 			err = s.dispatchAgentTicks(ctx, now(), &workers)
 		}
 		if err != nil && ctx.Err() == nil {
@@ -107,6 +108,9 @@ func (s *Service) dispatchAgentTicks(ctx context.Context, at int64, workers *syn
 	}
 	var failures error
 	for _, row := range rows {
+		if !s.Limits().TickEnabled {
+			break
+		}
 		j := job{turn: id.New("tick"), account: row.AccountID, conversation: row.ConversationID}
 		work, cancel, ok := s.acquire(ctx, j)
 		if !ok {
@@ -138,14 +142,32 @@ func (s *Service) initializeAgentTickSchedules(ctx context.Context, at int64) er
 		return err
 	}
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		settings, err := s.tickSettingsInTx(ctx, tx)
+		if err != nil || !settings.TickEnabled {
+			return err
+		}
 		return tx.ResidentAgent.Update().Where(unscheduled...).
-			SetTickScheduleBase(at).SetTickNextAt(at + s.agentTickInterval().Milliseconds()).Exec(ctx)
+			SetTickScheduleBase(at).SetTickNextAt(at + settings.TickInterval.Milliseconds()).Exec(ctx)
 	})
 }
 
-func (s *Service) capAgentTickSchedules(ctx context.Context) error {
-	interval := s.agentTickInterval().Milliseconds()
-	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+// Zero suspends dispatch. Preserve earlier requests when shortening the interval or resuming.
+func (s *Service) syncAgentTickSchedules(ctx context.Context, previous time.Duration) (time.Duration, error) {
+	settings := s.Limits()
+	if !settings.TickEnabled {
+		return 0, nil
+	}
+	if previous > 0 && settings.TickInterval >= previous {
+		return settings.TickInterval, nil
+	}
+	var applied time.Duration
+	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		current, err := s.tickSettingsInTx(ctx, tx)
+		if err != nil || !current.TickEnabled {
+			return err
+		}
+		applied = current.TickInterval
+		interval := applied.Milliseconds()
 		return tx.ResidentAgent.Update().Where(residentagent.TickScheduleBaseGT(0), func(selector *entsql.Selector) {
 			selector.Where(entsql.P(func(b *entsql.Builder) {
 				b.Ident(selector.C(residentagent.FieldTickNextAt)).WriteOp(entsql.OpGT).
@@ -157,11 +179,19 @@ func (s *Service) capAgentTickSchedules(ctx context.Context) error {
 			}))
 		}).Exec(ctx)
 	})
+	if err != nil {
+		return 0, err
+	}
+	return applied, nil
 }
 
 func (s *Service) claimAgentTick(ctx context.Context, accountID, key string, at int64) (*tickClaim, error) {
 	var claim *tickClaim
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+		settings, err := s.tickSettingsInTx(ctx, tx)
+		if err != nil || !settings.TickEnabled {
+			return err
+		}
 		owner, err := s.DB.LockAccount(ctx, tx, accountID)
 		if ent.IsNotFound(err) {
 			return nil
@@ -197,7 +227,7 @@ func (s *Service) claimAgentTick(ctx context.Context, accountID, key string, at 
 			return err
 		}
 		input := tickResidentInput{ID: key, AccountID: accountID, ConversationID: conversation.ID, ModelAlias: conversation.ModelAlias,
-			ReasoningEffort: conversation.ReasoningEffort, Interval: s.agentTickInterval(), StartedAt: at,
+			ReasoningEffort: conversation.ReasoningEffort, Interval: settings.TickInterval, StartedAt: at,
 			Trigger: agenttickrun.TriggerScheduled, BaselineAt: agent.TickLastFinishedAt}
 		for _, sub := range subscriptions {
 			if sub.Requested {
@@ -269,6 +299,10 @@ func (s *Service) executeAgentTick(ctx, active context.Context, claim *tickClaim
 
 func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result tickResidentResult, runErr error, at int64) error {
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		settings, err := s.tickSettingsInTx(ctx, tx)
+		if err != nil {
+			return err
+		}
 		owner, err := s.DB.LockAccount(ctx, tx, claim.input.AccountID)
 		if err != nil {
 			return ent.MaskNotFound(err)
@@ -326,7 +360,7 @@ func (s *Service) finishAgentTick(ctx context.Context, claim *tickClaim, result 
 			updateRun.SetOrganizationSummary(result.Summary)
 			next = result.NextAfter
 		}
-		updateAgent.SetTickNextAt(agentTickNextAt(at, claim.input.Interval, next, pending))
+		updateAgent.SetTickNextAt(agentTickNextAt(at, settings.TickInterval, next, pending))
 		if err := finishTickResidentRun(ctx, tx, claim.input.ID, residentState, at); err != nil {
 			return err
 		}
@@ -404,7 +438,7 @@ func (s *Service) recoverAgentTicks(ctx context.Context, at int64) error {
 			return err
 		}
 		claim := &tickClaim{agentID: agent.ID, runID: row.ID, input: tickResidentInput{
-			ID: row.Key, AccountID: agent.AccountID, ConversationID: agent.ConversationID, Interval: s.agentTickInterval(),
+			ID: row.Key, AccountID: agent.AccountID, ConversationID: agent.ConversationID,
 		}}
 		if err := s.interruptAgentTick(ctx, claim, at); err != nil {
 			return err
@@ -415,6 +449,10 @@ func (s *Service) recoverAgentTicks(ctx context.Context, at int64) error {
 
 func (s *Service) interruptAgentTick(ctx context.Context, claim *tickClaim, at int64) error {
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
+		settings, err := s.tickSettingsInTx(ctx, tx)
+		if err != nil {
+			return err
+		}
 		if _, err := s.DB.LockAccount(ctx, tx, claim.input.AccountID); err != nil {
 			return ent.MaskNotFound(err)
 		}
@@ -433,7 +471,7 @@ func (s *Service) interruptAgentTick(ctx context.Context, claim *tickClaim, at i
 		}
 		if err := tx.ResidentAgent.UpdateOneID(claim.agentID).
 			SetTickScheduleBase(at).SetTickLastFinishedAt(at).
-			SetTickNextAt(agentTickNextAt(at, claim.input.Interval, 0, pending)).Exec(ctx); err != nil {
+			SetTickNextAt(agentTickNextAt(at, settings.TickInterval, 0, pending)).Exec(ctx); err != nil {
 			return err
 		}
 		return insertEvent(ctx, s.DB, tx, claim.input.ConversationID, "", "state", "")

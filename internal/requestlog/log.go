@@ -68,6 +68,7 @@ type Usage struct {
 }
 
 type Filter struct {
+	HistoryOnly                 bool
 	CalendarFrom, CalendarUntil time.Time
 	From, Until                 int64
 	Account, Model, State, Kind string

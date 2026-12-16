@@ -3,7 +3,6 @@ package server
 import (
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"clara/internal/auth"
 	"clara/internal/calendar"
@@ -21,7 +20,7 @@ func TestCalendarConnect(t *testing.T) {
 
 func checkCalendarConnect(t *testing.T, db *entstore.Store) {
 	ctx := t.Context()
-	accounts := auth.Service{DB: db, Config: config.Env{SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: db}
 	owner := seedServerAccount(t, ctx, db, "owner@calendar.test", false)
 	other := seedServerAccount(t, ctx, db, "other@calendar.test", true)
 	ownerToken, err := accounts.Issue(ctx, owner.ID)

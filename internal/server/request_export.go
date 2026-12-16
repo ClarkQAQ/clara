@@ -85,7 +85,7 @@ func (s *Server) downloadRequestLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	allowed, err := s.Auth.DB.Account.Query().Where(account.Admin(true), account.Disabled(false),
-		account.HasSessionsWith(session.IDEQ(ticket.Session), session.ExpiresAtGT(time.Now().UnixMilli()))).Exist(r.Context())
+		account.HasSessionsWith(session.IDEQ(ticket.Session))).Exist(r.Context())
 	if err != nil || !allowed {
 		http.NotFound(w, r)
 		return

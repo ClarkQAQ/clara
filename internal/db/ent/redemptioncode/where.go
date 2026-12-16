@@ -68,6 +68,11 @@ func DurationMs(v int64) predicate.RedemptionCode {
 	return predicate.RedemptionCode(sql.FieldEQ(FieldDurationMs, v))
 }
 
+// Monthly applies equality check predicate on the "monthly" field. It's identical to MonthlyEQ.
+func Monthly(v bool) predicate.RedemptionCode {
+	return predicate.RedemptionCode(sql.FieldEQ(FieldMonthly, v))
+}
+
 // Amount applies equality check predicate on the "amount" field. It's identical to AmountEQ.
 func Amount(v string) predicate.RedemptionCode {
 	return predicate.RedemptionCode(sql.FieldEQ(FieldAmount, v))
@@ -271,6 +276,16 @@ func DurationMsLT(v int64) predicate.RedemptionCode {
 // DurationMsLTE applies the LTE predicate on the "duration_ms" field.
 func DurationMsLTE(v int64) predicate.RedemptionCode {
 	return predicate.RedemptionCode(sql.FieldLTE(FieldDurationMs, v))
+}
+
+// MonthlyEQ applies the EQ predicate on the "monthly" field.
+func MonthlyEQ(v bool) predicate.RedemptionCode {
+	return predicate.RedemptionCode(sql.FieldEQ(FieldMonthly, v))
+}
+
+// MonthlyNEQ applies the NEQ predicate on the "monthly" field.
+func MonthlyNEQ(v bool) predicate.RedemptionCode {
+	return predicate.RedemptionCode(sql.FieldNEQ(FieldMonthly, v))
 }
 
 // AmountEQ applies the EQ predicate on the "amount" field.

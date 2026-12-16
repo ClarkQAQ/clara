@@ -20,7 +20,7 @@ func TestSecurityHistoryPagesAndSessionRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}
+	cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
 	app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
 	site := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(site.Close)

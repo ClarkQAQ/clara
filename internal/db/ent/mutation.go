@@ -20682,6 +20682,7 @@ type BillingPreferenceMutation struct {
 	renewal_price          *string
 	renewal_duration_ms    *int64
 	addrenewal_duration_ms *int64
+	renewal_monthly        *bool
 	renewal_status         *string
 	renew_at               *int64
 	addrenew_at            *int64
@@ -21021,6 +21022,42 @@ func (m *BillingPreferenceMutation) AddedRenewalDurationMs() (r int64, exists bo
 func (m *BillingPreferenceMutation) ResetRenewalDurationMs() {
 	m.renewal_duration_ms = nil
 	m.addrenewal_duration_ms = nil
+}
+
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (m *BillingPreferenceMutation) SetRenewalMonthly(b bool) {
+	m.renewal_monthly = &b
+}
+
+// RenewalMonthly returns the value of the "renewal_monthly" field in the mutation.
+func (m *BillingPreferenceMutation) RenewalMonthly() (r bool, exists bool) {
+	v := m.renewal_monthly
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRenewalMonthly returns the old "renewal_monthly" field's value of the BillingPreference entity.
+// If the BillingPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingPreferenceMutation) OldRenewalMonthly(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRenewalMonthly is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRenewalMonthly requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRenewalMonthly: %w", err)
+	}
+	return oldValue.RenewalMonthly, nil
+}
+
+// ResetRenewalMonthly resets all changes to the "renewal_monthly" field.
+func (m *BillingPreferenceMutation) ResetRenewalMonthly() {
+	m.renewal_monthly = nil
 }
 
 // SetRenewalStatus sets the "renewal_status" field.
@@ -21392,7 +21429,7 @@ func (m *BillingPreferenceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BillingPreferenceMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 14)
 	if m.account != nil {
 		fields = append(fields, billingpreference.FieldAccountID)
 	}
@@ -21407,6 +21444,9 @@ func (m *BillingPreferenceMutation) Fields() []string {
 	}
 	if m.renewal_duration_ms != nil {
 		fields = append(fields, billingpreference.FieldRenewalDurationMs)
+	}
+	if m.renewal_monthly != nil {
+		fields = append(fields, billingpreference.FieldRenewalMonthly)
 	}
 	if m.renewal_status != nil {
 		fields = append(fields, billingpreference.FieldRenewalStatus)
@@ -21450,6 +21490,8 @@ func (m *BillingPreferenceMutation) Field(name string) (ent.Value, bool) {
 		return m.RenewalPrice()
 	case billingpreference.FieldRenewalDurationMs:
 		return m.RenewalDurationMs()
+	case billingpreference.FieldRenewalMonthly:
+		return m.RenewalMonthly()
 	case billingpreference.FieldRenewalStatus:
 		return m.RenewalStatus()
 	case billingpreference.FieldRenewAt:
@@ -21485,6 +21527,8 @@ func (m *BillingPreferenceMutation) OldField(ctx context.Context, name string) (
 		return m.OldRenewalPrice(ctx)
 	case billingpreference.FieldRenewalDurationMs:
 		return m.OldRenewalDurationMs(ctx)
+	case billingpreference.FieldRenewalMonthly:
+		return m.OldRenewalMonthly(ctx)
 	case billingpreference.FieldRenewalStatus:
 		return m.OldRenewalStatus(ctx)
 	case billingpreference.FieldRenewAt:
@@ -21544,6 +21588,13 @@ func (m *BillingPreferenceMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRenewalDurationMs(v)
+		return nil
+	case billingpreference.FieldRenewalMonthly:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRenewalMonthly(v)
 		return nil
 	case billingpreference.FieldRenewalStatus:
 		v, ok := value.(string)
@@ -21703,6 +21754,9 @@ func (m *BillingPreferenceMutation) ResetField(name string) error {
 		return nil
 	case billingpreference.FieldRenewalDurationMs:
 		m.ResetRenewalDurationMs()
+		return nil
+	case billingpreference.FieldRenewalMonthly:
+		m.ResetRenewalMonthly()
 		return nil
 	case billingpreference.FieldRenewalStatus:
 		m.ResetRenewalStatus()
@@ -22327,6 +22381,9 @@ type BillingSubscriptionMutation struct {
 	is_default             *bool
 	default_duration_ms    *int64
 	adddefault_duration_ms *int64
+	monthly_anchor         *int64
+	addmonthly_anchor      *int64
+	monthly_timezone       *string
 	unlimited              *bool
 	starts_at              *int64
 	addstarts_at           *int64
@@ -22647,6 +22704,98 @@ func (m *BillingSubscriptionMutation) ResetDefaultDurationMs() {
 	m.adddefault_duration_ms = nil
 }
 
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (m *BillingSubscriptionMutation) SetMonthlyAnchor(i int64) {
+	m.monthly_anchor = &i
+	m.addmonthly_anchor = nil
+}
+
+// MonthlyAnchor returns the value of the "monthly_anchor" field in the mutation.
+func (m *BillingSubscriptionMutation) MonthlyAnchor() (r int64, exists bool) {
+	v := m.monthly_anchor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMonthlyAnchor returns the old "monthly_anchor" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldMonthlyAnchor(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMonthlyAnchor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMonthlyAnchor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMonthlyAnchor: %w", err)
+	}
+	return oldValue.MonthlyAnchor, nil
+}
+
+// AddMonthlyAnchor adds i to the "monthly_anchor" field.
+func (m *BillingSubscriptionMutation) AddMonthlyAnchor(i int64) {
+	if m.addmonthly_anchor != nil {
+		*m.addmonthly_anchor += i
+	} else {
+		m.addmonthly_anchor = &i
+	}
+}
+
+// AddedMonthlyAnchor returns the value that was added to the "monthly_anchor" field in this mutation.
+func (m *BillingSubscriptionMutation) AddedMonthlyAnchor() (r int64, exists bool) {
+	v := m.addmonthly_anchor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMonthlyAnchor resets all changes to the "monthly_anchor" field.
+func (m *BillingSubscriptionMutation) ResetMonthlyAnchor() {
+	m.monthly_anchor = nil
+	m.addmonthly_anchor = nil
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (m *BillingSubscriptionMutation) SetMonthlyTimezone(s string) {
+	m.monthly_timezone = &s
+}
+
+// MonthlyTimezone returns the value of the "monthly_timezone" field in the mutation.
+func (m *BillingSubscriptionMutation) MonthlyTimezone() (r string, exists bool) {
+	v := m.monthly_timezone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMonthlyTimezone returns the old "monthly_timezone" field's value of the BillingSubscription entity.
+// If the BillingSubscription object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BillingSubscriptionMutation) OldMonthlyTimezone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMonthlyTimezone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMonthlyTimezone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMonthlyTimezone: %w", err)
+	}
+	return oldValue.MonthlyTimezone, nil
+}
+
+// ResetMonthlyTimezone resets all changes to the "monthly_timezone" field.
+func (m *BillingSubscriptionMutation) ResetMonthlyTimezone() {
+	m.monthly_timezone = nil
+}
+
 // SetUnlimited sets the "unlimited" field.
 func (m *BillingSubscriptionMutation) SetUnlimited(b bool) {
 	m.unlimited = &b
@@ -22910,7 +23059,7 @@ func (m *BillingSubscriptionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BillingSubscriptionMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 10)
 	if m.account != nil {
 		fields = append(fields, billingsubscription.FieldAccountID)
 	}
@@ -22925,6 +23074,12 @@ func (m *BillingSubscriptionMutation) Fields() []string {
 	}
 	if m.default_duration_ms != nil {
 		fields = append(fields, billingsubscription.FieldDefaultDurationMs)
+	}
+	if m.monthly_anchor != nil {
+		fields = append(fields, billingsubscription.FieldMonthlyAnchor)
+	}
+	if m.monthly_timezone != nil {
+		fields = append(fields, billingsubscription.FieldMonthlyTimezone)
 	}
 	if m.unlimited != nil {
 		fields = append(fields, billingsubscription.FieldUnlimited)
@@ -22953,6 +23108,10 @@ func (m *BillingSubscriptionMutation) Field(name string) (ent.Value, bool) {
 		return m.IsDefault()
 	case billingsubscription.FieldDefaultDurationMs:
 		return m.DefaultDurationMs()
+	case billingsubscription.FieldMonthlyAnchor:
+		return m.MonthlyAnchor()
+	case billingsubscription.FieldMonthlyTimezone:
+		return m.MonthlyTimezone()
 	case billingsubscription.FieldUnlimited:
 		return m.Unlimited()
 	case billingsubscription.FieldStartsAt:
@@ -22978,6 +23137,10 @@ func (m *BillingSubscriptionMutation) OldField(ctx context.Context, name string)
 		return m.OldIsDefault(ctx)
 	case billingsubscription.FieldDefaultDurationMs:
 		return m.OldDefaultDurationMs(ctx)
+	case billingsubscription.FieldMonthlyAnchor:
+		return m.OldMonthlyAnchor(ctx)
+	case billingsubscription.FieldMonthlyTimezone:
+		return m.OldMonthlyTimezone(ctx)
 	case billingsubscription.FieldUnlimited:
 		return m.OldUnlimited(ctx)
 	case billingsubscription.FieldStartsAt:
@@ -23028,6 +23191,20 @@ func (m *BillingSubscriptionMutation) SetField(name string, value ent.Value) err
 		}
 		m.SetDefaultDurationMs(v)
 		return nil
+	case billingsubscription.FieldMonthlyAnchor:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMonthlyAnchor(v)
+		return nil
+	case billingsubscription.FieldMonthlyTimezone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMonthlyTimezone(v)
+		return nil
 	case billingsubscription.FieldUnlimited:
 		v, ok := value.(bool)
 		if !ok {
@@ -23060,6 +23237,9 @@ func (m *BillingSubscriptionMutation) AddedFields() []string {
 	if m.adddefault_duration_ms != nil {
 		fields = append(fields, billingsubscription.FieldDefaultDurationMs)
 	}
+	if m.addmonthly_anchor != nil {
+		fields = append(fields, billingsubscription.FieldMonthlyAnchor)
+	}
 	if m.addstarts_at != nil {
 		fields = append(fields, billingsubscription.FieldStartsAt)
 	}
@@ -23076,6 +23256,8 @@ func (m *BillingSubscriptionMutation) AddedField(name string) (ent.Value, bool) 
 	switch name {
 	case billingsubscription.FieldDefaultDurationMs:
 		return m.AddedDefaultDurationMs()
+	case billingsubscription.FieldMonthlyAnchor:
+		return m.AddedMonthlyAnchor()
 	case billingsubscription.FieldStartsAt:
 		return m.AddedStartsAt()
 	case billingsubscription.FieldEndsAt:
@@ -23095,6 +23277,13 @@ func (m *BillingSubscriptionMutation) AddField(name string, value ent.Value) err
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddDefaultDurationMs(v)
+		return nil
+	case billingsubscription.FieldMonthlyAnchor:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMonthlyAnchor(v)
 		return nil
 	case billingsubscription.FieldStartsAt:
 		v, ok := value.(int64)
@@ -23151,6 +23340,12 @@ func (m *BillingSubscriptionMutation) ResetField(name string) error {
 		return nil
 	case billingsubscription.FieldDefaultDurationMs:
 		m.ResetDefaultDurationMs()
+		return nil
+	case billingsubscription.FieldMonthlyAnchor:
+		m.ResetMonthlyAnchor()
+		return nil
+	case billingsubscription.FieldMonthlyTimezone:
+		m.ResetMonthlyTimezone()
 		return nil
 	case billingsubscription.FieldUnlimited:
 		m.ResetUnlimited()
@@ -61039,6 +61234,7 @@ type RedemptionCodeMutation struct {
 	tier_id        *string
 	duration_ms    *int64
 	addduration_ms *int64
+	monthly        *bool
 	amount         *string
 	max_uses       *int64
 	addmax_uses    *int64
@@ -61287,6 +61483,42 @@ func (m *RedemptionCodeMutation) AddedDurationMs() (r int64, exists bool) {
 func (m *RedemptionCodeMutation) ResetDurationMs() {
 	m.duration_ms = nil
 	m.addduration_ms = nil
+}
+
+// SetMonthly sets the "monthly" field.
+func (m *RedemptionCodeMutation) SetMonthly(b bool) {
+	m.monthly = &b
+}
+
+// Monthly returns the value of the "monthly" field in the mutation.
+func (m *RedemptionCodeMutation) Monthly() (r bool, exists bool) {
+	v := m.monthly
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMonthly returns the old "monthly" field's value of the RedemptionCode entity.
+// If the RedemptionCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedemptionCodeMutation) OldMonthly(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMonthly is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMonthly requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMonthly: %w", err)
+	}
+	return oldValue.Monthly, nil
+}
+
+// ResetMonthly resets all changes to the "monthly" field.
+func (m *RedemptionCodeMutation) ResetMonthly() {
+	m.monthly = nil
 }
 
 // SetAmount sets the "amount" field.
@@ -61675,7 +61907,7 @@ func (m *RedemptionCodeMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RedemptionCodeMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.code != nil {
 		fields = append(fields, redemptioncode.FieldCode)
 	}
@@ -61684,6 +61916,9 @@ func (m *RedemptionCodeMutation) Fields() []string {
 	}
 	if m.duration_ms != nil {
 		fields = append(fields, redemptioncode.FieldDurationMs)
+	}
+	if m.monthly != nil {
+		fields = append(fields, redemptioncode.FieldMonthly)
 	}
 	if m.amount != nil {
 		fields = append(fields, redemptioncode.FieldAmount)
@@ -61720,6 +61955,8 @@ func (m *RedemptionCodeMutation) Field(name string) (ent.Value, bool) {
 		return m.TierID()
 	case redemptioncode.FieldDurationMs:
 		return m.DurationMs()
+	case redemptioncode.FieldMonthly:
+		return m.Monthly()
 	case redemptioncode.FieldAmount:
 		return m.Amount()
 	case redemptioncode.FieldMaxUses:
@@ -61749,6 +61986,8 @@ func (m *RedemptionCodeMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldTierID(ctx)
 	case redemptioncode.FieldDurationMs:
 		return m.OldDurationMs(ctx)
+	case redemptioncode.FieldMonthly:
+		return m.OldMonthly(ctx)
 	case redemptioncode.FieldAmount:
 		return m.OldAmount(ctx)
 	case redemptioncode.FieldMaxUses:
@@ -61792,6 +62031,13 @@ func (m *RedemptionCodeMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDurationMs(v)
+		return nil
+	case redemptioncode.FieldMonthly:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMonthly(v)
 		return nil
 	case redemptioncode.FieldAmount:
 		v, ok := value.(string)
@@ -61974,6 +62220,9 @@ func (m *RedemptionCodeMutation) ResetField(name string) error {
 		return nil
 	case redemptioncode.FieldDurationMs:
 		m.ResetDurationMs()
+		return nil
+	case redemptioncode.FieldMonthly:
+		m.ResetMonthly()
 		return nil
 	case redemptioncode.FieldAmount:
 		m.ResetAmount()
@@ -69982,14 +70231,15 @@ type RuntimeSettingMutation struct {
 	revision                     *int64
 	addrevision                  *int64
 	registration                 *bool
-	session_ttl_ns               *int64
-	addsession_ttl_ns            *int64
 	nostr_admission              *int32
 	addnostr_admission           *int32
 	max_concurrent_turns         *int
 	addmax_concurrent_turns      *int
 	quota_concurrent_turns       *int
 	addquota_concurrent_turns    *int
+	tick_enabled                 *bool
+	tick_interval_ns             *int64
+	addtick_interval_ns          *int64
 	max_file_bytes               *int64
 	addmax_file_bytes            *int64
 	trash_retention_ns           *int64
@@ -70208,62 +70458,6 @@ func (m *RuntimeSettingMutation) ResetRegistration() {
 	m.registration = nil
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (m *RuntimeSettingMutation) SetSessionTTLNs(i int64) {
-	m.session_ttl_ns = &i
-	m.addsession_ttl_ns = nil
-}
-
-// SessionTTLNs returns the value of the "session_ttl_ns" field in the mutation.
-func (m *RuntimeSettingMutation) SessionTTLNs() (r int64, exists bool) {
-	v := m.session_ttl_ns
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSessionTTLNs returns the old "session_ttl_ns" field's value of the RuntimeSetting entity.
-// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RuntimeSettingMutation) OldSessionTTLNs(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSessionTTLNs is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSessionTTLNs requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSessionTTLNs: %w", err)
-	}
-	return oldValue.SessionTTLNs, nil
-}
-
-// AddSessionTTLNs adds i to the "session_ttl_ns" field.
-func (m *RuntimeSettingMutation) AddSessionTTLNs(i int64) {
-	if m.addsession_ttl_ns != nil {
-		*m.addsession_ttl_ns += i
-	} else {
-		m.addsession_ttl_ns = &i
-	}
-}
-
-// AddedSessionTTLNs returns the value that was added to the "session_ttl_ns" field in this mutation.
-func (m *RuntimeSettingMutation) AddedSessionTTLNs() (r int64, exists bool) {
-	v := m.addsession_ttl_ns
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetSessionTTLNs resets all changes to the "session_ttl_ns" field.
-func (m *RuntimeSettingMutation) ResetSessionTTLNs() {
-	m.session_ttl_ns = nil
-	m.addsession_ttl_ns = nil
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (m *RuntimeSettingMutation) SetNostrAdmission(i int32) {
 	m.nostr_admission = &i
@@ -70430,6 +70624,98 @@ func (m *RuntimeSettingMutation) AddedQuotaConcurrentTurns() (r int, exists bool
 func (m *RuntimeSettingMutation) ResetQuotaConcurrentTurns() {
 	m.quota_concurrent_turns = nil
 	m.addquota_concurrent_turns = nil
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (m *RuntimeSettingMutation) SetTickEnabled(b bool) {
+	m.tick_enabled = &b
+}
+
+// TickEnabled returns the value of the "tick_enabled" field in the mutation.
+func (m *RuntimeSettingMutation) TickEnabled() (r bool, exists bool) {
+	v := m.tick_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickEnabled returns the old "tick_enabled" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldTickEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickEnabled: %w", err)
+	}
+	return oldValue.TickEnabled, nil
+}
+
+// ResetTickEnabled resets all changes to the "tick_enabled" field.
+func (m *RuntimeSettingMutation) ResetTickEnabled() {
+	m.tick_enabled = nil
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (m *RuntimeSettingMutation) SetTickIntervalNs(i int64) {
+	m.tick_interval_ns = &i
+	m.addtick_interval_ns = nil
+}
+
+// TickIntervalNs returns the value of the "tick_interval_ns" field in the mutation.
+func (m *RuntimeSettingMutation) TickIntervalNs() (r int64, exists bool) {
+	v := m.tick_interval_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTickIntervalNs returns the old "tick_interval_ns" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldTickIntervalNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTickIntervalNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTickIntervalNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTickIntervalNs: %w", err)
+	}
+	return oldValue.TickIntervalNs, nil
+}
+
+// AddTickIntervalNs adds i to the "tick_interval_ns" field.
+func (m *RuntimeSettingMutation) AddTickIntervalNs(i int64) {
+	if m.addtick_interval_ns != nil {
+		*m.addtick_interval_ns += i
+	} else {
+		m.addtick_interval_ns = &i
+	}
+}
+
+// AddedTickIntervalNs returns the value that was added to the "tick_interval_ns" field in this mutation.
+func (m *RuntimeSettingMutation) AddedTickIntervalNs() (r int64, exists bool) {
+	v := m.addtick_interval_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTickIntervalNs resets all changes to the "tick_interval_ns" field.
+func (m *RuntimeSettingMutation) ResetTickIntervalNs() {
+	m.tick_interval_ns = nil
+	m.addtick_interval_ns = nil
 }
 
 // SetMaxFileBytes sets the "max_file_bytes" field.
@@ -70925,15 +71211,12 @@ func (m *RuntimeSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RuntimeSettingMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.revision != nil {
 		fields = append(fields, runtimesetting.FieldRevision)
 	}
 	if m.registration != nil {
 		fields = append(fields, runtimesetting.FieldRegistration)
-	}
-	if m.session_ttl_ns != nil {
-		fields = append(fields, runtimesetting.FieldSessionTTLNs)
 	}
 	if m.nostr_admission != nil {
 		fields = append(fields, runtimesetting.FieldNostrAdmission)
@@ -70943,6 +71226,12 @@ func (m *RuntimeSettingMutation) Fields() []string {
 	}
 	if m.quota_concurrent_turns != nil {
 		fields = append(fields, runtimesetting.FieldQuotaConcurrentTurns)
+	}
+	if m.tick_enabled != nil {
+		fields = append(fields, runtimesetting.FieldTickEnabled)
+	}
+	if m.tick_interval_ns != nil {
+		fields = append(fields, runtimesetting.FieldTickIntervalNs)
 	}
 	if m.max_file_bytes != nil {
 		fields = append(fields, runtimesetting.FieldMaxFileBytes)
@@ -70983,14 +71272,16 @@ func (m *RuntimeSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.Revision()
 	case runtimesetting.FieldRegistration:
 		return m.Registration()
-	case runtimesetting.FieldSessionTTLNs:
-		return m.SessionTTLNs()
 	case runtimesetting.FieldNostrAdmission:
 		return m.NostrAdmission()
 	case runtimesetting.FieldMaxConcurrentTurns:
 		return m.MaxConcurrentTurns()
 	case runtimesetting.FieldQuotaConcurrentTurns:
 		return m.QuotaConcurrentTurns()
+	case runtimesetting.FieldTickEnabled:
+		return m.TickEnabled()
+	case runtimesetting.FieldTickIntervalNs:
+		return m.TickIntervalNs()
 	case runtimesetting.FieldMaxFileBytes:
 		return m.MaxFileBytes()
 	case runtimesetting.FieldTrashRetentionNs:
@@ -71022,14 +71313,16 @@ func (m *RuntimeSettingMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldRevision(ctx)
 	case runtimesetting.FieldRegistration:
 		return m.OldRegistration(ctx)
-	case runtimesetting.FieldSessionTTLNs:
-		return m.OldSessionTTLNs(ctx)
 	case runtimesetting.FieldNostrAdmission:
 		return m.OldNostrAdmission(ctx)
 	case runtimesetting.FieldMaxConcurrentTurns:
 		return m.OldMaxConcurrentTurns(ctx)
 	case runtimesetting.FieldQuotaConcurrentTurns:
 		return m.OldQuotaConcurrentTurns(ctx)
+	case runtimesetting.FieldTickEnabled:
+		return m.OldTickEnabled(ctx)
+	case runtimesetting.FieldTickIntervalNs:
+		return m.OldTickIntervalNs(ctx)
 	case runtimesetting.FieldMaxFileBytes:
 		return m.OldMaxFileBytes(ctx)
 	case runtimesetting.FieldTrashRetentionNs:
@@ -71071,13 +71364,6 @@ func (m *RuntimeSettingMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetRegistration(v)
 		return nil
-	case runtimesetting.FieldSessionTTLNs:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSessionTTLNs(v)
-		return nil
 	case runtimesetting.FieldNostrAdmission:
 		v, ok := value.(int32)
 		if !ok {
@@ -71098,6 +71384,20 @@ func (m *RuntimeSettingMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetQuotaConcurrentTurns(v)
+		return nil
+	case runtimesetting.FieldTickEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickEnabled(v)
+		return nil
+	case runtimesetting.FieldTickIntervalNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTickIntervalNs(v)
 		return nil
 	case runtimesetting.FieldMaxFileBytes:
 		v, ok := value.(int64)
@@ -71173,9 +71473,6 @@ func (m *RuntimeSettingMutation) AddedFields() []string {
 	if m.addrevision != nil {
 		fields = append(fields, runtimesetting.FieldRevision)
 	}
-	if m.addsession_ttl_ns != nil {
-		fields = append(fields, runtimesetting.FieldSessionTTLNs)
-	}
 	if m.addnostr_admission != nil {
 		fields = append(fields, runtimesetting.FieldNostrAdmission)
 	}
@@ -71184,6 +71481,9 @@ func (m *RuntimeSettingMutation) AddedFields() []string {
 	}
 	if m.addquota_concurrent_turns != nil {
 		fields = append(fields, runtimesetting.FieldQuotaConcurrentTurns)
+	}
+	if m.addtick_interval_ns != nil {
+		fields = append(fields, runtimesetting.FieldTickIntervalNs)
 	}
 	if m.addmax_file_bytes != nil {
 		fields = append(fields, runtimesetting.FieldMaxFileBytes)
@@ -71213,14 +71513,14 @@ func (m *RuntimeSettingMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case runtimesetting.FieldRevision:
 		return m.AddedRevision()
-	case runtimesetting.FieldSessionTTLNs:
-		return m.AddedSessionTTLNs()
 	case runtimesetting.FieldNostrAdmission:
 		return m.AddedNostrAdmission()
 	case runtimesetting.FieldMaxConcurrentTurns:
 		return m.AddedMaxConcurrentTurns()
 	case runtimesetting.FieldQuotaConcurrentTurns:
 		return m.AddedQuotaConcurrentTurns()
+	case runtimesetting.FieldTickIntervalNs:
+		return m.AddedTickIntervalNs()
 	case runtimesetting.FieldMaxFileBytes:
 		return m.AddedMaxFileBytes()
 	case runtimesetting.FieldTrashRetentionNs:
@@ -71249,13 +71549,6 @@ func (m *RuntimeSettingMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddRevision(v)
 		return nil
-	case runtimesetting.FieldSessionTTLNs:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddSessionTTLNs(v)
-		return nil
 	case runtimesetting.FieldNostrAdmission:
 		v, ok := value.(int32)
 		if !ok {
@@ -71276,6 +71569,13 @@ func (m *RuntimeSettingMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddQuotaConcurrentTurns(v)
+		return nil
+	case runtimesetting.FieldTickIntervalNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTickIntervalNs(v)
 		return nil
 	case runtimesetting.FieldMaxFileBytes:
 		v, ok := value.(int64)
@@ -71352,9 +71652,6 @@ func (m *RuntimeSettingMutation) ResetField(name string) error {
 	case runtimesetting.FieldRegistration:
 		m.ResetRegistration()
 		return nil
-	case runtimesetting.FieldSessionTTLNs:
-		m.ResetSessionTTLNs()
-		return nil
 	case runtimesetting.FieldNostrAdmission:
 		m.ResetNostrAdmission()
 		return nil
@@ -71363,6 +71660,12 @@ func (m *RuntimeSettingMutation) ResetField(name string) error {
 		return nil
 	case runtimesetting.FieldQuotaConcurrentTurns:
 		m.ResetQuotaConcurrentTurns()
+		return nil
+	case runtimesetting.FieldTickEnabled:
+		m.ResetTickEnabled()
+		return nil
+	case runtimesetting.FieldTickIntervalNs:
+		m.ResetTickIntervalNs()
 		return nil
 	case runtimesetting.FieldMaxFileBytes:
 		m.ResetMaxFileBytes()
@@ -72141,8 +72444,6 @@ type SessionMutation struct {
 	op                         Op
 	typ                        string
 	id                         *string
-	expires_at                 *int64
-	addexpires_at              *int64
 	origin_id                  *string
 	nostr_pubkey               *string
 	security_verified_at       *int64
@@ -72310,62 +72611,6 @@ func (m *SessionMutation) OldAccountID(ctx context.Context) (v string, err error
 // ResetAccountID resets all changes to the "account_id" field.
 func (m *SessionMutation) ResetAccountID() {
 	m.account = nil
-}
-
-// SetExpiresAt sets the "expires_at" field.
-func (m *SessionMutation) SetExpiresAt(i int64) {
-	m.expires_at = &i
-	m.addexpires_at = nil
-}
-
-// ExpiresAt returns the value of the "expires_at" field in the mutation.
-func (m *SessionMutation) ExpiresAt() (r int64, exists bool) {
-	v := m.expires_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldExpiresAt returns the old "expires_at" field's value of the Session entity.
-// If the Session object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SessionMutation) OldExpiresAt(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
-	}
-	return oldValue.ExpiresAt, nil
-}
-
-// AddExpiresAt adds i to the "expires_at" field.
-func (m *SessionMutation) AddExpiresAt(i int64) {
-	if m.addexpires_at != nil {
-		*m.addexpires_at += i
-	} else {
-		m.addexpires_at = &i
-	}
-}
-
-// AddedExpiresAt returns the value that was added to the "expires_at" field in this mutation.
-func (m *SessionMutation) AddedExpiresAt() (r int64, exists bool) {
-	v := m.addexpires_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetExpiresAt resets all changes to the "expires_at" field.
-func (m *SessionMutation) ResetExpiresAt() {
-	m.expires_at = nil
-	m.addexpires_at = nil
 }
 
 // SetOriginID sets the "origin_id" field.
@@ -72991,12 +73236,9 @@ func (m *SessionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SessionMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 11)
 	if m.account != nil {
 		fields = append(fields, session.FieldAccountID)
-	}
-	if m.expires_at != nil {
-		fields = append(fields, session.FieldExpiresAt)
 	}
 	if m.origin_id != nil {
 		fields = append(fields, session.FieldOriginID)
@@ -73038,8 +73280,6 @@ func (m *SessionMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case session.FieldAccountID:
 		return m.AccountID()
-	case session.FieldExpiresAt:
-		return m.ExpiresAt()
 	case session.FieldOriginID:
 		return m.OriginID()
 	case session.FieldNostrPubkey:
@@ -73071,8 +73311,6 @@ func (m *SessionMutation) OldField(ctx context.Context, name string) (ent.Value,
 	switch name {
 	case session.FieldAccountID:
 		return m.OldAccountID(ctx)
-	case session.FieldExpiresAt:
-		return m.OldExpiresAt(ctx)
 	case session.FieldOriginID:
 		return m.OldOriginID(ctx)
 	case session.FieldNostrPubkey:
@@ -73108,13 +73346,6 @@ func (m *SessionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAccountID(v)
-		return nil
-	case session.FieldExpiresAt:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetExpiresAt(v)
 		return nil
 	case session.FieldOriginID:
 		v, ok := value.(string)
@@ -73194,9 +73425,6 @@ func (m *SessionMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *SessionMutation) AddedFields() []string {
 	var fields []string
-	if m.addexpires_at != nil {
-		fields = append(fields, session.FieldExpiresAt)
-	}
 	if m.addsecurity_verified_at != nil {
 		fields = append(fields, session.FieldSecurityVerifiedAt)
 	}
@@ -73211,8 +73439,6 @@ func (m *SessionMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *SessionMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
-	case session.FieldExpiresAt:
-		return m.AddedExpiresAt()
 	case session.FieldSecurityVerifiedAt:
 		return m.AddedSecurityVerifiedAt()
 	case session.FieldSignedInAt:
@@ -73226,13 +73452,6 @@ func (m *SessionMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *SessionMutation) AddField(name string, value ent.Value) error {
 	switch name {
-	case session.FieldExpiresAt:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddExpiresAt(v)
-		return nil
 	case session.FieldSecurityVerifiedAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -73276,9 +73495,6 @@ func (m *SessionMutation) ResetField(name string) error {
 	switch name {
 	case session.FieldAccountID:
 		m.ResetAccountID()
-		return nil
-	case session.FieldExpiresAt:
-		m.ResetExpiresAt()
 		return nil
 	case session.FieldOriginID:
 		m.ResetOriginID()

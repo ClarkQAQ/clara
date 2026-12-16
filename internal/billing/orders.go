@@ -97,7 +97,7 @@ func (s Service) Place(ctx context.Context, account string, p Purchase, token, k
 		if err != nil {
 			return err
 		}
-		o, err = s.quote(ctx, tx, settings, account, p, at, now, true)
+		o, err = s.quote(ctx, tx, settings, account, p, at, now, placeQuote)
 		if err != nil {
 			return err
 		}
@@ -174,29 +174,23 @@ func (s Service) fulfill(ctx context.Context, tx *ent.Tx, owner *ent.Account, se
 			return 0, err
 		}
 		tier, ok := settings.tier(o.Tier.ID)
-		if !ok || sub == nil || sub.TierID != tier.ID || sub.EndsAt == 0 || sub.EndsAt > at {
+		if !ok || sub == nil || sub.TierID != tier.ID || sub.EndsAt == 0 || sub.EndsAt > at || sub.EndsAt != o.StartsAt {
 			return 0, ErrSubscription
 		}
 		if err := applyTier(ctx, tx, sub, tier, at); err != nil {
 			return 0, err
 		}
 		o.Tier = tier
-		o.Operation = "renew"
-		o.StartsAt = at
-		o.EndsAt = at + o.Duration.Milliseconds()
 		o.Funds = []Allocation{{PaymentID: o.Number, Amount: o.Due}}
 		return sub.ID, tx.BillingSubscription.UpdateOneID(sub.ID).SetEndsAt(o.EndsAt).Exec(ctx)
 	}
 	if o.Operation != "renew" {
 		o.StartsAt = at
 	}
-	if o.Duration > 0 {
-		o.EndsAt = o.StartsAt + o.Duration.Milliseconds()
-	}
 	if o.Due != "0" {
 		o.Funds = append(o.Funds, Allocation{PaymentID: o.Number, Amount: o.Due})
 	}
-	input := AccountUpdate{Operation: o.Operation, TierID: o.Tier.ID, Duration: o.Duration, Permanent: o.Duration == 0}
+	input := AccountUpdate{Operation: o.Operation, TierID: o.Tier.ID, Duration: o.Duration, Monthly: o.Monthly, Permanent: !o.Monthly && o.Duration == 0}
 	if err := updateSubscription(ctx, tx, owner.ID, settings, input, at); err != nil {
 		return 0, err
 	}
@@ -204,6 +198,7 @@ func (s Service) fulfill(ctx context.Context, tx *ent.Tx, owner *ent.Account, se
 	if err != nil {
 		return 0, err
 	}
+	o.EndsAt = current.EndsAt
 	if o.Operation == "renew" {
 		err = syncRenewal(ctx, tx, owner.ID, current.EndsAt)
 	} else if !o.Automatic {
@@ -272,7 +267,7 @@ func (s Service) settlePayment(ctx context.Context, account string, result payme
 		}
 		now := s.timeNow()
 		o.State = result.State
-		if now >= o.ExpiresAt || settings.Revision != o.Revision && !o.Automatic {
+		if now >= o.ExpiresAt || settings.PaymentRevision() != o.Revision && !o.Automatic {
 			o.State = payment.Expired
 		}
 		if o.Tier.ID != "" {
@@ -293,7 +288,7 @@ func (s Service) settlePayment(ctx context.Context, account string, result payme
 			if err != nil {
 				return err
 			}
-			if !valid {
+			if !valid || o.Kind == "subscription" && o.EndsAt <= now {
 				o.State = payment.Canceled
 			}
 		}

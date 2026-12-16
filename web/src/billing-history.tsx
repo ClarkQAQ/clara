@@ -5,7 +5,7 @@ import { api } from './api'
 import { billingAmountLabel, subscriptionEndLabel, toolKindLabels, toolQuantityLabel } from './billing-display'
 import { Dialog } from './dialog'
 import { AsyncSelect, type DropdownOption } from './dropdown'
-import { DataTable, field, Filters, Pager, PanelStatus, timeValue, TimeRange, usePagination, usePanel } from './panels'
+import { DataTable, field, Filters, ListContinuation, ListStatus, mergeListRows, timeValue, TimeRange, usePagedList } from './panels'
 import { usePreferences } from './preferences'
 import type { BalanceEntry, BillingOrder } from './rpc/cloud/v1/billing_pb'
 import { StatusLabel } from './settings-components'
@@ -56,28 +56,62 @@ function AccountFilter() {
 
 type HistoryProps = {admin?: boolean; accountId?: string; code?: string; version?: number; view: 'orders' | 'balance' | 'redemptions'; actions?: ReactNode}
 
+type HistoryPage = {entries: BalanceEntry[]; orders: BillingOrder[]; nextCursor: string}
+
 export function BillingHistory({admin = false, accountId = '', code = '', version, view, actions}: HistoryProps) {
   const {timezone} = usePreferences()
   const [filter, setFilter] = useState({accountId: '', kind: '', state: '', from: 0n, until: 0n, id: '', code: ''})
   const [detail, setDetail] = useState<BalanceEntry | BillingOrder>()
-  const page = usePagination('')
+  const [revision, setRevision] = useState(0)
   const balance = view === 'balance'
   const redemptions = view === 'redemptions' || !!code
   const showAccount = admin && !accountId
   const query = {admin, accountId: accountId || filter.accountId, kind: view === 'redemptions' ? 'redeem' : filter.kind}
-  const panel = usePanel(async signal => {
+  const columns = (redemptions ? (code ? 3 : 4) : 5) + Number(showAccount)
+  async function loadPage(cursor: string, signal: AbortSignal): Promise<HistoryPage> {
     if (balance) {
       const {entries, nextCursor} = await api.listBalanceEntries({
-        ...query, from: filter.from, until: filter.until, cursor: page.cursor,
+        ...query, from: filter.from, until: filter.until, cursor,
       }, {signal})
-      return {entries, nextCursor}
+      return {entries, orders: [], nextCursor}
     }
     const {orders, nextBefore} = await api.listBillingOrders({
       ...query, excludeRedemptions: !admin && view === 'orders', code: code || filter.code,
-      state: code ? 'succeeded' : filter.state, id: filter.id, before: BigInt(page.cursor),
+      state: code ? 'succeeded' : filter.state, id: filter.id, before: BigInt(cursor),
     }, {signal})
-    return {orders, nextCursor: nextBefore ? String(nextBefore) : ''}
-  }, JSON.stringify([query, view, code, filter.code, filter.id, filter.state, String(filter.from), String(filter.until), page.cursor, version]))
+    return {orders, entries: [], nextCursor: nextBefore ? String(nextBefore) : ''}
+  }
+  const panel = usePagedList<HistoryPage, string>({
+    key: JSON.stringify([query, view, code, filter.code, filter.id, filter.state, String(filter.from), String(filter.until), revision, version]),
+    first: '',
+    async load(cursor, signal, current) {
+      const page = await loadPage(cursor, signal)
+      if (!current || !page.nextCursor) return page
+      // Refresh mutable orders through the loaded range. Ledger entries only need to overlap.
+      const known = new Set(current.entries.map(row => row.id))
+      const needsMore = (batch: HistoryPage) => balance
+        ? !batch.entries.some(row => known.has(row.id))
+        : current.orders.length > 0 && BigInt(batch.nextCursor) > BigInt(current.nextCursor)
+      let batch = page
+      while (batch.nextCursor && needsMore(batch)) {
+        const next = await loadPage(batch.nextCursor, signal)
+        if (next.nextCursor === batch.nextCursor) break
+        page.entries.push(...next.entries)
+        page.orders.push(...next.orders)
+        batch = next
+      }
+      return {...page, nextCursor: batch.nextCursor}
+    },
+    next: page => page.nextCursor,
+    merge(current, page, mode) {
+      if (mode === 'refresh' && !balance) return page
+      return {
+        entries: mergeListRows(current.entries, page.entries, mode, row => row.id),
+        orders: mergeListRows(current.orders, page.orders, mode, row => row.id),
+        nextCursor: mode === 'append' ? page.nextCursor : current.nextCursor,
+      }
+    },
+  })
   const {refresh} = panel
   useEffect(() => {
     const reload = () => void refresh(true)
@@ -107,17 +141,17 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
           from: timeValue(data, 'from', timezone, filter.from), until: timeValue(data, 'until', timezone, filter.until),
           id: field(data, 'id'), code: field(data, 'code'),
         })
-        page.reset()
+        setRevision(value => value + 1)
       }}>
       {showAccount && <AccountFilter />}
       <label>类型<select name="kind"><Options labels={balance ? balanceKindLabels : admin ? orderKindLabels : purchaseKindLabels} /></select></label>
       {!balance && <label>状态<select name="state"><Options labels={orderStateLabels} /></select></label>}
     </Filters>}
-    <PanelStatus {...panel} />
-    {panel.data?.entries && <DataTable variant="workspace" label="余额流水"
+    <ListStatus {...panel} columns={columns} />
+    {balance && panel.data && <DataTable variant="workspace" label="余额流水"
       columns={['类型', ...accountColumn, '变动金额', '变动后余额', '时间', '操作']}
-      rows={panel.data.entries.map((entry, index) => ({
-        id: [entry.accountId, entry.reference, index].join('-'),
+      rows={panel.data.entries.map(entry => ({
+        id: entry.id,
         cells: [
           <><strong>{balanceKindLabels[entry.kind] || entry.kind}</strong>{entry.modelAlias && <small>{entry.modelAlias}</small>}
             {toolKindLabels[entry.kind] && <small>{toolQuantityLabel(entry.kind, entry.quantity)}</small>}</>,
@@ -129,7 +163,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
           <button type="button" className="workspace-row-detail" onClick={() => setDetail(entry)}>详情</button>,
         ],
       }))} />}
-    {panel.data?.orders && <DataTable variant="workspace" label={redemptions ? '兑换记录' : '订单列表'}
+    {!balance && panel.data && <DataTable variant="workspace" label={redemptions ? '兑换记录' : '订单列表'}
       columns={[...(view === 'redemptions' ? ['兑换码'] : []), redemptions ? '兑换内容' : '订单', ...accountColumn, ...(redemptions ? [] : ['应付', '状态']), '时间', '操作']}
       rows={panel.data.orders.map(order => ({
         id: order.id, cells: [
@@ -144,8 +178,7 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
           <button type="button" className="workspace-row-detail" onClick={() => setDetail(order)}>详情</button>,
         ],
       }))} />}
-    <Pager variant="workspace" previous={page.previous}
-      next={panel.data?.nextCursor ? () => page.next(panel.data!.nextCursor) : undefined} />
+    <ListContinuation {...panel} columns={columns} />
     {detail && <Dialog title={'delta' in detail ? '流水详情' : '订单详情'} close={() => setDetail(undefined)} className="admin-detail">
       {'delta' in detail ? <dl className="log-fields">
         <dt>类型</dt><dd>{balanceKindLabels[detail.kind]}</dd>

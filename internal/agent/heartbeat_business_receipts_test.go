@@ -45,7 +45,7 @@ func TestHeartbeatManagedConversationReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim := requireTickClaim(t, s, "heartbeat-manage", at+s.agentTickInterval().Milliseconds())
+	claim := requireTickClaim(t, s, "heartbeat-manage", at+s.Limits().TickInterval.Milliseconds())
 	manage := s.manageTool(job{account: "one", conversation: resident.ID, turn: claim.input.ID})
 	check := func(id string, input manageInput, want bool) {
 		t.Helper()

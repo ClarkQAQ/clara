@@ -98,6 +98,13 @@ function LoadingRows({label, count = 3}: {label: string; count?: number}) {
   </div>
 }
 
+export function tickSchedule(status: ListAgentTicksResponse) {
+  if (status.disabled) return {nextAt: 0n, state: status.running ? '已停用（本次执行中）' : '已停用'}
+  if (status.running) return {nextAt: 0n, state: '执行中'}
+  if (status.paused) return {nextAt: 0n, state: '已暂停'}
+  return {nextAt: status.nextAt, state: status.nextAt ? '等待执行' : '未安排'}
+}
+
 function ActivityRuns({active, filter, hideScheduled}: {active: boolean; filter: string; hideScheduled: boolean}) {
   const {timezone} = usePreferences()
   const [history, setHistory] = useState<ActivityHistory>()
@@ -167,10 +174,11 @@ function ActivityRuns({active, filter, hideScheduled}: {active: boolean; filter:
   const moreFailed = !!history?.nextBefore && history.nextBefore === failedBefore
   const sentinel = useScrollContinuation(active && !!history?.nextBefore && !loadingMore && !moreFailed, loadMore)
   const status = history?.head
+  const schedule = status && tickSchedule(status)
   const metadata = [
     ['固定间隔', status && durationLabel(status.intervalMs)],
-    ['下次执行', status && formatAccountTime(status.paused ? 0n : status.nextAt, timezone)],
-    ['状态', status && (status.running ? '执行中' : status.paused ? '已暂停' : status.nextAt ? '等待执行' : '未安排')],
+    ['下次执行', schedule && formatAccountTime(schedule.nextAt, timezone)],
+    ['状态', schedule?.state],
   ]
   return <div className="tick-activity-view" hidden={!active}>
     {(status || !headFailed) && <dl className="tick-schedule" aria-label="心跳">

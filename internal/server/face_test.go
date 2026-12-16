@@ -35,7 +35,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 			if resident {
 				billingfixture.Enable(t, database, 0)
 			}
-			accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+			accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 			owner := seedServerAccount(t, ctx, database, "owner@face.test", false)
 			token, err := accounts.Issue(ctx, owner.ID)
 			if err != nil {

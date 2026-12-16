@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/audit"
 	"clara/internal/config"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agenttickrun"
@@ -18,6 +19,7 @@ import (
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/residentagent"
 	"clara/internal/db/entstore"
+	"clara/internal/runtimesettings"
 	"clara/internal/testutil/postgresfixture"
 	"clara/pkg/model"
 )
@@ -35,6 +37,27 @@ func testAgentTickOwner(t *testing.T) (*Service, *ent.Conversation, int64) {
 		t.Fatal(err)
 	}
 	return s, chat, at
+}
+
+func setTickSettings(t *testing.T, s *Service, enabled bool, interval time.Duration) {
+	t.Helper()
+	ctx := t.Context()
+	if s.Settings == nil {
+		settings, err := runtimesettings.Open(ctx, s.DB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Settings = settings
+	}
+	_, err := s.Settings.Update(ctx, audit.Actor{Identity: "one"}, s.Settings.Current().Revision, func(next *runtimesettings.Values) error {
+		next.Agent.TickEnabled = enabled
+		next.Agent.TickInterval = interval
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.NotifyLimitsChanged()
 }
 
 func requireTickClaim(t *testing.T, s *Service, key string, at int64) *tickClaim {
@@ -255,12 +278,14 @@ func TestAgentTickFollowsSettleAgainstClaimedRevisions(t *testing.T) {
 func TestAgentTickRecoveryAndHistory(t *testing.T) {
 	s, chat, at := testAgentTickOwner(t)
 	ctx := t.Context()
-	s.TickInterval = 10 * time.Minute
-	if err := s.capAgentTickSchedules(ctx); err != nil {
-		t.Fatal(err)
+	previous := s.Limits().TickInterval
+	const interval = 10 * time.Minute
+	setTickSettings(t, s, true, interval)
+	if applied, err := s.syncAgentTickSchedules(ctx, previous); err != nil || applied != interval {
+		t.Fatalf("updated interval = %s, %v", applied, err)
 	}
 	status, err := s.ListAgentTicks(ctx, "one", 0)
-	if err != nil || status.Interval != s.TickInterval || status.NextAt != at+s.TickInterval.Milliseconds() {
+	if err != nil || status.Interval != interval || status.NextAt != at+interval.Milliseconds() {
 		t.Fatalf("shortened default interval not applied: %+v, %v", status, err)
 	}
 	at = status.NextAt
@@ -288,7 +313,7 @@ func TestAgentTickRecoveryAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	countTest(t, 2, stateEvents)
-	status = requireTickStatus(t, s, at+100+s.TickInterval.Milliseconds(), "interrupted", "server_restarted")
+	status = requireTickStatus(t, s, at+100+interval.Milliseconds(), "interrupted", "server_restarted")
 	if status.Running {
 		t.Fatalf("recovered Tick still running: %+v", status)
 	}
@@ -322,15 +347,84 @@ func TestAgentTickRecoveryAndHistory(t *testing.T) {
 
 }
 
-func TestAgentTickHistoryRetention(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { checkAgentTickHistoryRetention(t, testService(t)) })
+func testAgentTickDatabases(t *testing.T, check func(*testing.T, *Service)) {
+	t.Helper()
+	t.Run("SQLite", func(t *testing.T) { check(t, testService(t)) })
 	t.Run("PostgreSQL", func(t *testing.T) {
 		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
 		database, err := entstore.Initialize(t.Context(), entstore.Config{DataRoot: cfg.DataRoot, DatabaseURL: postgresfixture.DSN(t)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkAgentTickHistoryRetention(t, testServiceWithDatabase(t, database, cfg))
+		check(t, testServiceWithDatabase(t, database, cfg))
+	})
+}
+
+func TestAgentTickHistoryRetention(t *testing.T) {
+	testAgentTickDatabases(t, checkAgentTickHistoryRetention)
+}
+
+func TestAgentTickRuntimeSettings(t *testing.T) {
+	testAgentTickDatabases(t, func(t *testing.T, s *Service) {
+		ctx := t.Context()
+		const interval = 20 * time.Minute
+		setTickSettings(t, s, true, interval)
+		select {
+		case <-s.tickWake:
+		default:
+			t.Fatal("runtime settings did not wake the Tick scheduler")
+		}
+		if _, err := s.Clara.Ensure(ctx, "one"); err != nil {
+			t.Fatal(err)
+		}
+		at := now()
+		if err := s.initializeAgentTickSchedules(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+		setTickSettings(t, s, true, time.Hour)
+		if applied, err := s.syncAgentTickSchedules(ctx, interval); err != nil || applied != time.Hour {
+			t.Fatalf("extended interval = %s, %v", applied, err)
+		}
+		at += interval.Milliseconds()
+		claim := requireTickClaim(t, s, "before-disable", at)
+		if claim.input.Interval != time.Hour {
+			t.Fatalf("claimed with stale interval %s", claim.input.Interval)
+		}
+
+		// Leave the scheduler's snapshot stale between the settings commit and publication.
+		writer, err := runtimesettings.Open(ctx, s.DB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const shortened = 5 * time.Minute
+		saved, err := writer.Update(ctx, audit.Actor{Identity: "one"}, writer.Current().Revision, func(next *runtimesettings.Values) error {
+			next.Agent.TickEnabled = false
+			next.Agent.TickInterval = shortened
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := tickResidentResult{Acted: true, tickOrganizationReport: tickOrganizationReport{NextAfter: interval}}
+		if err := s.finishAgentTick(ctx, claim, result, nil, at); err != nil {
+			t.Fatal(err)
+		}
+		if next, err := s.claimAgentTick(ctx, "one", "after-disable", at+time.Hour.Milliseconds()); err != nil || next != nil {
+			t.Fatalf("claimed a disabled Tick: %+v, %v", next, err)
+		}
+		s.Settings.PublishCommitted(saved)
+		status := requireTickStatus(t, s, 0, "committed", "organization_completed")
+		if !status.Disabled || status.Paused || status.Running || status.Interval != shortened {
+			t.Fatalf("disabled Tick status: %+v", status)
+		}
+		if applied, err := s.syncAgentTickSchedules(ctx, time.Hour); err != nil || applied != 0 {
+			t.Fatalf("disabled interval = %s, %v", applied, err)
+		}
+		setTickSettings(t, s, true, time.Hour)
+		if applied, err := s.syncAgentTickSchedules(ctx, 0); err != nil || applied != time.Hour {
+			t.Fatalf("resumed interval = %s, %v", applied, err)
+		}
+		requireTickStatus(t, s, at+shortened.Milliseconds(), "committed", "organization_completed")
 	})
 }
 
@@ -417,17 +511,24 @@ func checkAgentTickHistoryRetention(t *testing.T, s *Service) {
 }
 
 func TestAgentTickSchedulerProcessesRequestedSubscription(t *testing.T) {
-	s, _, _ := testAgentTickOwner(t)
+	s, _, at := testAgentTickOwner(t)
 	ctx, stop := context.WithCancel(t.Context())
+	requireTickClaim(t, s, "interrupted", at+s.Limits().TickInterval.Milliseconds())
+	setTickSettings(t, s, false, time.Hour)
+	follow, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: "go releases"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow.Target = "go updates"
+	if _, err := s.PutTickSubscription(ctx, "one", follow); err != nil {
+		t.Fatal(err)
+	}
 	var worker sync.WaitGroup
 	worker.Go(func() { s.RunAgentTicks(ctx) })
 	t.Cleanup(func() {
 		stop()
 		worker.Wait()
 	})
-	if _, err := s.PutTickSubscription(ctx, "one", TickSubscription{Target: "go releases"}); err != nil {
-		t.Fatal(err)
-	}
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
 	check := time.NewTicker(5 * time.Millisecond)
@@ -437,7 +538,15 @@ func TestAgentTickSchedulerProcessesRequestedSubscription(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(status.Runs) != 0 && !status.Running {
+		if status.Disabled && !status.Running {
+			if status.NextAt != 0 || len(status.Runs) != 1 || status.Runs[0].Reason != "server_restarted" {
+				t.Fatalf("startup recovery while disabled: %+v", status)
+			}
+			if claim, err := s.claimAgentTick(ctx, "one", "disabled-follow", now()); err != nil || claim != nil {
+				t.Fatalf("claimed follow while disabled: %+v, %v", claim, err)
+			}
+			setTickSettings(t, s, true, time.Hour)
+		} else if len(status.Runs) == 2 && !status.Running {
 			run := status.Runs[0]
 			if run.Trigger != "subscription" || run.State != "discarded" || run.Reason != "no_update" || run.WebReason != "" || run.OrganizationState != "unchanged" {
 				t.Fatalf("unexpected completed Tick: %+v", run)

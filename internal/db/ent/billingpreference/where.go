@@ -79,6 +79,11 @@ func RenewalDurationMs(v int64) predicate.BillingPreference {
 	return predicate.BillingPreference(sql.FieldEQ(FieldRenewalDurationMs, v))
 }
 
+// RenewalMonthly applies equality check predicate on the "renewal_monthly" field. It's identical to RenewalMonthlyEQ.
+func RenewalMonthly(v bool) predicate.BillingPreference {
+	return predicate.BillingPreference(sql.FieldEQ(FieldRenewalMonthly, v))
+}
+
 // RenewalStatus applies equality check predicate on the "renewal_status" field. It's identical to RenewalStatusEQ.
 func RenewalStatus(v string) predicate.BillingPreference {
 	return predicate.BillingPreference(sql.FieldEQ(FieldRenewalStatus, v))
@@ -392,6 +397,16 @@ func RenewalDurationMsLT(v int64) predicate.BillingPreference {
 // RenewalDurationMsLTE applies the LTE predicate on the "renewal_duration_ms" field.
 func RenewalDurationMsLTE(v int64) predicate.BillingPreference {
 	return predicate.BillingPreference(sql.FieldLTE(FieldRenewalDurationMs, v))
+}
+
+// RenewalMonthlyEQ applies the EQ predicate on the "renewal_monthly" field.
+func RenewalMonthlyEQ(v bool) predicate.BillingPreference {
+	return predicate.BillingPreference(sql.FieldEQ(FieldRenewalMonthly, v))
+}
+
+// RenewalMonthlyNEQ applies the NEQ predicate on the "renewal_monthly" field.
+func RenewalMonthlyNEQ(v bool) predicate.BillingPreference {
+	return predicate.BillingPreference(sql.FieldNEQ(FieldRenewalMonthly, v))
 }
 
 // RenewalStatusEQ applies the EQ predicate on the "renewal_status" field.

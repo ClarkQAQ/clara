@@ -66,6 +66,7 @@ func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.Li
 		return nil, err
 	}
 	filter := requestFilter(req.Msg.Filter)
+	filter.HistoryOnly = req.Msg.HistoryOnly
 	if err := prepareRequestLogFilter(&filter, req.Msg.Before, req.Msg.Timezone, req.Msg.CalendarEnd); err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -73,7 +74,10 @@ func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.Li
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.ListRequestLogsResponse{Cursor: data.Cursor, NextBefore: data.Next, Stats: asRequestStats(data)}
+	msg := &v1.ListRequestLogsResponse{Cursor: data.Cursor, NextBefore: data.Next}
+	if !filter.HistoryOnly {
+		msg.Stats = asRequestStats(data)
+	}
 	var ids []string
 	for _, entries := range [][]requestlog.Entry{data.Entries, data.Running} {
 		for _, item := range entries {

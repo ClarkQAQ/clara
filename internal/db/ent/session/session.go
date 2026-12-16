@@ -14,8 +14,6 @@ const (
 	FieldID = "digest"
 	// FieldAccountID holds the string denoting the account_id field in the database.
 	FieldAccountID = "account_id"
-	// FieldExpiresAt holds the string denoting the expires_at field in the database.
-	FieldExpiresAt = "expires_at"
 	// FieldOriginID holds the string denoting the origin_id field in the database.
 	FieldOriginID = "origin_id"
 	// FieldNostrPubkey holds the string denoting the nostr_pubkey field in the database.
@@ -84,7 +82,6 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldAccountID,
-	FieldExpiresAt,
 	FieldOriginID,
 	FieldNostrPubkey,
 	FieldSecurityVerifiedAt,
@@ -143,11 +140,6 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByAccountID orders the results by the account_id field.
 func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAccountID, opts...).ToFunc()
-}
-
-// ByExpiresAt orders the results by the expires_at field.
-func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldExpiresAt, opts...).ToFunc()
 }
 
 // ByOriginID orders the results by the origin_id field.

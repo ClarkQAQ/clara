@@ -37,8 +37,9 @@
   padding: 28px 32px 48px;
   scrollbar-gutter: stable both-edges;
 }
+.settings-content.billing-page { --settings-content-max-width: 832px; }
 .settings-content.admin-content,
-.settings-content.billing-page {
+.settings-content.billing-page:has(.billing-history) {
   --settings-content-max-width: 1160px;
 }
 .settings-content.admin-content.admin-compact-content {
@@ -178,8 +179,8 @@
 }
 .settings-content select {
   border-radius: 20px;
-  padding: 5px 12px;
-  background: transparent;
+  padding-block: 5px;
+  background-color: transparent;
 }
 .settings-content .speech-voice-select { max-width: 100%; }
 .settings-content .appearance-settings .icon {

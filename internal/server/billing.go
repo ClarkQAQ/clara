@@ -13,13 +13,28 @@ import (
 	"connectrpc.com/connect"
 )
 
-const unlimitedSubscriptionDuration = "unlimited"
+const (
+	unlimitedSubscriptionDuration = "unlimited"
+	monthlySubscriptionDuration   = "monthly"
+)
 
-func subscriptionDuration(duration time.Duration) string {
+func subscriptionTerm(duration time.Duration, monthly bool) string {
+	if monthly {
+		return monthlySubscriptionDuration
+	}
 	if duration == 0 {
 		return unlimitedSubscriptionDuration
 	}
 	return duration.String()
+}
+
+func subscriptionOverride(term string) (time.Duration, error) {
+	switch term {
+	case "", monthlySubscriptionDuration, unlimitedSubscriptionDuration:
+		return 0, nil
+	default:
+		return parseRuntimeDuration(term, "subscription_duration")
+	}
 }
 
 func (s *Server) billingService() billing.Service {
@@ -63,16 +78,14 @@ func (s *Server) UpdateAccountBilling(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	input := req.Msg
-	var duration time.Duration
-	if input.Duration != "" && input.Duration != unlimitedSubscriptionDuration {
-		duration, err = parseRuntimeDuration(input.Duration, "subscription_duration")
-		if err != nil {
-			return nil, connectError(connect.CodeInvalidArgument, err)
-		}
+	duration, err := subscriptionOverride(input.Duration)
+	if err != nil {
+		return nil, connectError(connect.CodeInvalidArgument, err)
 	}
 	overview, err := s.billingService().UpdateAccount(ctx, actor, input.AccountId, billing.AccountUpdate{
 		IdempotencyKey: input.IdempotencyKey, Operation: input.Operation, TierID: input.TierId,
-		Duration: duration, BalanceDelta: input.BalanceDelta, Permanent: input.Duration == unlimitedSubscriptionDuration,
+		Duration: duration, BalanceDelta: input.BalanceDelta,
+		Permanent: input.Duration == unlimitedSubscriptionDuration, Monthly: input.Duration == monthlySubscriptionDuration,
 	})
 	if err != nil {
 		return nil, s.billingError(ctx, err)
@@ -94,7 +107,8 @@ func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.
 	}
 	input := req.Msg.GetFilter()
 	filter := requestlog.Filter{
-		From: input.GetFrom(), Until: input.GetUntil(), Model: input.GetModel(), State: input.GetState(), Source: input.GetSource(), Kind: input.GetKind(),
+		HistoryOnly: req.Msg.HistoryOnly,
+		From:        input.GetFrom(), Until: input.GetUntil(), Model: input.GetModel(), State: input.GetState(), Source: input.GetSource(), Kind: input.GetKind(),
 	}
 	switch filter.Source {
 	case "", "agent", "api", "tool", "other":
@@ -108,7 +122,10 @@ func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.ListMyRequestLogsResponse{NextBefore: data.Next, Stats: asRequestStats(data)}
+	msg := &v1.ListMyRequestLogsResponse{NextBefore: data.Next}
+	if !filter.HistoryOnly {
+		msg.Stats = asRequestStats(data)
+	}
 	for _, entry := range data.Running {
 		msg.Running = append(msg.Running, asMyRequestLog(entry))
 	}
@@ -144,7 +161,7 @@ func asBillingOverview(value billing.Overview) *v1.BillingOverview {
 			return nil
 		}
 		return &v1.BillingSubscription{
-			Name: current.TierName, TierId: current.TierID, BalanceOnly: current.BalanceOnly, StartsAt: current.StartsAt, EndsAt: current.EndsAt, Unlimited: current.Unlimited, Active: current.Active,
+			Name: current.TierName, TierId: current.TierID, BalanceOnly: current.BalanceOnly, StartsAt: current.StartsAt, EndsAt: current.EndsAt, Unlimited: current.Unlimited, Active: current.Active, Monthly: current.Monthly,
 		}
 	}
 	result.Subscription = asSubscription(value.Subscription)
@@ -165,7 +182,7 @@ func asAdminBillingOverview(value billing.Overview) *v1.AdminBillingOverview {
 	result := &v1.AdminBillingOverview{Billing: asBillingOverview(value)}
 	if current := value.Subscription; current != nil {
 		result.SubscriptionId, result.TierId = current.ID, current.TierID
-		result.DefaultDuration = subscriptionDuration(current.DefaultDuration)
+		result.DefaultDuration = subscriptionTerm(current.DefaultDuration, current.Monthly)
 	}
 	for _, window := range value.Windows {
 		result.Windows = append(result.Windows, &v1.AdminQuotaWindowState{

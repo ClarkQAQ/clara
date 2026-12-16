@@ -18,7 +18,7 @@ func wireCode(c *ent.RedemptionCode) *v1.RedemptionCode {
 		ExpiresAt: c.ExpiresAt, CreatedAt: c.CreatedAt, Disabled: c.Disabled,
 	}
 	if c.TierID != "" {
-		result.Duration = subscriptionDuration(time.Duration(c.DurationMs) * time.Millisecond)
+		result.Duration = subscriptionTerm(time.Duration(c.DurationMs)*time.Millisecond, c.Monthly)
 	}
 	return result
 }
@@ -32,16 +32,14 @@ func (s *Server) CreateRedemptionCode(ctx context.Context, req *connect.Request[
 	if c == nil {
 		return nil, s.billingError(ctx, billing.ErrCodeInvalid)
 	}
+	duration, err := subscriptionOverride(c.Duration)
+	if err != nil {
+		return nil, connectError(connect.CodeInvalidArgument, err)
+	}
 	input := billing.Code{
 		Code: c.Code, TierID: c.TierId, Amount: c.Amount,
+		Duration: duration, Monthly: c.Duration == monthlySubscriptionDuration, Permanent: c.Duration == unlimitedSubscriptionDuration,
 		MaxUses: c.MaxUses, PerAccount: c.PerAccount, ExpiresAt: c.ExpiresAt,
-	}
-	if c.Duration != "" {
-		input.Duration, err = parseCatalogDuration(c.Duration)
-		if err != nil {
-			return nil, connectError(connect.CodeInvalidArgument, err)
-		}
-		input.Permanent = input.Duration == 0
 	}
 	row, err := s.billingService().CreateCode(ctx, actor, input)
 	if err != nil {
@@ -88,7 +86,7 @@ func wireOrder(o billing.Order) *v1.BillingOrder {
 		StartsAt: o.StartsAt, EndsAt: o.EndsAt,
 	}
 	if o.Tier.ID != "" {
-		result.Duration = subscriptionDuration(o.Duration)
+		result.Duration = subscriptionTerm(o.Duration, o.Monthly)
 	}
 	for _, r := range o.Refunds {
 		result.Refunds = append(result.Refunds, &v1.BillingRefund{PaymentId: r.PaymentID, Amount: r.Amount, State: r.State})

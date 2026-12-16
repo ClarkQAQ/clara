@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { PureComponent, createRef, useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
@@ -6,8 +6,9 @@ import { AdminRefreshButton, type AdminHeading } from './admin-components'
 import { requestKindLabels } from './billing-display'
 import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
-import type { AccountReference, AuditEntry, LogFilter, RequestLog } from './rpc/cloud/v1/observability_pb'
-import { DataTable, EditDialog, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import type { AccountReference, AuditEntry, ListRequestLogsResponse, LogFilter, RequestLog } from './rpc/cloud/v1/observability_pb'
+import { DataTable, EditDialog, field, Filters, ListContinuation, ListStatus, mergeListRows, PanelStatus, TimeRange, timeValue, usePagedList, usePanel } from './panels'
+import { loadRequestHistory, mergeRequestHistory } from './request-history'
 import { usePreferences } from './preferences'
 import { Dialog } from './workspace'
 import { AccountInfo, AccountLink } from './admin-account-ref'
@@ -45,14 +46,12 @@ function useLogFilters() {
   const {timezone} = usePreferences()
   const [filter,setFilter]=useState(initialFilter)
   const [version,setVersion]=useState(0)
-  const page=usePagination(0n)
   function apply(data:FormData) {
     setFilter({from:timeValue(data,'from',timezone,filter.from),until:timeValue(data,'until',timezone,filter.until),account:field(data,'account'),model:field(data,'model'),
       state:field(data,'state'),actor:field(data,'actor'),action:field(data,'action'),kind:field(data,'kind')})
-    page.reset()
     setVersion(value=>value+1)
   }
-  return {timezone,filter,page,key:version+':'+page.cursor,apply}
+  return {timezone,filter,key:String(version),apply}
 }
 
 function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void;refresh:()=>Promise<void>}) {
@@ -82,11 +81,60 @@ function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void
   </EditDialog>
 }
 
+type HistoryProps = {
+  data: ListRequestLogsResponse
+  details: (entry: RequestLog) => void
+  account: (account: AccountReference) => void
+}
+type ScrollAnchor = {scroller: HTMLElement; row: Element; top: number}
+
+class RequestHistory extends PureComponent<HistoryProps> {
+  private table = createRef<HTMLDivElement>()
+
+  getSnapshotBeforeUpdate(previous: HistoryProps): ScrollAnchor | null {
+    const table = this.table.current
+    if (!table || previous.data.running === this.props.data.running) return null
+    const scroller = table.closest<HTMLElement>('.page-content')
+    if (!scroller) return null
+    const top = scroller.getBoundingClientRect().top
+    if (table.getBoundingClientRect().top >= top) return null
+    const rows = table.querySelector('tbody')?.rows
+    if (!rows) return null
+    let low = 0
+    let high = rows.length
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (rows[mid].getBoundingClientRect().bottom <= top) low = mid + 1
+      else high = mid
+    }
+    const row = rows[low]
+    return row ? {scroller, row, top: row.getBoundingClientRect().top} : null
+  }
+
+  componentDidUpdate(_props: HistoryProps, _state: unknown, anchor: ScrollAnchor | null) {
+    if (anchor?.row.isConnected) anchor.scroller.scrollTop += anchor.row.getBoundingClientRect().top - anchor.top
+  }
+
+  render() {
+    const {data, details, account} = this.props
+    return <div ref={this.table}>
+      <RequestTable label="历史请求列表" entries={data.entries} details={details} account={account} />
+    </div>
+  }
+}
+
 export function Requests({heading}: {heading: AdminHeading}) {
-  const {timezone,filter,page,key,apply}=useLogFilters()
+  const {timezone,filter,key,apply}=useLogFilters()
   const [calendarEnd,setCalendarEnd]=useState('')
-  const panel=usePanel(async signal=>({timezone, value: await api.listRequestLogs({filter,before:page.cursor,timezone,calendarEnd},{signal})}),key+':'+calendarEnd+':'+timezone)
-  const data=panel.data?.timezone===timezone?panel.data.value:undefined
+  const panel = usePagedList<ListRequestLogsResponse, bigint>({
+    key: key + ':' + calendarEnd + ':' + timezone,
+    first: 0n,
+    load: (before, signal, current) => loadRequestHistory(before, current, cursor =>
+      api.listRequestLogs({filter, before: cursor, timezone, calendarEnd, historyOnly: !!cursor}, {signal})),
+    next: page => page.nextBefore,
+    merge: mergeRequestHistory,
+  })
+  const data = panel.data
   const [clear,setClear]=useState(false)
   const [retention,setRetention]=useState(false)
   const [selection,setDetail]=useState<RequestLog>()
@@ -119,7 +167,7 @@ export function Requests({heading}: {heading: AdminHeading}) {
             retryDelay=500
             cursor=event.cursor
             if (event.reset) {
-              await panel.refresh(true)
+              await panel.refresh()
               if (snapshot.current && snapshot.current.cursor>cursor) cursor=snapshot.current.cursor
               break
             }
@@ -171,11 +219,11 @@ export function Requests({heading}: {heading: AdminHeading}) {
       <label>类型<select name="kind"><option value="">全部</option>{Object.entries(requestKindLabels).map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}</select></label>
       <label>状态<select name="state"><option value="">全部</option>{Object.entries(requestStates).filter(([id])=>id!=='running').map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
     </Filters>
-    <PanelStatus {...panel} />
+    <ListStatus {...panel} columns={11} />
     {stats && <>
       <div className="log-stats">{[
         ['请求数',stats.count.toLocaleString()],['成功率',stats.count?(Number(stats.succeeded)*100/Number(stats.count)).toFixed(1)+'%':'—'],
-        ['P95 延迟',stats.count?stats.p95Ms.toLocaleString()+' ms':'—'],['已上报 token',stats.tokens.toLocaleString()],
+        ['P95 延迟',stats.count?stats.p95Ms.toLocaleString()+' ms':'—'],['已使用 Token',stats.tokens.toLocaleString()],
       ].map(([name,value])=><div key={name}><small>{name}</small><strong>{value}</strong></div>)}</div>
       <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} timezone={timezone} change={setCalendarEnd} />
     </>}
@@ -186,8 +234,8 @@ export function Requests({heading}: {heading: AdminHeading}) {
         <RequestTable label="进行中的请求列表" entries={data.running} details={setDetail} account={setAccount} speeds={speeds} empty="暂无进行中的请求" />
       </SettingsGroup>
       <SettingsGroup title="历史请求" className="admin-request-history">
-        <RequestTable label="历史请求列表" entries={data.entries} details={setDetail} account={setAccount} speeds={speeds} />
-        <Pager variant="workspace" previous={page.previous} next={data.nextBefore?()=>page.next(data.nextBefore):undefined} />
+        <RequestHistory data={data} details={setDetail} account={setAccount} />
+        <ListContinuation {...panel} columns={11} />
       </SettingsGroup>
     </>}
     {detail && <RequestDetail entry={detail} account={setAccount} close={()=>setDetail(undefined)} />}
@@ -207,7 +255,6 @@ export function Requests({heading}: {heading: AdminHeading}) {
       description: <p>永久清除 {filter.from ? formatAccountTime(filter.from, timezone) : '最早记录'} 至 {formatAccountTime(filter.until, timezone)} 之间的已结束请求？</p>,
       run: async () => {
         await api.clearRequestLogs({from: filter.from, until: filter.until})
-        page.reset()
         await panel.refresh()
       },
     }} />}
@@ -216,8 +263,13 @@ export function Requests({heading}: {heading: AdminHeading}) {
 }
 
 export function Audit({heading}: {heading: AdminHeading}) {
-  const {timezone,filter,page,key,apply}=useLogFilters()
-  const panel=usePanel(signal=>api.listAudit({filter,before:page.cursor},{signal}),key)
+  const {timezone,filter,key,apply}=useLogFilters()
+  const panel = usePagedList({
+    key, first: 0n,
+    load: (before, signal) => api.listAudit({filter, before}, {signal}),
+    next: page => page.nextBefore,
+    merge: (current, page, mode) => ({...page, entries: mergeListRows(current.entries, page.entries, mode, row => row.sequence)}),
+  })
   const [detail,setDetail]=useState<AuditEntry>()
   const [account,setAccount]=useState<AccountReference>()
   const [retention,setRetention]=useState(false)
@@ -236,7 +288,7 @@ export function Audit({heading}: {heading: AdminHeading}) {
       <TimeRange from={filter.from} until={filter.until} endLabel="结束时间（不含，导出时必填）" />
       <label>动作<input name="action" placeholder="例如 account.update" /></label>
     </Filters>
-    <PanelStatus {...panel} />
+    <ListStatus {...panel} columns={6} />
     {panel.data && <DataTable variant="workspace" label="审计记录列表" columns={['时间','动作','操作人','目标','结果','操作']}
       rows={panel.data.entries.map(item => ({id: String(item.sequence), cells: [
         formatAccountTime(item.createdAt, timezone),
@@ -248,7 +300,7 @@ export function Audit({heading}: {heading: AdminHeading}) {
         <StatusLabel tone={item.result === 'succeeded' ? 'success' : 'neutral'}>{item.result === 'succeeded' ? '成功' : item.result}</StatusLabel>,
         <button type="button" className="workspace-row-detail" onClick={() => setDetail(item)}>查看详情</button>,
       ]}))} />}
-    <Pager variant="workspace" previous={page.previous} next={panel.data?.nextBefore?()=>page.next(panel.data!.nextBefore):undefined} />
+    <ListContinuation {...panel} columns={6} />
     {detail && <Dialog title="审计详情" close={()=>setDetail(undefined)}><div className="work-form admin-detail">
       <SettingsGroup title="操作信息" headingLevel="h3">
         <dl className="log-fields">

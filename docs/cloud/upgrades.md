@@ -32,6 +32,14 @@ Cloud initializes the current Ent schema on startup and applies supported schema
 
 If the new release changes persisted data in a way the previous binary cannot read, restore the matching database, blobs, and configuration before restarting the previous version.
 
+### Sign-in sessions
+
+New and active sign-in sessions no longer expire. On the first startup, Cloud removes sessions that have already expired and discards the old session lifetime setting. Importing an older settings backup ignores that setting. Update Connect clients to remove references to `RuntimeAccountSettings.session_ttl` and `Session.expires_at`.
+
+### Personal Agent heartbeats
+
+Keep `AGENT_TICK_INTERVAL` set for the first startup after upgrading to preserve a custom interval. Cloud imports it once, including on installations that already have runtime settings. Without a configured interval, Cloud uses `2h`. After startup, you can remove the variable and manage heartbeats in **Administration → Runtime settings → Agent**. Importing an older backup that lacks heartbeat settings preserves the destination's interval and switch.
+
 ### Search, speech, and document recognition
 
 Cloud now checks the account entitlement and the selected [tool channel](configuration.md#tool-channels) instance. The deployment-wide switches have been removed. An enabled instance assigned to an account becomes available immediately on upgrade, even if its previous deployment switch was off. Earlier backups remain readable and their old switches are ignored. Existing instance settings and assignments are preserved.

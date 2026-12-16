@@ -156,8 +156,8 @@ enum SessionClientType {
 message Session {
   // ID for revoking the session.
   string id = 1;
-  // Session expiration in Unix milliseconds.
-  int64 expires_at = 2;
+  reserved 2;
+  reserved "expires_at";
   // Whether this session issued the request.
   bool current = 3;
   // Client that created this session.
@@ -181,7 +181,7 @@ message ListSessionsRequest {}
 
 // Current account's session list.
 message ListSessionsResponse {
-  // Unexpired sessions, latest expiration first.
+  // Active sessions, most recent sign-in first.
   repeated Session sessions = 1;
   // Trusted devices, including those without an active session.
   repeated TrustedDevice trusted_devices = 2;
@@ -376,7 +376,7 @@ message IssueLoginLinkRequest {
 message IssueLoginLinkResponse {
   // Single-use authorization that can be exchanged for a session.
   string grant = 1;
-  // Expiration in Unix milliseconds. Valid for up to five minutes, bounded by the issuer's session expiration.
+  // Expiration in Unix milliseconds. Valid for five minutes.
   int64 expires_at = 2;
 }
 

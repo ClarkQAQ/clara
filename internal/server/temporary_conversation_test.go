@@ -3,7 +3,6 @@ package server
 import (
 	"log/slog"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -23,7 +22,7 @@ func TestTemporaryConversationRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	app := Server{Auth: accounts, Agents: agent.New(database, nil, nil, agent.Demo{}, 1, slog.Default()), Log: slog.Default()}
 	issue := func(email string) string {
 		t.Helper()

@@ -15,11 +15,21 @@ test('catalog refresh preserves the runtime independently of ordinary effort sup
     const choice = {alias: 'reasoning', effort: 'low', runtimeMode: mode}
     expect(resolveModelChoice(choice, catalog)).toEqual(choice)
     expect(resolveModelChoice({...choice, alias: 'plain'}, catalog)).toEqual({alias: 'plain', effort: '', runtimeMode: mode})
-    expect(resolveModelChoice({...choice, alias: 'removed'}, catalog)).toEqual({alias: '', effort: '', runtimeMode: mode})
+    expect(resolveModelChoice({...choice, alias: 'removed'}, catalog)).toEqual({alias: 'plain', effort: '', runtimeMode: mode})
     expect(runtimeMode(mode)).toBe(mode)
   }
   expect(runtimeMode('high')).toBe('')
   expect(runtimeMode(undefined)).toBe('')
+})
+
+test('tier changes fall back to the first available model and clear stale effort', () => {
+  const saved = {alias: 'paid', effort: 'high'}
+  const allowed = create(ListModelsResponseSchema, {
+    defaultAlias: 'basic', models: [{alias: 'basic', reasoningEfforts: ['high']}, {alias: 'other'}],
+  })
+  expect(resolveModelChoice(saved, allowed)).toEqual({alias: 'basic', effort: ''})
+  expect(resolveModelChoice(saved, create(ListModelsResponseSchema))).toEqual({alias: '', effort: ''})
+  expect(resolveModelChoice(saved, undefined)).toEqual(saved)
 })
 
 test('picker visibility and outgoing runtime respect both independent switches', () => {

@@ -43,7 +43,7 @@ test('browser identity stays stable across sign-in and sign-out', () => withStor
 test('a delayed response cannot restore a replaced token', () => withStorage(async () => {
   let returnOldValidation!: () => void
   const delayed = new Promise<void>(resolve => {returnOldValidation = resolve})
-  const invalid = new Error('The candidate is expired')
+  const invalid = new Error('The candidate was revoked')
   let checks = 0
   const prior = storeBrowserSession('prior', async () => {
     if (++checks > 1) throw invalid

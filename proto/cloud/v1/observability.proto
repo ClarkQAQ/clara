@@ -209,6 +209,8 @@ message ListRequestLogsRequest {
   string timezone = 3;
   // Calendar aggregation end date in YYYY-MM-DD format. Aggregation covers at most 365 days.
   string calendar_end = 4;
+  // Return the completed page only, skipping the active snapshot, stream cursor and aggregates.
+  bool history_only = 5;
 }
 
 // ListRequestLogsResponse returns active requests, completed requests, and aggregates.

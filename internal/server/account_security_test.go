@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"clara/internal/auth"
 	"clara/internal/config"
@@ -26,7 +25,7 @@ func TestBrowserLoginReplacesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}
+	cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
 	app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
 	site := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(site.Close)
@@ -59,7 +58,7 @@ func TestBrowserLoginReplacesSession(t *testing.T) {
 		}
 		active := 0
 		for _, session := range listed.Msg.Sessions {
-			if session.ClientType != v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER || session.Browser != "Chrome" || session.Platform != "macos" || session.SignedInAt == 0 || session.ExpiresAt <= session.SignedInAt {
+			if session.ClientType != v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER || session.Browser != "Chrome" || session.Platform != "macos" || session.SignedInAt == 0 {
 				t.Fatalf("session metadata: %v", session)
 			}
 			if session.Current {
@@ -95,7 +94,7 @@ func TestAccountSecurityConnect(t *testing.T) {
 	}))
 	t.Cleanup(provider.Close)
 	cfg := config.Env{
-		Registration: true, SessionTTL: time.Hour, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey,
+		Registration: true, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey,
 		OIDCProviders: "fixture|" + provider.URL + "|fixture|secret",
 	}
 	accounts := auth.Service{DB: db, Config: cfg}

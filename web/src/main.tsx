@@ -28,7 +28,7 @@ import { assertPasskey, passkeyError, supportsPasskeys, type SecurityReturn } fr
 import { NostrDialog, nostrLogin } from './nostr-auth'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
 import { ManagementNavigation, settingsNavGroups, settingsTitle } from './settings-navigation'
-import { isManagementPath, isSecuritySubpage, isSubscriptionTab, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath, type SettingsSection } from './settings-route'
+import { isManagementPath, isSecuritySubpage, isBillingSection, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath, type SettingsSection } from './settings-route'
 import { AppNotices } from './app-notices'
 import { PwaProvider, PwaSettings, usePwaUpdateGuard } from './pwa'
 import { UploadTasksProvider, WorkspaceUploads } from './upload-tasks'
@@ -416,9 +416,10 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
   const profile = railMenu === 'profile'
   const usageOpen = railMenu === 'usage'
   const billing = useSidebarBilling(usageOpen)
-  const viewPlans = billing.overview?.rights?.personalAgent === false ? () => openSetting('subscription') : undefined
-  const modelAccess = billing.overview?.rights?.modelIds.join(',') ?? ''
+  const [showPlans, setShowPlans] = useState(false)
+  const viewPlans = billing.overview?.rights?.personalAgent === false ? () => setShowPlans(true) : undefined
   const plan = effectivePlan(billing.overview)
+  const modelAccess = plan && JSON.stringify([plan.tierId, billing.overview?.rights?.modelIds])
   const planName = planLabel(billing.overview)
   const balanceOnly = !!billing.overview && !billing.error && (!plan || plan.balanceOnly)
   const windows = plan?.windows.map(w=>w.remainingPercent).filter(Number.isFinite) || []
@@ -535,8 +536,13 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
     }).catch(reason=>{if(!signal.aborted)report(reason)})
   }
   useEffect(()=>{
-    if(!showingAdmin)refreshCatalog()
-    return ()=>catalogRequest.current?.abort()
+    if (showingAdmin) return
+    refreshCatalog()
+    window.addEventListener('focus', refreshCatalog)
+    return () => {
+      window.removeEventListener('focus', refreshCatalog)
+      catalogRequest.current?.abort()
+    }
   },[showingAdmin, modelAccess])
 
   const indicators = useMemo(() => {
@@ -1107,7 +1113,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
             <span className="quota-ring" data-balance={balanceOnly || undefined} style={{'--quota':(remaining??0)+'%'} as React.CSSProperties}>
               {billing.error ? '!' : plan?.unlimited ? '∞' : !balanceOnly && remaining === undefined ? '·' : ''}
             </span></TooltipButton>
-            <UsagePopover ref={usageMenu} open={usageOpen} manage={() => openSetting('subscription')} billing={billing}/></div></div>
+            <UsagePopover ref={usageMenu} open={usageOpen} manage={() => openSetting('usage')} billing={billing}/></div></div>
       </aside>
       <SidebarResize /></>}
     </div>
@@ -1139,6 +1145,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
           <div id="chat-actions" hidden={page!=='chat'} />
         </>}
       </header>}
+      {showPlans && <Suspense><BillingPage close={() => setShowPlans(false)} /></Suspense>}
       {admin && <Suspense fallback={<section className="page-content settings-content admin-content" role="status">正在读取后台…</section>}><AdminPage section={admin} currentAccount={account.id} onAccount={setAccount} /></Suspense>}
       {settings && settings !== 'archive' && <SettingsPage key={settingsPageSection(settings)} section={settings} openFiles={() => openLibrary('files')} report={report}
         subscriptionName={planName}
@@ -3380,7 +3387,7 @@ function SettingsPage({ report, section, openFiles, openSetting, account, subscr
     node?.focus({preventScroll: true})
   }, [])
   const heading = {title: settingsTitle(section), headingRef}
-  if (isSubscriptionTab(section)) return <section className="page-content settings-content billing-page">
+  if (isBillingSection(section)) return <section className="page-content settings-content billing-page">
     <Suspense fallback={<p role="status">正在读取…</p>}>
       <BillingPage section={section} select={openSetting} heading={heading} />
     </Suspense>
@@ -3639,7 +3646,7 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, in
             setLinkError(reasonMessage('oidc_sign_in_failed') ?? '')
           } else {
             if (!grant) storage.removeItem(tokenKey)
-            setLinkError(grant ? '登录链接已使用、已过期或无效' : '登录信息无效或已过期')
+            setLinkError(grant ? '登录链接已使用、已过期或无效' : errorMessage(reason))
           }
           setRestoreFailure(undefined)
         } else {
@@ -3681,10 +3688,10 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, in
       history.replaceState({workspaceHash: workspaceHash.current}, '', destination)
       setPath(destination)
     }}
-    onSessionExpired={() => {
+    onUnauthenticated={message => {
       sessionStorage.removeItem(tokenKey)
       localStorage.removeItem(tokenKey)
-      setLinkError('登录信息无效或已过期')
+      setLinkError(message)
       setAccount(undefined)
     }} />
   if (!account) return <Login onLogin={signedIn} notice={linkError} initialMfaChallenge={pendingMfa.current}

@@ -183,8 +183,7 @@ func (s Service) Grant(ctx context.Context, authorization, targetID string) (str
 	}
 	var expires int64
 	err = s.write(ctx, func(tx *ent.Tx) error {
-		now := time.Now()
-		actor, login, err := entAdminSession(ctx, tx, source, now.UnixMilli())
+		actor, _, err := entAdminSession(ctx, tx, source)
 		if err != nil {
 			return err
 		}
@@ -195,7 +194,7 @@ func (s Service) Grant(ctx context.Context, authorization, targetID string) (str
 		if target.Disabled {
 			return ErrInactive
 		}
-		expires = min(now.Add(5*time.Minute).UnixMilli(), login.ExpiresAt)
+		expires = time.Now().Add(5 * time.Minute).UnixMilli()
 		if err := tx.LoginGrant.Create().SetID(digest(token)).SetSourceSession(source).
 			SetTargetID(targetID).SetExpiresAt(expires).Exec(ctx); err != nil {
 			return err
@@ -237,7 +236,7 @@ func (s Service) Redeem(ctx context.Context, grant string) (*ent.Account, string
 		if err != nil {
 			return err
 		}
-		actor, login, err := entAdminSession(ctx, tx, row.SourceSession, now.UnixMilli())
+		actor, login, err := entAdminSession(ctx, tx, row.SourceSession)
 		if err != nil {
 			return err
 		}
@@ -255,12 +254,11 @@ func (s Service) Redeem(ctx context.Context, grant string) (*ent.Account, string
 		if origin == "" {
 			origin = actor.Identity
 		}
-		expires := min(login.ExpiresAt, now.Add(15*time.Minute).UnixMilli())
 		if err := tx.Session.Create().SetID(digest(token)).SetAccountID(value.ID).
-			SetExpiresAt(expires).SetSignedInAt(now.UnixMilli()).SetOriginID(origin).SetNostrPubkey(login.NostrPubkey).Exec(ctx); err != nil {
+			SetSignedInAt(now.UnixMilli()).SetOriginID(origin).SetNostrPubkey(login.NostrPubkey).Exec(ctx); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, actor, "account.login_link.redeem", value.ID, nil, nil, map[string]int64{"session_expires_at": expires})
+		return audit.Record(ctx, tx, actor, "account.login_link.redeem", value.ID, nil, nil, nil)
 	})
 	if err != nil {
 		return nil, "", err
@@ -268,8 +266,8 @@ func (s Service) Redeem(ctx context.Context, grant string) (*ent.Account, string
 	return value.Unwrap(), token, nil
 }
 
-func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string, now int64) (audit.Actor, *ent.Session, error) {
-	row, err := tx.Session.Query().Where(session.IDEQ(tokenDigest), session.ExpiresAtGT(now),
+func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string) (audit.Actor, *ent.Session, error) {
+	row, err := tx.Session.Query().Where(session.IDEQ(tokenDigest),
 		session.HasAccountWith(entaccount.AdminEQ(true), entaccount.DisabledEQ(false))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return audit.Actor{}, nil, ErrCredentials

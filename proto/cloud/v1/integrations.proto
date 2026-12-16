@@ -308,13 +308,15 @@ message ListAgentTicksResponse {
   reserved "memory";
 
   int64 interval_ms = 1;
-  // Next due time in Unix milliseconds. Zero until scheduled.
+  // Next due time in Unix milliseconds. Zero when disabled, running or unscheduled.
   int64 next_at = 2;
   bool paused = 3;
   bool running = 4;
   repeated AgentTickRun runs = 5;
   // Cursor for older runs. Zero when there is no next page.
   int64 next_before = 6;
+  // Heartbeats are disabled deployment-wide. A current run may still be finishing.
+  bool disabled = 8;
 }
 
 message ListTickSubscriptionsRequest {}
