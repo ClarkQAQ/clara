@@ -56,6 +56,16 @@ type BalanceEntry struct {
 	id                                                                    int64
 }
 
+// ID doubles as the pagination cursor. The two ledger sources have independent sequences.
+func (e BalanceEntry) ID() string {
+	source := "adjustment"
+	if isCharge(e.Kind) {
+		// Legacy cursors call the charge table "model".
+		source = "model"
+	}
+	return strconv.FormatInt(e.CreatedAt, 10) + ":" + strconv.FormatInt(e.id, 10) + ":" + source
+}
+
 type BalanceFilter struct {
 	AccountID, Kind, Cursor string
 	From, Until             int64
@@ -160,12 +170,5 @@ func (s Service) BalanceEntries(ctx context.Context, f BalanceFilter) ([]Balance
 	if len(entries) <= balancePageSize {
 		return entries, "", nil
 	}
-	last := entries[balancePageSize-1]
-	source := "adjustment"
-	if isCharge(last.Kind) {
-		// Legacy cursors call the charge table "model".
-		source = "model"
-	}
-	cursor := strconv.FormatInt(last.CreatedAt, 10) + ":" + strconv.FormatInt(last.id, 10) + ":" + source
-	return entries[:balancePageSize], cursor, nil
+	return entries[:balancePageSize], entries[balancePageSize-1].ID(), nil
 }

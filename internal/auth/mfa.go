@@ -94,7 +94,7 @@ func (s Service) BeginAuthenticatorSetup(ctx context.Context, authorization stri
 		if _, err := tx.MFAChallenge.Delete().Where(mfachallenge.AccountIDEQ(account.ID), mfachallenge.PurposeEQ(mfachallenge.PurposeSetup)).Exec(ctx); err != nil {
 			return err
 		}
-		expires := min(time.Now().Add(authenticatorSetupTTL).UnixMilli(), login.ExpiresAt)
+		expires := time.Now().Add(authenticatorSetupTTL).UnixMilli()
 		if err := tx.MFAChallenge.Create().SetID(idDigest).SetAccountID(account.ID).SetSessionID(login.ID).
 			SetPurpose(mfachallenge.PurposeSetup).SetCiphertext(ciphertext).SetExpiresAt(expires).Exec(ctx); err != nil {
 			return err

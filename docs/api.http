@@ -989,7 +989,7 @@ Authorization: Bearer {{token}}
 }
 
 ### ListSessions
-# ListSessions lists the current account's unexpired sessions and trusted devices.
+# ListSessions lists the current account's active sessions and trusted devices.
 # @name ListSessions
 POST {{host}}/cloud.v1.CloudService/ListSessions
 Content-Type: application/json
@@ -1270,7 +1270,8 @@ Authorization: Bearer {{token}}
     "currency": "<currency>",
     "tiers": [],
     "defaultTierId": "<defaultTierId>",
-    "topups": []
+    "topups": [],
+    "plans": []
   }
 }
 
@@ -1501,6 +1502,7 @@ Authorization: Bearer {{token}}
 # before (int64)
 # timezone (string)
 # calendarEnd (string)
+# historyOnly (bool) — Return the completed page only, skipping the active snapshot and aggregates.
 # @name ListMyRequestLogs
 POST {{host}}/cloud.v1.CloudService/ListMyRequestLogs
 Content-Type: application/json
@@ -1519,7 +1521,8 @@ Authorization: Bearer {{token}}
   },
   "before": "0",
   "timezone": "<timezone>",
-  "calendarEnd": "<calendarEnd>"
+  "calendarEnd": "<calendarEnd>",
+  "historyOnly": false
 }
 
 ### GetAccountBilling
@@ -1544,7 +1547,7 @@ Authorization: Bearer {{token}}
 # idempotencyKey (string) — Reuse the same key and request parameters when retrying.
 # operation (string) — open, renew, change, or end. Omit to adjust only the balance.
 # tierId (string)
-# duration (string) — Go duration with a unit. Omit to use the default activation or renewal duration.
+# duration (string) — Omit to use the plan term. Fixed-duration overrides are for legacy tiers.
 # balanceDelta (string) — Signed exact decimal amount to add to the balance.
 # @name UpdateAccountBilling
 POST {{host}}/cloud.v1.CloudService/UpdateAccountBilling
@@ -3003,8 +3006,7 @@ Authorization: Bearer {{token}}
 {
   "revision": "0",
   "account": {
-    "registration": false,
-    "sessionTtl": "<sessionTtl>"
+    "registration": false
   }
 }
 
@@ -3094,6 +3096,21 @@ Authorization: Bearer {{token}}
   "keyId": "<keyId>"
 }
 
+### RevealModelChannelValues
+# RevealModelChannelValues reads a channel's saved keys and custom request headers.
+# Requires administrator privileges.
+# channelId (string)
+# @name RevealModelChannelValues
+POST {{host}}/cloud.v1.CloudService/RevealModelChannelValues
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channelId": "<channelId>"
+}
+
 ### SwitchManagedModelUpstream
 # SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
 # Requires administrator privileges.
@@ -3162,7 +3179,10 @@ Authorization: Bearer {{token}}
     "enabled": false,
     "keys": [],
     "headers": [],
-    "hasParameters": false
+    "hasParameters": false,
+    "modelProtocols": {
+      "overrides": {}
+    }
   },
   "limit": 0
 }
@@ -3264,7 +3284,10 @@ Authorization: Bearer {{token}}
     "enabled": false,
     "keys": [],
     "headers": [],
-    "hasParameters": false
+    "hasParameters": false,
+    "modelProtocols": {
+      "overrides": {}
+    }
   }
 }
 
@@ -3411,6 +3434,7 @@ Authorization: Bearer {{token}}
 # before (int64) — Returns completed records with sequence numbers strictly below this value. Zero reads the newest page.
 # timezone (string) — IANA time zone for calendar aggregation. Supplying only calendarEnd defaults to UTC.
 # calendarEnd (string) — Calendar aggregation end date in YYYY-MM-DD format. Aggregation covers at most 365 days.
+# historyOnly (bool) — Return the completed page only, skipping the active snapshot, stream cursor and aggregates.
 # @name ListRequestLogs
 POST {{host}}/cloud.v1.CloudService/ListRequestLogs
 Content-Type: application/json
@@ -3431,7 +3455,8 @@ Authorization: Bearer {{token}}
   },
   "before": "0",
   "timezone": "<timezone>",
-  "calendarEnd": "<calendarEnd>"
+  "calendarEnd": "<calendarEnd>",
+  "historyOnly": false
 }
 
 ### WatchRequestLogs (streaming)

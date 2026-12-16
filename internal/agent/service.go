@@ -60,7 +60,6 @@ type Service struct {
 	Clara                 *ResidentRuntime
 	AutomationSecrets     *secret.Box
 	ImageReferenceSecrets *secret.Box
-	TickInterval          time.Duration
 	FFmpegEnabled         bool
 	ResolveModel          func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel           func(context.Context, *ent.Tx, string, string, string) (string, error)
@@ -111,17 +110,18 @@ func New(database *entstore.Store, blobs *blob.Store, devices *device.Service, l
 }
 
 func (s *Service) Limits() runtimesettings.Agent {
-	limits := runtimesettings.Agent{
-		MaxConcurrentTurns: s.MaxTurns, QuotaConcurrentTurns: s.QuotaConcurrentTurns,
-	}
 	if s.Settings != nil {
-		limits = s.Settings.Agent()
+		return s.Settings.Agent()
 	}
+	limits := runtimesettings.Defaults().Agent
+	limits.MaxConcurrentTurns = s.MaxTurns
+	limits.QuotaConcurrentTurns = s.QuotaConcurrentTurns
 	return limits
 }
 
 func (s *Service) NotifyLimitsChanged() {
 	s.signal()
+	s.signalAgentTick()
 }
 
 func (s *Service) signal() {

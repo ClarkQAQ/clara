@@ -30,7 +30,7 @@ func TestDiagnosticsCountsBlobBytes(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
 		admin := seedServerAccount(t, ctx, store, "admin@diagnostics.test", true)
-		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}, Log: slog.Default()}
+		app := &Server{Auth: auth.Service{DB: store}, Log: slog.Default()}
 		token, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
 		admin := seedServerAccount(t, ctx, store, "admin@retention.test", true)
-		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}, Log: slog.Default()}
+		app := &Server{Auth: auth.Service{DB: store}, Log: slog.Default()}
 		token, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -123,7 +123,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
+	cfg := config.Env{Registration: true}
 	var pollLogged, writeLogged atomic.Bool
 	logger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
@@ -222,7 +222,7 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 
 func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	ctx := context.Background()
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
+	cfg := config.Env{Registration: true}
 	root, err := testutil.Open(ctx, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -299,6 +299,13 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	if entries[1].AccountReference.Label != name || entries[1].CacheHitRate == nil || *entries[1].CacheHitRate != 0.25 ||
 		entries[1].OutputTokens == nil || *entries[1].OutputTokens != 0 || entries[0].CacheHitRate != nil || entries[0].OutputTokens != nil {
 		t.Fatalf("summaries: %v", entries)
+	}
+	historyReq := connect.NewRequest(&v1.ListRequestLogsRequest{HistoryOnly: true, Before: legacy})
+	historyReq.Header().Set("Authorization", adminAuth)
+	history, err := client.ListRequestLogs(ctx, historyReq)
+	if err != nil || len(history.Msg.Entries) != 1 || history.Msg.Entries[0].Sequence != entries[1].Sequence ||
+		history.Msg.Stats != nil || history.Msg.Cursor != 0 || len(history.Msg.Running) != 0 {
+		t.Fatalf("history only: %v %v", history, err)
 	}
 	if err := authn.Delete(ctx, audit.Actor{Identity: admin.ID}, member.ID); err != nil {
 		t.Fatal(err)

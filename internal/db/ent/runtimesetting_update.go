@@ -65,27 +65,6 @@ func (_u *RuntimeSettingUpdate) SetNillableRegistration(v *bool) *RuntimeSetting
 	return _u
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (_u *RuntimeSettingUpdate) SetSessionTTLNs(v int64) *RuntimeSettingUpdate {
-	_u.mutation.ResetSessionTTLNs()
-	_u.mutation.SetSessionTTLNs(v)
-	return _u
-}
-
-// SetNillableSessionTTLNs sets the "session_ttl_ns" field if the given value is not nil.
-func (_u *RuntimeSettingUpdate) SetNillableSessionTTLNs(v *int64) *RuntimeSettingUpdate {
-	if v != nil {
-		_u.SetSessionTTLNs(*v)
-	}
-	return _u
-}
-
-// AddSessionTTLNs adds value to the "session_ttl_ns" field.
-func (_u *RuntimeSettingUpdate) AddSessionTTLNs(v int64) *RuntimeSettingUpdate {
-	_u.mutation.AddSessionTTLNs(v)
-	return _u
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (_u *RuntimeSettingUpdate) SetNostrAdmission(v int32) *RuntimeSettingUpdate {
 	_u.mutation.ResetNostrAdmission()
@@ -146,6 +125,41 @@ func (_u *RuntimeSettingUpdate) SetNillableQuotaConcurrentTurns(v *int) *Runtime
 // AddQuotaConcurrentTurns adds value to the "quota_concurrent_turns" field.
 func (_u *RuntimeSettingUpdate) AddQuotaConcurrentTurns(v int) *RuntimeSettingUpdate {
 	_u.mutation.AddQuotaConcurrentTurns(v)
+	return _u
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (_u *RuntimeSettingUpdate) SetTickEnabled(v bool) *RuntimeSettingUpdate {
+	_u.mutation.SetTickEnabled(v)
+	return _u
+}
+
+// SetNillableTickEnabled sets the "tick_enabled" field if the given value is not nil.
+func (_u *RuntimeSettingUpdate) SetNillableTickEnabled(v *bool) *RuntimeSettingUpdate {
+	if v != nil {
+		_u.SetTickEnabled(*v)
+	}
+	return _u
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (_u *RuntimeSettingUpdate) SetTickIntervalNs(v int64) *RuntimeSettingUpdate {
+	_u.mutation.ResetTickIntervalNs()
+	_u.mutation.SetTickIntervalNs(v)
+	return _u
+}
+
+// SetNillableTickIntervalNs sets the "tick_interval_ns" field if the given value is not nil.
+func (_u *RuntimeSettingUpdate) SetNillableTickIntervalNs(v *int64) *RuntimeSettingUpdate {
+	if v != nil {
+		_u.SetTickIntervalNs(*v)
+	}
+	return _u
+}
+
+// AddTickIntervalNs adds value to the "tick_interval_ns" field.
+func (_u *RuntimeSettingUpdate) AddTickIntervalNs(v int64) *RuntimeSettingUpdate {
+	_u.mutation.AddTickIntervalNs(v)
 	return _u
 }
 
@@ -371,12 +385,6 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.SessionTTLNs(); ok {
-		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedSessionTTLNs(); ok {
-		_spec.AddField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.NostrAdmission(); ok {
 		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
 	}
@@ -394,6 +402,15 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.AddedQuotaConcurrentTurns(); ok {
 		_spec.AddField(runtimesetting.FieldQuotaConcurrentTurns, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TickEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldTickEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.TickIntervalNs(); ok {
+		_spec.SetField(runtimesetting.FieldTickIntervalNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickIntervalNs(); ok {
+		_spec.AddField(runtimesetting.FieldTickIntervalNs, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.MaxFileBytes(); ok {
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
@@ -502,27 +519,6 @@ func (_u *RuntimeSettingUpdateOne) SetNillableRegistration(v *bool) *RuntimeSett
 	return _u
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (_u *RuntimeSettingUpdateOne) SetSessionTTLNs(v int64) *RuntimeSettingUpdateOne {
-	_u.mutation.ResetSessionTTLNs()
-	_u.mutation.SetSessionTTLNs(v)
-	return _u
-}
-
-// SetNillableSessionTTLNs sets the "session_ttl_ns" field if the given value is not nil.
-func (_u *RuntimeSettingUpdateOne) SetNillableSessionTTLNs(v *int64) *RuntimeSettingUpdateOne {
-	if v != nil {
-		_u.SetSessionTTLNs(*v)
-	}
-	return _u
-}
-
-// AddSessionTTLNs adds value to the "session_ttl_ns" field.
-func (_u *RuntimeSettingUpdateOne) AddSessionTTLNs(v int64) *RuntimeSettingUpdateOne {
-	_u.mutation.AddSessionTTLNs(v)
-	return _u
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (_u *RuntimeSettingUpdateOne) SetNostrAdmission(v int32) *RuntimeSettingUpdateOne {
 	_u.mutation.ResetNostrAdmission()
@@ -583,6 +579,41 @@ func (_u *RuntimeSettingUpdateOne) SetNillableQuotaConcurrentTurns(v *int) *Runt
 // AddQuotaConcurrentTurns adds value to the "quota_concurrent_turns" field.
 func (_u *RuntimeSettingUpdateOne) AddQuotaConcurrentTurns(v int) *RuntimeSettingUpdateOne {
 	_u.mutation.AddQuotaConcurrentTurns(v)
+	return _u
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (_u *RuntimeSettingUpdateOne) SetTickEnabled(v bool) *RuntimeSettingUpdateOne {
+	_u.mutation.SetTickEnabled(v)
+	return _u
+}
+
+// SetNillableTickEnabled sets the "tick_enabled" field if the given value is not nil.
+func (_u *RuntimeSettingUpdateOne) SetNillableTickEnabled(v *bool) *RuntimeSettingUpdateOne {
+	if v != nil {
+		_u.SetTickEnabled(*v)
+	}
+	return _u
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (_u *RuntimeSettingUpdateOne) SetTickIntervalNs(v int64) *RuntimeSettingUpdateOne {
+	_u.mutation.ResetTickIntervalNs()
+	_u.mutation.SetTickIntervalNs(v)
+	return _u
+}
+
+// SetNillableTickIntervalNs sets the "tick_interval_ns" field if the given value is not nil.
+func (_u *RuntimeSettingUpdateOne) SetNillableTickIntervalNs(v *int64) *RuntimeSettingUpdateOne {
+	if v != nil {
+		_u.SetTickIntervalNs(*v)
+	}
+	return _u
+}
+
+// AddTickIntervalNs adds value to the "tick_interval_ns" field.
+func (_u *RuntimeSettingUpdateOne) AddTickIntervalNs(v int64) *RuntimeSettingUpdateOne {
+	_u.mutation.AddTickIntervalNs(v)
 	return _u
 }
 
@@ -838,12 +869,6 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	if value, ok := _u.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.SessionTTLNs(); ok {
-		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedSessionTTLNs(); ok {
-		_spec.AddField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
-	}
 	if value, ok := _u.mutation.NostrAdmission(); ok {
 		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
 	}
@@ -861,6 +886,15 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	}
 	if value, ok := _u.mutation.AddedQuotaConcurrentTurns(); ok {
 		_spec.AddField(runtimesetting.FieldQuotaConcurrentTurns, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TickEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldTickEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.TickIntervalNs(); ok {
+		_spec.SetField(runtimesetting.FieldTickIntervalNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTickIntervalNs(); ok {
+		_spec.AddField(runtimesetting.FieldTickIntervalNs, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.MaxFileBytes(); ok {
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)

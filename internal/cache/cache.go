@@ -4,7 +4,6 @@ package cache
 import (
 	"context"
 	"sync/atomic"
-	"time"
 
 	"github.com/maypok86/otter/v2"
 )
@@ -20,27 +19,17 @@ type Cache[K comparable, V any] struct {
 }
 
 func New[K comparable, V any](policy Policy) *Cache[K, V] {
-	return newCache[K, V](policies[policy], nil, nil, nil)
-}
-
-// NewWithExpiry caps the policy TTL at each value's absolute expiration.
-func NewWithExpiry[K comparable, V any](policy Policy, expiresAt func(V) time.Time) *Cache[K, V] {
-	return newCache[K, V](policies[policy], expiresAt, nil, nil)
+	return newCache[K, V](policies[policy], nil, nil)
 }
 
 func NewWeighted[K comparable, V any](policy Policy, weigh func(K, V) uint32) *Cache[K, V] {
-	return newCache(policies[policy], nil, weigh, nil)
+	return newCache(policies[policy], weigh, nil)
 }
 
-func newCache[K comparable, V any](limits limits, expiresAt func(V) time.Time, weigh func(K, V) uint32, clock otter.Clock) *Cache[K, V] {
-	expiry := otter.ExpiryWriting[versionedKey[K], V](limits.ttl)
-	if expiresAt != nil {
-		expiry = otter.ExpiryWritingFunc(func(entry otter.Entry[versionedKey[K], V]) time.Duration {
-			return min(limits.ttl, expiresAt(entry.Value).Sub(time.Unix(0, entry.SnapshotAtNano)))
-		})
-	}
+func newCache[K comparable, V any](limits limits, weigh func(K, V) uint32, clock otter.Clock) *Cache[K, V] {
 	options := &otter.Options[versionedKey[K], V]{
-		MaximumSize: limits.size, MaximumWeight: limits.weight, ExpiryCalculator: expiry, Clock: clock,
+		MaximumSize: limits.size, MaximumWeight: limits.weight, Clock: clock,
+		ExpiryCalculator: otter.ExpiryWriting[versionedKey[K], V](limits.ttl),
 	}
 	if weigh != nil {
 		options.Weigher = func(key versionedKey[K], value V) uint32 {

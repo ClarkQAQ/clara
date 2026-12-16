@@ -99,7 +99,7 @@ func TestAgentTickSettlementRefreshesForegroundContinuation(t *testing.T) {
 	finishContinueFixture(t, s, j, state)
 	_, failedAt := continueTestTarget(t, s, chat)
 
-	tickAt := at + s.agentTickInterval().Milliseconds()
+	tickAt := at + s.Limits().TickInterval.Milliseconds()
 	claim := requireTickClaim(t, s, "tick-before-continue", tickAt)
 	if turn, _ := continueTestTarget(t, s, chat); turn != "" {
 		t.Fatalf("foreground continuation offered during heartbeat for %q", turn)

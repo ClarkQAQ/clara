@@ -92,30 +92,266 @@ func (x *SubscriptionQuotaWindow) GetAmount() string {
 	return ""
 }
 
+// SubscriptionPlan groups independently billable tiers on a single card.
+type SubscriptionPlan struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Headline    string                 `protobuf:"bytes,3,opt,name=headline,proto3" json:"headline,omitempty"`
+	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	// "monthly" renews on the original local anniversary. "unlimited" never expires.
+	Term          string              `protobuf:"bytes,5,opt,name=term,proto3" json:"term,omitempty"`
+	Notes         []*SubscriptionNote `protobuf:"bytes,6,rep,name=notes,proto3" json:"notes,omitempty"`
+	Featured      bool                `protobuf:"varint,7,opt,name=featured,proto3" json:"featured,omitempty"`
+	Published     bool                `protobuf:"varint,8,opt,name=published,proto3" json:"published,omitempty"`
+	Archived      bool                `protobuf:"varint,9,opt,name=archived,proto3" json:"archived,omitempty"`
+	Tiers         []*SubscriptionTier `protobuf:"bytes,10,rep,name=tiers,proto3" json:"tiers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubscriptionPlan) Reset() {
+	*x = SubscriptionPlan{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubscriptionPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubscriptionPlan) ProtoMessage() {}
+
+func (x *SubscriptionPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubscriptionPlan.ProtoReflect.Descriptor instead.
+func (*SubscriptionPlan) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SubscriptionPlan) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SubscriptionPlan) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SubscriptionPlan) GetHeadline() string {
+	if x != nil {
+		return x.Headline
+	}
+	return ""
+}
+
+func (x *SubscriptionPlan) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *SubscriptionPlan) GetTerm() string {
+	if x != nil {
+		return x.Term
+	}
+	return ""
+}
+
+func (x *SubscriptionPlan) GetNotes() []*SubscriptionNote {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+func (x *SubscriptionPlan) GetFeatured() bool {
+	if x != nil {
+		return x.Featured
+	}
+	return false
+}
+
+func (x *SubscriptionPlan) GetPublished() bool {
+	if x != nil {
+		return x.Published
+	}
+	return false
+}
+
+func (x *SubscriptionPlan) GetArchived() bool {
+	if x != nil {
+		return x.Archived
+	}
+	return false
+}
+
+func (x *SubscriptionPlan) GetTiers() []*SubscriptionTier {
+	if x != nil {
+		return x.Tiers
+	}
+	return nil
+}
+
+type SubscriptionNote struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	LinkText      string                 `protobuf:"bytes,2,opt,name=link_text,json=linkText,proto3" json:"link_text,omitempty"`
+	Url           string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubscriptionNote) Reset() {
+	*x = SubscriptionNote{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubscriptionNote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubscriptionNote) ProtoMessage() {}
+
+func (x *SubscriptionNote) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubscriptionNote.ProtoReflect.Descriptor instead.
+func (*SubscriptionNote) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SubscriptionNote) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *SubscriptionNote) GetLinkText() string {
+	if x != nil {
+		return x.LinkText
+	}
+	return ""
+}
+
+func (x *SubscriptionNote) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+// Display copy only. Authorization comes from BillingRights and quota windows.
+type SubscriptionBenefit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Icon          string                 `protobuf:"bytes,1,opt,name=icon,proto3" json:"icon,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubscriptionBenefit) Reset() {
+	*x = SubscriptionBenefit{}
+	mi := &file_cloud_v1_billing_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubscriptionBenefit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubscriptionBenefit) ProtoMessage() {}
+
+func (x *SubscriptionBenefit) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_billing_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubscriptionBenefit.ProtoReflect.Descriptor instead.
+func (*SubscriptionBenefit) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SubscriptionBenefit) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
+}
+
+func (x *SubscriptionBenefit) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 // SubscriptionTier describes a subscription tier available for account activation.
 type SubscriptionTier struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// Go duration with a unit, or "unlimited" for a subscription without expiration.
+	// Inherited from the plan. Legacy tiers may carry a fixed duration.
 	DefaultDuration string `protobuf:"bytes,3,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
 	// Whether usage is unlimited.
-	Unlimited     bool                       `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
-	Windows       []*SubscriptionQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
-	Description   string                     `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
-	Featured      bool                       `protobuf:"varint,7,opt,name=featured,proto3" json:"featured,omitempty"`
-	Published     bool                       `protobuf:"varint,8,opt,name=published,proto3" json:"published,omitempty"`
-	Archived      bool                       `protobuf:"varint,9,opt,name=archived,proto3" json:"archived,omitempty"`
-	BalanceOnly   bool                       `protobuf:"varint,10,opt,name=balance_only,json=balanceOnly,proto3" json:"balance_only,omitempty"`
-	Offers        []*BillingOffer            `protobuf:"bytes,11,rep,name=offers,proto3" json:"offers,omitempty"`
-	Rights        *BillingRights             `protobuf:"bytes,12,opt,name=rights,proto3" json:"rights,omitempty"`
+	Unlimited   bool                       `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
+	Windows     []*SubscriptionQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
+	Description string                     `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	Featured    bool                       `protobuf:"varint,7,opt,name=featured,proto3" json:"featured,omitempty"`
+	Published   bool                       `protobuf:"varint,8,opt,name=published,proto3" json:"published,omitempty"`
+	Archived    bool                       `protobuf:"varint,9,opt,name=archived,proto3" json:"archived,omitempty"`
+	BalanceOnly bool                       `protobuf:"varint,10,opt,name=balance_only,json=balanceOnly,proto3" json:"balance_only,omitempty"`
+	Offers      []*BillingOffer            `protobuf:"bytes,11,rep,name=offers,proto3" json:"offers,omitempty"`
+	Rights      *BillingRights             `protobuf:"bytes,12,opt,name=rights,proto3" json:"rights,omitempty"`
+	// Selector label within the plan.
+	Label string `protobuf:"bytes,14,opt,name=label,proto3" json:"label,omitempty"`
+	// An empty price means that the tier cannot be purchased.
+	Price         string                 `protobuf:"bytes,15,opt,name=price,proto3" json:"price,omitempty"`
+	Benefits      []*SubscriptionBenefit `protobuf:"bytes,16,rep,name=benefits,proto3" json:"benefits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubscriptionTier) Reset() {
 	*x = SubscriptionTier{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[1]
+	mi := &file_cloud_v1_billing_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -127,7 +363,7 @@ func (x *SubscriptionTier) String() string {
 func (*SubscriptionTier) ProtoMessage() {}
 
 func (x *SubscriptionTier) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[1]
+	mi := &file_cloud_v1_billing_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -140,7 +376,7 @@ func (x *SubscriptionTier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscriptionTier.ProtoReflect.Descriptor instead.
 func (*SubscriptionTier) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{1}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SubscriptionTier) GetId() string {
@@ -227,6 +463,27 @@ func (x *SubscriptionTier) GetRights() *BillingRights {
 	return nil
 }
 
+func (x *SubscriptionTier) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *SubscriptionTier) GetPrice() string {
+	if x != nil {
+		return x.Price
+	}
+	return ""
+}
+
+func (x *SubscriptionTier) GetBenefits() []*SubscriptionBenefit {
+	if x != nil {
+		return x.Benefits
+	}
+	return nil
+}
+
 // BillingQuotaWindow reports the remaining allowance and next reset time.
 type BillingQuotaWindow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -241,7 +498,7 @@ type BillingQuotaWindow struct {
 
 func (x *BillingQuotaWindow) Reset() {
 	*x = BillingQuotaWindow{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[2]
+	mi := &file_cloud_v1_billing_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -253,7 +510,7 @@ func (x *BillingQuotaWindow) String() string {
 func (*BillingQuotaWindow) ProtoMessage() {}
 
 func (x *BillingQuotaWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[2]
+	mi := &file_cloud_v1_billing_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -266,7 +523,7 @@ func (x *BillingQuotaWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingQuotaWindow.ProtoReflect.Descriptor instead.
 func (*BillingQuotaWindow) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{2}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BillingQuotaWindow) GetName() string {
@@ -297,18 +554,20 @@ type BillingSubscription struct {
 	// Unix milliseconds, or zero when the subscription has no expiration.
 	EndsAt int64 `protobuf:"varint,3,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
 	// Whether usage is unlimited.
-	Unlimited     bool                  `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
-	Windows       []*BillingQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
-	Active        bool                  `protobuf:"varint,6,opt,name=active,proto3" json:"active,omitempty"`
-	TierId        string                `protobuf:"bytes,7,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
-	BalanceOnly   bool                  `protobuf:"varint,8,opt,name=balance_only,json=balanceOnly,proto3" json:"balance_only,omitempty"`
+	Unlimited   bool                  `protobuf:"varint,4,opt,name=unlimited,proto3" json:"unlimited,omitempty"`
+	Windows     []*BillingQuotaWindow `protobuf:"bytes,5,rep,name=windows,proto3" json:"windows,omitempty"`
+	Active      bool                  `protobuf:"varint,6,opt,name=active,proto3" json:"active,omitempty"`
+	TierId      string                `protobuf:"bytes,7,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
+	BalanceOnly bool                  `protobuf:"varint,8,opt,name=balance_only,json=balanceOnly,proto3" json:"balance_only,omitempty"`
+	// True for subscriptions activated on a calendar-month schedule.
+	Monthly       bool `protobuf:"varint,9,opt,name=monthly,proto3" json:"monthly,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BillingSubscription) Reset() {
 	*x = BillingSubscription{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[3]
+	mi := &file_cloud_v1_billing_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +579,7 @@ func (x *BillingSubscription) String() string {
 func (*BillingSubscription) ProtoMessage() {}
 
 func (x *BillingSubscription) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[3]
+	mi := &file_cloud_v1_billing_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +592,7 @@ func (x *BillingSubscription) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingSubscription.ProtoReflect.Descriptor instead.
 func (*BillingSubscription) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{3}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *BillingSubscription) GetName() string {
@@ -392,6 +651,13 @@ func (x *BillingSubscription) GetBalanceOnly() bool {
 	return false
 }
 
+func (x *BillingSubscription) GetMonthly() bool {
+	if x != nil {
+		return x.Monthly
+	}
+	return false
+}
+
 type BillingOverview struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Currency string                 `protobuf:"bytes,1,opt,name=currency,proto3" json:"currency,omitempty"`
@@ -407,7 +673,7 @@ type BillingOverview struct {
 
 func (x *BillingOverview) Reset() {
 	*x = BillingOverview{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[4]
+	mi := &file_cloud_v1_billing_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -419,7 +685,7 @@ func (x *BillingOverview) String() string {
 func (*BillingOverview) ProtoMessage() {}
 
 func (x *BillingOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[4]
+	mi := &file_cloud_v1_billing_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -432,7 +698,7 @@ func (x *BillingOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingOverview.ProtoReflect.Descriptor instead.
 func (*BillingOverview) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{4}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BillingOverview) GetCurrency() string {
@@ -485,7 +751,7 @@ type AdminQuotaWindowState struct {
 
 func (x *AdminQuotaWindowState) Reset() {
 	*x = AdminQuotaWindowState{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[5]
+	mi := &file_cloud_v1_billing_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -497,7 +763,7 @@ func (x *AdminQuotaWindowState) String() string {
 func (*AdminQuotaWindowState) ProtoMessage() {}
 
 func (x *AdminQuotaWindowState) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[5]
+	mi := &file_cloud_v1_billing_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -510,7 +776,7 @@ func (x *AdminQuotaWindowState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminQuotaWindowState.ProtoReflect.Descriptor instead.
 func (*AdminQuotaWindowState) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{5}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AdminQuotaWindowState) GetId() string {
@@ -568,7 +834,7 @@ type AdminBillingOverview struct {
 	SubscriptionId int64                    `protobuf:"varint,2,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
 	TierId         string                   `protobuf:"bytes,3,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
 	Windows        []*AdminQuotaWindowState `protobuf:"bytes,4,rep,name=windows,proto3" json:"windows,omitempty"`
-	// Default duration recorded for this subscription, or "unlimited".
+	// "monthly", "unlimited", or a legacy fixed duration.
 	DefaultDuration string `protobuf:"bytes,5,opt,name=default_duration,json=defaultDuration,proto3" json:"default_duration,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -576,7 +842,7 @@ type AdminBillingOverview struct {
 
 func (x *AdminBillingOverview) Reset() {
 	*x = AdminBillingOverview{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[6]
+	mi := &file_cloud_v1_billing_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +854,7 @@ func (x *AdminBillingOverview) String() string {
 func (*AdminBillingOverview) ProtoMessage() {}
 
 func (x *AdminBillingOverview) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[6]
+	mi := &file_cloud_v1_billing_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +867,7 @@ func (x *AdminBillingOverview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminBillingOverview.ProtoReflect.Descriptor instead.
 func (*AdminBillingOverview) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{6}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AdminBillingOverview) GetBilling() *BillingOverview {
@@ -647,7 +913,7 @@ type GetMyBillingOverviewRequest struct {
 
 func (x *GetMyBillingOverviewRequest) Reset() {
 	*x = GetMyBillingOverviewRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[7]
+	mi := &file_cloud_v1_billing_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -659,7 +925,7 @@ func (x *GetMyBillingOverviewRequest) String() string {
 func (*GetMyBillingOverviewRequest) ProtoMessage() {}
 
 func (x *GetMyBillingOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[7]
+	mi := &file_cloud_v1_billing_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -672,7 +938,7 @@ func (x *GetMyBillingOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyBillingOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetMyBillingOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{7}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{10}
 }
 
 type GetMyBillingOverviewResponse struct {
@@ -684,7 +950,7 @@ type GetMyBillingOverviewResponse struct {
 
 func (x *GetMyBillingOverviewResponse) Reset() {
 	*x = GetMyBillingOverviewResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[8]
+	mi := &file_cloud_v1_billing_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +962,7 @@ func (x *GetMyBillingOverviewResponse) String() string {
 func (*GetMyBillingOverviewResponse) ProtoMessage() {}
 
 func (x *GetMyBillingOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[8]
+	mi := &file_cloud_v1_billing_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +975,7 @@ func (x *GetMyBillingOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyBillingOverviewResponse.ProtoReflect.Descriptor instead.
 func (*GetMyBillingOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{8}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetMyBillingOverviewResponse) GetOverview() *BillingOverview {
@@ -728,7 +994,7 @@ type GetAccountBillingRequest struct {
 
 func (x *GetAccountBillingRequest) Reset() {
 	*x = GetAccountBillingRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[9]
+	mi := &file_cloud_v1_billing_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +1006,7 @@ func (x *GetAccountBillingRequest) String() string {
 func (*GetAccountBillingRequest) ProtoMessage() {}
 
 func (x *GetAccountBillingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[9]
+	mi := &file_cloud_v1_billing_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +1019,7 @@ func (x *GetAccountBillingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountBillingRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountBillingRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{9}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetAccountBillingRequest) GetAccountId() string {
@@ -772,7 +1038,7 @@ type GetAccountBillingResponse struct {
 
 func (x *GetAccountBillingResponse) Reset() {
 	*x = GetAccountBillingResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[10]
+	mi := &file_cloud_v1_billing_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +1050,7 @@ func (x *GetAccountBillingResponse) String() string {
 func (*GetAccountBillingResponse) ProtoMessage() {}
 
 func (x *GetAccountBillingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[10]
+	mi := &file_cloud_v1_billing_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +1063,7 @@ func (x *GetAccountBillingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountBillingResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountBillingResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{10}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetAccountBillingResponse) GetOverview() *AdminBillingOverview {
@@ -815,7 +1081,7 @@ type UpdateAccountBillingRequest struct {
 	// open, renew, change, or end. Omit to adjust only the balance.
 	Operation string `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
 	TierId    string `protobuf:"bytes,4,opt,name=tier_id,json=tierId,proto3" json:"tier_id,omitempty"`
-	// Go duration with a unit. Omit to use the default activation or renewal duration.
+	// Omit to use the plan term. Fixed-duration overrides are for legacy tiers.
 	Duration string `protobuf:"bytes,5,opt,name=duration,proto3" json:"duration,omitempty"`
 	// Signed exact decimal amount to add to the balance.
 	BalanceDelta  string `protobuf:"bytes,6,opt,name=balance_delta,json=balanceDelta,proto3" json:"balance_delta,omitempty"`
@@ -825,7 +1091,7 @@ type UpdateAccountBillingRequest struct {
 
 func (x *UpdateAccountBillingRequest) Reset() {
 	*x = UpdateAccountBillingRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[11]
+	mi := &file_cloud_v1_billing_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -837,7 +1103,7 @@ func (x *UpdateAccountBillingRequest) String() string {
 func (*UpdateAccountBillingRequest) ProtoMessage() {}
 
 func (x *UpdateAccountBillingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[11]
+	mi := &file_cloud_v1_billing_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -850,7 +1116,7 @@ func (x *UpdateAccountBillingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAccountBillingRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAccountBillingRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{11}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateAccountBillingRequest) GetAccountId() string {
@@ -904,7 +1170,7 @@ type UpdateAccountBillingResponse struct {
 
 func (x *UpdateAccountBillingResponse) Reset() {
 	*x = UpdateAccountBillingResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[12]
+	mi := &file_cloud_v1_billing_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1182,7 @@ func (x *UpdateAccountBillingResponse) String() string {
 func (*UpdateAccountBillingResponse) ProtoMessage() {}
 
 func (x *UpdateAccountBillingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[12]
+	mi := &file_cloud_v1_billing_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1195,7 @@ func (x *UpdateAccountBillingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAccountBillingResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAccountBillingResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{12}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateAccountBillingResponse) GetOverview() *AdminBillingOverview {
@@ -955,7 +1221,7 @@ type MyRequestLogFilter struct {
 
 func (x *MyRequestLogFilter) Reset() {
 	*x = MyRequestLogFilter{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[13]
+	mi := &file_cloud_v1_billing_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +1233,7 @@ func (x *MyRequestLogFilter) String() string {
 func (*MyRequestLogFilter) ProtoMessage() {}
 
 func (x *MyRequestLogFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[13]
+	mi := &file_cloud_v1_billing_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1246,7 @@ func (x *MyRequestLogFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MyRequestLogFilter.ProtoReflect.Descriptor instead.
 func (*MyRequestLogFilter) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{13}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MyRequestLogFilter) GetFrom() int64 {
@@ -1049,7 +1315,7 @@ type MyRequestLog struct {
 
 func (x *MyRequestLog) Reset() {
 	*x = MyRequestLog{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[14]
+	mi := &file_cloud_v1_billing_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1061,7 +1327,7 @@ func (x *MyRequestLog) String() string {
 func (*MyRequestLog) ProtoMessage() {}
 
 func (x *MyRequestLog) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[14]
+	mi := &file_cloud_v1_billing_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1074,7 +1340,7 @@ func (x *MyRequestLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MyRequestLog.ProtoReflect.Descriptor instead.
 func (*MyRequestLog) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{14}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MyRequestLog) GetSequence() int64 {
@@ -1169,18 +1435,20 @@ func (x *MyRequestLog) GetQuantity() int64 {
 }
 
 type ListMyRequestLogsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Filter        *MyRequestLogFilter    `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
-	Before        int64                  `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
-	Timezone      string                 `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	CalendarEnd   string                 `protobuf:"bytes,4,opt,name=calendar_end,json=calendarEnd,proto3" json:"calendar_end,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Filter      *MyRequestLogFilter    `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	Before      int64                  `protobuf:"varint,2,opt,name=before,proto3" json:"before,omitempty"`
+	Timezone    string                 `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	CalendarEnd string                 `protobuf:"bytes,4,opt,name=calendar_end,json=calendarEnd,proto3" json:"calendar_end,omitempty"`
+	// Return the completed page only, skipping the active snapshot and aggregates.
+	HistoryOnly   bool `protobuf:"varint,5,opt,name=history_only,json=historyOnly,proto3" json:"history_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListMyRequestLogsRequest) Reset() {
 	*x = ListMyRequestLogsRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[15]
+	mi := &file_cloud_v1_billing_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1460,7 @@ func (x *ListMyRequestLogsRequest) String() string {
 func (*ListMyRequestLogsRequest) ProtoMessage() {}
 
 func (x *ListMyRequestLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[15]
+	mi := &file_cloud_v1_billing_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1473,7 @@ func (x *ListMyRequestLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyRequestLogsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyRequestLogsRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{15}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListMyRequestLogsRequest) GetFilter() *MyRequestLogFilter {
@@ -1236,6 +1504,13 @@ func (x *ListMyRequestLogsRequest) GetCalendarEnd() string {
 	return ""
 }
 
+func (x *ListMyRequestLogsRequest) GetHistoryOnly() bool {
+	if x != nil {
+		return x.HistoryOnly
+	}
+	return false
+}
+
 type ListMyRequestLogsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Running       []*MyRequestLog        `protobuf:"bytes,1,rep,name=running,proto3" json:"running,omitempty"`
@@ -1248,7 +1523,7 @@ type ListMyRequestLogsResponse struct {
 
 func (x *ListMyRequestLogsResponse) Reset() {
 	*x = ListMyRequestLogsResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[16]
+	mi := &file_cloud_v1_billing_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1535,7 @@ func (x *ListMyRequestLogsResponse) String() string {
 func (*ListMyRequestLogsResponse) ProtoMessage() {}
 
 func (x *ListMyRequestLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[16]
+	mi := &file_cloud_v1_billing_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1548,7 @@ func (x *ListMyRequestLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyRequestLogsResponse.ProtoReflect.Descriptor instead.
 func (*ListMyRequestLogsResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{16}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListMyRequestLogsResponse) GetRunning() []*MyRequestLog {
@@ -1315,7 +1590,7 @@ type ToolRight struct {
 
 func (x *ToolRight) Reset() {
 	*x = ToolRight{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[17]
+	mi := &file_cloud_v1_billing_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +1602,7 @@ func (x *ToolRight) String() string {
 func (*ToolRight) ProtoMessage() {}
 
 func (x *ToolRight) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[17]
+	mi := &file_cloud_v1_billing_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +1615,7 @@ func (x *ToolRight) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolRight.ProtoReflect.Descriptor instead.
 func (*ToolRight) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{17}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ToolRight) GetChannelId() string {
@@ -1359,22 +1634,23 @@ func (x *ToolRight) GetEnabled() bool {
 
 // A zero storage limit indicates unlimited capacity when storage is enabled.
 type BillingRights struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	PersonalAgent   bool                   `protobuf:"varint,1,opt,name=personal_agent,json=personalAgent,proto3" json:"personal_agent,omitempty"`
-	StorageBytes    int64                  `protobuf:"varint,2,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
-	ModelIds        []string               `protobuf:"bytes,3,rep,name=model_ids,json=modelIds,proto3" json:"model_ids,omitempty"`
-	Search          *ToolRight             `protobuf:"bytes,4,opt,name=search,proto3" json:"search,omitempty"`
-	Speech          *ToolRight             `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
-	Document        *ToolRight             `protobuf:"bytes,6,opt,name=document,proto3" json:"document,omitempty"`
-	Asr             *ToolRight             `protobuf:"bytes,7,opt,name=asr,proto3" json:"asr,omitempty"`
-	StorageDisabled bool                   `protobuf:"varint,8,opt,name=storage_disabled,json=storageDisabled,proto3" json:"storage_disabled,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PersonalAgent bool                   `protobuf:"varint,1,opt,name=personal_agent,json=personalAgent,proto3" json:"personal_agent,omitempty"`
+	StorageBytes  int64                  `protobuf:"varint,2,opt,name=storage_bytes,json=storageBytes,proto3" json:"storage_bytes,omitempty"`
+	// A tier allows all enabled models when empty, or only the listed IDs otherwise.
+	ModelIds        []string   `protobuf:"bytes,3,rep,name=model_ids,json=modelIds,proto3" json:"model_ids,omitempty"`
+	Search          *ToolRight `protobuf:"bytes,4,opt,name=search,proto3" json:"search,omitempty"`
+	Speech          *ToolRight `protobuf:"bytes,5,opt,name=speech,proto3" json:"speech,omitempty"`
+	Document        *ToolRight `protobuf:"bytes,6,opt,name=document,proto3" json:"document,omitempty"`
+	Asr             *ToolRight `protobuf:"bytes,7,opt,name=asr,proto3" json:"asr,omitempty"`
+	StorageDisabled bool       `protobuf:"varint,8,opt,name=storage_disabled,json=storageDisabled,proto3" json:"storage_disabled,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *BillingRights) Reset() {
 	*x = BillingRights{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[18]
+	mi := &file_cloud_v1_billing_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1386,7 +1662,7 @@ func (x *BillingRights) String() string {
 func (*BillingRights) ProtoMessage() {}
 
 func (x *BillingRights) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[18]
+	mi := &file_cloud_v1_billing_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1399,7 +1675,7 @@ func (x *BillingRights) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingRights.ProtoReflect.Descriptor instead.
 func (*BillingRights) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{18}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *BillingRights) GetPersonalAgent() bool {
@@ -1470,7 +1746,7 @@ type BillingOffer struct {
 
 func (x *BillingOffer) Reset() {
 	*x = BillingOffer{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[19]
+	mi := &file_cloud_v1_billing_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1482,7 +1758,7 @@ func (x *BillingOffer) String() string {
 func (*BillingOffer) ProtoMessage() {}
 
 func (x *BillingOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[19]
+	mi := &file_cloud_v1_billing_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1495,7 +1771,7 @@ func (x *BillingOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingOffer.ProtoReflect.Descriptor instead.
 func (*BillingOffer) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{19}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BillingOffer) GetId() string {
@@ -1537,7 +1813,7 @@ type BillingTopup struct {
 
 func (x *BillingTopup) Reset() {
 	*x = BillingTopup{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[20]
+	mi := &file_cloud_v1_billing_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1549,7 +1825,7 @@ func (x *BillingTopup) String() string {
 func (*BillingTopup) ProtoMessage() {}
 
 func (x *BillingTopup) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[20]
+	mi := &file_cloud_v1_billing_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1562,7 +1838,7 @@ func (x *BillingTopup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingTopup.ProtoReflect.Descriptor instead.
 func (*BillingTopup) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{20}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *BillingTopup) GetId() string {
@@ -1592,15 +1868,16 @@ type BillingCatalog struct {
 	Currency string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
 	Tiers    []*SubscriptionTier    `protobuf:"bytes,4,rep,name=tiers,proto3" json:"tiers,omitempty"`
 	// Administrator-only fallback tier for accounts without an active subscription.
-	DefaultTierId string          `protobuf:"bytes,5,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
-	Topups        []*BillingTopup `protobuf:"bytes,6,rep,name=topups,proto3" json:"topups,omitempty"`
+	DefaultTierId string              `protobuf:"bytes,5,opt,name=default_tier_id,json=defaultTierId,proto3" json:"default_tier_id,omitempty"`
+	Topups        []*BillingTopup     `protobuf:"bytes,6,rep,name=topups,proto3" json:"topups,omitempty"`
+	Plans         []*SubscriptionPlan `protobuf:"bytes,7,rep,name=plans,proto3" json:"plans,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BillingCatalog) Reset() {
 	*x = BillingCatalog{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[21]
+	mi := &file_cloud_v1_billing_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1612,7 +1889,7 @@ func (x *BillingCatalog) String() string {
 func (*BillingCatalog) ProtoMessage() {}
 
 func (x *BillingCatalog) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[21]
+	mi := &file_cloud_v1_billing_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1625,7 +1902,7 @@ func (x *BillingCatalog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingCatalog.ProtoReflect.Descriptor instead.
 func (*BillingCatalog) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *BillingCatalog) GetRevision() int64 {
@@ -1663,6 +1940,13 @@ func (x *BillingCatalog) GetTopups() []*BillingTopup {
 	return nil
 }
 
+func (x *BillingCatalog) GetPlans() []*SubscriptionPlan {
+	if x != nil {
+		return x.Plans
+	}
+	return nil
+}
+
 type GetBillingCatalogRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Administrators may request the complete configuration.
@@ -1673,7 +1957,7 @@ type GetBillingCatalogRequest struct {
 
 func (x *GetBillingCatalogRequest) Reset() {
 	*x = GetBillingCatalogRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[22]
+	mi := &file_cloud_v1_billing_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1969,7 @@ func (x *GetBillingCatalogRequest) String() string {
 func (*GetBillingCatalogRequest) ProtoMessage() {}
 
 func (x *GetBillingCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[22]
+	mi := &file_cloud_v1_billing_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1982,7 @@ func (x *GetBillingCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingCatalogRequest.ProtoReflect.Descriptor instead.
 func (*GetBillingCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetBillingCatalogRequest) GetAdmin() bool {
@@ -1717,7 +2001,7 @@ type GetBillingCatalogResponse struct {
 
 func (x *GetBillingCatalogResponse) Reset() {
 	*x = GetBillingCatalogResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[23]
+	mi := &file_cloud_v1_billing_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1729,7 +2013,7 @@ func (x *GetBillingCatalogResponse) String() string {
 func (*GetBillingCatalogResponse) ProtoMessage() {}
 
 func (x *GetBillingCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[23]
+	mi := &file_cloud_v1_billing_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1742,7 +2026,7 @@ func (x *GetBillingCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingCatalogResponse.ProtoReflect.Descriptor instead.
 func (*GetBillingCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetBillingCatalogResponse) GetCatalog() *BillingCatalog {
@@ -1761,7 +2045,7 @@ type UpdateBillingCatalogRequest struct {
 
 func (x *UpdateBillingCatalogRequest) Reset() {
 	*x = UpdateBillingCatalogRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[24]
+	mi := &file_cloud_v1_billing_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +2057,7 @@ func (x *UpdateBillingCatalogRequest) String() string {
 func (*UpdateBillingCatalogRequest) ProtoMessage() {}
 
 func (x *UpdateBillingCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[24]
+	mi := &file_cloud_v1_billing_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +2070,7 @@ func (x *UpdateBillingCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingCatalogRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBillingCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *UpdateBillingCatalogRequest) GetCatalog() *BillingCatalog {
@@ -1805,7 +2089,7 @@ type UpdateBillingCatalogResponse struct {
 
 func (x *UpdateBillingCatalogResponse) Reset() {
 	*x = UpdateBillingCatalogResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[25]
+	mi := &file_cloud_v1_billing_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +2101,7 @@ func (x *UpdateBillingCatalogResponse) String() string {
 func (*UpdateBillingCatalogResponse) ProtoMessage() {}
 
 func (x *UpdateBillingCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[25]
+	mi := &file_cloud_v1_billing_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +2114,7 @@ func (x *UpdateBillingCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingCatalogResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBillingCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateBillingCatalogResponse) GetCatalog() *BillingCatalog {
@@ -1851,14 +2135,16 @@ type BalanceEntry struct {
 	ModelAlias   string                 `protobuf:"bytes,7,opt,name=model_alias,json=modelAlias,proto3" json:"model_alias,omitempty"`
 	Currency     string                 `protobuf:"bytes,8,opt,name=currency,proto3" json:"currency,omitempty"`
 	// Billable units for tool charges.
-	Quantity      int64 `protobuf:"varint,9,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	Quantity int64 `protobuf:"varint,9,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	// Stable identifier across charge and adjustment records.
+	Id            string `protobuf:"bytes,10,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BalanceEntry) Reset() {
 	*x = BalanceEntry{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[26]
+	mi := &file_cloud_v1_billing_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2156,7 @@ func (x *BalanceEntry) String() string {
 func (*BalanceEntry) ProtoMessage() {}
 
 func (x *BalanceEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[26]
+	mi := &file_cloud_v1_billing_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +2169,7 @@ func (x *BalanceEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BalanceEntry.ProtoReflect.Descriptor instead.
 func (*BalanceEntry) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *BalanceEntry) GetCreatedAt() int64 {
@@ -1949,6 +2235,13 @@ func (x *BalanceEntry) GetQuantity() int64 {
 	return 0
 }
 
+func (x *BalanceEntry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
 type ListBalanceEntriesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Admin         bool                   `protobuf:"varint,1,opt,name=admin,proto3" json:"admin,omitempty"`
@@ -1963,7 +2256,7 @@ type ListBalanceEntriesRequest struct {
 
 func (x *ListBalanceEntriesRequest) Reset() {
 	*x = ListBalanceEntriesRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[27]
+	mi := &file_cloud_v1_billing_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1975,7 +2268,7 @@ func (x *ListBalanceEntriesRequest) String() string {
 func (*ListBalanceEntriesRequest) ProtoMessage() {}
 
 func (x *ListBalanceEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[27]
+	mi := &file_cloud_v1_billing_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1988,7 +2281,7 @@ func (x *ListBalanceEntriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBalanceEntriesRequest.ProtoReflect.Descriptor instead.
 func (*ListBalanceEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{27}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListBalanceEntriesRequest) GetAdmin() bool {
@@ -2043,7 +2336,7 @@ type ListBalanceEntriesResponse struct {
 
 func (x *ListBalanceEntriesResponse) Reset() {
 	*x = ListBalanceEntriesResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[28]
+	mi := &file_cloud_v1_billing_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2055,7 +2348,7 @@ func (x *ListBalanceEntriesResponse) String() string {
 func (*ListBalanceEntriesResponse) ProtoMessage() {}
 
 func (x *ListBalanceEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[28]
+	mi := &file_cloud_v1_billing_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2068,7 +2361,7 @@ func (x *ListBalanceEntriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBalanceEntriesResponse.ProtoReflect.Descriptor instead.
 func (*ListBalanceEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{28}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListBalanceEntriesResponse) GetEntries() []*BalanceEntry {
@@ -2103,7 +2396,7 @@ type RedemptionCode struct {
 
 func (x *RedemptionCode) Reset() {
 	*x = RedemptionCode{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[29]
+	mi := &file_cloud_v1_billing_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2115,7 +2408,7 @@ func (x *RedemptionCode) String() string {
 func (*RedemptionCode) ProtoMessage() {}
 
 func (x *RedemptionCode) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[29]
+	mi := &file_cloud_v1_billing_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2128,7 +2421,7 @@ func (x *RedemptionCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RedemptionCode.ProtoReflect.Descriptor instead.
 func (*RedemptionCode) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{29}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RedemptionCode) GetCode() string {
@@ -2210,7 +2503,7 @@ type CreateRedemptionCodeRequest struct {
 
 func (x *CreateRedemptionCodeRequest) Reset() {
 	*x = CreateRedemptionCodeRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[30]
+	mi := &file_cloud_v1_billing_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2222,7 +2515,7 @@ func (x *CreateRedemptionCodeRequest) String() string {
 func (*CreateRedemptionCodeRequest) ProtoMessage() {}
 
 func (x *CreateRedemptionCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[30]
+	mi := &file_cloud_v1_billing_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2235,7 +2528,7 @@ func (x *CreateRedemptionCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRedemptionCodeRequest.ProtoReflect.Descriptor instead.
 func (*CreateRedemptionCodeRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{30}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreateRedemptionCodeRequest) GetCode() *RedemptionCode {
@@ -2254,7 +2547,7 @@ type CreateRedemptionCodeResponse struct {
 
 func (x *CreateRedemptionCodeResponse) Reset() {
 	*x = CreateRedemptionCodeResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[31]
+	mi := &file_cloud_v1_billing_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2266,7 +2559,7 @@ func (x *CreateRedemptionCodeResponse) String() string {
 func (*CreateRedemptionCodeResponse) ProtoMessage() {}
 
 func (x *CreateRedemptionCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[31]
+	mi := &file_cloud_v1_billing_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2279,7 +2572,7 @@ func (x *CreateRedemptionCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRedemptionCodeResponse.ProtoReflect.Descriptor instead.
 func (*CreateRedemptionCodeResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{31}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateRedemptionCodeResponse) GetCode() *RedemptionCode {
@@ -2299,7 +2592,7 @@ type SetRedemptionCodeStatusRequest struct {
 
 func (x *SetRedemptionCodeStatusRequest) Reset() {
 	*x = SetRedemptionCodeStatusRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[32]
+	mi := &file_cloud_v1_billing_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2311,7 +2604,7 @@ func (x *SetRedemptionCodeStatusRequest) String() string {
 func (*SetRedemptionCodeStatusRequest) ProtoMessage() {}
 
 func (x *SetRedemptionCodeStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[32]
+	mi := &file_cloud_v1_billing_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2324,7 +2617,7 @@ func (x *SetRedemptionCodeStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRedemptionCodeStatusRequest.ProtoReflect.Descriptor instead.
 func (*SetRedemptionCodeStatusRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{32}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetRedemptionCodeStatusRequest) GetCode() string {
@@ -2350,7 +2643,7 @@ type SetRedemptionCodeStatusResponse struct {
 
 func (x *SetRedemptionCodeStatusResponse) Reset() {
 	*x = SetRedemptionCodeStatusResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[33]
+	mi := &file_cloud_v1_billing_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2362,7 +2655,7 @@ func (x *SetRedemptionCodeStatusResponse) String() string {
 func (*SetRedemptionCodeStatusResponse) ProtoMessage() {}
 
 func (x *SetRedemptionCodeStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[33]
+	mi := &file_cloud_v1_billing_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2375,7 +2668,7 @@ func (x *SetRedemptionCodeStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRedemptionCodeStatusResponse.ProtoReflect.Descriptor instead.
 func (*SetRedemptionCodeStatusResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{33}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetRedemptionCodeStatusResponse) GetCode() *RedemptionCode {
@@ -2395,7 +2688,7 @@ type ListRedemptionCodesRequest struct {
 
 func (x *ListRedemptionCodesRequest) Reset() {
 	*x = ListRedemptionCodesRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[34]
+	mi := &file_cloud_v1_billing_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2407,7 +2700,7 @@ func (x *ListRedemptionCodesRequest) String() string {
 func (*ListRedemptionCodesRequest) ProtoMessage() {}
 
 func (x *ListRedemptionCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[34]
+	mi := &file_cloud_v1_billing_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2420,7 +2713,7 @@ func (x *ListRedemptionCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRedemptionCodesRequest.ProtoReflect.Descriptor instead.
 func (*ListRedemptionCodesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{34}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListRedemptionCodesRequest) GetBefore() int64 {
@@ -2447,7 +2740,7 @@ type ListRedemptionCodesResponse struct {
 
 func (x *ListRedemptionCodesResponse) Reset() {
 	*x = ListRedemptionCodesResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[35]
+	mi := &file_cloud_v1_billing_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2459,7 +2752,7 @@ func (x *ListRedemptionCodesResponse) String() string {
 func (*ListRedemptionCodesResponse) ProtoMessage() {}
 
 func (x *ListRedemptionCodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[35]
+	mi := &file_cloud_v1_billing_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2472,7 +2765,7 @@ func (x *ListRedemptionCodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRedemptionCodesResponse.ProtoReflect.Descriptor instead.
 func (*ListRedemptionCodesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{35}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListRedemptionCodesResponse) GetCodes() []*RedemptionCode {
@@ -2502,7 +2795,7 @@ type BillingPurchase struct {
 
 func (x *BillingPurchase) Reset() {
 	*x = BillingPurchase{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[36]
+	mi := &file_cloud_v1_billing_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2514,7 +2807,7 @@ func (x *BillingPurchase) String() string {
 func (*BillingPurchase) ProtoMessage() {}
 
 func (x *BillingPurchase) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[36]
+	mi := &file_cloud_v1_billing_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2527,7 +2820,7 @@ func (x *BillingPurchase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingPurchase.ProtoReflect.Descriptor instead.
 func (*BillingPurchase) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{36}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *BillingPurchase) GetTierId() string {
@@ -2600,7 +2893,7 @@ type BillingOrder struct {
 
 func (x *BillingOrder) Reset() {
 	*x = BillingOrder{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[37]
+	mi := &file_cloud_v1_billing_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2612,7 +2905,7 @@ func (x *BillingOrder) String() string {
 func (*BillingOrder) ProtoMessage() {}
 
 func (x *BillingOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[37]
+	mi := &file_cloud_v1_billing_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2625,7 +2918,7 @@ func (x *BillingOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingOrder.ProtoReflect.Descriptor instead.
 func (*BillingOrder) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{37}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *BillingOrder) GetId() string {
@@ -2814,7 +3107,7 @@ type BillingRefund struct {
 
 func (x *BillingRefund) Reset() {
 	*x = BillingRefund{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[38]
+	mi := &file_cloud_v1_billing_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2826,7 +3119,7 @@ func (x *BillingRefund) String() string {
 func (*BillingRefund) ProtoMessage() {}
 
 func (x *BillingRefund) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[38]
+	mi := &file_cloud_v1_billing_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2839,7 +3132,7 @@ func (x *BillingRefund) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingRefund.ProtoReflect.Descriptor instead.
 func (*BillingRefund) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{38}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *BillingRefund) GetPaymentId() string {
@@ -2880,7 +3173,7 @@ type ListBillingOrdersRequest struct {
 
 func (x *ListBillingOrdersRequest) Reset() {
 	*x = ListBillingOrdersRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[39]
+	mi := &file_cloud_v1_billing_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2892,7 +3185,7 @@ func (x *ListBillingOrdersRequest) String() string {
 func (*ListBillingOrdersRequest) ProtoMessage() {}
 
 func (x *ListBillingOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[39]
+	mi := &file_cloud_v1_billing_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2905,7 +3198,7 @@ func (x *ListBillingOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBillingOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListBillingOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{39}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListBillingOrdersRequest) GetAdmin() bool {
@@ -2974,7 +3267,7 @@ type ListBillingOrdersResponse struct {
 
 func (x *ListBillingOrdersResponse) Reset() {
 	*x = ListBillingOrdersResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[40]
+	mi := &file_cloud_v1_billing_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2986,7 +3279,7 @@ func (x *ListBillingOrdersResponse) String() string {
 func (*ListBillingOrdersResponse) ProtoMessage() {}
 
 func (x *ListBillingOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[40]
+	mi := &file_cloud_v1_billing_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2999,7 +3292,7 @@ func (x *ListBillingOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBillingOrdersResponse.ProtoReflect.Descriptor instead.
 func (*ListBillingOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{40}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ListBillingOrdersResponse) GetOrders() []*BillingOrder {
@@ -3025,7 +3318,7 @@ type PreviewBillingOrderRequest struct {
 
 func (x *PreviewBillingOrderRequest) Reset() {
 	*x = PreviewBillingOrderRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[41]
+	mi := &file_cloud_v1_billing_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3037,7 +3330,7 @@ func (x *PreviewBillingOrderRequest) String() string {
 func (*PreviewBillingOrderRequest) ProtoMessage() {}
 
 func (x *PreviewBillingOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[41]
+	mi := &file_cloud_v1_billing_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3050,7 +3343,7 @@ func (x *PreviewBillingOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewBillingOrderRequest.ProtoReflect.Descriptor instead.
 func (*PreviewBillingOrderRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{41}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PreviewBillingOrderRequest) GetPurchase() *BillingPurchase {
@@ -3070,7 +3363,7 @@ type PreviewBillingOrderResponse struct {
 
 func (x *PreviewBillingOrderResponse) Reset() {
 	*x = PreviewBillingOrderResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[42]
+	mi := &file_cloud_v1_billing_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3082,7 +3375,7 @@ func (x *PreviewBillingOrderResponse) String() string {
 func (*PreviewBillingOrderResponse) ProtoMessage() {}
 
 func (x *PreviewBillingOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[42]
+	mi := &file_cloud_v1_billing_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3095,7 +3388,7 @@ func (x *PreviewBillingOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewBillingOrderResponse.ProtoReflect.Descriptor instead.
 func (*PreviewBillingOrderResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{42}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *PreviewBillingOrderResponse) GetQuote() *BillingOrder {
@@ -3124,7 +3417,7 @@ type CreateBillingOrderRequest struct {
 
 func (x *CreateBillingOrderRequest) Reset() {
 	*x = CreateBillingOrderRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[43]
+	mi := &file_cloud_v1_billing_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3136,7 +3429,7 @@ func (x *CreateBillingOrderRequest) String() string {
 func (*CreateBillingOrderRequest) ProtoMessage() {}
 
 func (x *CreateBillingOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[43]
+	mi := &file_cloud_v1_billing_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3149,7 +3442,7 @@ func (x *CreateBillingOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBillingOrderRequest.ProtoReflect.Descriptor instead.
 func (*CreateBillingOrderRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{43}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreateBillingOrderRequest) GetPurchase() *BillingPurchase {
@@ -3189,7 +3482,7 @@ type CreateBillingOrderResponse struct {
 
 func (x *CreateBillingOrderResponse) Reset() {
 	*x = CreateBillingOrderResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[44]
+	mi := &file_cloud_v1_billing_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3201,7 +3494,7 @@ func (x *CreateBillingOrderResponse) String() string {
 func (*CreateBillingOrderResponse) ProtoMessage() {}
 
 func (x *CreateBillingOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[44]
+	mi := &file_cloud_v1_billing_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3214,7 +3507,7 @@ func (x *CreateBillingOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBillingOrderResponse.ProtoReflect.Descriptor instead.
 func (*CreateBillingOrderResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{44}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateBillingOrderResponse) GetOrder() *BillingOrder {
@@ -3234,7 +3527,7 @@ type ResolveDebugPaymentRequest struct {
 
 func (x *ResolveDebugPaymentRequest) Reset() {
 	*x = ResolveDebugPaymentRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[45]
+	mi := &file_cloud_v1_billing_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3246,7 +3539,7 @@ func (x *ResolveDebugPaymentRequest) String() string {
 func (*ResolveDebugPaymentRequest) ProtoMessage() {}
 
 func (x *ResolveDebugPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[45]
+	mi := &file_cloud_v1_billing_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3259,7 +3552,7 @@ func (x *ResolveDebugPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveDebugPaymentRequest.ProtoReflect.Descriptor instead.
 func (*ResolveDebugPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{45}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ResolveDebugPaymentRequest) GetId() string {
@@ -3285,7 +3578,7 @@ type ResolveDebugPaymentResponse struct {
 
 func (x *ResolveDebugPaymentResponse) Reset() {
 	*x = ResolveDebugPaymentResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[46]
+	mi := &file_cloud_v1_billing_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3297,7 +3590,7 @@ func (x *ResolveDebugPaymentResponse) String() string {
 func (*ResolveDebugPaymentResponse) ProtoMessage() {}
 
 func (x *ResolveDebugPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[46]
+	mi := &file_cloud_v1_billing_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3310,7 +3603,7 @@ func (x *ResolveDebugPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveDebugPaymentResponse.ProtoReflect.Descriptor instead.
 func (*ResolveDebugPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{46}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ResolveDebugPaymentResponse) GetOrder() *BillingOrder {
@@ -3339,7 +3632,7 @@ type BillingPreferences struct {
 
 func (x *BillingPreferences) Reset() {
 	*x = BillingPreferences{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[47]
+	mi := &file_cloud_v1_billing_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3351,7 +3644,7 @@ func (x *BillingPreferences) String() string {
 func (*BillingPreferences) ProtoMessage() {}
 
 func (x *BillingPreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[47]
+	mi := &file_cloud_v1_billing_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3364,7 +3657,7 @@ func (x *BillingPreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BillingPreferences.ProtoReflect.Descriptor instead.
 func (*BillingPreferences) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{47}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *BillingPreferences) GetAutoRenew() bool {
@@ -3452,7 +3745,7 @@ type GetBillingPreferencesRequest struct {
 
 func (x *GetBillingPreferencesRequest) Reset() {
 	*x = GetBillingPreferencesRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[48]
+	mi := &file_cloud_v1_billing_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3464,7 +3757,7 @@ func (x *GetBillingPreferencesRequest) String() string {
 func (*GetBillingPreferencesRequest) ProtoMessage() {}
 
 func (x *GetBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[48]
+	mi := &file_cloud_v1_billing_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3477,7 +3770,7 @@ func (x *GetBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*GetBillingPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{48}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{51}
 }
 
 type GetBillingPreferencesResponse struct {
@@ -3489,7 +3782,7 @@ type GetBillingPreferencesResponse struct {
 
 func (x *GetBillingPreferencesResponse) Reset() {
 	*x = GetBillingPreferencesResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[49]
+	mi := &file_cloud_v1_billing_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3501,7 +3794,7 @@ func (x *GetBillingPreferencesResponse) String() string {
 func (*GetBillingPreferencesResponse) ProtoMessage() {}
 
 func (x *GetBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[49]
+	mi := &file_cloud_v1_billing_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3514,7 +3807,7 @@ func (x *GetBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBillingPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*GetBillingPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{49}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetBillingPreferencesResponse) GetPreferences() *BillingPreferences {
@@ -3535,7 +3828,7 @@ type UpdateBillingPreferencesRequest struct {
 
 func (x *UpdateBillingPreferencesRequest) Reset() {
 	*x = UpdateBillingPreferencesRequest{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[50]
+	mi := &file_cloud_v1_billing_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3840,7 @@ func (x *UpdateBillingPreferencesRequest) String() string {
 func (*UpdateBillingPreferencesRequest) ProtoMessage() {}
 
 func (x *UpdateBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[50]
+	mi := &file_cloud_v1_billing_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3853,7 @@ func (x *UpdateBillingPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBillingPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{50}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *UpdateBillingPreferencesRequest) GetPreferences() *BillingPreferences {
@@ -3586,7 +3879,7 @@ type UpdateBillingPreferencesResponse struct {
 
 func (x *UpdateBillingPreferencesResponse) Reset() {
 	*x = UpdateBillingPreferencesResponse{}
-	mi := &file_cloud_v1_billing_proto_msgTypes[51]
+	mi := &file_cloud_v1_billing_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3598,7 +3891,7 @@ func (x *UpdateBillingPreferencesResponse) String() string {
 func (*UpdateBillingPreferencesResponse) ProtoMessage() {}
 
 func (x *UpdateBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_billing_proto_msgTypes[51]
+	mi := &file_cloud_v1_billing_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3611,7 +3904,7 @@ func (x *UpdateBillingPreferencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBillingPreferencesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBillingPreferencesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{51}
+	return file_cloud_v1_billing_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *UpdateBillingPreferencesResponse) GetPreferences() *BillingPreferences {
@@ -3630,7 +3923,26 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
 	"\x06period\x18\x03 \x01(\tR\x06period\x12\x16\n" +
-	"\x06amount\x18\x04 \x01(\tR\x06amount\"\xcf\x03\n" +
+	"\x06amount\x18\x04 \x01(\tR\x06amount\"\xc2\x02\n" +
+	"\x10SubscriptionPlan\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\bheadline\x18\x03 \x01(\tR\bheadline\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x12\n" +
+	"\x04term\x18\x05 \x01(\tR\x04term\x120\n" +
+	"\x05notes\x18\x06 \x03(\v2\x1a.cloud.v1.SubscriptionNoteR\x05notes\x12\x1a\n" +
+	"\bfeatured\x18\a \x01(\bR\bfeatured\x12\x1c\n" +
+	"\tpublished\x18\b \x01(\bR\tpublished\x12\x1a\n" +
+	"\barchived\x18\t \x01(\bR\barchived\x120\n" +
+	"\x05tiers\x18\n" +
+	" \x03(\v2\x1a.cloud.v1.SubscriptionTierR\x05tiers\"U\n" +
+	"\x10SubscriptionNote\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1b\n" +
+	"\tlink_text\x18\x02 \x01(\tR\blinkText\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"=\n" +
+	"\x13SubscriptionBenefit\x12\x12\n" +
+	"\x04icon\x18\x01 \x01(\tR\x04icon\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xb6\x04\n" +
 	"\x10SubscriptionTier\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -3644,11 +3956,14 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\fbalance_only\x18\n" +
 	" \x01(\bR\vbalanceOnly\x12.\n" +
 	"\x06offers\x18\v \x03(\v2\x16.cloud.v1.BillingOfferR\x06offers\x12/\n" +
-	"\x06rights\x18\f \x01(\v2\x17.cloud.v1.BillingRightsR\x06rightsJ\x04\b\r\x10\x0eR\x0finherit_storage\"r\n" +
+	"\x06rights\x18\f \x01(\v2\x17.cloud.v1.BillingRightsR\x06rights\x12\x14\n" +
+	"\x05label\x18\x0e \x01(\tR\x05label\x12\x14\n" +
+	"\x05price\x18\x0f \x01(\tR\x05price\x129\n" +
+	"\bbenefits\x18\x10 \x03(\v2\x1d.cloud.v1.SubscriptionBenefitR\bbenefitsJ\x04\b\r\x10\x0eR\x0finherit_storage\"r\n" +
 	"\x12BillingQuotaWindow\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11remaining_percent\x18\x02 \x01(\x01R\x10remainingPercent\x12\x1b\n" +
-	"\tresets_at\x18\x03 \x01(\x03R\bresetsAt\"\x89\x02\n" +
+	"\tresets_at\x18\x03 \x01(\x03R\bresetsAt\"\xa3\x02\n" +
 	"\x13BillingSubscription\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tstarts_at\x18\x02 \x01(\x03R\bstartsAt\x12\x17\n" +
@@ -3657,7 +3972,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\awindows\x18\x05 \x03(\v2\x1c.cloud.v1.BillingQuotaWindowR\awindows\x12\x16\n" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x12\x17\n" +
 	"\atier_id\x18\a \x01(\tR\x06tierId\x12!\n" +
-	"\fbalance_only\x18\b \x01(\bR\vbalanceOnly\"\xfd\x01\n" +
+	"\fbalance_only\x18\b \x01(\bR\vbalanceOnly\x12\x18\n" +
+	"\amonthly\x18\t \x01(\bR\amonthly\"\xfd\x01\n" +
 	"\x0fBillingOverview\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x18\n" +
 	"\abalance\x18\x02 \x01(\tR\abalance\x12A\n" +
@@ -3725,12 +4041,13 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x0e_output_tokensB\x11\n" +
 	"\x0f_cache_hit_rateB\x11\n" +
 	"\x0f_balance_amountB\v\n" +
-	"\t_quantity\"\xa7\x01\n" +
+	"\t_quantity\"\xca\x01\n" +
 	"\x18ListMyRequestLogsRequest\x124\n" +
 	"\x06filter\x18\x01 \x01(\v2\x1c.cloud.v1.MyRequestLogFilterR\x06filter\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\x03R\x06before\x12\x1a\n" +
 	"\btimezone\x18\x03 \x01(\tR\btimezone\x12!\n" +
-	"\fcalendar_end\x18\x04 \x01(\tR\vcalendarEnd\"\xce\x01\n" +
+	"\fcalendar_end\x18\x04 \x01(\tR\vcalendarEnd\x12!\n" +
+	"\fhistory_only\x18\x05 \x01(\bR\vhistoryOnly\"\xce\x01\n" +
 	"\x19ListMyRequestLogsResponse\x120\n" +
 	"\arunning\x18\x01 \x03(\v2\x16.cloud.v1.MyRequestLogR\arunning\x120\n" +
 	"\aentries\x18\x02 \x03(\v2\x16.cloud.v1.MyRequestLogR\aentries\x12\x1f\n" +
@@ -3758,13 +4075,14 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\fBillingTopup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05price\x18\x02 \x01(\tR\x05price\x12\x16\n" +
-	"\x06amount\x18\x03 \x01(\tR\x06amount\"\xde\x01\n" +
+	"\x06amount\x18\x03 \x01(\tR\x06amount\"\x90\x02\n" +
 	"\x0eBillingCatalog\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x03R\brevision\x12\x1a\n" +
 	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x120\n" +
 	"\x05tiers\x18\x04 \x03(\v2\x1a.cloud.v1.SubscriptionTierR\x05tiers\x12&\n" +
 	"\x0fdefault_tier_id\x18\x05 \x01(\tR\rdefaultTierId\x12.\n" +
-	"\x06topups\x18\x06 \x03(\v2\x16.cloud.v1.BillingTopupR\x06topupsJ\x04\b\x03\x10\x04R\x04base\"0\n" +
+	"\x06topups\x18\x06 \x03(\v2\x16.cloud.v1.BillingTopupR\x06topups\x120\n" +
+	"\x05plans\x18\a \x03(\v2\x1a.cloud.v1.SubscriptionPlanR\x05plansJ\x04\b\x03\x10\x04R\x04base\"0\n" +
 	"\x18GetBillingCatalogRequest\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\"O\n" +
 	"\x19GetBillingCatalogResponse\x122\n" +
@@ -3772,7 +4090,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x1bUpdateBillingCatalogRequest\x122\n" +
 	"\acatalog\x18\x01 \x01(\v2\x18.cloud.v1.BillingCatalogR\acatalog\"R\n" +
 	"\x1cUpdateBillingCatalogResponse\x122\n" +
-	"\acatalog\x18\x01 \x01(\v2\x18.cloud.v1.BillingCatalogR\acatalog\"\x92\x02\n" +
+	"\acatalog\x18\x01 \x01(\v2\x18.cloud.v1.BillingCatalogR\acatalog\"\xa2\x02\n" +
 	"\fBalanceEntry\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x01 \x01(\x03R\tcreatedAt\x12\x1d\n" +
@@ -3785,7 +4103,9 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\vmodel_alias\x18\a \x01(\tR\n" +
 	"modelAlias\x12\x1a\n" +
 	"\bcurrency\x18\b \x01(\tR\bcurrency\x12\x1a\n" +
-	"\bquantity\x18\t \x01(\x03R\bquantity\"\xa6\x01\n" +
+	"\bquantity\x18\t \x01(\x03R\bquantity\x12\x0e\n" +
+	"\x02id\x18\n" +
+	" \x01(\tR\x02id\"\xa6\x01\n" +
 	"\x19ListBalanceEntriesRequest\x12\x14\n" +
 	"\x05admin\x18\x01 \x01(\bR\x05admin\x12\x1d\n" +
 	"\n" +
@@ -3937,108 +4257,115 @@ func file_cloud_v1_billing_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_billing_proto_rawDescData
 }
 
-var file_cloud_v1_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_cloud_v1_billing_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_cloud_v1_billing_proto_goTypes = []any{
 	(*SubscriptionQuotaWindow)(nil),          // 0: cloud.v1.SubscriptionQuotaWindow
-	(*SubscriptionTier)(nil),                 // 1: cloud.v1.SubscriptionTier
-	(*BillingQuotaWindow)(nil),               // 2: cloud.v1.BillingQuotaWindow
-	(*BillingSubscription)(nil),              // 3: cloud.v1.BillingSubscription
-	(*BillingOverview)(nil),                  // 4: cloud.v1.BillingOverview
-	(*AdminQuotaWindowState)(nil),            // 5: cloud.v1.AdminQuotaWindowState
-	(*AdminBillingOverview)(nil),             // 6: cloud.v1.AdminBillingOverview
-	(*GetMyBillingOverviewRequest)(nil),      // 7: cloud.v1.GetMyBillingOverviewRequest
-	(*GetMyBillingOverviewResponse)(nil),     // 8: cloud.v1.GetMyBillingOverviewResponse
-	(*GetAccountBillingRequest)(nil),         // 9: cloud.v1.GetAccountBillingRequest
-	(*GetAccountBillingResponse)(nil),        // 10: cloud.v1.GetAccountBillingResponse
-	(*UpdateAccountBillingRequest)(nil),      // 11: cloud.v1.UpdateAccountBillingRequest
-	(*UpdateAccountBillingResponse)(nil),     // 12: cloud.v1.UpdateAccountBillingResponse
-	(*MyRequestLogFilter)(nil),               // 13: cloud.v1.MyRequestLogFilter
-	(*MyRequestLog)(nil),                     // 14: cloud.v1.MyRequestLog
-	(*ListMyRequestLogsRequest)(nil),         // 15: cloud.v1.ListMyRequestLogsRequest
-	(*ListMyRequestLogsResponse)(nil),        // 16: cloud.v1.ListMyRequestLogsResponse
-	(*ToolRight)(nil),                        // 17: cloud.v1.ToolRight
-	(*BillingRights)(nil),                    // 18: cloud.v1.BillingRights
-	(*BillingOffer)(nil),                     // 19: cloud.v1.BillingOffer
-	(*BillingTopup)(nil),                     // 20: cloud.v1.BillingTopup
-	(*BillingCatalog)(nil),                   // 21: cloud.v1.BillingCatalog
-	(*GetBillingCatalogRequest)(nil),         // 22: cloud.v1.GetBillingCatalogRequest
-	(*GetBillingCatalogResponse)(nil),        // 23: cloud.v1.GetBillingCatalogResponse
-	(*UpdateBillingCatalogRequest)(nil),      // 24: cloud.v1.UpdateBillingCatalogRequest
-	(*UpdateBillingCatalogResponse)(nil),     // 25: cloud.v1.UpdateBillingCatalogResponse
-	(*BalanceEntry)(nil),                     // 26: cloud.v1.BalanceEntry
-	(*ListBalanceEntriesRequest)(nil),        // 27: cloud.v1.ListBalanceEntriesRequest
-	(*ListBalanceEntriesResponse)(nil),       // 28: cloud.v1.ListBalanceEntriesResponse
-	(*RedemptionCode)(nil),                   // 29: cloud.v1.RedemptionCode
-	(*CreateRedemptionCodeRequest)(nil),      // 30: cloud.v1.CreateRedemptionCodeRequest
-	(*CreateRedemptionCodeResponse)(nil),     // 31: cloud.v1.CreateRedemptionCodeResponse
-	(*SetRedemptionCodeStatusRequest)(nil),   // 32: cloud.v1.SetRedemptionCodeStatusRequest
-	(*SetRedemptionCodeStatusResponse)(nil),  // 33: cloud.v1.SetRedemptionCodeStatusResponse
-	(*ListRedemptionCodesRequest)(nil),       // 34: cloud.v1.ListRedemptionCodesRequest
-	(*ListRedemptionCodesResponse)(nil),      // 35: cloud.v1.ListRedemptionCodesResponse
-	(*BillingPurchase)(nil),                  // 36: cloud.v1.BillingPurchase
-	(*BillingOrder)(nil),                     // 37: cloud.v1.BillingOrder
-	(*BillingRefund)(nil),                    // 38: cloud.v1.BillingRefund
-	(*ListBillingOrdersRequest)(nil),         // 39: cloud.v1.ListBillingOrdersRequest
-	(*ListBillingOrdersResponse)(nil),        // 40: cloud.v1.ListBillingOrdersResponse
-	(*PreviewBillingOrderRequest)(nil),       // 41: cloud.v1.PreviewBillingOrderRequest
-	(*PreviewBillingOrderResponse)(nil),      // 42: cloud.v1.PreviewBillingOrderResponse
-	(*CreateBillingOrderRequest)(nil),        // 43: cloud.v1.CreateBillingOrderRequest
-	(*CreateBillingOrderResponse)(nil),       // 44: cloud.v1.CreateBillingOrderResponse
-	(*ResolveDebugPaymentRequest)(nil),       // 45: cloud.v1.ResolveDebugPaymentRequest
-	(*ResolveDebugPaymentResponse)(nil),      // 46: cloud.v1.ResolveDebugPaymentResponse
-	(*BillingPreferences)(nil),               // 47: cloud.v1.BillingPreferences
-	(*GetBillingPreferencesRequest)(nil),     // 48: cloud.v1.GetBillingPreferencesRequest
-	(*GetBillingPreferencesResponse)(nil),    // 49: cloud.v1.GetBillingPreferencesResponse
-	(*UpdateBillingPreferencesRequest)(nil),  // 50: cloud.v1.UpdateBillingPreferencesRequest
-	(*UpdateBillingPreferencesResponse)(nil), // 51: cloud.v1.UpdateBillingPreferencesResponse
-	(*RequestStats)(nil),                     // 52: cloud.v1.RequestStats
+	(*SubscriptionPlan)(nil),                 // 1: cloud.v1.SubscriptionPlan
+	(*SubscriptionNote)(nil),                 // 2: cloud.v1.SubscriptionNote
+	(*SubscriptionBenefit)(nil),              // 3: cloud.v1.SubscriptionBenefit
+	(*SubscriptionTier)(nil),                 // 4: cloud.v1.SubscriptionTier
+	(*BillingQuotaWindow)(nil),               // 5: cloud.v1.BillingQuotaWindow
+	(*BillingSubscription)(nil),              // 6: cloud.v1.BillingSubscription
+	(*BillingOverview)(nil),                  // 7: cloud.v1.BillingOverview
+	(*AdminQuotaWindowState)(nil),            // 8: cloud.v1.AdminQuotaWindowState
+	(*AdminBillingOverview)(nil),             // 9: cloud.v1.AdminBillingOverview
+	(*GetMyBillingOverviewRequest)(nil),      // 10: cloud.v1.GetMyBillingOverviewRequest
+	(*GetMyBillingOverviewResponse)(nil),     // 11: cloud.v1.GetMyBillingOverviewResponse
+	(*GetAccountBillingRequest)(nil),         // 12: cloud.v1.GetAccountBillingRequest
+	(*GetAccountBillingResponse)(nil),        // 13: cloud.v1.GetAccountBillingResponse
+	(*UpdateAccountBillingRequest)(nil),      // 14: cloud.v1.UpdateAccountBillingRequest
+	(*UpdateAccountBillingResponse)(nil),     // 15: cloud.v1.UpdateAccountBillingResponse
+	(*MyRequestLogFilter)(nil),               // 16: cloud.v1.MyRequestLogFilter
+	(*MyRequestLog)(nil),                     // 17: cloud.v1.MyRequestLog
+	(*ListMyRequestLogsRequest)(nil),         // 18: cloud.v1.ListMyRequestLogsRequest
+	(*ListMyRequestLogsResponse)(nil),        // 19: cloud.v1.ListMyRequestLogsResponse
+	(*ToolRight)(nil),                        // 20: cloud.v1.ToolRight
+	(*BillingRights)(nil),                    // 21: cloud.v1.BillingRights
+	(*BillingOffer)(nil),                     // 22: cloud.v1.BillingOffer
+	(*BillingTopup)(nil),                     // 23: cloud.v1.BillingTopup
+	(*BillingCatalog)(nil),                   // 24: cloud.v1.BillingCatalog
+	(*GetBillingCatalogRequest)(nil),         // 25: cloud.v1.GetBillingCatalogRequest
+	(*GetBillingCatalogResponse)(nil),        // 26: cloud.v1.GetBillingCatalogResponse
+	(*UpdateBillingCatalogRequest)(nil),      // 27: cloud.v1.UpdateBillingCatalogRequest
+	(*UpdateBillingCatalogResponse)(nil),     // 28: cloud.v1.UpdateBillingCatalogResponse
+	(*BalanceEntry)(nil),                     // 29: cloud.v1.BalanceEntry
+	(*ListBalanceEntriesRequest)(nil),        // 30: cloud.v1.ListBalanceEntriesRequest
+	(*ListBalanceEntriesResponse)(nil),       // 31: cloud.v1.ListBalanceEntriesResponse
+	(*RedemptionCode)(nil),                   // 32: cloud.v1.RedemptionCode
+	(*CreateRedemptionCodeRequest)(nil),      // 33: cloud.v1.CreateRedemptionCodeRequest
+	(*CreateRedemptionCodeResponse)(nil),     // 34: cloud.v1.CreateRedemptionCodeResponse
+	(*SetRedemptionCodeStatusRequest)(nil),   // 35: cloud.v1.SetRedemptionCodeStatusRequest
+	(*SetRedemptionCodeStatusResponse)(nil),  // 36: cloud.v1.SetRedemptionCodeStatusResponse
+	(*ListRedemptionCodesRequest)(nil),       // 37: cloud.v1.ListRedemptionCodesRequest
+	(*ListRedemptionCodesResponse)(nil),      // 38: cloud.v1.ListRedemptionCodesResponse
+	(*BillingPurchase)(nil),                  // 39: cloud.v1.BillingPurchase
+	(*BillingOrder)(nil),                     // 40: cloud.v1.BillingOrder
+	(*BillingRefund)(nil),                    // 41: cloud.v1.BillingRefund
+	(*ListBillingOrdersRequest)(nil),         // 42: cloud.v1.ListBillingOrdersRequest
+	(*ListBillingOrdersResponse)(nil),        // 43: cloud.v1.ListBillingOrdersResponse
+	(*PreviewBillingOrderRequest)(nil),       // 44: cloud.v1.PreviewBillingOrderRequest
+	(*PreviewBillingOrderResponse)(nil),      // 45: cloud.v1.PreviewBillingOrderResponse
+	(*CreateBillingOrderRequest)(nil),        // 46: cloud.v1.CreateBillingOrderRequest
+	(*CreateBillingOrderResponse)(nil),       // 47: cloud.v1.CreateBillingOrderResponse
+	(*ResolveDebugPaymentRequest)(nil),       // 48: cloud.v1.ResolveDebugPaymentRequest
+	(*ResolveDebugPaymentResponse)(nil),      // 49: cloud.v1.ResolveDebugPaymentResponse
+	(*BillingPreferences)(nil),               // 50: cloud.v1.BillingPreferences
+	(*GetBillingPreferencesRequest)(nil),     // 51: cloud.v1.GetBillingPreferencesRequest
+	(*GetBillingPreferencesResponse)(nil),    // 52: cloud.v1.GetBillingPreferencesResponse
+	(*UpdateBillingPreferencesRequest)(nil),  // 53: cloud.v1.UpdateBillingPreferencesRequest
+	(*UpdateBillingPreferencesResponse)(nil), // 54: cloud.v1.UpdateBillingPreferencesResponse
+	(*RequestStats)(nil),                     // 55: cloud.v1.RequestStats
 }
 var file_cloud_v1_billing_proto_depIdxs = []int32{
-	0,  // 0: cloud.v1.SubscriptionTier.windows:type_name -> cloud.v1.SubscriptionQuotaWindow
-	19, // 1: cloud.v1.SubscriptionTier.offers:type_name -> cloud.v1.BillingOffer
-	18, // 2: cloud.v1.SubscriptionTier.rights:type_name -> cloud.v1.BillingRights
-	2,  // 3: cloud.v1.BillingSubscription.windows:type_name -> cloud.v1.BillingQuotaWindow
-	3,  // 4: cloud.v1.BillingOverview.subscription:type_name -> cloud.v1.BillingSubscription
-	18, // 5: cloud.v1.BillingOverview.rights:type_name -> cloud.v1.BillingRights
-	3,  // 6: cloud.v1.BillingOverview.default_plan:type_name -> cloud.v1.BillingSubscription
-	4,  // 7: cloud.v1.AdminBillingOverview.billing:type_name -> cloud.v1.BillingOverview
-	5,  // 8: cloud.v1.AdminBillingOverview.windows:type_name -> cloud.v1.AdminQuotaWindowState
-	4,  // 9: cloud.v1.GetMyBillingOverviewResponse.overview:type_name -> cloud.v1.BillingOverview
-	6,  // 10: cloud.v1.GetAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
-	6,  // 11: cloud.v1.UpdateAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
-	13, // 12: cloud.v1.ListMyRequestLogsRequest.filter:type_name -> cloud.v1.MyRequestLogFilter
-	14, // 13: cloud.v1.ListMyRequestLogsResponse.running:type_name -> cloud.v1.MyRequestLog
-	14, // 14: cloud.v1.ListMyRequestLogsResponse.entries:type_name -> cloud.v1.MyRequestLog
-	52, // 15: cloud.v1.ListMyRequestLogsResponse.stats:type_name -> cloud.v1.RequestStats
-	17, // 16: cloud.v1.BillingRights.search:type_name -> cloud.v1.ToolRight
-	17, // 17: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
-	17, // 18: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
-	17, // 19: cloud.v1.BillingRights.asr:type_name -> cloud.v1.ToolRight
-	1,  // 20: cloud.v1.BillingCatalog.tiers:type_name -> cloud.v1.SubscriptionTier
-	20, // 21: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
-	21, // 22: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	21, // 23: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
-	21, // 24: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	26, // 25: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
-	29, // 26: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
-	29, // 27: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
-	29, // 28: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
-	29, // 29: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
-	38, // 30: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
-	37, // 31: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
-	36, // 32: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	37, // 33: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
-	36, // 34: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	37, // 35: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
-	37, // 36: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	47, // 37: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	47, // 38: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
-	47, // 39: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	40, // [40:40] is the sub-list for method output_type
-	40, // [40:40] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	2,  // 0: cloud.v1.SubscriptionPlan.notes:type_name -> cloud.v1.SubscriptionNote
+	4,  // 1: cloud.v1.SubscriptionPlan.tiers:type_name -> cloud.v1.SubscriptionTier
+	0,  // 2: cloud.v1.SubscriptionTier.windows:type_name -> cloud.v1.SubscriptionQuotaWindow
+	22, // 3: cloud.v1.SubscriptionTier.offers:type_name -> cloud.v1.BillingOffer
+	21, // 4: cloud.v1.SubscriptionTier.rights:type_name -> cloud.v1.BillingRights
+	3,  // 5: cloud.v1.SubscriptionTier.benefits:type_name -> cloud.v1.SubscriptionBenefit
+	5,  // 6: cloud.v1.BillingSubscription.windows:type_name -> cloud.v1.BillingQuotaWindow
+	6,  // 7: cloud.v1.BillingOverview.subscription:type_name -> cloud.v1.BillingSubscription
+	21, // 8: cloud.v1.BillingOverview.rights:type_name -> cloud.v1.BillingRights
+	6,  // 9: cloud.v1.BillingOverview.default_plan:type_name -> cloud.v1.BillingSubscription
+	7,  // 10: cloud.v1.AdminBillingOverview.billing:type_name -> cloud.v1.BillingOverview
+	8,  // 11: cloud.v1.AdminBillingOverview.windows:type_name -> cloud.v1.AdminQuotaWindowState
+	7,  // 12: cloud.v1.GetMyBillingOverviewResponse.overview:type_name -> cloud.v1.BillingOverview
+	9,  // 13: cloud.v1.GetAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
+	9,  // 14: cloud.v1.UpdateAccountBillingResponse.overview:type_name -> cloud.v1.AdminBillingOverview
+	16, // 15: cloud.v1.ListMyRequestLogsRequest.filter:type_name -> cloud.v1.MyRequestLogFilter
+	17, // 16: cloud.v1.ListMyRequestLogsResponse.running:type_name -> cloud.v1.MyRequestLog
+	17, // 17: cloud.v1.ListMyRequestLogsResponse.entries:type_name -> cloud.v1.MyRequestLog
+	55, // 18: cloud.v1.ListMyRequestLogsResponse.stats:type_name -> cloud.v1.RequestStats
+	20, // 19: cloud.v1.BillingRights.search:type_name -> cloud.v1.ToolRight
+	20, // 20: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
+	20, // 21: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
+	20, // 22: cloud.v1.BillingRights.asr:type_name -> cloud.v1.ToolRight
+	4,  // 23: cloud.v1.BillingCatalog.tiers:type_name -> cloud.v1.SubscriptionTier
+	23, // 24: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
+	1,  // 25: cloud.v1.BillingCatalog.plans:type_name -> cloud.v1.SubscriptionPlan
+	24, // 26: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
+	24, // 27: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
+	24, // 28: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
+	29, // 29: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
+	32, // 30: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
+	32, // 31: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 32: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 33: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
+	41, // 34: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
+	40, // 35: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
+	39, // 36: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 37: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
+	39, // 38: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 39: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
+	40, // 40: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	50, // 41: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	50, // 42: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
+	50, // 43: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	44, // [44:44] is the sub-list for method output_type
+	44, // [44:44] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_billing_proto_init() }
@@ -4047,14 +4374,14 @@ func file_cloud_v1_billing_proto_init() {
 		return
 	}
 	file_cloud_v1_observability_proto_init()
-	file_cloud_v1_billing_proto_msgTypes[14].OneofWrappers = []any{}
+	file_cloud_v1_billing_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_billing_proto_rawDesc), len(file_cloud_v1_billing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   52,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

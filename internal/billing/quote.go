@@ -28,11 +28,20 @@ var (
 type Purchase struct{ TierID, OfferID, TopupID, Amount, Code string }
 type Allocation struct{ PaymentID, Amount, State string }
 
+type quoteMode int
+
+const (
+	previewQuote quoteMode = iota
+	placeQuote
+	automaticQuote
+)
+
 type Order struct {
 	Number, AccountID, Kind, State, Currency, Provider string
 	Purchase                                           Purchase
 	Tier                                               Tier
 	Duration                                           time.Duration
+	Monthly                                            bool
 	Operation                                          string
 	Price, Amount, Credit, Due, Refund, RefundState    string
 	Funds, Refunds                                     []Allocation
@@ -54,6 +63,8 @@ func readOrder(row *ent.BillingOrder) (Order, error) {
 }
 
 func (o Order) token() string {
+	// The payment revision covers the tier's terms independently of its presentation.
+	o.Tier = Tier{ID: o.Tier.ID}
 	data, _ := json.Marshal(o)
 	h := hmac.New(sha256.New, quoteKey)
 	h.Write(data)
@@ -68,7 +79,7 @@ func (s Service) Preview(ctx context.Context, account string, p Purchase) (Order
 			return err
 		}
 		at := s.timeNow()
-		quote, err = s.quote(ctx, tx, settings, account, p, at, at, false)
+		quote, err = s.quote(ctx, tx, settings, account, p, at, at, previewQuote)
 		return err
 	})
 	if err != nil {
@@ -88,13 +99,13 @@ func saleOffer(t Tier, id string) (Offer, bool) {
 	return Offer{}, false
 }
 
-func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, account string, p Purchase, at, now int64, lock bool) (Order, error) {
+func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, account string, p Purchase, at, now int64, mode quoteMode) (Order, error) {
 	if !currency.MatchString(s.Currency) {
 		return Order{}, ErrCurrency
 	}
 	p.Code = normalizeCode(p.Code)
 	o := Order{
-		AccountID: account, Purchase: p, Currency: s.Currency, Revision: settings.Revision,
+		AccountID: account, Purchase: p, Currency: s.Currency, Revision: settings.PaymentRevision(),
 		Price: "0", Due: "0", Credit: "0", Refund: "0",
 		CreatedAt: at, ExpiresAt: at + 15*time.Minute.Milliseconds(),
 	}
@@ -103,7 +114,7 @@ func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, accou
 		if p != (Purchase{Code: p.Code}) {
 			return o, ErrInvalid
 		}
-		code, err := s.redeemable(ctx, tx, account, p.Code, now, lock)
+		code, err := s.redeemable(ctx, tx, account, p.Code, now, mode == placeQuote)
 		if err != nil {
 			return o, err
 		}
@@ -121,6 +132,7 @@ func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, accou
 			return o, ErrOffer
 		}
 		o.Duration = durationFromMillis(code.DurationMs)
+		o.Monthly = code.Monthly
 	case p.TierID != "" && p.OfferID != "" && p.Amount == "" && p.TopupID == "":
 		o.Kind = "subscription"
 		o.Tier, _ = settings.tier(p.TierID)
@@ -129,6 +141,7 @@ func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, accou
 			return o, ErrOffer
 		}
 		o.Duration = offer.Duration
+		o.Monthly = offer.Monthly
 		o.Price = offer.Price
 		o.Due = offer.Price
 	case p.TopupID != "" && p == (Purchase{TopupID: p.TopupID}):
@@ -161,7 +174,13 @@ func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, accou
 	}
 	o.Operation = "open"
 	o.StartsAt = at
-	if isSubscriptionActive(sub, at) {
+	if mode == automaticQuote {
+		if sub == nil || sub.TierID != o.Tier.ID || sub.EndsAt == noExpiration {
+			return o, ErrSubscription
+		}
+		o.Operation = "renew"
+		o.StartsAt = sub.EndsAt
+	} else if isSubscriptionActive(sub, at) {
 		o.PreviousID = sub.ID
 		o.PreviousEnd = sub.EndsAt
 		if sub.EndsAt > 0 {
@@ -180,7 +199,17 @@ func (s Service) quote(ctx context.Context, tx *ent.Tx, settings Settings, accou
 			}
 		}
 	}
-	if o.Duration > 0 {
+	if o.Monthly {
+		var renewal *ent.BillingSubscription
+		if o.Operation == "renew" {
+			renewal = sub
+		}
+		period, err := monthlyPeriod(ctx, tx, account, o.StartsAt, renewal)
+		if err != nil {
+			return o, err
+		}
+		o.EndsAt = period.end
+	} else if o.Duration > 0 {
 		o.EndsAt = o.StartsAt + o.Duration.Milliseconds()
 	}
 	return o, nil

@@ -3,6 +3,7 @@ package billing
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -26,7 +27,8 @@ type Rights struct {
 	PersonalAgent   bool       `json:"personal_agent"`
 	StorageDisabled bool       `json:"storage_disabled,omitzero"`
 	StorageBytes    int64      `json:"storage_bytes"`
-	ModelIDs        []string   `json:"model_ids,omitempty"`
+	ModelIDs        []string   `json:"available_model_ids,omitempty"`
+	LegacyModelIDs  []string   `json:"model_ids,omitempty"`
 }
 
 type Offer struct {
@@ -34,7 +36,31 @@ type Offer struct {
 	Name         string        `json:"name"`
 	Price        string        `json:"price"`
 	Duration     time.Duration `json:"duration_ns"`
+	Monthly      bool          `json:"monthly,omitzero"`
 	NoExpiration bool          `json:"no_expiration,omitzero"`
+}
+
+type Plan struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Headline    string `json:"headline,omitempty"`
+	Description string `json:"description,omitempty"`
+	Term        string `json:"term"`
+	Notes       []Note `json:"notes,omitempty"`
+	Featured    bool   `json:"featured,omitzero"`
+	Published   bool   `json:"published,omitzero"`
+	Archived    bool   `json:"archived,omitzero"`
+}
+
+type Note struct {
+	Text     string `json:"text"`
+	LinkText string `json:"link_text,omitempty"`
+	URL      string `json:"url,omitempty"`
+}
+
+type Benefit struct {
+	Icon string `json:"icon"`
+	Text string `json:"text"`
 }
 
 type Topup struct {
@@ -45,14 +71,21 @@ type Topup struct {
 
 type Settings struct {
 	Revision            int64   `json:"-"`
+	PaymentVersion      *int64  `json:"payment_revision,omitempty"`
 	LegacyBase          *Rights `json:"base,omitzero"`
 	LegacyDefaultTierID string  `json:"default_tier_id,omitempty"`
 	Topups              []Topup `json:"topups,omitempty"`
+	Plans               []Plan  `json:"plans,omitempty"`
 	Tiers               []Tier  `json:"tiers"`
 	DefaultTierID       string  `json:"fallback_tier_id,omitempty"`
 }
 
 type Tier struct {
+	PlanID               string        `json:"plan_id,omitempty"`
+	Label                string        `json:"label,omitempty"`
+	Price                string        `json:"price,omitempty"`
+	Benefits             []Benefit     `json:"benefits,omitempty"`
+	Monthly              bool          `json:"monthly,omitzero"`
 	Description          string        `json:"description,omitempty"`
 	Featured             bool          `json:"featured,omitzero"`
 	Published            bool          `json:"published,omitzero"`
@@ -85,6 +118,10 @@ var (
 	ErrCurrency       = apperror.New("billing_currency_mismatch", "Billing currency is missing or does not match the ledger")
 
 	errDefaultTierNotFound = apperror.Wrap(ErrInvalid, "billing_default_tier_not_found", "The default subscription tier does not exist", nil)
+	errPlanInvalid         = apperror.Wrap(ErrInvalid, "billing_plan_invalid", "Invalid subscription plan, term, or tier assignment", nil)
+	errTierLabelInvalid    = apperror.Wrap(ErrInvalid, "billing_tier_label_invalid", "Choose distinct labels for the tiers of a plan", nil)
+	errBenefitInvalid      = apperror.Wrap(ErrInvalid, "billing_benefit_invalid", "A benefit requires an icon and text", nil)
+	errNoteInvalid         = apperror.Wrap(ErrInvalid, "billing_note_invalid", "Invalid subscription note or link", nil)
 )
 
 var (
@@ -94,6 +131,7 @@ var (
 
 func (r Rights) clone() Rights {
 	r.ModelIDs = slices.Clone(r.ModelIDs)
+	r.LegacyModelIDs = slices.Clone(r.LegacyModelIDs)
 	if r.ASR != nil {
 		r.ASR = new(*r.ASR)
 	}
@@ -101,9 +139,20 @@ func (r Rights) clone() Rights {
 }
 
 func (s Settings) Clone() Settings {
+	if s.PaymentVersion != nil {
+		s.PaymentVersion = new(*s.PaymentVersion)
+	}
+	if s.LegacyBase != nil {
+		s.LegacyBase = new(s.LegacyBase.clone())
+	}
+	s.Plans = slices.Clone(s.Plans)
+	for i := range s.Plans {
+		s.Plans[i].Notes = slices.Clone(s.Plans[i].Notes)
+	}
 	s.Topups = slices.Clone(s.Topups)
 	s.Tiers = slices.Clone(s.Tiers)
 	for i := range s.Tiers {
+		s.Tiers[i].Benefits = slices.Clone(s.Tiers[i].Benefits)
 		s.Tiers[i].Windows = slices.Clone(s.Tiers[i].Windows)
 		s.Tiers[i].Offers = slices.Clone(s.Tiers[i].Offers)
 		s.Tiers[i].Rights = s.Tiers[i].Rights.clone()
@@ -111,11 +160,25 @@ func (s Settings) Clone() Settings {
 	return s
 }
 
-// UpgradeLegacy resolves the old base once. A signup grant never becomes
-// a fallback for all existing accounts.
-func (s *Settings) UpgradeLegacy() {
+func (s Settings) PaymentRevision() int64 {
+	if s.PaymentVersion != nil {
+		return *s.PaymentVersion
+	}
+	return s.Revision
+}
+
+// UpgradeLegacy reports whether a stored catalog needs to be rewritten.
+func (s *Settings) UpgradeLegacy() bool {
+	// Legacy model IDs granted access to additional models.
+	changed := false
+	for i := range s.Tiers {
+		if s.Tiers[i].Rights.LegacyModelIDs != nil {
+			s.Tiers[i].Rights.LegacyModelIDs = nil
+			changed = true
+		}
+	}
 	if s.LegacyBase == nil && s.LegacyDefaultTierID == "" {
-		return
+		return changed
 	}
 	base := Rights{}
 	if s.LegacyBase != nil {
@@ -144,7 +207,9 @@ func (s *Settings) UpgradeLegacy() {
 			}
 		}
 	}
+	// A signup grant never becomes a fallback for existing accounts.
 	s.LegacyBase, s.LegacyDefaultTierID = nil, ""
+	return true
 }
 
 func (r *Rights) normalize() error {
@@ -179,8 +244,115 @@ func normalizePositive(raw *string) bool {
 	return true
 }
 
+func (p *Plan) normalize() error {
+	p.Name = strings.TrimSpace(p.Name)
+	if !stableID.MatchString(p.ID) || !validName(p.Name) || (p.Term != "monthly" && p.Term != "unlimited") {
+		return errPlanInvalid
+	}
+	p.Headline = strings.TrimSpace(p.Headline)
+	p.Description = strings.TrimSpace(p.Description)
+	if p.Archived {
+		p.Published = false
+	}
+	if len(p.Notes) == 0 {
+		p.Notes = nil
+	}
+	for i := range p.Notes {
+		note := &p.Notes[i]
+		note.Text = strings.TrimSpace(note.Text)
+		note.LinkText = strings.TrimSpace(note.LinkText)
+		note.URL = strings.TrimSpace(note.URL)
+		if (note.Text == "" && note.LinkText == "") || (note.LinkText == "") != (note.URL == "") {
+			return errNoteInvalid
+		}
+		if note.URL != "" {
+			link, err := url.Parse(note.URL)
+			if err != nil || link.Hostname() == "" || (link.Scheme != "https" && link.Scheme != "http") {
+				return errNoteInvalid
+			}
+		}
+	}
+	return nil
+}
+
+func (t *Tier) applyPlan(p *Plan) error {
+	t.Name = p.Name
+	if t.Label != "" {
+		t.Name += " " + t.Label
+	}
+	t.Featured, t.Published, t.Archived = p.Featured, p.Published, p.Archived
+	t.Description = p.Description
+	t.DefaultDuration = 0
+	t.Monthly, t.NoExpiration = p.Term == "monthly", p.Term == "unlimited"
+	t.Offers = nil
+	t.Price = strings.TrimSpace(t.Price)
+	if t.Price != "" {
+		t.Offers = []Offer{{ID: t.ID, Name: p.Term, Price: t.Price, Monthly: t.Monthly, NoExpiration: t.NoExpiration}}
+	}
+	if len(t.Benefits) == 0 {
+		t.Benefits = nil
+	}
+	for i := range t.Benefits {
+		benefit := &t.Benefits[i]
+		benefit.Icon = strings.TrimSpace(benefit.Icon)
+		benefit.Text = strings.TrimSpace(benefit.Text)
+		if benefit.Icon == "" || benefit.Text == "" {
+			return errBenefitInvalid
+		}
+	}
+	return nil
+}
+
+func (s *Settings) normalizePlans() error {
+	if len(s.Plans) == 0 {
+		s.Plans = nil
+		for _, tier := range s.Tiers {
+			if tier.PlanID != "" {
+				return errPlanInvalid
+			}
+		}
+		return nil
+	}
+	children := make(map[string][]Tier, len(s.Plans))
+	for _, tier := range s.Tiers {
+		children[tier.PlanID] = append(children[tier.PlanID], tier)
+	}
+	tiers := s.Tiers[:0]
+	for i := range s.Plans {
+		plan := &s.Plans[i]
+		if err := plan.normalize(); err != nil {
+			return err
+		}
+		group := children[plan.ID]
+		if len(group) == 0 {
+			return errPlanInvalid
+		}
+		delete(children, plan.ID)
+		labels := make(map[string]bool, len(group))
+		for _, tier := range group {
+			tier.Label = strings.TrimSpace(tier.Label)
+			if (len(group) > 1 || tier.Label != "") && (!validName(tier.Label) || labels[tier.Label]) {
+				return errTierLabelInvalid
+			}
+			labels[tier.Label] = true
+			if err := tier.applyPlan(plan); err != nil {
+				return err
+			}
+			tiers = append(tiers, tier)
+		}
+	}
+	if len(children) > 0 {
+		return errPlanInvalid
+	}
+	s.Tiers = tiers
+	return nil
+}
+
 func (s *Settings) Normalize() error {
 	s.UpgradeLegacy()
+	if err := s.normalizePlans(); err != nil {
+		return err
+	}
 	topupIDs := make(map[string]bool, len(s.Topups))
 	if len(s.Topups) == 0 {
 		s.Topups = nil
@@ -200,8 +372,7 @@ func (s *Settings) Normalize() error {
 	for i := range s.Tiers {
 		tier := &s.Tiers[i]
 		tier.Name = strings.TrimSpace(tier.Name)
-		validTierDuration := tier.NoExpiration && tier.DefaultDuration == 0 || !tier.NoExpiration && validDuration(tier.DefaultDuration)
-		if !stableID.MatchString(tier.ID) || ids[tier.ID] || !validName(tier.Name) || !validTierDuration {
+		if !stableID.MatchString(tier.ID) || ids[tier.ID] || (tier.PlanID == "" && !validName(tier.Name)) || !validTerm(tier.DefaultDuration, tier.Monthly, tier.NoExpiration) {
 			return apperror.Wrap(ErrInvalid, "billing_tier_invalid", fmt.Sprintf("Tier %d has an invalid ID, name, or duration", i+1), nil)
 		}
 		ids[tier.ID] = true
@@ -219,11 +390,14 @@ func (s *Settings) Normalize() error {
 		for j := range tier.Offers {
 			offer := &tier.Offers[j]
 			offer.Name = strings.TrimSpace(offer.Name)
-			durationOK := offer.NoExpiration && offer.Duration == 0 || !offer.NoExpiration && validDuration(offer.Duration)
+			durationOK := validTerm(offer.Duration, offer.Monthly, offer.NoExpiration)
 			if !stableID.MatchString(offer.ID) || offerIDs[offer.ID] || !validName(offer.Name) || !durationOK || !normalizePositive(&offer.Price) {
 				return apperror.Wrap(ErrInvalid, "billing_offer_invalid", "Invalid purchase option", nil)
 			}
 			offerIDs[offer.ID] = true
+			if tier.PlanID != "" {
+				tier.Price = offer.Price
+			}
 		}
 		if tier.Unlimited && tier.BalanceOnly || (tier.Unlimited || tier.BalanceOnly) != (len(tier.Windows) == 0) {
 			return apperror.Wrap(ErrInvalid, "billing_tier_quota_conflict", fmt.Sprintf("Tier %s has inconsistent quota windows and unlimited settings", tier.Name), nil)
@@ -281,4 +455,11 @@ func validName(name string) bool {
 
 func validDuration(value time.Duration) bool {
 	return value >= time.Millisecond && value%time.Millisecond == 0
+}
+
+func validTerm(duration time.Duration, monthly, permanent bool) bool {
+	if monthly || permanent {
+		return monthly != permanent && duration == 0
+	}
+	return validDuration(duration)
 }

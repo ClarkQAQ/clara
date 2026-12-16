@@ -44,6 +44,7 @@ type Subscription struct {
 	StartsAt        int64         `json:"starts_at"`
 	EndsAt          int64         `json:"ends_at"`
 	DefaultDuration time.Duration `json:"default_duration_ns"`
+	Monthly         bool          `json:"monthly,omitzero"`
 	Unlimited       bool          `json:"unlimited"`
 	Active          bool          `json:"active"`
 }
@@ -67,6 +68,7 @@ type AccountUpdate struct {
 	TierID         string
 	Duration       time.Duration
 	Permanent      bool `json:",omitempty"`
+	Monthly        bool `json:",omitempty"`
 }
 
 func (s Service) timeNow() int64 {
@@ -131,7 +133,7 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 		value.Subscription = &Subscription{
 			ID: sub.ID, TierID: sub.TierID, TierName: sub.TierName,
 			StartsAt: sub.StartsAt, EndsAt: sub.EndsAt, DefaultDuration: durationFromMillis(sub.DefaultDurationMs),
-			Unlimited: sub.Unlimited, Active: isSubscriptionActive(sub, at),
+			Monthly: sub.MonthlyTimezone != "", Unlimited: sub.Unlimited, Active: isSubscriptionActive(sub, at),
 		}
 	}
 	var windows []*ent.BillingWindow
@@ -216,6 +218,18 @@ func (s Service) UpdateAccount(ctx context.Context, actor audit.Actor, accountID
 		if !ent.IsNotFound(err) {
 			return err
 		}
+		tierID := input.TierID
+		if input.Operation == "renew" && before.Subscription != nil {
+			tierID = before.Subscription.TierID
+		}
+		if tier, ok := settings.tier(tierID); ok {
+			if !validTierTerm(tier, input.Duration, input.Monthly, input.Permanent) {
+				return ErrInvalid
+			}
+			if tier.PlanID != "" {
+				input.Monthly, input.Permanent = tier.Monthly, tier.NoExpiration
+			}
+		}
 		if err := updateSubscription(ctx, tx, accountID, settings, input, at); err != nil {
 			return err
 		}
@@ -257,7 +271,8 @@ func normalizeUpdate(input *AccountUpdate) (*big.Int, string, error) {
 	if !stableID.MatchString(input.IdempotencyKey) || input.Duration != 0 && !validDuration(input.Duration) {
 		return nil, "", ErrInvalid
 	}
-	if input.Permanent && (input.Duration != 0 || input.Operation != "open" && input.Operation != "change" && input.Operation != "renew") {
+	if (input.Permanent || input.Monthly) && (input.Duration != 0 || input.Permanent && input.Monthly ||
+		input.Operation != "open" && input.Operation != "change" && input.Operation != "renew") {
 		return nil, "", ErrInvalid
 	}
 	switch input.Operation {

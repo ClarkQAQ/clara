@@ -1148,7 +1148,9 @@ type ListRequestLogsRequest struct {
 	// IANA time zone for calendar aggregation. Supplying only calendarEnd defaults to UTC.
 	Timezone string `protobuf:"bytes,3,opt,name=timezone,proto3" json:"timezone,omitempty"`
 	// Calendar aggregation end date in YYYY-MM-DD format. Aggregation covers at most 365 days.
-	CalendarEnd   string `protobuf:"bytes,4,opt,name=calendar_end,json=calendarEnd,proto3" json:"calendar_end,omitempty"`
+	CalendarEnd string `protobuf:"bytes,4,opt,name=calendar_end,json=calendarEnd,proto3" json:"calendar_end,omitempty"`
+	// Return the completed page only, skipping the active snapshot, stream cursor and aggregates.
+	HistoryOnly   bool `protobuf:"varint,5,opt,name=history_only,json=historyOnly,proto3" json:"history_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1209,6 +1211,13 @@ func (x *ListRequestLogsRequest) GetCalendarEnd() string {
 		return x.CalendarEnd
 	}
 	return ""
+}
+
+func (x *ListRequestLogsRequest) GetHistoryOnly() bool {
+	if x != nil {
+		return x.HistoryOnly
+	}
+	return false
 }
 
 // ListRequestLogsResponse returns active requests, completed requests, and aggregates.
@@ -2331,12 +2340,13 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	"\x06tokens\x18\x03 \x01(\x03R\x06tokens\x12\x15\n" +
 	"\x06p95_ms\x18\x04 \x01(\x03R\x05p95Ms\x12)\n" +
 	"\x05hours\x18\x05 \x03(\v2\x13.cloud.v1.UsageHourR\x05hours\x12&\n" +
-	"\x04days\x18\x06 \x03(\v2\x12.cloud.v1.UsageDayR\x04days\"\x9c\x01\n" +
+	"\x04days\x18\x06 \x03(\v2\x12.cloud.v1.UsageDayR\x04days\"\xbf\x01\n" +
 	"\x16ListRequestLogsRequest\x12+\n" +
 	"\x06filter\x18\x01 \x01(\v2\x13.cloud.v1.LogFilterR\x06filter\x12\x16\n" +
 	"\x06before\x18\x02 \x01(\x03R\x06before\x12\x1a\n" +
 	"\btimezone\x18\x03 \x01(\tR\btimezone\x12!\n" +
-	"\fcalendar_end\x18\x04 \x01(\tR\vcalendarEnd\"\xe0\x01\n" +
+	"\fcalendar_end\x18\x04 \x01(\tR\vcalendarEnd\x12!\n" +
+	"\fhistory_only\x18\x05 \x01(\bR\vhistoryOnly\"\xe0\x01\n" +
 	"\x17ListRequestLogsResponse\x12.\n" +
 	"\arunning\x18\x01 \x03(\v2\x14.cloud.v1.RequestLogR\arunning\x12.\n" +
 	"\aentries\x18\x02 \x03(\v2\x14.cloud.v1.RequestLogR\aentries\x12\x16\n" +

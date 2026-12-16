@@ -20,7 +20,6 @@ var ErrDeviceTrustUnavailable = apperror.New("trusted_device_unavailable", "This
 
 type SessionInfo struct {
 	ID              string
-	Expires         int64
 	Current         bool
 	Browser         string
 	Platform        string
@@ -48,8 +47,8 @@ func (s Service) SessionOverview(ctx context.Context, accountID, authorization s
 	var devices []*ent.TrustedDevice
 	current := sessionDigest(authorization)
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
-		rows, err := tx.Session.Query().Where(session.AccountIDEQ(accountID), session.ExpiresAtGT(time.Now().UnixMilli())).
-			Order(session.ByExpiresAt(entsql.OrderDesc()), session.ByID()).All(ctx)
+		rows, err := tx.Session.Query().Where(session.AccountIDEQ(accountID)).
+			Order(session.BySignedInAt(entsql.OrderDesc()), session.ByID()).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -73,7 +72,7 @@ func (s Service) SessionOverview(ctx context.Context, accountID, authorization s
 				trustedID = trusted[deviceClient{row.ClientID, row.Desktop}]
 			}
 			items = append(items, SessionInfo{
-				ID: row.ID, Expires: row.ExpiresAt, Current: row.ID == current,
+				ID: row.ID, Current: row.ID == current,
 				Browser: client.Browser, Platform: client.Platform, DeviceName: client.DeviceName, SignedInAt: row.SignedInAt,
 				Desktop: row.Desktop, Delegated: row.OriginID != "", BrowserClient: client.Type == audit.BrowserClient,
 				TrustedDeviceID: trustedID, CanTrust: enabled && row.ID == current && row.OriginID == "" && row.ClientID != "" && trustedID == "",

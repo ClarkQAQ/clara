@@ -147,8 +147,8 @@ func startEntTestServer(t *testing.T, ctx context.Context, dsn string) string {
 	cfg := config.Env{
 		Listen: "127.0.0.1:0", DataRoot: root, DatabaseURL: dsn,
 		BlobBackend: "localfs", Registration: true,
-		BillingCurrency: "CNY",
-		SessionTTL:      time.Hour, MaxFileBytes: 1 << 20,
+		BillingCurrency:  "CNY",
+		MaxFileBytes:     1 << 20,
 		SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		LogFile:          filepath.Join(root, "server.jsonl"),
 	}

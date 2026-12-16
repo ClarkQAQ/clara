@@ -14,7 +14,6 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent/auditentry"
-	"clara/internal/db/ent/session"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
@@ -63,7 +62,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		}
 		change := &v1.UpdateRuntimeSettingsRequest{
 			Revision: beforeSave.Msg.Settings.Revision,
-			Group:    &v1.UpdateRuntimeSettingsRequest_Account{Account: &v1.RuntimeAccountSettings{SessionTtl: "2h"}},
+			Group:    &v1.UpdateRuntimeSettingsRequest_Account{Account: &v1.RuntimeAccountSettings{Registration: false}},
 		}
 		if _, err := app.GetRuntimeSettings(ctx, connect.NewRequest(get)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Fatalf("anonymous read: %v", err)
@@ -88,17 +87,18 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if _, err := app.Auth.Register(ctx, "closed@settings.test", "fixture-password"); !errors.Is(err, auth.ErrRegistration) {
 			t.Fatalf("registration after closing: %v", err)
 		}
-		now := time.Now()
-		if _, err := app.Auth.Issue(ctx, member.ID); err != nil {
+		newToken, err := app.Auth.Issue(ctx, member.ID)
+		if err != nil {
 			t.Fatal(err)
 		}
-		sessions, err := database.Session.Query().Where(session.AccountIDEQ(member.ID)).Order(session.ByExpiresAt()).All(ctx)
-		if err != nil || len(sessions) != 2 {
-			t.Fatalf("sessions = %v, error = %v", sessions, err)
+		if err := app.Auth.PruneCredentials(ctx, time.Now().AddDate(10, 0, 0)); err != nil {
+			t.Fatal(err)
 		}
-		expiryDelta := time.UnixMilli(sessions[0].ExpiresAt).Sub(now)
-		if expiryDelta < 119*time.Minute || expiryDelta > 121*time.Minute || sessions[1].ExpiresAt < now.Add(29*24*time.Hour).UnixMilli() {
-			t.Fatalf("updated and original session deadlines: %v", sessions)
+		for _, token := range []string{memberToken, newToken} {
+			sessions, err := app.ListSessions(ctx, preferenceRequest(&v1.ListSessionsRequest{}, token))
+			if err != nil || len(sessions.Msg.Sessions) != 2 {
+				t.Fatalf("sessions after credential cleanup = %v, error = %v", sessions, err)
+			}
 		}
 		storageChange := &v1.UpdateRuntimeSettingsRequest{
 			Revision: accountSaved.Msg.Settings.Revision,
@@ -154,7 +154,7 @@ func TestRuntimeSettingsNostrAdmission(t *testing.T) {
 			request := &v1.UpdateRuntimeSettingsRequest{
 				Revision: revision,
 				Group: &v1.UpdateRuntimeSettingsRequest_Account{Account: &v1.RuntimeAccountSettings{
-					Registration: true, SessionTtl: "2h", NostrAdmission: policy,
+					Registration: true, NostrAdmission: policy,
 				}},
 			}
 			response, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
@@ -208,9 +208,10 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		before := settings.Current()
 		logs := database.AuditEntry.Query().Where(auditentry.ActionEQ("settings.runtime.update"))
 		patch := &v1.RuntimeSettingsPatch{
-			Account: &v1.RuntimeAccountSettings{SessionTtl: "2h"},
+			Account: &v1.RuntimeAccountSettings{Registration: false},
 			Agent: &v1.RuntimeAgentSettings{
 				MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2,
+				TickEnabled: new(false), TickInterval: new("45m"),
 			},
 			Storage: &v1.RuntimeStorageSettings{
 				MaxFileBytes: 16, TrashRetention: "24h",
@@ -244,6 +245,13 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		if _, err := update(before.Revision, invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid file limit in a batch: %v", err)
 		}
+		for _, interval := range []string{"", "10", "0s", "-1m", "500us"} {
+			invalid := proto.CloneOf(patch)
+			invalid.Agent.TickInterval = &interval
+			if _, err := update(before.Revision, invalid); connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("invalid Tick interval %q in a batch: %v", interval, err)
+			}
+		}
 		if _, err := update(before.Revision, &v1.RuntimeSettingsPatch{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("empty batch: %v", err)
 		}
@@ -251,13 +259,16 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 
 		expected := runtimesettings.Values{
 			Revision: before.Revision + 1,
-			Account:  runtimesettings.Account{SessionTTL: 2 * time.Hour},
-			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2},
+			Account:  runtimesettings.Account{Registration: false},
+			Agent:    runtimesettings.Agent{MaxConcurrentTurns: 12, QuotaConcurrentTurns: 2, TickEnabled: false, TickInterval: 45 * time.Minute},
 			Storage:  runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
 		}
 		response, err := update(before.Revision, patch)
 		if err != nil || !proto.Equal(response.Msg.Settings, app.asRuntimeSettings(expected)) {
 			t.Fatalf("unexpected batch response: %v, %v", response, err)
+		}
+		if agent := response.Msg.Settings.Agent; agent.TickEnabled == nil || agent.GetTickEnabled() || agent.GetTickInterval() != expected.Agent.TickInterval.String() {
+			t.Fatalf("unexpected Tick settings: %v", agent)
 		}
 		if got := agents.Limits(); got != expected.Agent {
 			t.Fatalf("agent limits did not update: %+v", got)
@@ -267,6 +278,11 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		}
 		if _, err := update(expected.Revision, patch); err != nil {
 			t.Fatalf("no-op batch: %v", err)
+		}
+		legacy := proto.CloneOf(patch)
+		legacy.Agent.TickEnabled, legacy.Agent.TickInterval = nil, nil
+		if _, err := update(expected.Revision, legacy); err != nil {
+			t.Fatalf("batch without Tick fields: %v", err)
 		}
 		assertStored(expected, 1)
 		entry, err := logs.Only(ctx)

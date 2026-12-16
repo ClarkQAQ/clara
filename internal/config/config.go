@@ -76,8 +76,6 @@ type Env struct {
 	// BlobGrace is the minimum age of an unreferenced object before removal.
 	BlobGrace time.Duration `env:"BLOB_GRACE" envDefault:"24h"`
 
-	// AgentTickInterval is the default delay between background checks by the personal Agent.
-	AgentTickInterval time.Duration `env:"AGENT_TICK_INTERVAL" envDefault:"2h"`
 	// FFmpegEnabled makes ffmpeg and ffprobe available in the Cloud Agent's local Bash shell.
 	FFmpegEnabled bool `env:"FFMPEG_ENABLED" envDefault:"true"`
 
@@ -124,7 +122,6 @@ type Env struct {
 
 	// Programmatic defaults for services constructed without a runtime settings store.
 	Registration   bool
-	SessionTTL     time.Duration
 	TrashRetention time.Duration
 	MaxFileBytes   int64
 }
@@ -156,9 +153,6 @@ func Load() (Env, error) {
 	cfg.BillingCurrency = os.Getenv("BILLING_CURRENCY")
 	if cfg.BlobGrace <= 0 {
 		return Env{}, errors.New("BLOB_GRACE must be positive")
-	}
-	if cfg.AgentTickInterval < time.Millisecond {
-		return Env{}, errors.New("AGENT_TICK_INTERVAL must be at least 1ms")
 	}
 	if cfg.NostrAuthZENTimeout <= 0 {
 		return Env{}, errors.New("NOSTR_AUTHZEN_TIMEOUT must be positive")

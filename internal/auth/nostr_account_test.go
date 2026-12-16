@@ -22,7 +22,7 @@ func nostrTestService(t *testing.T, databaseURL string) Service {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	return Service{DB: store, Config: config.Env{Nostr: true, Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	return Service{DB: store, Config: config.Env{Nostr: true, Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 }
 
 func TestNostrSignupAndReplay(t *testing.T) {

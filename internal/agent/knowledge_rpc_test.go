@@ -89,7 +89,7 @@ func (m wikiRPCModel) Stream(_ context.Context, call model.Call) (model.StreamRe
 func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	cfg := config.Env{DataRoot: t.TempDir(), WebRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour}
+	cfg := config.Env{DataRoot: t.TempDir(), WebRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
 	if err := os.WriteFile(filepath.Join(cfg.WebRoot, "index.html"), []byte("wiki test shell"), 0600); err != nil {
 		t.Fatal(err)
 	}

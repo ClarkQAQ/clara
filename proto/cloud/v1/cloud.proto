@@ -111,7 +111,7 @@ service CloudService {
   rpc CompleteMFALogin(CompleteMFALoginRequest) returns (LoginResponse);
   // VerifySessionAuthenticator verifies the current session for Desktop authorization.
   rpc VerifySessionAuthenticator(VerifySessionAuthenticatorRequest) returns (VerifySessionAuthenticatorResponse);
-  // ListSessions lists the current account's unexpired sessions and trusted devices.
+  // ListSessions lists the current account's active sessions and trusted devices.
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   // RevokeSession revokes the specified sign-in session and removes trust in its device.
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
@@ -418,6 +418,10 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc RevealModelChannelValue(RevealModelChannelValueRequest) returns (RevealModelChannelValueResponse);
+  // RevealModelChannelValues reads a channel's saved keys and custom request headers.
+  //
+  // Requires administrator privileges.
+  rpc RevealModelChannelValues(RevealModelChannelValuesRequest) returns (RevealModelChannelValuesResponse);
   // SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
   //
   // Requires administrator privileges.

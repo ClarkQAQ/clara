@@ -22,6 +22,8 @@ type RedemptionCode struct {
 	TierID string `json:"tier_id,omitempty"`
 	// DurationMs holds the value of the "duration_ms" field.
 	DurationMs int64 `json:"duration_ms,omitempty"`
+	// Monthly holds the value of the "monthly" field.
+	Monthly bool `json:"monthly,omitempty"`
 	// Amount holds the value of the "amount" field.
 	Amount string `json:"amount,omitempty"`
 	// MaxUses holds the value of the "max_uses" field.
@@ -44,7 +46,7 @@ func (*RedemptionCode) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case redemptioncode.FieldDisabled:
+		case redemptioncode.FieldMonthly, redemptioncode.FieldDisabled:
 			values[i] = new(sql.NullBool)
 		case redemptioncode.FieldID, redemptioncode.FieldDurationMs, redemptioncode.FieldMaxUses, redemptioncode.FieldPerAccount, redemptioncode.FieldUsed, redemptioncode.FieldExpiresAt, redemptioncode.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
@@ -88,6 +90,12 @@ func (_m *RedemptionCode) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field duration_ms", values[i])
 			} else if value.Valid {
 				_m.DurationMs = value.Int64
+			}
+		case redemptioncode.FieldMonthly:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field monthly", values[i])
+			} else if value.Valid {
+				_m.Monthly = value.Bool
 			}
 		case redemptioncode.FieldAmount:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -175,6 +183,9 @@ func (_m *RedemptionCode) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("duration_ms=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DurationMs))
+	builder.WriteString(", ")
+	builder.WriteString("monthly=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Monthly))
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(_m.Amount)

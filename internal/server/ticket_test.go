@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"clara/internal/auth"
 	"clara/internal/blob"
@@ -20,7 +19,7 @@ import (
 
 func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 	ctx := context.Background()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour, WebSessionKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, WebSessionKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)

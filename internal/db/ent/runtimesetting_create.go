@@ -42,12 +42,6 @@ func (_c *RuntimeSettingCreate) SetRegistration(v bool) *RuntimeSettingCreate {
 	return _c
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (_c *RuntimeSettingCreate) SetSessionTTLNs(v int64) *RuntimeSettingCreate {
-	_c.mutation.SetSessionTTLNs(v)
-	return _c
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (_c *RuntimeSettingCreate) SetNostrAdmission(v int32) *RuntimeSettingCreate {
 	_c.mutation.SetNostrAdmission(v)
@@ -71,6 +65,34 @@ func (_c *RuntimeSettingCreate) SetMaxConcurrentTurns(v int) *RuntimeSettingCrea
 // SetQuotaConcurrentTurns sets the "quota_concurrent_turns" field.
 func (_c *RuntimeSettingCreate) SetQuotaConcurrentTurns(v int) *RuntimeSettingCreate {
 	_c.mutation.SetQuotaConcurrentTurns(v)
+	return _c
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (_c *RuntimeSettingCreate) SetTickEnabled(v bool) *RuntimeSettingCreate {
+	_c.mutation.SetTickEnabled(v)
+	return _c
+}
+
+// SetNillableTickEnabled sets the "tick_enabled" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableTickEnabled(v *bool) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetTickEnabled(*v)
+	}
+	return _c
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (_c *RuntimeSettingCreate) SetTickIntervalNs(v int64) *RuntimeSettingCreate {
+	_c.mutation.SetTickIntervalNs(v)
+	return _c
+}
+
+// SetNillableTickIntervalNs sets the "tick_interval_ns" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableTickIntervalNs(v *int64) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetTickIntervalNs(*v)
+	}
 	return _c
 }
 
@@ -177,6 +199,14 @@ func (_c *RuntimeSettingCreate) defaults() {
 		v := runtimesetting.DefaultNostrAdmission
 		_c.mutation.SetNostrAdmission(v)
 	}
+	if _, ok := _c.mutation.TickEnabled(); !ok {
+		v := runtimesetting.DefaultTickEnabled
+		_c.mutation.SetTickEnabled(v)
+	}
+	if _, ok := _c.mutation.TickIntervalNs(); !ok {
+		v := runtimesetting.DefaultTickIntervalNs
+		_c.mutation.SetTickIntervalNs(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -187,9 +217,6 @@ func (_c *RuntimeSettingCreate) check() error {
 	if _, ok := _c.mutation.Registration(); !ok {
 		return &ValidationError{Name: "registration", err: errors.New(`ent: missing required field "RuntimeSetting.registration"`)}
 	}
-	if _, ok := _c.mutation.SessionTTLNs(); !ok {
-		return &ValidationError{Name: "session_ttl_ns", err: errors.New(`ent: missing required field "RuntimeSetting.session_ttl_ns"`)}
-	}
 	if _, ok := _c.mutation.NostrAdmission(); !ok {
 		return &ValidationError{Name: "nostr_admission", err: errors.New(`ent: missing required field "RuntimeSetting.nostr_admission"`)}
 	}
@@ -198,6 +225,12 @@ func (_c *RuntimeSettingCreate) check() error {
 	}
 	if _, ok := _c.mutation.QuotaConcurrentTurns(); !ok {
 		return &ValidationError{Name: "quota_concurrent_turns", err: errors.New(`ent: missing required field "RuntimeSetting.quota_concurrent_turns"`)}
+	}
+	if _, ok := _c.mutation.TickEnabled(); !ok {
+		return &ValidationError{Name: "tick_enabled", err: errors.New(`ent: missing required field "RuntimeSetting.tick_enabled"`)}
+	}
+	if _, ok := _c.mutation.TickIntervalNs(); !ok {
+		return &ValidationError{Name: "tick_interval_ns", err: errors.New(`ent: missing required field "RuntimeSetting.tick_interval_ns"`)}
 	}
 	if _, ok := _c.mutation.MaxFileBytes(); !ok {
 		return &ValidationError{Name: "max_file_bytes", err: errors.New(`ent: missing required field "RuntimeSetting.max_file_bytes"`)}
@@ -267,10 +300,6 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 		_node.Registration = value
 	}
-	if value, ok := _c.mutation.SessionTTLNs(); ok {
-		_spec.SetField(runtimesetting.FieldSessionTTLNs, field.TypeInt64, value)
-		_node.SessionTTLNs = value
-	}
 	if value, ok := _c.mutation.NostrAdmission(); ok {
 		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
 		_node.NostrAdmission = value
@@ -282,6 +311,14 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 	if value, ok := _c.mutation.QuotaConcurrentTurns(); ok {
 		_spec.SetField(runtimesetting.FieldQuotaConcurrentTurns, field.TypeInt, value)
 		_node.QuotaConcurrentTurns = value
+	}
+	if value, ok := _c.mutation.TickEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldTickEnabled, field.TypeBool, value)
+		_node.TickEnabled = value
+	}
+	if value, ok := _c.mutation.TickIntervalNs(); ok {
+		_spec.SetField(runtimesetting.FieldTickIntervalNs, field.TypeInt64, value)
+		_node.TickIntervalNs = value
 	}
 	if value, ok := _c.mutation.MaxFileBytes(); ok {
 		_spec.SetField(runtimesetting.FieldMaxFileBytes, field.TypeInt64, value)
@@ -401,24 +438,6 @@ func (u *RuntimeSettingUpsert) UpdateRegistration() *RuntimeSettingUpsert {
 	return u
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (u *RuntimeSettingUpsert) SetSessionTTLNs(v int64) *RuntimeSettingUpsert {
-	u.Set(runtimesetting.FieldSessionTTLNs, v)
-	return u
-}
-
-// UpdateSessionTTLNs sets the "session_ttl_ns" field to the value that was provided on create.
-func (u *RuntimeSettingUpsert) UpdateSessionTTLNs() *RuntimeSettingUpsert {
-	u.SetExcluded(runtimesetting.FieldSessionTTLNs)
-	return u
-}
-
-// AddSessionTTLNs adds v to the "session_ttl_ns" field.
-func (u *RuntimeSettingUpsert) AddSessionTTLNs(v int64) *RuntimeSettingUpsert {
-	u.Add(runtimesetting.FieldSessionTTLNs, v)
-	return u
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (u *RuntimeSettingUpsert) SetNostrAdmission(v int32) *RuntimeSettingUpsert {
 	u.Set(runtimesetting.FieldNostrAdmission, v)
@@ -470,6 +489,36 @@ func (u *RuntimeSettingUpsert) UpdateQuotaConcurrentTurns() *RuntimeSettingUpser
 // AddQuotaConcurrentTurns adds v to the "quota_concurrent_turns" field.
 func (u *RuntimeSettingUpsert) AddQuotaConcurrentTurns(v int) *RuntimeSettingUpsert {
 	u.Add(runtimesetting.FieldQuotaConcurrentTurns, v)
+	return u
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (u *RuntimeSettingUpsert) SetTickEnabled(v bool) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldTickEnabled, v)
+	return u
+}
+
+// UpdateTickEnabled sets the "tick_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateTickEnabled() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldTickEnabled)
+	return u
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (u *RuntimeSettingUpsert) SetTickIntervalNs(v int64) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldTickIntervalNs, v)
+	return u
+}
+
+// UpdateTickIntervalNs sets the "tick_interval_ns" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateTickIntervalNs() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldTickIntervalNs)
+	return u
+}
+
+// AddTickIntervalNs adds v to the "tick_interval_ns" field.
+func (u *RuntimeSettingUpsert) AddTickIntervalNs(v int64) *RuntimeSettingUpsert {
+	u.Add(runtimesetting.FieldTickIntervalNs, v)
 	return u
 }
 
@@ -700,27 +749,6 @@ func (u *RuntimeSettingUpsertOne) UpdateRegistration() *RuntimeSettingUpsertOne 
 	})
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (u *RuntimeSettingUpsertOne) SetSessionTTLNs(v int64) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetSessionTTLNs(v)
-	})
-}
-
-// AddSessionTTLNs adds v to the "session_ttl_ns" field.
-func (u *RuntimeSettingUpsertOne) AddSessionTTLNs(v int64) *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.AddSessionTTLNs(v)
-	})
-}
-
-// UpdateSessionTTLNs sets the "session_ttl_ns" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertOne) UpdateSessionTTLNs() *RuntimeSettingUpsertOne {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateSessionTTLNs()
-	})
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (u *RuntimeSettingUpsertOne) SetNostrAdmission(v int32) *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
@@ -781,6 +809,41 @@ func (u *RuntimeSettingUpsertOne) AddQuotaConcurrentTurns(v int) *RuntimeSetting
 func (u *RuntimeSettingUpsertOne) UpdateQuotaConcurrentTurns() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateQuotaConcurrentTurns()
+	})
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (u *RuntimeSettingUpsertOne) SetTickEnabled(v bool) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetTickEnabled(v)
+	})
+}
+
+// UpdateTickEnabled sets the "tick_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateTickEnabled() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateTickEnabled()
+	})
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (u *RuntimeSettingUpsertOne) SetTickIntervalNs(v int64) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetTickIntervalNs(v)
+	})
+}
+
+// AddTickIntervalNs adds v to the "tick_interval_ns" field.
+func (u *RuntimeSettingUpsertOne) AddTickIntervalNs(v int64) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.AddTickIntervalNs(v)
+	})
+}
+
+// UpdateTickIntervalNs sets the "tick_interval_ns" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateTickIntervalNs() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateTickIntervalNs()
 	})
 }
 
@@ -1201,27 +1264,6 @@ func (u *RuntimeSettingUpsertBulk) UpdateRegistration() *RuntimeSettingUpsertBul
 	})
 }
 
-// SetSessionTTLNs sets the "session_ttl_ns" field.
-func (u *RuntimeSettingUpsertBulk) SetSessionTTLNs(v int64) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.SetSessionTTLNs(v)
-	})
-}
-
-// AddSessionTTLNs adds v to the "session_ttl_ns" field.
-func (u *RuntimeSettingUpsertBulk) AddSessionTTLNs(v int64) *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.AddSessionTTLNs(v)
-	})
-}
-
-// UpdateSessionTTLNs sets the "session_ttl_ns" field to the value that was provided on create.
-func (u *RuntimeSettingUpsertBulk) UpdateSessionTTLNs() *RuntimeSettingUpsertBulk {
-	return u.Update(func(s *RuntimeSettingUpsert) {
-		s.UpdateSessionTTLNs()
-	})
-}
-
 // SetNostrAdmission sets the "nostr_admission" field.
 func (u *RuntimeSettingUpsertBulk) SetNostrAdmission(v int32) *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
@@ -1282,6 +1324,41 @@ func (u *RuntimeSettingUpsertBulk) AddQuotaConcurrentTurns(v int) *RuntimeSettin
 func (u *RuntimeSettingUpsertBulk) UpdateQuotaConcurrentTurns() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateQuotaConcurrentTurns()
+	})
+}
+
+// SetTickEnabled sets the "tick_enabled" field.
+func (u *RuntimeSettingUpsertBulk) SetTickEnabled(v bool) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetTickEnabled(v)
+	})
+}
+
+// UpdateTickEnabled sets the "tick_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateTickEnabled() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateTickEnabled()
+	})
+}
+
+// SetTickIntervalNs sets the "tick_interval_ns" field.
+func (u *RuntimeSettingUpsertBulk) SetTickIntervalNs(v int64) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetTickIntervalNs(v)
+	})
+}
+
+// AddTickIntervalNs adds v to the "tick_interval_ns" field.
+func (u *RuntimeSettingUpsertBulk) AddTickIntervalNs(v int64) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.AddTickIntervalNs(v)
+	})
+}
+
+// UpdateTickIntervalNs sets the "tick_interval_ns" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateTickIntervalNs() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateTickIntervalNs()
 	})
 }
 

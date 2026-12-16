@@ -51,7 +51,7 @@ func (s Service) signIn(ctx context.Context, tx *ent.Tx, accountID string, clien
 		return SignInResult{}, err
 	}
 	if authenticator == nil {
-		err = s.issueSession(ctx, tx, accountID, token, client, false, factorNostrPubkey(factor, proof))
+		err = issueSession(ctx, tx, accountID, token, client, false, factorNostrPubkey(factor, proof))
 		return SignInResult{Token: token}, err
 	}
 	data, err := json.Marshal(mfaLoginData{Factor: factor, Proof: proof, Client: client})
@@ -133,7 +133,7 @@ func (s Service) CompleteMFALogin(ctx context.Context, challenge, code string) (
 			return err
 		}
 		data.Client.authenticatorID = authenticator.ID
-		return s.issueSession(ctx, tx, account.ID, token, data.Client, false, factorNostrPubkey(data.Factor, data.Proof))
+		return issueSession(ctx, tx, account.ID, token, data.Client, false, factorNostrPubkey(data.Factor, data.Proof))
 	})
 	if err != nil {
 		return nil, "", err

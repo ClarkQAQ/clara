@@ -109,7 +109,7 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
 		billingfixture.Enable(t, database, 0)
-		accounts := auth.Service{DB: database, Config: config.Env{SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database}
 		owner := seedServerAccount(t, ctx, database, "pagination@resident.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)
 		if err != nil {
@@ -253,7 +253,7 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	}
 	defer database.Close()
 	billingfixture.Enable(t, database, 0)
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "owner@resident.test", false)
 	other := seedServerAccount(t, ctx, database, "other@resident.test", false)
 	token, err := accounts.Issue(ctx, owner.ID)

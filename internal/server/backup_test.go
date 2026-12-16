@@ -155,6 +155,8 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
 			value.Agent.MaxConcurrentTurns = 13
+			value.Agent.TickEnabled = false
+			value.Agent.TickInterval = 45 * time.Minute
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -307,7 +309,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, catalogOnly, false, catalogPreview.Fingerprint), http.StatusConflict, "backup_changed")
 
-		if restored.Reauthenticate || target.Auth.Settings.Agent().MaxConcurrentTurns != 13 {
+		if restored.Reauthenticate || target.Auth.Settings.Agent() != source.Auth.Settings.Agent() {
 			t.Fatalf("successful import did not publish settings or kept wrong authentication state: %+v", restored)
 		}
 		if value, err := target.Auth.Login(ctx, member.Email, "backup-test-password"); err != nil || value.ID != member.ID {
@@ -438,6 +440,42 @@ func TestAdminBackupFileValidation(t *testing.T) {
 			t.Fatalf("empty selected category was lost: %+v", preview.Sections)
 		}
 	})
+}
+
+func TestLegacySessionLifetimeBackup(t *testing.T) {
+	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
+		"account":{"registration":true,"nostr_admission":1,"session_ttl_ns":2592000000000000}
+	}}`)
+	file, err := decodeBackupFile(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := runtimesettings.Account{Registration: true, NostrAdmission: runtimesettings.NostrAdmissionCustodied}
+	if got := file.Runtime.Account.Account; got != want {
+		t.Fatalf("restored account settings = %+v, want %+v", got, want)
+	}
+	result, err := encodeBackupFile(file)
+	if err != nil || bytes.Contains(result, []byte("session_ttl_ns")) {
+		t.Fatalf("legacy session lifetime in export = %s, %v", result, err)
+	}
+}
+
+func TestLegacyAgentTickBackup(t *testing.T) {
+	raw := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","runtime_settings":{
+		"agent":{"max_concurrent_turns":11,"quota_concurrent_turns":3}
+	}}`)
+	file, err := decodeBackupFile(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, enabled := range []bool{true, false} {
+		target := runtimesettings.Agent{TickEnabled: enabled, TickInterval: 10 * time.Minute}
+		want := target
+		want.MaxConcurrentTurns, want.QuotaConcurrentTurns = 11, 3
+		if got := file.Runtime.Agent.restore(target); got != want {
+			t.Fatalf("legacy backup changed Tick settings: got %+v, want %+v", got, want)
+		}
+	}
 }
 
 func TestLegacyBillingBackup(t *testing.T) {

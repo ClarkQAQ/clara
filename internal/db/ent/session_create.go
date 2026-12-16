@@ -32,12 +32,6 @@ func (_c *SessionCreate) SetAccountID(v string) *SessionCreate {
 	return _c
 }
 
-// SetExpiresAt sets the "expires_at" field.
-func (_c *SessionCreate) SetExpiresAt(v int64) *SessionCreate {
-	_c.mutation.SetExpiresAt(v)
-	return _c
-}
-
 // SetOriginID sets the "origin_id" field.
 func (_c *SessionCreate) SetOriginID(v string) *SessionCreate {
 	_c.mutation.SetOriginID(v)
@@ -316,9 +310,6 @@ func (_c *SessionCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
 		return &ValidationError{Name: "account_id", err: errors.New(`ent: missing required field "Session.account_id"`)}
 	}
-	if _, ok := _c.mutation.ExpiresAt(); !ok {
-		return &ValidationError{Name: "expires_at", err: errors.New(`ent: missing required field "Session.expires_at"`)}
-	}
 	if _, ok := _c.mutation.OriginID(); !ok {
 		return &ValidationError{Name: "origin_id", err: errors.New(`ent: missing required field "Session.origin_id"`)}
 	}
@@ -392,10 +383,6 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
-	}
-	if value, ok := _c.mutation.ExpiresAt(); ok {
-		_spec.SetField(session.FieldExpiresAt, field.TypeInt64, value)
-		_node.ExpiresAt = value
 	}
 	if value, ok := _c.mutation.OriginID(); ok {
 		_spec.SetField(session.FieldOriginID, field.TypeString, value)
@@ -563,24 +550,6 @@ func (u *SessionUpsert) SetAccountID(v string) *SessionUpsert {
 // UpdateAccountID sets the "account_id" field to the value that was provided on create.
 func (u *SessionUpsert) UpdateAccountID() *SessionUpsert {
 	u.SetExcluded(session.FieldAccountID)
-	return u
-}
-
-// SetExpiresAt sets the "expires_at" field.
-func (u *SessionUpsert) SetExpiresAt(v int64) *SessionUpsert {
-	u.Set(session.FieldExpiresAt, v)
-	return u
-}
-
-// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
-func (u *SessionUpsert) UpdateExpiresAt() *SessionUpsert {
-	u.SetExcluded(session.FieldExpiresAt)
-	return u
-}
-
-// AddExpiresAt adds v to the "expires_at" field.
-func (u *SessionUpsert) AddExpiresAt(v int64) *SessionUpsert {
-	u.Add(session.FieldExpiresAt, v)
 	return u
 }
 
@@ -775,27 +744,6 @@ func (u *SessionUpsertOne) SetAccountID(v string) *SessionUpsertOne {
 func (u *SessionUpsertOne) UpdateAccountID() *SessionUpsertOne {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateAccountID()
-	})
-}
-
-// SetExpiresAt sets the "expires_at" field.
-func (u *SessionUpsertOne) SetExpiresAt(v int64) *SessionUpsertOne {
-	return u.Update(func(s *SessionUpsert) {
-		s.SetExpiresAt(v)
-	})
-}
-
-// AddExpiresAt adds v to the "expires_at" field.
-func (u *SessionUpsertOne) AddExpiresAt(v int64) *SessionUpsertOne {
-	return u.Update(func(s *SessionUpsert) {
-		s.AddExpiresAt(v)
-	})
-}
-
-// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
-func (u *SessionUpsertOne) UpdateExpiresAt() *SessionUpsertOne {
-	return u.Update(func(s *SessionUpsert) {
-		s.UpdateExpiresAt()
 	})
 }
 
@@ -1179,27 +1127,6 @@ func (u *SessionUpsertBulk) SetAccountID(v string) *SessionUpsertBulk {
 func (u *SessionUpsertBulk) UpdateAccountID() *SessionUpsertBulk {
 	return u.Update(func(s *SessionUpsert) {
 		s.UpdateAccountID()
-	})
-}
-
-// SetExpiresAt sets the "expires_at" field.
-func (u *SessionUpsertBulk) SetExpiresAt(v int64) *SessionUpsertBulk {
-	return u.Update(func(s *SessionUpsert) {
-		s.SetExpiresAt(v)
-	})
-}
-
-// AddExpiresAt adds v to the "expires_at" field.
-func (u *SessionUpsertBulk) AddExpiresAt(v int64) *SessionUpsertBulk {
-	return u.Update(func(s *SessionUpsert) {
-		s.AddExpiresAt(v)
-	})
-}
-
-// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
-func (u *SessionUpsertBulk) UpdateExpiresAt() *SessionUpsertBulk {
-	return u.Update(func(s *SessionUpsert) {
-		s.UpdateExpiresAt()
 	})
 }
 

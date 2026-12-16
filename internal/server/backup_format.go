@@ -55,12 +55,17 @@ type backupFile struct {
 }
 
 type backupRuntimeSettings struct {
-	Account runtimesettings.Account `json:"account"`
+	Account backupAccountSettings   `json:"account"`
 	Agent   backupAgentSettings     `json:"agent"`
 	Storage backupStorageSettings   `json:"storage"`
 	Speech  *runtimesettings.Speech `json:"speech,omitzero"`
 	Tools   *legacyToolSettings     `json:"tools,omitzero"`
 	Billing *billing.Settings       `json:"billing,omitzero"`
+}
+
+type backupAccountSettings struct {
+	runtimesettings.Account
+	LegacySessionTTL int64 `json:"session_ttl_ns,omitzero"`
 }
 
 // Earlier version 1 exports included deployment-wide tool switches.
@@ -72,8 +77,23 @@ type legacyToolSettings struct {
 
 // Version 1 exports before the catalog split included billing and quotas in runtime settings.
 type backupAgentSettings struct {
-	runtimesettings.Agent
-	MonthlyQuota int64 `json:"quota_tokens_per_month,omitzero"`
+	MaxConcurrentTurns   int            `json:"max_concurrent_turns"`
+	QuotaConcurrentTurns int            `json:"quota_concurrent_turns"`
+	TickEnabled          *bool          `json:"tick_enabled,omitzero"`
+	TickInterval         *time.Duration `json:"tick_interval_ns,omitzero"`
+	MonthlyQuota         int64          `json:"quota_tokens_per_month,omitzero"`
+}
+
+func (b backupAgentSettings) restore(current runtimesettings.Agent) runtimesettings.Agent {
+	current.MaxConcurrentTurns = b.MaxConcurrentTurns
+	current.QuotaConcurrentTurns = b.QuotaConcurrentTurns
+	if b.TickEnabled != nil {
+		current.TickEnabled = *b.TickEnabled
+	}
+	if b.TickInterval != nil {
+		current.TickInterval = *b.TickInterval
+	}
+	return current
 }
 
 type backupStorageSettings struct {
@@ -136,6 +156,7 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		return backupFile{}, errBackupFile
 	}
 	if file.Runtime != nil {
+		file.Runtime.Account.LegacySessionTTL = 0
 		file.Runtime.Tools = nil
 	}
 	if v := file.Runtime; v != nil && file.Catalog == nil && (v.Billing != nil || v.Storage.Quota != nil) {

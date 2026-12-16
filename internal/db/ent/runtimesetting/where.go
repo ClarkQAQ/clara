@@ -63,11 +63,6 @@ func Registration(v bool) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldRegistration, v))
 }
 
-// SessionTTLNs applies equality check predicate on the "session_ttl_ns" field. It's identical to SessionTTLNsEQ.
-func SessionTTLNs(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldSessionTTLNs, v))
-}
-
 // NostrAdmission applies equality check predicate on the "nostr_admission" field. It's identical to NostrAdmissionEQ.
 func NostrAdmission(v int32) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldNostrAdmission, v))
@@ -81,6 +76,16 @@ func MaxConcurrentTurns(v int) predicate.RuntimeSetting {
 // QuotaConcurrentTurns applies equality check predicate on the "quota_concurrent_turns" field. It's identical to QuotaConcurrentTurnsEQ.
 func QuotaConcurrentTurns(v int) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldQuotaConcurrentTurns, v))
+}
+
+// TickEnabled applies equality check predicate on the "tick_enabled" field. It's identical to TickEnabledEQ.
+func TickEnabled(v bool) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldTickEnabled, v))
+}
+
+// TickIntervalNs applies equality check predicate on the "tick_interval_ns" field. It's identical to TickIntervalNsEQ.
+func TickIntervalNs(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldTickIntervalNs, v))
 }
 
 // MaxFileBytes applies equality check predicate on the "max_file_bytes" field. It's identical to MaxFileBytesEQ.
@@ -171,46 +176,6 @@ func RegistrationEQ(v bool) predicate.RuntimeSetting {
 // RegistrationNEQ applies the NEQ predicate on the "registration" field.
 func RegistrationNEQ(v bool) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldNEQ(FieldRegistration, v))
-}
-
-// SessionTTLNsEQ applies the EQ predicate on the "session_ttl_ns" field.
-func SessionTTLNsEQ(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldEQ(FieldSessionTTLNs, v))
-}
-
-// SessionTTLNsNEQ applies the NEQ predicate on the "session_ttl_ns" field.
-func SessionTTLNsNEQ(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNEQ(FieldSessionTTLNs, v))
-}
-
-// SessionTTLNsIn applies the In predicate on the "session_ttl_ns" field.
-func SessionTTLNsIn(vs ...int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldIn(FieldSessionTTLNs, vs...))
-}
-
-// SessionTTLNsNotIn applies the NotIn predicate on the "session_ttl_ns" field.
-func SessionTTLNsNotIn(vs ...int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldNotIn(FieldSessionTTLNs, vs...))
-}
-
-// SessionTTLNsGT applies the GT predicate on the "session_ttl_ns" field.
-func SessionTTLNsGT(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldGT(FieldSessionTTLNs, v))
-}
-
-// SessionTTLNsGTE applies the GTE predicate on the "session_ttl_ns" field.
-func SessionTTLNsGTE(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldGTE(FieldSessionTTLNs, v))
-}
-
-// SessionTTLNsLT applies the LT predicate on the "session_ttl_ns" field.
-func SessionTTLNsLT(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldLT(FieldSessionTTLNs, v))
-}
-
-// SessionTTLNsLTE applies the LTE predicate on the "session_ttl_ns" field.
-func SessionTTLNsLTE(v int64) predicate.RuntimeSetting {
-	return predicate.RuntimeSetting(sql.FieldLTE(FieldSessionTTLNs, v))
 }
 
 // NostrAdmissionEQ applies the EQ predicate on the "nostr_admission" field.
@@ -331,6 +296,56 @@ func QuotaConcurrentTurnsLT(v int) predicate.RuntimeSetting {
 // QuotaConcurrentTurnsLTE applies the LTE predicate on the "quota_concurrent_turns" field.
 func QuotaConcurrentTurnsLTE(v int) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldLTE(FieldQuotaConcurrentTurns, v))
+}
+
+// TickEnabledEQ applies the EQ predicate on the "tick_enabled" field.
+func TickEnabledEQ(v bool) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldTickEnabled, v))
+}
+
+// TickEnabledNEQ applies the NEQ predicate on the "tick_enabled" field.
+func TickEnabledNEQ(v bool) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNEQ(FieldTickEnabled, v))
+}
+
+// TickIntervalNsEQ applies the EQ predicate on the "tick_interval_ns" field.
+func TickIntervalNsEQ(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldTickIntervalNs, v))
+}
+
+// TickIntervalNsNEQ applies the NEQ predicate on the "tick_interval_ns" field.
+func TickIntervalNsNEQ(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNEQ(FieldTickIntervalNs, v))
+}
+
+// TickIntervalNsIn applies the In predicate on the "tick_interval_ns" field.
+func TickIntervalNsIn(vs ...int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldIn(FieldTickIntervalNs, vs...))
+}
+
+// TickIntervalNsNotIn applies the NotIn predicate on the "tick_interval_ns" field.
+func TickIntervalNsNotIn(vs ...int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNotIn(FieldTickIntervalNs, vs...))
+}
+
+// TickIntervalNsGT applies the GT predicate on the "tick_interval_ns" field.
+func TickIntervalNsGT(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldGT(FieldTickIntervalNs, v))
+}
+
+// TickIntervalNsGTE applies the GTE predicate on the "tick_interval_ns" field.
+func TickIntervalNsGTE(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldGTE(FieldTickIntervalNs, v))
+}
+
+// TickIntervalNsLT applies the LT predicate on the "tick_interval_ns" field.
+func TickIntervalNsLT(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldLT(FieldTickIntervalNs, v))
+}
+
+// TickIntervalNsLTE applies the LTE predicate on the "tick_interval_ns" field.
+func TickIntervalNsLTE(v int64) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldLTE(FieldTickIntervalNs, v))
 }
 
 // MaxFileBytesEQ applies the EQ predicate on the "max_file_bytes" field.

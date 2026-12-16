@@ -17,6 +17,8 @@ const (
 	FieldTierID = "tier_id"
 	// FieldDurationMs holds the string denoting the duration_ms field in the database.
 	FieldDurationMs = "duration_ms"
+	// FieldMonthly holds the string denoting the monthly field in the database.
+	FieldMonthly = "monthly"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
 	// FieldMaxUses holds the string denoting the max_uses field in the database.
@@ -41,6 +43,7 @@ var Columns = []string{
 	FieldCode,
 	FieldTierID,
 	FieldDurationMs,
+	FieldMonthly,
 	FieldAmount,
 	FieldMaxUses,
 	FieldPerAccount,
@@ -65,6 +68,8 @@ var (
 	DefaultTierID string
 	// DefaultDurationMs holds the default value on creation for the "duration_ms" field.
 	DefaultDurationMs int64
+	// DefaultMonthly holds the default value on creation for the "monthly" field.
+	DefaultMonthly bool
 	// DefaultAmount holds the default value on creation for the "amount" field.
 	DefaultAmount string
 	// DefaultUsed holds the default value on creation for the "used" field.
@@ -94,6 +99,11 @@ func ByTierID(opts ...sql.OrderTermOption) OrderOption {
 // ByDurationMs orders the results by the duration_ms field.
 func ByDurationMs(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDurationMs, opts...).ToFunc()
+}
+
+// ByMonthly orders the results by the monthly field.
+func ByMonthly(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMonthly, opts...).ToFunc()
 }
 
 // ByAmount orders the results by the amount field.

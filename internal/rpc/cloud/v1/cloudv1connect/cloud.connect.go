@@ -517,6 +517,9 @@ const (
 	// CloudServiceRevealModelChannelValueProcedure is the fully-qualified name of the CloudService's
 	// RevealModelChannelValue RPC.
 	CloudServiceRevealModelChannelValueProcedure = "/cloud.v1.CloudService/RevealModelChannelValue"
+	// CloudServiceRevealModelChannelValuesProcedure is the fully-qualified name of the CloudService's
+	// RevealModelChannelValues RPC.
+	CloudServiceRevealModelChannelValuesProcedure = "/cloud.v1.CloudService/RevealModelChannelValues"
 	// CloudServiceSwitchManagedModelUpstreamProcedure is the fully-qualified name of the CloudService's
 	// SwitchManagedModelUpstream RPC.
 	CloudServiceSwitchManagedModelUpstreamProcedure = "/cloud.v1.CloudService/SwitchManagedModelUpstream"
@@ -678,7 +681,7 @@ type CloudServiceClient interface {
 	CompleteMFALogin(context.Context, *connect.Request[v1.CompleteMFALoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// VerifySessionAuthenticator verifies the current session for Desktop authorization.
 	VerifySessionAuthenticator(context.Context, *connect.Request[v1.VerifySessionAuthenticatorRequest]) (*connect.Response[v1.VerifySessionAuthenticatorResponse], error)
-	// ListSessions lists the current account's unexpired sessions and trusted devices.
+	// ListSessions lists the current account's active sessions and trusted devices.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// RevokeSession revokes the specified sign-in session and removes trust in its device.
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
@@ -985,6 +988,10 @@ type CloudServiceClient interface {
 	//
 	// Requires administrator privileges.
 	RevealModelChannelValue(context.Context, *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error)
+	// RevealModelChannelValues reads a channel's saved keys and custom request headers.
+	//
+	// Requires administrator privileges.
+	RevealModelChannelValues(context.Context, *connect.Request[v1.RevealModelChannelValuesRequest]) (*connect.Response[v1.RevealModelChannelValuesResponse], error)
 	// SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
 	//
 	// Requires administrator privileges.
@@ -2101,6 +2108,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("RevealModelChannelValue")),
 			connect.WithClientOptions(opts...),
 		),
+		revealModelChannelValues: connect.NewClient[v1.RevealModelChannelValuesRequest, v1.RevealModelChannelValuesResponse](
+			httpClient,
+			baseURL+CloudServiceRevealModelChannelValuesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RevealModelChannelValues")),
+			connect.WithClientOptions(opts...),
+		),
 		switchManagedModelUpstream: connect.NewClient[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse](
 			httpClient,
 			baseURL+CloudServiceSwitchManagedModelUpstreamProcedure,
@@ -2408,6 +2421,7 @@ type cloudServiceClient struct {
 	issueLoginLink                       *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
 	redeemLoginLink                      *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
 	revealModelChannelValue              *connect.Client[v1.RevealModelChannelValueRequest, v1.RevealModelChannelValueResponse]
+	revealModelChannelValues             *connect.Client[v1.RevealModelChannelValuesRequest, v1.RevealModelChannelValuesResponse]
 	switchManagedModelUpstream           *connect.Client[v1.SwitchManagedModelUpstreamRequest, v1.SwitchManagedModelUpstreamResponse]
 	listRoutingOptions                   *connect.Client[v1.ListRoutingOptionsRequest, v1.ListRoutingOptionsResponse]
 	discoverChannelModels                *connect.Client[v1.DiscoverChannelModelsRequest, v1.DiscoverChannelModelsResponse]
@@ -3287,6 +3301,11 @@ func (c *cloudServiceClient) RevealModelChannelValue(ctx context.Context, req *c
 	return c.revealModelChannelValue.CallUnary(ctx, req)
 }
 
+// RevealModelChannelValues calls cloud.v1.CloudService.RevealModelChannelValues.
+func (c *cloudServiceClient) RevealModelChannelValues(ctx context.Context, req *connect.Request[v1.RevealModelChannelValuesRequest]) (*connect.Response[v1.RevealModelChannelValuesResponse], error) {
+	return c.revealModelChannelValues.CallUnary(ctx, req)
+}
+
 // SwitchManagedModelUpstream calls cloud.v1.CloudService.SwitchManagedModelUpstream.
 func (c *cloudServiceClient) SwitchManagedModelUpstream(ctx context.Context, req *connect.Request[v1.SwitchManagedModelUpstreamRequest]) (*connect.Response[v1.SwitchManagedModelUpstreamResponse], error) {
 	return c.switchManagedModelUpstream.CallUnary(ctx, req)
@@ -3490,7 +3509,7 @@ type CloudServiceHandler interface {
 	CompleteMFALogin(context.Context, *connect.Request[v1.CompleteMFALoginRequest]) (*connect.Response[v1.LoginResponse], error)
 	// VerifySessionAuthenticator verifies the current session for Desktop authorization.
 	VerifySessionAuthenticator(context.Context, *connect.Request[v1.VerifySessionAuthenticatorRequest]) (*connect.Response[v1.VerifySessionAuthenticatorResponse], error)
-	// ListSessions lists the current account's unexpired sessions and trusted devices.
+	// ListSessions lists the current account's active sessions and trusted devices.
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	// RevokeSession revokes the specified sign-in session and removes trust in its device.
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
@@ -3797,6 +3816,10 @@ type CloudServiceHandler interface {
 	//
 	// Requires administrator privileges.
 	RevealModelChannelValue(context.Context, *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error)
+	// RevealModelChannelValues reads a channel's saved keys and custom request headers.
+	//
+	// Requires administrator privileges.
+	RevealModelChannelValues(context.Context, *connect.Request[v1.RevealModelChannelValuesRequest]) (*connect.Response[v1.RevealModelChannelValuesResponse], error)
 	// SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
 	//
 	// Requires administrator privileges.
@@ -4909,6 +4932,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("RevealModelChannelValue")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceRevealModelChannelValuesHandler := connect.NewUnaryHandler(
+		CloudServiceRevealModelChannelValuesProcedure,
+		svc.RevealModelChannelValues,
+		connect.WithSchema(cloudServiceMethods.ByName("RevealModelChannelValues")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceSwitchManagedModelUpstreamHandler := connect.NewUnaryHandler(
 		CloudServiceSwitchManagedModelUpstreamProcedure,
 		svc.SwitchManagedModelUpstream,
@@ -5383,6 +5412,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceRedeemLoginLinkHandler.ServeHTTP(w, r)
 		case CloudServiceRevealModelChannelValueProcedure:
 			cloudServiceRevealModelChannelValueHandler.ServeHTTP(w, r)
+		case CloudServiceRevealModelChannelValuesProcedure:
+			cloudServiceRevealModelChannelValuesHandler.ServeHTTP(w, r)
 		case CloudServiceSwitchManagedModelUpstreamProcedure:
 			cloudServiceSwitchManagedModelUpstreamHandler.ServeHTTP(w, r)
 		case CloudServiceListRoutingOptionsProcedure:
@@ -6114,6 +6145,10 @@ func (UnimplementedCloudServiceHandler) RedeemLoginLink(context.Context, *connec
 
 func (UnimplementedCloudServiceHandler) RevealModelChannelValue(context.Context, *connect.Request[v1.RevealModelChannelValueRequest]) (*connect.Response[v1.RevealModelChannelValueResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RevealModelChannelValue is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RevealModelChannelValues(context.Context, *connect.Request[v1.RevealModelChannelValuesRequest]) (*connect.Response[v1.RevealModelChannelValuesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RevealModelChannelValues is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) SwitchManagedModelUpstream(context.Context, *connect.Request[v1.SwitchManagedModelUpstreamRequest]) (*connect.Response[v1.SwitchManagedModelUpstreamResponse], error) {

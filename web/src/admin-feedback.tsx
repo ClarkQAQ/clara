@@ -5,7 +5,10 @@ import { AdminRefreshButton, type AdminHeading } from './admin-components'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { useErrorReporter } from './error-provider'
-import { DataTable, field, Filters, Pager, PanelStatus, TextPreview, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import {
+  DataTable, field, Filters, ListContinuation, ListStatus, mergeListRows, PanelStatus,
+  TextPreview, TimeRange, timeValue, usePagedList, usePanel,
+} from './panels'
 import { usePreferences } from './preferences'
 import { MessageFeedback } from './rpc/cloud/v1/conversations_pb'
 import type { FeedbackSnapshotItem, FeedbackSnapshotMessage, ListAdminMessageFeedbackRequest } from './rpc/cloud/v1/feedback_pb'
@@ -38,8 +41,12 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
   const [version, setVersion] = useState(0)
   const [selection, setSelection] = useState<{id: bigint; executionError: boolean}>()
   const [account, setAccount] = useState<AccountReference>()
-  const page = usePagination('')
-  const panel = usePanel(signal => api.listAdminMessageFeedback({...filter, cursor: page.cursor}, {signal}), version + ':' + page.cursor)
+  const panel = usePagedList({
+    key: String(version), first: '',
+    load: (cursor, signal) => api.listAdminMessageFeedback({...filter, cursor}, {signal}),
+    next: page => page.nextCursor,
+    merge: (current, page, mode) => ({...page, entries: mergeListRows(current.entries, page.entries, mode, entry => entry.id)}),
+  })
   const data = panel.data
 
   function apply(form: FormData) {
@@ -50,7 +57,6 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
       from: timeValue(form, 'from', timezone, filter.from),
       until: timeValue(form, 'until', timezone, filter.until),
     })
-    page.reset()
     setVersion(value => value + 1)
   }
 
@@ -63,7 +69,7 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
         {feedbackStates.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
       </select></label>
     </Filters>
-    <PanelStatus {...panel} />
+    <ListStatus {...panel} columns={6} />
     {data && <DataTable variant="workspace" label="回复评价列表" empty="没有符合条件的评价"
       columns={['反馈时间', '账号', '评价', '对话', '最近变更', '操作']} rows={data.entries.map(entry => ({
       id: String(entry.id),
@@ -78,7 +84,7 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
         </button>,
       ],
     }))} />}
-    <Pager variant="workspace" previous={page.previous} next={data?.nextCursor ? () => page.next(data.nextCursor) : undefined} />
+    <ListContinuation {...panel} columns={6} />
     {selection && <FeedbackDetail key={selection.id.toString()} {...selection} account={setAccount} close={() => setSelection(undefined)} />}
     {account && <AccountInfo account={account} close={() => setAccount(undefined)} />}
   </>

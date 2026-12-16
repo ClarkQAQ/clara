@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -26,7 +25,7 @@ func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
 		billingfixture.Enable(t, database, 0)
-		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 		owner := seedServerAccount(t, ctx, database, "resume@example.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)
 		if err != nil {
@@ -112,7 +111,7 @@ func TestTimelineRestoresActiveContextRetry(t *testing.T) {
 func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
-		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 		owner := seedServerAccount(t, ctx, database, "send-root@example.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)
 		if err != nil {
@@ -188,7 +187,7 @@ func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 
 func checkTimelineScopesProcessToMessagePage(t *testing.T, database *entstore.Store) {
 	ctx := t.Context()
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "owner@example.test", false)
 	member := seedServerAccount(t, ctx, database, "member@example.test", false)
 	ownerToken, err := accounts.Issue(ctx, owner.ID)
@@ -304,7 +303,7 @@ func TestPendingQuestionSurvivesTimelinePagination(t *testing.T) {
 
 func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *entstore.Store) {
 	ctx := t.Context()
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	register := func(email string) (string, string) {
 		t.Helper()
 		account := seedServerAccount(t, ctx, database, email, false)

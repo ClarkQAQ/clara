@@ -19,7 +19,7 @@ import (
 func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
-		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}}
+		app := &Server{Auth: auth.Service{DB: store}}
 		member := seedServerAccount(t, ctx, store, "member@my-logs.test", false)
 		other := seedServerAccount(t, ctx, store, "other@my-logs.test", false)
 		token, err := app.Auth.Issue(ctx, member.ID)
@@ -71,6 +71,13 @@ func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
 				t.Fatalf("self request log exposed %s", secret)
 			}
 		}
+		history, err := app.ListMyRequestLogs(ctx, preferenceRequest(&v1.ListMyRequestLogsRequest{
+			Before: log.Entries[0].Sequence, HistoryOnly: true,
+		}, token))
+		if err != nil || history.Msg.Stats != nil || len(history.Msg.Running) != 0 ||
+			len(history.Msg.Entries) != 1 || history.Msg.Entries[0].Sequence != log.Entries[1].Sequence {
+			t.Fatalf("unexpected history page: %v %v", history, err)
+		}
 		request.Filter = &v1.MyRequestLogFilter{Source: "agent"}
 		filtered, err := app.ListMyRequestLogs(ctx, preferenceRequest(request, token))
 		if err != nil || filtered.Msg.Stats.Count != 1 || len(filtered.Msg.Running) != 0 || len(filtered.Msg.Entries) != 1 {
@@ -85,7 +92,7 @@ func TestMyRequestLogsScopesRowsAndStatistics(t *testing.T) {
 func TestToolRequestBillingProjection(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
-		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{SessionTTL: time.Hour, BillingCurrency: "CNY"}}}
+		app := &Server{Auth: auth.Service{DB: store, Config: config.Env{BillingCurrency: "CNY"}}}
 		member := seedServerAccount(t, ctx, store, "tools@my-logs.test", false)
 		token, err := app.Auth.Issue(ctx, member.ID)
 		if err != nil {
@@ -120,7 +127,7 @@ func TestToolRequestBillingProjection(t *testing.T) {
 			t.Fatalf("admin projection = %v", admin)
 		}
 		items, err := app.ListBalanceEntries(ctx, preferenceRequest(&v1.ListBalanceEntriesRequest{Kind: "document_ocr"}, token))
-		if err != nil || len(items.Msg.Entries) != 1 || items.Msg.Entries[0].Quantity != 2 || items.Msg.Entries[0].Delta != "-0.003" {
+		if err != nil || len(items.Msg.Entries) != 1 || items.Msg.Entries[0].Id == "" || items.Msg.Entries[0].Quantity != 2 || items.Msg.Entries[0].Delta != "-0.003" {
 			t.Fatalf("balance projection = %v, %v", items, err)
 		}
 	})

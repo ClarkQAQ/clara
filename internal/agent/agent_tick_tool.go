@@ -14,9 +14,15 @@ func (s *Service) tickSubscriptionsTool(account string) tool.Tool {
 		ID     string `json:"id,omitempty" description:"Follow ID for editing or removing it."`
 		Target string `json:"target,omitempty" description:"Topic or absolute HTTP(S) URL to follow."`
 	}
+	description := "List and manage followed topics or links. Add, edit, or remove a follow only when the user explicitly asks."
+	if s.Limits().TickEnabled {
+		description += " Saving a new or changed follow requests a heartbeat."
+	} else {
+		description += " Background heartbeats are disabled. New and changed follows stay pending until heartbeats resume."
+	}
 	return tool.Func(tool.Definition{
 		Name: "manage_tick_subscriptions", Effects: []tool.Effect{tool.EffectWrite},
-		Description: "List and manage topics or links the user follows during your background heartbeat. Add, edit, or remove a follow only when the user explicitly asks. Saving a changed follow schedules a heartbeat.",
+		Description: description,
 	}, func(ctx context.Context, in input) (tool.Result, error) {
 		switch in.Action {
 		case "list":

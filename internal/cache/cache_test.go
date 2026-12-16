@@ -17,31 +17,18 @@ func (c *manualClock) NowNano() int64 { return c.nanos.Load() }
 
 func (*manualClock) Tick(time.Duration) <-chan time.Time { return nil }
 
-func TestExpiryUsesWriteTimeAndAbsoluteDeadline(t *testing.T) {
+func TestExpiryUsesWriteTime(t *testing.T) {
 	t.Parallel()
 	clock := &manualClock{}
-	now := time.Now()
-	clock.nanos.Store(now.UnixNano())
-	entries := newCache[string, time.Time](limits{ttl: time.Minute, size: 2}, func(value time.Time) time.Time {
-		return value
-	}, nil, clock)
+	clock.nanos.Store(time.Now().UnixNano())
+	entries := newCache[string, int](limits{ttl: time.Minute, size: 2}, nil, clock)
 	t.Cleanup(entries.Close)
-	entries.Set("policy", now.Add(time.Hour))
-	entries.Set("credential", now.Add(15*time.Second))
-
-	clock.nanos.Add(int64(14 * time.Second))
-	for _, key := range []string{"policy", "credential"} {
-		if _, ok := entries.GetIfPresent(key); !ok {
-			t.Fatalf("%s expired early", key)
-		}
+	entries.Set("policy", 1)
+	clock.nanos.Add(int64(59 * time.Second))
+	if _, ok := entries.GetIfPresent("policy"); !ok {
+		t.Fatal("entry expired early")
 	}
-
 	clock.nanos.Add(int64(time.Second))
-	if _, ok := entries.GetIfPresent("credential"); ok {
-		t.Fatal("absolute credential deadline was extended")
-	}
-
-	clock.nanos.Add(int64(45 * time.Second))
 	if _, ok := entries.GetIfPresent("policy"); ok {
 		t.Fatal("cache hits extended the write TTL")
 	}
@@ -49,8 +36,8 @@ func TestExpiryUsesWriteTimeAndAbsoluteDeadline(t *testing.T) {
 
 func TestCapacityEvictsBySizeOrWeight(t *testing.T) {
 	t.Parallel()
-	counted := newCache[int, int](limits{ttl: time.Minute, size: 3}, nil, nil, nil)
-	weighted := newCache(limits{ttl: time.Minute, weight: 12}, nil, func(_ int, value int) uint32 {
+	counted := newCache[int, int](limits{ttl: time.Minute, size: 3}, nil, nil)
+	weighted := newCache(limits{ttl: time.Minute, weight: 12}, func(_ int, value int) uint32 {
 		return uint32(value)
 	}, nil)
 	t.Cleanup(counted.Close)

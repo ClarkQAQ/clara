@@ -3553,7 +3553,7 @@
     },
     "/cloud.v1.CloudService/ListSessions": {
       "post": {
-        "summary": "ListSessions lists the current account's unexpired sessions and trusted devices.",
+        "summary": "ListSessions lists the current account's active sessions and trusted devices.",
         "operationId": "CloudService_ListSessions",
         "responses": {
           "200": {
@@ -4588,6 +4588,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1RevealModelChannelValueRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/RevealModelChannelValues": {
+      "post": {
+        "summary": "RevealModelChannelValues reads a channel's saved keys and custom request headers.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_RevealModelChannelValues",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevealModelChannelValuesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RevealModelChannelValuesRequest"
             }
           }
         ],
@@ -6892,7 +6920,7 @@
         },
         "defaultDuration": {
           "type": "string",
-          "description": "Default duration recorded for this subscription, or \"unlimited\"."
+          "description": "\"monthly\", \"unlimited\", or a legacy fixed duration."
         }
       }
     },
@@ -7607,6 +7635,10 @@
           "type": "string",
           "format": "int64",
           "description": "Billable units for tool charges."
+        },
+        "id": {
+          "type": "string",
+          "description": "Stable identifier across charge and adjustment records."
         }
       }
     },
@@ -7711,6 +7743,13 @@
           "items": {
             "type": "object",
             "$ref": "#/definitions/v1BillingTopup"
+          }
+        },
+        "plans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SubscriptionPlan"
           }
         }
       }
@@ -7956,7 +7995,8 @@
           "type": "array",
           "items": {
             "type": "string"
-          }
+          },
+          "description": "A tier allows all enabled models when empty, or only the listed IDs otherwise."
         },
         "search": {
           "$ref": "#/definitions/v1ToolRight"
@@ -8010,6 +8050,10 @@
         },
         "balanceOnly": {
           "type": "boolean"
+        },
+        "monthly": {
+          "type": "boolean",
+          "description": "True for subscriptions activated on a calendar-month schedule."
         }
       }
     },
@@ -11609,7 +11653,7 @@
         "expiresAt": {
           "type": "string",
           "format": "int64",
-          "description": "Expiration in Unix milliseconds. Valid for up to five minutes, bounded by the issuer's session expiration."
+          "description": "Expiration in Unix milliseconds. Valid for five minutes."
         }
       },
       "description": "Single-use sign-in authorization and expiration."
@@ -12041,7 +12085,7 @@
         "nextAt": {
           "type": "string",
           "format": "int64",
-          "description": "Next due time in Unix milliseconds. Zero until scheduled."
+          "description": "Next due time in Unix milliseconds. Zero when disabled, running or unscheduled."
         },
         "paused": {
           "type": "boolean"
@@ -12060,6 +12104,10 @@
           "type": "string",
           "format": "int64",
           "description": "Cursor for older runs. Zero when there is no next page."
+        },
+        "disabled": {
+          "type": "boolean",
+          "description": "Heartbeats are disabled deployment-wide. A current run may still be finishing."
         }
       }
     },
@@ -12667,6 +12715,10 @@
         },
         "calendarEnd": {
           "type": "string"
+        },
+        "historyOnly": {
+          "type": "boolean",
+          "description": "Return the completed page only, skipping the active snapshot and aggregates."
         }
       }
     },
@@ -12747,6 +12799,10 @@
         "calendarEnd": {
           "type": "string",
           "description": "Calendar aggregation end date in YYYY-MM-DD format. Aggregation covers at most 365 days."
+        },
+        "historyOnly": {
+          "type": "boolean",
+          "description": "Return the completed page only, skipping the active snapshot, stream cursor and aggregates."
         }
       },
       "description": "ListRequestLogsRequest queries a request log snapshot and optional calendar aggregates."
@@ -12893,7 +12949,7 @@
             "type": "object",
             "$ref": "#/definitions/v1Session"
           },
-          "description": "Unexpired sessions, latest expiration first."
+          "description": "Active sessions, most recent sign-in first."
         },
         "trustedDevices": {
           "type": "array",
@@ -13239,7 +13295,7 @@
         },
         "subscriptionOnly": {
           "type": "boolean",
-          "description": "Require a subscription granting access to this model."
+          "description": "Require an active subscription or a default tier. Tier model restrictions still apply."
         }
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
@@ -13418,6 +13474,14 @@
         "hasParameters": {
           "type": "boolean",
           "description": "Whether the service has saved custom request parameters for this channel."
+        },
+        "modelProtocols": {
+          "description": "Omit on update to keep valid overrides. Send an empty message to clear them.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ModelChannelProtocols"
+            }
+          ]
         }
       },
       "description": "ModelChannel configures an upstream channel available for model requests."
@@ -13461,6 +13525,19 @@
         }
       },
       "description": "ModelChannelKey describes an upstream credential entry for a model channel."
+    },
+    "v1ModelChannelProtocols": {
+      "type": "object",
+      "properties": {
+        "overrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Upstream model ID to an enabled channel protocol (responses or completions)."
+        }
+      },
+      "description": "Missing models follow the channel's protocol negotiation."
     },
     "v1ModelOption": {
       "type": "object",
@@ -14810,6 +14887,34 @@
       },
       "description": "RevealModelChannelValueResponse returns the requested credential in plaintext."
     },
+    "v1RevealModelChannelValuesRequest": {
+      "type": "object",
+      "properties": {
+        "channelId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RevealModelChannelValuesResponse": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Key ID to original credential value."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Canonical request header name to original value."
+        }
+      },
+      "description": "Saved values for one model channel editor."
+    },
     "v1RevokeAllSessionsRequest": {
       "type": "object"
     },
@@ -14951,10 +15056,6 @@
         "registration": {
           "type": "boolean"
         },
-        "sessionTtl": {
-          "type": "string",
-          "description": "Go duration string, such as 720h."
-        },
         "nostrAdmission": {
           "description": "Omit in an update to preserve the current requirement.",
           "allOf": [
@@ -14964,7 +15065,7 @@
           ]
         }
       },
-      "description": "RuntimeAccountSettings configures account registration, session lifetime and Nostr admission."
+      "description": "RuntimeAccountSettings configures account registration and Nostr admission."
     },
     "v1RuntimeAgentSettings": {
       "type": "object",
@@ -14977,9 +15078,17 @@
           "type": "string",
           "format": "int64",
           "description": "Zero means unlimited."
+        },
+        "tickEnabled": {
+          "type": "boolean",
+          "description": "Omit either heartbeat field in an update to preserve its current value."
+        },
+        "tickInterval": {
+          "type": "string",
+          "description": "Go duration string, at least 1ms."
         }
       },
-      "description": "RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas."
+      "description": "RuntimeAgentSettings configures concurrency and personal Agent heartbeats."
     },
     "v1RuntimeSettings": {
       "type": "object",
@@ -15447,11 +15556,6 @@
         "id": {
           "type": "string",
           "description": "ID for revoking the session."
-        },
-        "expiresAt": {
-          "type": "string",
-          "format": "int64",
-          "description": "Session expiration in Unix milliseconds."
         },
         "current": {
           "type": "boolean",
@@ -16321,6 +16425,77 @@
       },
       "description": "StreamMessageSpeechResponse carries one sample-aligned chunk of mono s16le PCM."
     },
+    "v1SubscriptionBenefit": {
+      "type": "object",
+      "properties": {
+        "icon": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "description": "Display copy only. Authorization comes from BillingRights and quota windows."
+    },
+    "v1SubscriptionNote": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "linkText": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SubscriptionPlan": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "headline": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "term": {
+          "type": "string",
+          "description": "\"monthly\" renews on the original local anniversary. \"unlimited\" never expires."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SubscriptionNote"
+          }
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "tiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SubscriptionTier"
+          }
+        }
+      },
+      "description": "SubscriptionPlan groups independently billable tiers on a single card."
+    },
     "v1SubscriptionQuotaWindow": {
       "type": "object",
       "properties": {
@@ -16352,7 +16527,7 @@
         },
         "defaultDuration": {
           "type": "string",
-          "description": "Go duration with a unit, or \"unlimited\" for a subscription without expiration."
+          "description": "Inherited from the plan. Legacy tiers may carry a fixed duration."
         },
         "unlimited": {
           "type": "boolean",
@@ -16389,6 +16564,21 @@
         },
         "rights": {
           "$ref": "#/definitions/v1BillingRights"
+        },
+        "label": {
+          "type": "string",
+          "description": "Selector label within the plan."
+        },
+        "price": {
+          "type": "string",
+          "description": "An empty price means that the tier cannot be purchased."
+        },
+        "benefits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1SubscriptionBenefit"
+          }
         }
       },
       "description": "SubscriptionTier describes a subscription tier available for account activation."
@@ -16794,7 +16984,7 @@
         },
         "duration": {
           "type": "string",
-          "description": "Go duration with a unit. Omit to use the default activation or renewal duration."
+          "description": "Omit to use the plan term. Fixed-duration overrides are for legacy tiers."
         },
         "balanceDelta": {
           "type": "string",

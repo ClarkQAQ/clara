@@ -36,14 +36,13 @@ func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectUR
 		return "", err
 	}
 	err = s.write(ctx, func(tx *ent.Tx) error {
-		now := time.Now()
-		browser, err := desktopBrowserSession(ctx, tx, source, now.UnixMilli())
+		browser, err := desktopBrowserSession(ctx, tx, source)
 		if err != nil {
 			return err
 		}
 		return tx.DesktopLoginCode.Create().SetID(digest(code)).SetSourceSession(browser.ID).
 			SetRedirectURI(redirectURI).SetCodeChallenge(challenge).
-			SetExpiresAt(min(now.Add(desktopCodeTTL).UnixMilli(), browser.ExpiresAt)).Exec(ctx)
+			SetExpiresAt(time.Now().Add(desktopCodeTTL).UnixMilli()).Exec(ctx)
 	})
 	if err != nil {
 		return "", err
@@ -105,7 +104,7 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 		if subtle.ConstantTimeCompare([]byte(grant.CodeChallenge), []byte(challenge)) != 1 {
 			return ErrCredentials
 		}
-		browser, err := desktopBrowserSession(ctx, tx, grant.SourceSession, now)
+		browser, err := desktopBrowserSession(ctx, tx, grant.SourceSession)
 		if err != nil {
 			return err
 		}
@@ -113,7 +112,7 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 			return err
 		}
 		client.authenticatorID = browser.AuthenticatorID
-		return s.issueSession(ctx, tx, browser.AccountID, token, client, true, browser.NostrPubkey)
+		return issueSession(ctx, tx, browser.AccountID, token, client, true, browser.NostrPubkey)
 	})
 	if err != nil {
 		return "", err
@@ -139,9 +138,9 @@ func (s Service) AuthenticateDesktop(ctx context.Context, authorization string) 
 	return value, nil
 }
 
-func desktopBrowserSession(ctx context.Context, tx *ent.Tx, id string, now int64) (*ent.Session, error) {
-	row, err := tx.Session.Query().Where(session.IDEQ(id), session.ExpiresAtGT(now), session.OriginIDEQ(""),
-		session.DesktopEQ(false), session.HasAccountWith(account.DisabledEQ(false))).Only(ctx)
+func desktopBrowserSession(ctx context.Context, tx *ent.Tx, id string) (*ent.Session, error) {
+	row, err := tx.Session.Query().Where(session.IDEQ(id), session.OriginIDEQ(""), session.DesktopEQ(false),
+		session.HasAccountWith(account.DisabledEQ(false))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrCredentials
 	}

@@ -79,6 +79,16 @@ func DefaultDurationMs(v int64) predicate.BillingSubscription {
 	return predicate.BillingSubscription(sql.FieldEQ(FieldDefaultDurationMs, v))
 }
 
+// MonthlyAnchor applies equality check predicate on the "monthly_anchor" field. It's identical to MonthlyAnchorEQ.
+func MonthlyAnchor(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEQ(FieldMonthlyAnchor, v))
+}
+
+// MonthlyTimezone applies equality check predicate on the "monthly_timezone" field. It's identical to MonthlyTimezoneEQ.
+func MonthlyTimezone(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEQ(FieldMonthlyTimezone, v))
+}
+
 // Unlimited applies equality check predicate on the "unlimited" field. It's identical to UnlimitedEQ.
 func Unlimited(v bool) predicate.BillingSubscription {
 	return predicate.BillingSubscription(sql.FieldEQ(FieldUnlimited, v))
@@ -337,6 +347,111 @@ func DefaultDurationMsLT(v int64) predicate.BillingSubscription {
 // DefaultDurationMsLTE applies the LTE predicate on the "default_duration_ms" field.
 func DefaultDurationMsLTE(v int64) predicate.BillingSubscription {
 	return predicate.BillingSubscription(sql.FieldLTE(FieldDefaultDurationMs, v))
+}
+
+// MonthlyAnchorEQ applies the EQ predicate on the "monthly_anchor" field.
+func MonthlyAnchorEQ(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEQ(FieldMonthlyAnchor, v))
+}
+
+// MonthlyAnchorNEQ applies the NEQ predicate on the "monthly_anchor" field.
+func MonthlyAnchorNEQ(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldNEQ(FieldMonthlyAnchor, v))
+}
+
+// MonthlyAnchorIn applies the In predicate on the "monthly_anchor" field.
+func MonthlyAnchorIn(vs ...int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldIn(FieldMonthlyAnchor, vs...))
+}
+
+// MonthlyAnchorNotIn applies the NotIn predicate on the "monthly_anchor" field.
+func MonthlyAnchorNotIn(vs ...int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldNotIn(FieldMonthlyAnchor, vs...))
+}
+
+// MonthlyAnchorGT applies the GT predicate on the "monthly_anchor" field.
+func MonthlyAnchorGT(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldGT(FieldMonthlyAnchor, v))
+}
+
+// MonthlyAnchorGTE applies the GTE predicate on the "monthly_anchor" field.
+func MonthlyAnchorGTE(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldGTE(FieldMonthlyAnchor, v))
+}
+
+// MonthlyAnchorLT applies the LT predicate on the "monthly_anchor" field.
+func MonthlyAnchorLT(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldLT(FieldMonthlyAnchor, v))
+}
+
+// MonthlyAnchorLTE applies the LTE predicate on the "monthly_anchor" field.
+func MonthlyAnchorLTE(v int64) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldLTE(FieldMonthlyAnchor, v))
+}
+
+// MonthlyTimezoneEQ applies the EQ predicate on the "monthly_timezone" field.
+func MonthlyTimezoneEQ(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEQ(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneNEQ applies the NEQ predicate on the "monthly_timezone" field.
+func MonthlyTimezoneNEQ(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldNEQ(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneIn applies the In predicate on the "monthly_timezone" field.
+func MonthlyTimezoneIn(vs ...string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldIn(FieldMonthlyTimezone, vs...))
+}
+
+// MonthlyTimezoneNotIn applies the NotIn predicate on the "monthly_timezone" field.
+func MonthlyTimezoneNotIn(vs ...string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldNotIn(FieldMonthlyTimezone, vs...))
+}
+
+// MonthlyTimezoneGT applies the GT predicate on the "monthly_timezone" field.
+func MonthlyTimezoneGT(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldGT(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneGTE applies the GTE predicate on the "monthly_timezone" field.
+func MonthlyTimezoneGTE(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldGTE(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneLT applies the LT predicate on the "monthly_timezone" field.
+func MonthlyTimezoneLT(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldLT(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneLTE applies the LTE predicate on the "monthly_timezone" field.
+func MonthlyTimezoneLTE(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldLTE(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneContains applies the Contains predicate on the "monthly_timezone" field.
+func MonthlyTimezoneContains(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldContains(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneHasPrefix applies the HasPrefix predicate on the "monthly_timezone" field.
+func MonthlyTimezoneHasPrefix(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldHasPrefix(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneHasSuffix applies the HasSuffix predicate on the "monthly_timezone" field.
+func MonthlyTimezoneHasSuffix(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldHasSuffix(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneEqualFold applies the EqualFold predicate on the "monthly_timezone" field.
+func MonthlyTimezoneEqualFold(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldEqualFold(FieldMonthlyTimezone, v))
+}
+
+// MonthlyTimezoneContainsFold applies the ContainsFold predicate on the "monthly_timezone" field.
+func MonthlyTimezoneContainsFold(v string) predicate.BillingSubscription {
+	return predicate.BillingSubscription(sql.FieldContainsFold(FieldMonthlyTimezone, v))
 }
 
 // UnlimitedEQ applies the EQ predicate on the "unlimited" field.

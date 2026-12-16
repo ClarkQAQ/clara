@@ -113,6 +113,20 @@ func (_u *BillingPreferenceUpdate) AddRenewalDurationMs(v int64) *BillingPrefere
 	return _u
 }
 
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (_u *BillingPreferenceUpdate) SetRenewalMonthly(v bool) *BillingPreferenceUpdate {
+	_u.mutation.SetRenewalMonthly(v)
+	return _u
+}
+
+// SetNillableRenewalMonthly sets the "renewal_monthly" field if the given value is not nil.
+func (_u *BillingPreferenceUpdate) SetNillableRenewalMonthly(v *bool) *BillingPreferenceUpdate {
+	if v != nil {
+		_u.SetRenewalMonthly(*v)
+	}
+	return _u
+}
+
 // SetRenewalStatus sets the "renewal_status" field.
 func (_u *BillingPreferenceUpdate) SetRenewalStatus(v string) *BillingPreferenceUpdate {
 	_u.mutation.SetRenewalStatus(v)
@@ -319,6 +333,9 @@ func (_u *BillingPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.AddedRenewalDurationMs(); ok {
 		_spec.AddField(billingpreference.FieldRenewalDurationMs, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.RenewalMonthly(); ok {
+		_spec.SetField(billingpreference.FieldRenewalMonthly, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.RenewalStatus(); ok {
 		_spec.SetField(billingpreference.FieldRenewalStatus, field.TypeString, value)
 	}
@@ -478,6 +495,20 @@ func (_u *BillingPreferenceUpdateOne) SetNillableRenewalDurationMs(v *int64) *Bi
 // AddRenewalDurationMs adds value to the "renewal_duration_ms" field.
 func (_u *BillingPreferenceUpdateOne) AddRenewalDurationMs(v int64) *BillingPreferenceUpdateOne {
 	_u.mutation.AddRenewalDurationMs(v)
+	return _u
+}
+
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (_u *BillingPreferenceUpdateOne) SetRenewalMonthly(v bool) *BillingPreferenceUpdateOne {
+	_u.mutation.SetRenewalMonthly(v)
+	return _u
+}
+
+// SetNillableRenewalMonthly sets the "renewal_monthly" field if the given value is not nil.
+func (_u *BillingPreferenceUpdateOne) SetNillableRenewalMonthly(v *bool) *BillingPreferenceUpdateOne {
+	if v != nil {
+		_u.SetRenewalMonthly(*v)
+	}
 	return _u
 }
 
@@ -716,6 +747,9 @@ func (_u *BillingPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *Billi
 	}
 	if value, ok := _u.mutation.AddedRenewalDurationMs(); ok {
 		_spec.AddField(billingpreference.FieldRenewalDurationMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RenewalMonthly(); ok {
+		_spec.SetField(billingpreference.FieldRenewalMonthly, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.RenewalStatus(); ok {
 		_spec.SetField(billingpreference.FieldRenewalStatus, field.TypeString, value)

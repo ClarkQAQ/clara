@@ -84,6 +84,20 @@ func (_c *BillingPreferenceCreate) SetNillableRenewalDurationMs(v *int64) *Billi
 	return _c
 }
 
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (_c *BillingPreferenceCreate) SetRenewalMonthly(v bool) *BillingPreferenceCreate {
+	_c.mutation.SetRenewalMonthly(v)
+	return _c
+}
+
+// SetNillableRenewalMonthly sets the "renewal_monthly" field if the given value is not nil.
+func (_c *BillingPreferenceCreate) SetNillableRenewalMonthly(v *bool) *BillingPreferenceCreate {
+	if v != nil {
+		_c.SetRenewalMonthly(*v)
+	}
+	return _c
+}
+
 // SetRenewalStatus sets the "renewal_status" field.
 func (_c *BillingPreferenceCreate) SetRenewalStatus(v string) *BillingPreferenceCreate {
 	_c.mutation.SetRenewalStatus(v)
@@ -258,6 +272,10 @@ func (_c *BillingPreferenceCreate) defaults() {
 		v := billingpreference.DefaultRenewalDurationMs
 		_c.mutation.SetRenewalDurationMs(v)
 	}
+	if _, ok := _c.mutation.RenewalMonthly(); !ok {
+		v := billingpreference.DefaultRenewalMonthly
+		_c.mutation.SetRenewalMonthly(v)
+	}
 	if _, ok := _c.mutation.RenewalStatus(); !ok {
 		v := billingpreference.DefaultRenewalStatus
 		_c.mutation.SetRenewalStatus(v)
@@ -308,6 +326,9 @@ func (_c *BillingPreferenceCreate) check() error {
 	}
 	if _, ok := _c.mutation.RenewalDurationMs(); !ok {
 		return &ValidationError{Name: "renewal_duration_ms", err: errors.New(`ent: missing required field "BillingPreference.renewal_duration_ms"`)}
+	}
+	if _, ok := _c.mutation.RenewalMonthly(); !ok {
+		return &ValidationError{Name: "renewal_monthly", err: errors.New(`ent: missing required field "BillingPreference.renewal_monthly"`)}
 	}
 	if _, ok := _c.mutation.RenewalStatus(); !ok {
 		return &ValidationError{Name: "renewal_status", err: errors.New(`ent: missing required field "BillingPreference.renewal_status"`)}
@@ -384,6 +405,10 @@ func (_c *BillingPreferenceCreate) createSpec() (*BillingPreference, *sqlgraph.C
 	if value, ok := _c.mutation.RenewalDurationMs(); ok {
 		_spec.SetField(billingpreference.FieldRenewalDurationMs, field.TypeInt64, value)
 		_node.RenewalDurationMs = value
+	}
+	if value, ok := _c.mutation.RenewalMonthly(); ok {
+		_spec.SetField(billingpreference.FieldRenewalMonthly, field.TypeBool, value)
+		_node.RenewalMonthly = value
 	}
 	if value, ok := _c.mutation.RenewalStatus(); ok {
 		_spec.SetField(billingpreference.FieldRenewalStatus, field.TypeString, value)
@@ -555,6 +580,18 @@ func (u *BillingPreferenceUpsert) UpdateRenewalDurationMs() *BillingPreferenceUp
 // AddRenewalDurationMs adds v to the "renewal_duration_ms" field.
 func (u *BillingPreferenceUpsert) AddRenewalDurationMs(v int64) *BillingPreferenceUpsert {
 	u.Add(billingpreference.FieldRenewalDurationMs, v)
+	return u
+}
+
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (u *BillingPreferenceUpsert) SetRenewalMonthly(v bool) *BillingPreferenceUpsert {
+	u.Set(billingpreference.FieldRenewalMonthly, v)
+	return u
+}
+
+// UpdateRenewalMonthly sets the "renewal_monthly" field to the value that was provided on create.
+func (u *BillingPreferenceUpsert) UpdateRenewalMonthly() *BillingPreferenceUpsert {
+	u.SetExcluded(billingpreference.FieldRenewalMonthly)
 	return u
 }
 
@@ -789,6 +826,20 @@ func (u *BillingPreferenceUpsertOne) AddRenewalDurationMs(v int64) *BillingPrefe
 func (u *BillingPreferenceUpsertOne) UpdateRenewalDurationMs() *BillingPreferenceUpsertOne {
 	return u.Update(func(s *BillingPreferenceUpsert) {
 		s.UpdateRenewalDurationMs()
+	})
+}
+
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (u *BillingPreferenceUpsertOne) SetRenewalMonthly(v bool) *BillingPreferenceUpsertOne {
+	return u.Update(func(s *BillingPreferenceUpsert) {
+		s.SetRenewalMonthly(v)
+	})
+}
+
+// UpdateRenewalMonthly sets the "renewal_monthly" field to the value that was provided on create.
+func (u *BillingPreferenceUpsertOne) UpdateRenewalMonthly() *BillingPreferenceUpsertOne {
+	return u.Update(func(s *BillingPreferenceUpsert) {
+		s.UpdateRenewalMonthly()
 	})
 }
 
@@ -1206,6 +1257,20 @@ func (u *BillingPreferenceUpsertBulk) AddRenewalDurationMs(v int64) *BillingPref
 func (u *BillingPreferenceUpsertBulk) UpdateRenewalDurationMs() *BillingPreferenceUpsertBulk {
 	return u.Update(func(s *BillingPreferenceUpsert) {
 		s.UpdateRenewalDurationMs()
+	})
+}
+
+// SetRenewalMonthly sets the "renewal_monthly" field.
+func (u *BillingPreferenceUpsertBulk) SetRenewalMonthly(v bool) *BillingPreferenceUpsertBulk {
+	return u.Update(func(s *BillingPreferenceUpsert) {
+		s.SetRenewalMonthly(v)
+	})
+}
+
+// UpdateRenewalMonthly sets the "renewal_monthly" field to the value that was provided on create.
+func (u *BillingPreferenceUpsertBulk) UpdateRenewalMonthly() *BillingPreferenceUpsertBulk {
+	return u.Update(func(s *BillingPreferenceUpsert) {
+		s.UpdateRenewalMonthly()
 	})
 }
 

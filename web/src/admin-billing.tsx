@@ -5,7 +5,17 @@ import { BillingHistory } from './billing-history'
 import { DisplayError } from './errors'
 import { usePanel } from './panels'
 import type { BillingCatalog } from './rpc/cloud/v1/billing_pb'
+import { termLabel, tierName } from './subscription-card'
 import './admin-billing.css'
+
+export function catalogTiers(catalog?: BillingCatalog) {
+  if (catalog?.tiers.length) return catalog.tiers.map(tier => ({
+    id: tier.id, name: tier.name, term: termLabel(tier.defaultDuration), archived: tier.archived,
+  }))
+  return catalog?.plans.flatMap(plan => plan.tiers.map(tier => ({
+    id: tier.id, name: tierName(plan, tier), term: termLabel(plan.term), archived: plan.archived,
+  }))) ?? []
+}
 
 export async function readBillingCatalog(signal: AbortSignal) {
   const {catalog} = await api.getBillingCatalog({admin: true}, {signal})

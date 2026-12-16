@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cloud/v1/models.proto.
  */
 export const file_cloud_v1_models: GenFile = /*@__PURE__*/
-  fileDesc("ChVjbG91ZC92MS9tb2RlbHMucHJvdG8SCGNsb3VkLnYxIsgBCgtNb2RlbE9wdGlvbhINCgVhbGlhcxgBIAEoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgCIAMoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOY29udGV4dF93aW5kb3cYBCABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBSABKAMSEgoKbW9kYWxpdGllcxgGIAMoCRIyChByZWFzb25pbmdfbGV2ZWxzGAcgAygLMhguY2xvdWQudjEuUmVhc29uaW5nTGV2ZWwiEwoRTGlzdE1vZGVsc1JlcXVlc3QiUgoSTGlzdE1vZGVsc1Jlc3BvbnNlEiUKBm1vZGVscxgBIAMoCzIVLmNsb3VkLnYxLk1vZGVsT3B0aW9uEhUKDWRlZmF1bHRfYWxpYXMYAiABKAkicAoPTW9kZWxDaGFubmVsS2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBISCgpoYXNfc2VjcmV0GAQgASgIEhMKBnNlY3JldBgFIAEoCUgAiAEBQgkKB19zZWNyZXQiQAoSTW9kZWxDaGFubmVsSGVhZGVyEgwKBG5hbWUYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUikAIKDE1vZGVsQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGVuZHBvaW50GAMgASgJEhEKCXByb3RvY29scxgEIAMoCRIOCgZtb2RlbHMYBSADKAkSDwoHZW5hYmxlZBgGIAEoCBInCgRrZXlzGAcgAygLMhkuY2xvdWQudjEuTW9kZWxDaGFubmVsS2V5Ei0KB2hlYWRlcnMYCCADKAsyHC5jbG91ZC52MS5Nb2RlbENoYW5uZWxIZWFkZXISHAoPcGFyYW1ldGVyc19qc29uGAkgASgJSACIAQESFgoOaGFzX3BhcmFtZXRlcnMYCiABKAhCEgoQX3BhcmFtZXRlcnNfanNvbiJ0Cg5Nb2RlbENhbmRpZGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEhYKDnVwc3RyZWFtX21vZGVsGAIgASgJEg4KBmtleV9pZBgDIAEoCRIUCgxjaGFubmVsX25hbWUYBCABKAkSEAoIa2V5X25hbWUYBSABKAkiNQoOUmVhc29uaW5nTGV2ZWwSDQoFbGV2ZWwYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJIkEKGVdlZWtseU1vZGVsUHJpY2VUaW1lUmFuZ2USEgoKc3RhcnRfdGltZRgBIAEoCRIQCghlbmRfdGltZRgCIAEoCSLaAQoUV2Vla2x5TW9kZWxQcmljZVJ1bGUSEAoId2Vla2RheXMYASADKAUSDwoHYWxsX2RheRgCIAEoCBISCgpzdGFydF90aW1lGAMgASgJEhAKCGVuZF90aW1lGAQgASgJEg0KBWlucHV0GAUgASgJEhIKCmNhY2hlX3JlYWQYBiABKAkSDgoGb3V0cHV0GAcgASgJEgwKBG5hbWUYCCABKAkSOAoLdGltZV9yYW5nZXMYCSADKAsyIy5jbG91ZC52MS5XZWVrbHlNb2RlbFByaWNlVGltZVJhbmdlIlsKGFdlZWtseU1vZGVsUHJpY2VTY2hlZHVsZRIQCgh0aW1lem9uZRgBIAEoCRItCgVydWxlcxgCIAMoCzIeLmNsb3VkLnYxLldlZWtseU1vZGVsUHJpY2VSdWxlIpwBCgpNb2RlbFByaWNlEhAKCGN1cnJlbmN5GAEgASgJEg0KBWlucHV0GAIgASgJEhIKCmNhY2hlX3JlYWQYAyABKAkSDgoGb3V0cHV0GAQgASgJEjsKD3dlZWtseV9zY2hlZHVsZRgFIAEoCzIiLmNsb3VkLnYxLldlZWtseU1vZGVsUHJpY2VTY2hlZHVsZRIMCgRuYW1lGAYgASgJIt8DCgxNYW5hZ2VkTW9kZWwSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhMKC2FwaV9lbmFibGVkGAMgASgIEhgKEGludGVybmFsX2VuYWJsZWQYBCABKAgSFgoOY29udGV4dF93aW5kb3cYBSABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBiABKAMSEgoKbW9kYWxpdGllcxgHIAMoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgIIAMoCRIsCgpjYW5kaWRhdGVzGAkgAygLMhguY2xvdWQudjEuTW9kZWxDYW5kaWRhdGUSEQoJYXV0b21hdGljGAogASgIEg4KBmFjdGl2ZRgLIAEoBRIjCgVwcmljZRgMIAEoCzIULmNsb3VkLnYxLk1vZGVsUHJpY2USEAoIcmV2aXNpb24YDSABKAMSMgoQcmVhc29uaW5nX2xldmVscxgOIAMoCzIYLmNsb3VkLnYxLlJlYXNvbmluZ0xldmVsEhUKDWFjdGl2ZV9rZXlfaWQYDyABKAkSLgoNYWN0aXZlX3RhcmdldBgQIAEoCzIXLmNsb3VkLnYxLlJvdXRpbmdPcHRpb24SGQoRc3Vic2NyaXB0aW9uX29ubHkYESABKAgiGgoYTGlzdE1vZGVsQ2hhbm5lbHNSZXF1ZXN0IkUKGUxpc3RNb2RlbENoYW5uZWxzUmVzcG9uc2USKAoIY2hhbm5lbHMYASADKAsyFi5jbG91ZC52MS5Nb2RlbENoYW5uZWwiQQoWUHV0TW9kZWxDaGFubmVsUmVxdWVzdBInCgdjaGFubmVsGAEgASgLMhYuY2xvdWQudjEuTW9kZWxDaGFubmVsIkIKF1B1dE1vZGVsQ2hhbm5lbFJlc3BvbnNlEicKB2NoYW5uZWwYASABKAsyFi5jbG91ZC52MS5Nb2RlbENoYW5uZWwiJwoZRGVsZXRlTW9kZWxDaGFubmVsUmVxdWVzdBIKCgJpZBgBIAEoCSIcChpEZWxldGVNb2RlbENoYW5uZWxSZXNwb25zZSIaChhMaXN0TWFuYWdlZE1vZGVsc1JlcXVlc3QiXQoZTGlzdE1hbmFnZWRNb2RlbHNSZXNwb25zZRImCgZtb2RlbHMYASADKAsyFi5jbG91ZC52MS5NYW5hZ2VkTW9kZWwSGAoQYmlsbGluZ19jdXJyZW5jeRgCIAEoCSI/ChZQdXRNYW5hZ2VkTW9kZWxSZXF1ZXN0EiUKBW1vZGVsGAEgASgLMhYuY2xvdWQudjEuTWFuYWdlZE1vZGVsIkAKF1B1dE1hbmFnZWRNb2RlbFJlc3BvbnNlEiUKBW1vZGVsGAEgASgLMhYuY2xvdWQudjEuTWFuYWdlZE1vZGVsIicKGURlbGV0ZU1hbmFnZWRNb2RlbFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlTWFuYWdlZE1vZGVsUmVzcG9uc2UiVgocRGlzY292ZXJDaGFubmVsTW9kZWxzUmVxdWVzdBInCgdjaGFubmVsGAEgASgLMhYuY2xvdWQudjEuTW9kZWxDaGFubmVsEg0KBWxpbWl0GAIgASgFIlQKHURpc2NvdmVyQ2hhbm5lbE1vZGVsc1Jlc3BvbnNlEg4KBm1vZGVscxgBIAMoCRIUCgxkaXNjb3ZlcnlfaWQYAiABKAkSDQoFdG90YWwYAyABKAUijAEKDVJvdXRpbmdPcHRpb24SDQoFdmFsdWUYASABKAkSDQoFbGFiZWwYAiABKAkSEQoJY2FuZGlkYXRlGAMgASgFEg4KBmtleV9pZBgEIAEoCRIUCgxjaGFubmVsX25hbWUYBSABKAkSEAoIa2V5X25hbWUYBiABKAkSEgoKbGFiZWxfa2luZBgHIAEoCSJ2ChlMaXN0Um91dGluZ09wdGlvbnNSZXF1ZXN0EgwKBGtpbmQYASABKAkSCgoCaWQYAiABKAkSDgoGc2VhcmNoGAMgASgJEg0KBWxpbWl0GAQgASgFEg4KBm9mZnNldBgFIAEoBRIQCghleGNsdWRlZBgGIAMoCSJ/ChpMaXN0Um91dGluZ09wdGlvbnNSZXNwb25zZRIoCgdvcHRpb25zGAEgAygLMhcuY2xvdWQudjEuUm91dGluZ09wdGlvbhIYCgtuZXh0X29mZnNldBgCIAEoBUgAiAEBEg0KBXRvdGFsGAMgASgFQg4KDF9uZXh0X29mZnNldCJmCh5SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoCRIQCgZrZXlfaWQYAiABKAlIABIVCgtoZWFkZXJfbmFtZRgDIAEoCUgAQgcKBWZpZWxkIjAKH1JldmVhbE1vZGVsQ2hhbm5lbFZhbHVlUmVzcG9uc2USDQoFdmFsdWUYASABKAkiagohU3dpdGNoTWFuYWdlZE1vZGVsVXBzdHJlYW1SZXF1ZXN0EhAKCG1vZGVsX2lkGAEgASgJEhEKCWNhbmRpZGF0ZRgCIAEoBRIOCgZrZXlfaWQYAyABKAkSEAoIcmV2aXNpb24YBCABKAMiSwoiU3dpdGNoTWFuYWdlZE1vZGVsVXBzdHJlYW1SZXNwb25zZRIlCgVtb2RlbBgBIAEoCzIWLmNsb3VkLnYxLk1hbmFnZWRNb2RlbEIlWiNjbGFyYS9pbnRlcm5hbC9ycGMvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z");
+  fileDesc("ChVjbG91ZC92MS9tb2RlbHMucHJvdG8SCGNsb3VkLnYxIsgBCgtNb2RlbE9wdGlvbhINCgVhbGlhcxgBIAEoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgCIAMoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFgoOY29udGV4dF93aW5kb3cYBCABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBSABKAMSEgoKbW9kYWxpdGllcxgGIAMoCRIyChByZWFzb25pbmdfbGV2ZWxzGAcgAygLMhguY2xvdWQudjEuUmVhc29uaW5nTGV2ZWwiEwoRTGlzdE1vZGVsc1JlcXVlc3QiUgoSTGlzdE1vZGVsc1Jlc3BvbnNlEiUKBm1vZGVscxgBIAMoCzIVLmNsb3VkLnYxLk1vZGVsT3B0aW9uEhUKDWRlZmF1bHRfYWxpYXMYAiABKAkicAoPTW9kZWxDaGFubmVsS2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBISCgpoYXNfc2VjcmV0GAQgASgIEhMKBnNlY3JldBgFIAEoCUgAiAEBQgkKB19zZWNyZXQiQAoSTW9kZWxDaGFubmVsSGVhZGVyEgwKBG5hbWUYASABKAkSEgoFdmFsdWUYAiABKAlIAIgBAUIICgZfdmFsdWUiygIKDE1vZGVsQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhAKCGVuZHBvaW50GAMgASgJEhEKCXByb3RvY29scxgEIAMoCRIOCgZtb2RlbHMYBSADKAkSDwoHZW5hYmxlZBgGIAEoCBInCgRrZXlzGAcgAygLMhkuY2xvdWQudjEuTW9kZWxDaGFubmVsS2V5Ei0KB2hlYWRlcnMYCCADKAsyHC5jbG91ZC52MS5Nb2RlbENoYW5uZWxIZWFkZXISHAoPcGFyYW1ldGVyc19qc29uGAkgASgJSACIAQESFgoOaGFzX3BhcmFtZXRlcnMYCiABKAgSOAoPbW9kZWxfcHJvdG9jb2xzGAsgASgLMh8uY2xvdWQudjEuTW9kZWxDaGFubmVsUHJvdG9jb2xzQhIKEF9wYXJhbWV0ZXJzX2pzb24ijAEKFU1vZGVsQ2hhbm5lbFByb3RvY29scxJBCglvdmVycmlkZXMYASADKAsyLi5jbG91ZC52MS5Nb2RlbENoYW5uZWxQcm90b2NvbHMuT3ZlcnJpZGVzRW50cnkaMAoOT3ZlcnJpZGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJ0Cg5Nb2RlbENhbmRpZGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEhYKDnVwc3RyZWFtX21vZGVsGAIgASgJEg4KBmtleV9pZBgDIAEoCRIUCgxjaGFubmVsX25hbWUYBCABKAkSEAoIa2V5X25hbWUYBSABKAkiNQoOUmVhc29uaW5nTGV2ZWwSDQoFbGV2ZWwYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJIkEKGVdlZWtseU1vZGVsUHJpY2VUaW1lUmFuZ2USEgoKc3RhcnRfdGltZRgBIAEoCRIQCghlbmRfdGltZRgCIAEoCSLaAQoUV2Vla2x5TW9kZWxQcmljZVJ1bGUSEAoId2Vla2RheXMYASADKAUSDwoHYWxsX2RheRgCIAEoCBISCgpzdGFydF90aW1lGAMgASgJEhAKCGVuZF90aW1lGAQgASgJEg0KBWlucHV0GAUgASgJEhIKCmNhY2hlX3JlYWQYBiABKAkSDgoGb3V0cHV0GAcgASgJEgwKBG5hbWUYCCABKAkSOAoLdGltZV9yYW5nZXMYCSADKAsyIy5jbG91ZC52MS5XZWVrbHlNb2RlbFByaWNlVGltZVJhbmdlIlsKGFdlZWtseU1vZGVsUHJpY2VTY2hlZHVsZRIQCgh0aW1lem9uZRgBIAEoCRItCgVydWxlcxgCIAMoCzIeLmNsb3VkLnYxLldlZWtseU1vZGVsUHJpY2VSdWxlIpwBCgpNb2RlbFByaWNlEhAKCGN1cnJlbmN5GAEgASgJEg0KBWlucHV0GAIgASgJEhIKCmNhY2hlX3JlYWQYAyABKAkSDgoGb3V0cHV0GAQgASgJEjsKD3dlZWtseV9zY2hlZHVsZRgFIAEoCzIiLmNsb3VkLnYxLldlZWtseU1vZGVsUHJpY2VTY2hlZHVsZRIMCgRuYW1lGAYgASgJIt8DCgxNYW5hZ2VkTW9kZWwSCgoCaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhMKC2FwaV9lbmFibGVkGAMgASgIEhgKEGludGVybmFsX2VuYWJsZWQYBCABKAgSFgoOY29udGV4dF93aW5kb3cYBSABKAMSGQoRbWF4X291dHB1dF90b2tlbnMYBiABKAMSEgoKbW9kYWxpdGllcxgHIAMoCRIZChFyZWFzb25pbmdfZWZmb3J0cxgIIAMoCRIsCgpjYW5kaWRhdGVzGAkgAygLMhguY2xvdWQudjEuTW9kZWxDYW5kaWRhdGUSEQoJYXV0b21hdGljGAogASgIEg4KBmFjdGl2ZRgLIAEoBRIjCgVwcmljZRgMIAEoCzIULmNsb3VkLnYxLk1vZGVsUHJpY2USEAoIcmV2aXNpb24YDSABKAMSMgoQcmVhc29uaW5nX2xldmVscxgOIAMoCzIYLmNsb3VkLnYxLlJlYXNvbmluZ0xldmVsEhUKDWFjdGl2ZV9rZXlfaWQYDyABKAkSLgoNYWN0aXZlX3RhcmdldBgQIAEoCzIXLmNsb3VkLnYxLlJvdXRpbmdPcHRpb24SGQoRc3Vic2NyaXB0aW9uX29ubHkYESABKAgiGgoYTGlzdE1vZGVsQ2hhbm5lbHNSZXF1ZXN0IkUKGUxpc3RNb2RlbENoYW5uZWxzUmVzcG9uc2USKAoIY2hhbm5lbHMYASADKAsyFi5jbG91ZC52MS5Nb2RlbENoYW5uZWwiQQoWUHV0TW9kZWxDaGFubmVsUmVxdWVzdBInCgdjaGFubmVsGAEgASgLMhYuY2xvdWQudjEuTW9kZWxDaGFubmVsIkIKF1B1dE1vZGVsQ2hhbm5lbFJlc3BvbnNlEicKB2NoYW5uZWwYASABKAsyFi5jbG91ZC52MS5Nb2RlbENoYW5uZWwiJwoZRGVsZXRlTW9kZWxDaGFubmVsUmVxdWVzdBIKCgJpZBgBIAEoCSIcChpEZWxldGVNb2RlbENoYW5uZWxSZXNwb25zZSIaChhMaXN0TWFuYWdlZE1vZGVsc1JlcXVlc3QiXQoZTGlzdE1hbmFnZWRNb2RlbHNSZXNwb25zZRImCgZtb2RlbHMYASADKAsyFi5jbG91ZC52MS5NYW5hZ2VkTW9kZWwSGAoQYmlsbGluZ19jdXJyZW5jeRgCIAEoCSI/ChZQdXRNYW5hZ2VkTW9kZWxSZXF1ZXN0EiUKBW1vZGVsGAEgASgLMhYuY2xvdWQudjEuTWFuYWdlZE1vZGVsIkAKF1B1dE1hbmFnZWRNb2RlbFJlc3BvbnNlEiUKBW1vZGVsGAEgASgLMhYuY2xvdWQudjEuTWFuYWdlZE1vZGVsIicKGURlbGV0ZU1hbmFnZWRNb2RlbFJlcXVlc3QSCgoCaWQYASABKAkiHAoaRGVsZXRlTWFuYWdlZE1vZGVsUmVzcG9uc2UiVgocRGlzY292ZXJDaGFubmVsTW9kZWxzUmVxdWVzdBInCgdjaGFubmVsGAEgASgLMhYuY2xvdWQudjEuTW9kZWxDaGFubmVsEg0KBWxpbWl0GAIgASgFIlQKHURpc2NvdmVyQ2hhbm5lbE1vZGVsc1Jlc3BvbnNlEg4KBm1vZGVscxgBIAMoCRIUCgxkaXNjb3ZlcnlfaWQYAiABKAkSDQoFdG90YWwYAyABKAUijAEKDVJvdXRpbmdPcHRpb24SDQoFdmFsdWUYASABKAkSDQoFbGFiZWwYAiABKAkSEQoJY2FuZGlkYXRlGAMgASgFEg4KBmtleV9pZBgEIAEoCRIUCgxjaGFubmVsX25hbWUYBSABKAkSEAoIa2V5X25hbWUYBiABKAkSEgoKbGFiZWxfa2luZBgHIAEoCSJ2ChlMaXN0Um91dGluZ09wdGlvbnNSZXF1ZXN0EgwKBGtpbmQYASABKAkSCgoCaWQYAiABKAkSDgoGc2VhcmNoGAMgASgJEg0KBWxpbWl0GAQgASgFEg4KBm9mZnNldBgFIAEoBRIQCghleGNsdWRlZBgGIAMoCSJ/ChpMaXN0Um91dGluZ09wdGlvbnNSZXNwb25zZRIoCgdvcHRpb25zGAEgAygLMhcuY2xvdWQudjEuUm91dGluZ09wdGlvbhIYCgtuZXh0X29mZnNldBgCIAEoBUgAiAEBEg0KBXRvdGFsGAMgASgFQg4KDF9uZXh0X29mZnNldCJmCh5SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZVJlcXVlc3QSEgoKY2hhbm5lbF9pZBgBIAEoCRIQCgZrZXlfaWQYAiABKAlIABIVCgtoZWFkZXJfbmFtZRgDIAEoCUgAQgcKBWZpZWxkIjAKH1JldmVhbE1vZGVsQ2hhbm5lbFZhbHVlUmVzcG9uc2USDQoFdmFsdWUYASABKAkiNQofUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWVzUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgJIo0CCiBSZXZlYWxNb2RlbENoYW5uZWxWYWx1ZXNSZXNwb25zZRJCCgRrZXlzGAEgAygLMjQuY2xvdWQudjEuUmV2ZWFsTW9kZWxDaGFubmVsVmFsdWVzUmVzcG9uc2UuS2V5c0VudHJ5EkgKB2hlYWRlcnMYAiADKAsyNy5jbG91ZC52MS5SZXZlYWxNb2RlbENoYW5uZWxWYWx1ZXNSZXNwb25zZS5IZWFkZXJzRW50cnkaKwoJS2V5c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiagohU3dpdGNoTWFuYWdlZE1vZGVsVXBzdHJlYW1SZXF1ZXN0EhAKCG1vZGVsX2lkGAEgASgJEhEKCWNhbmRpZGF0ZRgCIAEoBRIOCgZrZXlfaWQYAyABKAkSEAoIcmV2aXNpb24YBCABKAMiSwoiU3dpdGNoTWFuYWdlZE1vZGVsVXBzdHJlYW1SZXNwb25zZRIlCgVtb2RlbBgBIAEoCzIWLmNsb3VkLnYxLk1hbmFnZWRNb2RlbEIlWiNjbGFyYS9pbnRlcm5hbC9ycGMvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z");
 
 /**
  * ModelOption describes a model available to the personal Agent or conversation Agent.
@@ -270,6 +270,13 @@ export type ModelChannel = Message<"cloud.v1.ModelChannel"> & {
    * @generated from field: bool has_parameters = 10;
    */
   hasParameters: boolean;
+
+  /**
+   * Omit on update to keep valid overrides. Send an empty message to clear them.
+   *
+   * @generated from field: cloud.v1.ModelChannelProtocols model_protocols = 11;
+   */
+  modelProtocols?: ModelChannelProtocols | undefined;
 };
 
 /**
@@ -278,6 +285,27 @@ export type ModelChannel = Message<"cloud.v1.ModelChannel"> & {
  */
 export const ModelChannelSchema: GenMessage<ModelChannel> = /*@__PURE__*/
   messageDesc(file_cloud_v1_models, 5);
+
+/**
+ * Missing models follow the channel's protocol negotiation.
+ *
+ * @generated from message cloud.v1.ModelChannelProtocols
+ */
+export type ModelChannelProtocols = Message<"cloud.v1.ModelChannelProtocols"> & {
+  /**
+   * Upstream model ID to an enabled channel protocol (responses or completions).
+   *
+   * @generated from field: map<string, string> overrides = 1;
+   */
+  overrides: { [key: string]: string };
+};
+
+/**
+ * Describes the message cloud.v1.ModelChannelProtocols.
+ * Use `create(ModelChannelProtocolsSchema)` to create a new message.
+ */
+export const ModelChannelProtocolsSchema: GenMessage<ModelChannelProtocols> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_models, 6);
 
 /**
  * ModelCandidate is an ordered upstream configuration for a managed model.
@@ -326,7 +354,7 @@ export type ModelCandidate = Message<"cloud.v1.ModelCandidate"> & {
  * Use `create(ModelCandidateSchema)` to create a new message.
  */
 export const ModelCandidateSchema: GenMessage<ModelCandidate> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 6);
+  messageDesc(file_cloud_v1_models, 7);
 
 /**
  * ReasoningLevel describes one available reasoning setting.
@@ -354,7 +382,7 @@ export type ReasoningLevel = Message<"cloud.v1.ReasoningLevel"> & {
  * Use `create(ReasoningLevelSchema)` to create a new message.
  */
 export const ReasoningLevelSchema: GenMessage<ReasoningLevel> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 7);
+  messageDesc(file_cloud_v1_models, 8);
 
 /**
  * WeeklyModelPriceTimeRange describes a local time range on each selected weekday.
@@ -382,7 +410,7 @@ export type WeeklyModelPriceTimeRange = Message<"cloud.v1.WeeklyModelPriceTimeRa
  * Use `create(WeeklyModelPriceTimeRangeSchema)` to create a new message.
  */
 export const WeeklyModelPriceTimeRangeSchema: GenMessage<WeeklyModelPriceTimeRange> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 8);
+  messageDesc(file_cloud_v1_models, 9);
 
 /**
  * WeeklyModelPriceRule sets prices per million tokens for recurring weekday time ranges.
@@ -459,7 +487,7 @@ export type WeeklyModelPriceRule = Message<"cloud.v1.WeeklyModelPriceRule"> & {
  * Use `create(WeeklyModelPriceRuleSchema)` to create a new message.
  */
 export const WeeklyModelPriceRuleSchema: GenMessage<WeeklyModelPriceRule> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 9);
+  messageDesc(file_cloud_v1_models, 10);
 
 /**
  * WeeklyModelPriceSchedule describes a model's recurring weekly pricing.
@@ -487,7 +515,7 @@ export type WeeklyModelPriceSchedule = Message<"cloud.v1.WeeklyModelPriceSchedul
  * Use `create(WeeklyModelPriceScheduleSchema)` to create a new message.
  */
 export const WeeklyModelPriceScheduleSchema: GenMessage<WeeklyModelPriceSchedule> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 10);
+  messageDesc(file_cloud_v1_models, 11);
 
 /**
  * ModelPrice describes the base and recurring prices per million tokens for a managed model.
@@ -543,7 +571,7 @@ export type ModelPrice = Message<"cloud.v1.ModelPrice"> & {
  * Use `create(ModelPriceSchema)` to create a new message.
  */
 export const ModelPriceSchema: GenMessage<ModelPrice> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 11);
+  messageDesc(file_cloud_v1_models, 12);
 
 /**
  * ManagedModel describes an administrator-configured model, routing candidates, and pricing.
@@ -664,7 +692,7 @@ export type ManagedModel = Message<"cloud.v1.ManagedModel"> & {
   activeTarget?: RoutingOption | undefined;
 
   /**
-   * Require a subscription granting access to this model.
+   * Require an active subscription or a default tier. Tier model restrictions still apply.
    *
    * @generated from field: bool subscription_only = 17;
    */
@@ -676,7 +704,7 @@ export type ManagedModel = Message<"cloud.v1.ManagedModel"> & {
  * Use `create(ManagedModelSchema)` to create a new message.
  */
 export const ManagedModelSchema: GenMessage<ManagedModel> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 12);
+  messageDesc(file_cloud_v1_models, 13);
 
 /**
  * ListModelChannelsRequest lists model channels as an administrator.
@@ -691,7 +719,7 @@ export type ListModelChannelsRequest = Message<"cloud.v1.ListModelChannelsReques
  * Use `create(ListModelChannelsRequestSchema)` to create a new message.
  */
 export const ListModelChannelsRequestSchema: GenMessage<ListModelChannelsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 13);
+  messageDesc(file_cloud_v1_models, 14);
 
 /**
  * ListModelChannelsResponse returns the current model channel configurations.
@@ -712,7 +740,7 @@ export type ListModelChannelsResponse = Message<"cloud.v1.ListModelChannelsRespo
  * Use `create(ListModelChannelsResponseSchema)` to create a new message.
  */
 export const ListModelChannelsResponseSchema: GenMessage<ListModelChannelsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 14);
+  messageDesc(file_cloud_v1_models, 15);
 
 /**
  * PutModelChannelRequest submits a model channel configuration.
@@ -733,7 +761,7 @@ export type PutModelChannelRequest = Message<"cloud.v1.PutModelChannelRequest"> 
  * Use `create(PutModelChannelRequestSchema)` to create a new message.
  */
 export const PutModelChannelRequestSchema: GenMessage<PutModelChannelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 15);
+  messageDesc(file_cloud_v1_models, 16);
 
 /**
  * PutModelChannelResponse returns the result of saving the channel.
@@ -754,7 +782,7 @@ export type PutModelChannelResponse = Message<"cloud.v1.PutModelChannelResponse"
  * Use `create(PutModelChannelResponseSchema)` to create a new message.
  */
 export const PutModelChannelResponseSchema: GenMessage<PutModelChannelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 16);
+  messageDesc(file_cloud_v1_models, 17);
 
 /**
  * DeleteModelChannelRequest identifies the model channel to delete.
@@ -775,7 +803,7 @@ export type DeleteModelChannelRequest = Message<"cloud.v1.DeleteModelChannelRequ
  * Use `create(DeleteModelChannelRequestSchema)` to create a new message.
  */
 export const DeleteModelChannelRequestSchema: GenMessage<DeleteModelChannelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 17);
+  messageDesc(file_cloud_v1_models, 18);
 
 /**
  * DeleteModelChannelResponse confirms that the channel was deleted.
@@ -790,7 +818,7 @@ export type DeleteModelChannelResponse = Message<"cloud.v1.DeleteModelChannelRes
  * Use `create(DeleteModelChannelResponseSchema)` to create a new message.
  */
 export const DeleteModelChannelResponseSchema: GenMessage<DeleteModelChannelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 18);
+  messageDesc(file_cloud_v1_models, 19);
 
 /**
  * ListManagedModelsRequest lists managed models as an administrator.
@@ -805,7 +833,7 @@ export type ListManagedModelsRequest = Message<"cloud.v1.ListManagedModelsReques
  * Use `create(ListManagedModelsRequestSchema)` to create a new message.
  */
 export const ListManagedModelsRequestSchema: GenMessage<ListManagedModelsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 19);
+  messageDesc(file_cloud_v1_models, 20);
 
 /**
  * ListManagedModelsResponse returns managed models and the deployment's billing currency.
@@ -833,7 +861,7 @@ export type ListManagedModelsResponse = Message<"cloud.v1.ListManagedModelsRespo
  * Use `create(ListManagedModelsResponseSchema)` to create a new message.
  */
 export const ListManagedModelsResponseSchema: GenMessage<ListManagedModelsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 20);
+  messageDesc(file_cloud_v1_models, 21);
 
 /**
  * PutManagedModelRequest submits a managed model configuration.
@@ -854,7 +882,7 @@ export type PutManagedModelRequest = Message<"cloud.v1.PutManagedModelRequest"> 
  * Use `create(PutManagedModelRequestSchema)` to create a new message.
  */
 export const PutManagedModelRequestSchema: GenMessage<PutManagedModelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 21);
+  messageDesc(file_cloud_v1_models, 22);
 
 /**
  * PutManagedModelResponse returns the result of saving the model.
@@ -875,7 +903,7 @@ export type PutManagedModelResponse = Message<"cloud.v1.PutManagedModelResponse"
  * Use `create(PutManagedModelResponseSchema)` to create a new message.
  */
 export const PutManagedModelResponseSchema: GenMessage<PutManagedModelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 22);
+  messageDesc(file_cloud_v1_models, 23);
 
 /**
  * DeleteManagedModelRequest identifies the managed model to delete.
@@ -896,7 +924,7 @@ export type DeleteManagedModelRequest = Message<"cloud.v1.DeleteManagedModelRequ
  * Use `create(DeleteManagedModelRequestSchema)` to create a new message.
  */
 export const DeleteManagedModelRequestSchema: GenMessage<DeleteManagedModelRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 23);
+  messageDesc(file_cloud_v1_models, 24);
 
 /**
  * DeleteManagedModelResponse confirms that the model was deleted.
@@ -911,7 +939,7 @@ export type DeleteManagedModelResponse = Message<"cloud.v1.DeleteManagedModelRes
  * Use `create(DeleteManagedModelResponseSchema)` to create a new message.
  */
 export const DeleteManagedModelResponseSchema: GenMessage<DeleteManagedModelResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 24);
+  messageDesc(file_cloud_v1_models, 25);
 
 /**
  * DiscoverChannelModelsRequest queries an upstream model catalog using a channel configuration.
@@ -939,7 +967,7 @@ export type DiscoverChannelModelsRequest = Message<"cloud.v1.DiscoverChannelMode
  * Use `create(DiscoverChannelModelsRequestSchema)` to create a new message.
  */
 export const DiscoverChannelModelsRequestSchema: GenMessage<DiscoverChannelModelsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 25);
+  messageDesc(file_cloud_v1_models, 26);
 
 /**
  * DiscoverChannelModelsResponse returns the first batch of selectable models and a temporary discovery ID.
@@ -974,7 +1002,7 @@ export type DiscoverChannelModelsResponse = Message<"cloud.v1.DiscoverChannelMod
  * Use `create(DiscoverChannelModelsResponseSchema)` to create a new message.
  */
 export const DiscoverChannelModelsResponseSchema: GenMessage<DiscoverChannelModelsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 26);
+  messageDesc(file_cloud_v1_models, 27);
 
 /**
  * RoutingOption is a channel, model, key, or upstream target offered in Administration.
@@ -1037,7 +1065,7 @@ export type RoutingOption = Message<"cloud.v1.RoutingOption"> & {
  * Use `create(RoutingOptionSchema)` to create a new message.
  */
 export const RoutingOptionSchema: GenMessage<RoutingOption> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 27);
+  messageDesc(file_cloud_v1_models, 28);
 
 /**
  * ListRoutingOptionsRequest searches and paginates model routing options for administrators.
@@ -1093,7 +1121,7 @@ export type ListRoutingOptionsRequest = Message<"cloud.v1.ListRoutingOptionsRequ
  * Use `create(ListRoutingOptionsRequestSchema)` to create a new message.
  */
 export const ListRoutingOptionsRequestSchema: GenMessage<ListRoutingOptionsRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 28);
+  messageDesc(file_cloud_v1_models, 29);
 
 /**
  * ListRoutingOptionsResponse returns a page of matching options.
@@ -1128,7 +1156,7 @@ export type ListRoutingOptionsResponse = Message<"cloud.v1.ListRoutingOptionsRes
  * Use `create(ListRoutingOptionsResponseSchema)` to create a new message.
  */
 export const ListRoutingOptionsResponseSchema: GenMessage<ListRoutingOptionsResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 29);
+  messageDesc(file_cloud_v1_models, 30);
 
 /**
  * RevealModelChannelValueRequest reads a saved channel credential as an administrator.
@@ -1172,7 +1200,7 @@ export type RevealModelChannelValueRequest = Message<"cloud.v1.RevealModelChanne
  * Use `create(RevealModelChannelValueRequestSchema)` to create a new message.
  */
 export const RevealModelChannelValueRequestSchema: GenMessage<RevealModelChannelValueRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 30);
+  messageDesc(file_cloud_v1_models, 31);
 
 /**
  * RevealModelChannelValueResponse returns the requested credential in plaintext.
@@ -1193,7 +1221,52 @@ export type RevealModelChannelValueResponse = Message<"cloud.v1.RevealModelChann
  * Use `create(RevealModelChannelValueResponseSchema)` to create a new message.
  */
 export const RevealModelChannelValueResponseSchema: GenMessage<RevealModelChannelValueResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 31);
+  messageDesc(file_cloud_v1_models, 32);
+
+/**
+ * @generated from message cloud.v1.RevealModelChannelValuesRequest
+ */
+export type RevealModelChannelValuesRequest = Message<"cloud.v1.RevealModelChannelValuesRequest"> & {
+  /**
+   * @generated from field: string channel_id = 1;
+   */
+  channelId: string;
+};
+
+/**
+ * Describes the message cloud.v1.RevealModelChannelValuesRequest.
+ * Use `create(RevealModelChannelValuesRequestSchema)` to create a new message.
+ */
+export const RevealModelChannelValuesRequestSchema: GenMessage<RevealModelChannelValuesRequest> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_models, 33);
+
+/**
+ * Saved values for one model channel editor.
+ *
+ * @generated from message cloud.v1.RevealModelChannelValuesResponse
+ */
+export type RevealModelChannelValuesResponse = Message<"cloud.v1.RevealModelChannelValuesResponse"> & {
+  /**
+   * Key ID to original credential value.
+   *
+   * @generated from field: map<string, string> keys = 1;
+   */
+  keys: { [key: string]: string };
+
+  /**
+   * Canonical request header name to original value.
+   *
+   * @generated from field: map<string, string> headers = 2;
+   */
+  headers: { [key: string]: string };
+};
+
+/**
+ * Describes the message cloud.v1.RevealModelChannelValuesResponse.
+ * Use `create(RevealModelChannelValuesResponseSchema)` to create a new message.
+ */
+export const RevealModelChannelValuesResponseSchema: GenMessage<RevealModelChannelValuesResponse> = /*@__PURE__*/
+  messageDesc(file_cloud_v1_models, 34);
 
 /**
  * SwitchManagedModelUpstreamRequest switches the manual routing target against a specific model version.
@@ -1235,7 +1308,7 @@ export type SwitchManagedModelUpstreamRequest = Message<"cloud.v1.SwitchManagedM
  * Use `create(SwitchManagedModelUpstreamRequestSchema)` to create a new message.
  */
 export const SwitchManagedModelUpstreamRequestSchema: GenMessage<SwitchManagedModelUpstreamRequest> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 32);
+  messageDesc(file_cloud_v1_models, 35);
 
 /**
  * SwitchManagedModelUpstreamResponse returns the model after switching upstreams.
@@ -1256,5 +1329,5 @@ export type SwitchManagedModelUpstreamResponse = Message<"cloud.v1.SwitchManaged
  * Use `create(SwitchManagedModelUpstreamResponseSchema)` to create a new message.
  */
 export const SwitchManagedModelUpstreamResponseSchema: GenMessage<SwitchManagedModelUpstreamResponse> = /*@__PURE__*/
-  messageDesc(file_cloud_v1_models, 33);
+  messageDesc(file_cloud_v1_models, 36);
 

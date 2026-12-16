@@ -28,12 +28,12 @@ function shareDestination(preview: Preview) {
   if (preview.entryId && preview.status !== 'owner') return sharedStoragePath(preview.entryId)
 }
 
-export function ShareLanding({token, identity, login, open, onSessionExpired}: {
+export function ShareLanding({token, identity, login, open, onUnauthenticated}: {
   token?: string
   identity?: string
   login: ReactNode
   open: (destination: string) => void
-  onSessionExpired: () => void
+  onUnauthenticated: (message: string) => void
 }) {
   const [preview, setPreview] = useState<Preview>()
   const [loadError, setLoadError] = useState('')
@@ -43,7 +43,7 @@ export function ShareLanding({token, identity, login, open, onSessionExpired}: {
   const accepting = useRef<AbortController>(null)
 
   function failed(reason: unknown, setError: (message: string) => void) {
-    if (identity && ConnectError.from(reason).code === Code.Unauthenticated) onSessionExpired()
+    if (identity && ConnectError.from(reason).code === Code.Unauthenticated) onUnauthenticated(errorMessage(reason))
     else setError(errorMessage(reason))
   }
 

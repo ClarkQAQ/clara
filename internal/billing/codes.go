@@ -25,6 +25,7 @@ type Code struct {
 	Code, TierID, Amount           string
 	Duration                       time.Duration
 	Permanent                      bool
+	Monthly                        bool
 	MaxUses, PerAccount, ExpiresAt int64
 }
 
@@ -47,26 +48,27 @@ func (s Service) CreateCode(ctx context.Context, actor audit.Actor, c Code) (*en
 				return err
 			}
 			t, ok := settings.tier(c.TierID)
-			if !ok || t.Archived || c.Amount != "" || c.Permanent && c.Duration != 0 {
+			if !ok || t.Archived || c.Amount != "" || c.Permanent && c.Duration != 0 || !validTierTerm(t, c.Duration, c.Monthly, c.Permanent) {
 				return ErrCodeInvalid
 			}
 			if c.Duration == 0 && !c.Permanent {
 				c.Duration = t.DefaultDuration
 				c.Permanent = t.NoExpiration
+				c.Monthly = t.Monthly
 			}
-			if !c.Permanent && !validDuration(c.Duration) {
+			if !c.Monthly && !c.Permanent && !validDuration(c.Duration) {
 				return ErrCodeInvalid
 			}
 		} else {
 			amount, err := ParseAmount(c.Amount)
-			if err != nil || amount.Sign() <= 0 || c.Duration != 0 || c.Permanent {
+			if err != nil || amount.Sign() <= 0 || c.Duration != 0 || c.Permanent || c.Monthly {
 				return ErrCodeInvalid
 			}
 			c.Amount = FormatAmount(amount)
 		}
 		var err error
 		row, err = tx.RedemptionCode.Create().SetCode(c.Code).SetTierID(c.TierID).
-			SetDurationMs(c.Duration.Milliseconds()).SetAmount(c.Amount).
+			SetDurationMs(c.Duration.Milliseconds()).SetMonthly(c.Monthly).SetAmount(c.Amount).
 			SetMaxUses(c.MaxUses).SetPerAccount(c.PerAccount).
 			SetExpiresAt(c.ExpiresAt).SetCreatedAt(at).Save(ctx)
 		if ent.IsConstraintError(err) {

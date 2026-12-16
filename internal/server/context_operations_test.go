@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -23,7 +22,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	}
 	defer database.Close()
 	billingfixture.Enable(t, database, 0)
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "owner@context-operations.test", false)
 	token, err := accounts.Issue(ctx, owner.ID)
 	if err != nil {

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"sync"
 	"testing"
-	"time"
 
 	"clara/internal/accounttimezone"
 	"clara/internal/agent"
@@ -44,7 +43,7 @@ func appearanceFixture() *v1.AppearanceSettings {
 func TestAccountTimezoneRegistrationAndSettings(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
-		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+		accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 		app := Server{Auth: accounts, Calendar: calendar.New(database), Log: slog.Default()}
 		register := func(email, timezone string) *v1.RegisterResponse {
 			t.Helper()
@@ -122,7 +121,7 @@ func TestPreferencesIsolationVersionsAndSidebar(t *testing.T) {
 
 func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *entstore.Store) {
 	ctx := context.Background()
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	owner := seedServerAccount(t, ctx, database, "owner@preferences.test", false)
 	other := seedServerAccount(t, ctx, database, "other@preferences.test", false)
 	token, err := accounts.Issue(ctx, owner.ID)

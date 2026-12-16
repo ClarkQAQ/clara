@@ -2,20 +2,68 @@ package server
 
 import (
 	"testing"
-	"time"
 
 	"clara/internal/auth"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
+
+func TestModelChannelEditor(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		app, _ := setupBackupServer(t, db, 1)
+		_, admin := registerBackupAccount(t, app, "admin@channels.test")
+		_, member := registerBackupAccount(t, app, "member@channels.test")
+		put := func(channel *v1.ModelChannel) *v1.ModelChannel {
+			t.Helper()
+			response, err := app.PutModelChannel(ctx, preferenceRequest(&v1.PutModelChannelRequest{Channel: channel}, admin))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return response.Msg.Channel
+		}
+		channel := put(&v1.ModelChannel{
+			Name: "mixed", Endpoint: "https://example.com/v1", Enabled: true,
+			Protocols: []string{"responses", "completions"}, Models: []string{"first", "second"},
+			ModelProtocols: &v1.ModelChannelProtocols{Overrides: map[string]string{"first": "completions"}},
+			Keys:           []*v1.ModelChannelKey{{Name: "primary", Enabled: true, Secret: new("test-key")}},
+			Headers:        []*v1.ModelChannelHeader{{Name: "x-tenant", Value: new("test-tenant")}},
+		})
+		list, err := app.ListModelChannels(ctx, preferenceRequest(&v1.ListModelChannelsRequest{}, admin))
+		if err != nil || len(list.Msg.Channels) != 1 || !proto.Equal(list.Msg.Channels[0], channel) ||
+			channel.Keys[0].Secret != nil || channel.Headers[0].Value != nil || channel.ModelProtocols.GetOverrides()["first"] != "completions" {
+			t.Fatalf("unexpected channel metadata: %v", err)
+		}
+		channel.ModelProtocols = nil
+		channel = put(channel)
+		if channel.ModelProtocols.GetOverrides()["first"] != "completions" {
+			t.Fatal("legacy update removed the protocol override")
+		}
+		channel.ModelProtocols = &v1.ModelChannelProtocols{}
+		if put(channel).ModelProtocols != nil {
+			t.Fatal("explicit empty overrides retained the protocol")
+		}
+
+		request := &v1.RevealModelChannelValuesRequest{ChannelId: channel.Id}
+		if _, err := app.RevealModelChannelValues(ctx, preferenceRequest(request, member)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("non-admin reveal: %v", err)
+		}
+		values, err := app.RevealModelChannelValues(ctx, preferenceRequest(request, admin))
+		if err != nil || values.Header().Get("Cache-Control") != "no-store" ||
+			values.Msg.Keys[channel.Keys[0].Id] != "test-key" || values.Msg.Headers["X-Tenant"] != "test-tenant" {
+			t.Fatalf("unexpected channel credentials after edit: %v", err)
+		}
+	})
+}
 
 func TestManagedModelPricingTimeRanges(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx := t.Context()
-		cfg := config.Env{BillingCurrency: "CNY", SessionTTL: time.Hour}
+		cfg := config.Env{BillingCurrency: "CNY"}
 		authentication := auth.Service{DB: store, Config: cfg}
 		service, err := relay.New(store, authentication, cfg, nil)
 		if err != nil {

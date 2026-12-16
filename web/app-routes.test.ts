@@ -4,21 +4,21 @@ import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
 import { libraryFilePathID } from './src/library-id'
-import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, subscriptionTabs, workspaceReturnPath } from './src/settings-route'
+import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, billingSections, workspaceReturnPath } from './src/settings-route'
 import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
 
 const fileID = 'libfile_01h2xcejqtf2nbrexx3vqjhp41'
 const folderID = 'libfile_6r4gzcb060hjssvs1vyak7f3q5'
 
 describe('direct page routes', () => {
-  test('all five billing links open distinct tabs on one settings page', () => {
-    expect(subscriptionTabs.map(tab => tab.id)).toEqual(['subscription', 'usage', 'balance', 'orders', 'redemptions'])
-    for (const {id: tab} of subscriptionTabs) {
+  test('usage has its own settings page and transaction links belong to billing', () => {
+    expect(billingSections.map(tab => tab.id)).toEqual(['subscription', 'usage', 'balance', 'orders', 'redemptions'])
+    for (const {id: tab} of billingSections) {
       const path = '/settings/' + tab
       expect(settingsPath(tab)).toBe(path)
       expect(isAppPage(path)).toBe(true)
       expect(settingsSection(path + '/')).toBe(tab)
-      expect(settingsPageSection(tab)).toBe('subscription')
+      expect(settingsPageSection(tab)).toBe(tab === 'usage' ? 'usage' : 'subscription')
     }
     expect(settingsPageSection('devices')).toBe('devices')
   })

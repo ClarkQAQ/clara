@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -23,7 +22,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer database.Close()
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour}
+	cfg := config.Env{Registration: true}
 	accounts := auth.Service{DB: database, Config: cfg}
 	admin := seedServerAccount(t, ctx, database, "admin@example.test", true)
 	owner := seedServerAccount(t, ctx, database, "feedback@example.test", false)

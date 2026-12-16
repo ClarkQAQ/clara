@@ -64,7 +64,7 @@ func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, field,
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{field: value})
 	case errors.Is(err, auth.ErrCredentials):
-		apperror.WriteHTTP(w, http.StatusUnauthorized, "credentials_invalid", "The authorization or login session is invalid or expired")
+		apperror.WriteHTTP(w, http.StatusUnauthorized, "credentials_invalid", "The authorization or login session is invalid")
 	case errors.Is(err, auth.ErrDesktopLoginRequest):
 		apperror.WriteHTTP(w, http.StatusBadRequest, "invalid_request", apperror.PublicMessage(err))
 	case errors.Is(err, auth.ErrMFAReauthRequired):

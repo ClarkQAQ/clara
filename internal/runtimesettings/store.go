@@ -24,15 +24,41 @@ func Open(ctx context.Context, db *entstore.Store) (*Store, error) {
 	return OpenWithDefaults(ctx, db, Defaults())
 }
 
-// OpenWithDefaults uses initial only when the database has no runtime settings yet.
+// OpenWithDefaults seeds missing settings without replacing saved values.
 func OpenWithDefaults(ctx context.Context, db *entstore.Store, initial Values) (*Store, error) {
+	return open(ctx, db, initial, "")
+}
+
+func OpenWithLegacyTickInterval(ctx context.Context, db *entstore.Store, interval string) (*Store, error) {
+	return open(ctx, db, Defaults(), interval)
+}
+
+func open(ctx context.Context, db *entstore.Store, initial Values, legacyInterval string) (*Store, error) {
 	store := &Store{db: db}
 	var values Values
 	err := db.Write(ctx, func(tx *ent.Tx) error {
-		var err error
-		values, err = store.ReadInTx(ctx, tx, false)
-		if !ent.IsNotFound(err) {
+		row, err := settingsRow(ctx, tx.RuntimeSetting.Query())
+		if err != nil && !ent.IsNotFound(err) {
 			return err
+		}
+		// Ent initializes the new interval column to zero on existing installations.
+		if row != nil && row.TickIntervalNs != 0 {
+			values, err = readValues(row)
+			return err
+		}
+		if legacyInterval != "" {
+			initial.Agent.TickInterval, err = time.ParseDuration(legacyInterval)
+			if err != nil || initial.Agent.TickInterval < time.Millisecond {
+				return fmt.Errorf("AGENT_TICK_INTERVAL must be a duration of at least 1ms")
+			}
+		}
+		if row != nil {
+			row.TickIntervalNs = int64(initial.Agent.TickInterval)
+			values, err = readValues(row)
+			if err != nil {
+				return err
+			}
+			return tx.RuntimeSetting.UpdateOneID(singletonID).SetTickIntervalNs(row.TickIntervalNs).Exec(ctx)
 		}
 		initial.Revision = 0
 		if err := initial.normalize(); err != nil {
@@ -73,6 +99,21 @@ func (s *Store) Agent() Agent {
 	return s.values.Load().Agent
 }
 
+// AgentInTx keeps heartbeat scheduling and settings updates in commit order.
+// Acquire this lock before locking the account.
+func (s *Store) AgentInTx(ctx context.Context, tx *ent.Tx) (Agent, error) {
+	query := tx.RuntimeSetting.Query().Where(runtimesetting.IDEQ(singletonID))
+	if s.db.Dialect() == dialect.Postgres {
+		query.ForShare()
+	}
+	row, err := query.Select(runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
+		runtimesetting.FieldTickEnabled, runtimesetting.FieldTickIntervalNs).Only(ctx)
+	if err != nil {
+		return Agent{}, err
+	}
+	return readAgent(row), nil
+}
+
 func (s *Store) Storage() Storage {
 	return s.values.Load().Storage
 }
@@ -106,20 +147,24 @@ func (s *Store) Update(ctx context.Context, actor audit.Actor, revision int64, c
 
 // ReadInTx obtains settings from a database snapshot. Writers must lock the row.
 func (s *Store) ReadInTx(ctx context.Context, tx *ent.Tx, lock bool) (Values, error) {
-	query := tx.RuntimeSetting.Query().Where(runtimesetting.IDEQ(singletonID))
+	query := tx.RuntimeSetting.Query()
 	if lock && s.db.Dialect() == dialect.Postgres {
 		query.ForUpdate()
 	}
-	row, err := query.Select(
-		runtimesetting.FieldRevision, runtimesetting.FieldRegistration,
-		runtimesetting.FieldSessionTTLNs, runtimesetting.FieldNostrAdmission,
-		runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
-		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs,
-	).Only(ctx)
+	row, err := settingsRow(ctx, query)
 	if err != nil {
 		return Values{}, err
 	}
 	return readValues(row)
+}
+
+func settingsRow(ctx context.Context, query *ent.RuntimeSettingQuery) (*ent.RuntimeSetting, error) {
+	return query.Where(runtimesetting.IDEQ(singletonID)).Select(
+		runtimesetting.FieldRevision, runtimesetting.FieldRegistration, runtimesetting.FieldNostrAdmission,
+		runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
+		runtimesetting.FieldTickEnabled, runtimesetting.FieldTickIntervalNs,
+		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs,
+	).Only(ctx)
 }
 
 func (v Values) Normalized() (Values, error) {
@@ -156,18 +201,23 @@ func (s *Store) PublishCommitted(value Values) {
 	}
 }
 
+func readAgent(row *ent.RuntimeSetting) Agent {
+	return Agent{
+		MaxConcurrentTurns:   row.MaxConcurrentTurns,
+		QuotaConcurrentTurns: row.QuotaConcurrentTurns,
+		TickEnabled:          row.TickEnabled,
+		TickInterval:         time.Duration(row.TickIntervalNs),
+	}
+}
+
 func readValues(row *ent.RuntimeSetting) (Values, error) {
 	values := Values{
 		Revision: row.Revision,
 		Account: Account{
 			Registration:   row.Registration,
-			SessionTTL:     time.Duration(row.SessionTTLNs),
 			NostrAdmission: NostrAdmission(row.NostrAdmission),
 		},
-		Agent: Agent{
-			MaxConcurrentTurns:   row.MaxConcurrentTurns,
-			QuotaConcurrentTurns: row.QuotaConcurrentTurns,
-		},
+		Agent: readAgent(row),
 		Storage: Storage{
 			MaxFileBytes:   row.MaxFileBytes,
 			TrashRetention: time.Duration(row.TrashRetentionNs),
@@ -179,10 +229,11 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 func setValues(mutation *ent.RuntimeSettingMutation, values Values) {
 	mutation.SetRevision(values.Revision)
 	mutation.SetRegistration(values.Account.Registration)
-	mutation.SetSessionTTLNs(int64(values.Account.SessionTTL))
 	mutation.SetNostrAdmission(int32(values.Account.NostrAdmission))
 	mutation.SetMaxConcurrentTurns(values.Agent.MaxConcurrentTurns)
 	mutation.SetQuotaConcurrentTurns(values.Agent.QuotaConcurrentTurns)
+	mutation.SetTickEnabled(values.Agent.TickEnabled)
+	mutation.SetTickIntervalNs(int64(values.Agent.TickInterval))
 	mutation.SetMaxFileBytes(values.Storage.MaxFileBytes)
 	mutation.SetTrashRetentionNs(int64(values.Storage.TrashRetention))
 }

@@ -169,7 +169,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err := accountBilling.EnsureCurrency(ctx); err != nil {
 		return err
 	}
-	settings, err := runtimesettings.Open(ctx, database)
+	settings, err := runtimesettings.OpenWithLegacyTickInterval(ctx, database, os.Getenv("AGENT_TICK_INTERVAL"))
 	if err != nil {
 		return err
 	}
@@ -199,7 +199,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.Knowledge = spaces
 	agents.AutomationSecrets = credentials
 	agents.ImageReferenceSecrets = credentials
-	agents.TickInterval = cfg.AgentTickInterval
 	agents.FFmpegEnabled = cfg.FFmpegEnabled
 	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
 	if err != nil {

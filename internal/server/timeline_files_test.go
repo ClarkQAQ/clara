@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
@@ -22,7 +21,7 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	accounts := auth.Service{DB: database, Config: config.Env{Registration: true, SessionTTL: time.Hour}}
+	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	account := seedServerAccount(t, ctx, database, "file-pages@example.test", false)
 	token, err := accounts.Issue(ctx, account.ID)
 	if err != nil {

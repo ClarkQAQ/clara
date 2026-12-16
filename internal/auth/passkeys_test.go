@@ -39,7 +39,7 @@ func testPasskeyLifecycle(t *testing.T, databaseConfig entstore.Config) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	const password = "demo passkey password"
-	cfg := config.Env{Registration: true, SessionTTL: time.Hour, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey}
+	cfg := config.Env{Registration: true, Passkeys: true, SecretsConfigKey: testutil.SecretsConfigKey}
 	service := Service{DB: store, Config: cfg}
 	account, err := service.Register(ctx, "passkey@example.test", password)
 	if err != nil {

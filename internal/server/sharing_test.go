@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"clara/internal/config"
 	"clara/internal/db/entstore"
@@ -40,7 +39,7 @@ func TestShareLinkLifecycle(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
 		fixture := testLibraryWithStore(t, config.Env{
-			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
+			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 		}, database)
 		if err := database.Account.UpdateOneID("one").SetDisplayName("Share owner").Exec(ctx); err != nil {
 			t.Fatal(err)

@@ -40,9 +40,9 @@ export function applyRuntimeModes(choice: ModelChoice, modes: RuntimeModes): Mod
 }
 
 export function resolveModelChoice(choice: ModelChoice, catalog?: ListModelsResponse): ModelChoice {
-  if(!catalog)return choice
-  const alias=catalog.models.some(model=>model.alias===choice.alias) ? choice.alias : ''
-  const model=catalog.models.find(item=>item.alias===(alias||catalog.defaultAlias))
-  const effort=alias===choice.alias && modelReasoningLevels(model).some(item=>item.level===choice.effort) ? choice.effort : ''
-  return {...choice,alias,effort}
+  if (!catalog) return choice
+  const model = catalog.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))
+  if (!model) return {...choice, alias: catalog.models[0]?.alias ?? '', effort: ''}
+  const effort = modelReasoningLevels(model).some(item => item.level === choice.effort) ? choice.effort : ''
+  return {...choice, effort}
 }

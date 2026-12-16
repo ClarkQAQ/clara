@@ -696,6 +696,7 @@ var (
 		{Name: "offer_id", Type: field.TypeString, Default: ""},
 		{Name: "renewal_price", Type: field.TypeString, Default: ""},
 		{Name: "renewal_duration_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "renewal_monthly", Type: field.TypeBool, Default: false},
 		{Name: "renewal_status", Type: field.TypeString, Default: ""},
 		{Name: "renew_at", Type: field.TypeInt64, Default: 0},
 		{Name: "threshold", Type: field.TypeString, Default: ""},
@@ -714,7 +715,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_preferences_accounts_billing_preferences",
-				Columns:    []*schema.Column{BillingPreferencesColumns[13]},
+				Columns:    []*schema.Column{BillingPreferencesColumns[14]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -723,12 +724,12 @@ var (
 			{
 				Name:    "billingpreference_renew_at",
 				Unique:  false,
-				Columns: []*schema.Column{BillingPreferencesColumns[6]},
+				Columns: []*schema.Column{BillingPreferencesColumns[7]},
 			},
 			{
 				Name:    "billingpreference_check_balance",
 				Unique:  false,
-				Columns: []*schema.Column{BillingPreferencesColumns[12]},
+				Columns: []*schema.Column{BillingPreferencesColumns[13]},
 			},
 		},
 	}
@@ -760,6 +761,8 @@ var (
 		{Name: "tier_name", Type: field.TypeString},
 		{Name: "is_default", Type: field.TypeBool, Default: false},
 		{Name: "default_duration_ms", Type: field.TypeInt64},
+		{Name: "monthly_anchor", Type: field.TypeInt64, Default: 0},
+		{Name: "monthly_timezone", Type: field.TypeString, Default: ""},
 		{Name: "unlimited", Type: field.TypeBool},
 		{Name: "starts_at", Type: field.TypeInt64},
 		{Name: "ends_at", Type: field.TypeInt64},
@@ -773,7 +776,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "billing_subscriptions_accounts_billing_subscriptions",
-				Columns:    []*schema.Column{BillingSubscriptionsColumns[8]},
+				Columns:    []*schema.Column{BillingSubscriptionsColumns[10]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -782,17 +785,17 @@ var (
 			{
 				Name:    "billingsubscription_account_id_id",
 				Unique:  false,
-				Columns: []*schema.Column{BillingSubscriptionsColumns[8], BillingSubscriptionsColumns[0]},
+				Columns: []*schema.Column{BillingSubscriptionsColumns[10], BillingSubscriptionsColumns[0]},
 			},
 			{
 				Name:    "billingsubscription_tier_id_ends_at",
 				Unique:  false,
-				Columns: []*schema.Column{BillingSubscriptionsColumns[1], BillingSubscriptionsColumns[7]},
+				Columns: []*schema.Column{BillingSubscriptionsColumns[1], BillingSubscriptionsColumns[9]},
 			},
 			{
 				Name:    "billingsubscription_account_id_tier_id",
 				Unique:  true,
-				Columns: []*schema.Column{BillingSubscriptionsColumns[8], BillingSubscriptionsColumns[1]},
+				Columns: []*schema.Column{BillingSubscriptionsColumns[10], BillingSubscriptionsColumns[1]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "is_default",
 				},
@@ -2455,6 +2458,7 @@ var (
 		{Name: "code", Type: field.TypeString, Unique: true},
 		{Name: "tier_id", Type: field.TypeString, Default: ""},
 		{Name: "duration_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "monthly", Type: field.TypeBool, Default: false},
 		{Name: "amount", Type: field.TypeString, Default: ""},
 		{Name: "max_uses", Type: field.TypeInt64},
 		{Name: "per_account", Type: field.TypeInt64},
@@ -2746,10 +2750,11 @@ var (
 		{Name: "singleton", Type: field.TypeInt64, Increment: true},
 		{Name: "revision", Type: field.TypeInt64, Default: 0},
 		{Name: "registration", Type: field.TypeBool},
-		{Name: "session_ttl_ns", Type: field.TypeInt64},
 		{Name: "nostr_admission", Type: field.TypeInt32, Default: 0},
 		{Name: "max_concurrent_turns", Type: field.TypeInt},
 		{Name: "quota_concurrent_turns", Type: field.TypeInt},
+		{Name: "tick_enabled", Type: field.TypeBool, Default: true},
+		{Name: "tick_interval_ns", Type: field.TypeInt64, Default: 0},
 		{Name: "max_file_bytes", Type: field.TypeInt64},
 		{Name: "trash_retention_ns", Type: field.TypeInt64},
 		{Name: "speech_voices", Type: field.TypeJSON},
@@ -2800,7 +2805,6 @@ var (
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "digest", Type: field.TypeString},
-		{Name: "expires_at", Type: field.TypeInt64},
 		{Name: "origin_id", Type: field.TypeString, Default: ""},
 		{Name: "nostr_pubkey", Type: field.TypeString, Default: ""},
 		{Name: "security_verified_at", Type: field.TypeInt64, Default: 0},
@@ -2821,26 +2825,21 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sessions_accounts_sessions",
-				Columns:    []*schema.Column{SessionsColumns[12]},
+				Columns:    []*schema.Column{SessionsColumns[11]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 		},
 		Indexes: []*schema.Index{
 			{
-				Name:    "sessions_expiry",
-				Unique:  false,
-				Columns: []*schema.Column{SessionsColumns[1]},
-			},
-			{
 				Name:    "sessions_account",
 				Unique:  false,
-				Columns: []*schema.Column{SessionsColumns[12]},
+				Columns: []*schema.Column{SessionsColumns[11]},
 			},
 			{
 				Name:    "sessions_account_client",
 				Unique:  true,
-				Columns: []*schema.Column{SessionsColumns[12], SessionsColumns[6], SessionsColumns[7]},
+				Columns: []*schema.Column{SessionsColumns[11], SessionsColumns[5], SessionsColumns[6]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "client_id <> '' AND origin_id = ''",
 				},

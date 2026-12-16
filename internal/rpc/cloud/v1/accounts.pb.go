@@ -1156,8 +1156,6 @@ type Session struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ID for revoking the session.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Session expiration in Unix milliseconds.
-	ExpiresAt int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// Whether this session issued the request.
 	Current bool `protobuf:"varint,3,opt,name=current,proto3" json:"current,omitempty"`
 	// Client that created this session.
@@ -1213,13 +1211,6 @@ func (x *Session) GetId() string {
 		return x.Id
 	}
 	return ""
-}
-
-func (x *Session) GetExpiresAt() int64 {
-	if x != nil {
-		return x.ExpiresAt
-	}
-	return 0
 }
 
 func (x *Session) GetCurrent() bool {
@@ -1318,7 +1309,7 @@ func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
 // Current account's session list.
 type ListSessionsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Unexpired sessions, latest expiration first.
+	// Active sessions, most recent sign-in first.
 	Sessions []*Session `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
 	// Trusted devices, including those without an active session.
 	TrustedDevices []*TrustedDevice `protobuf:"bytes,2,rep,name=trusted_devices,json=trustedDevices,proto3" json:"trusted_devices,omitempty"`
@@ -2835,7 +2826,7 @@ type IssueLoginLinkResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Single-use authorization that can be exchanged for a session.
 	Grant string `protobuf:"bytes,1,opt,name=grant,proto3" json:"grant,omitempty"`
-	// Expiration in Unix milliseconds. Valid for up to five minutes, bounded by the issuer's session expiration.
+	// Expiration in Unix milliseconds. Valid for five minutes.
 	ExpiresAt     int64 `protobuf:"varint,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3140,11 +3131,9 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"\x15ChangePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
 	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16ChangePasswordResponse\"\xd2\x02\n" +
+	"\x16ChangePasswordResponse\"\xc5\x02\n" +
 	"\aSession\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"expires_at\x18\x02 \x01(\x03R\texpiresAt\x12\x18\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\acurrent\x18\x03 \x01(\bR\acurrent\x12<\n" +
 	"\vclient_type\x18\x04 \x01(\x0e2\x1b.cloud.v1.SessionClientTypeR\n" +
 	"clientType\x12\x18\n" +
@@ -3156,7 +3145,8 @@ const file_cloud_v1_accounts_proto_rawDesc = "" +
 	"signedInAt\x12*\n" +
 	"\x11trusted_device_id\x18\t \x01(\tR\x0ftrustedDeviceId\x12\x1b\n" +
 	"\tcan_trust\x18\n" +
-	" \x01(\bR\bcanTrust\"\x15\n" +
+	" \x01(\bR\bcanTrustJ\x04\b\x02\x10\x03R\n" +
+	"expires_at\"\x15\n" +
 	"\x13ListSessionsRequest\"\x87\x01\n" +
 	"\x14ListSessionsResponse\x12-\n" +
 	"\bsessions\x18\x01 \x03(\v2\x11.cloud.v1.SessionR\bsessions\x12@\n" +

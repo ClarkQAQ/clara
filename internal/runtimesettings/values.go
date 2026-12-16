@@ -25,7 +25,6 @@ type Values struct {
 
 type Account struct {
 	Registration   bool           `json:"registration"`
-	SessionTTL     time.Duration  `json:"session_ttl_ns"`
 	NostrAdmission NostrAdmission `json:"nostr_admission,omitempty"`
 }
 
@@ -38,8 +37,10 @@ const (
 )
 
 type Agent struct {
-	MaxConcurrentTurns   int `json:"max_concurrent_turns"`
-	QuotaConcurrentTurns int `json:"quota_concurrent_turns"`
+	MaxConcurrentTurns   int           `json:"max_concurrent_turns"`
+	QuotaConcurrentTurns int           `json:"quota_concurrent_turns"`
+	TickEnabled          bool          `json:"tick_enabled"`
+	TickInterval         time.Duration `json:"tick_interval_ns"`
 }
 
 type Storage struct {
@@ -66,10 +67,12 @@ const defaultSpeechInstruction = "Speak clearly and naturally."
 
 func Defaults() Values {
 	return Values{
-		Account: Account{Registration: true, SessionTTL: 30 * 24 * time.Hour},
+		Account: Account{Registration: true},
 		Agent: Agent{
 			MaxConcurrentTurns:   8,
 			QuotaConcurrentTurns: 4,
+			TickEnabled:          true,
+			TickInterval:         2 * time.Hour,
 		},
 		Storage: Storage{
 			MaxFileBytes:   32 << 20,
@@ -94,10 +97,10 @@ func (v *Values) normalize() error {
 		reason  string
 		message string
 	}{
-		{v.Account.SessionTTL < time.Millisecond, "settings_session_ttl_invalid", "Session lifetime must be at least 1 millisecond"},
 		{v.Account.NostrAdmission < NostrAdmissionOff || v.Account.NostrAdmission > NostrAdmissionPhoneVerified, "settings_nostr_admission_invalid", "Invalid Nostr admission requirement"},
 		{v.Agent.MaxConcurrentTurns < 1, "settings_site_concurrency_invalid", "Site concurrent turn limit must be at least 1"},
 		{v.Agent.QuotaConcurrentTurns < 0, "settings_account_concurrency_invalid", "Account concurrent turn limit cannot be negative"},
+		{v.Agent.TickInterval < time.Millisecond, "settings_tick_interval_invalid", "Heartbeat interval must be at least 1 millisecond"},
 		{v.Storage.MaxFileBytes < 1, "settings_max_file_size_invalid", "Maximum file size must be at least 1 byte"},
 		{v.Storage.TrashRetention < time.Millisecond, "settings_trash_retention_invalid", "Trash retention must be at least 1 millisecond"},
 	} {

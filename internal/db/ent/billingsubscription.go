@@ -27,6 +27,10 @@ type BillingSubscription struct {
 	IsDefault bool `json:"is_default,omitempty"`
 	// DefaultDurationMs holds the value of the "default_duration_ms" field.
 	DefaultDurationMs int64 `json:"default_duration_ms,omitempty"`
+	// MonthlyAnchor holds the value of the "monthly_anchor" field.
+	MonthlyAnchor int64 `json:"monthly_anchor,omitempty"`
+	// MonthlyTimezone holds the value of the "monthly_timezone" field.
+	MonthlyTimezone string `json:"monthly_timezone,omitempty"`
 	// Unlimited holds the value of the "unlimited" field.
 	Unlimited bool `json:"unlimited,omitempty"`
 	// StartsAt holds the value of the "starts_at" field.
@@ -77,9 +81,9 @@ func (*BillingSubscription) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case billingsubscription.FieldIsDefault, billingsubscription.FieldUnlimited:
 			values[i] = new(sql.NullBool)
-		case billingsubscription.FieldID, billingsubscription.FieldDefaultDurationMs, billingsubscription.FieldStartsAt, billingsubscription.FieldEndsAt:
+		case billingsubscription.FieldID, billingsubscription.FieldDefaultDurationMs, billingsubscription.FieldMonthlyAnchor, billingsubscription.FieldStartsAt, billingsubscription.FieldEndsAt:
 			values[i] = new(sql.NullInt64)
-		case billingsubscription.FieldAccountID, billingsubscription.FieldTierID, billingsubscription.FieldTierName:
+		case billingsubscription.FieldAccountID, billingsubscription.FieldTierID, billingsubscription.FieldTierName, billingsubscription.FieldMonthlyTimezone:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -131,6 +135,18 @@ func (_m *BillingSubscription) assignValues(columns []string, values []any) erro
 				return fmt.Errorf("unexpected type %T for field default_duration_ms", values[i])
 			} else if value.Valid {
 				_m.DefaultDurationMs = value.Int64
+			}
+		case billingsubscription.FieldMonthlyAnchor:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field monthly_anchor", values[i])
+			} else if value.Valid {
+				_m.MonthlyAnchor = value.Int64
+			}
+		case billingsubscription.FieldMonthlyTimezone:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field monthly_timezone", values[i])
+			} else if value.Valid {
+				_m.MonthlyTimezone = value.String
 			}
 		case billingsubscription.FieldUnlimited:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -210,6 +226,12 @@ func (_m *BillingSubscription) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("default_duration_ms=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DefaultDurationMs))
+	builder.WriteString(", ")
+	builder.WriteString("monthly_anchor=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MonthlyAnchor))
+	builder.WriteString(", ")
+	builder.WriteString("monthly_timezone=")
+	builder.WriteString(_m.MonthlyTimezone)
 	builder.WriteString(", ")
 	builder.WriteString("unlimited=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Unlimited))

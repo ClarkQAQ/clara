@@ -25,6 +25,16 @@ func subscriptionActiveAt(at int64) predicate.BillingSubscription {
 		billingsubscription.Or(billingsubscription.EndsAtEQ(noExpiration), billingsubscription.EndsAtGT(at)))
 }
 
+func validTierTerm(tier Tier, duration time.Duration, monthly, permanent bool) bool {
+	if duration == 0 && !monthly && !permanent {
+		return true
+	}
+	if monthly || tier.Monthly || tier.PlanID != "" {
+		return duration == 0 && monthly == tier.Monthly && permanent == tier.NoExpiration
+	}
+	return true
+}
+
 func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, settings Settings, input AccountUpdate, at int64) error {
 	if input.Operation == "" {
 		return nil
@@ -52,8 +62,9 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 				return err
 			}
 		}
-		if input.Permanent {
-			tier.NoExpiration, tier.DefaultDuration = true, 0
+		if input.Permanent || input.Monthly {
+			// A redemption code retains the term selected when it was issued.
+			tier.NoExpiration, tier.Monthly, tier.DefaultDuration = input.Permanent, input.Monthly, 0
 		}
 		return startSubscription(ctx, tx, accountID, tier, at, duration)
 	case "renew":
@@ -64,7 +75,24 @@ func updateSubscription(ctx context.Context, tx *ent.Tx, accountID string, setti
 			return apperror.Wrap(ErrSubscription, "subscription_no_expiration", "This subscription does not expire", nil)
 		}
 		if input.Permanent {
-			return tx.BillingSubscription.UpdateOneID(latest.ID).SetEndsAt(noExpiration).SetDefaultDurationMs(0).Exec(ctx)
+			return tx.BillingSubscription.UpdateOneID(latest.ID).SetEndsAt(noExpiration).
+				SetMonthlyAnchor(0).SetMonthlyTimezone("").SetDefaultDurationMs(0).Exec(ctx)
+		}
+		if input.Monthly || latest.MonthlyTimezone != "" {
+			if duration != 0 {
+				return ErrInvalid
+			}
+			period, err := monthlyPeriod(ctx, tx, accountID, latest.EndsAt, latest)
+			if err != nil {
+				return err
+			}
+			if latest.MonthlyTimezone == "" {
+				if err := clearRenewal(ctx, tx, accountID); err != nil {
+					return err
+				}
+			}
+			return tx.BillingSubscription.UpdateOneID(latest.ID).SetEndsAt(period.end).
+				SetMonthlyAnchor(period.anchor).SetMonthlyTimezone(period.timezone).SetDefaultDurationMs(0).Exec(ctx)
 		}
 		if duration == 0 {
 			duration = latest.DefaultDurationMs
@@ -89,11 +117,20 @@ func startSubscription(ctx context.Context, tx *ent.Tx, accountID string, tier T
 		duration = defaultDuration
 	}
 	endsAt := noExpiration
-	if duration > 0 {
+	var month billingMonth
+	if tier.Monthly {
+		var err error
+		month, err = monthlyPeriod(ctx, tx, accountID, at, nil)
+		if err != nil {
+			return err
+		}
+		endsAt = month.end
+	} else if duration > 0 {
 		endsAt = at + duration
 	}
 	latest, err := tx.BillingSubscription.Create().SetAccountID(accountID).SetTierID(tier.ID).SetTierName(tier.Name).
-		SetDefaultDurationMs(defaultDuration).SetUnlimited(tier.Unlimited).SetStartsAt(at).SetEndsAt(endsAt).Save(ctx)
+		SetDefaultDurationMs(defaultDuration).SetMonthlyAnchor(month.anchor).SetMonthlyTimezone(month.timezone).
+		SetUnlimited(tier.Unlimited).SetStartsAt(at).SetEndsAt(endsAt).Save(ctx)
 	if err != nil {
 		return err
 	}

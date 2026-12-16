@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"clara/internal/auth"
 	"clara/internal/config"
@@ -20,7 +19,7 @@ import (
 func TestAccountAPIKeyConnect(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
 		ctx := t.Context()
-		cfg := config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}
+		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
 		accounts := auth.Service{DB: db, Config: cfg}
 		site := httptest.NewServer((&Server{Auth: accounts}).Handler(cfg))
 		t.Cleanup(site.Close)

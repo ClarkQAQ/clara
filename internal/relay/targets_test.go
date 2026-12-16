@@ -3,9 +3,11 @@ package relay
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -143,15 +145,30 @@ func testKeyScopedRouting(t *testing.T, dsn string) {
 			t.Fatalf("reveal: %v", err)
 		}
 	}
+	keys, headers, err := service.RevealChannelValues(ctx, actor, channel.ID)
+	if err != nil || !maps.Equal(keys, map[string]string{channel.Keys[0].ID: first, channel.Keys[1].ID: second}) ||
+		!maps.Equal(headers, map[string]string{"X-Fixture": header}) {
+		t.Fatalf("bulk reveal did not return the saved channel credentials: %v", err)
+	}
+	if keys, headers, err := service.RevealChannelValues(ctx, actor, "missing"); !ent.IsNotFound(err) || keys != nil || headers != nil {
+		t.Fatalf("bulk reveal for missing channel: %v", err)
+	}
 	count := 0
 	err = audit.Entries(ctx, root, audit.Filter{Action: "model_channel.value.reveal"}, -1, func(entry audit.Entry) error {
 		count++
-		if strings.Contains(string(entry.Details), first) || strings.Contains(string(entry.Details), header) {
+		if count == 1 {
+			var details map[string]int
+			if err := json.Unmarshal(entry.Details, &details); err != nil || !maps.Equal(details, map[string]int{"key_count": 2, "header_count": 1}) ||
+				entry.Target != channel.ID || entry.Identity != actor.Identity || len(entry.Before)+len(entry.After) != 0 {
+				t.Error("bulk reveal audit should only record credential counts")
+			}
+		}
+		if strings.Contains(string(entry.Details), first) || strings.Contains(string(entry.Details), second) || strings.Contains(string(entry.Details), header) {
 			t.Error("audit leaked credential")
 		}
 		return nil
 	})
-	if err != nil || count != 2 {
+	if err != nil || count != 3 {
 		t.Fatalf("audit reveal: %d %v", count, err)
 	}
 	logs, err := service.logs.Snapshot(ctx, requestlog.Filter{}, 0)

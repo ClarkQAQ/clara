@@ -4,18 +4,18 @@ import { appPages, canonicalPagePath, isAppPage, settingsPages } from './app-rou
 export type SettingsSection = keyof typeof settingsPages
 const sections = Object.keys(settingsPages) as SettingsSection[]
 
-export const subscriptionTabs = [
-  {id: 'subscription', label: '我的订阅'},
+export const billingSections = [
+  {id: 'subscription', label: '账单'},
   {id: 'usage', label: '使用情况'},
-  {id: 'balance', label: '余额'},
+  {id: 'balance', label: '余额流水'},
   {id: 'orders', label: '订单'},
   {id: 'redemptions', label: '兑换记录'},
 ] as const satisfies readonly {id: SettingsSection; label: string}[]
 
-export type SubscriptionTab = typeof subscriptionTabs[number]['id']
+export type BillingSection = typeof billingSections[number]['id']
 
-export function isSubscriptionTab(section: SettingsSection): section is SubscriptionTab {
-  return subscriptionTabs.some(tab => tab.id === section)
+export function isBillingSection(section: SettingsSection): section is BillingSection {
+  return billingSections.some(tab => tab.id === section)
 }
 
 export const securityPageTitles = {
@@ -35,7 +35,7 @@ export function settingsPath(section: SettingsSection) {
 }
 
 export function settingsPageSection(section: SettingsSection) {
-  return isSubscriptionTab(section) ? 'subscription' : section
+  return section !== 'usage' && isBillingSection(section) ? 'subscription' : section
 }
 
 export function settingsSection(path: string): SettingsSection | undefined {

@@ -66,7 +66,7 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 			kind = v1.SessionClientType_SESSION_CLIENT_TYPE_BROWSER
 		}
 		msg.Sessions = append(msg.Sessions, &v1.Session{
-			Id: item.ID, ExpiresAt: item.Expires, Current: item.Current, ClientType: kind,
+			Id: item.ID, Current: item.Current, ClientType: kind,
 			Browser: item.Browser, Platform: item.Platform, DeviceName: item.DeviceName, SignedInAt: item.SignedInAt,
 			TrustedDeviceId: item.TrustedDeviceID, CanTrust: item.CanTrust,
 		})

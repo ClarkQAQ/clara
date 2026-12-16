@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
-	"time"
 
 	"clara/internal/blob"
 	"clara/internal/config"
@@ -21,7 +20,7 @@ func TestLibraryRecipientRemovesDirectShares(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
 		fixture := testLibraryWithStore(t, config.Env{
-			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
+			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 		}, database)
 		if err := testutil.Account(ctx, database, "three", "three@library.test"); err != nil {
 			t.Fatal(err)

@@ -49,7 +49,7 @@ func checkNostrAccountMigration(t *testing.T, databaseURL string) {
 	if err := previous.Account.Create().SetID("owner").SetEmail("owner@example.test").SetAdmin(true).SetPasswordHash("fixture").SetCreatedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.ExecContext(ctx, `INSERT INTO sessions (digest, account_id, expires_at) VALUES ('legacy-session', 'owner', 9223372036854775807)`); err != nil {
+	if _, err := pool.ExecContext(ctx, `INSERT INTO sessions (digest, account_id) VALUES ('legacy-session', 'owner')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := previous.APIKey.Create().SetID("legacy-key").SetLastFour("0000").SetAccountID("owner").SetCreatedAt(1).Exec(ctx); err != nil {

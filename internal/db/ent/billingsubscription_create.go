@@ -61,6 +61,34 @@ func (_c *BillingSubscriptionCreate) SetDefaultDurationMs(v int64) *BillingSubsc
 	return _c
 }
 
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (_c *BillingSubscriptionCreate) SetMonthlyAnchor(v int64) *BillingSubscriptionCreate {
+	_c.mutation.SetMonthlyAnchor(v)
+	return _c
+}
+
+// SetNillableMonthlyAnchor sets the "monthly_anchor" field if the given value is not nil.
+func (_c *BillingSubscriptionCreate) SetNillableMonthlyAnchor(v *int64) *BillingSubscriptionCreate {
+	if v != nil {
+		_c.SetMonthlyAnchor(*v)
+	}
+	return _c
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (_c *BillingSubscriptionCreate) SetMonthlyTimezone(v string) *BillingSubscriptionCreate {
+	_c.mutation.SetMonthlyTimezone(v)
+	return _c
+}
+
+// SetNillableMonthlyTimezone sets the "monthly_timezone" field if the given value is not nil.
+func (_c *BillingSubscriptionCreate) SetNillableMonthlyTimezone(v *string) *BillingSubscriptionCreate {
+	if v != nil {
+		_c.SetMonthlyTimezone(*v)
+	}
+	return _c
+}
+
 // SetUnlimited sets the "unlimited" field.
 func (_c *BillingSubscriptionCreate) SetUnlimited(v bool) *BillingSubscriptionCreate {
 	_c.mutation.SetUnlimited(v)
@@ -144,6 +172,14 @@ func (_c *BillingSubscriptionCreate) defaults() {
 		v := billingsubscription.DefaultIsDefault
 		_c.mutation.SetIsDefault(v)
 	}
+	if _, ok := _c.mutation.MonthlyAnchor(); !ok {
+		v := billingsubscription.DefaultMonthlyAnchor
+		_c.mutation.SetMonthlyAnchor(v)
+	}
+	if _, ok := _c.mutation.MonthlyTimezone(); !ok {
+		v := billingsubscription.DefaultMonthlyTimezone
+		_c.mutation.SetMonthlyTimezone(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -162,6 +198,12 @@ func (_c *BillingSubscriptionCreate) check() error {
 	}
 	if _, ok := _c.mutation.DefaultDurationMs(); !ok {
 		return &ValidationError{Name: "default_duration_ms", err: errors.New(`ent: missing required field "BillingSubscription.default_duration_ms"`)}
+	}
+	if _, ok := _c.mutation.MonthlyAnchor(); !ok {
+		return &ValidationError{Name: "monthly_anchor", err: errors.New(`ent: missing required field "BillingSubscription.monthly_anchor"`)}
+	}
+	if _, ok := _c.mutation.MonthlyTimezone(); !ok {
+		return &ValidationError{Name: "monthly_timezone", err: errors.New(`ent: missing required field "BillingSubscription.monthly_timezone"`)}
 	}
 	if _, ok := _c.mutation.Unlimited(); !ok {
 		return &ValidationError{Name: "unlimited", err: errors.New(`ent: missing required field "BillingSubscription.unlimited"`)}
@@ -223,6 +265,14 @@ func (_c *BillingSubscriptionCreate) createSpec() (*BillingSubscription, *sqlgra
 	if value, ok := _c.mutation.DefaultDurationMs(); ok {
 		_spec.SetField(billingsubscription.FieldDefaultDurationMs, field.TypeInt64, value)
 		_node.DefaultDurationMs = value
+	}
+	if value, ok := _c.mutation.MonthlyAnchor(); ok {
+		_spec.SetField(billingsubscription.FieldMonthlyAnchor, field.TypeInt64, value)
+		_node.MonthlyAnchor = value
+	}
+	if value, ok := _c.mutation.MonthlyTimezone(); ok {
+		_spec.SetField(billingsubscription.FieldMonthlyTimezone, field.TypeString, value)
+		_node.MonthlyTimezone = value
 	}
 	if value, ok := _c.mutation.Unlimited(); ok {
 		_spec.SetField(billingsubscription.FieldUnlimited, field.TypeBool, value)
@@ -384,6 +434,36 @@ func (u *BillingSubscriptionUpsert) UpdateDefaultDurationMs() *BillingSubscripti
 // AddDefaultDurationMs adds v to the "default_duration_ms" field.
 func (u *BillingSubscriptionUpsert) AddDefaultDurationMs(v int64) *BillingSubscriptionUpsert {
 	u.Add(billingsubscription.FieldDefaultDurationMs, v)
+	return u
+}
+
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (u *BillingSubscriptionUpsert) SetMonthlyAnchor(v int64) *BillingSubscriptionUpsert {
+	u.Set(billingsubscription.FieldMonthlyAnchor, v)
+	return u
+}
+
+// UpdateMonthlyAnchor sets the "monthly_anchor" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsert) UpdateMonthlyAnchor() *BillingSubscriptionUpsert {
+	u.SetExcluded(billingsubscription.FieldMonthlyAnchor)
+	return u
+}
+
+// AddMonthlyAnchor adds v to the "monthly_anchor" field.
+func (u *BillingSubscriptionUpsert) AddMonthlyAnchor(v int64) *BillingSubscriptionUpsert {
+	u.Add(billingsubscription.FieldMonthlyAnchor, v)
+	return u
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (u *BillingSubscriptionUpsert) SetMonthlyTimezone(v string) *BillingSubscriptionUpsert {
+	u.Set(billingsubscription.FieldMonthlyTimezone, v)
+	return u
+}
+
+// UpdateMonthlyTimezone sets the "monthly_timezone" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsert) UpdateMonthlyTimezone() *BillingSubscriptionUpsert {
+	u.SetExcluded(billingsubscription.FieldMonthlyTimezone)
 	return u
 }
 
@@ -557,6 +637,41 @@ func (u *BillingSubscriptionUpsertOne) AddDefaultDurationMs(v int64) *BillingSub
 func (u *BillingSubscriptionUpsertOne) UpdateDefaultDurationMs() *BillingSubscriptionUpsertOne {
 	return u.Update(func(s *BillingSubscriptionUpsert) {
 		s.UpdateDefaultDurationMs()
+	})
+}
+
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (u *BillingSubscriptionUpsertOne) SetMonthlyAnchor(v int64) *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.SetMonthlyAnchor(v)
+	})
+}
+
+// AddMonthlyAnchor adds v to the "monthly_anchor" field.
+func (u *BillingSubscriptionUpsertOne) AddMonthlyAnchor(v int64) *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.AddMonthlyAnchor(v)
+	})
+}
+
+// UpdateMonthlyAnchor sets the "monthly_anchor" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsertOne) UpdateMonthlyAnchor() *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.UpdateMonthlyAnchor()
+	})
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (u *BillingSubscriptionUpsertOne) SetMonthlyTimezone(v string) *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.SetMonthlyTimezone(v)
+	})
+}
+
+// UpdateMonthlyTimezone sets the "monthly_timezone" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsertOne) UpdateMonthlyTimezone() *BillingSubscriptionUpsertOne {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.UpdateMonthlyTimezone()
 	})
 }
 
@@ -904,6 +1019,41 @@ func (u *BillingSubscriptionUpsertBulk) AddDefaultDurationMs(v int64) *BillingSu
 func (u *BillingSubscriptionUpsertBulk) UpdateDefaultDurationMs() *BillingSubscriptionUpsertBulk {
 	return u.Update(func(s *BillingSubscriptionUpsert) {
 		s.UpdateDefaultDurationMs()
+	})
+}
+
+// SetMonthlyAnchor sets the "monthly_anchor" field.
+func (u *BillingSubscriptionUpsertBulk) SetMonthlyAnchor(v int64) *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.SetMonthlyAnchor(v)
+	})
+}
+
+// AddMonthlyAnchor adds v to the "monthly_anchor" field.
+func (u *BillingSubscriptionUpsertBulk) AddMonthlyAnchor(v int64) *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.AddMonthlyAnchor(v)
+	})
+}
+
+// UpdateMonthlyAnchor sets the "monthly_anchor" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsertBulk) UpdateMonthlyAnchor() *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.UpdateMonthlyAnchor()
+	})
+}
+
+// SetMonthlyTimezone sets the "monthly_timezone" field.
+func (u *BillingSubscriptionUpsertBulk) SetMonthlyTimezone(v string) *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.SetMonthlyTimezone(v)
+	})
+}
+
+// UpdateMonthlyTimezone sets the "monthly_timezone" field to the value that was provided on create.
+func (u *BillingSubscriptionUpsertBulk) UpdateMonthlyTimezone() *BillingSubscriptionUpsertBulk {
+	return u.Update(func(s *BillingSubscriptionUpsert) {
+		s.UpdateMonthlyTimezone()
 	})
 }
 

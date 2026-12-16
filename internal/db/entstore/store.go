@@ -184,6 +184,8 @@ func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) err
 		return err
 	}
 	for _, field := range []struct{ table, column string }{
+		{"sessions", "expires_at"},
+		{"runtime_settings", "session_ttl_ns"},
 		{"runtime_settings", "billing"},
 		{"runtime_settings", "quota_storage_bytes"},
 		{"runtime_settings", "quota_tokens_per_month"},
@@ -200,6 +202,15 @@ func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) err
 		}
 		if !exists {
 			continue
+		}
+		if field.table == "sessions" && field.column == "expires_at" {
+			// Do not reactivate credentials that expired before the upgrade.
+			if _, err := tx.ExecContext(ctx, "DELETE FROM sessions WHERE expires_at <= $1", time.Now().UnixMilli()); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS sessions_expiry"); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, "ALTER TABLE "+field.table+dropColumn+field.column); err != nil {
 			return err

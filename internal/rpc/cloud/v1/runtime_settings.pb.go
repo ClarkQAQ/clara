@@ -70,12 +70,10 @@ func (NostrAdmission) EnumDescriptor() ([]byte, []int) {
 	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{0}
 }
 
-// RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
+// RuntimeAccountSettings configures account registration and Nostr admission.
 type RuntimeAccountSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Registration bool                   `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
-	// Go duration string, such as 720h.
-	SessionTtl string `protobuf:"bytes,2,opt,name=session_ttl,json=sessionTtl,proto3" json:"session_ttl,omitempty"`
 	// Omit in an update to preserve the current requirement.
 	NostrAdmission *NostrAdmission `protobuf:"varint,3,opt,name=nostr_admission,json=nostrAdmission,proto3,enum=cloud.v1.NostrAdmission,oneof" json:"nostr_admission,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -119,13 +117,6 @@ func (x *RuntimeAccountSettings) GetRegistration() bool {
 	return false
 }
 
-func (x *RuntimeAccountSettings) GetSessionTtl() string {
-	if x != nil {
-		return x.SessionTtl
-	}
-	return ""
-}
-
 func (x *RuntimeAccountSettings) GetNostrAdmission() NostrAdmission {
 	if x != nil && x.NostrAdmission != nil {
 		return *x.NostrAdmission
@@ -133,14 +124,18 @@ func (x *RuntimeAccountSettings) GetNostrAdmission() NostrAdmission {
 	return NostrAdmission_NOSTR_ADMISSION_OFF
 }
 
-// RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
+// RuntimeAgentSettings configures concurrency and personal Agent heartbeats.
 type RuntimeAgentSettings struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	MaxConcurrentTurns int64                  `protobuf:"varint,1,opt,name=max_concurrent_turns,json=maxConcurrentTurns,proto3" json:"max_concurrent_turns,omitempty"`
 	// Zero means unlimited.
 	QuotaConcurrentTurns int64 `protobuf:"varint,2,opt,name=quota_concurrent_turns,json=quotaConcurrentTurns,proto3" json:"quota_concurrent_turns,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Omit either heartbeat field in an update to preserve its current value.
+	TickEnabled *bool `protobuf:"varint,4,opt,name=tick_enabled,json=tickEnabled,proto3,oneof" json:"tick_enabled,omitempty"`
+	// Go duration string, at least 1ms.
+	TickInterval  *string `protobuf:"bytes,5,opt,name=tick_interval,json=tickInterval,proto3,oneof" json:"tick_interval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RuntimeAgentSettings) Reset() {
@@ -185,6 +180,20 @@ func (x *RuntimeAgentSettings) GetQuotaConcurrentTurns() int64 {
 		return x.QuotaConcurrentTurns
 	}
 	return 0
+}
+
+func (x *RuntimeAgentSettings) GetTickEnabled() bool {
+	if x != nil && x.TickEnabled != nil {
+		return *x.TickEnabled
+	}
+	return false
+}
+
+func (x *RuntimeAgentSettings) GetTickInterval() string {
+	if x != nil && x.TickInterval != nil {
+		return *x.TickInterval
+	}
+	return ""
 }
 
 // RuntimeStorageSettings configures file limits and trash retention.
@@ -1203,16 +1212,18 @@ var File_cloud_v1_runtime_settings_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\"\xb9\x01\n" +
+	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\"\xab\x01\n" +
 	"\x16RuntimeAccountSettings\x12\"\n" +
-	"\fregistration\x18\x01 \x01(\bR\fregistration\x12\x1f\n" +
-	"\vsession_ttl\x18\x02 \x01(\tR\n" +
-	"sessionTtl\x12F\n" +
+	"\fregistration\x18\x01 \x01(\bR\fregistration\x12F\n" +
 	"\x0fnostr_admission\x18\x03 \x01(\x0e2\x18.cloud.v1.NostrAdmissionH\x00R\x0enostrAdmission\x88\x01\x01B\x12\n" +
-	"\x10_nostr_admission\"\x9c\x01\n" +
+	"\x10_nostr_admissionJ\x04\b\x02\x10\x03R\vsession_ttl\"\x91\x02\n" +
 	"\x14RuntimeAgentSettings\x120\n" +
 	"\x14max_concurrent_turns\x18\x01 \x01(\x03R\x12maxConcurrentTurns\x124\n" +
-	"\x16quota_concurrent_turns\x18\x02 \x01(\x03R\x14quotaConcurrentTurnsJ\x04\b\x03\x10\x04R\x16quota_tokens_per_month\"\x82\x01\n" +
+	"\x16quota_concurrent_turns\x18\x02 \x01(\x03R\x14quotaConcurrentTurns\x12&\n" +
+	"\ftick_enabled\x18\x04 \x01(\bH\x00R\vtickEnabled\x88\x01\x01\x12(\n" +
+	"\rtick_interval\x18\x05 \x01(\tH\x01R\ftickInterval\x88\x01\x01B\x0f\n" +
+	"\r_tick_enabledB\x10\n" +
+	"\x0e_tick_intervalJ\x04\b\x03\x10\x04R\x16quota_tokens_per_month\"\x82\x01\n" +
 	"\x16RuntimeStorageSettings\x12$\n" +
 	"\x0emax_file_bytes\x18\x01 \x01(\x03R\fmaxFileBytes\x12'\n" +
 	"\x0ftrash_retention\x18\x03 \x01(\tR\x0etrashRetentionJ\x04\b\x02\x10\x03R\x13quota_storage_bytes\":\n" +
@@ -1354,6 +1365,7 @@ func file_cloud_v1_runtime_settings_proto_init() {
 		return
 	}
 	file_cloud_v1_runtime_settings_proto_msgTypes[0].OneofWrappers = []any{}
+	file_cloud_v1_runtime_settings_proto_msgTypes[1].OneofWrappers = []any{}
 	file_cloud_v1_runtime_settings_proto_msgTypes[9].OneofWrappers = []any{
 		(*UpdateRuntimeSettingsRequest_Account)(nil),
 		(*UpdateRuntimeSettingsRequest_Agent)(nil),

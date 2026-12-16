@@ -29,7 +29,7 @@ func TestAccountAPIKeyCreation(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = store.Close() })
 		service := Service{DB: store, Config: config.Env{
-			Registration: true, SessionTTL: time.Hour, Nostr: true, SecretsConfigKey: testutil.SecretsConfigKey,
+			Registration: true, Nostr: true, SecretsConfigKey: testutil.SecretsConfigKey,
 		}}
 		owner, err := service.Register(ctx, "signup@example.test", oidcFixturePassword)
 		if err != nil {

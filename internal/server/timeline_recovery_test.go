@@ -3,11 +3,9 @@ package server
 import (
 	"log/slog"
 	"testing"
-	"time"
 
 	"clara/internal/agent"
 	"clara/internal/auth"
-	"clara/internal/config"
 	"clara/internal/db/ent/submission"
 	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -18,7 +16,7 @@ import (
 func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
 		ctx := t.Context()
-		accounts := auth.Service{DB: database, Config: config.Env{SessionTTL: time.Hour}}
+		accounts := auth.Service{DB: database}
 		owner := seedServerAccount(t, ctx, database, "edit-retry@example.test", false)
 		token, err := accounts.Issue(ctx, owner.ID)
 		if err != nil {

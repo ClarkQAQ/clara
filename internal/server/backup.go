@@ -164,7 +164,14 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 		if err != nil {
 			return err
 		}
-		file.Runtime = &backupRuntimeSettings{Account: value.Account, Agent: backupAgentSettings{Agent: value.Agent}, Storage: backupStorageSettings{Storage: value.Storage}}
+		file.Runtime = &backupRuntimeSettings{
+			Account: backupAccountSettings{Account: value.Account},
+			Agent: backupAgentSettings{
+				MaxConcurrentTurns: value.Agent.MaxConcurrentTurns, QuotaConcurrentTurns: value.Agent.QuotaConcurrentTurns,
+				TickEnabled: &value.Agent.TickEnabled, TickInterval: &value.Agent.TickInterval,
+			},
+			Storage: backupStorageSettings{Storage: value.Storage},
+		}
 		*counts = append(*counts, backupCounts{Section: backupRuntime, Total: 1})
 	}
 	if slices.Contains(sections, backupCatalog) {
@@ -172,6 +179,7 @@ func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []
 		if err != nil {
 			return err
 		}
+		catalog.PaymentVersion = nil
 		file.Catalog = &catalog
 		*counts = append(*counts, backupCounts{Section: backupCatalog, Total: 1})
 	}
@@ -462,7 +470,7 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	if file.Runtime != nil {
 		value := file.Runtime
 		candidate := runtimesettings.Values{Revision: plan.runtimeBefore.Revision,
-			Account: value.Account, Agent: value.Agent.Agent, Storage: value.Storage.Storage}
+			Account: value.Account.Account, Agent: value.Agent.restore(plan.runtimeBefore.Agent), Storage: value.Storage.Storage}
 		plan.runtimeAfter, err = candidate.Normalized()
 		if err != nil {
 			detail, _ := apperror.Details(err)
@@ -473,6 +481,7 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 	if file.Catalog != nil {
 		plan.catalogAfter = file.Catalog.Clone()
 		plan.catalogAfter.Revision = plan.catalogBefore.Revision
+		plan.catalogAfter.PaymentVersion = plan.catalogBefore.PaymentVersion
 		if err := plan.catalogAfter.Normalize(); err != nil {
 			detail, _ := apperror.Details(err)
 			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupCatalog, Reason: detail.Reason, Params: detail.Params, Blocking: true})

@@ -10,22 +10,26 @@ enum NostrAdmission {
   NOSTR_ADMISSION_PHONE_VERIFIED = 2;
 }
 
-// RuntimeAccountSettings configures account registration, session lifetime and Nostr admission.
+// RuntimeAccountSettings configures account registration and Nostr admission.
 message RuntimeAccountSettings {
   bool registration = 1;
-  // Go duration string, such as 720h.
-  string session_ttl = 2;
+  reserved 2;
+  reserved "session_ttl";
   // Omit in an update to preserve the current requirement.
   optional NostrAdmission nostr_admission = 3;
 }
 
-// RuntimeAgentSettings configures deployment concurrency and per-account Agent quotas.
+// RuntimeAgentSettings configures concurrency and personal Agent heartbeats.
 message RuntimeAgentSettings {
   int64 max_concurrent_turns = 1;
   // Zero means unlimited.
   int64 quota_concurrent_turns = 2;
   reserved 3;
   reserved "quota_tokens_per_month";
+  // Omit either heartbeat field in an update to preserve its current value.
+  optional bool tick_enabled = 4;
+  // Go duration string, at least 1ms.
+  optional string tick_interval = 5;
 }
 
 // RuntimeStorageSettings configures file limits and trash retention.

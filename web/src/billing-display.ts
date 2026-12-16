@@ -43,9 +43,7 @@ export function effectivePlan(overview?: BillingOverview) {
 }
 
 export function planLabel(overview?: BillingOverview) {
-  const plan = effectivePlan(overview)
-  if (!plan) return
-  return plan === overview?.defaultPlan ? plan.name + '（默认）' : plan.name
+  return effectivePlan(overview)?.name
 }
 
 export function nextBillingUpdate(overview: BillingOverview) {
@@ -64,13 +62,10 @@ const currencyTemplates = new Map([
 
 export function billingAmountLabel(amount: string | undefined, currency: string) {
   if (!amount) return '—'
-  const template = currencyTemplates.get(currency)
-  if (template) {
-    const negative = amount.startsWith('-')
-    const digits = negative ? amount.slice(1) : amount
-    return `${negative ? '-' : ''}${template.prefix}${digits}${template.suffix}`
-  }
-  return currency ? `${amount} ${currency}` : amount
+  const {prefix, suffix} = currencyTemplates.get(currency) ?? {prefix: '', suffix: currency ? ' ' + currency : ''}
+  const negative = amount.startsWith('-')
+  const digits = negative ? amount.slice(1) : amount
+  return `${negative ? '-' : ''}${prefix}${digits}${suffix}`
 }
 
 export function billingUnits(amount: string) {

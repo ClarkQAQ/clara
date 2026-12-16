@@ -32,7 +32,7 @@ type destination struct {
 }
 
 func (d destination) binding() [32]byte {
-	raw, _ := json.Marshal([]any{d.candidate, d.upstream.BaseURL, d.upstream.APIKey, d.upstream.Headers, d.params})
+	raw, _ := json.Marshal([]any{d.candidate, d.upstream.BaseURL, d.upstream.Protocol, d.upstream.APIKey, d.upstream.Headers, d.params})
 	return sha256.Sum256(raw)
 }
 
@@ -52,7 +52,9 @@ func (s *Service) destination(ctx context.Context, candidate Candidate, family s
 		return out, ErrRoute
 	}
 	protocol := channel.Protocols[0]
-	if slices.Contains(channel.Protocols, family) {
+	if selected := channel.ModelProtocols[candidate.Model]; selected != "" {
+		protocol = selected
+	} else if slices.Contains(channel.Protocols, family) {
 		protocol = family
 	}
 	keys := enabledKeys(channel, candidate.KeyID)

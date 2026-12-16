@@ -50,7 +50,7 @@ func TestTickResidentMaintainsHomeGreetingsWhenUseful(t *testing.T) {
 	if err := scope.Write(ctx, "one", blob.HomeGreetingsPath, []byte(previous+"\n"+keep+"\n"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	at += s.agentTickInterval().Milliseconds()
+	at += s.Limits().TickInterval.Milliseconds()
 	for _, tick := range []struct {
 		key  string
 		edit bool

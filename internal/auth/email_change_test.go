@@ -33,7 +33,7 @@ func verifyEmailChange(t *testing.T, cfg entstore.Config) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{Registration: true, SessionTTL: time.Hour, SecretsConfigKey: testutil.SecretsConfigKey}}
+	service := Service{DB: store, Config: config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}}
 	const (
 		oldEmail = "old@example.test"
 		newEmail = "new@example.test"

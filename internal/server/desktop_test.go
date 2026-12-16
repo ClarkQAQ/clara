@@ -26,7 +26,7 @@ func TestDesktopReverseConnection(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		cfg := config.Env{SessionTTL: time.Hour}
+		cfg := config.Env{}
 		authentication := auth.Service{DB: store, Config: cfg}
 		site := httptest.NewServer((&Server{Auth: authentication}).Handler(cfg))
 		defer site.Close()

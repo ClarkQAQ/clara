@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { formatAccountTime, shortDateTime } from './account-time'
-import { readBillingCatalog } from './admin-billing'
-import { inputTerm } from './admin-billing-values'
+import { catalogTiers, readBillingCatalog } from './admin-billing'
 import { AdminRefreshButton, type AdminHeading } from './admin-components'
-import { SubscriptionDuration } from './admin-settings-inputs'
 import { billingAmountPattern, settingInteger } from './admin-settings-values'
 import { api } from './api'
 import { billingAmountLabel } from './billing-display'
@@ -14,7 +12,10 @@ import { useErrorReporter } from './error-provider'
 import { DisplayError } from './errors'
 import { Switch } from './form-controls'
 import { CheckIcon, CopyIcon, PlusIcon } from './openai-icons'
-import { DataTable, EditDialog, field, Filters, Pager, PanelStatus, RowActions, timeValue, usePagination, usePanel } from './panels'
+import {
+  DataTable, EditDialog, field, Filters, ListContinuation, ListStatus, mergeListRows, PanelStatus,
+  RowActions, timeValue, usePagedList, usePanel,
+} from './panels'
 import { usePreferences } from './preferences'
 import type { BillingCatalog, RedemptionCode } from './rpc/cloud/v1/billing_pb'
 import { StatusLabel } from './settings-components'
@@ -51,12 +52,17 @@ export function AdminRedemptionCodes({heading}: {heading: AdminHeading}) {
   const [toggle, setToggle] = useState<RedemptionCode>()
   const [history, setHistory] = useState<RedemptionCode>()
   const {timezone} = usePreferences()
-  const page = usePagination(0n)
   const catalog = usePanel(readBillingCatalog)
-  const panel = usePanel(signal => api.listRedemptionCodes({search, before: page.cursor}, {signal}), search + ':' + page.cursor)
+  const panel = usePagedList({
+    key: search, first: 0n,
+    load: (before, signal) => api.listRedemptionCodes({search, before}, {signal}),
+    next: page => page.nextBefore,
+    merge: (current, page, mode) => ({...page, codes: mergeListRows(current.codes, page.codes, mode, item => item.code)}),
+  })
+  const tiers = catalogTiers(catalog.data)
   function describe(item: RedemptionCode) {
-    const tier = catalog.data?.tiers.find(tier => tier.id === item.tierId)
-    return item.tierId ? (tier?.name || item.tierId) + ' · ' + termLabel(item.duration)
+    const tier = tiers.find(tier => tier.id === item.tierId)
+    return item.tierId ? [tier?.name || item.tierId, termLabel(item.duration) || tier?.term].filter(Boolean).join(' · ')
       : billingAmountLabel(item.amount, catalog.data?.currency ?? '')
   }
   return <>
@@ -64,11 +70,15 @@ export function AdminRedemptionCodes({heading}: {heading: AdminHeading}) {
       <AdminRefreshButton refresh={() => {void catalog.refresh(); void panel.refresh()}} />
       <button type="button" className="primary" disabled={!catalog.data} onClick={() => setCreating(true)}><PlusIcon />新建兑换码</button>
     </>)}
-    <Filters variant="workspace" apply={form => {setSearch(field(form, 'search')); page.reset()}}>
+    <Filters variant="workspace" apply={form => {
+      const value = field(form, 'search')
+      if (value === search) void panel.refresh()
+      else setSearch(value)
+    }}>
       <label>搜索兑换码<input name="search" type="search" /></label>
     </Filters>
     {catalog.error && <PanelStatus {...catalog} />}
-    <PanelStatus {...panel} />
+    <ListStatus {...panel} columns={6} />
     {panel.data && <DataTable label="兑换码列表" variant="workspace" columns={['兑换码', '兑换内容', '已用 / 总次数', '有效期至', '状态', '操作']}
       rows={panel.data.codes.map(item => ({
         id: item.code, cells: [
@@ -82,12 +92,10 @@ export function AdminRedemptionCodes({heading}: {heading: AdminHeading}) {
           ]} />,
         ],
       }))} />}
-    <Pager variant="workspace" previous={page.previous}
-      next={panel.data?.nextBefore ? () => page.next(panel.data!.nextBefore) : undefined} />
+    <ListContinuation {...panel} columns={6} />
     {creating && catalog.data && <NewCode catalog={catalog.data} close={() => setCreating(false)} created={item => {
       setResult(item)
-      if (page.cursor) page.reset()
-      else void panel.refresh()
+      void panel.refresh()
     }} />}
     {result && <Dialog title="已创建兑换码" close={() => setResult(undefined)}>
       <div className="billing-code-result">
@@ -124,7 +132,7 @@ function NewCode({catalog, close, created}: {catalog: BillingCatalog; close: () 
   const {timezone} = usePreferences()
   const [kind, setKind] = useState('balance')
   const [expires, setExpires] = useState(false)
-  const tiers = catalog.tiers.filter(tier => !tier.archived)
+  const tiers = catalogTiers(catalog).filter(tier => !tier.archived)
   const [tierId, setTierId] = useState(tiers[0]?.id ?? '')
   const tier = kind === 'subscription' ? tiers.find(tier => tier.id === tierId) : undefined
   return <EditDialog title="新建兑换码" close={close} submit="创建" save={async form => {
@@ -134,7 +142,6 @@ function NewCode({catalog, close, created}: {catalog: BillingCatalog; close: () 
     if (expires && expiresAt <= Date.now()) throw new DisplayError('请选择晚于当前时间的截止时间')
     const {code} = await api.createRedemptionCode({code: {
       code: field(form, 'code'), tierId: tier?.id, amount, expiresAt,
-      duration: tier ? inputTerm(form, 'duration', '订阅时长') : '',
       maxUses: form.has('maxUses') ? settingInteger(field(form, 'maxUses'), '总次数', 1n) : 0n,
       perAccount: form.has('perAccount') ? settingInteger(field(form, 'perAccount'), '每人次数', 1n) : 0n,
     }})
@@ -147,11 +154,10 @@ function NewCode({catalog, close, created}: {catalog: BillingCatalog; close: () 
         <option value="balance">余额</option><option value="subscription" disabled={!tiers.length}>订阅</option>
       </select></label>
       {tier ? <label>订阅档位<select value={tierId} onChange={event => setTierId(event.target.value)}>
-        {tiers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        {tiers.map(item => <option key={item.id} value={item.id}>{item.name} · {item.term}</option>)}
       </select></label> : <label>兑换金额{catalog.currency && '（' + catalog.currency + '）'}
         <input required name="amount" inputMode="decimal" pattern={billingAmountPattern} /></label>}
     </div>
-    {tier && <SubscriptionDuration key={tier.id} name="duration" label="订阅时长" value={tier.defaultDuration} />}
     <div className="panel-repeat">
       <LimitField name="maxUses" label="总次数" />
       <LimitField name="perAccount" label="每人次数" />

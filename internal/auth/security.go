@@ -31,8 +31,8 @@ func sessionDigest(authorization string) string {
 }
 
 func findSecuritySession(ctx context.Context, db *ent.Client, id string) (*ent.Account, *ent.Session, error) {
-	row, err := db.Session.Query().Where(session.IDEQ(id), session.ExpiresAtGT(time.Now().UnixMilli()),
-		session.HasAccountWith(account.DisabledEQ(false))).WithAccount().Only(ctx)
+	row, err := db.Session.Query().Where(session.IDEQ(id), session.HasAccountWith(account.DisabledEQ(false))).
+		WithAccount().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil, ErrCredentials
 	}

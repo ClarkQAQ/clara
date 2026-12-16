@@ -74,7 +74,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	cfg := config.Env{DataRoot: t.TempDir(), SessionTTL: time.Hour}
+	cfg := config.Env{DataRoot: t.TempDir()}
 	database, err := testutil.Open(ctx, cfg.DataRoot)
 	if err != nil {
 		t.Fatal(err)

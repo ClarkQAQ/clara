@@ -2,15 +2,17 @@ import { create } from '@bufbuild/protobuf'
 import { expect, test } from 'bun:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { adminPlanLabel } from './src/admin-billing-values'
 import { createModelPriceDraft, createTimeRangeDraft, modelPriceInput } from './src/admin-model-pricing-values'
 import { billingDurationSetting } from './src/admin-settings-values'
-import { inputTerm, moveTier, saveTier, subscriptionInput, validateSubscription } from './src/admin-billing-values'
-import { BillingCatalogSchema, BillingOverviewSchema, SubscriptionTierSchema } from './src/rpc/cloud/v1/billing_pb'
+import { usagePeriod } from './src/usage-chart'
+import { UsageDaySchema } from './src/rpc/cloud/v1/observability_pb'
+import { BillingCatalogSchema, BillingOverviewSchema, SubscriptionPlanSchema } from './src/rpc/cloud/v1/billing_pb'
 import {
   billingAmountLabel, billingBalanceLabel, billingUnits, effectivePlan, nextBillingUpdate, planLabel,
   requestSourceLabel, requestUsageLabel, subscriptionEndLabel, toolQuantityLabel, topupSavings,
 } from './src/billing-display'
-import { SubscriptionCard } from './src/subscription-card'
+import { Storefront, SubscriptionCard, termLabel, tierPurchase } from './src/subscription-card'
 import { ModelPriceSchema } from './src/rpc/cloud/v1/models_pb'
 
 test('tool usage is shown with its own units and keeps model token counts separate', () => {
@@ -81,95 +83,6 @@ test('all-day model pricing does not save the time range draft', () => {
   expect(modelPriceInput(draft)?.weeklySchedule?.rules[0].timeRanges).toEqual(timeRanges)
 })
 
-test('tier editing preserves IDs and exact amounts with independent reset periods and purchase terms', () => {
-  const draft = create(SubscriptionTierSchema, {
-    id: 'pro', name: ' 专业版 ', published: true,
-    offers: [{id: 'month', name: '月付', price: '19.90'}, {id: 'forever', name: '终身', price: '300'}],
-    windows: [
-      {id: 'short', name: '短周期', amount: '0.00000000000001'},
-      {id: 'weekly', name: '每周', amount: '9007199254740993.50'},
-    ],
-    rights: {personalAgent: true, modelIds: ['private']},
-  })
-  const form = new FormData()
-  for (const [name, amount, unit] of [
-    ['duration', '30', 'd'], ['monthTerm', '31', 'd'], ['shortPeriod', '5', 'h'], ['weeklyPeriod', '7', 'd'], ['storage', '1.5', 'G'],
-  ]) {
-    form.set(name, amount)
-    form.set(name + 'Unit', unit)
-  }
-  form.set('foreverTermPermanent', 'on')
-  const input = subscriptionInput(draft, form)
-  validateSubscription(input)
-  expect(input).toMatchObject({
-    id: 'pro', name: '专业版', defaultDuration: '2592000000000000ns', published: true,
-    offers: [
-      {id: 'month', name: '月付', duration: '2678400000000000ns', price: '19.90'},
-      {id: 'forever', name: '终身', duration: 'unlimited', price: '300'},
-    ],
-    windows: [
-      {id: 'short', name: '短周期', period: '18000000000000ns', amount: '0.00000000000001'},
-      {id: 'weekly', name: '每周', period: '604800000000000ns', amount: '9007199254740993.50'},
-    ],
-    rights: {personalAgent: true, storageBytes: 1610612736n, modelIds: ['private']},
-  })
-  expect(draft.name).toBe(' 专业版 ')
-})
-
-test('permanent terms and unlimited or balance-only model usage stay independent', () => {
-  const draft = create(SubscriptionTierSchema, {id: 'basic', name: '标准版', windows: [{id: 'week', name: '每周', amount: '10'}]})
-  const form = new FormData()
-  form.set('durationPermanent', 'on')
-  form.set('weekPeriod', '7')
-  form.set('weekPeriodUnit', 'd')
-  expect(inputTerm(form, 'duration', '订阅时长')).toBe('unlimited')
-  expect(subscriptionInput(draft, form)).toMatchObject({
-    defaultDuration: 'unlimited', unlimited: false,
-    windows: [{id: 'week', name: '每周', period: '604800000000000ns', amount: '10'}],
-  })
-  expect(subscriptionInput({...draft, balanceOnly: true}, form).windows).toEqual([])
-  expect(subscriptionInput({...draft, unlimited: true}, form).windows).toEqual([])
-  expect(() => validateSubscription({...draft, windows: []})).toThrow('请添加周期额度')
-})
-
-test('publishing without offers is valid but configured offers still need a price', () => {
-  const tier = create(SubscriptionTierSchema, {id: 'free', name: '免费', published: true, defaultDuration: 'unlimited', balanceOnly: true})
-  validateSubscription(tier)
-  const catalog = saveTier(create(BillingCatalogSchema), tier, true)
-  expect(catalog.defaultTierId).toBe('free')
-  expect(catalog.tiers[0]).toMatchObject({published: true, offers: []})
-  const invalid = create(SubscriptionTierSchema, {...tier, offers: [{name: '月付', price: '0'}]})
-  expect(() => validateSubscription(invalid)).toThrow('请为每个购买期限填写名称和大于零的售价')
-})
-
-test('moving and archiving a default tier preserves unrelated catalog entries', () => {
-  const catalog = create(BillingCatalogSchema, {
-    revision: 7n, defaultTierId: 'pro', topups: [{id: 'credit', price: '50', amount: '60'}],
-    tiers: [{id: 'basic'}, {id: 'legacy', archived: true}, {id: 'pro'}],
-  })
-  const moved = moveTier(catalog, catalog.tiers[2], -1)
-  expect(moved.tiers.map(item => item.id)).toEqual(['pro', 'legacy', 'basic'])
-  expect(moved.defaultTierId).toBe('pro')
-  const archived = saveTier(moved, {...moved.tiers[0], archived: true})
-  expect(archived.defaultTierId).toBe('')
-  expect(archived.topups).toEqual(catalog.topups)
-  expect(archived.revision).toBe(7n)
-  expect(catalog.tiers[2].archived).toBe(false)
-  expect(catalog.defaultTierId).toBe('pro')
-  expect(saveTier(archived, {...archived.tiers[0], archived: false}).defaultTierId).toBe('')
-})
-
-test('an unpublished tier can replace or clear the default without changing other tiers', () => {
-  const catalog = create(BillingCatalogSchema, {defaultTierId: 'pro', tiers: [{id: 'pro', published: true}]})
-  const free = create(SubscriptionTierSchema, {id: 'free', balanceOnly: true, rights: {storageDisabled: true}})
-  const updated = saveTier(catalog, free, true)
-  expect(updated.defaultTierId).toBe('free')
-  expect(updated.tiers[0]).toEqual(catalog.tiers[0])
-  expect(saveTier(updated, {...free, name: '入门'}).defaultTierId).toBe('free')
-  expect(saveTier(updated, updated.tiers[0], false).defaultTierId).toBe('free')
-  expect(saveTier(updated, free, false).defaultTierId).toBe('')
-})
-
 test('default allowances apply only without an active subscription and ignore subscription dates', () => {
   const overview = create(BillingOverviewSchema, {
     subscription: {tierId: 'pro', name: '专业', active: true, endsAt: 5000n, windows: [{resetsAt: 7000n}]},
@@ -177,28 +90,18 @@ test('default allowances apply only without an active subscription and ignore su
   })
   expect(effectivePlan(overview)).toBe(overview.subscription)
   expect(planLabel(overview)).toBe('专业')
+  expect(adminPlanLabel(overview)).toBe('专业')
   expect(nextBillingUpdate(overview)).toBe(5000)
   overview.subscription!.active = false
   expect(effectivePlan(overview)).toBe(overview.defaultPlan)
-  expect(planLabel(overview)).toBe('入门（默认）')
+  expect(planLabel(overview)).toBe('入门')
+  expect(adminPlanLabel(overview)).toBe('入门（默认）')
   expect(nextBillingUpdate(overview)).toBe(6000)
   overview.defaultPlan = undefined
   expect(effectivePlan(overview)).toBeUndefined()
   expect(planLabel(overview)).toBeUndefined()
+  expect(adminPlanLabel(overview)).toBeUndefined()
   expect(nextBillingUpdate(overview)).toBe(Infinity)
-})
-
-test('tier cards distinguish disabled, limited and unlimited storage and keep purchase actions above benefits', () => {
-  const render = (storageDisabled: boolean, storageBytes: bigint) => {
-    const tier = create(SubscriptionTierSchema, {balanceOnly: true, rights: {storageDisabled, storageBytes}})
-    return renderToStaticMarkup(createElement(SubscriptionCard, {tier, currency: 'CNY', footer: '编辑'}, '购买'))
-  }
-  const disabled = render(true, 0n)
-  expect(disabled).not.toContain('存储空间')
-  expect(disabled.indexOf('购买')).toBeLessThan(disabled.indexOf('按余额计费'))
-  expect(disabled.indexOf('编辑')).toBeGreaterThan(disabled.indexOf('按余额计费'))
-  expect(render(false, 1024n)).toContain('1 KB 存储空间')
-  expect(render(false, 0n)).toContain('不限容量 存储空间')
 })
 
 test('billing expiry shows a permanent term and keeps finite times in the account timezone', () => {
@@ -232,4 +135,67 @@ test('balance labels round to cents and omit trailing zeroes', () => {
   expect(billingBalanceLabel('9007199254740993.995', 'CNY')).toBe('9007199254740994 \u5143')
   expect(billingBalanceLabel('12.345', 'JPY')).toBe('12.35 JPY')
   expect(billingBalanceLabel(undefined, 'CNY')).toBe('—')
+})
+
+test('admin previews show actual rights unless custom benefits replace them and keep the footer last', () => {
+  const plan = create(SubscriptionPlanSchema, {
+    name: 'Basic', term: 'unlimited', tiers: [
+      {id: 'a', label: '小', balanceOnly: true, rights: {storageDisabled: true}},
+      {id: 'b', label: '大', rights: {storageBytes: 1024n, modelIds: ['basic', 'paid']}},
+      {id: 'c', label: '不限', rights: {storageBytes: 0n}},
+      {id: 'd', label: '专属', unlimited: true, benefits: [{icon: 'brain', text: '增强记忆'}, {icon: 'unknown', text: '自定义权益'}]},
+    ], notes: [{text: '底注', linkText: '详情', url: 'https://example.com/terms'}],
+  })
+  const render = (tierId: string) => renderToStaticMarkup(createElement(SubscriptionCard, {plan, tierId, currency: 'CNY', footer: '编辑'}))
+  expect(render('a')).not.toContain('存储空间')
+  expect(render('a')).toMatch(/永久.*按余额计费.*底注.*href="https:\/\/example.com\/terms".*详情.*编辑/s)
+  expect(render('b')).toContain('1 KB 存储空间')
+  expect(render('b')).toContain('可用模型 · basic、paid')
+  expect(render('c')).not.toContain('可用模型')
+  expect(render('c')).toContain('不限容量 存储空间')
+  expect(render('d')).toMatch(/增强记忆.*自定义权益/s)
+  expect(render('d')).not.toContain('不限使用额度')
+})
+
+test('storefront selects the active tier and initially groups all other plans behind one action', () => {
+  const catalog = create(BillingCatalogSchema, {currency: 'USD', plans: [
+    {id: 'free', name: 'Free', term: 'unlimited', tiers: [{id: 'f'}]},
+    {id: 'pro', name: 'Pro', term: 'monthly', headline: '前沿智能', description: '更多功能', tiers: [
+      {id: 'small', label: '100', price: '100', balanceOnly: true},
+      {id: 'large', label: '200', price: '200', unlimited: true},
+    ]},
+  ]})
+  const overview = create(BillingOverviewSchema, {subscription: {tierId: 'large', active: true}})
+  const render = () => renderToStaticMarkup(createElement(Storefront, {catalog, overview, buy() {}}))
+  expect(render()).toMatch(/aria-current="true".*aria-pressed="true">200.*前沿智能.*更多功能.*你的当前套餐.*US\$.*<strong>200<\/strong> \/ 月.*不限使用额度.*查看所有套餐/s)
+  expect(render()).not.toContain('Free')
+  expect(render()).not.toContain('按余额计费')
+  overview.subscription!.active = false
+  expect(render()).toMatch(/Free.*暂不可购买.*Pro.*开通 Pro 100.*按余额计费/s)
+  expect(render()).not.toContain('查看所有套餐')
+  expect(tierPurchase(catalog.plans[1].tiers[1])).toEqual({tierId: 'large', offerId: 'large'})
+  expect(termLabel('monthly')).toBe('月付')
+  expect(termLabel('720h')).toBe('30 天')
+})
+
+test('a priced default remains purchasable and an unpriced default has no checkout action', () => {
+  const catalog = create(BillingCatalogSchema, {currency: 'CNY', plans: [
+    {name: '基础', term: 'monthly', tiers: [{id: 'a', price: '8', offers: [{id: 'old'}]}]},
+  ]})
+  const overview = create(BillingOverviewSchema, {defaultPlan: {tierId: 'a'}})
+  const render = () => renderToStaticMarkup(createElement(Storefront, {catalog, overview, buy() {}}))
+  expect(render()).toMatch(/开通 基础.*¥.*<strong>8<\/strong>/s)
+  expect(tierPurchase(catalog.plans[0].tiers[0])).toEqual({tierId: 'a', offerId: 'old'})
+  catalog.plans[0].tiers[0].price = ''
+  expect(render()).toContain('你的当前套餐')
+  expect(render()).not.toContain('<button')
+})
+
+test('usage chart takes the last calendar days and sums exact numbers for each metric', () => {
+  const days = Array.from({length: 8}, (_, index) => create(UsageDaySchema, {
+    count: BigInt(index + 1), tokens: index ? 9007199254740993n : 0n,
+  }))
+  expect(usagePeriod(days, 7, 'count')).toEqual({values: days.slice(1), maximum: 8n, total: 35n})
+  expect(usagePeriod(days, 30, 'tokens').total).toBe(7n * 9007199254740993n)
+  expect(usagePeriod([], 7, 'tokens')).toEqual({values: [], maximum: 0n, total: 0n})
 })

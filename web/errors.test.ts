@@ -31,8 +31,8 @@ test('localizes Connect details before status and keeps identity verification ma
   expect(isFormError(error)).toBe(true)
   expect(errorReason(new ConnectError(errorMessage(error), Code.FailedPrecondition))).toBe('')
 
-  const duration = connectFailure(Code.InvalidArgument, 'duration_invalid', {field: 'session_ttl'})
-  expect(errorMessage(duration)).toStartWith('\u767B\u5F55\u4F1A\u8BDD\u6709\u6548\u671F')
+  const duration = connectFailure(Code.InvalidArgument, 'duration_invalid', {field: 'trash_retention'})
+  expect(errorMessage(duration)).toBe('回收站保留时长须为带单位的正数')
 })
 
 test('falls back to Chinese status messages and hides unknown server and browser diagnostics', () => {
@@ -42,6 +42,8 @@ test('falls back to Chinese status messages and hides unknown server and browser
   )
   expect(errorMessage(new Error(diagnostic))).not.toContain(diagnostic)
   expect(errorMessage(new DisplayError('Local UI message'))).toBe('Local UI message')
+  expect(errorMessage(connectFailure(Code.Unauthenticated, 'credentials_invalid'))).toBe('登录信息无效')
+  expect(errorMessage(httpFailure(401))).toBe('登录信息无效')
   expect(errorMessage(new DOMException('Canceled', 'AbortError'))).toBe('')
   expect(errorMessage(connectFailure(Code.Canceled, 'security_verification_required'))).toBe('')
 })

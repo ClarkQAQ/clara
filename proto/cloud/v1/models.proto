@@ -77,6 +77,14 @@ message ModelChannel {
   optional string parameters_json = 9;
   // Whether the service has saved custom request parameters for this channel.
   bool has_parameters = 10;
+  // Omit on update to keep valid overrides. Send an empty message to clear them.
+  ModelChannelProtocols model_protocols = 11;
+}
+
+// Missing models follow the channel's protocol negotiation.
+message ModelChannelProtocols {
+  // Upstream model ID to an enabled channel protocol (responses or completions).
+  map<string, string> overrides = 1;
 }
 
 // ModelCandidate is an ordered upstream configuration for a managed model.
@@ -189,7 +197,7 @@ message ManagedModel {
   string active_key_id = 15;
   // Current available targets resolved by the server. Omitted when none are available.
   RoutingOption active_target = 16;
-  // Require a subscription granting access to this model.
+  // Require an active subscription or a default tier. Tier model restrictions still apply.
   bool subscription_only = 17;
 }
 
@@ -334,6 +342,18 @@ message RevealModelChannelValueRequest {
 message RevealModelChannelValueResponse {
   // Original key or custom request header value.
   string value = 1;
+}
+
+message RevealModelChannelValuesRequest {
+  string channel_id = 1;
+}
+
+// Saved values for one model channel editor.
+message RevealModelChannelValuesResponse {
+  // Key ID to original credential value.
+  map<string, string> keys = 1;
+  // Canonical request header name to original value.
+  map<string, string> headers = 2;
 }
 
 // SwitchManagedModelUpstreamRequest switches the manual routing target against a specific model version.

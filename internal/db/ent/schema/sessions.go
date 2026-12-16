@@ -21,7 +21,6 @@ func (Session) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("digest").NotEmpty(),
 		field.String("account_id"),
-		field.Int64("expires_at"),
 		field.String("origin_id").Default(""),
 		field.String("nostr_pubkey").Default(""),
 		field.Int64("security_verified_at").Default(0),
@@ -46,7 +45,6 @@ func (Session) Edges() []ent.Edge {
 
 func (Session) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("expires_at").StorageKey("sessions_expiry"),
 		index.Fields("account_id").StorageKey("sessions_account"),
 		index.Fields("account_id", "desktop", "client_id").Unique().StorageKey("sessions_account_client").
 			Annotations(entsql.IndexWhere("client_id <> '' AND origin_id = ''")),

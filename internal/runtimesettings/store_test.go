@@ -13,6 +13,7 @@ import (
 	"clara/internal/audit"
 	"clara/internal/db/ent"
 	"clara/internal/db/entstore"
+	"clara/internal/testutil/postgresfixture"
 )
 
 func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {
@@ -25,13 +26,83 @@ func openDatabase(t *testing.T, cfg entstore.Config) *entstore.Store {
 	return db
 }
 
+func TestTickIntervalMigration(t *testing.T) {
+	t.Run("SQLite", func(t *testing.T) { checkTickIntervalMigration(t, "") })
+	t.Run("PostgreSQL", func(t *testing.T) { checkTickIntervalMigration(t, postgresfixture.DSN(t)) })
+}
+
+func checkTickIntervalMigration(t *testing.T, dsn string) {
+	ctx := t.Context()
+	cfg := entstore.Config{DataRoot: t.TempDir(), DatabaseURL: dsn}
+	db := openDatabase(t, cfg)
+	initial, err := OpenWithLegacyTickInterval(ctx, db, "45m")
+	if err != nil || !initial.Agent().TickEnabled || initial.Agent().TickInterval != 45*time.Minute {
+		t.Fatalf("first launch: %v, %v", initial, err)
+	}
+	if err := db.RuntimeSetting.UpdateOneID(singletonID).SetRegistration(false).SetRevision(7).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	driver := "pgx"
+	if dsn == "" {
+		driver, dsn = "sqlite", filepath.Join(cfg.DataRoot, entstore.SQLiteFilename)
+	}
+	legacy, err := sql.Open(driver, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer legacy.Close()
+	for _, field := range []string{"tick_enabled", "tick_interval_ns"} {
+		if _, err := legacy.ExecContext(ctx, "ALTER TABLE runtime_settings DROP COLUMN "+field); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db = openDatabase(t, cfg)
+	for _, invalid := range []string{"bad", "0s", "999us"} {
+		if _, err := OpenWithLegacyTickInterval(ctx, db, invalid); err == nil {
+			t.Fatalf("accepted invalid legacy interval %q", invalid)
+		}
+	}
+	upgraded, err := OpenWithLegacyTickInterval(ctx, db, "10m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Defaults()
+	want.Revision = 7
+	want.Account.Registration = false
+	want.Agent.TickInterval = 10 * time.Minute
+	if upgraded.Current() != want {
+		t.Fatalf("unexpected migrated settings: %+v", upgraded.Current())
+	}
+	saved, err := upgraded.Update(ctx, audit.Actor{Identity: "admin"}, 7, func(next *Values) error {
+		next.Agent.TickEnabled = false
+		next.Agent.TickInterval = time.Millisecond
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db = openDatabase(t, cfg)
+	for _, stale := range []string{"10m", "invalid", ""} {
+		reopened, err := OpenWithLegacyTickInterval(ctx, db, stale)
+		if err != nil || reopened.Current() != saved {
+			t.Fatalf("restart with %q: %v, %v", stale, reopened, err)
+		}
+	}
+}
+
 func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	ctx := t.Context()
 	cfg := entstore.Config{DataRoot: t.TempDir()}
 	db := openDatabase(t, cfg)
 	initial := Defaults()
 	initial.Account.Registration = false
-	initial.Account.SessionTTL = 21*time.Hour + 15*time.Minute
+	initial.Account.NostrAdmission = NostrAdmissionCustodied
 	settings, err := OpenWithDefaults(ctx, db, initial)
 	if err != nil {
 		t.Fatal(err)
@@ -61,9 +132,9 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	}
 	current := settings.Current()
 	current.Agent.QuotaConcurrentTurns = 3
-	updated.Account.SessionTTL = time.Hour
+	updated.Account.NostrAdmission = NostrAdmissionOff
 	callbackValue.Account.Registration = false
-	if snapshot := settings.Current(); snapshot.Agent.QuotaConcurrentTurns != 0 || snapshot.Account.SessionTTL != initial.Account.SessionTTL || !snapshot.Account.Registration {
+	if snapshot := settings.Current(); snapshot.Agent.QuotaConcurrentTurns != 0 || snapshot.Account.NostrAdmission != NostrAdmissionPhoneVerified || !snapshot.Account.Registration {
 		t.Fatalf("caller modified the published settings: %+v", snapshot)
 	}
 
@@ -165,8 +236,12 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 		name   string
 		change func(*Values)
 	}{
-		{"session timeout", func(v *Values) { v.Account.SessionTTL = time.Millisecond - 1 }},
+		{"Nostr admission", func(v *Values) { v.Account.NostrAdmission = -1 }},
 		{"global concurrency", func(v *Values) { v.Agent.MaxConcurrentTurns = 0 }},
+		{"disabled heartbeat interval", func(v *Values) {
+			v.Agent.TickEnabled = false
+			v.Agent.TickInterval = time.Millisecond - 1
+		}},
 		{"trash retention", func(v *Values) { v.Storage.TrashRetention = time.Millisecond - 1 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

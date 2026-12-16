@@ -20,7 +20,7 @@ func checkBillingMigration(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RuntimeSetting.Create().SetID(1).SetRegistration(true).SetRevision(5).SetSessionTTLNs(123456789).
+	if err := store.RuntimeSetting.Create().SetID(1).SetRegistration(true).SetRevision(5).
 		SetMaxConcurrentTurns(6).SetQuotaConcurrentTurns(3).SetMaxFileBytes(100).SetTrashRetentionNs(123456789).
 		SetSpeechVoices([]byte("[]")).SetSpeechDefaultVoice("").SetSpeechInstruction("Natural").SetSpeechCfgScale(1).SetSpeechSeed(42).
 		SetSpeechRequestTimeoutNs(123456789).SetSpeechMaxAudioBytes(100).Exec(ctx); err != nil {

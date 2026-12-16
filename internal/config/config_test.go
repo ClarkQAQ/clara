@@ -38,25 +38,6 @@ func TestLoadNostrAuthZEN(t *testing.T) {
 	}
 }
 
-func TestAgentTickIntervalEnvironment(t *testing.T) {
-	for _, test := range []struct {
-		value string
-		want  time.Duration
-	}{
-		{want: 2 * time.Hour},
-		{value: "45m", want: 45 * time.Minute},
-	} {
-		settings := make(map[string]string)
-		if test.value != "" {
-			settings["AGENT_TICK_INTERVAL"] = test.value
-		}
-		var cfg Env
-		if err := env.ParseWithOptions(&cfg, env.Options{Environment: settings}); err != nil || cfg.AgentTickInterval != test.want {
-			t.Fatalf("interval from %q = %s, %v", test.value, cfg.AgentTickInterval, err)
-		}
-	}
-}
-
 func TestFFmpegEnvironment(t *testing.T) {
 	for _, test := range []struct {
 		value string

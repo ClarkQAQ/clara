@@ -2,14 +2,15 @@ import { useEffect, useState, type Ref } from 'react'
 import { DisplayError } from './errors'
 import { api } from './api'
 import { formatAccountTime } from './account-time'
-import { Heatmap } from './admin-log-calendar'
+import { UsageChart } from './usage-chart'
 import {
   billingAmountLabel, billingBalanceLabel, effectivePlan, nextBillingUpdate, planLabel, requestKindLabels,
   requestSourceLabel, requestStateLabels, requestUsageLabel, toolKindLabels,
 } from './billing-display'
-import { DataTable, field, Filters, Pager, PanelStatus, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import { field, Filters, ListContinuation, ListStatus, PanelStatus, TimeRange, timeValue, usePagedList } from './panels'
+import { mergeRequestHistory } from './request-history'
 import { usePreferences } from './preferences'
-import type { BillingOverview } from './rpc/cloud/v1/billing_pb'
+import type { BillingOverview, ListMyRequestLogsResponse } from './rpc/cloud/v1/billing_pb'
 import { SettingsGroup, StatusLabel } from './settings-components'
 import './account-usage.css'
 
@@ -84,7 +85,7 @@ export function UsagePopover({ref, open, manage, billing}: {ref: Ref<HTMLDivElem
       </>}
     </div>
     <hr />
-    <button type="button" className="nav-row" onClick={manage}>订阅与用量</button>
+    <button type="button" className="nav-row" onClick={manage}>使用情况</button>
   </div>
 }
 
@@ -95,38 +96,52 @@ type UsageRows = Awaited<ReturnType<typeof api.listMyRequestLogs>>['entries']
 export function UsageAnalysis() {
   const [filter, setFilter] = useState(initialFilter)
   const [calendarEnd, setCalendarEnd] = useState('')
-  const page = usePagination(0n)
+  const [version, setVersion] = useState(0)
   const {timezone} = usePreferences()
-  const key = [timezone, filter.from, filter.until, filter.model, filter.state, filter.source, filter.kind, page.cursor, calendarEnd].join('\u0000')
-  const panel = usePanel(async signal => ({ timezone, value: await api.listMyRequestLogs({filter, before: page.cursor, timezone, calendarEnd}, {signal}) }), key)
-  const data = panel.data?.timezone === timezone ? panel.data.value : undefined
+  const key = [timezone, filter.from, filter.until, filter.model, filter.state, filter.source, filter.kind, version, calendarEnd].join('\u0000')
+  const panel = usePagedList<ListMyRequestLogsResponse, bigint>({
+    key, first: 0n,
+    load: (before, signal) => api.listMyRequestLogs({filter, before, timezone, calendarEnd, historyOnly: !!before}, {signal}),
+    next: page => page.nextBefore,
+    merge: mergeRequestHistory,
+  })
+  const data = panel.data
   const stats = data?.stats
   return <div className="account-usage">
-    <Filters variant="workspace" advanced={<label>模型<input name="model" /></label>} apply={form => {
-      setFilter({from: timeValue(form, 'from', timezone, filter.from), until: timeValue(form, 'until', timezone, filter.until), model: field(form, 'model'),
-        state: field(form, 'state'), source: field(form, 'source'), kind: field(form, 'kind')})
-      setCalendarEnd('')
-      page.reset()
-    }}>
-      <TimeRange from={filter.from} until={filter.until} />
-      <label>来源<select name="source">
-        <option value="">全部</option>
-        {['agent', 'api', 'tool', 'other'].map(source => <option key={source} value={source}>{requestSourceLabel(source)}</option>)}
-      </select></label>
-      <label>类型<select name="kind">
-        <option value="">全部</option>
-        {Object.entries(requestKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
-      </select></label>
-    </Filters>
-    <PanelStatus {...panel} />
-    {stats && <>
-      <div className="log-stats">
-        <div><small>请求数</small><strong>{stats.count.toLocaleString()}</strong></div>
-        <div><small>成功率</small><strong>{stats.count > 0n ? cachePercent.format(Number(stats.succeeded) / Number(stats.count)) : '—'}</strong></div>
-        <div><small>已上报 token</small><strong>{stats.tokens.toLocaleString()}</strong></div>
-      </div>
-      <Heatmap days={stats.days} from={filter.from} until={filter.until} end={calendarEnd} timezone={timezone} change={setCalendarEnd} />
-    </>}
+    <SettingsGroup title="用量历史记录">
+      {stats && <UsageChart days={stats.days} from={filter.from} until={filter.until} timezone={timezone} change={setCalendarEnd} />}
+    </SettingsGroup>
+    <ListStatus {...panel} columns={3} />
+    <SettingsGroup title="请求统计">
+      <Filters variant="workspace" advanced={<>
+        <label>模型<input name="model" /></label>
+        <label>状态<select name="state"><option value="">全部</option>
+          {Object.entries(requestStateLabels).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
+        </select></label>
+      </>} apply={form => {
+        setFilter({from: timeValue(form, 'from', timezone, filter.from), until: timeValue(form, 'until', timezone, filter.until), model: field(form, 'model'),
+          state: field(form, 'state'), source: field(form, 'source'), kind: field(form, 'kind')})
+        setCalendarEnd('')
+        setVersion(value => value + 1)
+      }}>
+        <TimeRange from={filter.from} until={filter.until} />
+        <label>来源<select name="source">
+          <option value="">全部</option>
+          {['agent', 'api', 'tool', 'other'].map(source => <option key={source} value={source}>{requestSourceLabel(source)}</option>)}
+        </select></label>
+        <label>类型<select name="kind">
+          <option value="">全部</option>
+          {Object.entries(requestKindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
+        </select></label>
+      </Filters>
+      {stats &&
+        <div className="log-stats">
+          <div><small>请求数</small><strong>{stats.count.toLocaleString()}</strong></div>
+          <div><small>成功率</small><strong>{stats.count > 0n ? cachePercent.format(Number(stats.succeeded) / Number(stats.count)) : '—'}</strong></div>
+          <div><small>已使用 Token</small><strong>{stats.tokens.toLocaleString()}</strong></div>
+        </div>
+      }
+    </SettingsGroup>
     {data && <>
       <SettingsGroup title={`进行中（${data.running.length}）`} actions={
         <button type="button" className="chip" disabled={panel.busy} onClick={() => void panel.refresh()}>刷新</button>
@@ -135,7 +150,7 @@ export function UsageAnalysis() {
       </SettingsGroup>
       <SettingsGroup title="历史请求">
         <UsageTable label="历史请求" entries={data.entries} empty="暂无请求记录" />
-        <Pager variant="workspace" previous={page.previous} next={data.nextBefore ? () => page.next(data.nextBefore) : undefined} />
+        <ListContinuation {...panel} columns={3} />
       </SettingsGroup>
     </>}
   </div>
@@ -145,17 +160,20 @@ const requestStateTones = { running: 'neutral', succeeded: 'success', failed: 'd
 
 function UsageTable({entries, empty, label}: {entries: UsageRows; empty: string; label: string}) {
   const {timezone} = usePreferences()
-  return <DataTable variant="workspace" label={label} nowrap columns={['开始时间', '来源', '模型或工具', '用量（输入 / 输出）', '缓存命中率', '状态', '扣除余额']}
-    empty={empty} rows={entries.map(item => ({
-      id: String(item.sequence),
-      cells: [
-        formatAccountTime(item.startedAt, timezone), requestSourceLabel(item.source), toolKindLabels[item.kind] || item.alias || '—',
-        requestUsageLabel(item),
-        item.cacheHitRate === undefined ? '—' : cachePercent.format(item.cacheHitRate),
-        requestStateLabels[item.state]
-          ? <StatusLabel tone={requestStateTones[item.state as keyof typeof requestStateTones]}>{requestStateLabels[item.state]}</StatusLabel>
-          : '—',
-        billingAmountLabel(item.balanceAmount, item.billingCurrency),
-      ],
-    }))} />
+  if (!entries.length) return <p className="subtle usage-empty">{empty}</p>
+  return <div className="usage-requests" role="group" aria-label={label}>
+    {entries.map(item => <details key={item.sequence}>
+      <summary>
+        <span>{toolKindLabels[item.kind] || item.alias || '—'}</span>
+        <small>{formatAccountTime(item.startedAt, timezone)}</small>
+        <StatusLabel tone={requestStateTones[item.state as keyof typeof requestStateTones]}>{requestStateLabels[item.state] || '—'}</StatusLabel>
+      </summary>
+      <dl>
+        <dt>来源</dt><dd>{requestSourceLabel(item.source)}</dd>
+        <dt>{toolKindLabels[item.kind] ? '用量' : 'Token（输入 / 输出）'}</dt><dd>{requestUsageLabel(item)}</dd>
+        {item.cacheHitRate !== undefined && <><dt>缓存命中率</dt><dd>{cachePercent.format(item.cacheHitRate)}</dd></>}
+        <dt>扣除余额</dt><dd>{billingAmountLabel(item.balanceAmount, item.billingCurrency)}</dd>
+      </dl>
+    </details>)}
+  </div>
 }

@@ -11,16 +11,18 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 	ctx := t.Context()
 	service := testService(t)
 	initial := runtimesettings.Defaults()
-	initial.Agent = runtimesettings.Agent{MaxConcurrentTurns: 3, QuotaConcurrentTurns: 2}
+	initial.Agent.MaxConcurrentTurns = 3
+	initial.Agent.QuotaConcurrentTurns = 2
 	settings, err := runtimesettings.OpenWithDefaults(ctx, service.DB, initial)
 	if err != nil {
 		t.Fatal(err)
 	}
 	service.Settings = settings
-	saveLimits := func(limits runtimesettings.Agent) {
+	saveLimits := func(site, account int) {
 		t.Helper()
 		if _, err := settings.Update(ctx, audit.Actor{Identity: "one"}, settings.Current().Revision, func(next *runtimesettings.Values) error {
-			next.Agent = limits
+			next.Agent.MaxConcurrentTurns = site
+			next.Agent.QuotaConcurrentTurns = account
 			return nil
 		}); err != nil {
 			t.Fatal(err)
@@ -35,7 +37,7 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 	}
 	defer stopFirst()
 
-	saveLimits(runtimesettings.Agent{MaxConcurrentTurns: 3, QuotaConcurrentTurns: 1})
+	saveLimits(3, 1)
 	queued := job{turn: "next", conversation: second.ID, account: "one"}
 	if _, stop, ok := service.acquire(ctx, queued); ok {
 		stop()
@@ -49,7 +51,7 @@ func TestAgentAppliesRuntimeQuotas(t *testing.T) {
 	}
 	defer stopOther()
 
-	saveLimits(runtimesettings.Agent{MaxConcurrentTurns: 1, QuotaConcurrentTurns: 2})
+	saveLimits(1, 2)
 	if firstRun.Err() != nil || otherRun.Err() != nil {
 		t.Fatalf("changing concurrency canceled a running turn: %v, %v", firstRun.Err(), otherRun.Err())
 	}

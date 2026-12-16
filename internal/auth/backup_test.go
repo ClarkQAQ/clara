@@ -8,7 +8,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"testing"
-	"time"
 
 	"clara/internal/audit"
 	"clara/internal/config"
@@ -33,7 +32,7 @@ func backupAuthFixture(t *testing.T, databaseURL string, key byte) (Service, *se
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Service{DB: db, Config: config.Env{Registration: true, SessionTTL: time.Hour, Passkeys: true, SecretsConfigKey: encodedKey}}, box
+	return Service{DB: db, Config: config.Env{Registration: true, Passkeys: true, SecretsConfigKey: encodedKey}}, box
 }
 
 func backupActor(t *testing.T, service Service, email string) (audit.Actor, string) {

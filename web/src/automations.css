@@ -517,10 +517,13 @@
 }
 
 .automation-editor .automation-editor-group > label > :is(input, select) {
-  padding-inline: 4px;
   border: 0;
-  background: transparent;
+  background-color: transparent;
   text-align: end;
+}
+
+.automation-editor .automation-editor-group > label > input {
+  padding-inline: 4px;
 }
 
 .automation-advanced[open] > summary {

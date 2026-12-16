@@ -70,7 +70,7 @@ func AuditSession(ctx context.Context, authorization string) context.Context {
 	return audit.WithSession(ctx, sessionDigest(authorization))
 }
 
-func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token string, client SessionClient, desktop bool, nostrPubkey string) error {
+func issueSession(ctx context.Context, tx *ent.Tx, accountID, token string, client SessionClient, desktop bool, nostrPubkey string) error {
 	if client.ID != "" {
 		previous, err := tx.Session.Query().Where(session.AccountIDEQ(accountID), session.DesktopEQ(desktop),
 			session.ClientIDEQ(client.ID), session.OriginIDEQ("")).OnlyID(ctx)
@@ -84,11 +84,9 @@ func (s Service) issueSession(ctx context.Context, tx *ent.Tx, accountID, token 
 			}
 		}
 	}
-	now := time.Now()
 	row, err := tx.Session.Create().SetID(digest(token)).SetAccountID(accountID).
-		SetExpiresAt(now.Add(s.accountSettings().SessionTTL).UnixMilli()).SetSignedInAt(now.UnixMilli()).
-		SetClientID(client.ID).SetDesktop(desktop).SetNostrPubkey(nostrPubkey).
-		SetAuthenticatorID(client.authenticatorID).
+		SetSignedInAt(time.Now().UnixMilli()).SetClientID(client.ID).SetDesktop(desktop).
+		SetNostrPubkey(nostrPubkey).SetAuthenticatorID(client.authenticatorID).
 		SetBrowser(client.Browser).SetPlatform(client.Platform).SetDeviceName(client.DeviceName).Save(ctx)
 	if err != nil {
 		return err

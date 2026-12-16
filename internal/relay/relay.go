@@ -67,6 +67,20 @@ func newHTTPClient(headerTimeout time.Duration) *http.Client {
 	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
+func (m Model) enabledFor(internal bool) bool {
+	if internal {
+		return m.InternalEnabled
+	}
+	return m.APIEnabled
+}
+
+func (m Model) allowedByTier(hasTier bool, modelIDs []string) bool {
+	if !hasTier {
+		return !m.SubscriptionOnly
+	}
+	return len(modelIDs) == 0 || slices.Contains(modelIDs, m.ID)
+}
+
 func (s *Service) visible(ctx context.Context, client *ent.Client, audience catalogAudience) ([]Model, error) {
 	internal := audience == catalogAgent
 	if internal && s.ModelDemo {
@@ -80,7 +94,7 @@ func (s *Service) visible(ctx context.Context, client *ent.Client, audience cata
 		return nil, err
 	}
 	list = slices.DeleteFunc(list, func(m Model) bool {
-		return (internal && !m.InternalEnabled) || (!internal && !m.APIEnabled)
+		return !m.enabledFor(internal)
 	})
 	return list, nil
 }
@@ -93,19 +107,19 @@ func (s *Service) accountModels(ctx context.Context, tx *ent.Tx, account string,
 	} else {
 		values, err = s.cachedModels(ctx, audience)
 	}
-	if err != nil || !slices.ContainsFunc(values, func(m Model) bool { return m.SubscriptionOnly }) {
+	if err != nil || len(values) == 0 || (audience == catalogAgent && s.ModelDemo) {
 		return values, err
 	}
 	client := s.DB.Client
 	if tx != nil {
 		client = tx.Client()
 	}
-	rights, err := billing.ResolveRights(ctx, client, account, time.Now().UnixMilli())
+	tier, hasTier, err := billing.ResolveEffectiveTier(ctx, client, account, time.Now().UnixMilli())
 	if err != nil {
 		return nil, err
 	}
 	return slices.DeleteFunc(slices.Clone(values), func(m Model) bool {
-		return m.SubscriptionOnly && !slices.Contains(rights.ModelIDs, m.ID)
+		return !m.allowedByTier(hasTier, tier.Rights.ModelIDs)
 	}), nil
 }
 
@@ -244,17 +258,15 @@ func (s *Service) model(ctx context.Context, account, id string, internal bool) 
 	if err != nil {
 		return value, err
 	}
-	if (internal && !value.InternalEnabled) || (!internal && !value.APIEnabled) {
+	if !value.enabledFor(internal) {
 		return value, ErrModel
 	}
-	if value.SubscriptionOnly {
-		rights, err := billing.ResolveRights(ctx, s.DB.Client, account, time.Now().UnixMilli())
-		if err != nil {
-			return Model{}, err
-		}
-		if !slices.Contains(rights.ModelIDs, id) {
-			return Model{}, ErrModel
-		}
+	tier, hasTier, err := billing.ResolveEffectiveTier(ctx, s.DB.Client, account, time.Now().UnixMilli())
+	if err != nil {
+		return Model{}, err
+	}
+	if !value.allowedByTier(hasTier, tier.Rights.ModelIDs) {
+		return Model{}, ErrModel
 	}
 	return value, nil
 }

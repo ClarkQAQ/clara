@@ -9,6 +9,8 @@ import { usePreferences } from './preferences'
 import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import './settings-list.css'
 
+export { ListContinuation, ListStatus, mergeListRows, usePagedList } from './paged-list'
+
 export type NavigationIcon = ComponentType<Pick<AriaAttributes, 'aria-hidden'>>
 
 export function NavSearch({value, change, label}: {value:string;change:(value:string)=>void;label:string}) {
@@ -122,14 +124,12 @@ export function TextPreview({value, bounded = false}: {value: string; bounded?: 
   </div>
 }
 
-export function Pager({previous,next,variant}: {previous?:()=>void;next?:()=>void;variant?:'workspace'}) {
+export function Pager({previous, next}: {previous?: () => void; next?: () => void}) {
   if (!previous && !next) return null
-  const buttons = <>
+  return <div className="panel-actions">
     <button type="button" className="chip" disabled={!previous} onClick={previous}>上一页</button>
     <button type="button" className="chip" disabled={!next} onClick={next}>下一页</button>
-  </>
-  return variant === 'workspace' ? <nav className="panel-actions workspace-pager" aria-label="列表分页">{buttons}</nav> :
-    <div className="panel-actions">{buttons}</div>
+  </div>
 }
 
 export function usePagination<T>(first:T) {

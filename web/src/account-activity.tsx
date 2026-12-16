@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Smartphone, Tablet } from 'lucide-react'
 import { api } from './api'
 import { AuthenticatorCodeDialog } from './account-mfa'
 import { accountDate, clockTime, formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction } from './dialog'
 import { DesktopIcon } from './openai-icons'
-import { PanelStatus, usePanel } from './panels'
+import { ListContinuation, ListStatus, mergeListRows, PanelStatus, usePagedList, usePanel } from './panels'
 import { usePreferences } from './preferences'
 import { SettingRow, SettingsGroup, StatusLabel } from './settings-components'
 import { SessionClientType, type Session, type SecurityEvent } from './rpc/cloud/v1/accounts_pb'
@@ -62,8 +62,7 @@ export function AccountSessions({accountId, revokeCurrent}: {
       </span>} description={[
         ...deviceDetails(item),
         item.signedInAt ? `登录于 ${formatAccountTime(item.signedInAt, timezone, shortDateTime)}` : '',
-        `有效至 ${formatAccountTime(item.expiresAt, timezone, shortDateTime)}`,
-      ].filter(Boolean).join(' · ')}>
+      ].filter(Boolean).join(' · ') || undefined}>
         {item.canTrust && <button type="button" className="chip" onClick={() => setTrust(true)}>信任此设备</button>}
         {item.trustedDeviceId && <button type="button" className="chip" onClick={() => removeTrust(item.trustedDeviceId)}>移除信任</button>}
         <button type="button" className="chip danger" disabled={item.current} onClick={() => setAction({kind: 'revoke', session: item})}>退出登录</button>
@@ -131,48 +130,22 @@ const dateStyle: Intl.DateTimeFormatOptions = {dateStyle: 'long'}
 
 export function AccountSecurityHistory() {
   const {timezone} = usePreferences()
-  const [events, setEvents] = useState<SecurityEvent[]>([])
-  const [cursor, setCursor] = useState('')
-  const [error, setError] = useState(false)
-  const [busy, setBusy] = useState(true)
-  const pending = useRef<AbortController>(null)
-
-  const load = useCallback(async (next: string) => {
-    if (pending.current) return
-    const controller = new AbortController()
-    pending.current = controller
-    setBusy(true)
-    setError(false)
-    try {
-      const page = await api.listSecurityHistory({cursor: next, limit: 40}, {signal: controller.signal})
-      if (controller.signal.aborted) return
-      setEvents(current => next ? [...current, ...page.events] : page.events)
-      setCursor(page.nextCursor)
-    } catch {
-      if (!controller.signal.aborted) setError(true)
-    } finally {
-      if (pending.current === controller) {
-        pending.current = null
-        setBusy(false)
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    void load('')
-    return () => { pending.current?.abort(); pending.current = null }
-  }, [load])
-
+  const history = usePagedList({
+    key: '', first: '',
+    load: (cursor, signal) => api.listSecurityHistory({cursor, limit: 40}, {signal}),
+    next: page => page.nextCursor,
+    merge: (current, page, mode) => ({...page, events: mergeListRows(current.events, page.events, mode, event => event.id)}),
+  })
   const grouped = new Map<string, SecurityEvent[]>()
-  for (const item of events) {
+  for (const item of history.data?.events ?? []) {
     const date = accountDate(item.occurredAt, timezone).toString()
     const group = grouped.get(date)
     if (group) group.push(item)
     else grouped.set(date, [item])
   }
   return <div className="account-settings">
-    {grouped.size === 0 && <PanelStatus busy={busy} error={error ? '读取失败，请重试' : ''} refresh={() => void load('')} />}
-    {!busy && !error && grouped.size === 0 && <p className="subtle">暂无安全历史记录</p>}
+    <ListStatus {...history} />
+    {history.data && grouped.size === 0 && <p className="subtle">暂无安全历史记录</p>}
     {Array.from(grouped, ([date, items]) => <SettingsGroup key={date} title={formatAccountTime(items[0].occurredAt, timezone, dateStyle)}>
       {items.map(item => <SettingRow key={String(item.id)} label={<span className="account-session-label">
         <DeviceIcon platform={item.platform} />{historyLabels[item.action] ?? '安全活动'}
@@ -181,8 +154,6 @@ export function AccountSecurityHistory() {
         ...deviceDetails(item), formatAccountTime(item.occurredAt, timezone, clockTime),
       ].filter(Boolean).join(' · ')} />)}
     </SettingsGroup>)}
-    {cursor && <div className="account-history-continuation">
-      <button type="button" className="chip" disabled={busy} onClick={() => void load(cursor)}>{busy ? '正在读取…' : error ? '重试' : '加载更多'}</button>
-    </div>}
+    <ListContinuation {...history} />
   </div>
 }

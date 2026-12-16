@@ -55,6 +55,20 @@ func (_c *RedemptionCodeCreate) SetNillableDurationMs(v *int64) *RedemptionCodeC
 	return _c
 }
 
+// SetMonthly sets the "monthly" field.
+func (_c *RedemptionCodeCreate) SetMonthly(v bool) *RedemptionCodeCreate {
+	_c.mutation.SetMonthly(v)
+	return _c
+}
+
+// SetNillableMonthly sets the "monthly" field if the given value is not nil.
+func (_c *RedemptionCodeCreate) SetNillableMonthly(v *bool) *RedemptionCodeCreate {
+	if v != nil {
+		_c.SetMonthly(*v)
+	}
+	return _c
+}
+
 // SetAmount sets the "amount" field.
 func (_c *RedemptionCodeCreate) SetAmount(v string) *RedemptionCodeCreate {
 	_c.mutation.SetAmount(v)
@@ -170,6 +184,10 @@ func (_c *RedemptionCodeCreate) defaults() {
 		v := redemptioncode.DefaultDurationMs
 		_c.mutation.SetDurationMs(v)
 	}
+	if _, ok := _c.mutation.Monthly(); !ok {
+		v := redemptioncode.DefaultMonthly
+		_c.mutation.SetMonthly(v)
+	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		v := redemptioncode.DefaultAmount
 		_c.mutation.SetAmount(v)
@@ -194,6 +212,9 @@ func (_c *RedemptionCodeCreate) check() error {
 	}
 	if _, ok := _c.mutation.DurationMs(); !ok {
 		return &ValidationError{Name: "duration_ms", err: errors.New(`ent: missing required field "RedemptionCode.duration_ms"`)}
+	}
+	if _, ok := _c.mutation.Monthly(); !ok {
+		return &ValidationError{Name: "monthly", err: errors.New(`ent: missing required field "RedemptionCode.monthly"`)}
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "RedemptionCode.amount"`)}
@@ -260,6 +281,10 @@ func (_c *RedemptionCodeCreate) createSpec() (*RedemptionCode, *sqlgraph.CreateS
 	if value, ok := _c.mutation.DurationMs(); ok {
 		_spec.SetField(redemptioncode.FieldDurationMs, field.TypeInt64, value)
 		_node.DurationMs = value
+	}
+	if value, ok := _c.mutation.Monthly(); ok {
+		_spec.SetField(redemptioncode.FieldMonthly, field.TypeBool, value)
+		_node.Monthly = value
 	}
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(redemptioncode.FieldAmount, field.TypeString, value)
@@ -380,6 +405,18 @@ func (u *RedemptionCodeUpsert) UpdateDurationMs() *RedemptionCodeUpsert {
 // AddDurationMs adds v to the "duration_ms" field.
 func (u *RedemptionCodeUpsert) AddDurationMs(v int64) *RedemptionCodeUpsert {
 	u.Add(redemptioncode.FieldDurationMs, v)
+	return u
+}
+
+// SetMonthly sets the "monthly" field.
+func (u *RedemptionCodeUpsert) SetMonthly(v bool) *RedemptionCodeUpsert {
+	u.Set(redemptioncode.FieldMonthly, v)
+	return u
+}
+
+// UpdateMonthly sets the "monthly" field to the value that was provided on create.
+func (u *RedemptionCodeUpsert) UpdateMonthly() *RedemptionCodeUpsert {
+	u.SetExcluded(redemptioncode.FieldMonthly)
 	return u
 }
 
@@ -591,6 +628,20 @@ func (u *RedemptionCodeUpsertOne) AddDurationMs(v int64) *RedemptionCodeUpsertOn
 func (u *RedemptionCodeUpsertOne) UpdateDurationMs() *RedemptionCodeUpsertOne {
 	return u.Update(func(s *RedemptionCodeUpsert) {
 		s.UpdateDurationMs()
+	})
+}
+
+// SetMonthly sets the "monthly" field.
+func (u *RedemptionCodeUpsertOne) SetMonthly(v bool) *RedemptionCodeUpsertOne {
+	return u.Update(func(s *RedemptionCodeUpsert) {
+		s.SetMonthly(v)
+	})
+}
+
+// UpdateMonthly sets the "monthly" field to the value that was provided on create.
+func (u *RedemptionCodeUpsertOne) UpdateMonthly() *RedemptionCodeUpsertOne {
+	return u.Update(func(s *RedemptionCodeUpsert) {
+		s.UpdateMonthly()
 	})
 }
 
@@ -987,6 +1038,20 @@ func (u *RedemptionCodeUpsertBulk) AddDurationMs(v int64) *RedemptionCodeUpsertB
 func (u *RedemptionCodeUpsertBulk) UpdateDurationMs() *RedemptionCodeUpsertBulk {
 	return u.Update(func(s *RedemptionCodeUpsert) {
 		s.UpdateDurationMs()
+	})
+}
+
+// SetMonthly sets the "monthly" field.
+func (u *RedemptionCodeUpsertBulk) SetMonthly(v bool) *RedemptionCodeUpsertBulk {
+	return u.Update(func(s *RedemptionCodeUpsert) {
+		s.SetMonthly(v)
+	})
+}
+
+// UpdateMonthly sets the "monthly" field to the value that was provided on create.
+func (u *RedemptionCodeUpsertBulk) UpdateMonthly() *RedemptionCodeUpsertBulk {
+	return u.Update(func(s *RedemptionCodeUpsert) {
+		s.UpdateMonthly()
 	})
 }
 

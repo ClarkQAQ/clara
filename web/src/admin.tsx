@@ -8,7 +8,7 @@ import { ConfirmAction } from './dialog'
 import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
-import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
+import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
 import { AdminBackup } from './admin-backup'
 import { AdminFeedback } from './admin-feedback'
 import { AdminSubscriptions } from './admin-billing-settings'
@@ -16,7 +16,8 @@ import { AdminBalances } from './admin-balances'
 import { AdminOrders } from './admin-billing'
 import { AdminRedemptionCodes } from './admin-redemption-codes'
 import { AccountBillingDialog } from './admin-account-billing'
-import { billingAmountLabel, planLabel, subscriptionEndLabel } from './billing-display'
+import { adminPlanLabel } from './admin-billing-values'
+import { billingAmountLabel, subscriptionEndLabel } from './billing-display'
 import { BillingHistory } from './billing-history'
 import { ToolChannels } from './admin-tool-channels'
 import { Channels, Models } from './admin-models'
@@ -24,7 +25,10 @@ import { Audit, Requests } from './admin-logs'
 import { AdminRuntimeSettings } from './admin-runtime-settings'
 import { CopyIcon, EditIcon, LinkIcon, PlusIcon, TrashIcon } from './openai-icons'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
-import { DataTable, EditDialog, field, Filters, Pager, PanelStatus, RowActions, TimeRange, timeValue, usePagination, usePanel } from './panels'
+import {
+  DataTable, EditDialog, field, Filters, ListContinuation, ListStatus, mergeListRows, PanelStatus,
+  RowActions, TimeRange, timeValue, usePagedList, usePanel,
+} from './panels'
 import { usePreferences } from './preferences'
 import { PageHeading, SettingRow, SettingsGroup, StatusLabel } from './settings-components'
 import type { SidebarMenuItem } from './sidebar-menu'
@@ -56,11 +60,19 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
   const {timezone} = usePreferences()
   const [filter,setFilter]=useState({search:'',role:'',status:'',oldestFirst:false,from:0n,until:0n})
   const [version,setVersion]=useState(0)
-  const page=usePagination('')
-  const panel=usePanel(signal=>api.listAccounts({
-    search:filter.search,admin:filter.role?filter.role==='admin':undefined,enabled:filter.status?filter.status==='enabled':undefined,
-    from:filter.from,until:filter.until,oldestFirst:filter.oldestFirst,cursor:page.cursor,includeBilling:true,
-  },{signal}),[version,page.cursor].join(':'))
+  const panel = usePagedList({
+    key: String(version), first: '',
+    load: (cursor, signal) => api.listAccounts({
+      search: filter.search, admin: filter.role ? filter.role === 'admin' : undefined,
+      enabled: filter.status ? filter.status === 'enabled' : undefined,
+      from: filter.from, until: filter.until, oldestFirst: filter.oldestFirst, cursor, includeBilling: true,
+    }, {signal}),
+    next: page => page.nextCursor,
+    merge: (current, page, mode) => ({
+      ...page, accounts: mergeListRows(current.accounts, page.accounts, mode, account => account.id),
+      billing: mode === 'append' ? {...page.billing, ...current.billing} : {...current.billing, ...page.billing},
+    }),
+  })
   const [edit,setEdit]=useState<Account|'new'>()
   const [billing, setBilling] = useState<{account: Account; view: 'subscription' | 'balance' | 'entries'}>()
   const [remove,setRemove]=useState<Account>()
@@ -96,20 +108,19 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
     </>} apply={data=>{
       setFilter({search:field(data,'search'),role:field(data,'role'),status:field(data,'status'),
         oldestFirst:field(data,'sort')==='asc',from:timeValue(data,'from',timezone,filter.from),until:timeValue(data,'until',timezone,filter.until)})
-      page.reset()
       setVersion(value=>value+1)
     }}>
       <label>搜索账号<input type="search" name="search" placeholder="名称、邮箱、Nostr 公钥或账号 ID" /></label>
       <label>角色<select name="role"><option value="">全部</option><option value="admin">管理员</option><option value="member">普通账号</option></select></label>
       <label>状态<select name="status"><option value="">全部</option><option value="enabled">已启用</option><option value="disabled">已停用</option></select></label>
     </Filters>
-    <PanelStatus {...panel} />
+    <ListStatus {...panel} columns={8} />
     {panel.data && <DataTable variant="workspace" label="账号列表" columns={['账号','角色','状态','当前档位','到期时间','余额','创建时间','操作']}
       rows={panel.data.accounts.map(account => {
         const name = accountName(account)
         const overview = panel.data?.billing[account.id]
         const sub = overview?.subscription
-        const plan = planLabel(overview)
+        const plan = adminPlanLabel(overview)
         const actions: SidebarMenuItem[] = [
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
           {id: 'link', label: '登录链接', icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
@@ -127,14 +138,14 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
           <AdminEntityButton label={name} detail={[accountIdentity(account), account.id]} onClick={() => setEdit(account)} />,
           <StatusLabel>{account.admin ? '管理员' : '普通账号'}</StatusLabel>,
           <StatusLabel tone={account.disabled ? 'warning' : 'success'}>{account.disabled ? '已停用' : '已启用'}</StatusLabel>,
-          plan ? <StatusLabel tone={sub?.active ? 'success' : 'neutral'}>{plan}</StatusLabel> : '未订阅',
+          plan ? <StatusLabel tone={sub?.active ? 'success' : 'neutral'}><AdminText>{plan}</AdminText></StatusLabel> : '未订阅',
           sub?.active ? subscriptionEndLabel(sub.endsAt, timezone) : '—',
           billingAmountLabel(overview?.balance, overview?.currency ?? ''),
           formatAccountTime(account.createdAt, timezone),
           <RowActions label={`${name}的操作`} items={actions} />,
         ]}
       })} />}
-    <Pager variant="workspace" previous={page.previous} next={panel.data?.nextCursor?()=>page.next(panel.data!.nextCursor):undefined} />
+    <ListContinuation {...panel} columns={8} />
     {billing && (billing.view === 'entries'
       ? <Dialog className="billing-history-dialog" title="余额流水" description={accountName(billing.account)} close={() => setBilling(undefined)}>
           <BillingHistory admin view="balance" accountId={billing.account.id} />

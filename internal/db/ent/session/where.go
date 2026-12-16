@@ -69,11 +69,6 @@ func AccountID(v string) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldAccountID, v))
 }
 
-// ExpiresAt applies equality check predicate on the "expires_at" field. It's identical to ExpiresAtEQ.
-func ExpiresAt(v int64) predicate.Session {
-	return predicate.Session(sql.FieldEQ(FieldExpiresAt, v))
-}
-
 // OriginID applies equality check predicate on the "origin_id" field. It's identical to OriginIDEQ.
 func OriginID(v string) predicate.Session {
 	return predicate.Session(sql.FieldEQ(FieldOriginID, v))
@@ -187,46 +182,6 @@ func AccountIDEqualFold(v string) predicate.Session {
 // AccountIDContainsFold applies the ContainsFold predicate on the "account_id" field.
 func AccountIDContainsFold(v string) predicate.Session {
 	return predicate.Session(sql.FieldContainsFold(FieldAccountID, v))
-}
-
-// ExpiresAtEQ applies the EQ predicate on the "expires_at" field.
-func ExpiresAtEQ(v int64) predicate.Session {
-	return predicate.Session(sql.FieldEQ(FieldExpiresAt, v))
-}
-
-// ExpiresAtNEQ applies the NEQ predicate on the "expires_at" field.
-func ExpiresAtNEQ(v int64) predicate.Session {
-	return predicate.Session(sql.FieldNEQ(FieldExpiresAt, v))
-}
-
-// ExpiresAtIn applies the In predicate on the "expires_at" field.
-func ExpiresAtIn(vs ...int64) predicate.Session {
-	return predicate.Session(sql.FieldIn(FieldExpiresAt, vs...))
-}
-
-// ExpiresAtNotIn applies the NotIn predicate on the "expires_at" field.
-func ExpiresAtNotIn(vs ...int64) predicate.Session {
-	return predicate.Session(sql.FieldNotIn(FieldExpiresAt, vs...))
-}
-
-// ExpiresAtGT applies the GT predicate on the "expires_at" field.
-func ExpiresAtGT(v int64) predicate.Session {
-	return predicate.Session(sql.FieldGT(FieldExpiresAt, v))
-}
-
-// ExpiresAtGTE applies the GTE predicate on the "expires_at" field.
-func ExpiresAtGTE(v int64) predicate.Session {
-	return predicate.Session(sql.FieldGTE(FieldExpiresAt, v))
-}
-
-// ExpiresAtLT applies the LT predicate on the "expires_at" field.
-func ExpiresAtLT(v int64) predicate.Session {
-	return predicate.Session(sql.FieldLT(FieldExpiresAt, v))
-}
-
-// ExpiresAtLTE applies the LTE predicate on the "expires_at" field.
-func ExpiresAtLTE(v int64) predicate.Session {
-	return predicate.Session(sql.FieldLTE(FieldExpiresAt, v))
 }
 
 // OriginIDEQ applies the EQ predicate on the "origin_id" field.

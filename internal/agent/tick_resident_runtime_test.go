@@ -31,7 +31,7 @@ func TestTickResidentKeepsInteractiveQueueAndContextSeparate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim := requireTickClaim(t, s, "tick-isolation", at+s.agentTickInterval().Milliseconds())
+	claim := requireTickClaim(t, s, "tick-isolation", at+s.Limits().TickInterval.Milliseconds())
 	entered, release := make(chan struct{}), make(chan struct{})
 	const marker = "This is your heartbeat"
 	const foreground = "queued while Tick runs"
@@ -327,7 +327,7 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 					return residentTextStream(""), nil
 				}
 			}}
-			claim := requireTickClaim(t, s, "heartbeat-activity", at+s.agentTickInterval().Milliseconds())
+			claim := requireTickClaim(t, s, "heartbeat-activity", at+s.Limits().TickInterval.Milliseconds())
 			s.executeAgentTick(ctx, ctx, claim)
 			status, err := s.ListAgentTicks(ctx, "one", 0)
 			if err != nil || len(status.Runs) != 1 {
@@ -370,7 +370,7 @@ func TestTickResidentUpdatesAccountMemory(t *testing.T) {
 			return residentTextStream(""), nil
 		}
 	}}
-	claim := requireTickClaim(t, s, "update-account-memory", at+s.agentTickInterval().Milliseconds())
+	claim := requireTickClaim(t, s, "update-account-memory", at+s.Limits().TickInterval.Milliseconds())
 	s.executeAgentTick(ctx, ctx, claim)
 	status, err := s.ListAgentTicks(ctx, "one", 0)
 	if err != nil || len(status.Runs) != 1 || status.Runs[0].State != "committed" {
@@ -421,7 +421,7 @@ func TestReportTickRecordsSummaryFollowAndSchedule(t *testing.T) {
 func TestTickResidentKeepsAcceptedSendWhenLoopFails(t *testing.T) {
 	s, chat, at := testAgentTickOwner(t)
 	ctx := t.Context()
-	claim := requireTickClaim(t, s, "heartbeat-send-before-failure", at+s.agentTickInterval().Milliseconds())
+	claim := requireTickClaim(t, s, "heartbeat-send-before-failure", at+s.Limits().TickInterval.Milliseconds())
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
 			return webFixtureCall("message_send", `{"channel":"web","text":"An important update."}`), nil

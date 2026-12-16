@@ -77,6 +77,20 @@ func (_u *RedemptionCodeUpdate) AddDurationMs(v int64) *RedemptionCodeUpdate {
 	return _u
 }
 
+// SetMonthly sets the "monthly" field.
+func (_u *RedemptionCodeUpdate) SetMonthly(v bool) *RedemptionCodeUpdate {
+	_u.mutation.SetMonthly(v)
+	return _u
+}
+
+// SetNillableMonthly sets the "monthly" field if the given value is not nil.
+func (_u *RedemptionCodeUpdate) SetNillableMonthly(v *bool) *RedemptionCodeUpdate {
+	if v != nil {
+		_u.SetMonthly(*v)
+	}
+	return _u
+}
+
 // SetAmount sets the "amount" field.
 func (_u *RedemptionCodeUpdate) SetAmount(v string) *RedemptionCodeUpdate {
 	_u.mutation.SetAmount(v)
@@ -269,6 +283,9 @@ func (_u *RedemptionCodeUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.AddedDurationMs(); ok {
 		_spec.AddField(redemptioncode.FieldDurationMs, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.Monthly(); ok {
+		_spec.SetField(redemptioncode.FieldMonthly, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(redemptioncode.FieldAmount, field.TypeString, value)
 	}
@@ -373,6 +390,20 @@ func (_u *RedemptionCodeUpdateOne) SetNillableDurationMs(v *int64) *RedemptionCo
 // AddDurationMs adds value to the "duration_ms" field.
 func (_u *RedemptionCodeUpdateOne) AddDurationMs(v int64) *RedemptionCodeUpdateOne {
 	_u.mutation.AddDurationMs(v)
+	return _u
+}
+
+// SetMonthly sets the "monthly" field.
+func (_u *RedemptionCodeUpdateOne) SetMonthly(v bool) *RedemptionCodeUpdateOne {
+	_u.mutation.SetMonthly(v)
+	return _u
+}
+
+// SetNillableMonthly sets the "monthly" field if the given value is not nil.
+func (_u *RedemptionCodeUpdateOne) SetNillableMonthly(v *bool) *RedemptionCodeUpdateOne {
+	if v != nil {
+		_u.SetMonthly(*v)
+	}
 	return _u
 }
 
@@ -597,6 +628,9 @@ func (_u *RedemptionCodeUpdateOne) sqlSave(ctx context.Context) (_node *Redempti
 	}
 	if value, ok := _u.mutation.AddedDurationMs(); ok {
 		_spec.AddField(redemptioncode.FieldDurationMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Monthly(); ok {
+		_spec.SetField(redemptioncode.FieldMonthly, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(redemptioncode.FieldAmount, field.TypeString, value)

@@ -199,7 +199,7 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 	}))
 	t.Cleanup(storage.Close)
 	cfg := config.Env{
-		DataRoot: t.TempDir(), BlobBackend: "s3fs", MaxFileBytes: 1 << 20, SessionTTL: time.Hour,
+		DataRoot: t.TempDir(), BlobBackend: "s3fs", MaxFileBytes: 1 << 20,
 		WebSessionKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
 		S3Endpoint:    storage.URL, S3Bucket: "fixture", S3Region: "us-east-1", S3AccessKeyID: "test-key",
 		S3SecretAccessKey: "test-secret", S3DownloadMode: "redirect", S3Prefix: "private",

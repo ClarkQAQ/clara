@@ -73,12 +73,7 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 		return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_empty_patch", "Select the settings to save", nil)
 	}
 	if value := patch.Account; value != nil {
-		duration, err := parseRuntimeDuration(value.SessionTtl, "session_ttl")
-		if err != nil {
-			return err
-		}
 		next.Account.Registration = value.Registration
-		next.Account.SessionTTL = duration
 		if value.NostrAdmission != nil {
 			next.Account.NostrAdmission = runtimesettings.NostrAdmission(*value.NostrAdmission)
 		}
@@ -88,8 +83,17 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 			int64(int(value.QuotaConcurrentTurns)) != value.QuotaConcurrentTurns {
 			return apperror.Wrap(runtimesettings.ErrInvalid, "runtime_settings_concurrency_range", "The concurrency limit is outside the allowed range", nil)
 		}
-		next.Agent = runtimesettings.Agent{
-			MaxConcurrentTurns: int(value.MaxConcurrentTurns), QuotaConcurrentTurns: int(value.QuotaConcurrentTurns),
+		next.Agent.MaxConcurrentTurns = int(value.MaxConcurrentTurns)
+		next.Agent.QuotaConcurrentTurns = int(value.QuotaConcurrentTurns)
+		if value.TickEnabled != nil {
+			next.Agent.TickEnabled = *value.TickEnabled
+		}
+		if value.TickInterval != nil {
+			duration, err := parseRuntimeDuration(*value.TickInterval, "tick_interval")
+			if err != nil {
+				return err
+			}
+			next.Agent.TickInterval = duration
 		}
 	}
 	if value := patch.Storage; value != nil {
@@ -116,11 +120,12 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 	result := &v1.RuntimeSettings{
 		Revision: value.Revision,
 		Account: &v1.RuntimeAccountSettings{
-			Registration: value.Account.Registration, SessionTtl: value.Account.SessionTTL.String(),
+			Registration:   value.Account.Registration,
 			NostrAdmission: v1.NostrAdmission(value.Account.NostrAdmission).Enum(),
 		},
 		Agent: &v1.RuntimeAgentSettings{
 			MaxConcurrentTurns: int64(value.Agent.MaxConcurrentTurns), QuotaConcurrentTurns: int64(value.Agent.QuotaConcurrentTurns),
+			TickEnabled: new(value.Agent.TickEnabled), TickInterval: new(value.Agent.TickInterval.String()),
 		},
 		Storage: &v1.RuntimeStorageSettings{
 			MaxFileBytes:   value.Storage.MaxFileBytes,

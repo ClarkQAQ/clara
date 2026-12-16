@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/config"
 	"clara/internal/db/entstore"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
@@ -35,7 +34,7 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	service := Service{DB: store, Config: config.Env{SessionTTL: time.Hour}}
+	service := Service{DB: store}
 	if err := testutil.Account(ctx, store, "desktop-user", "desktop@example.test"); err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +120,9 @@ func testDesktopAuthorization(t *testing.T, databaseURL string) {
 	}
 	if rejected != 1 || token == "" || token == browser {
 		t.Fatal("concurrent exchange did not create exactly one independent desktop session")
+	}
+	if err := service.PruneCredentials(ctx, time.Now().AddDate(1, 0, 0)); err != nil {
+		t.Fatal(err)
 	}
 	header := "Bearer " + token
 	if value, err := service.AuthenticateDesktop(ctx, header); err != nil || value.ID != "desktop-user" {
