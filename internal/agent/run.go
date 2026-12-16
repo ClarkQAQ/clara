@@ -646,7 +646,8 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 					return nil, err
 				}
 				if source != nil {
-					row.MessageID, row.Body, row.ReplyTo = source.ID, source.Body, source.ReplyTo
+					row.MessageID, row.ReplyTo = source.ID, source.ReplyTo
+					row.Body = withConversationReferences(source.Body, source.ComposerContent)
 					row.MessageKey = source.Key
 					row.ChannelID, row.ChannelLabel, row.ChannelSource = source.ChannelID, source.ChannelLabel, source.ChannelSource
 					row.CreatedAt, row.QuestionQuote = source.CreatedAt, source.QuestionQuote
@@ -791,7 +792,10 @@ func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool,
 	tools := files.Tools().All()
 	tools = append(tools, s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
 	tools = append(tools, shell...)
-	tools = append(tools, s.searchTool(j.account, j.conversation))
+	tools = append(tools, s.searchTool(j.account, j.conversation), s.listModelsTool(j.account))
+	if !j.temporary {
+		tools = append(tools, s.conversationSearchTool(j.account, j.conversation))
+	}
 	if j.kind == "clara" {
 		tools = append(tools, s.Clara.messagingTools(j, cwd)...)
 		tools = append(tools, s.faceExpressionTool(j))
@@ -918,29 +922,29 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		input, steeringErr = s.receive(ctx, stepJob, state)
 		return input
 	}
-	effort := j.effort
-	if j.runtimeMode != "" {
-		effort = ""
-		if levels, ok := language.(interface{ ReasoningLevels() []string }); ok {
-			effort = core.HighestEffort(levels.ReasoningLevels())
-		}
-	}
+	effort := runtimeEffort(language, j.runtimeMode, j.effort)
 	var tasks *tool.TaskScope
 	{
 		names := make([]string, 0, len(tools))
 		for _, item := range tools {
 			names = append(names, item.Info().Name)
 		}
-		if canViewImage {
-			names = append(names, pdfInfoToolName, pdfPageToolName)
+		// The child model determines which visual tools are available.
+		if !canViewImage {
+			names = append(names, imageViewToolName)
 		}
-		names = append(names, "send_message")
-		manager := tool.NewTaskManager(func(_ context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
+		names = append(names, pdfInfoToolName, pdfPageToolName, "send_message")
+		manager := tool.NewTaskManager(func(ctx context.Context, spec tool.TaskSpec, scope *tool.TaskScope) (tool.TaskSetup, error) {
 			childRole := agentRole(spec.Role)
-			if !childRole.subagent() || (childRole == generalRole && j.kind != "ordinary") || spec.Model != "" || spec.Reasoning != "" || spec.ResumeSessionID != "" {
+			if !childRole.subagent() || (childRole == generalRole && j.kind != "ordinary") || spec.ResumeSessionID != "" {
 				return tool.TaskSetup{}, ErrInvalid
 			}
-			if childRole == pdfRole && !canViewImage {
+			childLanguage, childEffort, err := s.selectTaskModel(ctx, j, language, spec)
+			if err != nil {
+				return tool.TaskSetup{}, err
+			}
+			_, _, childVision := imageModelLimits(childLanguage)
+			if childRole == pdfRole && !childVision {
 				return tool.TaskSetup{}, errors.New("The PDF subagent requires a model that supports image inputs.")
 			}
 			var taskTools []tool.Tool
@@ -976,14 +980,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 				taskTools = append(taskTools, j.web...)
 				taskTools = j.appendRecognitionTools(taskTools, childWorkspace)
-				taskTools = childImages.appendTool(taskTools, language)
-				if canViewImage {
+				taskTools = childImages.appendTool(taskTools, childLanguage)
+				if childVision {
 					privateTools = []string{imageViewToolName}
 				}
 			}
 			retryAttempt := 0
 			waitingToRetry := false
-			childModel := runModel{LanguageModel: language, start: func(ctx context.Context) (context.Context, error) {
+			childModel := runModel{LanguageModel: childLanguage, start: func(ctx context.Context) (context.Context, error) {
 				if waitingToRetry {
 					s.emitModelRetry(ctx, j, modelRetryStatus{Scope: "task", ScopeID: spec.Name})
 					waitingToRetry = false
@@ -1040,7 +1044,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				childPrompt.onCompaction = scope.ReportCompaction
 				childPrompt.inputs = inputs
 				childPrompt.projectMedia = func(messages []model.Message) ([]model.Message, error) {
-					messages, viewed := childImages.project(ctx, childPrompt, language, step.StepNumber, messages)
+					messages, viewed := childImages.project(ctx, childPrompt, childLanguage, step.StepNumber, messages)
 					if childImages.privateUsed.Load() {
 						imageViews.privateUsed.Store(true)
 					}
@@ -1049,10 +1053,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					}
 					return messages, ctx.Err()
 				}
-				result, err := childPrompt.prepare(ctx, language, history, window, false)
+				result, err := childPrompt.prepare(ctx, childLanguage, history, window, false)
 				return agentfs.WithTimezone(ctx, childPrompt.timezone), result, err
 			}
-			return tool.TaskSetup{ModelName: language.Model(), RuntimeMode: j.runtimeMode, Effort: effort, Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
+			return tool.TaskSetup{ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
 				OnRetry: func(ctx context.Context, err *core.ProviderError, delay time.Duration) {
 					retryAttempt++
 					waitingToRetry = true

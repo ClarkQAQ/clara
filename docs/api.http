@@ -286,6 +286,7 @@ Authorization: Bearer {{token}}
 # skills (repeated cloud.v1.ComposerSkill) — Skills selected for this message.
 # knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Knowledge sources explicitly selected for this message.
 # knowledgeContext (cloud.v1.KnowledgeReference) — Knowledge space and page context captured at submission. An empty message clears the default context.
+# composerContent (cloud.v1.ComposerContent) — When present, determines text, draft, skills and explicit knowledge references.
 # @name SendClaraMessage
 POST {{host}}/cloud.v1.CloudService/SendClaraMessage
 Content-Type: application/json
@@ -312,6 +313,9 @@ Authorization: Bearer {{token}}
   "knowledgeContext": {
     "spaceId": "<spaceId>",
     "pageId": "<pageId>"
+  },
+  "composerContent": {
+    "parts": []
   }
 }
 
@@ -2083,6 +2087,7 @@ Authorization: Bearer {{token}}
 # knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Team knowledge sources explicitly selected for this turn.
 # knowledgeEdit (bool) — Compatibility field for older clients. Account roles and work mode now determine write access to materials.
 # knowledgeContext (cloud.v1.KnowledgeReference) — Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
+# composerContent (cloud.v1.ComposerContent) — When present, determines text, draft, skills and explicit knowledge references.
 # @name SendMessage
 POST {{host}}/cloud.v1.CloudService/SendMessage
 Content-Type: application/json
@@ -2111,6 +2116,9 @@ Authorization: Bearer {{token}}
   "knowledgeContext": {
     "spaceId": "<spaceId>",
     "pageId": "<pageId>"
+  },
+  "composerContent": {
+    "parts": []
   }
 }
 
@@ -2139,7 +2147,10 @@ Authorization: Bearer {{token}}
   "edit": {
     "messageId": "<messageId>",
     "text": "<text>",
-    "requestId": "<requestId>"
+    "requestId": "<requestId>",
+    "composerContent": {
+      "parts": []
+    }
   }
 }
 
@@ -2254,6 +2265,10 @@ Authorization: Bearer {{token}}
 ### SearchMessages
 # SearchMessages searches messages visible to the current account.
 # term (string) — Text to search for.
+# groupByConversation (bool) — Include title matches and return one hit per conversation.
+# limit (int32) — Page size for grouped search.
+# cursor (string)
+# excludeConversationId (string) — Omit this conversation from grouped search before pagination.
 # @name SearchMessages
 POST {{host}}/cloud.v1.CloudService/SearchMessages
 Content-Type: application/json
@@ -2262,7 +2277,11 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "term": "<term>"
+  "term": "<term>",
+  "groupByConversation": false,
+  "limit": 0,
+  "cursor": "<cursor>",
+  "excludeConversationId": "<excludeConversationId>"
 }
 
 ### CreateDownload
@@ -2427,7 +2446,9 @@ Authorization: Bearer {{token}}
 ### ListFiles
 # ListFiles lists entries in the specified workspace directory.
 # path (string) — Directory path. Empty uses the root directory, /.
-# term (string) — Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries.
+# term (string) — Empty lists direct children. Otherwise match relative paths in the subtree.
+# limit (int32) — Page size for searches. Omit for the original unpaged search of up to 500 entries.
+# cursor (string) — Resume the same directory search.
 # @name ListFiles
 POST {{host}}/cloud.v1.CloudService/ListFiles
 Content-Type: application/json
@@ -2437,7 +2458,9 @@ Authorization: Bearer {{token}}
 
 {
   "path": "<path>",
-  "term": "<term>"
+  "term": "<term>",
+  "limit": 0,
+  "cursor": "<cursor>"
 }
 
 ### ListConversationFiles
@@ -3559,6 +3582,8 @@ Authorization: Bearer {{token}}
 # ListSpaces lists knowledge spaces the account owns, has joined, or has moved to the trash.
 # cursor (string)
 # trash (bool)
+# query (string) — Match the space name or description.
+# limit (int32)
 # @name ListSpaces
 POST {{host}}/cloud.v1.KnowledgeSpacesService/ListSpaces
 Content-Type: application/json
@@ -3568,7 +3593,9 @@ Authorization: Bearer {{token}}
 
 {
   "cursor": "<cursor>",
-  "trash": false
+  "trash": false,
+  "query": "<query>",
+  "limit": 0
 }
 
 ### CreateSpace

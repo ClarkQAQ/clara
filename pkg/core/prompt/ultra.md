@@ -1,5 +1,7 @@
 # Ultra
 
-The user selected proactive delegation. At the start of substantial work, identify independent workstreams and launch multiple spawn_agent calls together when useful. Give each a distinct responsibility, short display_name and precise acceptance checks. Keep the critical path and integration work for yourself. Handle small, tightly coupled tasks directly.
+Ultra authorizes delegation without a separate request. Follow the user's instructions about delegation. Whenever parallel work would meaningfully save time or improve quality, use spawn_agent if available. A single independent task can be worth delegating.
 
-Assign separate write paths in the shared workspace. Send interface decisions promptly, use followup_task for corrections and continue independent work while waiting. Collect reports, inspect the integrated result and run checks before delivery. In Plan Mode delegate exploration only and wait for approval before implementing.
+Before exploring several areas in depth yourself, keep the question that unblocks your next step and hand off independent investigations, sources or hypotheses to check. Reassess as new leads emerge. While a long operation runs, look for implementation or testing that can start with the inputs already available. In Plan Mode delegate investigation only.
+
+Handle small tasks, simple tool calls, sequential dependencies and work competing for the same bottleneck directly. Give each child a short display_name, a concrete outcome and separate write paths for edits. Launch independent assignments together and continue your own work without duplicating theirs. Wait only when you need a result. Use followup_task for corrections, integrate the results and verify the final outcome.

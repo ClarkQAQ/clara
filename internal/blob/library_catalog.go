@@ -58,7 +58,7 @@ type LibraryEntry struct {
 }
 type LibraryFilter struct {
 	ParentID, Kind, Category, Query, Owner, Source, View, Cursor string
-	FoldersOnly                                                  bool
+	FoldersOnly, AttachmentsOnly                                 bool
 }
 type LibraryPage struct {
 	Entries    []LibraryEntry `json:"entries"`
@@ -129,9 +129,15 @@ func (a libraryAccess) base(c *ent.Client, owner string, root bool) *ent.FileQue
 		b := sql.Dialect(sel.Dialect())
 		sp := b.Table(wikispace.Table)
 		pg := b.Table(wikipage.Table)
-		activeSpaces := b.Select(sp.C(wikispace.FieldID)).From(sp).Where(sql.EQ(sp.C(wikispace.FieldDeletedAt), 0))
-		activePages := b.Select(pg.C(wikipage.FieldID)).From(pg).Where(sql.EQ(pg.C(wikipage.FieldDeletedAt), 0))
-		sel.Where(sql.And(sql.Or(sql.EQ(sel.C(file.FieldLibrarySpaceID), ""), sql.In(sel.C(file.FieldLibrarySpaceID), activeSpaces)), sql.Or(sql.EQ(sel.C(file.FieldLibraryPageID), ""), sql.In(sel.C(file.FieldLibraryPageID), activePages))))
+		spaceID, pageID := sel.C(file.FieldLibrarySpaceID), sel.C(file.FieldLibraryPageID)
+		activeSpace := b.Select(sp.C(wikispace.FieldID)).From(sp).Where(sql.And(
+			sql.ColumnsEQ(sp.C(wikispace.FieldID), spaceID), sql.EQ(sp.C(wikispace.FieldDeletedAt), 0),
+		))
+		activePage := b.Select(pg.C(wikipage.FieldID)).From(pg).Where(sql.And(
+			sql.ColumnsEQ(pg.C(wikipage.FieldID), pageID), sql.EQ(pg.C(wikipage.FieldDeletedAt), 0),
+		))
+		sel.Where(sql.Or(sql.EQ(spaceID, ""), sql.Exists(activeSpace)))
+		sel.Where(sql.Or(sql.EQ(pageID, ""), sql.Exists(activePage)))
 	})
 	return q
 }
@@ -329,11 +335,18 @@ func applyLibrarySearch(q *ent.FileQuery, query string) {
 	}))
 }
 func (s *Store) LibraryList(ctx context.Context, actor string, f LibraryFilter) (LibraryPage, error) {
-	return s.libraryList(ctx, actor, f, "", 50)
+	return s.LibraryListPage(ctx, actor, f, 0)
+}
+
+func (s *Store) LibraryListPage(ctx context.Context, actor string, f LibraryFilter, limit int) (LibraryPage, error) {
+	if limit == 0 {
+		limit = 50
+	}
+	return s.libraryList(ctx, actor, f, "", limit)
 }
 
 func (s *Store) SearchLibrarySpaces(ctx context.Context, actor, spaceID, query, cursor string, limit int) (LibraryPage, error) {
-	if limit < 1 || limit > 50 || strings.TrimSpace(query) == "" {
+	if strings.TrimSpace(query) == "" {
 		return LibraryPage{}, fs.ErrInvalid
 	}
 	return s.libraryList(ctx, actor, LibraryFilter{Kind: "space", Query: query, Cursor: cursor}, spaceID, limit)
@@ -341,7 +354,7 @@ func (s *Store) SearchLibrarySpaces(ctx context.Context, actor, spaceID, query, 
 
 func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, spaceID string, size int) (LibraryPage, error) {
 	res := LibraryPage{Entries: []LibraryEntry{}}
-	if !slices.Contains([]string{"", "mine", "shared"}, f.Owner) || !slices.Contains([]string{"", "recommended", "favorites", "all"}, f.View) || len(f.Query) > 512 {
+	if size < 1 || size > 50 || !slices.Contains([]string{"", "mine", "shared"}, f.Owner) || !slices.Contains([]string{"", "recommended", "favorites", "all"}, f.View) || len(f.Query) > 512 {
 		return res, fs.ErrInvalid
 	}
 	var categoryKinds []string
@@ -393,6 +406,12 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 		}
 		if f.FoldersOnly {
 			q.Where(file.AccountIDEQ(actor), file.KindEQ(string(Space)), file.LibraryKindEQ("folder"))
+		}
+		if f.AttachmentsOnly {
+			q.Where(
+				file.LibraryKindNotIn("space", "page", "skill", "skill_pack", "sticker_pack"),
+				file.Or(file.LibraryKindNEQ("folder"), file.KindEQ(string(Space))),
+			)
 		}
 		if inFolder {
 			if !ValidFileID(f.ParentID) {

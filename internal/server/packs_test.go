@@ -75,11 +75,11 @@ func TestLibrarySharedSkillPack(t *testing.T) {
 		t.Fatalf("shared pack metadata = %s, %v", metadata.Body, err)
 	}
 	if entries := catalog("two"); len(entries) != 1 || entries[0].Name != "Review" || entries[0].PackName != pack.Name ||
-		entries[0].Path != "/mnt/shared/"+pack.EntryID+"/review/SKILL.md" {
+		entries[0].Path != "/mnt/shared/"+pack.EntryID+"/review/SKILL.md" || entries[0].EntryId != member.ID {
 		t.Fatalf("accepted pack catalog = %v", entries)
 	}
 	if entries := catalog("one"); len(entries) != 1 || entries[0].Name != "Review" || entries[0].PackName != pack.Name ||
-		entries[0].Path != "/mnt/skill-packs/Team writing/review/SKILL.md" {
+		entries[0].Path != "/mnt/skill-packs/Team writing/review/SKILL.md" || entries[0].EntryId != member.ID {
 		t.Fatalf("owned pack catalog = %v", entries)
 	}
 	fixture.request(t, "two", http.MethodPost, zipRoute, archive("Update"), http.StatusForbidden)

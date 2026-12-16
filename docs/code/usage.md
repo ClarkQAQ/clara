@@ -149,7 +149,9 @@ While opening a conversation, Clara shows the MCP server currently connecting an
 
 Select Ultra or Persistent ∞ in the Agent step of `/model` or use the corresponding command. Repeating the command restores the saved ordinary reasoning settings. Each mode uses the highest reasoning level the model explicitly advertises. A model with no advertised levels uses its default.
 
-Ultra directs the Agent to give independent work to multiple children in parallel and integrate their changes. Persistent inherits this strategy and tracks acceptance criteria. A fresh verifier can inspect files and run checks before the answer is shown. If work remains, the Agent prioritizes follow-ups with the original children, delegates independent fixes in parallel and checks the integrated result again in the same turn. A required decision or concrete blocker can end the turn. In Plan mode, both settings delegate investigation only and require approval before implementation.
+Ultra and Persistent authorize proactive delegation at any stage. When parallel work is likely to save significant time or materially improve the result, the Agent promptly assigns independent tasks to one or more children. It continues its own work, integrates the results and handles simple or sequential tasks directly. In Plan mode, both settings delegate investigation only and require approval before implementation.
+
+Persistent also tracks acceptance criteria. A fresh verifier can inspect files and run checks before the answer is shown. If work remains, the Agent prioritizes follow-ups with the original children, delegates independent fixes in parallel and checks the integrated result again in the same turn. A required decision or concrete blocker can end the turn.
 
 Keep Clara Code running during a timed wait. After closing the process, reopen the session and use `/continue` in Persistent execution mode to resume unfinished work. A paused or blocked approved plan takes priority.
 

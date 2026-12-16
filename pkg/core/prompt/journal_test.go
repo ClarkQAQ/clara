@@ -191,7 +191,7 @@ func TestRemapReinstatesRulesReferencedByAPendingMode(t *testing.T) {
 	var w prompt.Window
 	for i, mode := range modes {
 		history = append(history, submission("input "+string(mode)))
-		config := prompt.Config{Mode: mode, RuntimeMode: runtimes[i], Tools: []core.AgentTool{namedTool("read")}}
+		config := prompt.Config{Mode: mode, RuntimeMode: runtimes[i], Tools: []core.AgentTool{namedTool("read"), namedTool("spawn_agent")}}
 		msg, next, err := w.Prepare(history, prompt.Policy(config))
 		if err != nil {
 			t.Fatal(err)
@@ -221,6 +221,33 @@ func TestRemapReinstatesRulesReferencedByAPendingMode(t *testing.T) {
 	if strings.Count(before, prompt.Default(core.Ultra)) != 1 || strings.Contains(after, prompt.Default(core.Ultra)) ||
 		strings.Contains(before, prompt.Default(core.Persistent)) || strings.Count(after, prompt.Default(core.Persistent)) != 1 {
 		t.Fatal("remapping lost the shared Ultra policy or restored Persistent at the wrong input")
+	}
+	if strings.Count(before, proactiveNotice) != 1 || strings.Count(after, proactiveNotice) != 1 ||
+		strings.Index(after, proactiveNotice) > strings.Index(after, "input plan") {
+		t.Fatal("remapping misplaced the Ultra or Persistent delegation notice")
+	}
+}
+
+func TestUltraReactivationReusesWorkflow(t *testing.T) {
+	var history, previous []model.Message
+	var w prompt.Window
+	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("spawn_agent")}}
+	for i, runtime := range []string{core.Ultra, core.Ultra, "", core.Ultra} {
+		activated := runtime == core.Ultra && config.RuntimeMode != core.Ultra
+		config.RuntimeMode = runtime
+		history = append(history, submission("continue"))
+		messages, next, err := w.Prepare(history, prompt.Policy(config))
+		if err != nil {
+			t.Fatal(err)
+		}
+		delta := windowText(messages[len(previous):])
+		if strings.Contains(delta, proactiveNotice) != activated {
+			t.Fatalf("unexpected delegation notice at input %d", i)
+		}
+		if strings.Count(windowText(messages), prompt.Default(core.Ultra)) != 1 {
+			t.Fatal("reactivation dropped or repeated the Ultra workflow")
+		}
+		previous, w = messages, restored(t, next)
 	}
 }
 

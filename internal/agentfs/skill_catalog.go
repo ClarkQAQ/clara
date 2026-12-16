@@ -10,6 +10,7 @@ import (
 )
 
 type SkillManifest struct {
+	EntryID  string
 	Name     string
 	Path     string
 	PackName string
@@ -51,7 +52,7 @@ func discoverSkillPack(ctx context.Context, namespace Namespace, root, packName 
 		if !info.Mode.IsRegular() {
 			continue
 		}
-		if err := visit(SkillManifest{Name: path.Base(child.Path), Path: manifest, PackName: packName, Size: info.Size, Shared: shared}); err != nil {
+		if err := visit(SkillManifest{EntryID: child.ID, Name: path.Base(child.Path), Path: manifest, PackName: packName, Size: info.Size, Shared: shared}); err != nil {
 			return err
 		}
 	}

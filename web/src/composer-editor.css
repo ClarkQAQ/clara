@@ -1,0 +1,19 @@
+.composer-field {
+  min-width: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.composer-field[data-empty]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset-inline: 0;
+  padding-inline: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.composer-field [contenteditable='false'] {
+  user-select: all;
+}

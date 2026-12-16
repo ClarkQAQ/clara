@@ -127,7 +127,11 @@ func TestDelegationContractReachesModelAndInvalidNameCanBeCorrected(t *testing.T
 			}
 			return demoText("Inspection complete."), nil
 		}
-		for _, expected := range []string{"^[a-z0-9_]{1,100}$", "repo_survey", "fork_history defaults to false", "timeout_ms", "explorer and reviewer are read-only", "Inspect list_agents"} {
+		for _, expected := range []string{
+			"^[a-z0-9_]{1,100}$", "repo_survey", "fork_history defaults to false", "timeout_ms",
+			"explorer and reviewer are read-only", "Inspect list_agents",
+			"continue work outside the child's assignment", "when you need the pending result",
+		} {
 			if !strings.Contains(body, expected) {
 				return nil, fmt.Errorf("missing delegation guidance: %s", expected)
 			}

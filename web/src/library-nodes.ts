@@ -52,6 +52,11 @@ export const librarySourceLabels: Record<string, string> = { created: '创建', 
 export function libraryNodeTitle(node: Pick<LibraryNode, 'name' | 'title'>) {
   return node.title || node.name
 }
+export function librarySearchDescription(node: LibraryNode) {
+  const path = node.role === 'owner' ? node.path : node.relativePath
+  const folder = node.scope !== 'knowledge' && path?.includes('/') && path.slice(0, path.lastIndexOf('/'))
+  return [nodeLabels[node.kind] || '文件', node.role !== 'owner' && node.ownerName, folder].filter(Boolean).join(' · ')
+}
 export async function libraryJSON<T>(
   resource: string,
   query: Record<string, string> = {},
@@ -75,6 +80,12 @@ export function fileReference(node: Pick<LibraryNode, 'id' | 'name' | 'path'>) {
 export function libraryAttachment(node: Pick<LibraryNode, 'id' | 'name' | 'path' | 'kind'>): Pick<ComposerAttachment, 'path' | 'name' | 'directory'> {
   const path = fileReference(node)
   return {path, name: path.split('/').at(-1) || node.name, directory: node.kind === 'folder' || undefined}
+}
+export function projectAttachment(file: {path: string; directory: boolean; entryId: string}): ComposerAttachment {
+  const name = file.path.split('/').at(-1) || file.path
+  return file.directory && file.entryId
+    ? libraryAttachment({id: file.entryId, path: file.path, name, kind: 'folder'})
+    : {path: file.path, name}
 }
 export function openLibraryFile(id: string) {
   window.dispatchEvent(new CustomEvent('clara:open-file', { detail: id }))

@@ -3,9 +3,12 @@ package deviceagent
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -270,7 +273,12 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 		return history
 	}
 	const prompt = "write the device marker"
-	send := map[string]string{"session_id": sid, "model": fixtureModel, "text": prompt, "runtime_mode": "persistent"}
+	var source bytes.Buffer
+	if err := png.Encode(&source, image.NewNRGBA(image.Rect(0, 0, 448, 224))); err != nil {
+		t.Fatal(err)
+	}
+	send := map[string]any{"session_id": sid, "model": fixtureModel, "text": prompt, "runtime_mode": "persistent",
+		"images": []map[string]string{{"mediaType": "image/png", "filename": "marker.png", "data": base64.StdEncoding.EncodeToString(source.Bytes())}}}
 	beforeSend := time.Now().UnixMilli()
 	remote("write-marker", "send", send, nil)
 	live := readHistory(sid).Active
@@ -280,6 +288,30 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	if next := readHistory(sid).Active; next == nil || next.StartedAt != live.StartedAt || next.RuntimeMode != live.RuntimeMode {
 		t.Fatalf("active turn changed across snapshots: %+v, %+v", live, next)
 	}
+	var images *appwire.TurnImages
+	deviceTestWait(t, ctx, "active input images", func() bool {
+		snapshot := readHistory(sid)
+		if !snapshot.AttachmentRead || snapshot.Active == nil {
+			t.Fatalf("missing active image support: %+v", snapshot)
+		}
+		images = snapshot.Active.Images
+		return images != nil
+	})
+	if len(images.Attachments) != 1 || images.Attachments[0].Filename != "marker.png" {
+		t.Fatalf("active images: %+v", images)
+	}
+	imageReq := map[string]any{"session_id": sid, "turn_id": images.TurnID, "hash": images.Attachments[0].Hash}
+	readImage := func(thumbnail bool, width int) {
+		t.Helper()
+		var chunk appwire.AttachmentChunk
+		imageReq["thumbnail"] = thumbnail
+		remote("image", "attachment_read", imageReq, &chunk)
+		cfg, err := png.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(chunk.Data)))
+		if err != nil || chunk.Next != -1 || chunk.MediaType != "image/png" || cfg.Width != width || cfg.Height != width/2 {
+			t.Fatalf("image thumbnail=%t: %+v, %q, %d, %v", thumbnail, cfg, chunk.MediaType, chunk.Next, err)
+		}
+	}
+	readImage(true, 224)
 	releaseModel()
 	deviceTestWait(t, ctx, "device model response", func() bool {
 		history := readHistory(sid)
@@ -287,7 +319,8 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 			return false
 		}
 		turn := history.Turns[0]
-		if turn.Prompt != prompt || turn.RuntimeMode != "persistent" || turn.Status != "completed" || !slices.ContainsFunc(turn.Cells, func(cell appwire.Cell) bool { return cell.Text == fixtureReply }) {
+		if turn.Prompt != prompt || turn.RuntimeMode != "persistent" || turn.Status != "completed" ||
+			!slices.Equal(turn.Attachments, images.Attachments) || !slices.ContainsFunc(turn.Cells, func(cell appwire.Cell) bool { return cell.Text == fixtureReply }) {
 			t.Fatalf("device agent turn = %+v", turn)
 		}
 		return true
@@ -325,6 +358,8 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	if history := readHistory(sid); len(history.Turns) != 1 || history.Turns[0].Prompt != prompt {
 		t.Fatalf("history after transport reconnect = %+v", history)
 	}
+	readImage(false, 448)
+	denied("attachment_read", map[string]any{"session_id": sid, "turn_id": images.TurnID, "hash": "unknown"}, "attachment_unavailable")
 	stop()
 	waitOnline(false)
 	if other, err := Open(options); !errors.Is(err, filelock.ErrBusy) {
@@ -434,6 +469,7 @@ func TestDeviceAuthorizationAndReverseAgent(t *testing.T) {
 	denied("create", projectParams, "workspace_unavailable")
 	denied("sessions", projectParams, "workspace_unavailable")
 	denied("history", map[string]string{"session_id": sid}, "session_not_found")
+	denied("attachment_read", imageReq, "session_not_found")
 	denied("send", send, "session_not_found")
 	denied("task_history", childReq, "session_not_found")
 	stopReopened()

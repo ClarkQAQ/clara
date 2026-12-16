@@ -1,6 +1,3 @@
-import { useRef, type FormEvent, type KeyboardEvent } from 'react'
-
-type Replacement = { before: string; after: string; start: number; end: number }
 const substitutions: [string, string][] = [
   ['<->', '↔'],
   ['...', '…'],
@@ -11,8 +8,7 @@ const substitutions: [string, string][] = [
   ['>=', '≥'],
   ['!=', '≠'],
 ]
-export function punctuate(value: string, caret: number): { value: string; caret: number } | undefined {
-  const prefix = value.slice(0, caret)
+export function punctuationEdit(prefix: string) {
   const lines = prefix.split('\n')
   let fence: { character: string; length: number } | undefined
   for (const line of lines.slice(0, -1)) {
@@ -39,8 +35,7 @@ export function punctuate(value: string, caret: number): { value: string; caret:
   const pairs: [string, string][] = [['←>', '↔'], ...substitutions]
   for (const [from, to] of pairs) {
     if (!prefix.endsWith(from)) continue
-    const start = caret - from.length
-    return { value: value.slice(0, start) + to + value.slice(caret), caret: start + to.length }
+    return {from: prefix.length - from.length, text: to}
   }
   const quote = prefix.at(-1)
   if (quote === '"' || quote === "'") {
@@ -51,64 +46,12 @@ export function punctuate(value: string, caret: number): { value: string; caret:
     const apostrophe = quote === "'" && /[a-z\d]$/i.test(before)
     const opening = !unmatched && !apostrophe
     const replacement = quote === '"' ? (opening ? '“' : '”') : opening ? '‘' : '’'
-    return { value: before + replacement + value.slice(caret), caret }
+    return {from: before.length, text: replacement}
   }
 }
 
-export function useSmartPunctuation(enabled: boolean, change: (value: string) => void) {
-  const last = useRef<Replacement>(undefined)
-  const composed = useRef(false)
-  function onInput(event: FormEvent<HTMLTextAreaElement>) {
-    const node = event.currentTarget
-    const input = event.nativeEvent as InputEvent
-    last.current = undefined
-    if (
-      !enabled ||
-      composed.current ||
-      input.isComposing ||
-      input.inputType !== 'insertText' ||
-      !input.data ||
-      input.data.length !== 1 ||
-      node.selectionStart !== node.selectionEnd
-    )
-      return
-    const result = punctuate(node.value, node.selectionStart)
-    if (!result) return
-    last.current = {
-      before: node.value,
-      after: result.value,
-      start: node.selectionStart,
-      end: node.selectionEnd,
-    }
-    node.value = result.value
-    node.setSelectionRange(result.caret, result.caret)
-    change(result.value)
-  }
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    const previous = last.current
-    if (!previous || event.currentTarget.value !== previous.after) return
-    if (
-      event.key === 'Backspace' ||
-      ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && !event.shiftKey)
-    ) {
-      event.preventDefault()
-      change(previous.before)
-      event.currentTarget.value = previous.before
-      event.currentTarget.setSelectionRange(previous.start, previous.end)
-      last.current = undefined
-      return true
-    }
-    if (!['Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) last.current = undefined
-  }
-  return {
-    onInput,
-    onKeyDown,
-    onCompositionStart: () => {
-      composed.current = true
-      last.current = undefined
-    },
-    onCompositionEnd: () => {
-      composed.current = false
-    },
-  }
+export function punctuate(value: string, caret: number) {
+  const edit = punctuationEdit(value.slice(0, caret))
+  if (!edit) return
+  return {value: value.slice(0, edit.from) + edit.text + value.slice(caret), caret: edit.from + edit.text.length}
 }

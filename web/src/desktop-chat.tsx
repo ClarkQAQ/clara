@@ -8,11 +8,12 @@ import { Markdown, PlanPrompt, TimelineControls } from './agent-timeline'
 import { ChatHome, ComposerWorkspace, type ChatHomeProps, type ComposerWorkspaceProps } from './chat-home'
 import { useChatScroll } from './chat-scroll'
 import { desktopCall, desktopDevices, savedDesktopModel,
-  type DesktopDevice, type DesktopHistory, type DesktopImage, type DesktopSession,
+  type DesktopAttachment, type DesktopDevice, type DesktopHistory, type DesktopImage, type DesktopSession,
   type DesktopTool, type DesktopTurn, type DesktopWorkspace, type DesktopWorkspaceID } from './desktop-api'
 import { ToolOutput } from './diff-code'
+import { DesktopImagePreview, DesktopImages, type DesktopImageSource } from './desktop-image'
 import { DisplayError, errorMessage } from './errors'
-import { clearHomeComposerDraft, type HomeComposerDraft } from './home-composer-draft'
+import { useComposerDrafts, type ComposerDraft } from './home-composer-draft'
 import { imageUploadAccept } from './image-upload'
 import { FolderIcon } from './openai-icons'
 import { usePreferences } from './preferences'
@@ -65,7 +66,7 @@ export type DesktopComposerProps = {
   questionOpen: boolean
   localImages: {upload: (file: File, signal: AbortSignal) => Promise<string>; discard: (id: string) => void; accept: string}
   workspaceBar?: (onOpen: () => void, busy: boolean) => ReactNode
-  draft?: HomeComposerDraft
+  draft: ComposerDraft
   onInputActivity?: (active: boolean) => void
   onActionsOpenChange?: (open: boolean) => void
   visible?: boolean
@@ -82,16 +83,16 @@ function localImage(file: File, signal: AbortSignal): Promise<DesktopImage> {
     reader.onabort = () => reject(signal.reason)
     reader.onload = () => {
       const url = String(reader.result)
-      resolve({mediaType: file.type, data: url.slice(url.indexOf(',') + 1)})
+      resolve({filename: file.name, mediaType: file.type, data: url.slice(url.indexOf(',') + 1)})
     }
     reader.readAsDataURL(file)
   })
 }
 
-export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspaceID, setWorkspaceID, draft,
+export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspaceID, setWorkspaceID,
   onInputActivity, onActionsOpenChange, visible, catalog, choice, changeModel, refreshCatalog, report, openChatSearch, onTitle, Composer}: {
   deviceId: string; workspaceLocation: ComposerWorkspaceProps['location']; homeGreeting: Omit<ChatHomeProps, 'children'>
-  workspaceID: DesktopWorkspaceID | ''; setWorkspaceID: (id: DesktopWorkspaceID | '') => void; draft: HomeComposerDraft
+  workspaceID: DesktopWorkspaceID | ''; setWorkspaceID: (id: DesktopWorkspaceID | '') => void
   onInputActivity?: (active: boolean) => void; onActionsOpenChange?: (open: boolean) => void; visible?: boolean
   catalog?: ListModelsResponse; choice: ModelChoice
   changeModel: (choice: ModelChoice) => Promise<void>; refreshCatalog: () => void; report: Report; openChatSearch: () => void
@@ -105,6 +106,9 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
   const [sessionCursor, setSessionCursor] = useState<string>()
   const [loadingSessions, setLoadingSessions] = useState(false)
   const [session, setSession] = useState<DesktopSession>()
+  const drafts = useComposerDrafts()
+  const draft = drafts.device(deviceId)
+  const activeDraft = session ? drafts.device(deviceId, session.id) : draft
   const [draftPlan, setDraftPlan] = useState(draft.plan)
   const [legacyPlan, setLegacyPlan] = useState(false)
   const [changingPlan, setChangingPlan] = useState(false)
@@ -120,10 +124,10 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
   const [historyRefresh, setHistoryRefresh] = useState(0)
   const [stopping, setStopping] = useState(false)
   const [sending, setSending] = useState(false)
-  const [submitted, setSubmitted] = useState<{id: string; text: string; prior?: string}>()
+  const [submitted, setSubmitted] = useState<{id: string; text: string; prior?: string; files?: File[]}>()
+  const [preview, setPreview] = useState<DesktopImageSource>()
   const [draftKey, setDraftKey] = useState(0)
-  const sessionImages = useRef(new Map<string, DesktopImage>())
-  const images = session ? sessionImages.current : draft.images
+  const images = activeDraft.images
   const [actionsTarget, setActionsTarget] = useState<HTMLElement | null>(null)
   const sessionId = session?.id
   const currentSession = useRef(sessionId)
@@ -199,8 +203,9 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
         setSnapshot(next)
         setSubmitted(previous => {
           if (!previous) return
+          if (next.active?.id === previous.id) return previous.files?.length && !next.active.error ? previous : undefined
           const last = next.turns?.at(-1)
-          return next.active?.id === previous.id || (last && last.id !== previous.prior) ? undefined : previous
+          return last && last.id !== previous.prior ? undefined : previous
         })
         busy = Boolean(next.active && !next.active.error)
         setError('')
@@ -234,12 +239,12 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
     setSnapshot(undefined)
     setOlder(undefined)
     setSubmitted(undefined)
+    setPreview(undefined)
     setDraftPlan(draft.plan)
     setLegacyPlan(false)
     planSend.current = undefined
     setModel(undefined)
     setDraftKey(value => value + 1)
-    sessionImages.current.clear()
   }
 
   async function send(text: string, paths: string[], requestId: string) {
@@ -265,14 +270,14 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
         plan: legacy ? planMode : undefined, images: inputImages}, undefined, requestId)
       if (!session) {
         const opened = current
-        clearHomeComposerDraft(draft)
+        draft.localCreation = undefined
         setDraftPlan(undefined)
         if (legacy) setLegacyPlan(planMode)
         setSession(opened)
         setSessions(items => [opened, ...items.filter(item => item.id !== opened.id)])
       }
-      setSubmitted({id: requestId, text, prior: snapshot?.turns?.at(-1)?.id})
-      paths.forEach(id => images.delete(id))
+      const files = activeDraft.getSnapshot().attachments.flatMap(file => file.image ? [file.image] : [])
+      setSubmitted({id: requestId, text, prior: snapshot?.turns?.at(-1)?.id, files})
       setHistoryRefresh(value => value + 1)
     } catch (reason) { report(reason); throw reason }
     finally { setSending(false) }
@@ -387,10 +392,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
       </select>}
       {sessionCursor && <button type="button" className="chip" disabled={loadingSessions || sending}
         onClick={() => void loadEarlierSessions()}>{loadingSessions ? '正在读取…' : '更多聊天'}</button>}
-      {session && <TooltipButton type="button" className="icon" label="新建设备聊天" disabled={sending || changingPlan} onClick={() => {
-        clearHomeComposerDraft(draft)
-        openSession()
-      }}><SquarePen /></TooltipButton>}
+      {session && <TooltipButton type="button" className="icon" label="新建设备聊天" disabled={sending || changingPlan} onClick={() => openSession()}><SquarePen /></TooltipButton>}
     </div>, actionsTarget) : null
   const status = error ? <p className="error desktop-chat-status" role="alert">{error} <button type="button" className="plain" onClick={() => {
     setRefresh(value => value + 1); setHistoryRefresh(value => value + 1)
@@ -407,7 +409,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
     workspaceBar={session ? undefined : (onOpen, busy) => <ComposerWorkspace location={workspaceLocation} projects={projects}
       selectedProject={selectedProject} clearProject={() => selectWorkspace('')} projectLoading={!workspaces && !error} busy={busy || sending}
       onOpen={onOpen} />}
-    draft={session ? undefined : draft} visible={visible}
+    draft={activeDraft} visible={visible}
     onInputActivity={session ? undefined : onInputActivity} onActionsOpenChange={session ? undefined : onActionsOpenChange}
     refreshCatalog={refreshCatalog} report={report} plan={{enabled: planMode, toggle: togglePlanMode, disabled: planModeDisabled, canPause: canPausePlan}}
     planPrompt={planPrompt} focusRequest={focusRequest}
@@ -420,7 +422,13 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
     }}} />
   if (!session) return <>{actions}<ChatHome {...homeGreeting}>{status}{composer}</ChatHome></>
 
-  return <>{actions}<section className="chat-layout desktop-chat" aria-label={sessionTitle}>
+  const imageCards = (files?: DesktopAttachment[] | File[], turnId?: string) => files?.length
+    ? <DesktopImages files={files} deviceId={deviceId} sessionId={session.id} turnId={snapshot?.attachmentRead ? turnId : undefined} preview={setPreview} />
+    : null
+  const activeFiles = active && submitted?.id === active.id ? submitted.files : active?.images?.attachments
+  return <>{actions}
+  {preview && <DesktopImagePreview file={preview} close={() => setPreview(undefined)} />}
+  <section className="chat-layout desktop-chat" aria-label={sessionTitle}>
     <TaskThreadHost key={session.id} session={session.id} device={deviceId} active={!!active && !active.error} report={report}
       events={[...past.flatMap(turn=>turn.cells ?? []),...active?.activity ?? []]}>
     <div className="chat-center desktop-chat-center">
@@ -431,7 +439,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
               onClick={() => void loadOlder()}>{paging ? '正在加载…' : '加载更早的消息'}</button></div>}
             <div className="timeline-body">
               {past.map(turn => <div key={turn.id} data-timeline-message={turn.id}>
-                <DesktopPrompt text={turn.prompt} />
+                <DesktopPrompt text={turn.prompt} images={imageCards(turn.attachments, turn.id)} />
                 {turn.cells?.map((cell, index) => cell.kind==='team' || cell.kind==='runtime'
                   ? index===turn.cells.findIndex(item=>item.kind==='team' || item.kind==='runtime') && <TeamActivity key={index} events={turn.cells} active={false} />
                   : cell.tool && teamControl(cell.tool.name) && turn.cells.some(item=>item.kind==='team') ? null : cell.tool ? <DesktopToolDetails key={index} tool={cell.tool} />
@@ -439,13 +447,11 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
                     <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
                       <ProposalCard proposal={{markdown: cell.text, before: '', after: ''}} report={report} />
                     </Suspense>
-                  </div></article> : cell.text ? <DesktopCell key={index} kind={cell.kind} text={cell.text} />
-                  : cell.attachments?.length ? <div className="composer-attachments" key={index}>
-                    {cell.attachments.map((attachment, offset) => <span key={attachment.hash + ':' + offset} className="attachment-chip">{attachment.filename}</span>)}
-                  </div> : null)}
+                  </div></article> : cell.attachments?.length ? <DesktopPrompt key={index} text={cell.text} images={imageCards(cell.attachments, turn.id)} />
+                  : cell.text ? <DesktopCell key={index} kind={cell.kind} text={cell.text} /> : null)}
               </div>)}
               {active && !past.some(turn => turn.id === active.id) && <div data-timeline-message={active.id}>
-                <DesktopPrompt text={active.prompt} />
+                <DesktopPrompt text={active.prompt} images={imageCards(activeFiles, active.images?.turnId)} />
                 {active.thought && <DesktopCell kind="reasoning" text={active.thought} />}
                 {active.activity && <TeamActivity events={active.activity} active={!active.error} liveWait={liveStatus?.wait} />}
                 {active.tools?.filter(tool=>tool.status === 'failed' || !teamControl(tool.name) || !active.activity?.some(item=>item.kind==='team'))
@@ -456,7 +462,7 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
               </div>}
               {active?.error && <DesktopCell kind="error" text={active.error} />}
               {!active && submitted && <div data-timeline-message="submitted">
-                <DesktopPrompt text={submitted.text} /><p className="thinking-status" role="status">正在处理…</p>
+                <DesktopPrompt text={submitted.text} images={imageCards(submitted.files)} /><p className="thinking-status" role="status">正在处理…</p>
               </div>}
             </div>
           </div>
@@ -476,8 +482,12 @@ export function DesktopChat({deviceId, workspaceLocation, homeGreeting, workspac
   </section></>
 }
 
-function DesktopPrompt({text}: {text: string}) {
-  return text ? <article className="message mine ordinary-message"><div className="message-content"><div className="bubble"><Markdown text={text} /></div></div></article> : null
+function DesktopPrompt({text, images}: {text: string; images: ReactNode}) {
+  if (!text && !images) return null
+  return <article className="message mine ordinary-message"><div className="message-content">
+    {images}
+    {text && !(images && text === '[attachment]') && <div className="bubble"><Markdown text={text} /></div>}
+  </div></article>
 }
 
 function DesktopCell({kind, text}: {kind: string; text: string}) {

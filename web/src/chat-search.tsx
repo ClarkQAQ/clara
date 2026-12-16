@@ -1,18 +1,18 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Image, MessageCircle, X } from 'lucide-react'
 import { checkHttpResponse } from './errors'
-import { api, libraryRequest } from './api'
+import { libraryRequest } from './api'
 import { accountDate, formatAccountTime } from './account-time'
-import { messageDisplayText } from './agent-turn-groups'
+import { compareResults, titleRank, useChatResults, type ChatResult, type SearchResult } from './chat-results'
 import { useErrorDialogTarget } from './error-provider'
 import { isPackKind } from './library-api'
 import { NodeIcon } from './library-node-icon'
 import { useKnowledgeCursor } from './knowledge-data'
 import type { KnowledgeRoute } from './knowledge-route'
-import { libraryJSON, libraryNodeTitle, nodeLabels, openLibraryFile, type LibraryNode } from './library-nodes'
+import { libraryJSON, libraryNodeTitle, librarySearchDescription, openLibraryFile, type LibraryNode } from './library-nodes'
 import { ProjectIcon } from './project-settings'
 import { usePreferences } from './preferences'
-import type { Conversation, SearchHit } from './rpc/cloud/v1/conversations_pb'
+import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 import type { SidebarGroup } from './rpc/cloud/v1/preferences_pb'
 import './chat-search.css'
 
@@ -25,41 +25,10 @@ const filters = [
 ] as const
 type Filter = typeof filters[number][0]
 
-type Result = {
-  id: string
-  title: string
-  subtitle?: string
-  date?: bigint
-  rank: number
-} & (
-  { kind: 'chat'; conversationId: string } |
+type Result = ChatResult | SearchResult & (
   { kind: 'project'; project: SidebarGroup } |
   { kind: 'file' | 'image'; node: LibraryNode }
 )
-
-type Remote<T> = { term: string; values: T[]; failed?: boolean }
-
-function compareResults(a: Result, b: Result) {
-  const dateA = a.date ?? 0n
-  const dateB = b.date ?? 0n
-  return a.rank - b.rank || (dateA > dateB ? -1 : dateA < dateB ? 1 : a.title.localeCompare(b.title))
-}
-
-function titleRank(title: string, needle: string) {
-  const lower = title.toLowerCase()
-  if (lower === needle) return 0
-  if (lower.startsWith(needle)) return 1
-  if (lower.includes(needle)) return 2
-  return 3
-}
-
-function excerpt(text: string, needle: string) {
-  const line = text.replace(/\s+/gu, ' ').trim()
-  const match = line.toLowerCase().indexOf(needle)
-  const start = Math.max(0, match - 12)
-  const end = start + Math.max(120, needle.length + 40)
-  return (start > 0 ? '…' : '') + line.slice(start, end).trim() + (line.length > end ? '…' : '')
-}
 
 function resultDate(timestamp: bigint, timezone: string, today: ReturnType<typeof accountDate>) {
   const date = accountDate(timestamp, timezone)
@@ -122,7 +91,6 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [selected, setSelected] = useState('')
-  const [messages, setMessages] = useState<Remote<SearchHit>>()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const pane = useRef<HTMLDivElement>(null)
@@ -130,8 +98,9 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
   const registerErrors = useErrorDialogTarget()
   const term = query.trim()
   const needle = term.toLowerCase()
-  const valid = new TextEncoder().encode(term).length <= 512
-  const chatResults = messages?.term === term ? messages : undefined
+  const chats = useChatResults(conversations, term)
+  const {valid} = chats
+  const searchChats = filter === 'all' || filter === 'chat'
   const searchFiles = !!term && valid && (filter === 'all' || filter === 'image' || filter === 'file')
   const imagesOnly = filter === 'image'
   const files = useKnowledgeCursor<LibraryNode>(JSON.stringify([searchFiles, term, imagesOnly]), async (cursor, signal) => {
@@ -142,10 +111,8 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
     const page = await libraryJSON<{entries: LibraryNode[]; nextCursor: string}>('entries', query, {signal})
     return {items: page.entries, cursor: page.nextCursor}
   }, searchFiles ? 180 : 0)
-  const pending = !!term && valid && (
-    ((filter === 'all' || filter === 'chat') && !chatResults) || (searchFiles && files.busy)
-  )
-  const failed = ((filter === 'all' || filter === 'chat') && chatResults?.failed) || (searchFiles && !!files.error)
+  const pending = (searchChats && chats.busy) || (searchFiles && files.busy)
+  const failed = (searchChats && chats.error) || (searchFiles && !!files.error)
 
   useLayoutEffect(() => {
     const element = dialog.current
@@ -162,61 +129,9 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
     input.current?.focus({preventScroll: true})
   }, [])
 
-  useEffect(() => {
-    if (!term || !valid) return
-    const request = new AbortController()
-    const { signal } = request
-    const timer = window.setTimeout(() => {
-      void api.searchMessages({ term }, { signal }).then(value => {
-        if (!signal.aborted) setMessages({ term, values: value.hits })
-      }).catch(() => {
-        if (!signal.aborted) setMessages({ term, values: [], failed: true })
-      })
-    }, 180)
-    return () => {
-      window.clearTimeout(timer)
-      request.abort()
-    }
-  }, [term, valid])
-
   const matches = useMemo(() => {
-    const available = conversations.filter(item => !item.temporary)
-    if (!needle) {
-      return available.filter(item => !item.archived && !item.clara)
-        .map<Result>(item => ({
-          id: 'chat:' + item.id, kind: 'chat', conversationId: item.id, title: item.title,
-          date: item.updatedAt, rank: 0,
-        }))
-        .sort(compareResults).slice(0, 6)
-    }
-    if (!valid) return []
-
-    const byConversation = new Map<string, Result>()
-    const availableById = new Map(available.map(item => [item.id, item]))
-    const temporary = new Set(conversations.filter(item => item.temporary).map(item => item.id))
-    for (const item of available) {
-      const rank = titleRank(item.title, needle)
-      if (rank === 3) continue
-      byConversation.set(item.id, {
-        id: 'chat:' + item.id, kind: 'chat', conversationId: item.id, title: item.title,
-        date: item.updatedAt, rank,
-      })
-    }
-    for (const hit of chatResults?.values ?? []) {
-      if (temporary.has(hit.conversationId)) continue
-      const item = availableById.get(hit.conversationId)
-      const existing = byConversation.get(hit.conversationId)
-      if (existing?.subtitle) continue
-      const title = item?.title ?? hit.title
-      const text = messageDisplayText(hit.message)
-      byConversation.set(hit.conversationId, {
-        id: 'chat:' + hit.conversationId, kind: 'chat', conversationId: hit.conversationId, title,
-        subtitle: text && excerpt(text, needle),
-        date: hit.message?.createdAt || item?.updatedAt, rank: existing?.rank ?? titleRank(title, needle),
-      })
-    }
-
-    const results = [...byConversation.values()]
+    if (!needle || !valid) return chats.items
+    const results: Result[] = [...chats.items]
     for (const project of projects) {
       const rank = titleRank(project.title, needle)
       if (rank < 3) results.push({
@@ -225,17 +140,15 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
     }
     for (const node of files.items) {
       const image = node.kind === 'image' || node.kind === 'sticker' || node.mime.startsWith('image/')
-      const location = node.role === 'owner' ? node.path : node.relativePath
-      const folder = node.scope !== 'knowledge' && location?.slice(0, location.lastIndexOf('/'))
       const title = libraryNodeTitle(node)
       results.push({
         id: 'file:' + node.id, kind: image ? 'image' : 'file', node, title,
-        subtitle: [nodeLabels[node.kind] || '文件', node.role !== 'owner' && node.ownerName, folder].filter(Boolean).join(' · '),
+        subtitle: librarySearchDescription(node),
         date: BigInt(node.modifiedAt), rank: titleRank(title, needle),
       })
     }
     return results.sort(compareResults)
-  }, [conversations, projects, needle, valid, chatResults, files.items])
+  }, [chats.items, projects, needle, valid, files.items])
 
   const results = !term || filter === 'all' ? matches : matches.filter(item => item.kind === filter)
   const current = results.findIndex(item => item.id === selected)

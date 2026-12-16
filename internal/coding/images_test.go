@@ -3,6 +3,7 @@ package coding
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -21,6 +22,7 @@ import (
 
 	"clara/internal/session"
 	"clara/internal/setting"
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -36,6 +38,37 @@ func imageFixture(t *testing.T) []byte {
 	}
 	return buffer.Bytes()
 }
+
+func TestACPReadQueuedAttachmentChunks(t *testing.T) {
+	h := Host{}
+	h.Config.Home = t.TempDir()
+	data := append(imageFixture(t), make([]byte, 4<<20)...)
+	file, err := session.SaveAttachment(h.Config.Home, session.Attachment{Filename: "queued.png", MediaType: "image/png"}, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn := &session.Turn{Cells: []session.Cell{{Kind: "attachments", Attachments: []session.Attachment{file}}}}
+	req := appwire.Request{Attachments: []appwire.Attachment{{Hash: file.Hash}}}
+	legacy, err := h.acpReadImage(req, nil)
+	if err != nil || legacy.Next != 256<<10 {
+		t.Fatalf("legacy chunk: %d, %v", legacy.Next, err)
+	}
+	for _, next := range []int{4 << 20, -1} {
+		chunk, err := h.acpReadImage(req, turn)
+		if err != nil || chunk.MediaType != file.MediaType || chunk.Next != next {
+			t.Fatalf("chunk at %d: %q, %d, %v", req.Offset, chunk.MediaType, chunk.Next, err)
+		}
+		b, err := base64.StdEncoding.DecodeString(chunk.Data)
+		if err != nil || !bytes.Equal(b, data[req.Offset:min(req.Offset+(4<<20), len(data))]) {
+			t.Fatalf("unexpected chunk content at %d", req.Offset)
+		}
+		req.Offset = next
+	}
+	if _, err := h.acpReadImage(req, turn); err == nil {
+		t.Fatal("negative offset accepted")
+	}
+}
+
 func TestImageAttachmentRecoveryForkAndTextModelProjection(t *testing.T) {
 	data := imageFixture(t)
 	var calls atomic.Int32

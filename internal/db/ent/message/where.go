@@ -519,6 +519,16 @@ func BodyContainsFold(v string) predicate.Message {
 	return predicate.Message(sql.FieldContainsFold(FieldBody, v))
 }
 
+// ComposerContentIsNil applies the IsNil predicate on the "composer_content" field.
+func ComposerContentIsNil() predicate.Message {
+	return predicate.Message(sql.FieldIsNull(FieldComposerContent))
+}
+
+// ComposerContentNotNil applies the NotNil predicate on the "composer_content" field.
+func ComposerContentNotNil() predicate.Message {
+	return predicate.Message(sql.FieldNotNull(FieldComposerContent))
+}
+
 // ReplyToEQ applies the EQ predicate on the "reply_to" field.
 func ReplyToEQ(v string) predicate.Message {
 	return predicate.Message(sql.FieldEQ(FieldReplyTo, v))

@@ -21,6 +21,10 @@ type callParams struct {
 	RuntimeMode *string `json:"runtime_mode"`
 	WorkspaceID string  `json:"workspace_id"`
 	SessionID   string  `json:"session_id"`
+	TurnID      string  `json:"turn_id"`
+	Hash        string  `json:"hash"`
+	Offset      int     `json:"offset"`
+	Thumbnail   bool    `json:"thumbnail"`
 	Cursor      string  `json:"cursor"`
 	Before      *int    `json:"before"`
 	Text        string  `json:"text"`
@@ -33,6 +37,7 @@ type callParams struct {
 	Images      []struct {
 		Data      string `json:"data"`
 		MediaType string `json:"mediaType"`
+		Filename  string `json:"filename"`
 	} `json:"images"`
 	Answers map[string]string `json:"answers"`
 	Dismiss bool              `json:"dismiss"`
@@ -44,12 +49,13 @@ type sessionSnapshot struct {
 }
 
 type historySnapshot struct {
-	Session     sessionSnapshot       `json:"session"`
-	Turns       []appwire.Turn        `json:"turns"`
-	Before      int                   `json:"before"`
-	Active      *activeTurn           `json:"active,omitempty"`
-	Plan        *appwire.PlanWorkflow `json:"plan,omitempty"`
-	PendingPlan *appwire.PlanWorkflow `json:"pendingPlan,omitempty"`
+	AttachmentRead bool                  `json:"attachmentRead,omitempty"`
+	Session        sessionSnapshot       `json:"session"`
+	Turns          []appwire.Turn        `json:"turns"`
+	Before         int                   `json:"before"`
+	Active         *activeTurn           `json:"active,omitempty"`
+	Plan           *appwire.PlanWorkflow `json:"plan,omitempty"`
+	PendingPlan    *appwire.PlanWorkflow `json:"pendingPlan,omitempty"`
 }
 
 var (
@@ -79,7 +85,7 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 		}{folders}, nil
 	}
 	switch method {
-	case "sessions", "history", "task_history", "stop", "answer", "create", "send", "plan_mode", "discard_plan":
+	case "sessions", "history", "task_history", "attachment_read", "stop", "answer", "create", "send", "plan_mode", "discard_plan":
 	default:
 		return nil, errInvalid
 	}
@@ -142,18 +148,31 @@ func (p *profile) call(ctx context.Context, requestID, method string, raw json.R
 		return nil, errSession
 	}
 	switch method {
+	case "attachment_read":
+		req := appwire.Request{SessionID: input.SessionID, RunID: input.TurnID, Offset: input.Offset,
+			Attachments: []appwire.Attachment{{Hash: input.Hash}}}
+		if input.Thumbnail {
+			req.Kind = "thumbnail"
+		}
+		var chunk appwire.AttachmentChunk
+		if err := active.extension(ctx, "session/attachment", req, &chunk); err != nil {
+			return nil, fail("attachment_unavailable", "The image is unavailable")
+		}
+		return chunk, nil
 	case "task_history":
 		var page appwire.TaskPage
 		err := active.extension(ctx, "session/task_history", appwire.Request{SessionID: input.SessionID, TaskID: input.TaskID, TaskBefore: input.TaskBefore, TaskAfter: input.TaskAfter}, &page)
 		return page, err
 	case "history":
-		result := historySnapshot{Session: snapshot, Turns: history.Turns, Before: history.Before, Plan: history.Plan, PendingPlan: history.PendingPlan}
+		result := historySnapshot{Session: snapshot, Turns: history.Turns, Before: history.Before, Plan: history.Plan, PendingPlan: history.PendingPlan,
+			AttachmentRead: history.AttachmentRead}
 		active.mu.Lock()
 		if run := active.runs[input.SessionID]; run != nil &&
 			(!run.done || (run.Error != "" && !slices.ContainsFunc(history.Turns, func(turn appwire.Turn) bool { return turn.Status == "failed" && turn.Prompt == run.Prompt }))) {
 			current := run.activeTurn
 			current.Tools = slices.Clone(current.Tools)
 			current.Activity = history.Activity
+			current.Images = history.ActiveImages
 			result.Active = &current
 		}
 		active.mu.Unlock()

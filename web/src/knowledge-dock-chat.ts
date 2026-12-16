@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { createHomeComposerDraft, type HomeComposerDraft } from './home-composer-draft'
 import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 
 type DockChat = {
@@ -8,14 +7,13 @@ type DockChat = {
   selectedId?: string
   opening?: Conversation
   expanded: boolean
-  draft: HomeComposerDraft
   revision: number
   plan?: boolean
   sending: boolean
 }
 
 function newDockChat(target: string, pageId: string | undefined, revision = 0): DockChat {
-  return {target, pageId, expanded: false, draft: createHomeComposerDraft(), revision, sending: false}
+  return {target, pageId, expanded: false, revision, sending: false}
 }
 
 export function useKnowledgeDockChat(target: string, pageId?: string) {
@@ -28,10 +26,10 @@ export function useKnowledgeDockChat(target: string, pageId?: string) {
     }
   }
   if (chat !== stored) setDockChat(chat)
-  const {draft} = chat
+  const {revision} = chat
   const update = useCallback((change: (chat: DockChat) => DockChat) => {
-    setDockChat(current => current.draft === draft ? change(current) : current)
-  }, [draft])
+    setDockChat(current => current.revision === revision ? change(current) : current)
+  }, [revision])
   const expand = useCallback((expanded: boolean) => {
     update(current => current.expanded === expanded ? current : {...current, expanded})
   }, [update])

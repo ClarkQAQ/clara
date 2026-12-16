@@ -326,8 +326,10 @@ type SendClaraMessageRequest struct {
 	KnowledgeReferences []*KnowledgeReference `protobuf:"bytes,12,rep,name=knowledge_references,json=knowledgeReferences,proto3" json:"knowledge_references,omitempty"`
 	// Knowledge space and page context captured at submission. An empty message clears the default context.
 	KnowledgeContext *KnowledgeReference `protobuf:"bytes,13,opt,name=knowledge_context,json=knowledgeContext,proto3" json:"knowledge_context,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// When present, determines text, draft, skills and explicit knowledge references.
+	ComposerContent *ComposerContent `protobuf:"bytes,14,opt,name=composer_content,json=composerContent,proto3" json:"composer_content,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SendClaraMessageRequest) Reset() {
@@ -447,6 +449,13 @@ func (x *SendClaraMessageRequest) GetKnowledgeReferences() []*KnowledgeReference
 func (x *SendClaraMessageRequest) GetKnowledgeContext() *KnowledgeReference {
 	if x != nil {
 		return x.KnowledgeContext
+	}
+	return nil
+}
+
+func (x *SendClaraMessageRequest) GetComposerContent() *ComposerContent {
+	if x != nil {
+		return x.ComposerContent
 	}
 	return nil
 }
@@ -1125,7 +1134,7 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	"\x1aRewriteClaraContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\"\x1d\n" +
-	"\x1bRewriteClaraContextResponse\"\xb3\x04\n" +
+	"\x1bRewriteClaraContextResponse\"\xf9\x04\n" +
 	"\x17SendClaraMessageRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
@@ -1141,7 +1150,8 @@ const file_cloud_v1_resident_proto_rawDesc = "" +
 	" \x01(\tH\x00R\x05draft\x88\x01\x01\x12/\n" +
 	"\x06skills\x18\v \x03(\v2\x17.cloud.v1.ComposerSkillR\x06skills\x12O\n" +
 	"\x14knowledge_references\x18\f \x03(\v2\x1c.cloud.v1.KnowledgeReferenceR\x13knowledgeReferences\x12I\n" +
-	"\x11knowledge_context\x18\r \x01(\v2\x1c.cloud.v1.KnowledgeReferenceR\x10knowledgeContextB\b\n" +
+	"\x11knowledge_context\x18\r \x01(\v2\x1c.cloud.v1.KnowledgeReferenceR\x10knowledgeContext\x12D\n" +
+	"\x10composer_content\x18\x0e \x01(\v2\x19.cloud.v1.ComposerContentR\x0fcomposerContentB\b\n" +
 	"\x06_draft\"j\n" +
 	"\x18SendClaraMessageResponse\x12\x17\n" +
 	"\aturn_id\x18\x01 \x01(\tR\x06turnId\x12\x1d\n" +
@@ -1228,11 +1238,12 @@ var file_cloud_v1_resident_proto_goTypes = []any{
 	(*ModelSelection)(nil),                  // 18: cloud.v1.ModelSelection
 	(*ComposerSkill)(nil),                   // 19: cloud.v1.ComposerSkill
 	(*KnowledgeReference)(nil),              // 20: cloud.v1.KnowledgeReference
-	(*ChatMessage)(nil),                     // 21: cloud.v1.ChatMessage
-	(*Turn)(nil),                            // 22: cloud.v1.Turn
-	(*Event)(nil),                           // 23: cloud.v1.Event
-	(*MessageQueue)(nil),                    // 24: cloud.v1.MessageQueue
-	(*ContextOperation)(nil),                // 25: cloud.v1.ContextOperation
+	(*ComposerContent)(nil),                 // 21: cloud.v1.ComposerContent
+	(*ChatMessage)(nil),                     // 22: cloud.v1.ChatMessage
+	(*Turn)(nil),                            // 23: cloud.v1.Turn
+	(*Event)(nil),                           // 24: cloud.v1.Event
+	(*MessageQueue)(nil),                    // 25: cloud.v1.MessageQueue
+	(*ContextOperation)(nil),                // 26: cloud.v1.ContextOperation
 }
 var file_cloud_v1_resident_proto_depIdxs = []int32{
 	17, // 0: cloud.v1.GetClaraResponse.presentation:type_name -> cloud.v1.Conversation
@@ -1240,19 +1251,20 @@ var file_cloud_v1_resident_proto_depIdxs = []int32{
 	19, // 2: cloud.v1.SendClaraMessageRequest.skills:type_name -> cloud.v1.ComposerSkill
 	20, // 3: cloud.v1.SendClaraMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
 	20, // 4: cloud.v1.SendClaraMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
-	21, // 5: cloud.v1.GetClaraTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
-	22, // 6: cloud.v1.GetClaraTimelineResponse.turns:type_name -> cloud.v1.Turn
-	23, // 7: cloud.v1.GetClaraTimelineResponse.process:type_name -> cloud.v1.Event
-	24, // 8: cloud.v1.GetClaraTimelineResponse.queue:type_name -> cloud.v1.MessageQueue
-	25, // 9: cloud.v1.GetClaraTimelineResponse.context_operations:type_name -> cloud.v1.ContextOperation
-	10, // 10: cloud.v1.GetClaraTimelineResponse.reactions:type_name -> cloud.v1.ClaraMessageReactionState
-	10, // 11: cloud.v1.SetClaraMessageReactionResponse.state:type_name -> cloud.v1.ClaraMessageReactionState
-	23, // 12: cloud.v1.WatchClaraResponse.event:type_name -> cloud.v1.Event
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	21, // 5: cloud.v1.SendClaraMessageRequest.composer_content:type_name -> cloud.v1.ComposerContent
+	22, // 6: cloud.v1.GetClaraTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
+	23, // 7: cloud.v1.GetClaraTimelineResponse.turns:type_name -> cloud.v1.Turn
+	24, // 8: cloud.v1.GetClaraTimelineResponse.process:type_name -> cloud.v1.Event
+	25, // 9: cloud.v1.GetClaraTimelineResponse.queue:type_name -> cloud.v1.MessageQueue
+	26, // 10: cloud.v1.GetClaraTimelineResponse.context_operations:type_name -> cloud.v1.ContextOperation
+	10, // 11: cloud.v1.GetClaraTimelineResponse.reactions:type_name -> cloud.v1.ClaraMessageReactionState
+	10, // 12: cloud.v1.SetClaraMessageReactionResponse.state:type_name -> cloud.v1.ClaraMessageReactionState
+	24, // 13: cloud.v1.WatchClaraResponse.event:type_name -> cloud.v1.Event
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_resident_proto_init() }

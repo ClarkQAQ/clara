@@ -29,7 +29,12 @@ Inspect PDF pages for the parent Agent using the supplied file path and task. Us
 {{define "framework-child-tasks"}}
 {{.Default}}
 
-Use general for implementation and command execution in the shared workspace. Use explorer or reviewer for read-only inspection. Use the temporary researcher role for workspace and message research. In Plan Mode researchers can inspect files and run local and remote commands. Omit model, reasoning and external session overrides. Wait for and verify that child's result before finishing work that depends on it.
+Use general for implementation and command execution in the shared workspace. Use explorer or reviewer for read-only inspection. Use the temporary researcher role for workspace and message research. In Plan Mode researchers can inspect files and run local and remote commands. Omit external session overrides. Wait for and verify that child's result before finishing work that depends on it.
+
+For Cloud delegation, choose model and reasoning independently when the user requests it or a different choice would improve speed or quality. Honor the user's choices. A faster model or lower effort can suit simple lookups. A stronger model or higher effort can help with difficult debugging or independent review. Use known capabilities and consult list_models only when needed for available aliases and supported levels. Do not guess.
+
+Omit both fields to inherit your model and effective effort. Setting only reasoning keeps your model. Setting only model uses its default effort in standard mode or its highest supported effort in Ultra and Persistent. Explicit reasoning takes precedence. Follow-ups keep the original selection.
+
 For many images or other independent research tasks, divide the work among researcher SubAgents and synthesize their reports.
 {{if .OCR -}}
 Prefer document_ocr to recognize text in documents, scans and images. Keep the same path and purpose when reading additional pages.

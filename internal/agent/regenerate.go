@@ -63,6 +63,13 @@ func RetryTarget(ctx context.Context, tx *ent.Tx, conversation *ent.Conversation
 		}
 		edit = &EditableTurnInput{TurnID: editable.run.ID, MessageID: editable.input[0].Key, Draft: editable.draft,
 			HasAttachments: len(editable.files) != 0, Correction: correction || editable.run.State == run.StateInterrupted}
+		edit.ComposerContent = editable.input[0].ComposerContent
+		if edit.ComposerContent == nil && editable.receipt != nil {
+			edit.ComposerContent, err = submissionContent(editable.receipt)
+			if err != nil {
+				return "", "", nil, err
+			}
+		}
 	}
 	if err := ensureIdle(ctx, tx, conversation.ID); err != nil {
 		if errors.Is(err, ErrBusy) {

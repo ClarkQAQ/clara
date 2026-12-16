@@ -17,9 +17,9 @@ export function KnowledgePicker({title, spaceId, spacesOnly = false, exclude, pi
   const items = spacesOnly || !term ?
     spaces.items.filter(item => !item.deletedAt && !item.invited && (!spaceId || spaceId === item.id) &&
       item.name.toLocaleLowerCase().includes(term.toLocaleLowerCase()))
-      .map(item => ({spaceId:item.id,pageId:'',title:item.name})) :
+      .map(item => ({spaceId:item.id,pageId:'',title:item.name,description:item.description})) :
     pages.items.flatMap(hit => hit.page?.id && hit.page.id !== exclude ?
-      [{spaceId:hit.page.spaceId,pageId:hit.page.id,title:hit.page.title,spaceName:hit.spaceName}] : [])
+      [{spaceId:hit.page.spaceId,pageId:hit.page.id,title:hit.page.title,spaceName:hit.spaceName,description:hit.page.description}] : [])
   return <Dialog title={title} close={close}>
     <label className="picker-search"><SearchIcon /><input autoFocus aria-label={searchLabel} placeholder={searchLabel}
       value={query} onChange={event => setQuery(event.target.value)} /></label>

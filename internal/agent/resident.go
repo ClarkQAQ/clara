@@ -204,7 +204,7 @@ func (r *ResidentRuntime) stream(ctx context.Context, j job, state *checkpoint, 
 
 func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
 	return []tool.Tool{
-		r.service.manageTool(j), r.service.listModelsTool(j.account),
+		r.service.manageTool(j),
 		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account),
 		r.service.tickSubscriptionsTool(j.account),
 	}

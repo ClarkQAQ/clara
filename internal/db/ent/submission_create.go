@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"clara/internal/composer"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/submission"
 	"context"
@@ -100,6 +101,12 @@ func (_c *SubmissionCreate) SetNillableDraft(v *string) *SubmissionCreate {
 	if v != nil {
 		_c.SetDraft(*v)
 	}
+	return _c
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (_c *SubmissionCreate) SetComposerContent(v *composer.Content) *SubmissionCreate {
+	_c.mutation.SetComposerContent(v)
 	return _c
 }
 
@@ -562,6 +569,10 @@ func (_c *SubmissionCreate) createSpec() (*Submission, *sqlgraph.CreateSpec) {
 		_spec.SetField(submission.FieldDraft, field.TypeString, value)
 		_node.Draft = value
 	}
+	if value, ok := _c.mutation.ComposerContent(); ok {
+		_spec.SetField(submission.FieldComposerContent, field.TypeJSON, value)
+		_node.ComposerContent = value
+	}
 	if value, ok := _c.mutation.Skills(); ok {
 		_spec.SetField(submission.FieldSkills, field.TypeJSON, value)
 		_node.Skills = value
@@ -792,6 +803,24 @@ func (u *SubmissionUpsert) SetDraft(v string) *SubmissionUpsert {
 // UpdateDraft sets the "draft" field to the value that was provided on create.
 func (u *SubmissionUpsert) UpdateDraft() *SubmissionUpsert {
 	u.SetExcluded(submission.FieldDraft)
+	return u
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (u *SubmissionUpsert) SetComposerContent(v *composer.Content) *SubmissionUpsert {
+	u.Set(submission.FieldComposerContent, v)
+	return u
+}
+
+// UpdateComposerContent sets the "composer_content" field to the value that was provided on create.
+func (u *SubmissionUpsert) UpdateComposerContent() *SubmissionUpsert {
+	u.SetExcluded(submission.FieldComposerContent)
+	return u
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (u *SubmissionUpsert) ClearComposerContent() *SubmissionUpsert {
+	u.SetNull(submission.FieldComposerContent)
 	return u
 }
 
@@ -1174,6 +1203,27 @@ func (u *SubmissionUpsertOne) SetDraft(v string) *SubmissionUpsertOne {
 func (u *SubmissionUpsertOne) UpdateDraft() *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateDraft()
+	})
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (u *SubmissionUpsertOne) SetComposerContent(v *composer.Content) *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetComposerContent(v)
+	})
+}
+
+// UpdateComposerContent sets the "composer_content" field to the value that was provided on create.
+func (u *SubmissionUpsertOne) UpdateComposerContent() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateComposerContent()
+	})
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (u *SubmissionUpsertOne) ClearComposerContent() *SubmissionUpsertOne {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearComposerContent()
 	})
 }
 
@@ -1759,6 +1809,27 @@ func (u *SubmissionUpsertBulk) SetDraft(v string) *SubmissionUpsertBulk {
 func (u *SubmissionUpsertBulk) UpdateDraft() *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.UpdateDraft()
+	})
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (u *SubmissionUpsertBulk) SetComposerContent(v *composer.Content) *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.SetComposerContent(v)
+	})
+}
+
+// UpdateComposerContent sets the "composer_content" field to the value that was provided on create.
+func (u *SubmissionUpsertBulk) UpdateComposerContent() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.UpdateComposerContent()
+	})
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (u *SubmissionUpsertBulk) ClearComposerContent() *SubmissionUpsertBulk {
+	return u.Update(func(s *SubmissionUpsert) {
+		s.ClearComposerContent()
 	})
 }
 

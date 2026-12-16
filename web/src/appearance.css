@@ -470,7 +470,7 @@
 .proposal-preview {
   font-size: var(--content-size);
 }
-.composer textarea {
+.composer .composer-field {
   font-size: var(--content-size);
 }
 .bubble h1,

@@ -8409,6 +8409,14 @@
         "speechEligible": {
           "type": "boolean",
           "description": "Whether speech playback can be requested for this saved assistant message."
+        },
+        "composerContent": {
+          "description": "Ordered text and references from the user's message.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ComposerContent"
+            }
+          ]
         }
       },
       "description": "A visible message in the conversation timeline with its associated metadata."
@@ -8538,6 +8546,48 @@
         }
       }
     },
+    "v1ComposerChat": {
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "description": "A conversation reference with its title at selection time."
+    },
+    "v1ComposerContent": {
+      "type": "object",
+      "properties": {
+        "parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ComposerPart"
+          }
+        }
+      },
+      "description": "Ordered, editable message content. Each occurrence of a reference is preserved."
+    },
+    "v1ComposerPart": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "skill": {
+          "$ref": "#/definitions/v1Skill"
+        },
+        "wiki": {
+          "$ref": "#/definitions/v1ComposerWiki"
+        },
+        "chat": {
+          "$ref": "#/definitions/v1ComposerChat"
+        }
+      }
+    },
     "v1ComposerSettings": {
       "type": "object",
       "properties": {
@@ -8581,6 +8631,27 @@
         }
       },
       "description": "A skill the user selected to load when sending a message."
+    },
+    "v1ComposerWiki": {
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string"
+        },
+        "pageId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "spaceName": {
+          "type": "string"
+        }
+      },
+      "description": "Display information captured when the user selected a Wiki page or space."
     },
     "v1CompressConversationRequest": {
       "type": "object",
@@ -10219,6 +10290,14 @@
         "correction": {
           "type": "boolean",
           "description": "Editing will submit a correction while retaining the original turn."
+        },
+        "composerContent": {
+          "description": "Original inline references and text for editing.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ComposerContent"
+            }
+          ]
         }
       }
     },
@@ -12509,7 +12588,16 @@
         },
         "term": {
           "type": "string",
-          "description": "Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries."
+          "description": "Empty lists direct children. Otherwise match relative paths in the subtree."
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Page size for searches. Omit for the original unpaged search of up to 500 entries."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Resume the same directory search."
         }
       },
       "description": "ListFilesRequest identifies the workspace directory to list or search."
@@ -12524,6 +12612,9 @@
             "$ref": "#/definitions/v1File"
           },
           "description": "Matching files and directories."
+        },
+        "nextCursor": {
+          "type": "string"
         }
       },
       "description": "ListFilesResponse returns matching workspace entries."
@@ -12593,6 +12684,14 @@
         },
         "trash": {
           "type": "boolean"
+        },
+        "query": {
+          "type": "string",
+          "description": "Match the space name or description."
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
         }
       }
     },
@@ -13000,6 +13099,20 @@
     },
     "v1ListSkillsRequest": {
       "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Match the display name, description or pack name."
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Number of skills across all batches in this page. An empty request streams all skills."
+        },
+        "cursor": {
+          "type": "string"
+        }
+      },
       "description": "ListSkillsRequest enumerates skills available to the current account."
     },
     "v1ListSkillsResponse": {
@@ -13012,6 +13125,10 @@
             "$ref": "#/definitions/v1Skill"
           },
           "description": "Up to 32 valid skills in this batch. The stream can end immediately if there are no skills."
+        },
+        "nextCursor": {
+          "type": "string",
+          "description": "Present in the last frame if another page is available."
         }
       },
       "description": "ListSkillsResponse is one batch in the skill list stream."
@@ -14310,6 +14427,14 @@
               "$ref": "#/definitions/v1KnowledgeReference"
             }
           ]
+        },
+        "composerContent": {
+          "description": "Original inline references and text for queue display and withdrawal.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ComposerContent"
+            }
+          ]
         }
       },
       "description": "A queued message with its editing data."
@@ -15302,6 +15427,22 @@
         "term": {
           "type": "string",
           "description": "Text to search for."
+        },
+        "groupByConversation": {
+          "type": "boolean",
+          "description": "Include title matches and return one hit per conversation."
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Page size for grouped search."
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "excludeConversationId": {
+          "type": "string",
+          "description": "Omit this conversation from grouped search before pagination."
         }
       },
       "description": "Searches messages in searchable conversations on the current account."
@@ -15315,7 +15456,10 @@
             "type": "object",
             "$ref": "#/definitions/v1SearchHit"
           },
-          "description": "Matches accessible by the current account."
+          "description": "Title-only matches in grouped search omit the message."
+        },
+        "nextCursor": {
+          "type": "string"
         }
       },
       "description": "Messages matching the search terms."
@@ -15424,6 +15568,14 @@
               "$ref": "#/definitions/v1KnowledgeReference"
             }
           ]
+        },
+        "composerContent": {
+          "description": "When present, determines text, draft, skills and explicit knowledge references.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ComposerContent"
+            }
+          ]
         }
       },
       "description": "Sends a message directly to the personal Agent or adds it to its queue."
@@ -15526,6 +15678,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/v1KnowledgeReference"
+            }
+          ]
+        },
+        "composerContent": {
+          "description": "When present, determines text, draft, skills and explicit knowledge references.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ComposerContent"
             }
           ]
         }
@@ -16201,6 +16361,10 @@
         "packName": {
           "type": "string",
           "description": "Display name of the skill pack."
+        },
+        "entryId": {
+          "type": "string",
+          "description": "Stable entry ID of the directory containing SKILL.md."
         }
       },
       "description": "Skill describes a member of an available skill pack."
@@ -16947,11 +17111,19 @@
         },
         "text": {
           "type": "string",
-          "description": "Edited draft. Existing attachments and composer skills are retained."
+          "description": "Edited draft. Existing attachments are retained. Omit composer_content to retain existing references."
         },
         "requestId": {
           "type": "string",
           "description": "Client idempotency key, up to 100 bytes. Reuse when retrying the same edit."
+        },
+        "composerContent": {
+          "description": "Replaces the draft and all explicit references, including when the last reference is removed.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1ComposerContent"
+            }
+          ]
         }
       }
     },

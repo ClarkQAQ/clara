@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"clara/internal/composer"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/predicate"
 	"clara/internal/db/ent/submission"
@@ -138,6 +139,18 @@ func (_u *SubmissionUpdate) SetNillableDraft(v *string) *SubmissionUpdate {
 	if v != nil {
 		_u.SetDraft(*v)
 	}
+	return _u
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (_u *SubmissionUpdate) SetComposerContent(v *composer.Content) *SubmissionUpdate {
+	_u.mutation.SetComposerContent(v)
+	return _u
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (_u *SubmissionUpdate) ClearComposerContent() *SubmissionUpdate {
+	_u.mutation.ClearComposerContent()
 	return _u
 }
 
@@ -497,6 +510,12 @@ func (_u *SubmissionUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if value, ok := _u.mutation.Draft(); ok {
 		_spec.SetField(submission.FieldDraft, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.ComposerContent(); ok {
+		_spec.SetField(submission.FieldComposerContent, field.TypeJSON, value)
+	}
+	if _u.mutation.ComposerContentCleared() {
+		_spec.ClearField(submission.FieldComposerContent, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.Skills(); ok {
 		_spec.SetField(submission.FieldSkills, field.TypeJSON, value)
 	}
@@ -730,6 +749,18 @@ func (_u *SubmissionUpdateOne) SetNillableDraft(v *string) *SubmissionUpdateOne 
 	if v != nil {
 		_u.SetDraft(*v)
 	}
+	return _u
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (_u *SubmissionUpdateOne) SetComposerContent(v *composer.Content) *SubmissionUpdateOne {
+	_u.mutation.SetComposerContent(v)
+	return _u
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (_u *SubmissionUpdateOne) ClearComposerContent() *SubmissionUpdateOne {
+	_u.mutation.ClearComposerContent()
 	return _u
 }
 
@@ -1118,6 +1149,12 @@ func (_u *SubmissionUpdateOne) sqlSave(ctx context.Context) (_node *Submission, 
 	}
 	if value, ok := _u.mutation.Draft(); ok {
 		_spec.SetField(submission.FieldDraft, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ComposerContent(); ok {
+		_spec.SetField(submission.FieldComposerContent, field.TypeJSON, value)
+	}
+	if _u.mutation.ComposerContentCleared() {
+		_spec.ClearField(submission.FieldComposerContent, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.Skills(); ok {
 		_spec.SetField(submission.FieldSkills, field.TypeJSON, value)

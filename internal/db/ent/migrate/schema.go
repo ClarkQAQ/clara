@@ -2064,6 +2064,7 @@ var (
 		{Name: "turn_id", Type: field.TypeString},
 		{Name: "role", Type: field.TypeString},
 		{Name: "body", Type: field.TypeString},
+		{Name: "composer_content", Type: field.TypeJSON, Nullable: true},
 		{Name: "reply_to", Type: field.TypeString, Default: ""},
 		{Name: "attachments", Type: field.TypeJSON},
 		{Name: "attachment", Type: field.TypeJSON, Nullable: true},
@@ -2093,7 +2094,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "messages_conversations_messages",
-				Columns:    []*schema.Column{MessagesColumns[25]},
+				Columns:    []*schema.Column{MessagesColumns[26]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2102,7 +2103,7 @@ var (
 			{
 				Name:    "messages_conversation_turn_files",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[3], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[3], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "role IN ('attachment', 'assistant')",
 				},
@@ -2110,7 +2111,7 @@ var (
 			{
 				Name:    "sidebar_assistant_replies",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						MessagesColumns[0].Name: true,
@@ -2121,17 +2122,17 @@ var (
 			{
 				Name:    "message_channel",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[15], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[16], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_conversation",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[25], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[26], MessagesColumns[0]},
 			},
 			{
 				Name:    "messages_send",
 				Unique:  false,
-				Columns: []*schema.Column{MessagesColumns[9], MessagesColumns[25], MessagesColumns[0]},
+				Columns: []*schema.Column{MessagesColumns[10], MessagesColumns[26], MessagesColumns[0]},
 			},
 			{
 				Name:    "message_reference_sequence",
@@ -3166,6 +3167,7 @@ var (
 		{Name: "reply_to", Type: field.TypeString, Default: ""},
 		{Name: "attachments", Type: field.TypeJSON},
 		{Name: "draft", Type: field.TypeString, Default: ""},
+		{Name: "composer_content", Type: field.TypeJSON, Nullable: true},
 		{Name: "skills", Type: field.TypeJSON},
 		{Name: "knowledge_references", Type: field.TypeJSON, Nullable: true},
 		{Name: "knowledge_context", Type: field.TypeJSON, Nullable: true},
@@ -3193,7 +3195,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "submissions_conversations_submissions",
-				Columns:    []*schema.Column{SubmissionsColumns[25]},
+				Columns:    []*schema.Column{SubmissionsColumns[26]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3202,12 +3204,12 @@ var (
 			{
 				Name:    "submissions_pending",
 				Unique:  false,
-				Columns: []*schema.Column{SubmissionsColumns[25], SubmissionsColumns[13], SubmissionsColumns[0]},
+				Columns: []*schema.Column{SubmissionsColumns[26], SubmissionsColumns[14], SubmissionsColumns[0]},
 			},
 			{
 				Name:    "submissions_status_sequence",
 				Unique:  false,
-				Columns: []*schema.Column{SubmissionsColumns[13], SubmissionsColumns[0]},
+				Columns: []*schema.Column{SubmissionsColumns[14], SubmissionsColumns[0]},
 			},
 			{
 				Name:    "submission_key",

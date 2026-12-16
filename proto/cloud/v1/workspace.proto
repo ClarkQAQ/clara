@@ -64,14 +64,19 @@ message SSHKey {
 message ListFilesRequest {
   // Directory path. Empty uses the root directory, /.
   string path = 1;
-  // Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries.
+  // Empty lists direct children. Otherwise match relative paths in the subtree.
   string term = 2;
+  // Page size for searches. Omit for the original unpaged search of up to 500 entries.
+  int32 limit = 3;
+  // Resume the same directory search.
+  string cursor = 4;
 }
 
 // ListFilesResponse returns matching workspace entries.
 message ListFilesResponse {
   // Matching files and directories.
   repeated File files = 1;
+  string next_cursor = 2;
 }
 
 // ConversationFile describes a file sent or received in an account conversation.
@@ -108,15 +113,25 @@ message Skill {
   string path = 3;
   // Display name of the skill pack.
   string pack_name = 4;
+  // Stable entry ID of the directory containing SKILL.md.
+  string entry_id = 5;
 }
 
 // ListSkillsRequest enumerates skills available to the current account.
-message ListSkillsRequest {}
+message ListSkillsRequest {
+  // Match the display name, description or pack name.
+  string query = 1;
+  // Number of skills across all batches in this page. An empty request streams all skills.
+  int32 limit = 2;
+  string cursor = 3;
+}
 
 // ListSkillsResponse is one batch in the skill list stream.
 message ListSkillsResponse {
   // Up to 32 valid skills in this batch. The stream can end immediately if there are no skills.
   repeated Skill skills = 1;
+  // Present in the last frame if another page is available.
+  string next_cursor = 2;
 }
 
 // ListDevicesRequest lists SSH connections and keys for the current account.

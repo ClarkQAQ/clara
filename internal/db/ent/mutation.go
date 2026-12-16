@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/channel/wire"
+	"clara/internal/composer"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/accountmfa"
 	"clara/internal/db/ent/accountpreference"
@@ -52849,6 +52850,7 @@ type MessageMutation struct {
 	turn_id                        *string
 	role                           *string
 	body                           *string
+	composer_content               **composer.Content
 	reply_to                       *string
 	attachments                    *jsontext.Value
 	appendattachments              jsontext.Value
@@ -53231,6 +53233,55 @@ func (m *MessageMutation) OldBody(ctx context.Context) (v string, err error) {
 // ResetBody resets all changes to the "body" field.
 func (m *MessageMutation) ResetBody() {
 	m.body = nil
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (m *MessageMutation) SetComposerContent(c *composer.Content) {
+	m.composer_content = &c
+}
+
+// ComposerContent returns the value of the "composer_content" field in the mutation.
+func (m *MessageMutation) ComposerContent() (r *composer.Content, exists bool) {
+	v := m.composer_content
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldComposerContent returns the old "composer_content" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldComposerContent(ctx context.Context) (v *composer.Content, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldComposerContent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldComposerContent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldComposerContent: %w", err)
+	}
+	return oldValue.ComposerContent, nil
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (m *MessageMutation) ClearComposerContent() {
+	m.composer_content = nil
+	m.clearedFields[message.FieldComposerContent] = struct{}{}
+}
+
+// ComposerContentCleared returns if the "composer_content" field was cleared in this mutation.
+func (m *MessageMutation) ComposerContentCleared() bool {
+	_, ok := m.clearedFields[message.FieldComposerContent]
+	return ok
+}
+
+// ResetComposerContent resets all changes to the "composer_content" field.
+func (m *MessageMutation) ResetComposerContent() {
+	m.composer_content = nil
+	delete(m.clearedFields, message.FieldComposerContent)
 }
 
 // SetReplyTo sets the "reply_to" field.
@@ -54339,7 +54390,7 @@ func (m *MessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MessageMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.reference_sequence != nil {
 		fields = append(fields, message.FieldReferenceSequence)
 	}
@@ -54357,6 +54408,9 @@ func (m *MessageMutation) Fields() []string {
 	}
 	if m.body != nil {
 		fields = append(fields, message.FieldBody)
+	}
+	if m.composer_content != nil {
+		fields = append(fields, message.FieldComposerContent)
 	}
 	if m.reply_to != nil {
 		fields = append(fields, message.FieldReplyTo)
@@ -54435,6 +54489,8 @@ func (m *MessageMutation) Field(name string) (ent.Value, bool) {
 		return m.Role()
 	case message.FieldBody:
 		return m.Body()
+	case message.FieldComposerContent:
+		return m.ComposerContent()
 	case message.FieldReplyTo:
 		return m.ReplyTo()
 	case message.FieldAttachments:
@@ -54494,6 +54550,8 @@ func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldRole(ctx)
 	case message.FieldBody:
 		return m.OldBody(ctx)
+	case message.FieldComposerContent:
+		return m.OldComposerContent(ctx)
 	case message.FieldReplyTo:
 		return m.OldReplyTo(ctx)
 	case message.FieldAttachments:
@@ -54582,6 +54640,13 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetBody(v)
+		return nil
+	case message.FieldComposerContent:
+		v, ok := value.(*composer.Content)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetComposerContent(v)
 		return nil
 	case message.FieldReplyTo:
 		v, ok := value.(string)
@@ -54797,6 +54862,9 @@ func (m *MessageMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MessageMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(message.FieldComposerContent) {
+		fields = append(fields, message.FieldComposerContent)
+	}
 	if m.FieldCleared(message.FieldAttachment) {
 		fields = append(fields, message.FieldAttachment)
 	}
@@ -54823,6 +54891,9 @@ func (m *MessageMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MessageMutation) ClearField(name string) error {
 	switch name {
+	case message.FieldComposerContent:
+		m.ClearComposerContent()
+		return nil
 	case message.FieldAttachment:
 		m.ClearAttachment()
 		return nil
@@ -54860,6 +54931,9 @@ func (m *MessageMutation) ResetField(name string) error {
 		return nil
 	case message.FieldBody:
 		m.ResetBody()
+		return nil
+	case message.FieldComposerContent:
+		m.ResetComposerContent()
 		return nil
 	case message.FieldReplyTo:
 		m.ResetReplyTo()
@@ -80454,6 +80528,7 @@ type SubmissionMutation struct {
 	attachments                *jsontext.Value
 	appendattachments          jsontext.Value
 	draft                      *string
+	composer_content           **composer.Content
 	skills                     *jsontext.Value
 	appendskills               jsontext.Value
 	knowledge_references       *jsontext.Value
@@ -80888,6 +80963,55 @@ func (m *SubmissionMutation) OldDraft(ctx context.Context) (v string, err error)
 // ResetDraft resets all changes to the "draft" field.
 func (m *SubmissionMutation) ResetDraft() {
 	m.draft = nil
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (m *SubmissionMutation) SetComposerContent(c *composer.Content) {
+	m.composer_content = &c
+}
+
+// ComposerContent returns the value of the "composer_content" field in the mutation.
+func (m *SubmissionMutation) ComposerContent() (r *composer.Content, exists bool) {
+	v := m.composer_content
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldComposerContent returns the old "composer_content" field's value of the Submission entity.
+// If the Submission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SubmissionMutation) OldComposerContent(ctx context.Context) (v *composer.Content, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldComposerContent is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldComposerContent requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldComposerContent: %w", err)
+	}
+	return oldValue.ComposerContent, nil
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (m *SubmissionMutation) ClearComposerContent() {
+	m.composer_content = nil
+	m.clearedFields[submission.FieldComposerContent] = struct{}{}
+}
+
+// ComposerContentCleared returns if the "composer_content" field was cleared in this mutation.
+func (m *SubmissionMutation) ComposerContentCleared() bool {
+	_, ok := m.clearedFields[submission.FieldComposerContent]
+	return ok
+}
+
+// ResetComposerContent resets all changes to the "composer_content" field.
+func (m *SubmissionMutation) ResetComposerContent() {
+	m.composer_content = nil
+	delete(m.clearedFields, submission.FieldComposerContent)
 }
 
 // SetSkills sets the "skills" field.
@@ -81656,7 +81780,7 @@ func (m *SubmissionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SubmissionMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.key != nil {
 		fields = append(fields, submission.FieldKey)
 	}
@@ -81680,6 +81804,9 @@ func (m *SubmissionMutation) Fields() []string {
 	}
 	if m.draft != nil {
 		fields = append(fields, submission.FieldDraft)
+	}
+	if m.composer_content != nil {
+		fields = append(fields, submission.FieldComposerContent)
 	}
 	if m.skills != nil {
 		fields = append(fields, submission.FieldSkills)
@@ -81756,6 +81883,8 @@ func (m *SubmissionMutation) Field(name string) (ent.Value, bool) {
 		return m.Attachments()
 	case submission.FieldDraft:
 		return m.Draft()
+	case submission.FieldComposerContent:
+		return m.ComposerContent()
 	case submission.FieldSkills:
 		return m.Skills()
 	case submission.FieldKnowledgeReferences:
@@ -81815,6 +81944,8 @@ func (m *SubmissionMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldAttachments(ctx)
 	case submission.FieldDraft:
 		return m.OldDraft(ctx)
+	case submission.FieldComposerContent:
+		return m.OldComposerContent(ctx)
 	case submission.FieldSkills:
 		return m.OldSkills(ctx)
 	case submission.FieldKnowledgeReferences:
@@ -81913,6 +82044,13 @@ func (m *SubmissionMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDraft(v)
+		return nil
+	case submission.FieldComposerContent:
+		v, ok := value.(*composer.Content)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetComposerContent(v)
 		return nil
 	case submission.FieldSkills:
 		v, ok := value.(jsontext.Value)
@@ -82078,6 +82216,9 @@ func (m *SubmissionMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *SubmissionMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(submission.FieldComposerContent) {
+		fields = append(fields, submission.FieldComposerContent)
+	}
 	if m.FieldCleared(submission.FieldKnowledgeReferences) {
 		fields = append(fields, submission.FieldKnowledgeReferences)
 	}
@@ -82098,6 +82239,9 @@ func (m *SubmissionMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *SubmissionMutation) ClearField(name string) error {
 	switch name {
+	case submission.FieldComposerContent:
+		m.ClearComposerContent()
+		return nil
 	case submission.FieldKnowledgeReferences:
 		m.ClearKnowledgeReferences()
 		return nil
@@ -82135,6 +82279,9 @@ func (m *SubmissionMutation) ResetField(name string) error {
 		return nil
 	case submission.FieldDraft:
 		m.ResetDraft()
+		return nil
+	case submission.FieldComposerContent:
+		m.ResetComposerContent()
 		return nil
 	case submission.FieldSkills:
 		m.ResetSkills()

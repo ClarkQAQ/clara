@@ -55,6 +55,9 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 				result, err = historyView(chat.Store.Meta(), nil, 0), nil
 			}
 			if turn := chat.Store.ActiveTurn(); turn != nil {
+				if len(turn.Attachments) > 0 {
+					result.ActiveImages = &wire.TurnImages{TurnID: turn.ID, Attachments: attachmentsView(turn.Attachments)}
+				}
 				for _, cell := range turn.Cells {
 					if cell.Kind == "team" || cell.Kind == "runtime" {
 						result.Activity = append(result.Activity, wire.Cell{Kind: cell.Kind, Text: cell.Text})
@@ -127,8 +130,21 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			return nil, err
 		}
 		return chat.QueueFiles(ctx, run, req.Text, false, files)
+	case "session/attachment":
+		var turn *session.Turn
+		if value, ok := live.Load(req.SessionID); ok {
+			turn = value.(*acpConversation).chat.Store.ActiveTurn()
+		}
+		if turn == nil || turn.ID != req.RunID {
+			var err error
+			turn, err = session.HistoryTurn(ctx, h.Config.Home, req.SessionID, req.RunID)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return h.acpReadImage(req, turn)
 	case "attachment/read":
-		return h.acpReadImage(req)
+		return h.acpReadImage(req, nil)
 	case "project/resolve", "config/get", "config/setup", "attachment/import", "git/diff":
 	default:
 		return nil, acp.NewMethodNotFound(method)
@@ -191,10 +207,18 @@ func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptReque
 		return nil, nil
 	}
 	if extended {
+		names, _ := req.Meta[wire.ImageFilenames].([]any)
 		for i, block := range req.Prompt {
 			switch {
 			case block.Image != nil:
-				if name, ok := block.Image.Meta[wire.Namespace+"filename"].(string); ok && len(name) <= 255 {
+				name, _ := block.Image.Meta[wire.Namespace+"filename"].(string)
+				if len(names) > 0 {
+					if name == "" {
+						name, _ = names[0].(string)
+					}
+					names = names[1:]
+				}
+				if name != "" && len(name) <= 255 {
 					part, ok := model.AsMessagePart[model.FilePart](messages[0].Content[i])
 					if ok {
 						part.Filename = filepath.Base(name)

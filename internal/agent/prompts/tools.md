@@ -102,10 +102,22 @@ requires queue_action and queue_version from inspect. Unknown operation outcomes
 require the user's confirmation, never bypass it.
 {{end}}
 
+{{define "tool-conversation_search"}}
+Find other saved conversations on this account, including archived chats and chats in other projects.
+Omit query for recent conversations or search by title, message text or attachment name.
+Each conversation appears once with its owner_id, title and updated_at (Unix milliseconds).
+Pass next_cursor as cursor with the same query to continue. Read messages with message_search
+using the returned owner_id. When a user reference already provides an owner_id, use it directly.
+{{end}}
+
 {{define "tool-message_search"}}
-Read original visible messages, never reasoning or tool traffic. Defaults to
-scope=current; scope=all searches conversations accessible under the current memory policy. Filter owner_id or channel. Use
-query for keywords. Use a message reference such as "#42" for message_id. Use offset to retrieve complete long text.
+Read original visible messages, never reasoning or tool traffic. Use owner_id to read a specific
+conversation, including a conversation referenced by the user. Without owner_id the default
+scope=current reads this conversation. Use scope=all to search all accessible conversations.
+Temporary conversations can only read their own messages. Use query for message keywords and
+channel to filter by channel. Omit query to read recent messages. Use a message reference such
+as "#42" for message_id and keep its owner_id when following a result from another conversation.
+Use offset to retrieve complete long text.
 Use the result's sequence for around_seq, before_seq, or after_seq to retrieve neighbours.
 
 Limit defaults to {{.DefaultLimit}}, maximum {{.MaxLimit}}. Continue a truncated

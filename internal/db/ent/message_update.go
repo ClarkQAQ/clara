@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/channel/wire"
+	"clara/internal/composer"
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/claramessagereaction"
 	"clara/internal/db/ent/conversation"
@@ -124,6 +125,18 @@ func (_u *MessageUpdate) SetNillableBody(v *string) *MessageUpdate {
 	if v != nil {
 		_u.SetBody(*v)
 	}
+	return _u
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (_u *MessageUpdate) SetComposerContent(v *composer.Content) *MessageUpdate {
+	_u.mutation.SetComposerContent(v)
+	return _u
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (_u *MessageUpdate) ClearComposerContent() *MessageUpdate {
+	_u.mutation.ClearComposerContent()
 	return _u
 }
 
@@ -631,6 +644,12 @@ func (_u *MessageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Body(); ok {
 		_spec.SetField(message.FieldBody, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.ComposerContent(); ok {
+		_spec.SetField(message.FieldComposerContent, field.TypeJSON, value)
+	}
+	if _u.mutation.ComposerContentCleared() {
+		_spec.ClearField(message.FieldComposerContent, field.TypeJSON)
+	}
 	if value, ok := _u.mutation.ReplyTo(); ok {
 		_spec.SetField(message.FieldReplyTo, field.TypeString, value)
 	}
@@ -1016,6 +1035,18 @@ func (_u *MessageUpdateOne) SetNillableBody(v *string) *MessageUpdateOne {
 	if v != nil {
 		_u.SetBody(*v)
 	}
+	return _u
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (_u *MessageUpdateOne) SetComposerContent(v *composer.Content) *MessageUpdateOne {
+	_u.mutation.SetComposerContent(v)
+	return _u
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (_u *MessageUpdateOne) ClearComposerContent() *MessageUpdateOne {
+	_u.mutation.ClearComposerContent()
 	return _u
 }
 
@@ -1552,6 +1583,12 @@ func (_u *MessageUpdateOne) sqlSave(ctx context.Context) (_node *Message, err er
 	}
 	if value, ok := _u.mutation.Body(); ok {
 		_spec.SetField(message.FieldBody, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ComposerContent(); ok {
+		_spec.SetField(message.FieldComposerContent, field.TypeJSON, value)
+	}
+	if _u.mutation.ComposerContentCleared() {
+		_spec.ClearField(message.FieldComposerContent, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.ReplyTo(); ok {
 		_spec.SetField(message.FieldReplyTo, field.TypeString, value)

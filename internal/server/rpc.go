@@ -178,8 +178,9 @@ func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
-	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: agent.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
+	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: agent.VisibleMessageText(value), ReplyTo: agent.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, Disliked: value.Disliked, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionQuote: value.QuestionQuote}
 	message.SendKey = sendMessageKey(value.Key, value.SendKey)
+	message.ComposerContent = asComposerContent(value.ComposerContent)
 	if file, err := agent.MessageFile(value); err == nil && file != nil {
 		message.Attachment = asFileAttachment(file)
 		if value.Role != "user" || value.ChannelID != "web" || value.SendKey != "" {
@@ -390,7 +391,7 @@ func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{
 		Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths,
 		Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion,
-		Draft: msg.Draft, Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId,
+		Draft: msg.Draft, ComposerContent: composerContent(msg.ComposerContent), Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId,
 		KnowledgeReferences: refs, KnowledgeEdit: msg.KnowledgeEdit, KnowledgeContext: knowledgeContext,
 	})
 	return response(&v1.SendMessageResponse{TurnId: result.TurnID, MessageId: result.MessageID, Status: result.Status}, s.rpcError(ctx, err))
@@ -507,13 +508,26 @@ func (s *Server) SearchMessages(ctx context.Context, req *connect.Request[v1.Sea
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.Agents.Search(ctx, account.ID, req.Msg.Term)
 	msg := &v1.SearchMessagesResponse{}
+	var rows []agent.SearchHit
+	if req.Msg.GroupByConversation {
+		rows, msg.NextCursor, err = s.Agents.SearchConversations(ctx, account.ID, req.Msg.ExcludeConversationId, agent.ConversationSearch{
+			Query: req.Msg.Term, Cursor: req.Msg.Cursor, Limit: int(req.Msg.Limit),
+		})
+	} else {
+		rows, err = s.Agents.Search(ctx, account.ID, req.Msg.Term)
+	}
 	for _, value := range rows {
-		msg.Hits = append(msg.Hits, &v1.SearchHit{ConversationId: value.ConversationID, Title: value.Title, Message: &v1.ChatMessage{
-			Id: value.ID, Sequence: value.Sequence, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo, CreatedAt: value.CreatedAt, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}, QuestionQuote: value.QuestionQuote,
-			Attachment: asFileAttachment(value.Attachment), SendKey: sendMessageKey(value.ID, value.SendKey),
-		}})
+		hit := &v1.SearchHit{ConversationId: value.ConversationID, Title: value.Title}
+		if value.Sequence != 0 {
+			hit.Message = &v1.ChatMessage{
+				Id: value.ID, Sequence: value.Sequence, TurnId: value.TurnID, Role: value.Role, Text: value.Body, ReplyTo: value.ReplyTo,
+				CreatedAt: value.CreatedAt, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState,
+				Source: &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}, QuestionQuote: value.QuestionQuote,
+				Attachment: asFileAttachment(value.Attachment), SendKey: sendMessageKey(value.ID, value.SendKey), ComposerContent: asComposerContent(value.ComposerContent),
+			}
+		}
+		msg.Hits = append(msg.Hits, hit)
 	}
 	return response(msg, s.rpcError(ctx, err))
 }
@@ -527,8 +541,8 @@ func (s *Server) ListFiles(ctx context.Context, req *connect.Request[v1.ListFile
 	if path == "" {
 		path = "/"
 	}
-	list, err := s.Blobs.Search(ctx, account.ID, path, req.Msg.Term)
-	msg := &v1.ListFilesResponse{}
+	list, next, err := s.Blobs.SearchFiles(ctx, account.ID, path, req.Msg.Term, req.Msg.Cursor, int(req.Msg.Limit))
+	msg := &v1.ListFilesResponse{NextCursor: next}
 	for _, value := range list {
 		item := &v1.File{Id: value.ID, Path: value.Path, Directory: value.Mode.IsDir(), Size: value.Size, ModifiedAt: value.Modified.UnixMilli()}
 		if blob.FilePathShareable(value.Path) {

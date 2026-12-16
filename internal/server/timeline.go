@@ -73,6 +73,9 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			return err
 		}
 		slices.Reverse(rows)
+		if err := agent.RestoreComposerContent(ctx, tx.Client(), rows); err != nil {
+			return err
+		}
 		if clara != nil {
 			if err := clara.loadReactions(ctx, tx, id, rows); err != nil {
 				return err
@@ -153,7 +156,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				}
 				if edit != nil {
 					msg.EditableInput = &v1.EditableTurnInput{MessageId: edit.MessageID, Draft: edit.Draft, HasAttachments: edit.HasAttachments,
-						TurnId: edit.TurnID, Correction: edit.Correction}
+						TurnId: edit.TurnID, Correction: edit.Correction, ComposerContent: asComposerContent(edit.ComposerContent)}
 				}
 				msg.PendingQuestions, err = pendingTimelineQuestions(ctx, tx, id)
 				if err != nil {

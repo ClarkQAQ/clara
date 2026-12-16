@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"strconv"
 
 	"clara/internal/blob"
 	"clara/internal/knowledge"
@@ -14,10 +15,19 @@ import (
 
 func (s *Server) libraryEntries(w http.ResponseWriter, r *http.Request, actor string) {
 	q := r.URL.Query()
-	res, err := s.Blobs.LibraryList(r.Context(), actor, blob.LibraryFilter{
-		FoldersOnly: q.Get("onlyFolders") == "1", ParentID: q.Get("parentId"), Kind: q.Get("kind"), Category: q.Get("category"),
+	var limit int
+	if raw := q.Get("limit"); raw != "" {
+		var err error
+		if limit, err = strconv.Atoi(raw); err != nil || limit < 1 {
+			s.libraryError(w, r, fs.ErrInvalid)
+			return
+		}
+	}
+	res, err := s.Blobs.LibraryListPage(r.Context(), actor, blob.LibraryFilter{
+		FoldersOnly: q.Get("onlyFolders") == "1", AttachmentsOnly: q.Get("onlyAttachments") == "1",
+		ParentID: q.Get("parentId"), Kind: q.Get("kind"), Category: q.Get("category"),
 		Query: q.Get("q"), Owner: q.Get("owner"), Source: q.Get("source"), View: q.Get("view"), Cursor: q.Get("cursor"),
-	})
+	}, limit)
 	if err != nil {
 		s.libraryError(w, r, err)
 		return

@@ -31,6 +31,8 @@ const (
 	FieldAttachments = "attachments"
 	// FieldDraft holds the string denoting the draft field in the database.
 	FieldDraft = "draft"
+	// FieldComposerContent holds the string denoting the composer_content field in the database.
+	FieldComposerContent = "composer_content"
 	// FieldSkills holds the string denoting the skills field in the database.
 	FieldSkills = "skills"
 	// FieldKnowledgeReferences holds the string denoting the knowledge_references field in the database.
@@ -91,6 +93,7 @@ var Columns = []string{
 	FieldReplyTo,
 	FieldAttachments,
 	FieldDraft,
+	FieldComposerContent,
 	FieldSkills,
 	FieldKnowledgeReferences,
 	FieldKnowledgeContext,

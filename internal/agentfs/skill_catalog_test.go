@@ -41,6 +41,10 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 		t.Fatal(err)
 	}
 	shared := path.Join(SharedRoot, pack.ID)
+	skillDir, err := owner.Stat(ctx, path.Dir(manifest))
+	if err != nil || skillDir.ID == "" {
+		t.Fatalf("skill directory = %+v, %v", skillDir, err)
+	}
 	sharedManifest := path.Join(shared, "brief", "SKILL.md")
 	link := sharefixture.Create(t, ctx, store, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
 	discover := func(account string) []SkillManifest {
@@ -55,7 +59,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 		return result
 	}
 	if got := discover("one"); !slices.Equal(got, []SkillManifest{
-		{Name: "brief", Path: manifest, PackName: "writing", Size: 2},
+		{EntryID: skillDir.ID, Name: "brief", Path: manifest, PackName: "writing", Size: 2},
 	}) {
 		t.Fatalf("owned skill catalog = %+v", got)
 	}
@@ -64,7 +68,7 @@ func TestSkillPackWorkspaceAndLiveSharing(t *testing.T) {
 	}
 	sharefixture.Accept(t, ctx, store, "two", link)
 	if got := discover("two"); !slices.Equal(got, []SkillManifest{
-		{Name: "brief", Path: sharedManifest, PackName: "writing", Size: 2, Shared: true},
+		{EntryID: skillDir.ID, Name: "brief", Path: sharedManifest, PackName: "writing", Size: 2, Shared: true},
 	}) {
 		t.Fatalf("shared skill catalog = %+v", got)
 	}

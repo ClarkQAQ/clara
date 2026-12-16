@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"clara/internal/blob"
+	"clara/internal/composer"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
 	ref "clara/internal/db/ent/conversationfilereference"
@@ -50,6 +51,7 @@ type Submission struct {
 	QuestionQuote       string               `json:"questionQuote,omitempty"`
 	Attachments         []MessageAttachment  `json:"attachments"`
 	Draft               string               `json:"draft"`
+	ComposerContent     *composer.Content    `json:"composerContent,omitempty"`
 	Skills              []ComposerSkill      `json:"skills"`
 	KnowledgeReferences []KnowledgeReference `json:"knowledgeReferences,omitempty"`
 	KnowledgeContext    *KnowledgeReference  `json:"knowledgeContext,omitempty"`
@@ -68,6 +70,7 @@ type SubmitInput struct {
 	QueueVersion                                int64
 	Paths                                       []string
 	Draft                                       *string
+	ComposerContent                             *composer.Content `json:",omitempty"`
 	Skills                                      []ComposerSkill
 	KnowledgeReferences                         []KnowledgeReference `json:",omitempty"`
 	KnowledgeContext                            *KnowledgeReference  `json:",omitempty"`
@@ -111,6 +114,10 @@ func ReadQueue(ctx context.Context, tx *ent.Tx, conversation string) (Queue, err
 		item.KnowledgeReferences, err = DecodeKnowledgeReferences(row.KnowledgeReferences)
 		if err != nil {
 			return result, err
+		}
+		item.ComposerContent = row.ComposerContent
+		if item.ComposerContent == nil {
+			item.ComposerContent = legacyComposerContent(item.Draft, item.Skills, item.KnowledgeReferences)
 		}
 		item.KnowledgeEdit = row.KnowledgeEdit
 		item.KnowledgeContext, err = DecodeKnowledgeContext(row.KnowledgeContext)
@@ -169,14 +176,18 @@ func (s *Service) submitQuestionAnswer(ctx context.Context, tx *ent.Tx, account,
 
 func (s *Service) enqueue(ctx context.Context, account, conversation string, in SubmitInput, source *dispatchSource, answerTx *ent.Tx) (SubmissionResult, error) {
 	var result SubmissionResult
-	if answerTx == nil {
+	if in.ComposerContent != nil {
+		content := composeInput(in.ComposerContent)
+		in.Text, in.Draft = content.body, &content.draft
+		in.Skills, in.KnowledgeReferences = content.skills, content.references
+	} else if answerTx == nil {
 		in.Text = strings.TrimSpace(in.Text)
 	}
 	if in.Mode == "" {
 		in.Mode = "steer"
 	}
 	if (in.Mode != "steer" && in.Mode != "queue") || (in.QueueAction != "" && in.QueueAction != "keep" && in.QueueAction != "clear") ||
-		(strings.TrimSpace(in.Text) == "" && len(in.Paths) == 0) || len(in.Text) > maxSubmissionTextBytes || len(in.RequestID) > 100 || len(in.Skills) > 100 {
+		len(in.RequestID) > 100 {
 		return result, ErrInvalid
 	}
 	if in.QueueAction != "" && in.Mode != "steer" {
@@ -196,13 +207,8 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 	if in.Draft != nil {
 		draft = *in.Draft
 	}
-	if len(draft) > maxSubmissionTextBytes {
+	if !validSubmissionContent(in.Text, draft, in.Skills, len(in.Paths) != 0) {
 		return result, ErrInvalid
-	}
-	for _, skill := range in.Skills {
-		if skill.Name == "" || skill.Path == "" || len(skill.Name)+len(skill.Path) > 4096 {
-			return result, ErrInvalid
-		}
 	}
 	if in.RequestID == "" {
 		in.RequestID = id.New("msg")
@@ -425,6 +431,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return err
 		}
 		root := workspaceRoot(project)
+		if err := validateConversationReferences(ctx, tx.Client(), c, in.ComposerContent); err != nil {
+			return err
+		}
 		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, project.SidebarGroup, in); err != nil {
 			return err
 		}
@@ -512,7 +521,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 		}
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
 			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(in.ReplyTo).SetQuestionQuote(quote).
-			SetAttachments(attachments).SetDraft(draft).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
+			SetAttachments(attachments).SetDraft(draft).SetComposerContent(in.ComposerContent).SetSkills(skills).SetKnowledgeReferences(encodeKnowledgeReferences(in.KnowledgeReferences)).
 			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
 			SetKnowledgeEdit(in.KnowledgeEdit).SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
 			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetRuntimeMode(runtimeMode).SetPlanMode(c.PlanMode && !approval).SetCreatedAt(created).Save(ctx)
@@ -558,7 +567,11 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 				return err
 			}
 		}
-		if err := setConversationTitleFallback(ctx, tx, conversation, in.Text, files); err != nil {
+		titleText := in.Text
+		if in.ComposerContent != nil {
+			titleText = strings.TrimSpace(draft)
+		}
+		if err := setConversationTitleFallback(ctx, tx, conversation, titleText, files); err != nil {
 			return err
 		}
 		if err := queueChanged(ctx, s.DB, tx, conversation); err != nil {
@@ -670,7 +683,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		}
 		create := tx.Message.Create().SetKey(message).SetConversationID(chat.ID).SetTurnID(turn).SetRole(item.Role).
 			SetSourceAgentID(item.SourceAgentID).SetSourceName(item.SourceName).SetReplyTo(item.ReplyTo).
-			SetQuestionQuote(item.QuestionQuote).SetKnowledgeReferences(item.KnowledgeReferences).
+			SetQuestionQuote(item.QuestionQuote).SetComposerContent(item.ComposerContent).SetKnowledgeReferences(item.KnowledgeReferences).
 			SetKnowledgeContext(item.KnowledgeContext).SetCreatedAt(item.CreatedAt)
 		incoming, err = createMessageBatch(ctx, tx, create, item.Body, files)
 	} else if err == nil {
@@ -747,13 +760,19 @@ func releaseInputs(ctx context.Context, store *entstore.Store, tx *ent.Tx, j job
 		if err != nil {
 			return err
 		}
-		if err := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
+		create := tx.Submission.Create().SetKey(message.Key).SetConversationID(message.ConversationID).SetRole(message.Role).
 			SetBody(message.Body).SetReplyTo(message.ReplyTo).SetQuestionQuote(message.QuestionQuote).SetAttachments(files).
 			SetKnowledgeReferences(message.KnowledgeReferences).SetKnowledgeEdit(input.KnowledgeEdit).
 			SetKnowledgeContext(message.KnowledgeContext).
 			SetDraft(message.Body).SetMode(sub.ModeSteer).SetStatus(sub.StatusQueued).SetModelAlias(current.ModelAlias).
-			SetReasoningEffort(current.ReasoningEffort).SetRuntimeMode(current.RuntimeMode).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt).
-			OnConflictColumns(sub.FieldKey).Update(func(update *ent.SubmissionUpsert) {
+			SetReasoningEffort(current.ReasoningEffort).SetRuntimeMode(current.RuntimeMode).SetPlanMode(current.PlanMode != nil && *current.PlanMode).SetCreatedAt(message.CreatedAt)
+		// A retried branch input can enter the queue without an original receipt.
+		if message.ComposerContent != nil {
+			content := composeInput(message.ComposerContent)
+			skills, _ := json.Marshal(content.skills)
+			create.SetComposerContent(message.ComposerContent).SetDraft(content.draft).SetSkills(skills)
+		}
+		if err := create.OnConflictColumns(sub.FieldKey).Update(func(update *ent.SubmissionUpsert) {
 			update.SetStatus(sub.StatusQueued).SetTurnID("")
 		}).Exec(ctx); err != nil {
 			return err

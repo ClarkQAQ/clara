@@ -12,10 +12,12 @@ import (
 	"clara/internal/auth"
 	"clara/internal/blob"
 	"clara/internal/config"
+	"clara/internal/db/entstore"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
+	"clara/internal/testutil/sharefixture"
 	"connectrpc.com/connect"
 )
 
@@ -114,6 +116,183 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || batches != 1 {
 		t.Fatalf("stream ignored cancellation: %v, %d", err, batches)
 	}
+	t.Run("paged", func(t *testing.T) { testSkillPages(t, app, client) })
+}
+
+func testSkillPages(t *testing.T, app *Server, client cloudv1connect.CloudServiceClient) {
+	ctx := t.Context()
+	page := func(actor string, req *v1.ListSkillsRequest) ([]*v1.Skill, string, error) {
+		t.Helper()
+		token, err := app.Auth.Issue(ctx, actor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream, err := client.ListSkills(ctx, preferenceRequest(req, token))
+		if err != nil {
+			return nil, "", err
+		}
+		defer stream.Close()
+		var items []*v1.Skill
+		var cursor string
+		for stream.Receive() {
+			frame := stream.Msg()
+			if cursor != "" || len(frame.Skills) > 32 || len(frame.Skills) == 0 && frame.NextCursor == "" {
+				t.Fatalf("invalid skill page frame: %v", frame)
+			}
+			items = append(items, frame.Skills...)
+			cursor = frame.NextCursor
+		}
+		return items, cursor, stream.Err()
+	}
+	items, cursor, err := page("one", &v1.ListSkillsRequest{Limit: 3})
+	if err != nil || len(items) != 3 || cursor == "" {
+		t.Fatalf("initial page: %v, %q, %v", items, cursor, err)
+	}
+	for _, actor := range []string{"one", "two"} {
+		query := ""
+		if actor == "one" {
+			query = "changed"
+		}
+		if _, _, err := page(actor, &v1.ListSkillsRequest{Query: query, Cursor: cursor}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("reused cursor: %v", err)
+		}
+	}
+	for cursor != "" && len(items) < 73 {
+		more, next, err := page("one", &v1.ListSkillsRequest{Limit: 20, Cursor: cursor})
+		if err != nil || len(more) != min(20, 73-len(items)) {
+			t.Fatalf("page after %d skills: %v, %v", len(items), more, err)
+		}
+		items, cursor = append(items, more...), next
+	}
+	if len(items) != 73 || cursor != "" {
+		t.Fatalf("incomplete pages: %d, %q", len(items), cursor)
+	}
+	for i, skill := range items {
+		if skill.EntryId == "" || skill.Name != fmt.Sprintf("技能 %d", i) {
+			t.Fatalf("skill %d = %v", i, skill)
+		}
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	defer cancel()
+	batches := 0
+	err = app.streamSkillPage(canceled, "one", &v1.ListSkillsRequest{Query: "第一行 第二行", Limit: 20}, func(frame *v1.ListSkillsResponse) error {
+		batches++
+		if len(frame.Skills) == 0 || len(frame.Skills) >= 20 {
+			t.Fatalf("expected a partial first batch, got %d", len(frame.Skills))
+		}
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || batches != 1 {
+		t.Fatalf("paged stream ignored cancellation: %v, %d", err, batches)
+	}
+}
+
+func TestSkillPageSparseMatches(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		app := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db).app
+		if _, err := app.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "Tools"); err != nil {
+			t.Fatal(err)
+		}
+		store := app.Blobs.Scope(blob.SkillPacks)
+		for _, item := range []struct{ dir, body string }{
+			{"one", "---\nname: Find One\n---"},
+			{"two", "---\nname: Find Two\n---"},
+			{"three", "---\nname: Find Three\n---"},
+			{"extra", "Find in body only"},
+			{"Four", "---\nname: \"\\u0046ind Four\"\n---"},
+			{"four", "plain markdown"},
+		} {
+			if err := store.Write(ctx, "one", "/Tools/"+item.dir+"/SKILL.md", []byte(item.body), 0600, true, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var frames []*v1.ListSkillsResponse
+		send := func(frame *v1.ListSkillsResponse) error {
+			frames = append(frames, frame)
+			return nil
+		}
+		req := &v1.ListSkillsRequest{Query: "find", Limit: 3}
+		if err := app.streamSkillPage(ctx, "one", req, send); err != nil {
+			t.Fatal(err)
+		}
+		if len(frames) != 2 || len(frames[0].Skills) != 3 || frames[0].NextCursor != "" ||
+			len(frames[1].Skills) != 0 || frames[1].NextCursor == "" {
+			t.Fatalf("expected a data frame and a continuation frame: %v", frames)
+		}
+		req.Cursor = frames[1].NextCursor
+		frames = nil
+		if err := app.streamSkillPage(ctx, "one", req, send); err != nil {
+			t.Fatal(err)
+		}
+		if len(frames) != 1 || frames[0].NextCursor != "" || len(frames[0].Skills) != 1 ||
+			frames[0].Skills[0].Name != "Find Four" || frames[0].Skills[0].Path != "/mnt/skill-packs/Tools/Four/SKILL.md" {
+			t.Fatalf("escaped name after filtered rows: %v", frames)
+		}
+	})
+}
+
+func TestSkillPageMetadataAndSharing(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		app := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db).app
+		store := app.Blobs.Scope(blob.SkillPacks)
+		var sharedID string
+		for _, actor := range []string{"one", "two"} {
+			pack, err := app.Blobs.CreatePack(ctx, actor, blob.SkillPacks, "Writing")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if actor == "one" {
+				sharedID = pack.ID
+			}
+			body := "---\nname: Review\ndescription: >-\n  中文\n  校对 " + actor + "\n---\nbody-only"
+			if err := store.Write(ctx, actor, "/Writing/draft/SKILL.md", []byte(body), 0600, true, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, name := range []string{"missing/notes", "nested/child/SKILL.md", "wrong/skill.md"} {
+			if err := store.Write(ctx, "one", "/Writing/"+name, []byte("Review"), 0600, true, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+		find := func(query string) []*v1.Skill {
+			t.Helper()
+			var items []*v1.Skill
+			err := app.streamSkillPage(ctx, "two", &v1.ListSkillsRequest{Query: query, Limit: 20}, func(frame *v1.ListSkillsResponse) error {
+				items = append(items, frame.Skills...)
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return items
+		}
+		invite := sharefixture.Create(t, ctx, app.Blobs, "one", blob.ShareTarget{EntryID: sharedID}, blob.ShareViewer)
+		if items := find(""); len(items) != 1 || items[0].Path != "/mnt/skill-packs/Writing/draft/SKILL.md" {
+			t.Fatalf("pending share: %v", items)
+		}
+		sharefixture.Accept(t, ctx, app.Blobs, "two", invite)
+		for _, term := range []string{"", " EvIe ", "中文 校", "RITIN"} {
+			items := find(term)
+			if len(items) != 2 || items[0].EntryId == items[1].EntryId || items[0].Name != "Review" || items[1].Name != "Review" ||
+				items[0].Path != "/mnt/shared/"+sharedID+"/draft/SKILL.md" || items[1].Path != "/mnt/skill-packs/Writing/draft/SKILL.md" {
+				t.Fatalf("same-named skills for %q: %v", term, items)
+			}
+		}
+		for _, term := range []string{"body-only", "draft"} {
+			if items := find(term); len(items) != 0 {
+				t.Fatalf("non-display match for %q: %v", term, items)
+			}
+		}
+		if err := app.Blobs.RemoveMember(ctx, "one", sharedID, "two"); err != nil {
+			t.Fatal(err)
+		}
+		if items := find("校对 one"); len(items) != 0 {
+			t.Fatalf("revoked share: %v", items)
+		}
+	})
 }
 
 func TestSkillHeaders(t *testing.T) {

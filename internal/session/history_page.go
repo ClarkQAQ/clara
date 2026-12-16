@@ -13,6 +13,28 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 )
 
+// HistoryTurn reads one visible turn regardless of the current history page.
+func HistoryTurn(ctx context.Context, home, id, runID string) (*Turn, error) {
+	db, err := openDatabase(ctx, home, false)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	row, err := db.Turn.Query().Where(entturn.IDEQ(runID), entturn.HasSessionsWith(entsession.IDEQ(id))).
+		Select(entturn.FieldTranscript).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, errs.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	var turn Turn
+	if err := json.Unmarshal(row.Transcript, &turn); err != nil {
+		return nil, err
+	}
+	return &turn, nil
+}
+
 // HistoryPage reads the visible transcript without taking a session writer lock
 // or restoring the model checkpoint and its media.
 func HistoryPage(ctx context.Context, home, id string, before int) (Meta, []Turn, int, error) {

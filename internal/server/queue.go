@@ -13,6 +13,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 	}
 	result := &v1.QueuedMessage{Id: item.ID, Text: item.Text, ReplyTo: item.ReplyTo, Draft: item.Draft, CreatedAt: item.CreatedAt, Role: item.Role, QuestionQuote: item.QuestionQuote}
 	result.KnowledgeReferences = asKnowledgeReferences(item.KnowledgeReferences)
+	result.ComposerContent = asComposerContent(item.ComposerContent)
 	result.KnowledgeEdit = item.KnowledgeEdit
 	result.KnowledgeContext = asKnowledgeContext(item.KnowledgeContext)
 	if item.SourceAgentID != "" {
