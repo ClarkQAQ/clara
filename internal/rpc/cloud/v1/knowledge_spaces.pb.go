@@ -568,9 +568,12 @@ func (x *KnowledgeTrashItem) GetCanPurge() bool {
 }
 
 type ListKnowledgeSpacesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cursor        string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	Trash         bool                   `protobuf:"varint,2,opt,name=trash,proto3" json:"trash,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Cursor string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	Trash  bool                   `protobuf:"varint,2,opt,name=trash,proto3" json:"trash,omitempty"`
+	// Match the space name or description.
+	Query         string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
+	Limit         int32  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -617,6 +620,20 @@ func (x *ListKnowledgeSpacesRequest) GetTrash() bool {
 		return x.Trash
 	}
 	return false
+}
+
+func (x *ListKnowledgeSpacesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ListKnowledgeSpacesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
 }
 
 type ListKnowledgeSpacesResponse struct {
@@ -2528,10 +2545,12 @@ const file_cloud_v1_knowledge_spaces_proto_rawDesc = "" +
 	"space_name\x18\x04 \x01(\tR\tspaceName\x12\x1d\n" +
 	"\n" +
 	"deleted_at\x18\x05 \x01(\x03R\tdeletedAt\x12\x1b\n" +
-	"\tcan_purge\x18\x06 \x01(\bR\bcanPurge\"J\n" +
+	"\tcan_purge\x18\x06 \x01(\bR\bcanPurge\"v\n" +
 	"\x1aListKnowledgeSpacesRequest\x12\x16\n" +
 	"\x06cursor\x18\x01 \x01(\tR\x06cursor\x12\x14\n" +
-	"\x05trash\x18\x02 \x01(\bR\x05trash\"p\n" +
+	"\x05trash\x18\x02 \x01(\bR\x05trash\x12\x14\n" +
+	"\x05query\x18\x03 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"p\n" +
 	"\x1bListKnowledgeSpacesResponse\x120\n" +
 	"\x06spaces\x18\x01 \x03(\v2\x18.cloud.v1.KnowledgeSpaceR\x06spaces\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +

@@ -295,7 +295,7 @@ func (s *Server) callDesktop(w http.ResponseWriter, r *http.Request) {
 
 func desktopMethod(method string) bool {
 	switch method {
-	case "workspaces", "sessions", "create", "history", "task_history", "send", "stop", "answer", "plan_mode", "discard_plan":
+	case "workspaces", "sessions", "create", "history", "task_history", "attachment_read", "send", "stop", "answer", "plan_mode", "discard_plan":
 		return true
 	default:
 		return false

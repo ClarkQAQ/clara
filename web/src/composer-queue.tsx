@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { CornerDownRight, ListEnd, MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
 import type { MessageQueue, QueuedMessage } from './rpc/cloud/v1/conversations_pb'
+import { queueParts } from './composer-content'
+import { InlineContent } from './inline-reference'
 import { ClaraReceipt } from './clara-chat-status'
 import type { ReceiptText } from './clara-receipts'
 import { Switch } from './form-controls'
@@ -39,12 +41,14 @@ export function ComposerQueue({queue, busy, schedulingBlocked, withdrawalBlocked
     </div>}
     <div className="queue-items">{queue.messages.map(item => <div className={'queue-item' + (item.role === 'clara' ? ' manager-queue-item' : '')} key={item.id}>
       <ListEnd className="queue-symbol" aria-hidden="true" />
-      <button type="button" className="queue-text" aria-expanded={expanded.includes(item.id)} onClick={() => setExpanded(items => items.includes(item.id) ? items.filter(id => id !== item.id) : [...items,item.id])}>
+      <div className="queue-text">
+        <button type="button" aria-label={item.draft || item.text || '附件'} aria-expanded={expanded.includes(item.id)} onClick={() => setExpanded(items => items.includes(item.id) ? items.filter(id => id !== item.id) : [...items,item.id])} />
         {item.role === 'clara' && <small className="manager-label">来自 {personalAgentName}</small>}
         {item.questionQuote && <small>{item.questionQuote}</small>}
-        <span>{item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span>
-        {(item.attachments.length > 0 || item.skills.length > 0) && <small>{[...item.attachments.map(file => file.name), ...item.skills.map(skill => skill.name)].join(' · ')}</small>}
-      </button>
+        <span>{item.composerContent || item.skills.length || item.knowledgeReferences.length
+          ? <InlineContent parts={queueParts(item)} /> : item.draft || item.text || item.attachments.map(file => file.name).join('、')}</span>
+        {!!item.attachments.length && !!(item.draft || item.text) && <small>{item.attachments.map(file => file.name).join(' · ')}</small>}
+      </div>
       {receipt && <ClaraReceipt text={receipt(item.id)} placement="queue" />}
       <button type="button" className="queue-steer" disabled={busy || schedulingBlocked} onClick={() => action('steer',item)}><CornerDownRight />引导</button>
       <TooltipButton className="icon" label="删除排队消息" disabled={busy} onClick={() => action('remove',item)}><Trash2 /></TooltipButton>

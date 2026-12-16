@@ -3,6 +3,8 @@ package blob
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -840,40 +842,84 @@ func (s *ScopedStore) moveEntries(ctx context.Context, client *ent.Client, accou
 }
 
 func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([]Entry, error) {
+	entries, _, err := s.SearchFiles(ctx, account, root, term, "", 0)
+	return entries, err
+}
+
+type fileSearchCursor struct {
+	Key      string
+	Modified int64
+	Path     []byte
+}
+
+func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, cursor string, limit int) ([]Entry, string, error) {
 	term = strings.TrimSpace(term)
-	if term == "" {
-		return s.List(ctx, account, root)
+	paged := limit != 0 || cursor != ""
+	if term == "" && !paged {
+		entries, err := s.List(ctx, account, root)
+		return entries, "", err
 	}
-	if len(term) > 512 {
-		return nil, fs.ErrInvalid
+	if len(term) > 512 || limit < 0 || limit > 500 {
+		return nil, "", fs.ErrInvalid
+	}
+	if limit == 0 {
+		limit = 500
 	}
 	root, err := s.clean(root)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	prefix := strings.TrimSuffix(root, "/") + "/"
 	term = asciiLower(term)
-	const limit = 500
+	scope := strings.Join([]string{account, string(s.kind), s.conversation, root, term}, "\x00")
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(scope)))
+	var after fileSearchCursor
+	if cursor != "" {
+		data, err := base64.RawURLEncoding.DecodeString(cursor)
+		if err != nil || json.Unmarshal(data, &after) != nil || after.Key != key || len(after.Path) == 0 {
+			return nil, "", fs.ErrInvalid
+		}
+	}
+	target := limit
+	if paged {
+		target++
+	}
 	var entries []Entry
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		client := tx.Client()
 		if s.kind == ProjectInstructions && root != "/" {
 			return requireProjectInstructions(ctx, client, account, root)
 		}
-		var after fileEntry
+		order := []func(*sql.Selector){ent.Desc(file.FieldModifiedAt), ent.Asc(file.FieldPath)}
+		batch := target
+		if term == "" {
+			if err := s.isDirectory(ctx, client, account, root); err != nil {
+				return err
+			}
+			order = order[1:]
+		}
 		for {
 			filter := func(selector *sql.Selector) {
 				column := selector.C(file.FieldPath)
+				if term == "" {
+					s.children(prefix)(selector)
+					if len(after.Path) != 0 {
+						selector.Where(sql.GT(column, after.Path))
+					}
+					return
+				}
 				selector.Where(pathRange(column, prefix))
-				if after.Path != "" {
+				// The normalized path narrows candidates. Match the original relative bytes below.
+				if utf8.ValidString(term) && !strings.ContainsRune(term, 0) {
+					file.SearchPathContains(strings.ToLower(term))(selector)
+				}
+				if len(after.Path) != 0 {
 					updated := selector.C(file.FieldModifiedAt)
-					millis := after.Modified.UnixMilli()
-					selector.Where(sql.Or(sql.LT(updated, millis),
-						sql.And(sql.EQ(updated, millis), sql.GT(column, []byte(after.Path)))))
+					selector.Where(sql.Or(sql.LT(updated, after.Modified),
+						sql.And(sql.EQ(updated, after.Modified), sql.GT(column, after.Path))))
 				}
 			}
-			files, err := s.listFiles(ctx, client, account, filter, limit,
-				ent.Desc(file.FieldModifiedAt), ent.Asc(file.FieldPath))
+			files, err := s.listFiles(ctx, client, account, filter, batch, order...)
 			if err != nil {
 				return err
 			}
@@ -891,17 +937,24 @@ func (s *ScopedStore) Search(ctx context.Context, account, root, term string) ([
 					}
 				}
 				entries = append(entries, entry.Entry)
-				if len(entries) == limit {
+				if len(entries) == target {
 					return nil
 				}
 			}
-			if len(files) < limit {
+			if len(files) < batch {
 				return nil
 			}
-			after = files[len(files)-1]
+			last := files[len(files)-1]
+			after = fileSearchCursor{Modified: last.Modified.UnixMilli(), Path: []byte(last.Path)}
+			batch = max(batch, fileBatchSize)
 		}
 	})
-	return entries, err
+	if err != nil || len(entries) <= limit {
+		return entries, "", err
+	}
+	last := entries[limit-1]
+	data, err := json.Marshal(fileSearchCursor{Key: key, Modified: last.Modified.UnixMilli(), Path: []byte(last.Path)})
+	return entries[:limit], base64.RawURLEncoding.EncodeToString(data), err
 }
 
 // Ordinary paths are byte strings. Match ASCII case without altering other bytes.

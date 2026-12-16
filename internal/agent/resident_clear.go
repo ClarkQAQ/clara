@@ -73,7 +73,7 @@ func clearClaraSubmissions(ctx context.Context, tx *ent.Tx, chat *ent.Conversati
 	withWithdrawnFiles := submission.StatusEQ(submission.StatusRemoved)
 	if err := tx.Submission.Update().Where(submission.ConversationIDEQ(chat.ID), withWithdrawnFiles).
 		SetBody("").SetDraft("").SetReplyTo("").SetQuestionQuote("").SetTurnID("").SetFingerprint("").
-		SetAttachments([]byte("[]")).SetSkills([]byte("[]")).ClearKnowledgeReferences().ClearKnowledgeContext().SetKnowledgeEdit(false).
+		SetAttachments([]byte("[]")).SetSkills([]byte("[]")).ClearComposerContent().ClearKnowledgeReferences().ClearKnowledgeContext().SetKnowledgeEdit(false).
 		SetSourceAgentID("").SetSourceName("").SetModelAlias("").SetReasoningEffort("").SetPlanMode(false).Exec(ctx); err != nil {
 		return err
 	}

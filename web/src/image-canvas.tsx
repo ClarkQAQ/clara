@@ -81,7 +81,7 @@ export function ImageCanvas({ src, name, actions, onError }: {
           aria-expanded={!!menu} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
           {percent}<ChevronDown aria-hidden="true" />
         </button>
-        {menu && <SidebarMenu anchor={menu} label="缩放" align="end" compact close={() => setMenu(undefined)} items={[
+        {menu && <SidebarMenu anchor={menu} portal={menu.closest('dialog') ?? undefined} label="缩放" align="end" compact close={() => setMenu(undefined)} items={[
           ...zoomLevels.map(zoom => ({ id: String(zoom), label: zoomLabel(zoom), checked: view.zoom === zoom, action: () => chooseZoom(zoom) })),
           { id: 'fit', label: '适应窗口', checked: view.zoom === undefined, separated: true, action: () => chooseZoom() },
         ]} />}

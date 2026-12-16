@@ -325,13 +325,16 @@ func recallFeedbackDates(ctx context.Context, client *ent.Client, rows []*ent.Me
 	return dates, nil
 }
 
+func visibleSearchAttachment() predicate.Message {
+	return message.Or(message.AttachmentIsNil(), withoutUndeliveredSubmission())
+}
+
 func recallRows(ctx context.Context, client *ent.Client, account, scope string, temporary bool, in MessageSearch, modelRefs bool) ([]*ent.Message, error) {
 	chats := client.Conversation.Query().Where(conversation.AccountIDEQ(account), conversation.TemporaryEQ(temporary))
 	if scope != "" {
 		chats.Where(conversation.IDEQ(scope))
 	}
-	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"),
-		message.Or(message.AttachmentIsNil(), withoutUndeliveredSubmission()))
+	rows := chats.QueryMessages().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"), visibleSearchAttachment())
 	if in.Owner != "" {
 		rows.Where(message.ConversationIDEQ(in.Owner))
 	}
@@ -402,8 +405,10 @@ func recallRows(ctx context.Context, client *ent.Client, account, scope string, 
 	return rows.Limit(in.Limit + 1).All(ctx)
 }
 
+var searchEscape = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
 func messageSearchMatch(keyword string) predicate.Message {
-	pattern := "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(keyword) + "%"
+	pattern := "%" + searchEscape.Replace(keyword) + "%"
 	return func(m *entsql.Selector) {
 		m.Where(entsql.P(func(b *entsql.Builder) {
 			b.WriteString("LOWER(").Ident(m.C(message.FieldBody)).WriteString(" || ' ' || COALESCE(CAST(").

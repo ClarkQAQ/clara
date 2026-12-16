@@ -4,7 +4,7 @@ import { api } from './api'
 import { Dialog } from './dialog'
 import type { ComposerAttachment } from './home-composer-draft'
 import { useKnowledgeCursor } from './knowledge-data'
-import { libraryAttachment } from './library-nodes'
+import { projectAttachment } from './library-nodes'
 import { TooltipButton } from './tooltip'
 import type { GetUsageResponse } from './rpc/cloud/v1/accounts_pb'
 import { SettingRow, SettingsGroup } from './settings-components'
@@ -68,11 +68,9 @@ export function FilePicker({ close, pick, root = '/', includeFolders = false }: 
       {!busy && !error && !items.length && <p className="subtle">没有匹配的文件</p>}
       {items.map(file => {
         const parent = parentPath(file.path)
-        const name = file.path.split('/').at(-1) || file.path
-        const selectableFolder = includeFolders && file.directory && !!file.entryId
-        const attachment = selectableFolder
-          ? libraryAttachment({id: file.entryId, path: file.path, name, kind: 'folder'})
-          : {path: file.path, name}
+        const attachment = projectAttachment(file)
+        const name = attachment.name
+        const selectableFolder = includeFolders && attachment.directory
         const browse = file.directory && !(selectableFolder && selected)
         const checked = !browse && selected?.has(attachment.path)
         return <div className="library-picker-row" key={file.path}>

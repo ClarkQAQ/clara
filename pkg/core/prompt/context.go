@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
@@ -42,7 +43,13 @@ func Policy(config Config) []Fragment {
 			fragments = append(fragments, Fragment{Kind: kind, Source: "prompt", Lifecycle: "window", Role: model.MessageRoleDeveloper, Text: text})
 		}
 	}
-	stable, workflow := sections(config)
+	has := make(map[string]bool, len(config.Tools))
+	for _, tool := range config.Tools {
+		if tool != nil {
+			has[tool.Info().Name] = true
+		}
+	}
+	stable, workflow := sections(config, has)
 	if config.Mode == "" {
 		stable = append(stable, workflow...)
 	}
@@ -64,6 +71,9 @@ func Policy(config Config) []Fragment {
 		}
 		active := strings.Join(names, ", ")
 		notice := "Current mode: " + string(mode) + ". Only the host changes modes. Follow the latest mode and its instructions."
+		if _, custom := config.Overrides[core.Ultra]; !custom && has["spawn_agent"] && slices.Contains(names, core.Ultra) {
+			notice += "\nProactive delegation is active. Use spawn_agent early for independent work that can save time or improve quality in parallel."
+		}
 		if active != "" {
 			notice += "\nActive workflows: " + active + "."
 		}

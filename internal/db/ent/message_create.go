@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/channel/wire"
+	"clara/internal/composer"
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/claramessagereaction"
 	"clara/internal/db/ent/conversation"
@@ -69,6 +70,12 @@ func (_c *MessageCreate) SetRole(v string) *MessageCreate {
 // SetBody sets the "body" field.
 func (_c *MessageCreate) SetBody(v string) *MessageCreate {
 	_c.mutation.SetBody(v)
+	return _c
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (_c *MessageCreate) SetComposerContent(v *composer.Content) *MessageCreate {
+	_c.mutation.SetComposerContent(v)
 	return _c
 }
 
@@ -595,6 +602,10 @@ func (_c *MessageCreate) createSpec() (*Message, *sqlgraph.CreateSpec) {
 		_spec.SetField(message.FieldBody, field.TypeString, value)
 		_node.Body = value
 	}
+	if value, ok := _c.mutation.ComposerContent(); ok {
+		_spec.SetField(message.FieldComposerContent, field.TypeJSON, value)
+		_node.ComposerContent = value
+	}
 	if value, ok := _c.mutation.ReplyTo(); ok {
 		_spec.SetField(message.FieldReplyTo, field.TypeString, value)
 		_node.ReplyTo = value
@@ -879,6 +890,24 @@ func (u *MessageUpsert) SetBody(v string) *MessageUpsert {
 // UpdateBody sets the "body" field to the value that was provided on create.
 func (u *MessageUpsert) UpdateBody() *MessageUpsert {
 	u.SetExcluded(message.FieldBody)
+	return u
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (u *MessageUpsert) SetComposerContent(v *composer.Content) *MessageUpsert {
+	u.Set(message.FieldComposerContent, v)
+	return u
+}
+
+// UpdateComposerContent sets the "composer_content" field to the value that was provided on create.
+func (u *MessageUpsert) UpdateComposerContent() *MessageUpsert {
+	u.SetExcluded(message.FieldComposerContent)
+	return u
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (u *MessageUpsert) ClearComposerContent() *MessageUpsert {
+	u.SetNull(message.FieldComposerContent)
 	return u
 }
 
@@ -1288,6 +1317,27 @@ func (u *MessageUpsertOne) SetBody(v string) *MessageUpsertOne {
 func (u *MessageUpsertOne) UpdateBody() *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateBody()
+	})
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (u *MessageUpsertOne) SetComposerContent(v *composer.Content) *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetComposerContent(v)
+	})
+}
+
+// UpdateComposerContent sets the "composer_content" field to the value that was provided on create.
+func (u *MessageUpsertOne) UpdateComposerContent() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateComposerContent()
+	})
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (u *MessageUpsertOne) ClearComposerContent() *MessageUpsertOne {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearComposerContent()
 	})
 }
 
@@ -1908,6 +1958,27 @@ func (u *MessageUpsertBulk) SetBody(v string) *MessageUpsertBulk {
 func (u *MessageUpsertBulk) UpdateBody() *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.UpdateBody()
+	})
+}
+
+// SetComposerContent sets the "composer_content" field.
+func (u *MessageUpsertBulk) SetComposerContent(v *composer.Content) *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.SetComposerContent(v)
+	})
+}
+
+// UpdateComposerContent sets the "composer_content" field to the value that was provided on create.
+func (u *MessageUpsertBulk) UpdateComposerContent() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.UpdateComposerContent()
+	})
+}
+
+// ClearComposerContent clears the value of the "composer_content" field.
+func (u *MessageUpsertBulk) ClearComposerContent() *MessageUpsertBulk {
+	return u.Update(func(s *MessageUpsert) {
+		s.ClearComposerContent()
 	})
 }
 

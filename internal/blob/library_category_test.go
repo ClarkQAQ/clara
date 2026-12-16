@@ -65,6 +65,8 @@ func TestLibraryCategoryFilters(t *testing.T) {
 		{"memory metadata", "one", LibraryFilter{Category: "memory", Query: "workflow"}, []string{memory.Name}},
 		{"media", "one", LibraryFilter{Category: "media"}, []string{"photo.png", "clip.mp4", "voice.mp3"}},
 		{"documents", "one", LibraryFilter{Category: "documents"}, []string{"index.txt", "index.txt", "readme.pdf"}},
+		{"attachments", "one", LibraryFilter{AttachmentsOnly: true, View: "recommended"}, []string{"Research", "index.txt", "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip", memory.Name, "wave.png"}},
+		{"shared sticker attachment", "two", LibraryFilter{AttachmentsOnly: true, Query: "wave", Owner: "shared"}, []string{"wave.png"}},
 		{"filtered folder", "one", LibraryFilter{Category: "documents", ParentID: docs.ID, Query: "index"}, []string{"index.txt"}},
 		{"pack members", "one", LibraryFilter{ParentID: stickers.ID}, []string{"outline"}},
 		{"legacy image filter", "one", LibraryFilter{Kind: "image"}, []string{"photo.png", "wave.png"}},
@@ -105,4 +107,61 @@ func TestLibraryCategoryFilters(t *testing.T) {
 	if err != nil || len(recommended.Entries) < 2 || recommended.Entries[0].ID != docs.ID || recommended.Entries[1].ID != memory.ID {
 		t.Fatalf("recommended order: %+v, %v", recommended, err)
 	}
+}
+
+func TestLibraryAttachmentSearchBeforePagination(t *testing.T) {
+	s, db := testLibrary(t, 0)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(s.Write(ctx, "one", "/report.txt", []byte("shared"), 0600, false, false))
+	shared, err := s.Stat(ctx, "one", "/report.txt")
+	check(err)
+	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, shared.ID, ShareViewer))
+	check(db.WikiSpace.Create().SetID("space").SetOwnerID("two").SetName("Report space").
+		SetDescription("").SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx))
+	check(db.WikiPage.Create().SetID("page").SetSpaceID("space").SetTitle("Report page").
+		SetDescription("").SetTags([]string{}).SetDocument([]byte("{}")).SetCreatedAt(1).SetUpdatedAt(1).Exec(ctx))
+	wiki := s.Scope(Knowledge)
+	check(wiki.Write(ctx, "two", "/space/pages/page/page.md", []byte("report"), 0600, true, false))
+	check(wiki.Write(ctx, "two", "/space/pages/page/attachments/report.pdf", []byte("file"), 0600, true, false))
+	_, err = s.CreateLibraryNode(ctx, "two", "skill_pack", "Report tools", "root")
+	check(err)
+
+	filter := LibraryFilter{Query: "report", AttachmentsOnly: true}
+	for i, want := range []string{"report.pdf", "report.txt"} {
+		page, err := s.LibraryListPage(ctx, "two", filter, []int{1, 20}[i])
+		check(err)
+		if len(page.Entries) != 1 || page.Entries[0].Name != want || (page.NextCursor != "") != (i == 0) {
+			t.Fatalf("attachment page %d = %+v, want %s", i+1, page, want)
+		}
+		filter.Cursor = page.NextCursor
+	}
+	for _, limit := range []int{-1, 51} {
+		if _, err := s.LibraryListPage(ctx, "two", filter, limit); !errors.Is(err, fs.ErrInvalid) {
+			t.Fatalf("limit %d: %v", limit, err)
+		}
+	}
+	general, err := s.LibraryList(ctx, "two", LibraryFilter{Query: "report"})
+	check(err)
+	if len(general.Entries) != 5 {
+		t.Fatalf("ordinary search lost entries: %+v", general.Entries)
+	}
+	checkSharedOnly := func(deleted string) {
+		t.Helper()
+		page, err := s.LibraryList(ctx, "two", filter)
+		check(err)
+		if len(page.Entries) != 1 || page.Entries[0].ID != shared.ID {
+			t.Fatalf("attachment search after deleting %s: %+v", deleted, page.Entries)
+		}
+	}
+	check(db.WikiPage.UpdateOneID("page").SetDeletedAt(2).Exec(ctx))
+	checkSharedOnly("page")
+	check(db.WikiPage.UpdateOneID("page").SetDeletedAt(0).Exec(ctx))
+	check(db.WikiSpace.UpdateOneID("space").SetDeletedAt(2).Exec(ctx))
+	checkSharedOnly("space")
 }

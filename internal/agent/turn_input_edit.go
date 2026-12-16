@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"clara/internal/blob"
+	"clara/internal/composer"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/run"
@@ -20,10 +21,12 @@ import (
 type EditableTurnInput struct {
 	TurnID, MessageID, Draft   string
 	HasAttachments, Correction bool
+	ComposerContent            *composer.Content
 }
 
 type TurnInputEdit struct {
 	MessageID, Text, RequestID string
+	ComposerContent            *composer.Content `json:",omitempty"`
 }
 
 type editableInput struct {
@@ -72,7 +75,7 @@ func latestEditableInput(ctx context.Context, client *ent.Client, chat *ent.Conv
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
-	draft := input.Body
+	draft := VisibleMessageText(input)
 	if receipt != nil {
 		draft = receipt.Draft
 	}
@@ -108,7 +111,13 @@ func editedInputBody(input *editableInput, draft string) (string, error) {
 }
 
 func (s *Service) editLatestTurn(ctx context.Context, account, conversation, turnID string, selection *ModelSelection, edit TurnInputEdit) (string, error) {
-	edit.Text = strings.TrimSpace(edit.Text)
+	var composed composedInput
+	if edit.ComposerContent != nil {
+		composed = composeInput(edit.ComposerContent)
+		edit.Text = composed.draft
+	} else {
+		edit.Text = strings.TrimSpace(edit.Text)
+	}
 	if edit.MessageID == "" || len(edit.RequestID) > 100 || len(edit.Text) > maxSubmissionTextBytes {
 		return "", ErrInvalid
 	}
@@ -172,22 +181,38 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 		if err != nil {
 			return err
 		}
-		body, err := editedInputBody(input, edit.Text)
-		if err != nil {
-			return err
-		}
 		files, err := json.Marshal(input.files)
 		if err != nil {
 			return err
 		}
 		original := input.input[0]
 		create := tx.Submission.Create().SetKey(key).SetConversationID(conversation).SetEditSourceTurnID(turnID).
-			SetRole("user").SetBody(body).SetDraft(edit.Text).SetReplyTo(original.Key).SetAttachments(files).
-			SetKnowledgeReferences(original.KnowledgeReferences).SetKnowledgeContext(original.KnowledgeContext).
+			SetRole("user").SetDraft(edit.Text).SetReplyTo(original.Key).SetAttachments(files).
+			SetKnowledgeContext(original.KnowledgeContext).
 			SetMode(submission.ModeSteer).SetStatus(submission.StatusPendingEdit).SetFingerprint(fingerprint).
 			SetModelAlias(model.Alias).SetReasoningEffort(model.Effort).SetRuntimeMode(model.RuntimeMode).SetPlanMode(chat.PlanMode).SetCreatedAt(now())
-		if input.receipt != nil {
-			create.SetSkills(input.receipt.Skills)
+		if edit.ComposerContent != nil {
+			if err := validateConversationReferences(ctx, tx.Client(), chat, edit.ComposerContent); err != nil {
+				return err
+			}
+			if !validSubmissionContent(composed.body, composed.draft, composed.skills, len(input.files) != 0) {
+				return ErrInvalid
+			}
+			if err := s.ValidateKnowledgeReferences(ctx, tx.Client(), account, composed.references); err != nil {
+				return err
+			}
+			skills, _ := json.Marshal(composed.skills)
+			create.SetBody(composed.body).SetComposerContent(edit.ComposerContent).SetSkills(skills).
+				SetKnowledgeReferences(encodeKnowledgeReferences(composed.references))
+		} else {
+			body, err := editedInputBody(input, edit.Text)
+			if err != nil {
+				return err
+			}
+			create.SetBody(body).SetKnowledgeReferences(original.KnowledgeReferences)
+			if input.receipt != nil {
+				create.SetSkills(input.receipt.Skills)
+			}
 		}
 		pending, err := create.Save(ctx)
 		if err != nil {
@@ -337,11 +362,13 @@ func (s *Service) applyPendingTurnEdit(ctx context.Context, tx *ent.Tx, chat *en
 	if err != nil {
 		return "", err
 	}
-	if err := tx.Message.UpdateOneID(target.input[0].ID).SetBody(pending.Body).Exec(ctx); err != nil {
+	if err := tx.Message.UpdateOneID(target.input[0].ID).SetBody(pending.Body).SetComposerContent(pending.ComposerContent).
+		SetKnowledgeReferences(pending.KnowledgeReferences).Exec(ctx); err != nil {
 		return "", err
 	}
 	if err := tx.Submission.Update().Where(submission.ConversationIDEQ(chat.ID), submission.KeyEQ(pending.ReplyTo)).
-		SetBody(pending.Body).SetDraft(pending.Draft).Exec(ctx); err != nil {
+		SetBody(pending.Body).SetDraft(pending.Draft).SetComposerContent(pending.ComposerContent).
+		SetSkills(pending.Skills).SetKnowledgeReferences(pending.KnowledgeReferences).Exec(ctx); err != nil {
 		return "", err
 	}
 	return replacement, tx.Submission.UpdateOneID(pending.ID).SetStatus(submission.StatusAppliedEdit).SetEditResultTurnID(replacement).Exec(ctx)

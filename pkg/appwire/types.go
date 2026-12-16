@@ -8,6 +8,7 @@ const (
 	Capability            = Namespace + "extensions"
 	PlanCapability        = Namespace + "planWorkflow"
 	RuntimeCapability     = Namespace + "runtimeMode"
+	ImageFilenames        = Namespace + "imageFilenames"
 	ApprovePlan           = Namespace + "approvePlan"
 	ResumePlan            = Namespace + "resumePlan"
 	PlanModeAfterApproval = Namespace + "planModeAfterApproval"
@@ -83,8 +84,14 @@ type Attachment struct {
 }
 
 type AttachmentChunk struct {
-	Data string `json:"data"`
-	Next int    `json:"next"`
+	Data      string `json:"data"`
+	Next      int    `json:"next"`
+	MediaType string `json:"mediaType,omitempty"`
+}
+
+type TurnImages struct {
+	TurnID      string       `json:"turnId"`
+	Attachments []Attachment `json:"attachments"`
 }
 
 type Activity struct {
@@ -119,12 +126,14 @@ type Turn struct {
 }
 
 type History struct {
-	Activity    []Cell        `json:"activity,omitempty"`
-	Session     Session       `json:"session"`
-	Turns       []Turn        `json:"turns"`
-	Before      int           `json:"before"`
-	Plan        *PlanWorkflow `json:"plan,omitempty"`
-	PendingPlan *PlanWorkflow `json:"pendingPlan,omitempty"`
+	AttachmentRead bool          `json:"attachmentRead,omitempty"`
+	ActiveImages   *TurnImages   `json:"activeImages,omitempty"`
+	Activity       []Cell        `json:"activity,omitempty"`
+	Session        Session       `json:"session"`
+	Turns          []Turn        `json:"turns"`
+	Before         int           `json:"before"`
+	Plan           *PlanWorkflow `json:"plan,omitempty"`
+	PendingPlan    *PlanWorkflow `json:"pendingPlan,omitempty"`
 }
 
 type PlanWorkflow struct {

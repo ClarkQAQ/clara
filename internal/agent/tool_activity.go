@@ -52,7 +52,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 		if label == "" {
 			label = args.Name
 		}
-	case "grep", "glob", "search", "message_search":
+	case "grep", "glob", "search", "message_search", "conversation_search":
 		activity.Category = "search"
 		label = strings.TrimSpace(strings.Join([]string{args.Path, args.Query, args.Pattern, args.Term}, " "))
 	case documentToolName:

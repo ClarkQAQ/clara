@@ -6,7 +6,11 @@ const icons = {
   document: FileText, audio: AudioLines, video: Video, archive: Archive,
 }
 
+export function nodeIcon(kind: string) {
+  return icons[kind as keyof typeof icons] ?? File
+}
+
 export function NodeIcon({kind}: {kind:string}) {
-  const Icon = icons[kind as keyof typeof icons] ?? File
+  const Icon = nodeIcon(kind)
   return <Icon aria-hidden="true" />
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 	"path"
+	"strings"
 	"time"
 
 	"clara/internal/blob"
@@ -17,28 +18,45 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+type ListSpacesInput struct {
+	Query, Cursor string
+	Trash         bool
+	Limit         int
+}
+
 func (s *Service) ListSpaces(ctx context.Context, actor, cursor string) (SpaceList, error) {
-	return s.listSpaces(ctx, actor, cursor, false, pageSize)
+	return s.ListSpacesPage(ctx, actor, ListSpacesInput{Cursor: cursor})
 }
 
 func (s *Service) ListTrashedSpaces(ctx context.Context, actor, cursor string) (SpaceList, error) {
-	return s.listSpaces(ctx, actor, cursor, true, pageSize)
+	return s.ListSpacesPage(ctx, actor, ListSpacesInput{Cursor: cursor, Trash: true})
 }
 
 func (s *Service) BrowseSpaces(ctx context.Context, actor, cursor string, limit int) (SpaceList, error) {
-	return s.listSpaces(ctx, actor, cursor, false, limit)
+	if limit == 0 {
+		return SpaceList{}, fs.ErrInvalid
+	}
+	return s.ListSpacesPage(ctx, actor, ListSpacesInput{Cursor: cursor, Limit: limit})
 }
 
-func (s *Service) listSpaces(ctx context.Context, actor, cursor string, trash bool, limit int) (SpaceList, error) {
+func (s *Service) ListSpacesPage(ctx context.Context, actor string, input ListSpacesInput) (SpaceList, error) {
+	limit := input.Limit
+	if limit == 0 {
+		limit = pageSize
+	}
 	if limit <= 0 || limit > pageSize {
 		return SpaceList{}, fs.ErrInvalid
 	}
+	term := strings.TrimSpace(input.Query)
 	scope := "spaces"
-	if trash {
+	if input.Trash {
 		scope = "trashed_spaces"
 	}
 	key := cursorKey(scope, actor)
-	after, err := decodeCursor(key, cursor)
+	if term != "" {
+		key = cursorKey(scope, actor, term)
+	}
+	after, err := decodeCursor(key, input.Cursor)
 	if err != nil {
 		return SpaceList{}, err
 	}
@@ -49,7 +67,10 @@ func (s *Service) listSpaces(ctx context.Context, actor, cursor string, trash bo
 			return err
 		}
 		query := tx.WikiSpace.Query().Where(wikispace.IDGT(after))
-		if trash {
+		if term != "" {
+			query.Where(wikispace.Or(wikispace.NameContainsFold(term), wikispace.DescriptionContainsFold(term)))
+		}
+		if input.Trash {
 			query.Where(wikispace.OwnerIDEQ(actor), wikispace.DeletedAtGT(s.trashCutoff(time.Now())))
 		} else {
 			query.Where(wikispace.DeletedAtEQ(0), wikispace.Or(wikispace.OwnerIDEQ(actor), func(selector *sql.Selector) {

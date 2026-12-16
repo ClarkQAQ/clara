@@ -29,7 +29,9 @@ When `DATABASE_URL` is empty, the service uses `DATA_ROOT/db.sqlite3` with WAL e
 
 ## Runtime modes
 
-Open the model picker in an ordinary conversation. The last slider position selects Ultra, which delegates independent work to multiple agents in parallel. Select ∞ or drag past the last slider position and hold for one second to enable Persistent. Persistent keeps Ultra's parallel delegation and adds independent checks and continued execution. If a check finds gaps, the Agent can send fixes back to the original workers and verify the integrated result again. Moving the slider back selects an ordinary reasoning level.
+Open the model picker in an ordinary conversation. The last slider position selects Ultra. Throughout the task, the Agent checks whether parallel work would save time or improve quality. It can delegate even one independent task while continuing the main work. It handles simple or strictly sequential tasks directly.
+
+Select ∞ or drag past the last slider position and hold for one second to enable Persistent. Persistent keeps Ultra's parallel delegation and adds independent checks and continued execution. If a check finds gaps, the Agent can send fixes back to the original workers and verify the integrated result again. Moving the slider back selects an ordinary reasoning level.
 
 Both modes are visible by default. In **Settings → Personalization → Composer**, hide either mode independently. If the selected mode is hidden, subsequent messages use the previous ordinary reasoning level or the model default. Running and queued turns keep their original selection.
 

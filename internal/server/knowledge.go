@@ -68,11 +68,9 @@ func asKnowledgeBatch(value knowledge.StepBatch) *v1.KnowledgeStepBatch {
 
 func (s *Server) ListSpaces(ctx context.Context, req *connect.Request[v1.ListKnowledgeSpacesRequest]) (*connect.Response[v1.ListKnowledgeSpacesResponse], error) {
 	return knowledgeCall(s, ctx, req, func(actor string, msg *v1.ListKnowledgeSpacesRequest) (*v1.ListKnowledgeSpacesResponse, error) {
-		list := s.Knowledge.ListSpaces
-		if msg.Trash {
-			list = s.Knowledge.ListTrashedSpaces
-		}
-		page, err := list(ctx, actor, msg.Cursor)
+		page, err := s.Knowledge.ListSpacesPage(ctx, actor, knowledge.ListSpacesInput{
+			Cursor: msg.Cursor, Query: msg.Query, Trash: msg.Trash, Limit: int(msg.Limit),
+		})
 		result := &v1.ListKnowledgeSpacesResponse{NextCursor: page.NextCursor}
 		for _, space := range page.Spaces {
 			result.Spaces = append(result.Spaces, asKnowledgeSpace(space))

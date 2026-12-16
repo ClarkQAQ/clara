@@ -481,6 +481,12 @@ func splitDemoInput(text string) (body, channel, event string) {
 	if !ok {
 		return text, "", ""
 	}
+	if prefix, rest, found := strings.Cut(body, conversationLookupPrompt); found {
+		references, _, _ := strings.Cut(rest, "\n")
+		if json.Valid([]byte(references)) {
+			body = prefix + rest[len(references):]
+		}
+	}
 	return body, header.channel, header.event
 }
 

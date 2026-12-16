@@ -124,6 +124,9 @@ message KnowledgeTrashItem {
 message ListKnowledgeSpacesRequest {
   string cursor = 1;
   bool trash = 2;
+  // Match the space name or description.
+  string query = 3;
+  int32 limit = 4;
 }
 
 message ListKnowledgeSpacesResponse {

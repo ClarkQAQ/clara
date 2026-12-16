@@ -102,7 +102,8 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		for _, row := range rows {
 			keys = append(keys, row.Key)
 		}
-		inputs, err := tx.Submission.Query().Where(submission.KeyIn(keys...)).All(ctx)
+		inputs, err := tx.Submission.Query().Where(submission.KeyIn(keys...)).
+			Select(submission.FieldKey, submission.FieldDraft, submission.FieldSkills).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -122,7 +123,10 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		body := row.Body
 		if draft, exists := drafts[row.Key]; exists {
 			body = draft
+		} else if root != "" && row.ComposerContent != nil {
+			body = row.ComposerContent.Text()
 		}
+		body = withConversationReferences(body, row.ComposerContent)
 		body = withHistoryQuote(body, row)
 		bytes += len(body) + messageFilesSize(files[row.Key])
 		if bytes > 1<<20 && len(history) > 0 {

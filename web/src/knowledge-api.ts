@@ -7,7 +7,7 @@ import { KnowledgeSpacesService, type KnowledgeAttachment } from './rpc/cloud/v1
 export const knowledgeApi = createClient(KnowledgeSpacesService, rpcTransport)
 
 export type PageKey = {spaceId: string; pageId: string}
-export type KnowledgeSelection = {spaceId: string; pageId: string; title: string; spaceName?: string}
+export type KnowledgeSelection = {spaceId: string; pageId: string; title: string; spaceName?: string; description?: string}
 
 export function knowledgeAttachmentPath({spaceId, pageId}: PageKey, id?: string) {
   const path = '/knowledge/spaces/' + encodeURIComponent(spaceId) + '/pages/' + encodeURIComponent(pageId) + '/attachments'

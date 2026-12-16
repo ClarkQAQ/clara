@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"clara/internal/composer"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/submission"
 	"encoding/json"
@@ -35,6 +36,8 @@ type Submission struct {
 	Attachments jsontext.Value `json:"attachments,omitempty"`
 	// Draft holds the value of the "draft" field.
 	Draft string `json:"draft,omitempty"`
+	// ComposerContent holds the value of the "composer_content" field.
+	ComposerContent *composer.Content `json:"composer_content,omitempty"`
 	// Skills holds the value of the "skills" field.
 	Skills jsontext.Value `json:"skills,omitempty"`
 	// KnowledgeReferences holds the value of the "knowledge_references" field.
@@ -100,7 +103,7 @@ func (*Submission) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case submission.FieldAttachments, submission.FieldSkills, submission.FieldKnowledgeReferences, submission.FieldKnowledgeContext:
+		case submission.FieldAttachments, submission.FieldComposerContent, submission.FieldSkills, submission.FieldKnowledgeReferences, submission.FieldKnowledgeContext:
 			values[i] = new([]byte)
 		case submission.FieldKnowledgeEdit, submission.FieldPlanMode:
 			values[i] = new(sql.NullBool)
@@ -178,6 +181,14 @@ func (_m *Submission) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field draft", values[i])
 			} else if value.Valid {
 				_m.Draft = value.String
+			}
+		case submission.FieldComposerContent:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field composer_content", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ComposerContent); err != nil {
+					return fmt.Errorf("unmarshal field composer_content: %w", err)
+				}
 			}
 		case submission.FieldSkills:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -351,6 +362,9 @@ func (_m *Submission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("draft=")
 	builder.WriteString(_m.Draft)
+	builder.WriteString(", ")
+	builder.WriteString("composer_content=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ComposerContent))
 	builder.WriteString(", ")
 	builder.WriteString("skills=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Skills))

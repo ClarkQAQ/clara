@@ -93,15 +93,18 @@ export function useFileDeletion(files: DeleteTarget[], refresh: () => void | Pro
   }
 }
 
-export function FileSelectionActions({ selection, clear, startChat, download, downloading, move }: {
+export function FileSelectionActions({ selection, clear, startChat, starting, chatOnly, download, downloading, move }: {
   selection: ReturnType<typeof useFileDeletion>
   clear: () => void
   startChat: () => void
+  starting: boolean
+  chatOnly: boolean
   download: () => void
   downloading: boolean
   move: () => void
 }) {
-  const { busy, selected } = selection
+  const { selected } = selection
+  const busy = selection.busy || starting
   const [menu, setMenu] = useState<HTMLButtonElement>()
   const region = useRef<HTMLDivElement>(null)
   const includesFolders = selected.some(file => file.recursive)
@@ -129,24 +132,26 @@ export function FileSelectionActions({ selection, clear, startChat, download, do
           <ComposeIcon aria-hidden="true" />
           开始聊天
         </button>
-        <button type="button" className="chip" disabled={busy || downloading || includesFolders}
-          title={folderHint} onClick={download}>
-          <Download aria-hidden="true" />
-          {downloading ? '下载中…' : '下载'}
-        </button>
-        <button type="button" className="chip danger" disabled={busy || downloading} onClick={() => selection.confirm(selected)}>
-          <TrashIcon aria-hidden="true" />
-          移到回收站
-        </button>
-        <TooltipButton className="icon" label="更多操作" side="above" aria-haspopup="menu" aria-expanded={!!menu}
-          disabled={busy} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
-          <MoreHorizontal aria-hidden="true" />
-        </TooltipButton>
+        {!chatOnly && <>
+          <button type="button" className="chip" disabled={busy || downloading || includesFolders}
+            title={folderHint} onClick={download}>
+            <Download aria-hidden="true" />
+            {downloading ? '下载中…' : '下载'}
+          </button>
+          <button type="button" className="chip danger" disabled={busy || downloading} onClick={() => selection.confirm(selected)}>
+            <TrashIcon aria-hidden="true" />
+            移到回收站
+          </button>
+          <TooltipButton className="icon" label="更多操作" side="above" aria-haspopup="menu" aria-expanded={!!menu}
+            disabled={busy} onClick={event => setMenu(menu ? undefined : event.currentTarget)}>
+            <MoreHorizontal aria-hidden="true" />
+          </TooltipButton>
+        </>}
         <TooltipButton className="icon" label="清除选择" side="above" disabled={busy} onClick={clear}>
           <X aria-hidden="true" />
         </TooltipButton>
       </div>
-      {menu && <SidebarMenu anchor={menu} label="所选项目的更多操作" compact preferAbove align="end"
+      {!chatOnly && menu && <SidebarMenu anchor={menu} label="所选项目的更多操作" compact preferAbove align="end"
         close={() => setMenu(undefined)} items={[{
           id: 'move', label: '移动', icon: <ArrowRight aria-hidden="true" />,
           action: () => {

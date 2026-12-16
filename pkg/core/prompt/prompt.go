@@ -91,13 +91,7 @@ func System(config Config) string {
 	return strings.Join(out, "\n\n")
 }
 
-func sections(config Config) (stable, workflow []string) {
-	has := map[string]bool{}
-	for _, tool := range config.Tools {
-		if tool != nil {
-			has[tool.Info().Name] = true
-		}
-	}
+func sections(config Config, has map[string]bool) (stable, workflow []string) {
 	if has["glob"] || has["grep"] {
 		stable = append(stable, "search")
 	}

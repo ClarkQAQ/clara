@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/relay"
+	"clara/pkg/core"
+	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
@@ -34,7 +36,7 @@ type modelCatalogPage struct {
 func (s *Service) listModelsTool(account string) tool.Tool {
 	return tool.Func(tool.Definition{
 		Name:        "list_models",
-		Description: "List the models and reasoning levels available to this account. Use the returned alias and level values with manage_conversations. Pass next_cursor as cursor to read the next page.",
+		Description: "List this account's available models and reasoning levels. Use alias as model and level as reasoning in spawn_agent or subagent_task. Pass next_cursor as cursor for the next page.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in struct {
 		Limit  int    `json:"limit,omitempty" jsonschema:"Models per page. Defaults to 10 and caps at 30."`
@@ -78,4 +80,47 @@ func (s *Service) listModelsTool(account string) tool.Tool {
 		}
 		return resultJSON(page)
 	})
+}
+
+func runtimeEffort(language model.LanguageModel, mode, effort string) string {
+	if mode == "" {
+		return effort
+	}
+	if levels, ok := language.(interface{ ReasoningLevels() []string }); ok {
+		return core.HighestEffort(levels.ReasoningLevels())
+	}
+	return ""
+}
+
+func (s *Service) selectTaskModel(ctx context.Context, j job, parent model.LanguageModel, spec tool.TaskSpec) (model.LanguageModel, string, error) {
+	if spec.Model == "" && spec.Reasoning == "" {
+		return parent, runtimeEffort(parent, j.runtimeMode, j.effort), nil
+	}
+	if s.SelectModel == nil {
+		return nil, "", errors.New("subagent model selection is unavailable")
+	}
+	alias := spec.Model
+	if alias == "" {
+		alias = parent.Model()
+	}
+	alias, err := s.SelectModel(ctx, nil, j.account, alias, spec.Reasoning)
+	if errors.Is(err, relay.ErrModel) {
+		return nil, "", fmt.Errorf("%w. Check the model alias and reasoning level with list_models", err)
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	// An explicit choice uses current capabilities even if the alias is unchanged.
+	language, err := s.languageModel(ctx, j.account, alias, spec.Reasoning)
+	if err != nil {
+		return nil, "", err
+	}
+	if language == nil || language.Model() != alias {
+		return nil, "", relay.ErrModel
+	}
+	effort := spec.Reasoning
+	if effort == "" {
+		effort = runtimeEffort(language, j.runtimeMode, "")
+	}
+	return language, effort, nil
 }

@@ -1,0 +1,27 @@
+.inline-reference {
+  color: color-mix(in srgb, var(--accent) 55%, var(--foreground));
+  color: hsl(from var(--accent) h calc(s * 2.3) 73%);
+  font-weight: 500;
+  margin-inline: .14em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.inline-reference[data-kind='wiki'] {
+  color: color-mix(in srgb, #559cf4 68%, var(--foreground));
+}
+:where(:root[data-resolved-theme='light']) .inline-reference { color: var(--accent); }
+:where(:root[data-resolved-theme='light']) .inline-reference[data-kind='wiki'] { color: #2465a8; }
+.mine .bubble .inline-reference { color: color-mix(in srgb, var(--accent) 20%, white); }
+.mine .bubble .inline-reference[data-kind='wiki'] { color: #d7edff; }
+.inline-reference[href] { cursor: pointer; }
+.inline-reference[href]:is(:hover, :focus-visible) {
+  text-decoration: underline dashed;
+  text-underline-offset: .2em;
+}
+.inline-reference > svg {
+  display: inline;
+  width: 1em;
+  height: 1em;
+  margin-right: .2em;
+  vertical-align: -.14em;
+}

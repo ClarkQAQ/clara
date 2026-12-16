@@ -12,6 +12,7 @@ import (
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
+	"clara/internal/composer"
 	"clara/internal/db/ent"
 	conv "clara/internal/db/ent/conversation"
 	"clara/internal/db/ent/message"
@@ -44,6 +45,7 @@ type SearchHit struct {
 	SourceAgentID, SourceName, QuestionQuote               string
 	SendKey                                                string
 	Attachment                                             *MessageAttachment
+	ComposerContent                                        *composer.Content
 	Sequence, CreatedAt                                    int64
 }
 
@@ -55,30 +57,41 @@ func (s *Service) Search(ctx context.Context, account, term string) ([]SearchHit
 	var rows []*ent.Message
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
-		rows, err = tx.Message.Query().Where(message.RoleIn("user", "assistant", "clara", "channel", "attachment"),
-			messageSearchMatch(term), message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
+		rows, err = tx.Message.Query().Where(searchableMessage(term),
+			message.HasConversationWith(conv.AccountIDEQ(account), conv.TemporaryEQ(false))).
 			WithConversation().Order(ent.Desc(message.FieldID)).Limit(50).All(ctx)
-		return err
+		if err != nil {
+			return err
+		}
+		return RestoreComposerContent(ctx, tx.Client(), rows)
 	})
 	if err != nil {
 		return nil, err
 	}
 	hits := make([]SearchHit, 0, len(rows))
 	for _, row := range rows {
-		file, err := MessageFile(row)
+		hit, err := messageSearchHit(row, row.Edges.Conversation.Title)
 		if err != nil {
 			return nil, err
 		}
-		hits = append(hits, SearchHit{
-			ID: row.Key, ConversationID: row.ConversationID, Title: row.Edges.Conversation.Title,
-			TurnID: row.TurnID, Role: row.Role, Body: row.Body, ReplyTo: row.ReplyTo,
-			ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel, DeliveryState: row.DeliveryState,
-			SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, QuestionQuote: row.QuestionQuote,
-			SendKey: row.SendKey, Attachment: file,
-			Sequence: row.ID, CreatedAt: row.CreatedAt,
-		})
+		hits = append(hits, hit)
 	}
 	return hits, nil
+}
+
+func messageSearchHit(row *ent.Message, title string) (SearchHit, error) {
+	file, err := MessageFile(row)
+	if err != nil {
+		return SearchHit{}, err
+	}
+	return SearchHit{
+		ID: row.Key, ConversationID: row.ConversationID, Title: title,
+		TurnID: row.TurnID, Role: row.Role, Body: VisibleMessageText(row), ReplyTo: row.ReplyTo, ComposerContent: row.ComposerContent,
+		ChannelID: row.ChannelID, ChannelLabel: row.ChannelLabel, DeliveryState: row.DeliveryState,
+		SourceAgentID: row.SourceAgentID, SourceName: row.SourceName, QuestionQuote: row.QuestionQuote,
+		SendKey: row.SendKey, Attachment: file,
+		Sequence: row.ID, CreatedAt: row.CreatedAt,
+	}, nil
 }
 
 type attachment struct {

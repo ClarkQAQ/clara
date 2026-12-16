@@ -34,7 +34,7 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 						model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 					), nil
 				}
-				requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Current mode: plan", "<proposed_plan>", "</proposed_plan>")
+				requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "Current mode: plan", "# Ultra", "<proposed_plan>", "</proposed_plan>")
 				if result, ok := questionTestResults(call)["ask"].(model.ToolResultOutputContentText); !ok || result.Text != `{"target":"Phone"}` {
 					t.Errorf("recovered answer = %+v", result)
 				}
@@ -106,6 +106,16 @@ func TestCloudPlanAfterSynchronousQuestion(t *testing.T) {
 			if len(execution.calls) == 0 {
 				t.Fatal("execution never reached the model")
 			}
+			policy := promptLayerText(execution.calls[0], model.MessageRoleDeveloper)
+			if strings.Count(policy, "# Ultra") != 1 {
+				t.Fatal("approval dropped or repeated the Ultra workflow")
+			}
+			start := strings.LastIndex(policy, "<collaboration_mode>")
+			if start < 0 {
+				t.Fatal("approval omitted the mode notice")
+			}
+			notice, _, _ := strings.Cut(policy[start:], "</collaboration_mode>")
+			requirePromptText(t, notice, "Current mode: execute", "Active workflows: ultra", "Proactive delegation is active")
 			prompt := promptLayerText(execution.calls[0], model.MessageRoleUser)
 			if strings.Count(prompt, markdown) != 1 || strings.Count(prompt, approvalCommand) != 1 {
 				t.Fatal("execution did not receive the full approved Markdown exactly once")

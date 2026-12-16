@@ -75,6 +75,8 @@ func TestPlanProposalInstructions(t *testing.T) {
 	}
 }
 
+const proactiveNotice = "Proactive delegation is active"
+
 func TestRuntimeWorkflows(t *testing.T) {
 	for _, tc := range []struct {
 		config prompt.Config
@@ -88,6 +90,7 @@ func TestRuntimeWorkflows(t *testing.T) {
 		{prompt.Config{Mode: prompt.Plan, RuntimeMode: core.Persistent, Subagent: true}, "exploration, plan_child"},
 		{prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Persistent, Role: "reviewer"}, ""},
 	} {
+		tc.config.Tools = []core.AgentTool{namedTool("spawn_agent")}
 		fragments := prompt.Policy(tc.config)
 		var names []string
 		for _, f := range fragments {
@@ -95,10 +98,30 @@ func TestRuntimeWorkflows(t *testing.T) {
 				names = append(names, f.Scope)
 			}
 		}
-		active := fragments[len(fragments)-1].Workflows
+		notice := fragments[len(fragments)-1]
+		active := notice.Workflows
 		if got := strings.Join(names, ", "); got != tc.want || active != tc.want {
 			t.Errorf("%+v: loaded %q, active %q, want %q", tc.config, got, active, tc.want)
 		}
+		if strings.Contains(notice.Text, proactiveNotice) != strings.Contains(tc.want, core.Ultra) {
+			t.Errorf("unexpected delegation policy in %q", notice.Text)
+		}
+	}
+}
+
+func TestUltraNoticeRequiresBuiltInPolicyAndSpawnAgent(t *testing.T) {
+	config := prompt.Config{Mode: prompt.Execute, RuntimeMode: core.Ultra}
+	if strings.Contains(prompt.System(config), proactiveNotice) {
+		t.Fatal("unexpected delegation notice without task tools")
+	}
+	config.Tools = []core.AgentTool{namedTool("subagent_task")}
+	if strings.Contains(prompt.System(config), proactiveNotice) {
+		t.Fatal("advertised parallel delegation with only a blocking task tool")
+	}
+	config.Tools = []core.AgentTool{namedTool("spawn_agent")}
+	config.Overrides = map[string]string{core.Ultra: "Custom workflow."}
+	if text := prompt.System(config); !strings.Contains(text, "Custom workflow.") || strings.Contains(text, proactiveNotice) {
+		t.Fatal("built-in delegation notice leaked into the custom workflow")
 	}
 }
 

@@ -1,10 +1,12 @@
 import { api } from './api'
 import type { ConfirmActionOptions } from './dialog'
+import { useComposerDrafts } from './home-composer-draft'
 import { usePreferences } from './preferences'
 import type { Conversation } from './rpc/cloud/v1/conversations_pb'
 
 export function useDeleteConversationConfirmation() {
   const {deleteConversationFiles, setDeleteConversationFiles} = usePreferences()
+  const drafts = useComposerDrafts()
   return (conversation: Conversation, removed: () => void): ConfirmActionOptions => ({
     title: '永久删除聊天',
     description: `「${conversation.title}」及其聊天记录将被永久删除。`,
@@ -16,6 +18,7 @@ export function useDeleteConversationConfirmation() {
     },
     run: async checked => {
       await api.deleteConversation({id: conversation.id, deleteFiles: checked})
+      drafts.conversation(conversation.id).clear()
       setDeleteConversationFiles(checked)
       removed()
     },

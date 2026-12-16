@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type Ref } from 'react'
 import { AudioLines, CirclePlay, File, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Globe, Presentation, X, type LucideIcon } from 'lucide-react'
 import { prepareFilePreview } from './api'
 import { composerAttachmentKind, type ComposerAttachmentKind } from './composer-attachments'
@@ -11,16 +11,17 @@ const fileIcons: Record<ComposerAttachmentKind, LucideIcon> = {
   docx: FileText, markdown: FileText, pdf: FileText, text: FileText,
 }
 
-export function ComposerAttachmentCard({file, uploading, disabled, onPreview, onRemove}: {
-  file: ComposerAttachment; uploading: boolean; disabled: boolean; onRemove: (button: HTMLButtonElement) => void
+type CardActions = {
+  uploading?: boolean
+  disabled?: boolean
   onPreview?: (button: HTMLButtonElement) => void
-}) {
+  onRemove?: (button: HTMLButtonElement) => void
+}
+
+export function ComposerAttachmentCard({file, uploading, ...actions}: CardActions & {file: ComposerAttachment}) {
   const kind = file.directory ? undefined : composerAttachmentKind(file.name, file.mime)
-  const Icon = kind ? fileIcons[kind] : (file.directory ? Folder : File)
-  const MediaIcon = kind === 'video' ? CirclePlay : kind === 'audio' ? AudioLines : undefined
-  const uploadingLabel = useId()
   const [thumbnail, setThumbnail] = useState<string>()
-  const {image, path, staged} = file
+  const {image, path} = file
 
   useEffect(() => {
     if (uploading || kind !== 'image') return
@@ -29,31 +30,40 @@ export function ComposerAttachmentCard({file, uploading, disabled, onPreview, on
       setThumbnail(url)
       return () => URL.revokeObjectURL(url)
     }
-    if (staged) return
     const request = new AbortController()
     void prepareFilePreview(path, request.signal).then(grant => {
       if (!request.signal.aborted && filePreviewKind(grant.contentType) === 'image') setThumbnail(grant.url)
     }).catch(() => {})
     return () => request.abort()
-  }, [image, kind, path, staged, uploading])
+  }, [image, kind, path, uploading])
 
-  return <li className="composer-file-card" data-uploading={uploading || undefined}>
+  return <AttachmentCard {...actions} name={file.name} directory={file.directory} kind={kind} uploading={uploading} thumbnail={thumbnail} />
+}
+
+export function AttachmentCard({ref, name, directory, kind, thumbnail, uploading, disabled, onPreview, onRemove}: CardActions & {
+  ref?: Ref<HTMLLIElement>; name: string; directory?: boolean; kind?: ComposerAttachmentKind; thumbnail?: string
+}) {
+  const Icon = kind ? fileIcons[kind] : (directory ? Folder : File)
+  const MediaIcon = kind === 'video' ? CirclePlay : kind === 'audio' ? AudioLines : undefined
+  const uploadingLabel = useId()
+  const [broken, setBroken] = useState<string>()
+  return <li ref={ref} className="composer-file-card" data-uploading={uploading || undefined}>
     <div className="composer-file-visual">
       {uploading ? <span id={uploadingLabel} className="composer-file-uploading">正在上传…</span>
-        : thumbnail ? <img src={thumbnail} alt="" loading="lazy" decoding="async" onError={() => setThumbnail(undefined)} />
+        : thumbnail && broken !== thumbnail ? <img src={thumbnail} alt="" loading="lazy" decoding="async" onError={() => setBroken(thumbnail)} />
         : MediaIcon ? <MediaIcon className="composer-file-media-icon" aria-hidden="true" />
         : <File aria-hidden="true" />}
     </div>
     <div className="composer-file-name" data-kind={kind}>
       <Icon aria-hidden="true" />
-      <span title={file.name}>{file.name}</span>
+      <span title={name}>{name}</span>
     </div>
     {!uploading && onPreview && <button type="button" className="composer-file-preview" disabled={disabled}
-      aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name} aria-haspopup={file.directory ? undefined : 'dialog'} title={file.name}
+      aria-label={(directory ? '打开文件夹 ' : '预览 ') + name} aria-haspopup={directory ? undefined : 'dialog'} title={name}
       onClick={event => onPreview(event.currentTarget)} />}
-    <button type="button" className="icon composer-file-remove" disabled={disabled} aria-label={'移除 ' + file.name}
+    {onRemove && <button type="button" className="icon composer-file-remove" disabled={disabled} aria-label={'移除 ' + name}
       aria-describedby={uploading ? uploadingLabel : undefined} onClick={event => onRemove(event.currentTarget)}>
       <X aria-hidden="true" />
-    </button>
+    </button>}
   </li>
 }

@@ -25,6 +25,7 @@ import { formatAccountDateTime, relativeAccountTime } from './account-time'
 import { Checkbox } from './checkbox'
 import { checkHttpResponse, DisplayError, errorMessage } from './errors'
 import { useStartUpload } from './upload-tasks'
+import { isChatReference, useComposerLibrary, type ComposerLibrarySelection } from './composer-library'
 import { useErrorReporter } from './error-provider'
 import { ConfirmAction, Dialog } from './dialog'
 import { downloadPack, isPackKind, uploadLibraryZip } from './library-api'
@@ -37,7 +38,6 @@ import { SidebarMenu, type SidebarMenuItem } from './sidebar-menu'
 import { TooltipButton, useControlTooltip } from './tooltip'
 import {
   changeFavorite,
-  libraryAttachment,
   libraryJSON,
   libraryNodeTitle,
   libraryTrail,
@@ -71,7 +71,7 @@ const sourceOptions: [string, string, ReactNode?][] = [
 ]
 
 function selectable(node: LibraryNode) {
-  return node.role === 'owner' && !node.scope && !node.hidden
+  return !node.hidden && (isChatReference(node) || (node.role === 'owner' && !node.scope))
 }
 
 function NodeSkeletonRows({ count }: { count: number }) {
@@ -167,7 +167,7 @@ export function LibraryBrowser({
   accountId?: string
   initialCategory?: string
   initialFolder?: string
-  startChat: (attachments: ReturnType<typeof libraryAttachment>[]) => void
+  startChat: (selection: ComposerLibrarySelection) => void
 }) {
   const report = useErrorReporter()
   const startUpload = useStartUpload()
@@ -225,7 +225,10 @@ export function LibraryBrowser({
     recursive: node.kind === 'folder',
   }))
   const selection = useFileDeletion(targets, refresh)
+  const chat = useComposerLibrary(startChat, key)
   const selecting = selection.selected.length > 0
+  const selectedById = new Map(list?.entries.filter(node => selection.ids.has(node.id)).map(node => [node.id, node]))
+  const selectedNodes = [...selection.ids].flatMap(id => selectedById.get(id) ?? [])
   const focusID = selection.selected[0]?.id || targets[0]?.id
   useEffect(() => selection.clear(), [key])
   const request = useRef<{ key: string; controller: AbortController; paging: boolean }>(undefined)
@@ -299,12 +302,9 @@ export function LibraryBrowser({
     selection.clear()
     selection.focusCheckbox.current?.focus({preventScroll: true})
   }
-  function selectedNodes() {
-    return list?.entries.filter(node => selectable(node) && selection.ids.has(node.id)) ?? []
-  }
   async function downloadSelection() {
     if (downloadPending.current) return
-    const nodes = selectedNodes()
+    const nodes = selectedNodes
     if (!nodes.length || nodes.some(node => node.kind === 'folder')) return
     downloadPending.current = true
     setDownloading(true)
@@ -584,7 +584,7 @@ export function LibraryBrowser({
   const tab = category || (view !== 'favorites' ? view : '')
   return (
     <section className="node-browser workspace-page" onKeyDown={event => {
-      if (!selecting || selection.busy || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+      if (!selecting || selection.busy || chat.busy || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
       const target = event.target
       if (!(target instanceof Element) || !event.currentTarget.contains(target) ||
         target.closest('input:not([type="checkbox"]), textarea, [contenteditable], dialog, [role="menu"]')) return
@@ -698,14 +698,14 @@ export function LibraryBrowser({
                           aria-label={'选择 ' + title}
                           ref={node.id === focusID ? selection.focusCheckbox : undefined}
                           checked={selected}
-                          disabled={selection.busy}
+                          disabled={selection.busy || chat.busy}
                           onChange={(e) => selection.toggle(node.id, e.target.checked)}
                         />
                       </label>
                     )}
                     <LibraryItemButton node={node} title={title} timezone={timezone}
                       ownerLabel={sharedFile ? ownerLabel : ''} pressed={togglesSelection ? selected : undefined}
-                      disabled={togglesSelection && selection.busy}
+                      disabled={togglesSelection && (selection.busy || chat.busy)}
                       onClick={() => togglesSelection ? selection.toggle(node.id) : open(node)} />
                     {ownerLabel && <span className="node-owner" title={ownerLabel}>
                       <span className="avatar" aria-hidden="true">{Array.from(ownerLabel)[0]}</span>
@@ -746,9 +746,9 @@ export function LibraryBrowser({
           </>
         )}
         {selecting && <FileSelectionActions selection={selection} clear={clearSelection}
-          startChat={() => startChat(selectedNodes().map(libraryAttachment))}
+          startChat={() => void chat.submit(selectedNodes)} starting={chat.busy} chatOnly={selectedNodes.some(isChatReference)}
           download={() => void downloadSelection()} downloading={downloading}
-          move={() => setRelocate({ mode: 'move-selection', nodes: selectedNodes() })} />}
+          move={() => setRelocate({ mode: 'move-selection', nodes: selectedNodes })} />}
       </div>
       {selection.status && <span className="library-file-deletion-status" role="status">{selection.status}</span>}
       {selection.action && <ConfirmAction action={selection.action} close={selection.close} />}

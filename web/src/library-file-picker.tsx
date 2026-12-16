@@ -1,25 +1,23 @@
 import { Check, ChevronLeft, ChevronRight, FolderPlus, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Dialog } from './dialog'
-import type { ComposerAttachment } from './home-composer-draft'
+import { isComposerFile, listComposerFiles, useComposerLibrary, type ComposerLibrarySelection } from './composer-library'
 import { useKnowledgeCursor } from './knowledge-data'
 import { isPackKind } from './library-api'
 import { NodeIcon } from './library-node-icon'
-import { libraryAttachment, libraryJSON, libraryNodeTitle, nodeLabels, type LibraryNode } from './library-nodes'
+import { libraryNodeTitle, nodeLabels, type LibraryNode } from './library-nodes'
 import { TooltipButton } from './tooltip'
 
-export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (files: ComposerAttachment[]) => void }) {
+export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (selection: ComposerLibrarySelection) => void }) {
   const [trail, setTrail] = useState<LibraryNode[]>([])
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<Map<string, ComposerAttachment>>()
+  const [selected, setSelected] = useState<Map<string, LibraryNode>>()
   const search = useRef<HTMLInputElement>(null)
   const parent = trail.at(-1)
   const term = query.trim()
   const list = useKnowledgeCursor<LibraryNode>(JSON.stringify([parent?.id, term]), async (cursor, signal) => {
-    const filters: Record<string, string> = term ? {q: term} : {parentId: parent?.id ?? 'root'}
-    if (cursor) filters.cursor = cursor
-    const page = await libraryJSON<{entries: LibraryNode[]; nextCursor: string}>('entries', filters, {signal})
-    return {items: page.entries ?? [], cursor: page.nextCursor}
+    const page = await listComposerFiles(term, cursor, signal, parent?.id)
+    return {items: term ? page.entries.filter(isComposerFile) : page.entries, cursor: page.nextCursor}
   }, term ? 150 : 0)
 
   function open(node: LibraryNode) {
@@ -27,16 +25,17 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (f
     setQuery('')
   }
 
-  function submit(files: ComposerAttachment[]) {
-    pick(files)
+  const {submit, busy} = useComposerLibrary(selection => {
+    pick(selection)
     close()
-  }
+  })
 
-  function choose(file: ComposerAttachment, multiple: boolean) {
+  function choose(file: LibraryNode, multiple: boolean) {
+    if (busy) return
     if (!selected && !multiple) return submit([file])
     setSelected(items => {
       const next = new Map(items)
-      if (!next.delete(file.path)) next.set(file.path, file)
+      if (!next.delete(file.id)) next.set(file.id, file)
       return next
     })
   }
@@ -54,27 +53,26 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (f
       <span className="file-picker-name">{term ? '搜索结果' : parent?.name ?? '资料空间'}</span>
       {!selected && <button type="button" className="chip" onClick={() => setSelected(new Map())}>多选</button>}
     </div>
-    <div className="file-picker-list">
+    <div className="file-picker-list" aria-busy={busy} inert={busy}>
       {list.items.map(node => {
-        const directory = node.kind === 'folder' || node.kind === 'space' || isPackKind(node.kind)
+        const directory = node.kind === 'folder' || isPackKind(node.kind)
         const selectableFolder = node.kind === 'folder' && !node.scope
         const browse = directory && !(selectableFolder && selected)
-        const file = libraryAttachment(node)
-        const checked = !browse && selected?.has(file.path)
+        const checked = !browse && selected?.has(node.id)
         const title = libraryNodeTitle(node)
         return <div className="library-picker-row" key={node.id}>
           <button type="button" className="nav-row" aria-pressed={browse ? undefined : checked}
-            onClick={event => browse ? open(node) : choose(file, event.ctrlKey || event.metaKey)}>
+            onClick={event => browse ? open(node) : choose(node, event.ctrlKey || event.metaKey)}>
             <NodeIcon kind={node.kind} /><span className="file-picker-name">{title}<small>
               {[nodeLabels[node.kind] ?? '文件', term && node.ownerName].filter(Boolean).join(' · ')}
             </small></span>
             {browse ? <ChevronRight aria-hidden="true" /> : checked && <Check aria-hidden="true" />}
           </button>
           {selectableFolder && !selected && <TooltipButton type="button" className="icon" label={'添加文件夹 ' + title}
-            onClick={event => choose(file, event.ctrlKey || event.metaKey)}>
+            onClick={event => choose(node, event.ctrlKey || event.metaKey)}>
             <FolderPlus aria-hidden="true" />
           </TooltipButton>}
-          {(node.kind === 'page' || selectableFolder && selected) && <TooltipButton type="button" className="icon"
+          {selectableFolder && selected && <TooltipButton type="button" className="icon"
             label={'浏览子项 ' + title} onClick={() => open(node)}>
             <ChevronRight aria-hidden="true" />
           </TooltipButton>}
@@ -89,7 +87,7 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (f
     {selected && <div className="dialog-actions file-picker-selection">
       <span role="status">已选择 {selected.size} 项</span>
       <button type="button" className="chip" onClick={() => setSelected(undefined)}>取消多选</button>
-      <button type="button" className="primary" disabled={!selected.size} onClick={() => submit([...selected.values()])}>添加</button>
+      <button type="button" className="primary" disabled={busy || !selected.size} onClick={() => submit([...selected.values()])}>添加</button>
     </div>}
   </Dialog>
 }

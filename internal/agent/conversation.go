@@ -323,6 +323,9 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 		if err != nil || len(rows) == 0 {
 			return err
 		}
+		if err := RestoreComposerContent(ctx, tx.Client(), rows); err != nil {
+			return err
+		}
 		batch := make([]*ent.MessageCreate, 0, len(rows))
 		for _, row := range rows {
 			key := branchMessageKey(branch.ID, row.Key)
@@ -349,7 +352,7 @@ func (s *Service) copyBranchMessages(ctx context.Context, tx *ent.Tx, branch *en
 				return err
 			}
 			create := tx.Message.Create().SetKey(key).SetConversationID(branch.ID).SetTurnID("").
-				SetRole(row.Role).SetBody(row.Body).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
+				SetRole(row.Role).SetBody(row.Body).SetComposerContent(row.ComposerContent).SetReplyTo(reply).SetQuestionQuote(row.QuestionQuote).
 				SetAttachments(row.Attachments).SetKnowledgeReferences(row.KnowledgeReferences).SetKnowledgeContext(row.KnowledgeContext).SetCreatedAt(row.CreatedAt).SetPlanProposal(row.PlanProposal).
 				SetSourceAgentID(row.SourceAgentID).SetSourceName(row.SourceName).
 				SetChannelID(row.ChannelID).SetChannelLabel(row.ChannelLabel)
@@ -439,6 +442,13 @@ func withoutUndeliveredSubmission() predicate.Message {
 }
 
 func historyMessageBody(ctx context.Context, client *ent.Client, value *ent.Message, root string) (string, error) {
+	if value.ComposerContent != nil {
+		body := value.Body
+		if root != "" {
+			body = value.ComposerContent.Text()
+		}
+		return withConversationReferences(body, value.ComposerContent), nil
+	}
 	if root == "" {
 		return value.Body, nil
 	}

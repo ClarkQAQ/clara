@@ -45,6 +45,7 @@ const httpMessages: Partial<Record<number, string>> = {
 const reasonMessages: Record<string, string> = {
   file_conflict: '文件已发生变化，请刷新后重试',
   knowledge_unavailable: '资料空间暂时不可用',
+  conversation_reference_unavailable: '引用的聊天不可用，请移除引用或重新选择。',
   payload_too_large: '请求超过大小限制',
   invalid_image: '请上传有效的 PNG、JPEG、GIF 或 WebP 图像',
   document_revision_required: '请重新加载文档后保存',

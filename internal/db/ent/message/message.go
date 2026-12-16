@@ -26,6 +26,8 @@ const (
 	FieldRole = "role"
 	// FieldBody holds the string denoting the body field in the database.
 	FieldBody = "body"
+	// FieldComposerContent holds the string denoting the composer_content field in the database.
+	FieldComposerContent = "composer_content"
 	// FieldReplyTo holds the string denoting the reply_to field in the database.
 	FieldReplyTo = "reply_to"
 	// FieldAttachments holds the string denoting the attachments field in the database.
@@ -132,6 +134,7 @@ var Columns = []string{
 	FieldTurnID,
 	FieldRole,
 	FieldBody,
+	FieldComposerContent,
 	FieldReplyTo,
 	FieldAttachments,
 	FieldAttachment,

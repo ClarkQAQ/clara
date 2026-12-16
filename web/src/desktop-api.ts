@@ -7,7 +7,9 @@ export type DesktopWorkspaceID = string & {readonly [desktopWorkspaceID]: true}
 export type DesktopWorkspace = {id: DesktopWorkspaceID; name: string}
 export type DesktopDevice = {id: string; name: string; online?: boolean}
 export type DesktopLocation = {kind: 'cloud'} | {kind: 'device'; device: DesktopDevice}
-export type DesktopImage = {data: string; mediaType: string}
+export type DesktopImage = {data: string; mediaType: string; filename?: string}
+export type DesktopAttachment = {hash: string; filename: string; mediaType: string; width: number; height: number; size: number}
+export type DesktopImageChunk = {data: string; mediaType: string; next: number}
 export const cloudLocation: DesktopLocation = {kind: 'cloud'}
 
 export type DesktopSession = {
@@ -23,7 +25,8 @@ export type DesktopTool = {id: string; name: string; title: string; detail: stri
 export type DesktopTurn = {
   id: string
   prompt: string
-  cells: {kind: string; text: string; tool?: DesktopTool; attachments?: {hash: string; filename: string}[]}[]
+  attachments?: DesktopAttachment[]
+  cells: {kind: string; text: string; tool?: DesktopTool; attachments?: DesktopAttachment[]}[]
   status: string
   planning: boolean
 }
@@ -32,11 +35,13 @@ export type DesktopActive = {
   runtimeMode?: string
   startedAt?: number
   activity?: DesktopTurn['cells']
+  images?: {turnId: string; attachments: DesktopAttachment[]}
   streaming?: boolean
   id: string; prompt: string; text: string; thought?: string; tools?: DesktopTool[]; questions?: DesktopQuestion[]; error?: string
 }
 export type DesktopPlan = {id: string; status: string; summary?: string}
 export type DesktopHistory = {
+  attachmentRead?: boolean
   session: DesktopSession; turns: DesktopTurn[]; before: number; active?: DesktopActive; plan?: DesktopPlan; pendingPlan?: DesktopPlan
 }
 
@@ -46,6 +51,7 @@ type Calls = {
   create: [{workspace_id: DesktopWorkspaceID; plan?: boolean}, {session: DesktopSession}]
   task_history: [{session_id: string; task_id: string; task_before?: string; task_after?: string}, {events: {sequence: string; text: string}[]; more: boolean}]
   history: [{session_id: string; before?: number}, DesktopHistory]
+  attachment_read: [{session_id: string; turn_id: string; hash: string; offset: number; thumbnail: boolean}, DesktopImageChunk]
   send: [{session_id: string; text: string; model?: string; effort?: string; runtime_mode?: string; plan?: boolean; images?: DesktopImage[];
     approve_plan?: string; resume_plan?: string}, {}]
   plan_mode: [{session_id: string; plan: boolean}, {}]

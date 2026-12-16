@@ -4,6 +4,7 @@ package ent
 
 import (
 	"clara/internal/channel/wire"
+	"clara/internal/composer"
 	"clara/internal/db/ent/channelinput"
 	"clara/internal/db/ent/claramessagereaction"
 	"clara/internal/db/ent/conversation"
@@ -34,6 +35,8 @@ type Message struct {
 	Role string `json:"role,omitempty"`
 	// Body holds the value of the "body" field.
 	Body string `json:"body,omitempty"`
+	// ComposerContent holds the value of the "composer_content" field.
+	ComposerContent *composer.Content `json:"composer_content,omitempty"`
 	// ReplyTo holds the value of the "reply_to" field.
 	ReplyTo string `json:"reply_to,omitempty"`
 	// Attachments holds the value of the "attachments" field.
@@ -151,7 +154,7 @@ func (*Message) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource:
+		case message.FieldComposerContent, message.FieldAttachments, message.FieldAttachment, message.FieldKnowledgeReferences, message.FieldKnowledgeContext, message.FieldChannelSource:
 			values[i] = new([]byte)
 		case message.FieldDisliked, message.FieldPlanProposal:
 			values[i] = new(sql.NullBool)
@@ -215,6 +218,14 @@ func (_m *Message) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field body", values[i])
 			} else if value.Valid {
 				_m.Body = value.String
+			}
+		case message.FieldComposerContent:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field composer_content", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.ComposerContent); err != nil {
+					return fmt.Errorf("unmarshal field composer_content: %w", err)
+				}
 			}
 		case message.FieldReplyTo:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -418,6 +429,9 @@ func (_m *Message) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("body=")
 	builder.WriteString(_m.Body)
+	builder.WriteString(", ")
+	builder.WriteString("composer_content=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ComposerContent))
 	builder.WriteString(", ")
 	builder.WriteString("reply_to=")
 	builder.WriteString(_m.ReplyTo)

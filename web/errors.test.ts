@@ -33,6 +33,8 @@ test('localizes Connect details before status and keeps identity verification ma
 
   const duration = connectFailure(Code.InvalidArgument, 'duration_invalid', {field: 'trash_retention'})
   expect(errorMessage(duration)).toBe('回收站保留时长须为带单位的正数')
+  expect(errorMessage(connectFailure(Code.InvalidArgument, 'conversation_reference_unavailable')))
+    .toBe('引用的聊天不可用，请移除引用或重新选择。')
 })
 
 test('falls back to Chinese status messages and hides unknown server and browser diagnostics', () => {

@@ -3,6 +3,8 @@ package schema
 import (
 	"encoding/json"
 
+	"clara/internal/composer"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -30,6 +32,7 @@ func (Submission) Fields() []ent.Field {
 		field.String("reply_to").Default(""),
 		field.JSON("attachments", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.String("draft").Default(""),
+		field.JSON("composer_content", &composer.Content{}).Optional(),
 		field.JSON("skills", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.JSON("knowledge_references", json.RawMessage{}).Optional().Default(json.RawMessage("[]")),
 		field.JSON("knowledge_context", json.RawMessage{}).Optional().Default(json.RawMessage("{}")),

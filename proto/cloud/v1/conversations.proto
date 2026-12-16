@@ -6,6 +6,7 @@ option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
 import "cloud/v1/preferences.proto";
 import "cloud/v1/knowledge_spaces.proto";
+import "cloud/v1/workspace.proto";
 import "google/protobuf/struct.proto";
 import "cloud/v1/errors.proto";
 
@@ -172,6 +173,8 @@ message ChatMessage {
   string send_key = 22;
   // Whether speech playback can be requested for this saved assistant message.
   bool speech_eligible = 23;
+  // Ordered text and references from the user's message.
+  ComposerContent composer_content = 24;
 }
 
 // A plan extracted from a model reply, with its surrounding text.
@@ -541,6 +544,8 @@ message EditableTurnInput {
   string turn_id = 4;
   // Editing will submit a correction while retaining the original turn.
   bool correction = 5;
+  // Original inline references and text for editing.
+  ComposerContent composer_content = 6;
 }
 
 // Turn file messages used to resolve links in message text. Each file message is displayed separately.
@@ -583,6 +588,35 @@ message ModelSelection {
   string runtime_mode = 3;
 }
 
+// Ordered, editable message content. Each occurrence of a reference is preserved.
+message ComposerContent {
+  repeated ComposerPart parts = 1;
+}
+
+message ComposerPart {
+  oneof value {
+    string text = 1;
+    Skill skill = 2;
+    ComposerWiki wiki = 3;
+    ComposerChat chat = 4;
+  }
+}
+
+// A conversation reference with its title at selection time.
+message ComposerChat {
+  string conversation_id = 1;
+  string title = 2;
+}
+
+// Display information captured when the user selected a Wiki page or space.
+message ComposerWiki {
+  string space_id = 1;
+  string page_id = 2;
+  string title = 3;
+  string description = 4;
+  string space_name = 5;
+}
+
 // A skill the user selected to load when sending a message.
 message ComposerSkill {
   // Skill name.
@@ -623,6 +657,8 @@ message SendMessageRequest {
   bool knowledge_edit = 14 [deprecated = true];
   // Explicit knowledge context. Omit to capture the conversation default, or pass an empty message to skip the default for this submission.
   KnowledgeReference knowledge_context = 15;
+  // When present, determines text, draft, skills and explicit knowledge references.
+  ComposerContent composer_content = 16;
 }
 
 // Submitted message, assigned turn, and submission status.
@@ -655,10 +691,12 @@ message RegenerateReplyRequest {
 message TurnInputEdit {
   // ID from the latest GetTimeline response.
   string message_id = 1;
-  // Edited draft. Existing attachments and composer skills are retained.
+  // Edited draft. Existing attachments are retained. Omit composer_content to retain existing references.
   string text = 2;
   // Client idempotency key, up to 100 bytes. Reuse when retrying the same edit.
   string request_id = 3;
+  // Replaces the draft and all explicit references, including when the last reference is removed.
+  ComposerContent composer_content = 4;
 }
 
 // The new turn or confirmation that an edit is pending.
@@ -713,6 +751,8 @@ message QueuedMessage {
   bool knowledge_edit = 12 [deprecated = true];
   // Knowledge space and page context captured at submission.
   KnowledgeReference knowledge_context = 13;
+  // Original inline references and text for queue display and withdrawal.
+  ComposerContent composer_content = 14;
 }
 
 // Current queue for a conversation.
@@ -790,12 +830,20 @@ message WatchConversationResponse {
 message SearchMessagesRequest {
   // Text to search for.
   string term = 1;
+  // Include title matches and return one hit per conversation.
+  bool group_by_conversation = 2;
+  // Page size for grouped search.
+  int32 limit = 3;
+  string cursor = 4;
+  // Omit this conversation from grouped search before pagination.
+  string exclude_conversation_id = 5;
 }
 
 // Messages matching the search terms.
 message SearchMessagesResponse {
-  // Matches accessible by the current account.
+  // Title-only matches in grouped search omit the message.
   repeated SearchHit hits = 1;
+  string next_cursor = 2;
 }
 
 // Submits answers or skip decisions for a pending question event.

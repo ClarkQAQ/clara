@@ -19,3 +19,27 @@
 .desktop-questions input { min-width: 0; flex: 1 0 100%; }
 .desktop-questions button[aria-pressed="true"] { background: var(--control); }
 .desktop-question-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.desktop-chat .desktop-images {
+  --composer-file-size: 112px;
+  flex: none;
+  width: 100%;
+  justify-content: flex-end;
+}
+.work-dialog.desktop-image-preview {
+  width: min(1100px, calc(100% - 28px));
+  height: calc(var(--visible-height, 100dvh) - 28px);
+}
+.desktop-image-preview .dialog-content {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+.desktop-image-preview .dialog-content > header { margin-bottom: 12px; }
+.desktop-image-preview .dialog-content > header h2 {
+  flex: 1;
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desktop-image-preview .dialog-header-actions { display: flex; align-items: center; gap: 8px; }

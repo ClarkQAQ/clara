@@ -332,8 +332,12 @@ type ListFilesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Directory path. Empty uses the root directory, /.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Search term. Empty lists direct children, otherwise matches relative paths in the subtree and returns up to 500 entries.
-	Term          string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	// Empty lists direct children. Otherwise match relative paths in the subtree.
+	Term string `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
+	// Page size for searches. Omit for the original unpaged search of up to 500 entries.
+	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Resume the same directory search.
+	Cursor        string `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -382,11 +386,26 @@ func (x *ListFilesRequest) GetTerm() string {
 	return ""
 }
 
+func (x *ListFilesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListFilesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
 // ListFilesResponse returns matching workspace entries.
 type ListFilesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Matching files and directories.
 	Files         []*File `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	NextCursor    string  `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -426,6 +445,13 @@ func (x *ListFilesResponse) GetFiles() []*File {
 		return x.Files
 	}
 	return nil
+}
+
+func (x *ListFilesResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
 }
 
 // ConversationFile describes a file sent or received in an account conversation.
@@ -645,7 +671,9 @@ type Skill struct {
 	// Path of the SKILL.md manifest in the workspace virtual file system.
 	Path string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	// Display name of the skill pack.
-	PackName      string `protobuf:"bytes,4,opt,name=pack_name,json=packName,proto3" json:"pack_name,omitempty"`
+	PackName string `protobuf:"bytes,4,opt,name=pack_name,json=packName,proto3" json:"pack_name,omitempty"`
+	// Stable entry ID of the directory containing SKILL.md.
+	EntryId       string `protobuf:"bytes,5,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -708,9 +736,21 @@ func (x *Skill) GetPackName() string {
 	return ""
 }
 
+func (x *Skill) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
 // ListSkillsRequest enumerates skills available to the current account.
 type ListSkillsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Match the display name, description or pack name.
+	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	// Number of skills across all batches in this page. An empty request streams all skills.
+	Limit         int32  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Cursor        string `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -745,11 +785,34 @@ func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{9}
 }
 
+func (x *ListSkillsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ListSkillsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListSkillsRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
 // ListSkillsResponse is one batch in the skill list stream.
 type ListSkillsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Up to 32 valid skills in this batch. The stream can end immediately if there are no skills.
-	Skills        []*Skill `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
+	Skills []*Skill `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
+	// Present in the last frame if another page is available.
+	NextCursor    string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -789,6 +852,13 @@ func (x *ListSkillsResponse) GetSkills() []*Skill {
 		return x.Skills
 	}
 	return nil
+}
+
+func (x *ListSkillsResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
 }
 
 // ListDevicesRequest lists SSH connections and keys for the current account.
@@ -3046,12 +3116,16 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"public_key\x18\x03 \x01(\tR\tpublicKey\x12 \n" +
 	"\vfingerprint\x18\x04 \x01(\tR\vfingerprint\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x05 \x01(\x03R\tcreatedAt\":\n" +
+	"created_at\x18\x05 \x01(\x03R\tcreatedAt\"h\n" +
 	"\x10ListFilesRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04term\x18\x02 \x01(\tR\x04term\"9\n" +
+	"\x04term\x18\x02 \x01(\tR\x04term\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06cursor\x18\x04 \x01(\tR\x06cursor\"Z\n" +
 	"\x11ListFilesResponse\x12$\n" +
-	"\x05files\x18\x01 \x03(\v2\x0e.cloud.v1.FileR\x05files\"\x88\x02\n" +
+	"\x05files\x18\x01 \x03(\v2\x0e.cloud.v1.FileR\x05files\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"\x88\x02\n" +
 	"\x10ConversationFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -3068,15 +3142,21 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"y\n" +
 	"\x1dListConversationFilesResponse\x120\n" +
 	"\x05files\x18\x01 \x03(\v2\x1a.cloud.v1.ConversationFileR\x05files\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"n\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x89\x01\n" +
 	"\x05Skill\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1b\n" +
-	"\tpack_name\x18\x04 \x01(\tR\bpackName\"\x13\n" +
-	"\x11ListSkillsRequest\"=\n" +
+	"\tpack_name\x18\x04 \x01(\tR\bpackName\x12\x19\n" +
+	"\bentry_id\x18\x05 \x01(\tR\aentryId\"W\n" +
+	"\x11ListSkillsRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"^\n" +
 	"\x12ListSkillsResponse\x12'\n" +
-	"\x06skills\x18\x01 \x03(\v2\x0f.cloud.v1.SkillR\x06skills\"\x14\n" +
+	"\x06skills\x18\x01 \x03(\v2\x0f.cloud.v1.SkillR\x06skills\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"\x14\n" +
 	"\x12ListDevicesRequest\"\x8d\x01\n" +
 	"\x13ListDevicesResponse\x12*\n" +
 	"\adevices\x18\x01 \x03(\v2\x10.cloud.v1.DeviceR\adevices\x12\x1d\n" +

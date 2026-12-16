@@ -48,4 +48,10 @@ func TestHistoryPageUsesTranscriptPositionAndLimits(t *testing.T) {
 	if err != nil || len(turns) != 1 || turns[0].ID != "run_21" || before != 0 {
 		t.Fatalf("last page: %d turns, before %d, %v", len(turns), before, err)
 	}
+	if first, err := HistoryTurn(ctx, home, sessionID, "run_21"); err != nil || first.ID != "run_21" {
+		t.Fatalf("read older turn directly: %+v, %v", first, err)
+	}
+	if _, err := HistoryTurn(ctx, home, "session_other", "run_21"); err == nil {
+		t.Fatal("turn found through unrelated session")
+	}
 }

@@ -33,17 +33,18 @@ type worker struct {
 }
 
 type activeTurn struct {
-	Activity    []appwire.Cell     `json:"activity,omitempty"`
-	ID          string             `json:"id"`
-	RuntimeMode string             `json:"runtimeMode"`
-	StartedAt   int64              `json:"startedAt"`
-	Prompt      string             `json:"prompt"`
-	Text        string             `json:"text"`
-	Streaming   bool               `json:"streaming"`
-	Thought     string             `json:"thought"`
-	Tools       []appwire.Activity `json:"tools"`
-	Questions   []appwire.Question `json:"questions,omitempty"`
-	Error       string             `json:"error,omitempty"`
+	Images      *appwire.TurnImages `json:"images,omitempty"`
+	Activity    []appwire.Cell      `json:"activity,omitempty"`
+	ID          string              `json:"id"`
+	RuntimeMode string              `json:"runtimeMode"`
+	StartedAt   int64               `json:"startedAt"`
+	Prompt      string              `json:"prompt"`
+	Text        string              `json:"text"`
+	Streaming   bool                `json:"streaming"`
+	Thought     string              `json:"thought"`
+	Tools       []appwire.Activity  `json:"tools"`
+	Questions   []appwire.Question  `json:"questions,omitempty"`
+	Error       string              `json:"error,omitempty"`
 }
 
 type execution struct {
@@ -324,7 +325,9 @@ func (w *worker) prompt(ctx context.Context, session string, input callParams, i
 	if strings.TrimSpace(input.Text) != "" {
 		blocks = append(blocks, acp.TextBlock(input.Text))
 	}
+	names := make([]string, 0, len(input.Images))
 	for _, image := range input.Images {
+		names = append(names, image.Filename)
 		blocks = append(blocks, acp.ContentBlock{Image: &acp.ContentBlockImage{
 			Type: "image", Data: image.Data, MimeType: image.MediaType,
 		}})
@@ -338,6 +341,9 @@ func (w *worker) prompt(ctx context.Context, session string, input callParams, i
 		}
 	case input.ResumePlan != "":
 		request.Meta = map[string]any{appwire.ResumePlan: input.ResumePlan}
+	case len(names) != 0:
+		// The ACP SDK drops per-block metadata when marshaling images.
+		request.Meta = map[string]any{appwire.ImageFilenames: names}
 	}
 	response, err := w.conn.Prompt(ctx, request)
 	w.mu.Lock()

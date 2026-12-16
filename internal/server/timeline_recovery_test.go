@@ -49,6 +49,11 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 			return value.Msg
 		}
 		latest := snapshot(0)
+		parts := latest.GetEditableInput().GetComposerContent().GetParts()
+		if len(parts) != 2 || parts[0].GetSkill().GetPath() != input.Skills[0].Path || parts[1].GetText() != draft ||
+			len(latest.Messages) != 1 || latest.Messages[0].Text != "Review"+draft || latest.Messages[0].ComposerContent == nil {
+			t.Fatalf("legacy skill selection was not restored: %v", latest)
+		}
 		if latest.RetryTurnId != turnID || latest.GetEditableInput().GetMessageId() != messageID || latest.GetEditableInput().GetDraft() != draft ||
 			len(latest.Queue.GetMessages()) != 1 || latest.Queue.Messages[0].Id != messageID {
 			t.Fatalf("stopped with its original input in the paused queue: %v", latest)

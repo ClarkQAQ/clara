@@ -11,6 +11,7 @@ import (
 
 	"clara/internal/session"
 	wire "clara/pkg/appwire"
+	claraimage "clara/pkg/tool/fs/image"
 )
 
 func attachmentView(a session.Attachment) wire.Attachment {
@@ -90,7 +91,7 @@ func historyView(meta session.Meta, turns []wire.Turn, before int) wire.History 
 	if turns == nil {
 		turns = []wire.Turn{}
 	}
-	return wire.History{Session: sessionView(meta), Turns: turns, Before: before,
+	return wire.History{Session: sessionView(meta), Turns: turns, Before: before, AttachmentRead: true,
 		Plan: planView(meta.Plan), PendingPlan: planView(meta.PendingPlan)}
 }
 
@@ -102,22 +103,52 @@ func planView(plan *session.Plan) *wire.PlanWorkflow {
 		Objective: plan.Objective, Summary: plan.Summary}
 }
 
-func (h Host) acpReadImage(req wire.Request) (wire.AttachmentChunk, error) {
+func turnImage(turn *session.Turn, hash string) (session.Attachment, bool) {
+	match := func(a session.Attachment) bool { return a.Hash == hash }
+	if index := slices.IndexFunc(turn.Attachments, match); index >= 0 {
+		return turn.Attachments[index], true
+	}
+	for _, cell := range turn.Cells {
+		if index := slices.IndexFunc(cell.Attachments, match); index >= 0 {
+			return cell.Attachments[index], true
+		}
+	}
+	return session.Attachment{}, false
+}
+
+func (h Host) acpReadImage(req wire.Request, turn *session.Turn) (wire.AttachmentChunk, error) {
 	if len(req.Attachments) != 1 || req.Offset < 0 {
 		return wire.AttachmentChunk{}, errors.New("invalid image request")
 	}
-	item := req.Attachments[0]
-	file, err := (session.Attachment{Hash: item.Hash}).File(h.Config.Home)
+	item := session.Attachment{Hash: req.Attachments[0].Hash}
+	chunkSize := 256 << 10
+	if turn != nil {
+		var found bool
+		item, found = turnImage(turn, item.Hash)
+		if !found {
+			return wire.AttachmentChunk{}, errors.New("image is not in this turn")
+		}
+		// Allow for base64 expansion inside the Desktop result envelope.
+		chunkSize = 4 << 20
+	}
+	file, err := item.File(h.Config.Home)
 	if err != nil {
 		return wire.AttachmentChunk{}, err
+	}
+	if turn != nil && req.Kind == "thumbnail" {
+		view, err := claraimage.Normalize(file.Data, file.Filename, claraimage.Options{MaxDimension: 224})
+		if err != nil {
+			return wire.AttachmentChunk{}, err
+		}
+		file.Data, file.MediaType = view.Data, view.MIME
 	}
 	if req.Offset > len(file.Data) {
 		return wire.AttachmentChunk{}, errors.New("invalid image offset " + strconv.Itoa(req.Offset))
 	}
-	end := min(req.Offset+(256<<10), len(file.Data))
+	end := min(req.Offset+chunkSize, len(file.Data))
 	next := end
 	if end == len(file.Data) {
 		next = -1
 	}
-	return wire.AttachmentChunk{Data: base64.StdEncoding.EncodeToString(file.Data[req.Offset:end]), Next: next}, nil
+	return wire.AttachmentChunk{Data: base64.StdEncoding.EncodeToString(file.Data[req.Offset:end]), Next: next, MediaType: file.MediaType}, nil
 }

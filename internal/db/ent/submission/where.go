@@ -604,6 +604,16 @@ func DraftContainsFold(v string) predicate.Submission {
 	return predicate.Submission(sql.FieldContainsFold(FieldDraft, v))
 }
 
+// ComposerContentIsNil applies the IsNil predicate on the "composer_content" field.
+func ComposerContentIsNil() predicate.Submission {
+	return predicate.Submission(sql.FieldIsNull(FieldComposerContent))
+}
+
+// ComposerContentNotNil applies the NotNil predicate on the "composer_content" field.
+func ComposerContentNotNil() predicate.Submission {
+	return predicate.Submission(sql.FieldNotNull(FieldComposerContent))
+}
+
 // KnowledgeReferencesIsNil applies the IsNil predicate on the "knowledge_references" field.
 func KnowledgeReferencesIsNil() predicate.Submission {
 	return predicate.Submission(sql.FieldIsNull(FieldKnowledgeReferences))

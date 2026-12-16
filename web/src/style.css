@@ -275,10 +275,6 @@ small, .subtle { color: var(--muted); }
 .full-field { grid-column: 1 / -1; }
 .chat-badge { display: inline-block; padding: 3px 9px; color: #b6dceb; font-size: 12px; background: #17303b; border-radius: 14px; margin: 0 5px 5px 0; }
 .composer-attachments { display: flex; flex-wrap: wrap; gap: 6px; }
-.attachment-chip { display: inline-flex; min-width: 0; align-items: center; gap: 5px; border: 1px solid #444; border-radius: 8px; padding-left: 6px; }
-.attachment-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.attachment-chip .icon { width: 28px; height: 28px; }
-.attachment-chip svg { width: 14px; height: 14px; }
 
 :root[data-theme="light"] {
   color-scheme: light;
@@ -622,7 +618,7 @@ small, .subtle { color: var(--muted); }
 
 
 html:has(.login),.nav-shortcuts,.nav-content,.timeline,.page-content,.model-list,
-.file-picker-list,.library-page,.wiki-space-screen,.wiki-page-screen,.model-editor .panel-scroll,.dropdown-items,textarea {
+.file-picker-list,.library-page,.wiki-space-screen,.wiki-page-screen,.model-editor .panel-scroll,.dropdown-items,textarea,.composer-field {
   scrollbar-gutter:stable;
 }
 .entity-reference { padding:0; color:color-mix(in srgb,var(--accent) 68%,var(--foreground)); text-align:start; overflow-wrap:anywhere; }

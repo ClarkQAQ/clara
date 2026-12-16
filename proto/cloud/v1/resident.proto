@@ -68,6 +68,8 @@ message SendClaraMessageRequest {
   repeated KnowledgeReference knowledge_references = 12;
   // Knowledge space and page context captured at submission. An empty message clears the default context.
   KnowledgeReference knowledge_context = 13;
+  // When present, determines text, draft, skills and explicit knowledge references.
+  ComposerContent composer_content = 14;
 }
 
 // Submission result for a personal Agent message.

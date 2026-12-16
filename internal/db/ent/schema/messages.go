@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"clara/internal/channel/wire"
+	"clara/internal/composer"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
@@ -30,6 +31,7 @@ func (Message) Fields() []ent.Field {
 		field.String("turn_id"),
 		field.String("role"),
 		field.String("body"),
+		field.JSON("composer_content", &composer.Content{}).Optional(),
 		field.String("reply_to").Default(""),
 		field.JSON("attachments", json.RawMessage{}).Default(json.RawMessage("[]")),
 		field.JSON("attachment", json.RawMessage{}).Optional(),

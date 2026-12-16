@@ -97,7 +97,7 @@ func (s *Server) SendClaraMessage(ctx context.Context, req *connect.Request[v1.S
 	result, err := s.SendMessage(ctx, forwarded(req.Header(), &v1.SendMessageRequest{
 		Id: m.Id, Text: m.Text, ReplyTo: m.ReplyTo, RequestId: m.RequestId, AttachmentPaths: m.AttachmentPaths,
 		ModelSelection: m.ModelSelection, Mode: m.Mode, QueueAction: m.QueueAction, QueueVersion: m.QueueVersion,
-		Draft: m.Draft, Skills: m.Skills, KnowledgeReferences: m.KnowledgeReferences, KnowledgeContext: m.KnowledgeContext,
+		Draft: m.Draft, ComposerContent: m.ComposerContent, Skills: m.Skills, KnowledgeReferences: m.KnowledgeReferences, KnowledgeContext: m.KnowledgeContext,
 	}))
 	if err != nil {
 		return nil, err
