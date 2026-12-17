@@ -41485,6 +41485,7 @@ type DesktopDeviceMutation struct {
 	name            *string
 	last_seen_at    *int64
 	addlast_seen_at *int64
+	enabled         *bool
 	clearedFields   map[string]struct{}
 	account         *string
 	clearedaccount  bool
@@ -41761,6 +41762,42 @@ func (m *DesktopDeviceMutation) ResetLastSeenAt() {
 	m.addlast_seen_at = nil
 }
 
+// SetEnabled sets the "enabled" field.
+func (m *DesktopDeviceMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *DesktopDeviceMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *DesktopDeviceMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *DesktopDeviceMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -41822,7 +41859,7 @@ func (m *DesktopDeviceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DesktopDeviceMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.account != nil {
 		fields = append(fields, desktopdevice.FieldAccountID)
 	}
@@ -41834,6 +41871,9 @@ func (m *DesktopDeviceMutation) Fields() []string {
 	}
 	if m.last_seen_at != nil {
 		fields = append(fields, desktopdevice.FieldLastSeenAt)
+	}
+	if m.enabled != nil {
+		fields = append(fields, desktopdevice.FieldEnabled)
 	}
 	return fields
 }
@@ -41851,6 +41891,8 @@ func (m *DesktopDeviceMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case desktopdevice.FieldLastSeenAt:
 		return m.LastSeenAt()
+	case desktopdevice.FieldEnabled:
+		return m.Enabled()
 	}
 	return nil, false
 }
@@ -41868,6 +41910,8 @@ func (m *DesktopDeviceMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldName(ctx)
 	case desktopdevice.FieldLastSeenAt:
 		return m.OldLastSeenAt(ctx)
+	case desktopdevice.FieldEnabled:
+		return m.OldEnabled(ctx)
 	}
 	return nil, fmt.Errorf("unknown DesktopDevice field %s", name)
 }
@@ -41904,6 +41948,13 @@ func (m *DesktopDeviceMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastSeenAt(v)
+		return nil
+	case desktopdevice.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
 		return nil
 	}
 	return fmt.Errorf("unknown DesktopDevice field %s", name)
@@ -41980,6 +42031,9 @@ func (m *DesktopDeviceMutation) ResetField(name string) error {
 		return nil
 	case desktopdevice.FieldLastSeenAt:
 		m.ResetLastSeenAt()
+		return nil
+	case desktopdevice.FieldEnabled:
+		m.ResetEnabled()
 		return nil
 	}
 	return fmt.Errorf("unknown DesktopDevice field %s", name)
@@ -70479,6 +70533,7 @@ type RuntimeSettingMutation struct {
 	revision                     *int64
 	addrevision                  *int64
 	registration                 *bool
+	ssh_enabled                  *bool
 	nostr_admission              *int32
 	addnostr_admission           *int32
 	max_concurrent_turns         *int
@@ -70704,6 +70759,42 @@ func (m *RuntimeSettingMutation) OldRegistration(ctx context.Context) (v bool, e
 // ResetRegistration resets all changes to the "registration" field.
 func (m *RuntimeSettingMutation) ResetRegistration() {
 	m.registration = nil
+}
+
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (m *RuntimeSettingMutation) SetSSHEnabled(b bool) {
+	m.ssh_enabled = &b
+}
+
+// SSHEnabled returns the value of the "ssh_enabled" field in the mutation.
+func (m *RuntimeSettingMutation) SSHEnabled() (r bool, exists bool) {
+	v := m.ssh_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSSHEnabled returns the old "ssh_enabled" field's value of the RuntimeSetting entity.
+// If the RuntimeSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RuntimeSettingMutation) OldSSHEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSSHEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSSHEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSSHEnabled: %w", err)
+	}
+	return oldValue.SSHEnabled, nil
+}
+
+// ResetSSHEnabled resets all changes to the "ssh_enabled" field.
+func (m *RuntimeSettingMutation) ResetSSHEnabled() {
+	m.ssh_enabled = nil
 }
 
 // SetNostrAdmission sets the "nostr_admission" field.
@@ -71459,12 +71550,15 @@ func (m *RuntimeSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RuntimeSettingMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.revision != nil {
 		fields = append(fields, runtimesetting.FieldRevision)
 	}
 	if m.registration != nil {
 		fields = append(fields, runtimesetting.FieldRegistration)
+	}
+	if m.ssh_enabled != nil {
+		fields = append(fields, runtimesetting.FieldSSHEnabled)
 	}
 	if m.nostr_admission != nil {
 		fields = append(fields, runtimesetting.FieldNostrAdmission)
@@ -71520,6 +71614,8 @@ func (m *RuntimeSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.Revision()
 	case runtimesetting.FieldRegistration:
 		return m.Registration()
+	case runtimesetting.FieldSSHEnabled:
+		return m.SSHEnabled()
 	case runtimesetting.FieldNostrAdmission:
 		return m.NostrAdmission()
 	case runtimesetting.FieldMaxConcurrentTurns:
@@ -71561,6 +71657,8 @@ func (m *RuntimeSettingMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldRevision(ctx)
 	case runtimesetting.FieldRegistration:
 		return m.OldRegistration(ctx)
+	case runtimesetting.FieldSSHEnabled:
+		return m.OldSSHEnabled(ctx)
 	case runtimesetting.FieldNostrAdmission:
 		return m.OldNostrAdmission(ctx)
 	case runtimesetting.FieldMaxConcurrentTurns:
@@ -71611,6 +71709,13 @@ func (m *RuntimeSettingMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRegistration(v)
+		return nil
+	case runtimesetting.FieldSSHEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSSHEnabled(v)
 		return nil
 	case runtimesetting.FieldNostrAdmission:
 		v, ok := value.(int32)
@@ -71899,6 +72004,9 @@ func (m *RuntimeSettingMutation) ResetField(name string) error {
 		return nil
 	case runtimesetting.FieldRegistration:
 		m.ResetRegistration()
+		return nil
+	case runtimesetting.FieldSSHEnabled:
+		m.ResetSSHEnabled()
 		return nil
 	case runtimesetting.FieldNostrAdmission:
 		m.ResetNostrAdmission()

@@ -11,6 +11,7 @@ import { DataTable, EditDialog, field, Filters, ListContinuation, ListStatus, me
 import { loadRequestHistory, mergeRequestHistory } from './request-history'
 import { usePreferences } from './preferences'
 import { Dialog } from './workspace'
+import { connectionActionLabels } from './account-activity'
 import { AccountInfo, AccountLink } from './admin-account-ref'
 import { Heatmap } from './admin-log-calendar'
 import { JsonPreview, RequestDetail, RequestTable, requestStates } from './admin-request-detail'
@@ -300,7 +301,7 @@ export function Audit({heading}: {heading: AdminHeading}) {
     {panel.data && <DataTable variant="workspace" label="审计记录列表" columns={['时间','动作','操作人','目标','结果','操作']}
       rows={panel.data.entries.map(item => ({id: String(item.sequence), cells: [
         formatAccountTime(item.createdAt, timezone),
-        item.action,
+        connectionActionLabels[item.action] ?? item.action,
         <span><AccountLink account={item.actorAccount} fallback={item.actor} open={setAccount} />
           {item.actor !== item.identity && <small>以 <AccountLink account={item.identityAccount} fallback={item.identity} open={setAccount} /> 身份</small>}
         </span>,
@@ -312,7 +313,7 @@ export function Audit({heading}: {heading: AdminHeading}) {
     {detail && <Dialog title="审计详情" close={()=>setDetail(undefined)}><div className="work-form admin-detail">
       <SettingsGroup title="操作信息" headingLevel="h3">
         <dl className="log-fields">
-          <dt>动作</dt><dd>{detail.action}</dd>
+          <dt>动作</dt><dd>{connectionActionLabels[detail.action] && <>{connectionActionLabels[detail.action]} · </>}{detail.action}</dd>
           <dt>时间</dt><dd>{formatAccountTime(detail.createdAt, timezone)}</dd>
           <dt>原始发起人</dt><dd><AccountLink account={detail.actorAccount} fallback={detail.actor} open={setAccount} /></dd>
           <dt>操作身份</dt><dd><AccountLink account={detail.identityAccount} fallback={detail.identity} open={setAccount} /></dd>

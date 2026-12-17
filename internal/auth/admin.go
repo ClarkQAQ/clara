@@ -267,7 +267,7 @@ func (s Service) Redeem(ctx context.Context, grant string) (*ent.Account, string
 }
 
 func entAdminSession(ctx context.Context, tx *ent.Tx, tokenDigest string) (audit.Actor, *ent.Session, error) {
-	row, err := tx.Session.Query().Where(session.IDEQ(tokenDigest),
+	row, err := tx.Session.Query().Where(session.IDEQ(tokenDigest), session.DesktopEQ(false),
 		session.HasAccountWith(entaccount.AdminEQ(true), entaccount.DisabledEQ(false))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return audit.Actor{}, nil, ErrCredentials

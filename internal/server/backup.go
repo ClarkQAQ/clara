@@ -381,6 +381,7 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 	}
 	if file.Runtime != nil {
 		s.Auth.Settings.PublishCommitted(next)
+		s.Devices.SyncSSHSettings(s.Auth.Settings)
 	}
 	if s.Agents != nil && (file.Catalog != nil || file.Runtime != nil && next.Agent != plan.runtimeBefore.Agent) {
 		s.Agents.NotifyLimitsChanged()

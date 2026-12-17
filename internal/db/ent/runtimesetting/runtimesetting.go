@@ -15,6 +15,8 @@ const (
 	FieldRevision = "revision"
 	// FieldRegistration holds the string denoting the registration field in the database.
 	FieldRegistration = "registration"
+	// FieldSSHEnabled holds the string denoting the ssh_enabled field in the database.
+	FieldSSHEnabled = "ssh_enabled"
 	// FieldNostrAdmission holds the string denoting the nostr_admission field in the database.
 	FieldNostrAdmission = "nostr_admission"
 	// FieldMaxConcurrentTurns holds the string denoting the max_concurrent_turns field in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldID,
 	FieldRevision,
 	FieldRegistration,
+	FieldSSHEnabled,
 	FieldNostrAdmission,
 	FieldMaxConcurrentTurns,
 	FieldQuotaConcurrentTurns,
@@ -81,6 +84,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int64
+	// DefaultSSHEnabled holds the default value on creation for the "ssh_enabled" field.
+	DefaultSSHEnabled bool
 	// DefaultNostrAdmission holds the default value on creation for the "nostr_admission" field.
 	DefaultNostrAdmission int32
 	// DefaultTickEnabled holds the default value on creation for the "tick_enabled" field.
@@ -105,6 +110,11 @@ func ByRevision(opts ...sql.OrderTermOption) OrderOption {
 // ByRegistration orders the results by the registration field.
 func ByRegistration(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRegistration, opts...).ToFunc()
+}
+
+// BySSHEnabled orders the results by the ssh_enabled field.
+func BySSHEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSSHEnabled, opts...).ToFunc()
 }
 
 // ByNostrAdmission orders the results by the nostr_admission field.

@@ -9,6 +9,11 @@ import (
 	"clara/internal/blob"
 )
 
+func IsSSHWorkspace(cwd string) bool {
+	scheme, _, ok := strings.Cut(cwd, "://")
+	return ok && (strings.EqualFold(scheme, "ssh") || strings.EqualFold(scheme, "sftp"))
+}
+
 type Target struct {
 	Scheme string
 	Alias  string
@@ -198,7 +203,7 @@ func Resolve(raw, cwd string) (Target, error) {
 		if value.Host != "" {
 			return Target{}, fmt.Errorf("local URI must use local:///path")
 		}
-	case "ssh", "sftp":
+	case "ssh", "sftp", "device":
 		if value.Host == "" || value.Host != value.Hostname() {
 			return Target{}, fmt.Errorf("workspace URI requires a device alias")
 		}

@@ -18,9 +18,11 @@ the script. The shell and file tools share persistent account files.
 {{.RuntimeDirs}} are temporary shell mounts. Save deliverables outside these
 mounts. Shell variables and cd changes last only for the current call.
 {{if .Remote}}
-Use workdir ssh://DEVICE/path to run in the configured device account's real
+Use workdir device://ID/path to run on a connected desktop with its native shell. Use its listed home directory as a starting point.
+{{if .SSH}}Use workdir ssh://DEVICE/path to run in the configured device account's real
 shell and permissions. DEVICE must be an enabled alias from the account's
-workspace state. The active SFTP workspace also selects that device for shell
+workspace state.
+{{end}}The active device workspace also selects that device for shell
 calls when workdir is relative or omitted. Probe dependencies on the device
 before using them. The remote command has {{.RemoteMinutes}} minutes of execution
 time and at most {{.OutputKiB}} KiB of captured output.
@@ -36,7 +38,7 @@ Call pwd with {} to inspect the active workspace and working directory. Set it
 for later tool calls with {"path":"local:///mnt/space/directory"}. The path must be an
 existing directory. A cd inside exec_command affects only that script.
 {{if .Remote}}
-Use {"path":"sftp://DEVICE/path"} to switch to an enabled device directory and
+Use {"path":"device://ID/path"}{{if .SSH}} or {"path":"sftp://DEVICE/path"}{{end}} to switch to an enabled device directory and
 {"path":"local:///mnt/space"} to switch back to the local workspace.
 {{end}}
 {{end}}

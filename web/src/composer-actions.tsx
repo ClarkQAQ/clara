@@ -20,7 +20,7 @@ export type ComposerCommand = {
   run: () => void
 }
 type Action = (ComposerCommand | Suggestion) & {disabled?: boolean; closeOnPick?: boolean}
-type ActionPlacement = { above: boolean; maxHeight: number; width?: number; left?: number; top?: number; bottom?: string }
+type ActionPlacement = { above: boolean; maxHeight: number; width?: number; left?: number; top?: number }
 
 function actionIcon(item: Action) {
   if ('icon' in item) return item.icon
@@ -128,17 +128,14 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const composer = element?.closest('form')
     if (!panel || !element || !composer) return
     const dock = docked ? composer.closest('.knowledge-chat-window') : null
-    const preceding = composer.previousElementSibling
-    const workspace = !dock && preceding?.classList.contains('composer-workspace') ? preceding : null
     const viewport = window.visualViewport
     let frame = 0
     if (dock) panel.showPopover()
     const measure = () => {
       const bounds = composer.getBoundingClientRect()
-      const upper = workspace?.getBoundingClientRect().top ?? bounds.top
       const top = viewport?.offsetTop ?? 0
       const bottom = top + (viewport?.height ?? window.innerHeight)
-      const above = Math.max(0, Math.min(upper, bottom) - top - 12)
+      const above = Math.max(0, Math.min(bounds.top, bottom) - top - 12)
       const below = Math.max(0, bottom - Math.max(bounds.bottom, top) - 12)
       const showAbove = above > below && (docked || below < 380)
       const maxHeight = Math.min(380, showAbove ? above : below)
@@ -151,8 +148,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
           left: Math.min(Math.max(left + 8, rect.left), right - width - 8),
           top: showAbove ? Math.min(bounds.top, bottom) - 5 : Math.max(bounds.bottom, top) + 5})
       } else {
-        const offset = showAbove ? Math.max(0, bounds.top - upper) : 0
-        setPlacement({above: showAbove, maxHeight, bottom: offset ? `calc(100% + ${offset + 5}px)` : undefined})
+        setPlacement({above: showAbove, maxHeight})
       }
       const touch = window.matchMedia('(any-pointer: coarse)').matches
       setRowHeight(Math.max(touch ? 40 : 30, Math.ceil(parseFloat(getComputedStyle(element).fontSize) * 2.1)))
@@ -165,7 +161,6 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     const observer = new ResizeObserver(update)
     observer.observe(composer)
     observer.observe(element)
-    if (workspace) observer.observe(workspace)
     if (dock) {
       observer.observe(dock)
       if (dock.parentElement) observer.observe(dock.parentElement)

@@ -15,6 +15,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/entstore"
+	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil"
@@ -129,6 +130,45 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if err != nil || usage.Msg.StorageDisabled || usage.Msg.StorageQuota != 6 || usage.Msg.StorageBytes != 4 {
 			t.Fatalf("usage = %v, error = %v", usage, err)
 		}
+	})
+}
+
+func TestRuntimeSettingsSSH(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *entstore.Store) {
+		ctx := t.Context()
+		settings, err := runtimesettings.Open(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app := &Server{Auth: auth.Service{DB: db, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, Devices: &device.Service{DB: db}}
+		admin, err := app.Auth.Register(ctx, "admin@ssh-settings.test", "fixture-password")
+		if err != nil {
+			t.Fatal(err)
+		}
+		token, err := app.Auth.Issue(ctx, admin.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start, err := app.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, token))
+		if err != nil || start.Msg.Settings.Account.SshEnabled == nil || start.Msg.Settings.Account.GetSshEnabled() || app.Devices.SSHEnabled() {
+			t.Fatalf("unexpected initial SSH settings: %v, %v", start, err)
+		}
+		update := func(enabled *bool, want bool) {
+			t.Helper()
+			request := &v1.UpdateRuntimeSettingsRequest{
+				Revision: settings.Current().Revision,
+				Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{
+					Account: &v1.RuntimeAccountSettings{Registration: true, SshEnabled: enabled},
+				}},
+			}
+			result, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
+			if err != nil || result.Msg.Settings.Account.GetSshEnabled() != want || settings.Account().SSHEnabled != want || app.Devices.SSHEnabled() != want {
+				t.Fatalf("SSH enabled, want %t: %v, %v", want, result, err)
+			}
+		}
+		update(new(true), true)
+		update(nil, true)
+		update(new(false), false)
 	})
 }
 

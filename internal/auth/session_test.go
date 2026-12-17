@@ -114,7 +114,7 @@ func testBrowserSessionReplacement(t *testing.T, databaseURL string) {
 	if len(active) != 1 || active[0] == previous {
 		t.Fatal("repeated sign-in must replace the cached session and leave exactly one active token")
 	}
-	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier); !errors.Is(err, ErrCredentials) {
+	if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier, SessionClient{ID: testDesktopChallenge}); !errors.Is(err, ErrCredentials) {
 		t.Fatalf("desktop code from replaced browser session = %v", err)
 	}
 	rows, err := service.Sessions(ctx, first.ID, "Bearer "+active[0])

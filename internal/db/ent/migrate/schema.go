@@ -1570,6 +1570,7 @@ var (
 		{Name: "device_id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "last_seen_at", Type: field.TypeInt64},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// DesktopDevicesTable holds the schema information for the "desktop_devices" table.
@@ -1580,7 +1581,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "desktop_devices_accounts_desktop_devices",
-				Columns:    []*schema.Column{DesktopDevicesColumns[4]},
+				Columns:    []*schema.Column{DesktopDevicesColumns[5]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1589,7 +1590,7 @@ var (
 			{
 				Name:    "desktopdevice_account_id_device_id",
 				Unique:  true,
-				Columns: []*schema.Column{DesktopDevicesColumns[4], DesktopDevicesColumns[1]},
+				Columns: []*schema.Column{DesktopDevicesColumns[5], DesktopDevicesColumns[1]},
 			},
 		},
 	}
@@ -2753,6 +2754,7 @@ var (
 		{Name: "singleton", Type: field.TypeInt64, Increment: true},
 		{Name: "revision", Type: field.TypeInt64, Default: 0},
 		{Name: "registration", Type: field.TypeBool},
+		{Name: "ssh_enabled", Type: field.TypeBool, Default: false},
 		{Name: "nostr_admission", Type: field.TypeInt32, Default: 0},
 		{Name: "max_concurrent_turns", Type: field.TypeInt},
 		{Name: "quota_concurrent_turns", Type: field.TypeInt},

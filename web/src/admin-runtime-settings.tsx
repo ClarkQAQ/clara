@@ -49,6 +49,7 @@ type RuntimePatch = ReturnType<typeof runtimePatch>
 
 function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettings>>}) {
   const registrationId = useId()
+  const sshEnabledId = useId()
   const nostrAdmissionId = useId()
   const tickEnabledId = useId()
   const [settings, setSettings] = useState(initial)
@@ -123,6 +124,9 @@ function RuntimeEditor({initial}: {initial: Awaited<ReturnType<typeof readSettin
         <SettingRow label="开放密码注册" controlId={registrationId}>
           <Switch id={registrationId} label="开放密码注册" visuallyHiddenLabel name="registration" defaultChecked={account.registration} />
         </SettingRow>
+        <SettingRow label="启用 SSH 连接" controlId={sshEnabledId}>
+          <Switch id={sshEnabledId} label="启用 SSH 连接" visuallyHiddenLabel name="sshEnabled" defaultChecked={account.sshEnabled} />
+        </SettingRow>
         {(settings.nostrAuthzenConfigured || nostrAdmission !== NostrAdmission.OFF) && <SettingRow
           label="Nostr 准入" controlId={nostrAdmissionId} className="runtime-setting-field"
           description={settings.nostrAuthzenConfigured ? undefined : 'AuthZEN 网关未配置'}>
@@ -179,6 +183,7 @@ export function runtimePatch(form: FormData) {
   return {
     account: {
       registration: form.has('registration'),
+      sshEnabled: form.has('sshEnabled'),
       nostrAdmission: form.has('nostrAdmission') ? Number(field(form, 'nostrAdmission')) as NostrAdmission : undefined,
     },
     agent: {

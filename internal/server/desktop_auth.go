@@ -20,7 +20,7 @@ func (s *Server) DesktopAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code, err := s.Auth.AuthorizeDesktop(r.Context(), r.Header.Get("Authorization"), request.RedirectURI, request.CodeChallenge)
-	s.writeDesktopAuth(w, r, "code", code, err)
+	s.writeDesktopAuth(w, r, map[string]string{"code": code}, err)
 }
 
 func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +37,21 @@ func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
 	}
 	client := auth.SessionClient{ID: request.DeviceID, Platform: request.Platform, DeviceName: request.DeviceName}
 	token, err := s.Auth.ExchangeDesktopCode(r.Context(), request.RedirectURI, request.Code, request.CodeVerifier, client)
-	s.writeDesktopAuth(w, r, "token", token, err)
+	if err != nil {
+		s.writeDesktopAuth(w, r, nil, err)
+		return
+	}
+	login, err := s.Auth.DesktopSession(r.Context(), "Bearer "+token)
+	if err != nil {
+		s.writeDesktopAuth(w, r, nil, err)
+		return
+	}
+	s.writeDesktopAuth(w, r, map[string]string{"token": token, "account_id": login.AccountID}, nil)
+}
+
+func (s *Server) DesktopLogout(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	s.writeDesktopAuth(w, r, nil, s.Auth.RevokeDesktop(r.Context(), r.Header.Get("Authorization")))
 }
 
 func readDesktopAuth(w http.ResponseWriter, r *http.Request, dst any) bool {
@@ -55,14 +69,16 @@ func readDesktopAuth(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 
-func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, field, value string, err error) {
+func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, result map[string]string, err error) {
 	if writeNostrAdmissionError(w, err) {
 		return
 	}
 	switch {
+	case err == nil && result == nil:
+		w.WriteHeader(http.StatusNoContent)
 	case err == nil:
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{field: value})
+		_ = json.NewEncoder(w).Encode(result)
 	case errors.Is(err, auth.ErrCredentials):
 		apperror.WriteHTTP(w, http.StatusUnauthorized, "credentials_invalid", "The authorization or login session is invalid")
 	case errors.Is(err, auth.ErrDesktopLoginRequest):

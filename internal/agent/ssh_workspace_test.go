@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 
+	"clara/internal/agentfs"
 	"clara/internal/db/ent"
 	"clara/internal/device"
 	"clara/internal/secret"
@@ -38,6 +39,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Devices.SetSSHEnabled(true)
 	keys, err := s.Devices.Keys(ctx, "one")
 	if err != nil || len(keys) != 1 {
 		t.Fatalf("device fixture key: %d keys, %v", len(keys), err)
@@ -174,6 +176,31 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			if !test.resident && !strings.HasPrefix(text, "[/mnt/space/workspace.txt#") {
 				t.Fatalf("ordinary local read changed anchor format: %s", text)
 			}
+			s.Devices.SetSSHEnabled(false)
+			t.Cleanup(func() { s.Devices.SetSSHEnabled(true) })
+			for _, blocked := range []struct {
+				name  string
+				input map[string]any
+			}{
+				{"pwd", map[string]any{}},
+				{"pwd", map[string]any{"path": location}},
+				{"read", map[string]any{"path": "workspace.txt"}},
+				{"exec_command", map[string]any{"cmd": "cat workspace.txt"}},
+			} {
+				result, err := invoke(blocked.name, blocked.input)
+				if err == nil && !result.IsError {
+					t.Fatalf("%s switched or used the disabled workspace: %+v", blocked.name, result)
+				}
+				if !errors.Is(err, agentfs.ErrWorkspaceUnavailable) && !strings.Contains(result.Content, agentfs.ErrWorkspaceUnavailable.Error()) {
+					t.Errorf("%s did not report the workspace as unavailable: %+v, %v", blocked.name, result, err)
+				}
+			}
+			if cwd() != location {
+				t.Fatalf("disabled workspace silently switched to %q", cwd())
+			}
+			check("pwd", map[string]any{"path": "local:///mnt/space"}, "local:///mnt/space")
+			check("read", map[string]any{"path": "workspace.txt"}, test.localText)
+			check("exec_command", map[string]any{"cmd": "cat workspace.txt"}, test.localText)
 		})
 	}
 	t.Run("delegated-exploration-in-plan", func(t *testing.T) {

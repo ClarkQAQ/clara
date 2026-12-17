@@ -74,6 +74,11 @@ func LastSeenAt(v int64) predicate.DesktopDevice {
 	return predicate.DesktopDevice(sql.FieldEQ(FieldLastSeenAt, v))
 }
 
+// Enabled applies equality check predicate on the "enabled" field. It's identical to EnabledEQ.
+func Enabled(v bool) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldEQ(FieldEnabled, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.DesktopDevice {
 	return predicate.DesktopDevice(sql.FieldEQ(FieldAccountID, v))
@@ -307,6 +312,16 @@ func LastSeenAtLT(v int64) predicate.DesktopDevice {
 // LastSeenAtLTE applies the LTE predicate on the "last_seen_at" field.
 func LastSeenAtLTE(v int64) predicate.DesktopDevice {
 	return predicate.DesktopDevice(sql.FieldLTE(FieldLastSeenAt, v))
+}
+
+// EnabledEQ applies the EQ predicate on the "enabled" field.
+func EnabledEQ(v bool) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldEQ(FieldEnabled, v))
+}
+
+// EnabledNEQ applies the NEQ predicate on the "enabled" field.
+func EnabledNEQ(v bool) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldNEQ(FieldEnabled, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

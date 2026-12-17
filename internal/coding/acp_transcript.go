@@ -128,7 +128,7 @@ func (h Host) acpReadImage(req wire.Request, turn *session.Turn) (wire.Attachmen
 		if !found {
 			return wire.AttachmentChunk{}, errors.New("image is not in this turn")
 		}
-		// Allow for base64 expansion inside the Desktop result envelope.
+		// Allow for base64 expansion in the ACP response.
 		chunkSize = 4 << 20
 	}
 	file, err := item.File(h.Config.Home)

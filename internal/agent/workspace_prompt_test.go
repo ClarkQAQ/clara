@@ -8,6 +8,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/device"
 	"clara/internal/secret"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -30,7 +31,7 @@ func TestLibraryCreationPrompt(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			j := job{temporary: test.temporary}
 			files := agentfs.Files{WorkspaceOptions: j.workspaceOptions()}
-			p, err := assemblePrompt(j, test.role, test.mode, "", files.Tools().All(), nil, false)
+			p, err := assemblePrompt(j, test.role, test.mode, "", files.Tools().All(), nil, false, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,6 +68,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.Devices.SetSSHEnabled(true)
 	const address = "127.0.0.1:49100"
 	const username = "prompt-fixture-username"
 	fingerprint := "SHA256:" + base64.RawStdEncoding.EncodeToString(make([]byte, 32))
@@ -87,6 +89,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 		plan     bool
 	}{{name: "ordinary"}, {name: "resident", resident: true}, {name: "plan", plan: true}} {
 		t.Run(test.name, func(t *testing.T) {
+			t.Cleanup(func() { s.Devices.SetSSHEnabled(true) })
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", true); err != nil {
 				t.Fatal(err)
 			}
@@ -144,9 +147,72 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", false); err != nil {
 				t.Fatal(err)
 			}
+			const remote = "sftp://unpinned-fixture/work"
+			if err := s.DB.Conversation.UpdateOneID(conversation.ID).SetCwd(remote).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
 			next := request("Which devices are still available?")
+			requirePromptText(t, promptLayerText(next, model.MessageRoleUser), "<cwd>"+remote+"</cwd>")
 			if strings.Contains(promptLayerText(next, model.MessageRoleUser), "sftp://enabled-fixture/") {
 				t.Fatal("a prior prompt window replayed the revoked device alias")
+			}
+			s.Devices.SetSSHEnabled(false)
+			closed := request("What are my workspace options?")
+			requireNoSSHWorkspace(t, closed)
+			if test.plan {
+				requirePromptText(t, promptLayerText(closed, model.MessageRoleDeveloper)+promptLayerText(closed, model.MessageRoleUser), "# Plan Mode")
+			}
+			requirePromptText(t, promptLayerText(closed, model.MessageRoleUser), agentfs.ErrWorkspaceUnavailable.Error())
+			if saved, err := s.Get(ctx, "one", conversation.ID); err != nil || saved.Cwd != remote {
+				t.Fatalf("closing access changed the saved directory: %+v, %v", saved, err)
+			}
+		})
+	}
+}
+
+func requireNoSSHWorkspace(t *testing.T, call model.Call) {
+	t.Helper()
+	text := promptLayerText(call, model.MessageRoleDeveloper) + promptLayerText(call, model.MessageRoleSystem) +
+		promptLayerText(call, model.MessageRoleUser) + promptJSON(call.Tools)
+	for _, hidden := range []string{"ssh://", "sftp", "SSH", "SFTP", "enabled-fixture", "unpinned-fixture"} {
+		if strings.Contains(text, hidden) {
+			t.Errorf("disabled workspace exposed %q", hidden)
+		}
+	}
+	requirePromptText(t, text, "device://ID/path")
+}
+
+func TestWorkspaceAccessChangesDuringRun(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	s.Devices = &device.Service{DB: s.DB}
+	for _, role := range []agentRole{generalRole, verifierRole, residentRole} {
+		t.Run(string(role), func(t *testing.T) {
+			chat, err := s.Create(ctx, "one", "Workspace", role == residentRole)
+			if err != nil {
+				t.Fatal(err)
+			}
+			j := job{account: "one", conversation: chat.ID, kind: string(chat.Kind), cwd: "ssh://old-host/path"}
+			if role == residentRole {
+				j.tick = new(tickResidentResult)
+			}
+			s.Devices.SetSSHEnabled(true)
+			files, tools := s.shellWorkspace(j, j.cwd, false)
+			for _, enabled := range []bool{true, false, true} {
+				s.Devices.SetSSHEnabled(enabled)
+				p, err := s.modelPrompt(ctx, j, role, files.CwdSource(), tools, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				text := p.base + promptJSON(p.fragments) + promptJSON(core.ToolDefinitions(tools))
+				for _, marker := range []string{"ssh://old-host/path", "ssh://DEVICE/path", "sftp://DEVICE/path"} {
+					if strings.Contains(text, marker) != enabled {
+						t.Errorf("enabled=%v: unexpected visibility of %s", enabled, marker)
+					}
+				}
+				if !enabled {
+					requirePromptText(t, text, "device://ID/path", agentfs.ErrWorkspaceUnavailable.Error())
+				}
 			}
 		})
 	}

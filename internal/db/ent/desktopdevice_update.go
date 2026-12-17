@@ -92,6 +92,20 @@ func (_u *DesktopDeviceUpdate) AddLastSeenAt(v int64) *DesktopDeviceUpdate {
 	return _u
 }
 
+// SetEnabled sets the "enabled" field.
+func (_u *DesktopDeviceUpdate) SetEnabled(v bool) *DesktopDeviceUpdate {
+	_u.mutation.SetEnabled(v)
+	return _u
+}
+
+// SetNillableEnabled sets the "enabled" field if the given value is not nil.
+func (_u *DesktopDeviceUpdate) SetNillableEnabled(v *bool) *DesktopDeviceUpdate {
+	if v != nil {
+		_u.SetEnabled(*v)
+	}
+	return _u
+}
+
 // SetAccount sets the "account" edge to the Account entity.
 func (_u *DesktopDeviceUpdate) SetAccount(v *Account) *DesktopDeviceUpdate {
 	return _u.SetAccountID(v.ID)
@@ -182,6 +196,9 @@ func (_u *DesktopDeviceUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.AddedLastSeenAt(); ok {
 		_spec.AddField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Enabled(); ok {
+		_spec.SetField(desktopdevice.FieldEnabled, field.TypeBool, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -294,6 +311,20 @@ func (_u *DesktopDeviceUpdateOne) SetNillableLastSeenAt(v *int64) *DesktopDevice
 // AddLastSeenAt adds value to the "last_seen_at" field.
 func (_u *DesktopDeviceUpdateOne) AddLastSeenAt(v int64) *DesktopDeviceUpdateOne {
 	_u.mutation.AddLastSeenAt(v)
+	return _u
+}
+
+// SetEnabled sets the "enabled" field.
+func (_u *DesktopDeviceUpdateOne) SetEnabled(v bool) *DesktopDeviceUpdateOne {
+	_u.mutation.SetEnabled(v)
+	return _u
+}
+
+// SetNillableEnabled sets the "enabled" field if the given value is not nil.
+func (_u *DesktopDeviceUpdateOne) SetNillableEnabled(v *bool) *DesktopDeviceUpdateOne {
+	if v != nil {
+		_u.SetEnabled(*v)
+	}
 	return _u
 }
 
@@ -417,6 +448,9 @@ func (_u *DesktopDeviceUpdateOne) sqlSave(ctx context.Context) (_node *DesktopDe
 	}
 	if value, ok := _u.mutation.AddedLastSeenAt(); ok {
 		_spec.AddField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Enabled(); ok {
+		_spec.SetField(desktopdevice.FieldEnabled, field.TypeBool, value)
 	}
 	if _u.mutation.AccountCleared() {
 		edge := &sqlgraph.EdgeSpec{

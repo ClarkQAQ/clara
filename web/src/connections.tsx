@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Clipboard, KeyRound, Pencil, Plus, Terminal } from 'lucide-react'
 import { api } from './api'
+import { accountIdentity } from './account-identity'
+import { sessionPlatforms } from './account-activity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog } from './dialog'
 import { errorMessage } from './errors'
 import { Switch } from './form-controls'
+import { DesktopIcon } from './openai-icons'
 import { claraBrandName } from './personal-agent-name'
 import { usePreferences } from './preferences'
-import type { Device, ListDevicesResponse, SSHKey } from './rpc/cloud/v1/workspace_pb'
+import type { Account } from './rpc/cloud/v1/accounts_pb'
+import type { DesktopDevice, Device, ListDevicesResponse, SSHKey } from './rpc/cloud/v1/workspace_pb'
 import { PageHeading, type PageHeadingProps, SettingRow, SettingsDisclosure, SettingsGroup, SettingsTabPanels, StatusLabel } from './settings-components'
 import { TooltipButton } from './tooltip'
 import './connections.css'
@@ -15,6 +19,7 @@ import './connections.css'
 const views = [
   { id: 'ssh', label: 'SSH 连接', add: '添加 SSH 连接' },
   { id: 'keys', label: 'SSH 密钥', add: '创建 SSH 密钥' },
+  { id: 'desktop', label: '本地设备' },
 ] as const
 
 type View = typeof views[number]['id']
@@ -23,11 +28,12 @@ type Overlay =
   | { kind: 'device-form'; alias?: string }
   | { kind: 'key' | 'remove-key'; id: string }
   | { kind: 'key-form' }
+  | { kind: 'revoke-desktop'; device: DesktopDevice }
 type DeviceInput = Pick<Device, 'alias' | 'address' | 'username' | 'fingerprint' | 'enabled' | 'keyId' | 'jumpAlias'>
 type ConnectionIndex = ReadonlyMap<string, Device>
 type Report = (error: unknown) => void
 
-export function deviceTestLabel(device: Device) {
+function deviceTestLabel(device: Device) {
   if (!device.keyId) return '需分配密钥'
   if (!device.checkedAt) return '未测试'
   return device.connected ? '测试通过' : '测试失败'
@@ -204,38 +210,66 @@ function KeyForm({ busy, close, save }: { busy: boolean; close: () => void; save
   </Dialog>
 }
 
-export function Connections({ report, heading }: { report: Report; heading: PageHeadingProps }) {
-  const {timezone} = usePreferences()
-  const add = useRef<HTMLButtonElement>(null)
-  const opener = useRef<HTMLButtonElement>(null)
+type ConnectionClient = Pick<typeof api, 'listDevices' | 'putDevice' | 'setDeviceEnabled' | 'deleteDevice'
+  | 'probeDevice' | 'createSSHKey' | 'deleteSSHKey' | 'setDesktopDeviceEnabled' | 'revokeSession'>
+
+export function connectionClient(accountId?: string): ConnectionClient {
+  if (accountId === undefined) return api
+  return {
+    listDevices: (_, options) => api.adminListDevices({accountId}, options),
+    putDevice: ({device, createOnly}) => api.adminPutDevice({accountId, device, createOnly}),
+    setDeviceEnabled: ({alias, enabled}) => api.adminSetDeviceEnabled({accountId, alias, enabled}),
+    deleteDevice: ({alias}) => api.adminDeleteDevice({accountId, alias}),
+    probeDevice: ({alias}) => api.adminProbeDevice({accountId, alias}),
+    createSSHKey: ({name}) => api.adminCreateSSHKey({accountId, name}),
+    deleteSSHKey: ({id}) => api.adminDeleteSSHKey({accountId, id}),
+    setDesktopDeviceEnabled: ({id, enabled}) => api.adminSetDesktopDeviceEnabled({accountId, id, enabled}),
+    revokeSession: ({id}) => api.adminRevokeDesktopDevice({accountId, sessionId: id}),
+  }
+}
+
+function useConnections(accountId?: string) {
+  const client = useMemo(() => connectionClient(accountId), [accountId])
   const request = useRef<AbortController>(undefined)
   const changing = useRef(false)
-  const [view, setView] = useState<View>('ssh')
   const [snapshot, setSnapshot] = useState<ListDevicesResponse>()
   const [issue, setIssue] = useState('')
   const [loading, setLoading] = useState(true)
   const [operation, setOperation] = useState('')
-  const [overlay, setOverlay] = useState<Overlay>()
 
-  const read = useCallback(async () => {
+  const read = useCallback(async (quiet = false) => {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
-    setLoading(true)
-    setIssue('')
+    if (!quiet) {
+      setLoading(true)
+      setIssue('')
+    }
     try {
-      const list = await api.listDevices({}, { signal: controller.signal })
-      if (!controller.signal.aborted) setSnapshot(list)
+      const list = await client.listDevices({}, { signal: controller.signal })
+      if (controller.signal.aborted || (quiet && changing.current)) return
+      setSnapshot(list)
+      setIssue('')
     } catch (reason) {
       if (!controller.signal.aborted) setIssue(errorMessage(reason))
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
-  }, [])
+  }, [client])
 
   useEffect(() => {
-    void read()
-    return () => request.current?.abort()
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh(quiet = false) {
+      if (!changing.current) await read(quiet)
+      if (!stopped) timer = setTimeout(() => void refresh(true), 5000)
+    }
+    void refresh()
+    return () => {
+      stopped = true
+      request.current?.abort()
+      clearTimeout(timer)
+    }
   }, [read])
 
   async function change(label: string, mutate: () => Promise<unknown>) {
@@ -251,6 +285,96 @@ export function Connections({ report, heading }: { report: Report; heading: Page
     }
   }
 
+  async function toggle(item: Device | DesktopDevice, enabled: boolean) {
+    if (changing.current || !snapshot) return
+    try {
+      if ('alias' in item) {
+        setSnapshot({ ...snapshot, devices: snapshot.devices.map(device => device.alias === item.alias ? { ...device, enabled } : device) })
+        await change('access', () => client.setDeviceEnabled({ alias: item.alias, enabled }))
+      } else {
+        setSnapshot({ ...snapshot, desktopDevices: snapshot.desktopDevices.map(device => device.id === item.id ? { ...device, enabled } : device) })
+        await change('access', () => client.setDesktopDeviceEnabled({ id: item.id, enabled }))
+      }
+    } catch (reason) {
+      setSnapshot(snapshot)
+      throw reason
+    }
+  }
+
+  return {client, snapshot, issue, loading, operation, read, change, toggle}
+}
+
+export function AgentConnections() {
+  const {snapshot, issue, read} = useConnections()
+  if (issue) return <div className="connections-feedback" role="alert">
+    <p>{issue}</p><button type="button" className="chip" onClick={() => void read()}>重新读取</button>
+  </div>
+  if (!snapshot) return <p className="connections-feedback" role="status">正在读取连接…</p>
+  return <AgentConnectionList snapshot={snapshot} />
+}
+
+export function AgentConnectionList({snapshot}: {snapshot: ListDevicesResponse}) {
+  return <>
+    <section><h3>本地设备</h3>
+      {!snapshot.desktopDevices.length && <p className="subtle">暂无本地设备</p>}
+      {snapshot.desktopDevices.map(item => <div key={item.id} className="profile-device">
+        <span data-connected={item.online && item.enabled}><DesktopIcon /></span>
+        <div>{item.name}<small>{!item.enabled && '未启用 · '}{item.online ? '在线' : '离线'}</small></div>
+      </div>)}
+    </section>
+    {snapshot.sshEnabled && <section><h3>SSH 连接</h3>
+      {!snapshot.devices.length && <p className="subtle">暂无 SSH 连接</p>}
+      {snapshot.devices.map(device => <div key={device.alias} className="profile-device">
+        <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
+        <div>{device.alias}<small>{!device.enabled && '未启用 · '}{deviceTestLabel(device)}</small></div>
+      </div>)}
+    </section>}
+  </>
+}
+
+export function DesktopDeviceRow({device, blocked, toggle, revoke}: {
+  device: DesktopDevice; blocked: boolean; toggle: (enabled: boolean) => void; revoke: (button: HTMLButtonElement) => void
+}) {
+  const {timezone} = usePreferences()
+  const details = [
+    sessionPlatforms[device.platform] ?? device.platform,
+    device.lastSeenAt ? (device.online ? '连接于 ' : '上次在线 ') + formatAccountTime(device.lastSeenAt, timezone, shortDateTime) : '',
+  ].filter(Boolean).join(' · ')
+  return <SettingRow className="connection-row" label={
+    <span className="connection-desktop">
+      <span className="connection-icon" aria-hidden="true"><DesktopIcon /></span>
+      <span className="connection-name">{device.name}{details && <small>{details}</small>}</span>
+    </span>
+  }>
+    <StatusLabel tone={device.online ? 'success' : 'neutral'}>{device.online ? '在线' : '离线'}</StatusLabel>
+    <Switch label="启用" aria-label={`启用 ${device.name}`} checked={device.enabled} disabled={blocked}
+      onChange={event => toggle(event.target.checked)} />
+    <button type="button" className="chip danger" disabled={blocked} aria-label={`撤销授权 ${device.name}`}
+      onClick={event => revoke(event.currentTarget)}>撤销授权</button>
+  </SettingRow>
+}
+
+type ConnectionsProps = {report: Report} & (
+  | {heading: PageHeadingProps; admin?: never}
+  | {heading?: never; admin: {account: Account; close: () => void}}
+)
+
+export function Connections({report, heading, admin}: ConnectionsProps) {
+  const {timezone} = usePreferences()
+  const add = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const [selectedView, setView] = useState<View>('ssh')
+  const [overlay, setOverlay] = useState<Overlay>()
+  const {client, snapshot, issue, loading, operation, read, change, toggle} = useConnections(admin?.account.id)
+  const showSSH = !!admin || !!snapshot?.sshEnabled
+  const view = showSSH ? selectedView : 'desktop'
+  const probeUnavailable = admin?.account.disabled ? '账号已停用' : snapshot && !snapshot.sshEnabled ? 'SSH 已关闭' : ''
+  useEffect(() => {
+    if (snapshot && !showSSH && selectedView !== 'desktop') {
+      setView('desktop')
+      setOverlay(value => value?.kind === 'revoke-desktop' ? value : undefined)
+    }
+  }, [snapshot, showSSH, selectedView])
   const devices = snapshot?.devices ?? []
   const deviceIndex = new Map(devices.map(item => [item.alias, item]))
   const keys = snapshot?.sshKeys ?? []
@@ -270,16 +394,8 @@ export function Connections({ report, heading }: { report: Report; heading: Page
     opener.current = null
     requestAnimationFrame(() => {
       if (previous?.isConnected && !previous.disabled) previous.focus()
-      else add.current?.focus()
-    })
-  }
-
-  function toggle(item: Device, enabled: boolean) {
-    if (changing.current || !snapshot) return
-    setSnapshot({ ...snapshot, devices: devices.map(device => device.alias === item.alias ? { ...device, enabled } : device) })
-    void change('access', () => api.setDeviceEnabled({ alias: item.alias, enabled })).catch(reason => {
-      setSnapshot(snapshot)
-      report(reason)
+      else if (add.current) add.current.focus()
+      else document.querySelector<HTMLButtonElement>('.settings-content [role="tab"][aria-selected="true"]')?.focus()
     })
   }
 
@@ -293,56 +409,80 @@ export function Connections({ report, heading }: { report: Report; heading: Page
     }
   }
 
-  return <>
-    <PageHeading {...heading} actions={
-      <button ref={add} type="button" className="primary" disabled={blocked} onClick={addItem}>
-        <Plus />{snapshot && !keys.length ? '创建 SSH 密钥' : current.add}
-      </button>
-    } />
-    <SettingsTabPanels label="连接类型" tabs={views} active={view} select={setView}>
-      <SettingsGroup>
-        {issue && <div className="connections-feedback" role="alert">
-          <p>{issue}</p><button type="button" className="chip" onClick={() => void read()}>重新读取</button>
-        </div>}
-        {!snapshot && loading && <p className="connections-feedback" role="status">正在读取连接…</p>}
-        {snapshot && (view === 'keys' ? <>
-          {!keys.length && <p className="connection-empty">暂无 SSH 密钥</p>}
-          {keys.map(item => <SettingRow key={item.id} className="connection-row" label={
-            <button type="button" className="connection-row-button" onClick={event => {
-              opener.current = event.currentTarget
-              setOverlay({ kind: 'key', id: item.id })
-            }}>
-              <span className="connection-icon" aria-hidden="true"><KeyRound /></span>
-              <span className="connection-name">{item.name}<small>{item.fingerprint}</small></span>
-            </button>
-          }>
-            <CopyPublicKey value={item} report={report} iconOnly />
-          </SettingRow>)}
-        </> : <>
-          {!devices.length && <p className="connection-empty">暂无 SSH 连接</p>}
-          {devices.map(item => <SettingRow key={item.alias} className="connection-row" label={
-            <button type="button" className="connection-row-button" onClick={event => {
-              opener.current = event.currentTarget
-              setOverlay({ kind: 'device', alias: item.alias })
-            }}>
-              <span className="connection-icon" aria-hidden="true"><Terminal /></span>
-              <span className="connection-name">{item.alias}<small className="connection-endpoint">
-                {item.username}@{item.address}{item.jumpAlias && ` · 经由 ${item.jumpAlias}`}
-              </small></span>
-            </button>
-          }>
-            <StatusLabel tone={!item.keyId ? 'warning' : !item.checkedAt ? 'neutral' : item.connected ? 'success' : 'danger'}>
-              {deviceTestLabel(item)}
-            </StatusLabel>
-            <Switch label="启用" aria-label={`启用 ${item.alias}`}
-              checked={item.enabled} disabled={blocked || !canEnable(item)} onChange={event => toggle(item, event.target.checked)} />
-          </SettingRow>)}
-        </>)}
-      </SettingsGroup>
-    </SettingsTabPanels>
+  const action = 'add' in current && <button ref={add} type="button" className="primary" disabled={blocked} onClick={addItem}>
+    <Plus />{snapshot && !keys.length ? '创建 SSH 密钥' : current.add}
+  </button>
+  const rows = <SettingsGroup title={snapshot && !showSSH ? '本地设备' : undefined}>
+    {issue && <div className="connections-feedback" role="alert">
+      <p>{issue}</p><button type="button" className="chip" onClick={() => void read()}>重新读取</button>
+    </div>}
+    {!snapshot && loading && <p className="connections-feedback" role="status">正在读取连接…</p>}
+    {snapshot && view === 'desktop' && <>
+      {!snapshot.desktopDevices.length && <p className="connection-empty">暂无本地设备</p>}
+      {snapshot.desktopDevices.map(item => <DesktopDeviceRow key={item.id} device={item} blocked={blocked}
+        toggle={enabled => void toggle(item, enabled).catch(report)}
+        revoke={button => {
+          opener.current = button
+          setOverlay({kind: 'revoke-desktop', device: item})
+        }} />)}
+    </>}
+    {snapshot && view === 'keys' && <>
+      {!keys.length && <p className="connection-empty">暂无 SSH 密钥</p>}
+      {keys.map(item => <SettingRow key={item.id} className="connection-row" label={
+        <button type="button" className="connection-row-button" onClick={event => {
+          opener.current = event.currentTarget
+          setOverlay({ kind: 'key', id: item.id })
+        }}>
+          <span className="connection-icon" aria-hidden="true"><KeyRound /></span>
+          <span className="connection-name">{item.name}<small>{item.fingerprint}</small></span>
+        </button>
+      }>
+        <CopyPublicKey value={item} report={report} iconOnly />
+      </SettingRow>)}
+    </>}
+    {snapshot && view === 'ssh' && <>
+      {!devices.length && <p className="connection-empty">暂无 SSH 连接</p>}
+      {devices.map(item => <SettingRow key={item.alias} className="connection-row" label={
+        <button type="button" className="connection-row-button" onClick={event => {
+          opener.current = event.currentTarget
+          setOverlay({ kind: 'device', alias: item.alias })
+        }}>
+          <span className="connection-icon" aria-hidden="true"><Terminal /></span>
+          <span className="connection-name">{item.alias}<small className="connection-endpoint">
+            {item.username}@{item.address}{item.jumpAlias && ` · 经由 ${item.jumpAlias}`}
+          </small></span>
+        </button>
+      }>
+        <StatusLabel tone={!item.keyId ? 'warning' : !item.checkedAt ? 'neutral' : item.connected ? 'success' : 'danger'}>
+          {deviceTestLabel(item)}
+        </StatusLabel>
+        <Switch label="启用" aria-label={`启用 ${item.alias}`}
+          checked={item.enabled} disabled={blocked || !canEnable(item)} onChange={event => void toggle(item, event.target.checked).catch(report)} />
+      </SettingRow>)}
+    </>}
+  </SettingsGroup>
+  const panel = showSSH ? <SettingsTabPanels label="连接类型" tabs={views} active={view} select={setView}>
+    {rows}
+  </SettingsTabPanels> : rows
 
+  return <>
+    {admin ? <Dialog className="account-connections-dialog" title="管理连接" description={accountIdentity(admin.account)}
+      close={admin.close} closeDisabled={!!operation} headerActions={action && <div className="settings-page-actions">{action}</div>}>
+      {probeUnavailable && <p className="connection-notice" role="status">{probeUnavailable}，无法测试连接</p>}
+      {panel}
+    </Dialog> : <div className="connections-page">
+      <PageHeading {...heading} actions={action} />
+      {panel}
+    </div>}
+
+    {overlay?.kind === 'revoke-desktop' && <ConfirmAction close={close} action={{
+      title: '撤销设备授权',
+      description: `「${overlay.device.name}」将退出登录，重新授权后才能再次使用。`,
+      label: '撤销授权', danger: true,
+      run: () => change('revoke', () => client.revokeSession({id: overlay.device.sessionId})),
+    }} />}
     {overlay?.kind === 'device-form' && <DeviceForm device={device} keys={keys} devices={deviceIndex}
-      close={close} busy={busy} report={report} save={input => change('save', () => api.putDevice({ device: input, createOnly: !device }))} />}
+      close={close} busy={busy} report={report} save={input => change('save', () => client.putDevice({ device: input, createOnly: !device }))} />}
     {overlay?.kind === 'device' && device && <Dialog title={device.alias} className="connection-dialog" close={close}
       headerActions={<TooltipButton label="编辑连接" className="icon" disabled={blocked}
         onClick={() => setOverlay({ kind: 'device-form', alias: device.alias })}><Pencil /></TooltipButton>}>
@@ -361,23 +501,23 @@ export function Connections({ report, heading }: { report: Report; heading: Page
       {probeFailure && <p className="connection-error" role="status">{probeFailure}</p>}
       <div className="connection-access">
         <Switch label="启用" checked={device.enabled}
-          disabled={blocked || !canEnable(device)} onChange={event => toggle(device, event.target.checked)} />
+          disabled={blocked || !canEnable(device)} onChange={event => void toggle(device, event.target.checked).catch(report)} />
       </div>
       <div className="dialog-actions connection-detail-actions">
         <button type="button" className="plain danger" disabled={blocked} onClick={() => setOverlay({ kind: 'remove-device', alias: device.alias })}>删除连接</button>
-        <button type="button" className="chip" disabled={blocked || !device.keyId} onClick={() => {
-          void change('probe', () => api.probeDevice({ alias: device.alias })).catch(report)
+        <button type="button" className="chip" disabled={blocked || !!probeUnavailable || !device.keyId} onClick={() => {
+          void change('probe', () => client.probeDevice({ alias: device.alias })).catch(report)
         }}>{operation === 'probe' ? '测试中…' : '测试连接'}</button>
       </div>
     </Dialog>}
     {overlay?.kind === 'remove-device' && device && <ConfirmAction close={close} action={{
       title: '删除 SSH 连接',
       description: <>确定删除「{device.alias}」？{devices.some(item => item.jumpAlias === device.alias) && '请先解除它与其他连接的上游关联。'}</>, label: '删除', danger: true,
-      run: () => change('remove', () => api.deleteDevice({ alias: device.alias })),
+      run: () => change('remove', () => client.deleteDevice({ alias: device.alias })),
     }} />}
 
     {overlay?.kind === 'key-form' && <KeyForm busy={busy} close={close}
-      save={name => change('create-key', () => api.createSSHKey({ name }))} />}
+      save={name => change('create-key', () => client.createSSHKey({ name }))} />}
     {overlay?.kind === 'key' && key && <Dialog title={key.name} className="connection-dialog" close={close}>
       <dl className="connection-detail">
         <div><dt>公钥指纹</dt><dd>{key.fingerprint}</dd></div>
@@ -390,9 +530,9 @@ export function Connections({ report, heading }: { report: Report; heading: Page
     </Dialog>}
     {overlay?.kind === 'remove-key' && key && <ConfirmAction close={close} action={{
       title: '删除 SSH 密钥',
-      description: <>确定删除「{key.name}」？{devices.some(device => device.keyId === key.id) && '请先解除它与现有连接的关联。'}{keys.length === 1 && '删除后将生成新的默认密钥。'}</>,
+      description: <>确定删除「{key.name}」？{devices.some(device => device.keyId === key.id) && '请先解除它与现有连接的关联。'}{!admin && keys.length === 1 && '删除后将生成新的默认密钥。'}</>,
       label: '删除', danger: true,
-      run: () => change('remove', () => api.deleteSSHKey({ id: key.id })),
+      run: () => change('remove', () => client.deleteSSHKey({ id: key.id })),
     }} />}
   </>
 }

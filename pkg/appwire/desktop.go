@@ -1,43 +1,54 @@
 package appwire
 
-import "encoding/json"
+import (
+	"io/fs"
+	"time"
 
-const DesktopVersion = 1
-
-const (
-	DesktopRequestMaxBytes = 24 << 20
-	DesktopResultMaxBytes  = 8 << 20
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/util/errs"
 )
 
-// DesktopEnvelope carries a single request or response on the device connection.
-type DesktopEnvelope struct {
-	Version int             `json:"version"`
-	ID      string          `json:"id"`
-	Method  string          `json:"method,omitempty"`
-	Params  json.RawMessage `json:"params,omitempty"`
-	Result  json.RawMessage `json:"result,omitempty"`
-	Error   *DesktopError   `json:"error,omitempty"`
+const (
+	DesktopVersion   = 2
+	DesktopChunkSize = 1 << 20
+)
+
+// DesktopHello is sent once by a connector after the authenticated upgrade.
+type DesktopHello struct {
+	Home  string `json:"home"`
+	Shell string `json:"shell"`
 }
 
-type DesktopError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+// DesktopRequest uses a connection-local ID. A write may span several frames
+// with the same ID. State notifications use ID zero and have no reply.
+type DesktopRequest struct {
+	ID         uint64            `json:"id"`
+	Method     string            `json:"method"`
+	Enabled    bool              `json:"enabled,omitempty"`
+	Path       corefs.Path       `json:"path,omitempty"`
+	To         corefs.Path       `json:"to,omitempty"`
+	Offset     int64             `json:"offset,omitempty"`
+	Limit      int64             `json:"limit,omitempty"`
+	Data       []byte            `json:"data,omitempty"`
+	More       bool              `json:"more,omitempty"`
+	Mode       fs.FileMode       `json:"mode,omitempty"`
+	CreateDirs bool              `json:"create_dirs,omitempty"`
+	Overwrite  bool              `json:"overwrite,omitempty"`
+	Recursive  bool              `json:"recursive,omitempty"`
+	Command    string            `json:"command,omitempty"`
+	Env        map[string]string `json:"env,omitempty"`
+	Timeout    time.Duration     `json:"timeout,omitempty"`
+	MaxOutput  int               `json:"max_output,omitempty"`
 }
 
-type DesktopDevice struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Online     bool   `json:"online"`
-	LastSeenAt int64  `json:"last_seen_at"`
-}
-
-type DesktopDevices struct {
-	Devices []DesktopDevice `json:"devices"`
-}
-
-type DesktopCall struct {
-	DeviceID  string          `json:"device_id"`
-	RequestID string          `json:"request_id"`
-	Method    string          `json:"method"`
-	Params    json.RawMessage `json:"params"`
+type DesktopResponse struct {
+	ID       uint64         `json:"id"`
+	Code     errs.Code      `json:"code,omitempty"`
+	Error    string         `json:"error,omitempty"`
+	Entry    *corefs.Entry  `json:"entry,omitempty"`
+	Entries  []corefs.Entry `json:"entries,omitempty"`
+	Data     []byte         `json:"data,omitempty"`
+	Output   string         `json:"output,omitempty"`
+	ExitCode int            `json:"exit_code,omitempty"`
+	TimedOut bool           `json:"timed_out,omitempty"`
 }

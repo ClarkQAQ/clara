@@ -333,7 +333,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			if test.plan {
 				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "The chat interface displays approval controls",
-					"# Delegation", "Current mode: plan", "go-bash", "SSH")
+					"# Delegation", "Current mode: plan", "go-bash", "device://ID/path")
 				for _, name := range []string{"exec_command", "edit", "write", "spawn_agent", "update_plan", "pwd"} {
 					if !promptTool(call, name) {
 						t.Errorf("missing tool %q from the full catalog", name)
@@ -363,7 +363,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				residentReceipts := prompts.MustRender("resident-delivery-receipt", nil)
 				residentCompletion := prompts.MustRender("resident-reply-completion", nil)
 				requirePromptText(t, policy, "resident personal assistant", "conversation companion", "Only messages sent with message_send reach the user")
-				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "sftp://DEVICE/path",
+				requirePromptText(t, policy, residentMessageFormat, "channel_list", "manage_conversations", "device://ID/path",
 					"Omit reply_to by default", "If the user explicitly asks you to quote", "exact #ID on the destination channel",
 					"find it with message_search on that channel", `"text":"Got it.","reply_to":"#42"`,
 					residentReceipts, "pending or sending", "delivered receipt confirms delivery", "quote_unavailable", "separate ordinary message",

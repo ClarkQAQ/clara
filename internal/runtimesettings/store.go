@@ -160,7 +160,7 @@ func (s *Store) ReadInTx(ctx context.Context, tx *ent.Tx, lock bool) (Values, er
 
 func settingsRow(ctx context.Context, query *ent.RuntimeSettingQuery) (*ent.RuntimeSetting, error) {
 	return query.Where(runtimesetting.IDEQ(singletonID)).Select(
-		runtimesetting.FieldRevision, runtimesetting.FieldRegistration, runtimesetting.FieldNostrAdmission,
+		runtimesetting.FieldRevision, runtimesetting.FieldRegistration, runtimesetting.FieldSSHEnabled, runtimesetting.FieldNostrAdmission,
 		runtimesetting.FieldMaxConcurrentTurns, runtimesetting.FieldQuotaConcurrentTurns,
 		runtimesetting.FieldTickEnabled, runtimesetting.FieldTickIntervalNs,
 		runtimesetting.FieldMaxFileBytes, runtimesetting.FieldTrashRetentionNs,
@@ -215,6 +215,7 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 		Revision: row.Revision,
 		Account: Account{
 			Registration:   row.Registration,
+			SSHEnabled:     row.SSHEnabled,
 			NostrAdmission: NostrAdmission(row.NostrAdmission),
 		},
 		Agent: readAgent(row),
@@ -229,6 +230,7 @@ func readValues(row *ent.RuntimeSetting) (Values, error) {
 func setValues(mutation *ent.RuntimeSettingMutation, values Values) {
 	mutation.SetRevision(values.Revision)
 	mutation.SetRegistration(values.Account.Registration)
+	mutation.SetSSHEnabled(values.Account.SSHEnabled)
 	mutation.SetNostrAdmission(int32(values.Account.NostrAdmission))
 	mutation.SetMaxConcurrentTurns(values.Agent.MaxConcurrentTurns)
 	mutation.SetQuotaConcurrentTurns(values.Agent.QuotaConcurrentTurns)

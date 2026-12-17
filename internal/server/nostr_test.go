@@ -149,7 +149,7 @@ func TestNostrLoginAndDerivedSessionAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	desktop, err := app.Auth.ExchangeDesktopCode(ctx, redirect, code, verifier)
+	desktop, err := app.Auth.ExchangeDesktopCode(ctx, redirect, code, verifier, auth.SessionClient{ID: challenge})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestNostrLoginAndDerivedSessionAdmission(t *testing.T) {
 			t.Fatalf("Nostr-sourced request should be denied, got %v", err)
 		}
 	}
-	if _, err := app.Auth.AuthenticateDesktop(ctx, "Bearer "+desktop); !errors.Is(err, authzen.ErrDenied) {
+	if _, err := app.Auth.DesktopSession(ctx, "Bearer "+desktop); !errors.Is(err, authzen.ErrDenied) {
 		t.Fatalf("desktop request should be denied, got %v", err)
 	}
 	if _, err := client.GetAccount(ctx, preferenceRequest(&v1.GetAccountRequest{}, passwordToken)); err != nil {

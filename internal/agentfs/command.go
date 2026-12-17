@@ -18,6 +18,7 @@ import (
 	bashfs "clara/pkg/go-bash/fs"
 	"clara/pkg/go-bash/fs/memfs"
 	"clara/pkg/go-bash/fs/mountfs"
+	"clara/pkg/model"
 	"clara/pkg/tool"
 )
 
@@ -31,9 +32,25 @@ const (
 var shellRuntimeDirs = [...]string{"/tmp", "/proc", "/dev", "/etc", "/bin", "/usr"}
 
 var (
-	localCommandDescription  = renderCommandDescription(false)
-	remoteCommandDescription = renderCommandDescription(true)
+	localCommandDescription  = renderCommandDescription(false, false)
+	remoteCommandDescription = renderCommandDescription(true, false)
+	sshCommandDescription    = renderCommandDescription(true, true)
 )
+
+// Tools can outlive a settings change within the same run.
+type WorkspaceTool struct {
+	tool.Tool
+	Devices        *device.Service
+	SSHDescription string
+}
+
+func (t WorkspaceTool) Info() model.ToolInfo {
+	info := t.Tool.Info()
+	if t.Devices.SSHEnabled() {
+		info.Description = t.SSHDescription
+	}
+	return info
+}
 
 type CommandOptions struct {
 	Remote        bool
@@ -46,15 +63,15 @@ type Command struct {
 }
 
 type commandPromptData struct {
-	Remote                       bool
+	Remote, SSH                  bool
 	LocalCommandLimit, OutputKiB int
 	LocalMinutes, RemoteMinutes  int
 	RuntimeDirs                  string
 }
 
-func renderCommandDescription(remote bool) string {
+func renderCommandDescription(remote, ssh bool) string {
 	return prompts.MustRender("tool-exec_command", commandPromptData{
-		Remote: remote, LocalCommandLimit: localCommandLimit, OutputKiB: commandOutputLimit >> 10,
+		Remote: remote, SSH: ssh, LocalCommandLimit: localCommandLimit, OutputKiB: commandOutputLimit >> 10,
 		LocalMinutes: int(commandTimeout / time.Minute), RemoteMinutes: int(remoteCommandTimeout / time.Minute),
 		RuntimeDirs: strings.Join(shellRuntimeDirs[:], ", "),
 	})
@@ -88,7 +105,7 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 		description = remoteCommandDescription
 	}
 	commands := opts.localCommands()
-	return tool.Func(tool.Definition{Name: "exec_command", Description: description, Effects: []tool.Effect{tool.EffectExecute}, Timeout: commandTimeout},
+	command := tool.Func(tool.Definition{Name: "exec_command", Description: description, Effects: []tool.Effect{tool.EffectExecute}, Timeout: commandTimeout},
 		func(ctx context.Context, in Command) (tool.Result, error) {
 			workdir := cwd()
 			if strings.HasPrefix(workdir, "sftp://") {
@@ -105,17 +122,28 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 			switch target.Scheme {
 			case "local":
 				return runBash(ctx, namespace, target.Path, in.Script, env, commands)
-			case "ssh":
+			case "ssh", "device":
 				if !opts.Remote {
-					return tool.Result{}, fmt.Errorf("SSH commands are unavailable in this workspace")
+					return tool.Result{}, fmt.Errorf("remote commands are unavailable in this workspace")
+				}
+				spec := tool.Spec{Command: in.Script, Workdir: target.Path, Env: env, Timeout: remoteCommandTimeout, MaxOutput: commandOutputLimit}
+				if target.Scheme == "device" {
+					result, err := devices.DesktopCommand(ctx, namespace.Account, target.Alias, spec)
+					if err != nil {
+						return tool.Result{}, err
+					}
+					if result.TimedOut {
+						return tool.TextResult("Command timed out\n" + result.Output), nil
+					}
+					return tool.TextResult(fmt.Sprintf("Exit %d\n%s", result.ExitCode, result.Output)), nil
 				}
 				runner, err := devices.Runner(ctx, namespace.Account, target.Alias)
 				if err != nil {
-					return tool.Result{}, err
+					return tool.Result{}, workspaceError(err)
 				}
-				process, err := runner.Start(ctx, tool.Spec{Command: in.Script, Workdir: target.Path, Env: env, Timeout: remoteCommandTimeout, MaxOutput: commandOutputLimit})
+				process, err := runner.Start(ctx, spec)
 				if err != nil {
-					return tool.Result{}, err
+					return tool.Result{}, workspaceError(err)
 				}
 				defer process.Close()
 				var output string
@@ -132,9 +160,13 @@ func CommandToolWithNamespace(namespace Namespace, devices *device.Service, cwd 
 					}
 				}
 			default:
-				return tool.Result{}, fmt.Errorf("use ssh:// for remote commands")
+				return tool.Result{}, fmt.Errorf("unsupported command workspace")
 			}
 		})
+	if opts.Remote {
+		return WorkspaceTool{Tool: command, Devices: devices, SSHDescription: sshCommandDescription}
+	}
+	return command
 }
 
 func runBash(ctx context.Context, namespace Namespace, cwd, script string, env map[string]string, commands []command.Name) (tool.Result, error) {

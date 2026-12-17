@@ -893,6 +893,10 @@ func init() {
 	desktopdeviceDescName := desktopdeviceFields[3].Descriptor()
 	// desktopdevice.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	desktopdevice.NameValidator = desktopdeviceDescName.Validators[0].(func(string) error)
+	// desktopdeviceDescEnabled is the schema descriptor for enabled field.
+	desktopdeviceDescEnabled := desktopdeviceFields[5].Descriptor()
+	// desktopdevice.DefaultEnabled holds the default value on creation for the enabled field.
+	desktopdevice.DefaultEnabled = desktopdeviceDescEnabled.Default.(bool)
 	desktoplogincodeFields := schema.DesktopLoginCode{}.Fields()
 	_ = desktoplogincodeFields
 	// desktoplogincodeDescID is the schema descriptor for id field.
@@ -1457,16 +1461,20 @@ func init() {
 	runtimesettingDescRevision := runtimesettingFields[1].Descriptor()
 	// runtimesetting.DefaultRevision holds the default value on creation for the revision field.
 	runtimesetting.DefaultRevision = runtimesettingDescRevision.Default.(int64)
+	// runtimesettingDescSSHEnabled is the schema descriptor for ssh_enabled field.
+	runtimesettingDescSSHEnabled := runtimesettingFields[3].Descriptor()
+	// runtimesetting.DefaultSSHEnabled holds the default value on creation for the ssh_enabled field.
+	runtimesetting.DefaultSSHEnabled = runtimesettingDescSSHEnabled.Default.(bool)
 	// runtimesettingDescNostrAdmission is the schema descriptor for nostr_admission field.
-	runtimesettingDescNostrAdmission := runtimesettingFields[3].Descriptor()
+	runtimesettingDescNostrAdmission := runtimesettingFields[4].Descriptor()
 	// runtimesetting.DefaultNostrAdmission holds the default value on creation for the nostr_admission field.
 	runtimesetting.DefaultNostrAdmission = runtimesettingDescNostrAdmission.Default.(int32)
 	// runtimesettingDescTickEnabled is the schema descriptor for tick_enabled field.
-	runtimesettingDescTickEnabled := runtimesettingFields[6].Descriptor()
+	runtimesettingDescTickEnabled := runtimesettingFields[7].Descriptor()
 	// runtimesetting.DefaultTickEnabled holds the default value on creation for the tick_enabled field.
 	runtimesetting.DefaultTickEnabled = runtimesettingDescTickEnabled.Default.(bool)
 	// runtimesettingDescTickIntervalNs is the schema descriptor for tick_interval_ns field.
-	runtimesettingDescTickIntervalNs := runtimesettingFields[7].Descriptor()
+	runtimesettingDescTickIntervalNs := runtimesettingFields[8].Descriptor()
 	// runtimesetting.DefaultTickIntervalNs holds the default value on creation for the tick_interval_ns field.
 	runtimesetting.DefaultTickIntervalNs = runtimesettingDescTickIntervalNs.Default.(int64)
 	sshkeyFields := schema.SSHKey{}.Fields()

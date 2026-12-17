@@ -152,7 +152,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 	if !filepath.IsAbs(req.Cwd) {
 		return nil, acp.NewInvalidParams("workspace path must be absolute")
 	}
-	workspace, err := h.resolveACPWorkspace(req.Cwd)
+	workspace, err := ResolveWorkspace(req.Cwd)
 	if err != nil {
 		return nil, err
 	}

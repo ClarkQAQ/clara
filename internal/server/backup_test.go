@@ -26,6 +26,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/auditentry"
 	"clara/internal/db/entstore"
+	"clara/internal/device"
 	"clara/internal/relay"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -56,7 +57,7 @@ func setupBackupServer(t *testing.T, db *entstore.Store, keyByte byte) (*Server,
 		t.Fatal(err)
 	}
 	t.Cleanup(routing.Close)
-	app := &Server{Auth: authentication, Blobs: objects, Relay: routing, Log: logger}
+	app := &Server{Auth: authentication, Blobs: objects, Relay: routing, Log: logger, Devices: &device.Service{DB: db}}
 	return app, app.Handler(cfg)
 }
 
@@ -154,6 +155,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := source.Auth.Settings.Update(ctx, actor, 0, func(value *runtimesettings.Values) error {
+			value.Account.SSHEnabled = true
 			value.Agent.MaxConcurrentTurns = 13
 			value.Agent.TickEnabled = false
 			value.Agent.TickInterval = 45 * time.Minute
@@ -270,7 +272,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if failed.Code != http.StatusInternalServerError {
 			t.Fatalf("injected failure = %d: %s", failed.Code, failed.Body)
 		}
-		if _, err := targetDB.Account.Get(ctx, member.ID); !ent.IsNotFound(err) || target.Auth.Settings.Agent().MaxConcurrentTurns != 3 {
+		if _, err := targetDB.Account.Get(ctx, member.ID); !ent.IsNotFound(err) || target.Auth.Settings.Agent().MaxConcurrentTurns != 3 || target.Devices.SSHEnabled() {
 			t.Fatalf("failed import published accounts or settings: %v", err)
 		}
 		if exists, err := targetDB.BillingSubscription.Query().Exist(ctx); err != nil || exists {
@@ -309,7 +311,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		}
 		readBackupTestPreview(t, backupUploadRequest(t, to, "import", targetToken, data, catalogOnly, false, catalogPreview.Fingerprint), http.StatusConflict, "backup_changed")
 
-		if restored.Reauthenticate || target.Auth.Settings.Agent() != source.Auth.Settings.Agent() {
+		if restored.Reauthenticate || target.Auth.Settings.Agent() != source.Auth.Settings.Agent() || !target.Devices.SSHEnabled() {
 			t.Fatalf("successful import did not publish settings or kept wrong authentication state: %+v", restored)
 		}
 		if value, err := target.Auth.Login(ctx, member.Email, "backup-test-password"); err != nil || value.ID != member.ID {

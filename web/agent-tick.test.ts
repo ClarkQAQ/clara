@@ -15,7 +15,7 @@ const [{runtimePatch}, {tickSchedule}] = await (async () => {
   }
 })()
 
-test('runtime settings retain an editable heartbeat interval while disabled', () => {
+test('runtime settings serialize explicit SSH and heartbeat switches while keeping the interval editable', () => {
   const form = new FormData()
   const values = {
     registration: 'on', maxConcurrentTurns: '8', quotaConcurrentTurns: '4',
@@ -24,14 +24,16 @@ test('runtime settings retain an editable heartbeat interval while disabled', ()
   }
   for (const [name, value] of Object.entries(values)) form.set(name, value)
   const patch = runtimePatch(form)
-  expect(patch.account).toStrictEqual({registration: true, nostrAdmission: undefined})
+  expect(patch.account).toStrictEqual({registration: true, sshEnabled: false, nostrAdmission: undefined})
   const disabled = create(RuntimeSettingsPatchSchema, patch)
-  expect(toJson(RuntimeSettingsPatchSchema, disabled)).toMatchObject({agent: {tickEnabled: false, tickInterval: '5400000000000ns'}})
+  expect(toJson(RuntimeSettingsPatchSchema, disabled)).toMatchObject({account: {sshEnabled: false}, agent: {tickEnabled: false, tickInterval: '5400000000000ns'}})
   form.set('tickIntervalUnit', 'ms')
   form.set('tickInterval', '0.999')
   expect(() => runtimePatch(form)).toThrow('心跳间隔超出范围')
   form.set('tickInterval', '1')
   form.set('tickEnabled', 'on')
+  form.set('sshEnabled', 'on')
+  expect(runtimePatch(form).account.sshEnabled).toBe(true)
   expect(runtimePatch(form).agent).toMatchObject({tickEnabled: true, tickInterval: '1000000ns'})
   expect(reasonMessage('duration_invalid', {field: 'tick_interval'})).toBe('心跳间隔须为带单位的正数')
   expect(reasonMessage('settings_tick_interval_invalid')).toBe('心跳间隔至少为 1 毫秒')

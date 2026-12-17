@@ -62,6 +62,7 @@ func (s *Server) UpdateRuntimeSettings(ctx context.Context, req *connect.Request
 			return nil, s.rpcError(ctx, err)
 		}
 	}
+	s.Devices.SyncSSHSettings(s.Auth.Settings)
 	if agentChanged && s.Agents != nil {
 		s.Agents.NotifyLimitsChanged()
 	}
@@ -74,6 +75,9 @@ func applyRuntimeSettings(next *runtimesettings.Values, patch *v1.RuntimeSetting
 	}
 	if value := patch.Account; value != nil {
 		next.Account.Registration = value.Registration
+		if value.SshEnabled != nil {
+			next.Account.SSHEnabled = *value.SshEnabled
+		}
 		if value.NostrAdmission != nil {
 			next.Account.NostrAdmission = runtimesettings.NostrAdmission(*value.NostrAdmission)
 		}
@@ -121,6 +125,7 @@ func (s *Server) asRuntimeSettings(value runtimesettings.Values) *v1.RuntimeSett
 		Revision: value.Revision,
 		Account: &v1.RuntimeAccountSettings{
 			Registration:   value.Account.Registration,
+			SshEnabled:     new(value.Account.SSHEnabled),
 			NostrAdmission: v1.NostrAdmission(value.Account.NostrAdmission).Enum(),
 		},
 		Agent: &v1.RuntimeAgentSettings{

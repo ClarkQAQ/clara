@@ -244,7 +244,7 @@ func (s Service) Actor(ctx context.Context, authorization, identity string) (aud
 
 func (s Service) LiveActor(ctx context.Context, authorization, identity string) (audit.Actor, error) {
 	token := strings.TrimPrefix(authorization, "Bearer ")
-	row, err := s.DB.Session.Query().Where(session.IDEQ(digest(token)), session.AccountIDEQ(identity)).Only(ctx)
+	row, err := s.DB.Session.Query().Where(session.IDEQ(digest(token)), session.AccountIDEQ(identity), session.DesktopEQ(false)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return audit.Actor{}, ErrCredentials
 	}

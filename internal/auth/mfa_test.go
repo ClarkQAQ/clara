@@ -97,7 +97,7 @@ func TestAuthenticatorLifecycle(t *testing.T) {
 		if _, err := service.ConfirmAuthenticatorSetup(ctx, bearer, setup.ID, "invalid"); !errors.Is(err, ErrMFAChallenge) {
 			t.Fatalf("used setup challenge was retained: %v", err)
 		}
-		if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, preSetupCode, testDesktopVerifier); !errors.Is(err, ErrCredentials) {
+		if _, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, preSetupCode, testDesktopVerifier, SessionClient{ID: testDesktopChallenge}); !errors.Is(err, ErrCredentials) {
 			t.Fatalf("Desktop code issued before authenticator enable was accepted: %v", err)
 		}
 		if _, err := service.AuthorizeDesktop(ctx, legacy, testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrMFAReauthRequired) {
@@ -110,7 +110,7 @@ func TestAuthenticatorLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if token, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier); err != nil || token == "" {
+		if token, err := service.ExchangeDesktopCode(ctx, testDesktopRedirect, code, testDesktopVerifier, SessionClient{ID: testDesktopChallenge}); err != nil || token == "" {
 			t.Fatalf("exchange after MFA verification: %v", err)
 		}
 		first := passwordMFAChallenge(t, service, email)

@@ -252,6 +252,12 @@ func exerciseAccountKeysAndSSHConnectionChain(t *testing.T, dsn string) {
 }
 
 func TestSSHConnectionChainCancelsStalledHandshake(t *testing.T) {
+	t.Run("caller", func(t *testing.T) { checkStalledHandshake(t, false, false) })
+	t.Run("deployment", func(t *testing.T) { checkStalledHandshake(t, true, false) })
+	t.Run("probe", func(t *testing.T) { checkStalledHandshake(t, true, true) })
+}
+
+func checkStalledHandshake(t *testing.T, disable, probe bool) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	service, _ := connectionTestService(t, "", "one")
@@ -293,6 +299,11 @@ func TestSSHConnectionChainCancelsStalledHandshake(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
+		if probe {
+			_, _, _, err := service.Probe(ctx, "one", "target")
+			done <- err
+			return
+		}
 		process, err := runner.Start(ctx, tool.Spec{Command: "echo fixture"})
 		if process != nil {
 			_ = process.Close()
@@ -309,7 +320,11 @@ func TestSSHConnectionChainCancelsStalledHandshake(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("target handshake did not start")
 	}
-	cancel()
+	if disable {
+		service.SetSSHEnabled(false)
+	} else {
+		cancel()
+	}
 	select {
 	case err := <-done:
 		if !errors.Is(err, context.Canceled) {
@@ -353,6 +368,7 @@ func connectionTestService(t *testing.T, dsn string, accounts ...string) (*devic
 	if err != nil {
 		t.Fatal(err)
 	}
+	service.SetSSHEnabled(true)
 	return service, root
 }
 

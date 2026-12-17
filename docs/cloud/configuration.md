@@ -6,6 +6,10 @@ Startup environment variables are listed in [`.env.example`](../../.env.example)
 
 In **Administration → Runtime settings**, configure account registration, Agent concurrency, the per-file size limit, and trash retention. The database stores the settings, and the audit log records changes. Shortening trash retention can expire Wiki pages and knowledge spaces that already exceed the new retention period. Ordinary files follow the expiration recorded at deletion. Environment variables configure the database connection and startup keys.
 
+Under **Account**, enable **SSH connections** to let accounts configure SSH hosts and keys and use them with Cloud Agents. SSH starts disabled. Turning it off disconnects SSH commands, SFTP transfers, probes and jump hosts immediately. A process already detached on a remote host can continue running. Desktop connections through Device Agent remain available.
+
+Open **Administration → Accounts → Manage connections** on an account to manage its keys, hosts and desktop devices. Administrators can edit saved SSH settings while SSH is off. Testing a connection requires SSH to be enabled and the account to be active. Re-enabling SSH restores access to hosts marked enabled.
+
 Under **Agent**, turn personal Agent heartbeats on or off for the whole deployment and set the interval between checks. Heartbeats start enabled with a two-hour interval. The minimum interval is 1 ms. A shorter interval brings forward scheduled checks without delaying earlier requests. A longer interval applies after the next check finishes.
 
 Disabling heartbeats stops new scheduled checks and checks triggered by follows. Running checks finish normally. Users can still chat, run automations, view activity, and edit follows. When heartbeats resume, each Agent handles overdue checks and pending follows in a single run.

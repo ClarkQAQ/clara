@@ -21,12 +21,13 @@ import (
 	corefs "clara/pkg/tool/fs"
 )
 
-type workspaceToolPromptData struct{ Remote bool }
+type workspaceToolPromptData struct{ Remote, SSH bool }
 type toolRolePromptData struct{ Resident bool }
 
 var (
 	localWorkspaceDescription  = prompts.MustRender("tool-pwd", workspaceToolPromptData{})
 	remoteWorkspaceDescription = prompts.MustRender("tool-pwd", workspaceToolPromptData{Remote: true})
+	sshWorkspaceDescription    = prompts.MustRender("tool-pwd", workspaceToolPromptData{Remote: true, SSH: true})
 	fileSendDescription        = prompts.MustRender("tool-file_send", nil)
 	fileLinkLabel              = strings.NewReplacer(
 		`\`, `\\`, `[`, `\[`, `]`, `\]`, `*`, `\*`, `_`, `\_`, "`", "\\`", `~`, `\~`,
@@ -207,15 +208,19 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 	if remote {
 		description = remoteWorkspaceDescription
 	}
-	return tool.Func(tool.Definition{Name: "pwd", Description: description, Effects: []tool.Effect{tool.EffectState}},
+	pwd := tool.Func(tool.Definition{Name: "pwd", Description: description, Effects: []tool.Effect{tool.EffectState}},
 		func(ctx context.Context, in struct {
 			Path string `json:"path,omitempty"`
 		}) (tool.Result, error) {
+			current := cwd()
 			if in.Path == "" {
-				return tool.TextResult(cwd()), nil
+				if agentfs.IsSSHWorkspace(current) && (!remote || !s.Devices.SSHEnabled()) {
+					return tool.Result{}, agentfs.ErrWorkspaceUnavailable
+				}
+				return tool.TextResult(current), nil
 			}
 			root := workspaceRoot(j.project)
-			target, err := agentfs.ResolveWorkspace(in.Path, cwd(), root)
+			target, err := agentfs.ResolveWorkspace(in.Path, current, root)
 			if err != nil {
 				return tool.Result{}, err
 			}
@@ -223,11 +228,11 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 			case "ssh":
 				target.Scheme = "sftp"
 				fallthrough
-			case "sftp":
+			case "sftp", "device":
 				if !remote {
 					return tool.Result{}, ErrInvalid
 				}
-				files, close, err := s.Devices.Files(ctx, j.account, target.Alias)
+				files, close, err := target.DeviceFiles(ctx, s.Devices, j.account)
 				if err != nil {
 					return tool.Result{}, err
 				}
@@ -260,4 +265,8 @@ func (s *Service) workspaceTool(j job, cwd func() string, set func(string), pers
 			set(value)
 			return tool.TextResult(value), nil
 		})
+	if remote {
+		return agentfs.WorkspaceTool{Tool: pwd, Devices: s.Devices, SSHDescription: sshWorkspaceDescription}
+	}
+	return pwd
 }

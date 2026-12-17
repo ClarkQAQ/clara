@@ -1,160 +1,307 @@
 package server
 
 import (
+	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
-	"clara/internal/apperror"
-	"clara/internal/auth"
 	"clara/internal/config"
 	"clara/internal/db/entstore"
+	"clara/internal/device"
+	"clara/internal/deviceagent"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/secret"
 	"clara/pkg/appwire"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/util/errs"
 	"github.com/coder/websocket"
-	"github.com/coder/websocket/wsjson"
 )
 
 func TestDesktopReverseConnection(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Setenv("SHELL", "/bin/sh")
+	}
 	forEachServerDatabase(t, func(t *testing.T, store *entstore.Store) {
-		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
-		cfg := config.Env{}
-		authentication := auth.Service{DB: store, Config: cfg}
-		site := httptest.NewServer((&Server{Auth: authentication}).Handler(cfg))
+		cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 8 << 20}
+		fixture := newLibraryFixture(t, cfg, store, 10<<20)
+		app := fixture.app
+		box, err := secret.New(app.Auth.Config.SecretsConfigKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		app.Devices, err = device.New(store, box)
+		if err != nil {
+			t.Fatal(err)
+		}
+		site := httptest.NewServer(app.Handler(app.Auth.Config))
 		defer site.Close()
-		owner := seedServerAccount(t, ctx, store, "desktop-owner@test.local", false)
-		other := seedServerAccount(t, ctx, store, "desktop-other@test.local", false)
-		browser, err := authentication.Issue(ctx, owner.ID)
-		if err != nil {
-			t.Fatal(err)
+		browser := fixture.token["one"]
+		//nolint:bodyclose // websocket.Dial owns the handshake body, including on failure.
+		conn, res, err := websocket.Dial(ctx, site.URL+"/api/desktop/connect?version=2", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + browser}}})
+		if conn != nil {
+			_ = conn.CloseNow()
 		}
-		otherBrowser, err := authentication.Issue(ctx, other.ID)
-		if err != nil {
-			t.Fatal(err)
+		if err == nil || res == nil || res.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("browser upgrade = %v, %v", res, err)
 		}
-		const redirect = "http://127.0.0.1:32123/oauth/callback"
-		const verifier = "reverse-fixture-verifier-0123456789-0123456789"
-		verifierHash := sha256.Sum256([]byte(verifier))
-		challenge := base64.RawURLEncoding.EncodeToString(verifierHash[:])
-		code, err := authentication.AuthorizeDesktop(ctx, "Bearer "+browser, redirect, challenge)
-		if err != nil {
-			t.Fatal(err)
+		for _, route := range []string{"call", "devices", "models/v1/responses", "models/v1/responses/compact"} {
+			fixture.request(t, "one", http.MethodPost, "/api/desktop/"+route, nil, http.StatusNotFound)
 		}
-		desktop, err := authentication.ExchangeDesktopCode(ctx, redirect, code, verifier)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		deviceURL := "ws" + strings.TrimPrefix(site.URL, "http") + "/api/desktop/connect?device_id=laptop&device_name="
-		dial := func(name, token string) (*websocket.Conn, *http.Response, error) {
-			return websocket.Dial(ctx, deviceURL+url.QueryEscape(name), &websocket.DialOptions{
-				HTTPHeader: http.Header{"Authorization": {"Bearer " + token}},
+		home := t.TempDir()
+		actions := make(chan deviceagent.Action, 1)
+		status := make(chan deviceagent.Status, 16)
+		start := func() func() {
+			t.Helper()
+			agent, err := deviceagent.Open(home)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runCtx, stop := context.WithCancel(ctx)
+			done := make(chan error, 1)
+			go func() {
+				done <- agent.Run(runCtx, actions, func(address string) error {
+					return authorizeTestDesktop(runCtx, app, browser, site.URL, address)
+				}, func(s deviceagent.Status) { status <- s })
+			}()
+			return sync.OnceFunc(func() {
+				stop()
+				if err := <-done; err != nil {
+					t.Error(err)
+				}
+				if err := agent.Close(); err != nil {
+					t.Error(err)
+				}
 			})
 		}
-		if conn, response, err := dial("Laptop", browser); err == nil || response == nil || response.StatusCode != http.StatusUnauthorized {
-			if conn != nil {
-				_ = conn.CloseNow()
-			}
-			t.Fatalf("browser connection = %v, %v", response, err)
-		}
-		conn, _, err := dial("Laptop", desktop)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer conn.CloseNow()
-		post := func(path, token, body string) (int, string, string, error) {
-			r, err := http.NewRequestWithContext(ctx, http.MethodPost, site.URL+"/api/desktop/"+path, strings.NewReader(body))
-			if err != nil {
-				return 0, "", "", err
-			}
-			r.Header.Set("Authorization", "Bearer "+token)
-			r.Header.Set("Content-Type", "application/json")
-			response, err := site.Client().Do(r)
-			if err != nil {
-				return 0, "", "", err
-			}
-			defer response.Body.Close()
-			raw, err := io.ReadAll(response.Body)
-			return response.StatusCode, response.Header.Get(apperror.HTTPCodeHeader), string(raw), err
-		}
-		list := func(token string) []appwire.DesktopDevice {
+		expect := func(state deviceagent.State) {
 			t.Helper()
-			status, _, raw, err := post("devices", token, "")
-			var devices appwire.DesktopDevices
-			if err != nil || status != 200 || json.Unmarshal([]byte(raw), &devices) != nil {
-				t.Fatalf("device list = %d %s, %v", status, raw, err)
+			select {
+			case s := <-status:
+				if s.State != state || s.Err != nil {
+					t.Fatalf("device status %+v, want %v", s, state)
+				}
+			case <-ctx.Done():
+				t.Fatalf("waiting for device status %v", state)
 			}
-			return devices.Devices
 		}
-		awaitDevice := func(name string, online bool) {
+		stop := start()
+		defer func() { stop() }()
+		expect(deviceagent.SignedOut)
+		actions <- deviceagent.Authorize
+		expect(deviceagent.Authorizing)
+		expect(deviceagent.Connecting)
+		expect(deviceagent.Connected)
+		list := func(actor string) []*v1.DesktopDevice {
+			t.Helper()
+			items, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, fixture.token[actor]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return items.Msg.DesktopDevices
+		}
+		await := func(online bool) *v1.DesktopDevice {
 			t.Helper()
 			for ctx.Err() == nil {
-				items := list(browser)
-				if len(items) == 1 && items[0].ID == "laptop" && items[0].Name == name && items[0].Online == online && items[0].LastSeenAt > 0 {
-					return
+				rows := list("one")
+				if len(rows) == 1 && rows[0].Online == online {
+					return rows[0]
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			t.Fatal("desktop did not reach the expected connection state")
+			t.Fatalf("waiting for desktop online=%t", online)
+			return nil
 		}
-		awaitDevice("Laptop", true)
-		if devices := list(otherBrowser); len(devices) != 0 {
-			t.Fatalf("saw another account's devices: %+v", devices)
+		d := await(true)
+		if d.Id == "" || d.Name == "" || d.SessionId == "" || d.LastSeenAt == 0 || !d.Enabled || len(list("two")) != 0 {
+			t.Fatalf("unexpected desktop %v", d)
 		}
-		const request = `{"device_id":"laptop","request_id":"req-1","method":"history","params":{"session_id":"local"}}`
-		if status, reason, _, err := post("call", otherBrowser, request); err != nil || status != http.StatusServiceUnavailable || reason != "device_offline" {
-			t.Fatalf("cross-account call = %d %s, %v", status, reason, err)
+		change := func(actor string, on bool) error {
+			_, err := app.SetDesktopDeviceEnabled(ctx, preferenceRequest(&v1.SetDesktopDeviceEnabledRequest{Id: d.Id, Enabled: on}, fixture.token[actor]))
+			return err
 		}
-		if status, reason, _, err := post("call", browser, strings.Replace(request, "history", "config/setup", 1)); err != nil || status != http.StatusBadRequest || reason != "desktop_request_invalid" {
-			t.Fatalf("unrecognized local method = %d %s, %v", status, reason, err)
+		if err := change("two", false); err == nil {
+			t.Fatal("another account changed the connection")
 		}
-
-		peerResult := make(chan error, 1)
-		go func() {
-			var message appwire.DesktopEnvelope
-			if err := wsjson.Read(ctx, conn, &message); err != nil {
-				peerResult <- err
-				return
-			}
-			if message.Version != appwire.DesktopVersion || message.Method != "history" || message.ID != "req-1" || string(message.Params) != `{"session_id":"local"}` {
-				t.Errorf("relayed frame = %+v", message)
-			}
-			peerResult <- wsjson.Write(ctx, conn, appwire.DesktopEnvelope{Version: appwire.DesktopVersion, ID: message.ID,
-				Result: json.RawMessage(`{"turns":[]}`)})
-		}()
-		if status, _, body, err := post("call", browser, request); err != nil || status != http.StatusOK || body != `{"turns":[]}` {
-			t.Fatalf("desktop response = %d %s, %v", status, body, err)
+		if _, _, err := app.Devices.DesktopFiles("two", d.Id); err == nil {
+			t.Fatal("another account accessed files")
 		}
-		if err := <-peerResult; err != nil {
-			t.Fatal(err)
+		root := filepath.ToSlash(t.TempDir())
+		if runtime.GOOS == "windows" {
+			// Directory listings must keep the drive spelling used by the caller.
+			root = "/" + strings.ToLower(root[:1]) + root[1:]
 		}
-		if err := conn.CloseNow(); err != nil {
-			t.Fatal(err)
-		}
-		awaitDevice("Laptop", false)
-		if status, reason, _, err := post("call", browser, request); err != nil || status != http.StatusServiceUnavailable || reason != "device_offline" {
-			t.Fatalf("offline desktop call = %d %s, %v", status, reason, err)
-		}
-		renamed, _, err := dial("Work Laptop", desktop)
+		files, closeFiles, err := app.Devices.DesktopFiles("one", d.Id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer renamed.CloseNow()
-		awaitDevice("Work Laptop", true)
-		if err := authentication.Revoke(ctx, "Bearer "+desktop); err != nil {
+		defer closeFiles()
+		checkDesktopFiles(t, ctx, files, corefs.Path(root))
+		run := func(ctx context.Context, cmd string) (tool.CommandResult, error) {
+			return app.Devices.DesktopCommand(ctx, "one", d.Id, tool.Spec{Command: cmd, Workdir: root, Timeout: time.Minute, MaxOutput: 64 << 10})
+		}
+		if result, err := run(ctx, "echo device-test"); err != nil || result.ExitCode != 0 || !strings.Contains(result.Output, "device-test") {
+			t.Fatalf("device command %+v %v", result, err)
+		}
+		if runtime.GOOS != "windows" {
+			command, abort := context.WithCancel(ctx)
+			wait := make(chan error, 1)
+			go func() { _, err := run(command, "echo $$ > pid && mv pid started && exec sleep 20"); wait <- err }()
+			for ctx.Err() == nil {
+				if _, err := os.Stat(filepath.Join(root, "started")); err == nil {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			abort()
+			if err := <-wait; !errors.Is(err, context.Canceled) {
+				t.Fatalf("cancelled command = %v", err)
+			}
+			// The remote process must also stop before the connection is paused.
+			check := `pid=$(cat started) || exit 1
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  kill -0 "$pid" 2>/dev/null || exit 0
+  sleep 0.1
+done
+exit 1`
+			if result, err := run(ctx, check); err != nil || result.ExitCode != 0 {
+				t.Fatalf("checking cancelled process: %+v, %v", result, err)
+			}
+		}
+		if err := change("one", false); err != nil {
 			t.Fatal(err)
 		}
-		if status, reason, _, err := post("call", browser, request); err != nil || status != http.StatusServiceUnavailable || reason != "device_offline" {
-			t.Fatalf("revoked desktop call = %d %s, %v", status, reason, err)
+		expect(deviceagent.Paused)
+		if _, err := files.Stat(ctx, corefs.Path(root)); err == nil {
+			t.Fatal("paused file operations still available")
 		}
-		awaitDevice("Work Laptop", false)
+		stop()
+		if await(false).Enabled {
+			t.Fatal("pause was lost on disconnect")
+		}
+		stop = start()
+		expect(deviceagent.Connecting)
+		expect(deviceagent.Paused)
+		if await(true).Enabled {
+			t.Fatal("pause was lost on reconnect")
+		}
+		if _, err := run(ctx, "echo blocked"); err == nil {
+			t.Fatal("paused command allowed")
+		}
+		if err := change("one", true); err != nil {
+			t.Fatal(err)
+		}
+		expect(deviceagent.Connected)
+		if _, err := run(ctx, "echo resumed"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := app.RevokeSession(ctx, preferenceRequest(&v1.RevokeSessionRequest{Id: d.SessionId}, browser)); err != nil {
+			t.Fatal(err)
+		}
+		expect(deviceagent.SignedOut)
+		if len(list("one")) != 0 {
+			t.Fatal("revoked connection still listed")
+		}
+		if _, err := run(ctx, "echo revoked"); err == nil {
+			t.Fatal("revoked connection still available")
+		}
+		body, err := os.ReadFile(filepath.Join(home, "state.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var state struct{ Token string }
+		if json.Unmarshal(body, &state) != nil || state.Token != "" {
+			t.Fatal("revoked credential still present")
+		}
 	})
+}
+
+func checkDesktopFiles(t *testing.T, ctx context.Context, files corefs.FS, root corefs.Path) {
+	t.Helper()
+	folder := root + "/nested"
+	if err := files.MkdirAll(ctx, folder, 0755); err != nil {
+		t.Fatal(err)
+	}
+	name := folder + "/large file.bin"
+	data := bytes.Repeat([]byte{0x00, 0xff, 0x1c}, appwire.DesktopChunkSize+1)
+	if _, err := files.WriteFile(ctx, name, data, corefs.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := files.WriteFile(ctx, name, nil, corefs.WriteOptions{}); !errs.IsCode(err, errs.CodeConflict) {
+		t.Fatalf("overwrite conflict = %v", err)
+	}
+	if rows, err := files.ReadDir(ctx, folder); err != nil || len(rows) != 1 || rows[0].Path != name || rows[0].Size != int64(len(data)) {
+		t.Fatalf("listing %v %v", rows, err)
+	}
+	if got, err := files.ReadAt(ctx, name, 2, appwire.DesktopChunkSize+1); err != nil || !bytes.Equal(got, data[2:appwire.DesktopChunkSize+3]) {
+		t.Fatalf("read range %d %v", len(got), err)
+	}
+	if err := files.Rename(ctx, name, folder+"/moved"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := files.Open(ctx, folder+"/moved")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	if got, err := io.ReadAll(r); err != nil || !bytes.Equal(got, data) {
+		t.Fatalf("read %d %v", len(got), err)
+	}
+	if err := files.Remove(ctx, folder, corefs.RemoveOptions{Recursive: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := files.Stat(ctx, folder); !errs.IsCode(err, errs.CodeNotFound) {
+		t.Fatalf("removed file = %v", err)
+	}
+}
+
+func authorizeTestDesktop(ctx context.Context, app *Server, browser, instance, address string) error {
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	form := url.Values{"instance": {instance}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	resp.Body.Close()
+	target, err := resp.Location()
+	if err != nil {
+		return err
+	}
+	q := target.Query()
+	code, err := app.Auth.AuthorizeDesktop(ctx, "Bearer "+browser, q.Get("redirect_uri"), q.Get("code_challenge"))
+	if err != nil {
+		return err
+	}
+	callback := q.Get("redirect_uri") + "?" + url.Values{"code": {code}, "state": {q.Get("state")}}.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, callback, nil)
+	if err != nil {
+		return err
+	}
+	// The callback waits for the controller to complete the token exchange.
+	go func() {
+		result, err := client.Do(req)
+		if err == nil {
+			result.Body.Close()
+		}
+	}()
+	return nil
 }

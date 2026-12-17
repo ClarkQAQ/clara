@@ -24,6 +24,7 @@ func (DesktopDevice) Fields() []ent.Field {
 		field.String("device_id").NotEmpty(),
 		field.String("name").NotEmpty(),
 		field.Int64("last_seen_at"),
+		field.Bool("enabled").Default(true),
 	}
 }
 

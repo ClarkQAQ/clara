@@ -10,13 +10,15 @@ enum NostrAdmission {
   NOSTR_ADMISSION_PHONE_VERIFIED = 2;
 }
 
-// RuntimeAccountSettings configures account registration and Nostr admission.
+// RuntimeAccountSettings configures registration, Nostr admission and SSH access.
 message RuntimeAccountSettings {
   bool registration = 1;
   reserved 2;
   reserved "session_ttl";
   // Omit in an update to preserve the current requirement.
   optional NostrAdmission nostr_admission = 3;
+  // Omit in an update to preserve the current deployment setting.
+  optional bool ssh_enabled = 4;
 }
 
 // RuntimeAgentSettings configures concurrency and personal Agent heartbeats.

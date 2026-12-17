@@ -46,6 +46,20 @@ func (_c *DesktopDeviceCreate) SetLastSeenAt(v int64) *DesktopDeviceCreate {
 	return _c
 }
 
+// SetEnabled sets the "enabled" field.
+func (_c *DesktopDeviceCreate) SetEnabled(v bool) *DesktopDeviceCreate {
+	_c.mutation.SetEnabled(v)
+	return _c
+}
+
+// SetNillableEnabled sets the "enabled" field if the given value is not nil.
+func (_c *DesktopDeviceCreate) SetNillableEnabled(v *bool) *DesktopDeviceCreate {
+	if v != nil {
+		_c.SetEnabled(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *DesktopDeviceCreate) SetID(v int64) *DesktopDeviceCreate {
 	_c.mutation.SetID(v)
@@ -64,6 +78,7 @@ func (_c *DesktopDeviceCreate) Mutation() *DesktopDeviceMutation {
 
 // Save creates the DesktopDevice in the database.
 func (_c *DesktopDeviceCreate) Save(ctx context.Context) (*DesktopDevice, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -86,6 +101,14 @@ func (_c *DesktopDeviceCreate) Exec(ctx context.Context) error {
 func (_c *DesktopDeviceCreate) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
 		panic(err)
+	}
+}
+
+// defaults sets the default values of the builder before save.
+func (_c *DesktopDeviceCreate) defaults() {
+	if _, ok := _c.mutation.Enabled(); !ok {
+		v := desktopdevice.DefaultEnabled
+		_c.mutation.SetEnabled(v)
 	}
 }
 
@@ -112,6 +135,9 @@ func (_c *DesktopDeviceCreate) check() error {
 	}
 	if _, ok := _c.mutation.LastSeenAt(); !ok {
 		return &ValidationError{Name: "last_seen_at", err: errors.New(`ent: missing required field "DesktopDevice.last_seen_at"`)}
+	}
+	if _, ok := _c.mutation.Enabled(); !ok {
+		return &ValidationError{Name: "enabled", err: errors.New(`ent: missing required field "DesktopDevice.enabled"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "DesktopDevice.account"`)}
@@ -160,6 +186,10 @@ func (_c *DesktopDeviceCreate) createSpec() (*DesktopDevice, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.LastSeenAt(); ok {
 		_spec.SetField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)
 		_node.LastSeenAt = value
+	}
+	if value, ok := _c.mutation.Enabled(); ok {
+		_spec.SetField(desktopdevice.FieldEnabled, field.TypeBool, value)
+		_node.Enabled = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -284,6 +314,18 @@ func (u *DesktopDeviceUpsert) AddLastSeenAt(v int64) *DesktopDeviceUpsert {
 	return u
 }
 
+// SetEnabled sets the "enabled" field.
+func (u *DesktopDeviceUpsert) SetEnabled(v bool) *DesktopDeviceUpsert {
+	u.Set(desktopdevice.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *DesktopDeviceUpsert) UpdateEnabled() *DesktopDeviceUpsert {
+	u.SetExcluded(desktopdevice.FieldEnabled)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -395,6 +437,20 @@ func (u *DesktopDeviceUpsertOne) UpdateLastSeenAt() *DesktopDeviceUpsertOne {
 	})
 }
 
+// SetEnabled sets the "enabled" field.
+func (u *DesktopDeviceUpsertOne) SetEnabled(v bool) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertOne) UpdateEnabled() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
 // Exec executes the query.
 func (u *DesktopDeviceUpsertOne) Exec(ctx context.Context) error {
 	if len(u.create.conflict) == 0 {
@@ -447,6 +503,7 @@ func (_c *DesktopDeviceCreateBulk) Save(ctx context.Context) ([]*DesktopDevice, 
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*DesktopDeviceMutation)
 				if !ok {
@@ -668,6 +725,20 @@ func (u *DesktopDeviceUpsertBulk) AddLastSeenAt(v int64) *DesktopDeviceUpsertBul
 func (u *DesktopDeviceUpsertBulk) UpdateLastSeenAt() *DesktopDeviceUpsertBulk {
 	return u.Update(func(s *DesktopDeviceUpsert) {
 		s.UpdateLastSeenAt()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *DesktopDeviceUpsertBulk) SetEnabled(v bool) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertBulk) UpdateEnabled() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateEnabled()
 	})
 }
 

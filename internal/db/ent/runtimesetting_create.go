@@ -42,6 +42,20 @@ func (_c *RuntimeSettingCreate) SetRegistration(v bool) *RuntimeSettingCreate {
 	return _c
 }
 
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (_c *RuntimeSettingCreate) SetSSHEnabled(v bool) *RuntimeSettingCreate {
+	_c.mutation.SetSSHEnabled(v)
+	return _c
+}
+
+// SetNillableSSHEnabled sets the "ssh_enabled" field if the given value is not nil.
+func (_c *RuntimeSettingCreate) SetNillableSSHEnabled(v *bool) *RuntimeSettingCreate {
+	if v != nil {
+		_c.SetSSHEnabled(*v)
+	}
+	return _c
+}
+
 // SetNostrAdmission sets the "nostr_admission" field.
 func (_c *RuntimeSettingCreate) SetNostrAdmission(v int32) *RuntimeSettingCreate {
 	_c.mutation.SetNostrAdmission(v)
@@ -195,6 +209,10 @@ func (_c *RuntimeSettingCreate) defaults() {
 		v := runtimesetting.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
+	if _, ok := _c.mutation.SSHEnabled(); !ok {
+		v := runtimesetting.DefaultSSHEnabled
+		_c.mutation.SetSSHEnabled(v)
+	}
 	if _, ok := _c.mutation.NostrAdmission(); !ok {
 		v := runtimesetting.DefaultNostrAdmission
 		_c.mutation.SetNostrAdmission(v)
@@ -216,6 +234,9 @@ func (_c *RuntimeSettingCreate) check() error {
 	}
 	if _, ok := _c.mutation.Registration(); !ok {
 		return &ValidationError{Name: "registration", err: errors.New(`ent: missing required field "RuntimeSetting.registration"`)}
+	}
+	if _, ok := _c.mutation.SSHEnabled(); !ok {
+		return &ValidationError{Name: "ssh_enabled", err: errors.New(`ent: missing required field "RuntimeSetting.ssh_enabled"`)}
 	}
 	if _, ok := _c.mutation.NostrAdmission(); !ok {
 		return &ValidationError{Name: "nostr_admission", err: errors.New(`ent: missing required field "RuntimeSetting.nostr_admission"`)}
@@ -299,6 +320,10 @@ func (_c *RuntimeSettingCreate) createSpec() (*RuntimeSetting, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 		_node.Registration = value
+	}
+	if value, ok := _c.mutation.SSHEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldSSHEnabled, field.TypeBool, value)
+		_node.SSHEnabled = value
 	}
 	if value, ok := _c.mutation.NostrAdmission(); ok {
 		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
@@ -435,6 +460,18 @@ func (u *RuntimeSettingUpsert) SetRegistration(v bool) *RuntimeSettingUpsert {
 // UpdateRegistration sets the "registration" field to the value that was provided on create.
 func (u *RuntimeSettingUpsert) UpdateRegistration() *RuntimeSettingUpsert {
 	u.SetExcluded(runtimesetting.FieldRegistration)
+	return u
+}
+
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (u *RuntimeSettingUpsert) SetSSHEnabled(v bool) *RuntimeSettingUpsert {
+	u.Set(runtimesetting.FieldSSHEnabled, v)
+	return u
+}
+
+// UpdateSSHEnabled sets the "ssh_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsert) UpdateSSHEnabled() *RuntimeSettingUpsert {
+	u.SetExcluded(runtimesetting.FieldSSHEnabled)
 	return u
 }
 
@@ -746,6 +783,20 @@ func (u *RuntimeSettingUpsertOne) SetRegistration(v bool) *RuntimeSettingUpsertO
 func (u *RuntimeSettingUpsertOne) UpdateRegistration() *RuntimeSettingUpsertOne {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateRegistration()
+	})
+}
+
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (u *RuntimeSettingUpsertOne) SetSSHEnabled(v bool) *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetSSHEnabled(v)
+	})
+}
+
+// UpdateSSHEnabled sets the "ssh_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertOne) UpdateSSHEnabled() *RuntimeSettingUpsertOne {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateSSHEnabled()
 	})
 }
 
@@ -1261,6 +1312,20 @@ func (u *RuntimeSettingUpsertBulk) SetRegistration(v bool) *RuntimeSettingUpsert
 func (u *RuntimeSettingUpsertBulk) UpdateRegistration() *RuntimeSettingUpsertBulk {
 	return u.Update(func(s *RuntimeSettingUpsert) {
 		s.UpdateRegistration()
+	})
+}
+
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (u *RuntimeSettingUpsertBulk) SetSSHEnabled(v bool) *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.SetSSHEnabled(v)
+	})
+}
+
+// UpdateSSHEnabled sets the "ssh_enabled" field to the value that was provided on create.
+func (u *RuntimeSettingUpsertBulk) UpdateSSHEnabled() *RuntimeSettingUpsertBulk {
+	return u.Update(func(s *RuntimeSettingUpsert) {
+		s.UpdateSSHEnabled()
 	})
 }
 

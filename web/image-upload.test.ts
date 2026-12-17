@@ -14,7 +14,7 @@ test('preserves supported input bytes and identifies images without browser MIME
   expect(await prepareImageUpload(input, 'cloud-chat')).toBe(input)
 
   const unnamed = new File([png], 'screenshot')
-  const identified = await prepareImageUpload(unnamed, 'desktop-chat', undefined, true)
+  const identified = await prepareImageUpload(unnamed, 'cloud-chat')
   expect([identified.name, identified.type, new Uint8Array(await identified.arrayBuffer())]).toEqual(['screenshot.png', 'image/png', png])
 
   const tiff = new Uint8Array([0x49, 0x49, 0x2a, 0, 8, 0, 0, 0])
@@ -37,7 +37,6 @@ test('converts unsupported image variants according to the upload destination', 
   await withCanvas(255, async () => {
     expect((await prepareImageUpload(apng, 'cloud-chat')).name).toBe('loop.jpg')
     expect((await prepareImageUpload(webp, 'cloud-chat')).name).toBe('loop.jpg')
-    expect((await prepareImageUpload(gif, 'desktop-chat')).name).toBe('loop.jpg')
   })
 })
 

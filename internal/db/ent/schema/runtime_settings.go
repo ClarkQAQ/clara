@@ -22,6 +22,7 @@ func (RuntimeSetting) Fields() []ent.Field {
 		field.Int64("id").StorageKey("singleton"),
 		field.Int64("revision").Default(0),
 		field.Bool("registration"),
+		field.Bool("ssh_enabled").Default(false),
 		field.Int32("nostr_admission").Default(0),
 		field.Int("max_concurrent_turns"),
 		field.Int("quota_concurrent_turns"),

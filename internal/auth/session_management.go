@@ -151,6 +151,17 @@ func (s Service) RevokeSession(ctx context.Context, actor audit.Actor, key strin
 	})
 }
 
+// RevokeDesktopSession targets the exact desktop sign-in shown to the administrator.
+func (s Service) RevokeDesktopSession(ctx context.Context, actor audit.Actor, accountID, key string) error {
+	return s.write(ctx, func(tx *ent.Tx) error {
+		row, err := tx.Session.Query().Where(session.IDEQ(key), session.AccountIDEQ(accountID), session.DesktopEQ(true)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		return revokeSessionRow(ctx, tx, actor, row)
+	})
+}
+
 func (s Service) RevokeSignInSession(ctx context.Context, authorization, key string) error {
 	if err := s.checkSessionAdmission(ctx, sessionDigest(authorization)); err != nil {
 		return err
@@ -172,7 +183,11 @@ func revokeSession(ctx context.Context, tx *ent.Tx, actor audit.Actor, key strin
 	if err != nil {
 		return err
 	}
-	if err := tx.Session.DeleteOneID(key).Exec(ctx); err != nil {
+	return revokeSessionRow(ctx, tx, actor, row)
+}
+
+func revokeSessionRow(ctx context.Context, tx *ent.Tx, actor audit.Actor, row *ent.Session) error {
+	if err := tx.Session.DeleteOneID(row.ID).Exec(ctx); err != nil {
 		return err
 	}
 	if row.OriginID == "" && row.ClientID != "" {
@@ -181,8 +196,12 @@ func revokeSession(ctx context.Context, tx *ent.Tx, actor audit.Actor, key strin
 		}
 	}
 	ctx = audit.WithSessionClient(ctx, audit.ClientForSession(row))
-	return audit.Record(ctx, tx, actor, "account.session.revoke", actor.Identity,
-		map[string]bool{"active": true}, map[string]bool{"active": false}, nil)
+	var details any
+	if row.Desktop {
+		details = map[string]string{"device_id": row.ClientID}
+	}
+	return audit.Record(ctx, tx, actor, "account.session.revoke", row.AccountID,
+		map[string]bool{"active": true}, map[string]bool{"active": false}, details)
 }
 
 func (s Service) RevokeAllSessions(ctx context.Context, authorization string) error {

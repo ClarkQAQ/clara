@@ -189,6 +189,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err != nil {
 		return err
 	}
+	devices.SetSSHEnabled(settings.Account().SSHEnabled)
+	defer devices.SetSSHEnabled(false)
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
 	agents := agent.New(database, objects, devices, nil, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings

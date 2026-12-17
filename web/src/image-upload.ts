@@ -2,7 +2,7 @@ import { DisplayError } from './errors'
 
 export const imageUploadAccept = 'image/*,.avif,.heic,.heif,.heics,.heifs,.tif,.tiff,.jxl'
 
-type UploadDestination = 'cloud-chat' | 'desktop-chat' | 'wiki' | 'avatar' | 'sticker'
+type UploadDestination = 'cloud-chat' | 'wiki' | 'avatar' | 'sticker'
 type ImageLimits = {maxBytes?: number; maxDimension?: number; maxPixels?: number}
 
 const commonTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
@@ -17,8 +17,6 @@ const extensionByMime: Record<string, string> = {
 }
 const limits: Record<UploadDestination, ImageLimits> = {
   'cloud-chat': {maxBytes: 16 << 20, maxPixels: 16_000_000},
-  // The Desktop ACP input limit is 16 MiB of base64 per image.
-  'desktop-chat': {maxBytes: 12 << 20, maxPixels: 64_000_000},
   wiki: {},
   avatar: {maxBytes: 5 << 20, maxDimension: 4096},
   sticker: {maxDimension: 8192, maxPixels: 32 << 20},
@@ -38,10 +36,10 @@ export async function prepareImageUpload(file: File, destination: UploadDestinat
     return file
   }
 
-  const chat = destination === 'cloud-chat' || destination === 'desktop-chat'
-  const supported = commonTypes.has(mime) || (chat && mime === 'image/bmp') || (destination === 'cloud-chat' && mime === 'image/tiff')
+  const chat = destination === 'cloud-chat'
+  const supported = commonTypes.has(mime) || (chat && (mime === 'image/bmp' || mime === 'image/tiff'))
   if (detected && supported) {
-    const animated = chat && await isUnsupportedAnimation(file, mime, prefix, destination === 'desktop-chat')
+    const animated = chat && await isUnsupportedAnimation(file, mime, prefix)
     signal?.throwIfAborted()
     if (!animated) return withImageType(file, mime)
   }
@@ -90,7 +88,7 @@ function imageType(data: Uint8Array): string | undefined {
   }
 }
 
-async function isUnsupportedAnimation(file: File, mime: string, prefix: Uint8Array, desktop: boolean) {
+async function isUnsupportedAnimation(file: File, mime: string, prefix: Uint8Array) {
   switch (mime) {
     case 'image/png': {
       const chunks = new DataView(await file.arrayBuffer())
@@ -104,37 +102,9 @@ async function isUnsupportedAnimation(file: File, mime: string, prefix: Uint8Arr
     }
     case 'image/webp':
       return String.fromCharCode(...prefix.subarray(12, 16)) === 'VP8X' && (prefix[20] & 0x02) !== 0
-    case 'image/gif':
-      return desktop && hasMultipleGIFFrames(new Uint8Array(await file.arrayBuffer()))
     default:
       return false
   }
-}
-
-function gifColorTableSize(flags: number) {
-  return flags & 0x80 ? 3 * (2 << (flags & 7)) : 0
-}
-
-function hasMultipleGIFFrames(data: Uint8Array) {
-  let offset = 13 + gifColorTableSize(data[10])
-  let frames = 0
-  while (offset < data.length) {
-    const block = data[offset++]
-    if (block === 0x2c) {
-      if (++frames === 2) return true
-      offset += 10 + gifColorTableSize(data[offset + 8])
-    } else if (block === 0x21) {
-      offset++
-    } else {
-      return false
-    }
-    while (offset < data.length) {
-      const size = data[offset++]
-      if (!size) break
-      offset += size
-    }
-  }
-  return false
 }
 
 async function decodeImage(file: Blob, signal?: AbortSignal) {

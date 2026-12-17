@@ -200,6 +200,9 @@ func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
 		}
 	}
 	return window.Without(func(f prompt.Fragment) bool {
+		if !p.ssh && sshWorkspaceFragment(f) {
+			return true
+		}
 		switch f.Kind {
 		case memoryFragmentKind:
 			return p.noMemory
@@ -219,6 +222,25 @@ func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
 		}
 		return false
 	})
+}
+
+// Only discard host-generated workspace guidance, never account instructions or history.
+func sshWorkspaceFragment(f prompt.Fragment) bool {
+	switch f.Kind {
+	case "environment":
+		return f.Source == "cwd" && agentfs.IsSSHWorkspace(f.Text) ||
+			f.Source == "shell" && strings.Contains(f.Text, "SSH")
+	case "permissions_instructions", "workspace_updates", "tool_workflow":
+		if f.Source != "clara-cloud" {
+			return false
+		}
+	default:
+		if f.Source != "prompt" {
+			return false
+		}
+	}
+	return strings.Contains(f.Text, "sftp://") || strings.Contains(f.Text, "ssh://") ||
+		strings.Contains(f.Text, "SSH") || strings.Contains(f.Text, "SFTP")
 }
 
 func (p requestPrompt) approvedPlanInHistory(history []model.Message) bool {

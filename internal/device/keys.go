@@ -56,9 +56,13 @@ func (s *Service) CreateKey(ctx context.Context, accountID, name string) (*ent.S
 		return nil, fmt.Errorf("%w: invalid SSH key name", ErrInvalid)
 	}
 	var key *ent.SSHKey
-	err := s.write(ctx, accountID, func(tx *ent.Tx) error {
+	details := map[string]any{"name": name}
+	err := s.change(ctx, accountID, "account.ssh_key.create", details, func(tx *ent.Tx) error {
 		var err error
 		key, err = s.createKey(ctx, tx, accountID, name)
+		if err == nil {
+			details["key_id"] = key.ID
+		}
 		return err
 	})
 	return key, err
@@ -97,7 +101,7 @@ func (s *Service) DeleteKey(ctx context.Context, accountID, keyID string) error 
 	if keyID == "" {
 		return fmt.Errorf("%w: missing SSH key ID", ErrInvalid)
 	}
-	return s.write(ctx, accountID, func(tx *ent.Tx) error {
+	return s.change(ctx, accountID, "account.ssh_key.delete", map[string]any{"key_id": keyID}, func(tx *ent.Tx) error {
 		inUse, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.KeyIDEQ(keyID)).Exist(ctx)
 		if err != nil {
 			return err

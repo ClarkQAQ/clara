@@ -1,5 +1,4 @@
 import { createContext, useContext } from 'react'
-import type { DesktopImage, DesktopSession, DesktopWorkspaceID } from './desktop-api'
 import { isInlinePart, legacyParts, type InlinePart } from './composer-content'
 import type { KnowledgeChatReference } from './knowledge-chat-context'
 import type { Conversation } from './rpc/cloud/v1/conversations_pb'
@@ -50,13 +49,10 @@ export class ComposerDraft {
   private listeners = new Set<() => void>()
   restoreFocus = false
   readonly selection: {current: {from: number; to: number} | undefined} = {current: undefined}
-  readonly images = new Map<string, DesktopImage>()
-  plan?: boolean
   retry?: {requestId: string; draftKey: string; modeKey: string; contextQueue: boolean; knowledgeContext?: KnowledgeChatReference}
   cloudCreation?: {projectId: string; requestId: string; conversation?: Conversation; planMode?: boolean; temporaryPersonalization?: boolean}
-  localCreation?: {workspace: DesktopWorkspaceID; id: string; plan: boolean; session?: DesktopSession}
 
-  constructor(private readonly key?: string, private readonly device = false) {
+  constructor(private readonly key?: string) {
     this.content = key ? readContent(key) : emptyContent()
   }
 
@@ -79,7 +75,7 @@ export class ComposerDraft {
       const {attachments, ...rest} = this.content
       const saved = {
         ...rest,
-        attachments: this.device ? [] : attachments.map(({path, name, directory, staged, mime}) => ({path, name, directory, staged, mime})),
+        attachments: attachments.map(({path, name, directory, staged, mime}) => ({path, name, directory, staged, mime})),
       }
       try {
         if (hasContent(saved)) localStorage.setItem(this.key, JSON.stringify(saved))
@@ -96,20 +92,17 @@ export class ComposerDraft {
   clear(submitted = this.content) {
     if (submitted !== this.content) return
     this.selection.current = undefined
-    this.images.clear()
-    this.plan = undefined
     this.cloudCreation = undefined
-    this.localCreation = undefined
     this.edit({...emptyContent(), quote: undefined, knowledgeContext: undefined})
   }
 }
 
 export function createComposerDrafts(account: string) {
   const drafts = new Map<string, ComposerDraft>()
-  function get(scope: string, device = false) {
+  function get(scope: string) {
     let draft = drafts.get(scope)
     if (!draft) {
-      draft = new ComposerDraft('clara.composer-draft.' + account + '.' + scope, device)
+      draft = new ComposerDraft('clara.composer-draft.' + account + '.' + scope)
       drafts.set(scope, draft)
     }
     return draft
@@ -121,7 +114,6 @@ export function createComposerDrafts(account: string) {
       return get('space:' + source.spaceId + ':page:' + source.pageId)
     },
     conversation: (id: string) => get('chat:' + id),
-    device: (id: string, session?: string) => get('device:' + id + (session ? ':session:' + session : ':home'), true),
   }
 }
 

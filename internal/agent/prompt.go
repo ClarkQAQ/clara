@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -45,6 +46,7 @@ type requestPrompt struct {
 	fragments                []prompt.Fragment
 	inputs                   []prompt.InputSnapshot
 	resident                 bool
+	ssh                      bool
 	noMemory                 bool
 	privateImage             bool
 	conversation, approvedID string
@@ -189,8 +191,9 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		roots = append(roots, "local://"+agentfs.MemoryPath, "local://"+agentfs.IndexRoot)
 	}
 	remote := (!role.subagent() || role == generalRole || role == verifierRole || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
+	ssh := remote && s.Devices.SSHEnabled()
 	hasDevices := false
-	if remote {
+	if ssh {
 		aliases, err := s.Devices.EnabledAliases(ctx, j.account)
 		if err != nil {
 			return requestPrompt{}, err
@@ -199,6 +202,25 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			roots = append(roots, "sftp://"+alias+"/")
 		}
 		hasDevices = len(aliases) > 0
+	}
+	if remote {
+		desktops, err := s.Devices.Desktops(ctx, j.account)
+		if err != nil {
+			return requestPrompt{}, err
+		}
+		for _, d := range desktops {
+			if !d.Enabled || !d.Online {
+				continue
+			}
+			hasDevices = true
+			target := agentfs.Target{Scheme: "device", Alias: d.ID, Path: "/"}
+			roots = append(roots, target.String())
+			target.Path = d.Home
+			description := fmt.Sprintf("Device %q (%s, %s) home %s", d.Name, d.Platform, d.Shell, target.String())
+			fragment := liveFragment(developerPolicy("connected_device", description))
+			fragment.Scope = d.ID
+			fragments = append(fragments, fragment)
+		}
 		if hasDevices {
 			access += "_and_authorized_devices"
 		}
@@ -220,6 +242,10 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			return requestPrompt{}, err
 		}
 	}
+	if !ssh && agentfs.IsSSHWorkspace(cwd) {
+		// Keep the real cwd for tool resolution until an explicit directory change.
+		cwd = agentfs.ErrWorkspaceUnavailable.Error()
+	}
 	environment := prompt.Environment{Cwd: cwd, Shell: shell, WorkspaceRoots: roots, FileSystemAccess: access}
 	fragments = append(fragments, environment.Fragments()...)
 	if s.Calendar != nil && promptToolDescription(tools, calendarListToolName) != "" {
@@ -229,7 +255,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		}
 		fragments = append(fragments, developerPolicy("calendar_instructions", policy))
 	}
-	result, err := assemblePrompt(j, role, mode, command, tools, fragments, remote)
+	result, err := assemblePrompt(j, role, mode, command, tools, fragments, remote, ssh)
 	if err != nil {
 		return requestPrompt{}, err
 	}
@@ -291,10 +317,10 @@ func promptToolDescription(tools []tool.Tool, name string) string {
 	return ""
 }
 
-func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, remote bool) (requestPrompt, error) {
+func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, tools []tool.Tool, fragments []prompt.Fragment, remote, ssh bool) (requestPrompt, error) {
 	data := struct {
 		Resident          bool
-		Remote            bool
+		Remote, SSH       bool
 		ReadOnly, CanCopy bool
 		ProjectWorkspace  bool
 		Project           bool
@@ -302,7 +328,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		MemoryFiles       bool
 		Command, Pwd      string
 	}{
-		Resident: role == residentRole, Remote: remote,
+		Resident: role == residentRole, Remote: remote, SSH: ssh,
 		ReadOnly: role.subagent() && role != generalRole && mode != prompt.Plan, CanCopy: promptToolDescription(tools, "copy") != "",
 		ProjectWorkspace: workspaceRoot(j.project) != "", Project: j.project != nil && j.project.ID != "",
 		Personalized: j.personalizationAllowed(), MemoryFiles: !j.temporary,
@@ -312,7 +338,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 	if err != nil {
 		return requestPrompt{}, err
 	}
-	params := &prompt.Parameters{PlanInterface: "chat interface", Paths: paths, ExamplePath: "local:///mnt/space/main.go", ExampleHeader: "/mnt/space/main.go"}
+	params := &prompt.Parameters{PlanInterface: "chat interface", OmitSSH: !ssh, Paths: paths, ExamplePath: "local:///mnt/space/main.go", ExampleHeader: "/mnt/space/main.go"}
 	if data.Resident {
 		files := agentfs.Files{RemoteAllowed: true}
 		header, _ := files.ResolvePath(params.ExamplePath)
@@ -393,7 +419,7 @@ func assemblePrompt(j job, role agentRole, mode prompt.Mode, command string, too
 		}
 		policies = append(policies, developerPolicy(selection.kind, text))
 	}
-	return requestPrompt{base: base, fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools}, nil
+	return requestPrompt{base: base, fragments: append(append(policies, prompt.Policy(config)...), fragments...), tools: tools, ssh: ssh}, nil
 }
 
 func (s *Service) accountPromptContext(ctx context.Context, j job, cwd string) ([]prompt.Fragment, error) {

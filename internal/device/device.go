@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"clara/internal/apperror"
+	"clara/internal/audit"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/device"
@@ -35,8 +36,10 @@ var (
 var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 type Service struct {
-	DB  *entstore.Store
-	key *secret.Box
+	DB       *entstore.Store
+	key      *secret.Box
+	ssh      sshAccess
+	desktops desktopHub
 }
 
 type Config struct {
@@ -58,16 +61,39 @@ func New(database *entstore.Store, key *secret.Box) (*Service, error) {
 	return &Service{DB: database, key: key}, nil
 }
 
+type adminActorKey struct{}
+
+// WithAdminActor identifies the administrator making a configuration change.
+func WithAdminActor(ctx context.Context, actor audit.Actor) context.Context {
+	return context.WithValue(ctx, adminActorKey{}, actor)
+}
+
+func recordAdminChange(ctx context.Context, tx *ent.Tx, accountID, action string, details map[string]any) error {
+	actor, ok := ctx.Value(adminActorKey{}).(audit.Actor)
+	if !ok || action == "" {
+		return nil
+	}
+	return audit.Record(ctx, tx, actor, action, accountID, nil, nil, details)
+}
+
 func (s *Service) write(ctx context.Context, accountID string, run func(*ent.Tx) error) error {
+	return s.change(ctx, accountID, "", nil, run)
+}
+
+func (s *Service) change(ctx context.Context, accountID, action string, details map[string]any, run func(*ent.Tx) error) error {
 	return s.DB.Write(ctx, func(tx *ent.Tx) error {
 		owner, err := s.DB.LockAccount(ctx, tx, accountID)
 		if err != nil {
 			return err
 		}
-		if owner.Disabled {
+		_, admin := ctx.Value(adminActorKey{}).(audit.Actor)
+		if owner.Disabled && (!admin || action == "") {
 			return &ent.NotFoundError{}
 		}
-		return run(tx)
+		if err := run(tx); err != nil {
+			return err
+		}
+		return recordAdminChange(ctx, tx, accountID, action, details)
 	})
 }
 
@@ -108,7 +134,8 @@ func (s *Service) Put(ctx context.Context, value Config) error {
 	if err := validateAddress(value); err != nil {
 		return err
 	}
-	return s.write(ctx, value.AccountID, func(tx *ent.Tx) error {
+	details := map[string]any{"alias": value.Alias, "enabled": value.Enabled}
+	return s.change(ctx, value.AccountID, "account.ssh.put", details, func(tx *ent.Tx) error {
 		current, err := tx.Device.Query().Where(device.AccountIDEQ(value.AccountID), device.AliasEQ(value.Alias)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -139,6 +166,7 @@ func (s *Service) Put(ctx context.Context, value Config) error {
 		if err := validateLinks(ctx, tx, value); err != nil {
 			return err
 		}
+		details["key_id"], details["jump_alias"] = value.KeyID, value.JumpAlias
 		if current == nil {
 			return tx.Device.Create().SetAccountID(value.AccountID).SetAlias(value.Alias).
 				SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).
@@ -236,7 +264,7 @@ func downstreamDevices(devices []*ent.Device, alias string) []*ent.Device {
 }
 
 func (s *Service) SetEnabled(ctx context.Context, accountID, alias string, enabled bool) error {
-	return s.write(ctx, accountID, func(tx *ent.Tx) error {
+	return s.change(ctx, accountID, "account.ssh.status", map[string]any{"alias": alias, "enabled": enabled}, func(tx *ent.Tx) error {
 		item, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.AliasEQ(alias)).Only(ctx)
 		if err != nil {
 			return err
@@ -277,7 +305,7 @@ func invalidateDependents(ctx context.Context, tx *ent.Tx, item *ent.Device) err
 }
 
 func (s *Service) Delete(ctx context.Context, accountID, alias string) error {
-	return s.write(ctx, accountID, func(tx *ent.Tx) error {
+	return s.change(ctx, accountID, "account.ssh.delete", map[string]any{"alias": alias}, func(tx *ent.Tx) error {
 		item, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.AliasEQ(alias)).Only(ctx)
 		if err != nil {
 			return err
@@ -294,6 +322,15 @@ func (s *Service) Delete(ctx context.Context, accountID, alias string) error {
 }
 
 func (s *Service) ListWithKeys(ctx context.Context, accountID string) ([]*ent.Device, []*ent.SSHKey, error) {
+	return s.listSSH(ctx, accountID, true)
+}
+
+// SSHConfiguration lists saved settings without generating a default key.
+func (s *Service) SSHConfiguration(ctx context.Context, accountID string) ([]*ent.Device, []*ent.SSHKey, error) {
+	return s.listSSH(ctx, accountID, false)
+}
+
+func (s *Service) listSSH(ctx context.Context, accountID string, ensureDefault bool) ([]*ent.Device, []*ent.SSHKey, error) {
 	var devices []*ent.Device
 	var keys []*ent.SSHKey
 	loadDevices := func(tx *ent.Tx) error {
@@ -304,12 +341,12 @@ func (s *Service) ListWithKeys(ctx context.Context, accountID string) ([]*ent.De
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		var err error
 		keys, err = publicKeys(tx.SSHKey.Query(), accountID).All(ctx)
-		if err != nil || len(keys) == 0 {
+		if err != nil || (ensureDefault && len(keys) == 0) {
 			return err
 		}
 		return loadDevices(tx)
 	})
-	if err == nil && len(keys) == 0 {
+	if err == nil && ensureDefault && len(keys) == 0 {
 		err = s.write(ctx, accountID, func(tx *ent.Tx) error {
 			var err error
 			keys, err = s.ensureKeys(ctx, tx, accountID)
@@ -335,7 +372,7 @@ func (s *Service) ListWithKeys(ctx context.Context, accountID string) ([]*ent.De
 
 // EnabledAliases exposes the account's enabled SSH workspaces.
 func (s *Service) EnabledAliases(ctx context.Context, accountID string) ([]string, error) {
-	if s == nil {
+	if !s.SSHEnabled() {
 		return nil, nil
 	}
 	query := s.DB.Device.Query().Where(device.AccountIDEQ(accountID), device.EnabledEQ(true),
@@ -359,8 +396,8 @@ func (s *Service) target(ctx context.Context, accountID, alias string) ([]endpoi
 }
 
 func (s *Service) resolve(ctx context.Context, accountID, alias string, allowDisabledTarget bool) (*ent.Device, []endpoint, error) {
-	if s == nil {
-		return nil, nil, &ent.NotFoundError{}
+	if !s.SSHEnabled() {
+		return nil, nil, ErrSSHDisabled
 	}
 	var item *ent.Device
 	var route []endpoint
@@ -440,6 +477,11 @@ func (s *Service) rememberHostFingerprint(ctx context.Context, item *ent.Device,
 }
 
 func (s *Service) Probe(ctx context.Context, accountID, alias string) (bool, string, string, error) {
+	ctx, release, err := beginSSH(ctx, s.sshContext())
+	if err != nil {
+		return false, "", "", err
+	}
+	defer release()
 	item, route, check := s.resolve(ctx, accountID, alias, true)
 	if check != nil {
 		var config *connectionError
@@ -463,14 +505,19 @@ func (s *Service) Probe(ctx context.Context, accountID, alias string) (bool, str
 	if !connected {
 		failure, failureAlias = failureDetails(check)
 	}
-	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
+	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
 		count, err := tx.Device.Update().Where(device.IDEQ(item.ID), device.RevisionEQ(item.Revision)).
 			SetCheckedAt(time.Now().UnixMilli()).SetConnected(connected).
 			SetProbeFailure(failure).SetProbeFailureAlias(failureAlias).Save(ctx)
 		if err == nil && count == 0 {
 			return ErrDeviceChanged
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return recordAdminChange(ctx, tx, accountID, "account.ssh.probe", map[string]any{
+			"alias": alias, "connected": connected, "failure": failure, "failure_alias": failureAlias,
+		})
 	})
 	return connected, failure, failureAlias, err
 }

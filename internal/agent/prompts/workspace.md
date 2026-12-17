@@ -1,6 +1,6 @@
 {{define "workspace-paths"}}
 paths relative to the active working directory, absolute paths, or explicit {{if .ProjectWorkspace}}project{{else}}account{{end}} paths such as local:///mnt/space/main.go
-{{- if .Remote }}, or explicit device file paths such as sftp://DEVICE/path
+{{- if .Remote }}, or explicit device file paths such as {{if .SSH}}sftp://DEVICE/path or {{end}}device://ID/path
 {{- end }}
 {{end}}
 
@@ -12,7 +12,7 @@ The account also has {{if .Personalized}}/mnt/AGENTS.md ({{if .Resident}}the per
 {{- if .Project }}
 The current project's instructions are stored in /mnt/project/AGENTS.md. Use that file for instructions that should apply to every chat in this project.
 {{- end }}
-{{- if .Remote }} Use sftp://DEVICE/path for file tools on enabled devices. DEVICE is an alias listed among the current workspace roots, without a username, password, hostname or port. Device connectivity and permissions are checked by the server on each call. Use grep or glob to search device files. If the requested device has no matching alias, ask the user to identify or configure it.
+{{- if .Remote }} Use device://ID/path for connected desktop files. Use the listed device ID and home directory, including the drive in Windows paths such as device://ID/C:/Users.{{if .SSH}} Use sftp://DEVICE/path for file tools on enabled SSH devices. DEVICE is an alias listed among the current workspace roots, without a username, password, hostname or port.{{end}} Device connectivity and permissions are checked by the server on each call. Use grep or glob to search device files. If the requested device is not listed, ask the user to identify or connect it.
 {{- end }}
 {{- if .ReadOnly }} This Agent has read-only filesystem access. Shell and file mutations are unavailable.
 {{- end }}
@@ -30,12 +30,12 @@ Set kind when creating a typed library entry. Omit it for ordinary files and fol
 {{define "workspace-updates"}}
 {{template "library-creation" .}}
 {{if .Personalized}}Edit the instructions in place. {{end}}Use set_meta with the revision from stat to change account metadata. Use list_trash to find recoverable entries and restore_trash with the returned entry ID to recover them.
-{{- if and .Remote .CanCopy }} To send a remote artifact as an attachment, copy it into the local workspace, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in {{if .Resident}}message_send attachments with type file{{else}}file_send{{end}}. Use copy for transfers between workspaces; move is limited to one workspace.
+{{- if and .Remote .CanCopy }} To send a remote artifact as an attachment, copy it into the local workspace, for example copy({"from":"device://ID/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in {{if .Resident}}message_send attachments with type file{{else}}file_send{{end}}. Use copy for transfers between workspaces; move is limited to one workspace.
 {{- end }}
 {{end}}
 
 {{define "workspace-shell"}}
-go-bash in the {{if .ProjectWorkspace}}project{{else}}account{{end}} workspace{{if .HasDevices}}, or SSH on an enabled device{{end}}
+go-bash in the {{if .ProjectWorkspace}}project{{else}}account{{end}} workspace{{if .HasDevices}}, or the native shell of a connected device{{end}}
 {{end}}
 
 {{define "tool-workflow"}}

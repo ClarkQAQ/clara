@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Clara Device Agent</title>
+  <style>
+    :root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: light-dark(#fff, #0e0e0e); color: light-dark(#222, #ededed); }
+    main { width: min(360px, 100% - 48px); }
+    h1 { font-size: 24px; font-weight: 550; margin: 0 0 24px; }
+    input, button { box-sizing: border-box; width: 100%; font: inherit; padding: 12px 16px; }
+    input { margin: 8px 0; background: transparent; border: 1px solid light-dark(#ccc, #484848); border-radius: 12px; }
+    button { border: 0; border-radius: 24px; margin-top: 12px; background: #9d527a; color: white; cursor: pointer; }
+    :focus-visible { outline: 2px solid #bb749c; outline-offset: 2px; }
+    [role=alert] { color: light-dark(#aa2c43, #ff97a4); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Clara Device Agent</h1>
+    {{if .Result}}
+    <p>{{.Result}}</p>
+    {{else}}
+    <form method="post">
+      <label>Cloud 地址<input name="instance" value="{{.Instance}}" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="https://cloud.example.com" required autofocus></label>
+      {{if .Error}}<div role="alert">{{.Error}}</div>{{end}}
+      <button>继续授权</button>
+    </form>
+    {{end}}
+  </main>
+</body>
+</html>
