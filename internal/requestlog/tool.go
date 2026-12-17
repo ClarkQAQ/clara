@@ -119,7 +119,7 @@ func (c *ToolCharge) Finish(ctx context.Context, quantity int64, callErr error) 
 	finalize := func() error {
 		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		return c.store.finishPriced(done, c.id, state, status, []Attempt{attempt}, usage, &c.upstream, nil, nil, charge, amount, c.wallet)
+		return c.store.finishPriced(done, c.id, 0, state, status, []Attempt{attempt}, usage, &c.upstream, nil, nil, charge, amount, c.wallet)
 	}
 	err := finalize()
 	if err != nil && c.wallet != nil && !errors.Is(err, billing.ErrCurrency) && !errors.Is(err, billing.ErrInvalid) {

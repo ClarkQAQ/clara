@@ -245,6 +245,34 @@ func (_c *RequestLogCreate) SetNillableTps(v *float64) *RequestLogCreate {
 	return _c
 }
 
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (_c *RequestLogCreate) SetRetryStartedAt(v int64) *RequestLogCreate {
+	_c.mutation.SetRetryStartedAt(v)
+	return _c
+}
+
+// SetNillableRetryStartedAt sets the "retry_started_at" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillableRetryStartedAt(v *int64) *RequestLogCreate {
+	if v != nil {
+		_c.SetRetryStartedAt(*v)
+	}
+	return _c
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (_c *RequestLogCreate) SetPriorFailedMs(v int64) *RequestLogCreate {
+	_c.mutation.SetPriorFailedMs(v)
+	return _c
+}
+
+// SetNillablePriorFailedMs sets the "prior_failed_ms" field if the given value is not nil.
+func (_c *RequestLogCreate) SetNillablePriorFailedMs(v *int64) *RequestLogCreate {
+	if v != nil {
+		_c.SetPriorFailedMs(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *RequestLogCreate) SetID(v int64) *RequestLogCreate {
 	_c.mutation.SetID(v)
@@ -337,6 +365,14 @@ func (_c *RequestLogCreate) defaults() {
 		v := requestlog.DefaultInboundProtocol
 		_c.mutation.SetInboundProtocol(v)
 	}
+	if _, ok := _c.mutation.RetryStartedAt(); !ok {
+		v := requestlog.DefaultRetryStartedAt
+		_c.mutation.SetRetryStartedAt(v)
+	}
+	if _, ok := _c.mutation.PriorFailedMs(); !ok {
+		v := requestlog.DefaultPriorFailedMs
+		_c.mutation.SetPriorFailedMs(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -382,6 +418,12 @@ func (_c *RequestLogCreate) check() error {
 	}
 	if _, ok := _c.mutation.InboundProtocol(); !ok {
 		return &ValidationError{Name: "inbound_protocol", err: errors.New(`ent: missing required field "RequestLog.inbound_protocol"`)}
+	}
+	if _, ok := _c.mutation.RetryStartedAt(); !ok {
+		return &ValidationError{Name: "retry_started_at", err: errors.New(`ent: missing required field "RequestLog.retry_started_at"`)}
+	}
+	if _, ok := _c.mutation.PriorFailedMs(); !ok {
+		return &ValidationError{Name: "prior_failed_ms", err: errors.New(`ent: missing required field "RequestLog.prior_failed_ms"`)}
 	}
 	return nil
 }
@@ -499,6 +541,14 @@ func (_c *RequestLogCreate) createSpec() (*RequestLog, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Tps(); ok {
 		_spec.SetField(requestlog.FieldTps, field.TypeFloat64, value)
 		_node.Tps = &value
+	}
+	if value, ok := _c.mutation.RetryStartedAt(); ok {
+		_spec.SetField(requestlog.FieldRetryStartedAt, field.TypeInt64, value)
+		_node.RetryStartedAt = value
+	}
+	if value, ok := _c.mutation.PriorFailedMs(); ok {
+		_spec.SetField(requestlog.FieldPriorFailedMs, field.TypeInt64, value)
+		_node.PriorFailedMs = value
 	}
 	if nodes := _c.mutation.RequestBodiesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -895,6 +945,42 @@ func (u *RequestLogUpsert) AddTps(v float64) *RequestLogUpsert {
 // ClearTps clears the value of the "tps" field.
 func (u *RequestLogUpsert) ClearTps() *RequestLogUpsert {
 	u.SetNull(requestlog.FieldTps)
+	return u
+}
+
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (u *RequestLogUpsert) SetRetryStartedAt(v int64) *RequestLogUpsert {
+	u.Set(requestlog.FieldRetryStartedAt, v)
+	return u
+}
+
+// UpdateRetryStartedAt sets the "retry_started_at" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdateRetryStartedAt() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldRetryStartedAt)
+	return u
+}
+
+// AddRetryStartedAt adds v to the "retry_started_at" field.
+func (u *RequestLogUpsert) AddRetryStartedAt(v int64) *RequestLogUpsert {
+	u.Add(requestlog.FieldRetryStartedAt, v)
+	return u
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (u *RequestLogUpsert) SetPriorFailedMs(v int64) *RequestLogUpsert {
+	u.Set(requestlog.FieldPriorFailedMs, v)
+	return u
+}
+
+// UpdatePriorFailedMs sets the "prior_failed_ms" field to the value that was provided on create.
+func (u *RequestLogUpsert) UpdatePriorFailedMs() *RequestLogUpsert {
+	u.SetExcluded(requestlog.FieldPriorFailedMs)
+	return u
+}
+
+// AddPriorFailedMs adds v to the "prior_failed_ms" field.
+func (u *RequestLogUpsert) AddPriorFailedMs(v int64) *RequestLogUpsert {
+	u.Add(requestlog.FieldPriorFailedMs, v)
 	return u
 }
 
@@ -1328,6 +1414,48 @@ func (u *RequestLogUpsertOne) UpdateTps() *RequestLogUpsertOne {
 func (u *RequestLogUpsertOne) ClearTps() *RequestLogUpsertOne {
 	return u.Update(func(s *RequestLogUpsert) {
 		s.ClearTps()
+	})
+}
+
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (u *RequestLogUpsertOne) SetRetryStartedAt(v int64) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetRetryStartedAt(v)
+	})
+}
+
+// AddRetryStartedAt adds v to the "retry_started_at" field.
+func (u *RequestLogUpsertOne) AddRetryStartedAt(v int64) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.AddRetryStartedAt(v)
+	})
+}
+
+// UpdateRetryStartedAt sets the "retry_started_at" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdateRetryStartedAt() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateRetryStartedAt()
+	})
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (u *RequestLogUpsertOne) SetPriorFailedMs(v int64) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetPriorFailedMs(v)
+	})
+}
+
+// AddPriorFailedMs adds v to the "prior_failed_ms" field.
+func (u *RequestLogUpsertOne) AddPriorFailedMs(v int64) *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.AddPriorFailedMs(v)
+	})
+}
+
+// UpdatePriorFailedMs sets the "prior_failed_ms" field to the value that was provided on create.
+func (u *RequestLogUpsertOne) UpdatePriorFailedMs() *RequestLogUpsertOne {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdatePriorFailedMs()
 	})
 }
 
@@ -1927,6 +2055,48 @@ func (u *RequestLogUpsertBulk) UpdateTps() *RequestLogUpsertBulk {
 func (u *RequestLogUpsertBulk) ClearTps() *RequestLogUpsertBulk {
 	return u.Update(func(s *RequestLogUpsert) {
 		s.ClearTps()
+	})
+}
+
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (u *RequestLogUpsertBulk) SetRetryStartedAt(v int64) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetRetryStartedAt(v)
+	})
+}
+
+// AddRetryStartedAt adds v to the "retry_started_at" field.
+func (u *RequestLogUpsertBulk) AddRetryStartedAt(v int64) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.AddRetryStartedAt(v)
+	})
+}
+
+// UpdateRetryStartedAt sets the "retry_started_at" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdateRetryStartedAt() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdateRetryStartedAt()
+	})
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (u *RequestLogUpsertBulk) SetPriorFailedMs(v int64) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.SetPriorFailedMs(v)
+	})
+}
+
+// AddPriorFailedMs adds v to the "prior_failed_ms" field.
+func (u *RequestLogUpsertBulk) AddPriorFailedMs(v int64) *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.AddPriorFailedMs(v)
+	})
+}
+
+// UpdatePriorFailedMs sets the "prior_failed_ms" field to the value that was provided on create.
+func (u *RequestLogUpsertBulk) UpdatePriorFailedMs() *RequestLogUpsertBulk {
+	return u.Update(func(s *RequestLogUpsert) {
+		s.UpdatePriorFailedMs()
 	})
 }
 

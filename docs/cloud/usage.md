@@ -109,6 +109,24 @@ Approve a proposal to let the Agent carry it through execution and verification.
 - Manage account SSH keys and devices under **Settings → Connections**. An account can generate several keys. Select an account key for the connection, install its public key for the login user on the host, and fill in the alias and port. Enter the host fingerprint manually or leave it empty to capture it on the first SSH handshake. Later connections verify the saved fingerprint. Once enabled, both Agents can run commands at `ssh://<alias>/path` and read or write files at `sftp://<alias>/path`. Plan mode uses the same first-connection fingerprint handling for SSH and SFTP. Search device files with `grep` and `glob`.
 - An SSH connection can select another connection on the same account as a jump host to form a multi-hop path. Each hop must be enabled and use its own login user, account key, and trusted host fingerprint. Each intermediate host must allow SSH forwarding to the next hop. Disabling a hop pauses dependent paths.
 
+### Creating library entries with the Agent
+
+Ask the Agent to create a named entry in a library folder, such as a skill pack called **Writing** in **Projects**. The Agent passes `kind` to a file tool and uses the returned `entry_kind` and `path` for follow-up work. Packs, spaces, and memories can go in an existing folder under `/mnt/space` or directly under their dedicated mounts. A destination outside the library returns an error.
+
+| Tool | `kind` | Example destination | Input |
+| --- | --- | --- | --- |
+| `mkdir` | `skill_pack` | `/mnt/space/Projects/Writing` | Pack name |
+| `mkdir` | `sticker_pack` | `/mnt/sticker-packs/Reactions` | Pack name |
+| `mkdir` | `space` | `/mnt/wiki/Team handbook` | Space name |
+| `write` | `page` | `/mnt/wiki/<space_id>/pages/Release checklist` | Markdown body |
+| `write` | `skill` | `/mnt/skill-packs/Writing/brief/SKILL.md` | Complete skill manifest |
+| `write` | `memory` | `/mnt/index/release.md` | Complete Markdown document |
+| `copy` | `sticker` | `/mnt/sticker-packs/Reactions/wave.png` | One existing PNG, JPEG, GIF, or WebP image |
+
+For example, the **Writing** pack above appears in **Projects** and its returned path is `local:///mnt/skill-packs/Writing`. Editors can also add skills or stickers under `/mnt/shared/<entry-id>`. Temporary chats cannot create long-term memories.
+
+Space and page names can use any language. Clara generates `space_id` and `page_id` and returns a browser `url`. Use the space ID to add pages. For an existing space, find the ID in the path returned by `search` with `kind="space"` or by listing `/mnt/wiki`. Open the returned `page.md` path to edit a page.
+
 ## Reminders
 
 Open **Reminders** to create tasks, complete them, and search their titles and notes. The list includes tasks without deadlines. The calendar places dated tasks on their due day in the account time zone. A task can have a date, an exact deadline, or no deadline.

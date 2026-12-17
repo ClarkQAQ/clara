@@ -32,6 +32,7 @@ func auditFilter(f *v1.LogFilter, before int64) audit.Filter {
 func asRequest(e requestlog.Entry, labels map[string]string) *v1.RequestLog {
 	msg := &v1.RequestLog{Sequence: e.Sequence, Account: e.Account, Alias: e.Alias, Protocol: e.Protocol, State: e.State, Status: int32(e.Status),
 		StartedAt: e.Started, FinishedAt: e.Finished, AttemptsJson: string(e.Attempts), UsageJson: string(e.Usage), PriceVersion: e.PriceVersion, PriceJson: string(e.Price),
+		RetryStartedAt: e.RetryStartedAt, PriorFailedMs: e.PriorFailedMs,
 		InboundProtocol: e.InboundProtocol, AccountReference: accountReference(labels, e.Account, e.AccountName), Tps: e.TPS,
 		PriceName: e.PriceName, Amount: e.Amount, BillingCurrency: e.BillingCurrency, Kind: e.Kind,
 	}

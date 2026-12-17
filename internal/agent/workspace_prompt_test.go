@@ -5,10 +5,56 @@ import (
 	"strings"
 	"testing"
 
+	"clara/internal/agentfs"
 	"clara/internal/device"
 	"clara/internal/secret"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
+
+func TestLibraryCreationPrompt(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		role      agentRole
+		mode      prompt.Mode
+		temporary bool
+		writable  bool
+	}{
+		{"ordinary", codingRole, prompt.Execute, false, true},
+		{"personal", residentRole, prompt.Execute, false, true},
+		{"general", generalRole, prompt.Execute, false, true},
+		{"temporary", codingRole, prompt.Execute, true, true},
+		{"plan", codingRole, prompt.Plan, false, false},
+		{"researcher", researcherRole, prompt.Execute, false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			j := job{temporary: test.temporary}
+			files := agentfs.Files{WorkspaceOptions: j.workspaceOptions()}
+			p, err := assemblePrompt(j, test.role, test.mode, "", files.Tools().All(), nil, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			access := knowledgeAccess{enabled: true, writable: test.writable}
+			if err := new(Service).appendKnowledgePrompt(t.Context(), j, &p, access); err != nil {
+				t.Fatal(err)
+			}
+			messages, _, err := p.prepareWindow([]model.Message{model.NewUserMessage("Create a library entry")}, prompt.Window{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			policy := requireDeveloperPrefix(t, model.Call{Prompt: messages})
+			for _, kind := range []string{"skill_pack", "sticker_pack", "space", "page", "skill", "sticker", "memory"} {
+				want := test.writable && (!test.temporary || kind != "memory")
+				if strings.Contains(policy, `kind="`+kind+`"`) != want {
+					t.Errorf("creation guidance for %s, want present = %v", kind, want)
+				}
+			}
+			if test.writable {
+				requirePromptText(t, policy, "entry_kind", "/mnt/wiki/<space_id>/pages/<title>", "<pack>/<skill>/SKILL.md", "/mnt/shared/<entry-id>")
+			}
+		})
+	}
+}
 
 func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 	ctx := t.Context()

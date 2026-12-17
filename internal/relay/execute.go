@@ -116,6 +116,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
 	started := time.Now()
 	startedAt := started.UnixMilli()
+	retryStartedAt, priorFailedMs, finishRequest := beginModelRequest(ctx, startedAt)
 	defer r.Body.Close()
 	raw, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequestBodyBytes))
 	var err error
@@ -175,7 +176,8 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 	entry := requestlog.Entry{
 		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
-		Started: startedAt, PriceVersion: value.PriceVersion, Price: price,
+		Started: startedAt, RetryStartedAt: retryStartedAt, PriorFailedMs: priorFailedMs,
+		PriceVersion: value.PriceVersion, Price: price,
 	}
 	if valid && err == nil {
 		entry.BillingCurrency = s.Config.BillingCurrency
@@ -238,19 +240,21 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if socketOut != nil && socketOut.err == nil {
 			socketOut.err = socketOut.finish()
 		}
+		finished := time.Now()
+		finishedAt := finished.UnixMilli()
+		finishRequest(finishedAt)
 		// Reading and closing a complete title response can cancel the in-process
 		// request before its log is finalized.
 		if titleRequest && !titleResponseDelivered && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			status, state, successful, tps = http.StatusGatewayTimeout, "failed", nil, nil
 			failureCode = "conversation_title_timeout"
-			at := time.Now().UnixMilli()
 			if len(attempts) == 0 || attempts[len(attempts)-1].Result != "canceled" {
-				attempts = append(attempts, requestlog.Attempt{DurationMs: at - startedAt})
+				attempts = append(attempts, requestlog.Attempt{DurationMs: finishedAt - startedAt})
 			}
 			attempt := &attempts[len(attempts)-1]
 			attempt.Status, attempt.Result = status, state
 			attempt.Errors = append(attempt.Errors, requestlog.AttemptError{
-				At: at, DurationMs: attempt.DurationMs, Status: status,
+				At: finishedAt, DurationMs: attempt.DurationMs, Status: status,
 				Code: "conversation_title_timeout", Message: "Conversation title generation timed out",
 			})
 		} else if (!titleResponseDelivered && ctx.Err() != nil) || (socketOut != nil && socketOut.err != nil) {
@@ -261,7 +265,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			level = slog.LevelWarn
 		}
 		logger.Log(ctx, level, "model relay finished", "status", status, "state", state,
-			"failure_code", failureCode, "candidate_attempts", candidateAttempts, "duration", time.Since(started))
+			"failure_code", failureCode, "candidate_attempts", candidateAttempts, "duration", finished.Sub(started))
 		if logID == 0 {
 			return
 		}
@@ -301,7 +305,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		finalize := func() error {
 			done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
-			return s.logs.FinishPriced(done, logID, state, status, attempts, usage, successful, tps, output, recordAlias, amount, wallet)
+			return s.logs.FinishPriced(done, logID, finishedAt, state, status, attempts, usage, successful, tps, output, recordAlias, amount, wallet)
 		}
 		finishErr := finalize()
 		if finishErr != nil && wallet != nil && !errors.Is(finishErr, billing.ErrCurrency) && !errors.Is(finishErr, billing.ErrInvalid) {
@@ -474,6 +478,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			now := time.Now()
 			if firstChunk.IsZero() {
 				firstChunk = now
+				attempt.FirstOutputAt = new(now.UnixMilli())
 			}
 			markChunk(now)
 		}
@@ -491,6 +496,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		status = result.status
 		usage = tap.usage
 		attempt.DurationMs = finished.Sub(started).Milliseconds()
+		if !firstChunk.IsZero() {
+			attempt.OutputMs = new(finished.Sub(firstChunk).Milliseconds())
+		}
 		attempt.Status, attempt.Result = status, result.state
 		if result.state == "failed" && len(attempt.Errors) == 0 {
 			recordError(status, "upstream_error", "Model request failed")

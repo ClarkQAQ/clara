@@ -14767,7 +14767,7 @@
         },
         "attemptsJson": {
           "type": "string",
-          "description": "Upstream attempts as JSON text."
+          "description": "Upstream attempts as JSON text. For streamed output, first_output_at is a Unix timestamp\nin milliseconds and output_ms is the elapsed time from first output to the end of the attempt."
         },
         "usageJson": {
           "type": "string",
@@ -14841,6 +14841,16 @@
           "type": "string",
           "format": "int64",
           "description": "Successful requests, billable characters, or recognized pages, depending on kind."
+        },
+        "retryStartedAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Start of the first request in this retry sequence, in Unix milliseconds. Zero for the initial request."
+        },
+        "priorFailedMs": {
+          "type": "string",
+          "format": "int64",
+          "description": "Combined duration of earlier failed requests in milliseconds, excluding waits between requests."
         }
       },
       "description": "RequestLog records a model or tool request's execution state, usage, and upstream details."

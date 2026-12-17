@@ -116,15 +116,34 @@ func contentChunk(frame map[string]json.RawMessage) bool {
 	var kind string
 	_ = json.Unmarshal(frame["type"], &kind)
 	if kind != "" {
-		return strings.HasPrefix(kind, "response.") && strings.HasSuffix(kind, ".delta")
+		delta := frame["delta"]
+		return strings.HasPrefix(kind, "response.") && strings.HasSuffix(kind, ".delta") &&
+			len(delta) > 2 && delta[0] == '"'
 	}
-	var choices []struct{ Delta map[string]json.RawMessage }
+	var choices []struct {
+		Delta struct {
+			Content, Reasoning, Refusal string
+			ReasoningContent            string            `json:"reasoning_content"`
+			ReasoningDetails            []json.RawMessage `json:"reasoning_details"`
+			Audio                       struct{ Data, Transcript string }
+			FunctionCall                struct{ Arguments string } `json:"function_call"`
+			ToolCalls                   []struct {
+				Function struct{ Arguments string }
+				Custom   struct{ Input string }
+			} `json:"tool_calls"`
+		}
+	}
 	if json.Unmarshal(frame["choices"], &choices) != nil {
 		return false
 	}
 	for _, choice := range choices {
-		for key, value := range choice.Delta {
-			if key != "role" && string(value) != "" && string(value) != "\"\"" && string(value) != "null" {
+		delta := choice.Delta
+		if delta.Content != "" || delta.Reasoning != "" || delta.ReasoningContent != "" || len(delta.ReasoningDetails) > 0 ||
+			delta.Refusal != "" || delta.Audio.Data != "" || delta.Audio.Transcript != "" || delta.FunctionCall.Arguments != "" {
+			return true
+		}
+		for _, tool := range delta.ToolCalls {
+			if tool.Function.Arguments != "" || tool.Custom.Input != "" {
 				return true
 			}
 		}

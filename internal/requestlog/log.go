@@ -20,6 +20,8 @@ type Entry struct {
 	Status          int             `json:"status"`
 	Started         int64           `json:"started_at"`
 	Finished        int64           `json:"finished_at,omitempty"`
+	RetryStartedAt  int64           `json:"retry_started_at,omitempty"`
+	PriorFailedMs   int64           `json:"prior_failed_ms,omitempty"`
 	Attempts        json.RawMessage `json:"attempts"`
 	Usage           json.RawMessage `json:"usage,omitempty"`
 	PriceVersion    int64           `json:"price_version,omitempty"`
@@ -46,16 +48,18 @@ type AttemptError struct {
 	Message    string `json:"message,omitempty"`
 }
 type Attempt struct {
-	Channel     string         `json:"channel"`
-	KeyID       string         `json:"key_id,omitempty"`
-	Model       string         `json:"model"`
-	Protocol    string         `json:"protocol"`
-	Status      int            `json:"status,omitempty"`
-	Result      string         `json:"result"`
-	ChannelName string         `json:"channel_name,omitempty"`
-	KeyName     string         `json:"key_name,omitempty"`
-	DurationMs  int64          `json:"duration_ms,omitempty"`
-	Errors      []AttemptError `json:"errors,omitempty"`
+	Channel       string         `json:"channel"`
+	KeyID         string         `json:"key_id,omitempty"`
+	Model         string         `json:"model"`
+	Protocol      string         `json:"protocol"`
+	Status        int            `json:"status,omitempty"`
+	Result        string         `json:"result"`
+	ChannelName   string         `json:"channel_name,omitempty"`
+	KeyName       string         `json:"key_name,omitempty"`
+	DurationMs    int64          `json:"duration_ms"`
+	FirstOutputAt *int64         `json:"first_output_at,omitempty"`
+	OutputMs      *int64         `json:"output_ms,omitempty"`
+	Errors        []AttemptError `json:"errors,omitempty"`
 }
 
 type Usage struct {

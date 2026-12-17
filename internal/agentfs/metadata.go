@@ -90,7 +90,7 @@ func (f *fileTools) Mkdir() tool.Tool {
 		Path    string `json:"path" description:"Account directory path."`
 		Parents bool   `json:"parents,omitempty" description:"Create any missing parent directories."`
 	}
-	return f.describePaths(tool.Func(tool.Definition{Name: "mkdir", Description: "Create a directory in account storage.", Effects: []tool.Effect{tool.EffectWrite}},
+	base := tool.Func(tool.Definition{Name: "mkdir", Description: "Create a directory in account storage.", Effects: []tool.Effect{tool.EffectWrite}},
 		func(ctx context.Context, in input) (tool.Result, error) {
 			namespace := f.storage.namespace()
 			entry, err := f.storage.localEntry(ctx, in.Path, func(ctx context.Context, name string) (blob.Entry, error) {
@@ -100,7 +100,8 @@ func (f *fileTools) Mkdir() tool.Tool {
 				return namespace.Stat(ctx, name)
 			})
 			return statToolResult(ctx, entry, err)
-		}))
+		})
+	return f.describePaths(f.mkdir(base))
 }
 
 func (f Files) localEntry(ctx context.Context, raw string, run func(context.Context, string) (blob.Entry, error)) (blob.Entry, error) {

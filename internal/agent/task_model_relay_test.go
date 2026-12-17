@@ -43,10 +43,10 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 			const args = `{"task_name":"sources","role":"researcher","model":"child","reasoning":"low","message":"Check the sources."}`
 			finish = "tool_calls"
 			delta = fmt.Sprintf(`{"tool_calls":[{"index":0,"id":"call_sources","type":"function","function":{"name":"subagent_task","arguments":%q}}]}`, args)
-		case 2:
+		case 2, 3:
 			target, effort, tokens = "child-target", "low", 17
 			delta = `{"content":"Sources verified."}`
-		case 3:
+		case 4:
 			if !strings.Contains(string(input.Messages), "Sources verified.") {
 				t.Error("parent did not receive the child report")
 			}
@@ -58,6 +58,11 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 		}
 		if input.Model != target || input.Effort != effort {
 			t.Errorf("request %d used %q/%q, want %q/%q", step, input.Model, input.Effort, target, effort)
+		}
+		if step == 2 {
+			w.Header().Set("Retry-After-Ms", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprintf(w, "data: "+`{"id":"cmpl_%d","model":%q,"choices":[{"index":0,"delta":%s,"finish_reason":%q}]}`+"\n\n", step, target, delta, finish)
@@ -97,8 +102,8 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if requests.Load() != 3 {
-		t.Fatalf("got %d requests, want parent, child, parent", requests.Load())
+	if requests.Load() != 4 {
+		t.Fatalf("got %d requests, want parent, child, retried child, parent", requests.Load())
 	}
 	saved := s.DB.Conversation.GetX(ctx, chat.ID)
 	if saved.ModelAlias != "parent" || saved.ReasoningEffort != "medium" || saved.RuntimeMode != core.Ultra {
@@ -114,7 +119,8 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 			t.Fatalf("child event = %+v, error = %v", e, err)
 		}
 	}
-	countTest(t, 1, s.DB.RequestLog.Query().Where(requestlog.AccountIDEQ("one"), requestlog.AliasEQ("child")))
+	countTest(t, 2, s.DB.RequestLog.Query().Where(requestlog.AccountIDEQ("one"), requestlog.AliasEQ("child")))
+	assertModelCallLogs(t, s, 1, 2, 1)
 	if tokens, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || tokens != 37 {
 		t.Fatalf("account tokens = %d, error = %v", tokens, err)
 	}

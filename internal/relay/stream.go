@@ -145,7 +145,7 @@ func (w *attemptWriter) event(raw []byte) {
 	if w.reasoning != nil && w.committed && emit && w.writeErr == nil && !w.failed {
 		w.reasoning.observe(kind, frame)
 	}
-	if w.chunk != nil && w.committed && w.writeErr == nil && contentChunk(frame) {
+	if w.chunk != nil && w.committed && emit && w.writeErr == nil && !w.failed && contentChunk(frame) {
 		w.chunk()
 	}
 }

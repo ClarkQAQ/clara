@@ -15,7 +15,10 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/event"
+	"clara/internal/db/ent/requestlog"
 	"clara/internal/db/ent/run"
+	"clara/internal/relay"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
@@ -219,6 +222,9 @@ func TestCloudModelStepRetriesAndContinuesThroughRelay(t *testing.T) {
 					t.Fatal(err)
 				}
 				execute()
+				assertModelCallLogs(t, s, 1, interruptions, 1)
+			} else {
+				assertModelCallLogs(t, s, 1, interruptions+1)
 			}
 
 			current, err := s.DB.Run.Get(ctx, turn)
@@ -234,5 +240,68 @@ func TestCloudModelStepRetriesAndContinuesThroughRelay(t *testing.T) {
 			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("tool.result")))
 			countTest(t, 1, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ(ToolBoundaryEvent)))
 		})
+	}
+}
+
+func TestCompactionAndTitleRetryTiming(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	s := testService(t)
+	var requests atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		step := requests.Add(1)
+		if step%2 == 1 {
+			w.Header().Set("Retry-After-Ms", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if step == 6 {
+			fmt.Fprintf(w, `{"status":"completed","output":[{"type":"function_call","call_id":"call_title","name":%q,"arguments":%q}]}`, conversationTitleTool, `{"title":"Summary"}`)
+			return
+		}
+		fmt.Fprint(w, `{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Summary"}]}]}`)
+	}))
+	t.Cleanup(upstream.Close)
+	useTestModelRelay(t, s, upstream.URL, "responses")
+	language, err := s.languageModel(ctx, "one", "fixture", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := []model.Message{model.NewUserMessage("First message")}
+	if _, err := (requestPrompt{}).prepare(ctx, language, history, prompt.Window{}, true); err != nil {
+		t.Fatal(err)
+	}
+	chat := &ent.Conversation{AccountID: "one", ModelAlias: "fixture"}
+	if _, err := s.compactHistory(ctx, chat, "", history); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := generateConversationTitle(relay.WithConversationTitleRequest(ctx), language, "", "First message", "Reply"); err != nil {
+		t.Fatal(err)
+	}
+	assertModelCallLogs(t, s, 2, 2, 2)
+}
+
+func assertModelCallLogs(t *testing.T, s *Service, requestsPerCall ...int) {
+	t.Helper()
+	rows := s.DB.RequestLog.Query().Where(requestlog.KindEQ("model")).Order(requestlog.ByID()).AllX(t.Context())
+	for i, n := range requestsPerCall {
+		if len(rows) < n {
+			t.Fatalf("model call %d: got %d requests, want %d", i, len(rows), n)
+		}
+		var first, failed int64
+		for j, row := range rows[:n] {
+			if row.RetryStartedAt != first || row.PriorFailedMs != failed {
+				t.Fatalf("model call %d request %d: first start %d, failed ms %d, want %d and %d", i, j, row.RetryStartedAt, row.PriorFailedMs, first, failed)
+			}
+			if j+1 < n {
+				first = rows[0].CreatedAt
+				failed += min(row.FinishedAt, rows[j+1].CreatedAt) - row.CreatedAt
+			}
+		}
+		rows = rows[n:]
+	}
+	if len(rows) != 0 {
+		t.Fatalf("got %d extra model requests", len(rows))
 	}
 }

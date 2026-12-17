@@ -2539,6 +2539,8 @@ var (
 		{Name: "inbound_protocol", Type: field.TypeString, Default: ""},
 		{Name: "upstream", Type: field.TypeJSON, Nullable: true},
 		{Name: "tps", Type: field.TypeFloat64, Nullable: true},
+		{Name: "retry_started_at", Type: field.TypeInt64, Default: 0},
+		{Name: "prior_failed_ms", Type: field.TypeInt64, Default: 0},
 	}
 	// RequestLogsTable holds the schema information for the "request_logs" table.
 	RequestLogsTable = &schema.Table{

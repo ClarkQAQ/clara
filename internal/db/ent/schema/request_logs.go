@@ -43,6 +43,8 @@ func (RequestLog) Fields() []ent.Field {
 		field.String("inbound_protocol").Default(""),
 		field.JSON("upstream", json.RawMessage{}).Optional(),
 		field.Float("tps").Optional().Nillable(),
+		field.Int64("retry_started_at").Default(0),
+		field.Int64("prior_failed_ms").Default(0),
 	}
 }
 

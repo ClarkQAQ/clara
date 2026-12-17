@@ -140,6 +140,14 @@ export function Requests({heading}: {heading: AdminHeading}) {
   const [selection,setDetail]=useState<RequestLog>()
   const [account,setAccount]=useState<AccountReference>()
   const [speeds,setSpeeds]=useState(new Map<bigint,number>())
+  const [now, setNow] = useState(Date.now)
+  const running = !!data?.running.length
+  useEffect(() => {
+    if (!running) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [running])
   const [exporting,setExporting]=useState(false)
   const [streamState,setStreamState]=useState<keyof typeof streamLabels>('connecting')
   const snapshot=useRef(data)
@@ -231,14 +239,14 @@ export function Requests({heading}: {heading: AdminHeading}) {
       <SettingsGroup title={`进行中（${data.running.length}）`} actions={<span role="status">
         <StatusLabel tone={streamState === 'live' ? 'success' : streamState === 'denied' ? 'danger' : 'neutral'}>{streamLabels[streamState]}</StatusLabel>
       </span>}>
-        <RequestTable label="进行中的请求列表" entries={data.running} details={setDetail} account={setAccount} speeds={speeds} empty="暂无进行中的请求" />
+        <RequestTable label="进行中的请求列表" entries={data.running} details={setDetail} account={setAccount} speeds={speeds} now={now} empty="暂无进行中的请求" />
       </SettingsGroup>
       <SettingsGroup title="历史请求" className="admin-request-history">
         <RequestHistory data={data} details={setDetail} account={setAccount} />
         <ListContinuation {...panel} columns={11} />
       </SettingsGroup>
     </>}
-    {detail && <RequestDetail entry={detail} account={setAccount} close={()=>setDetail(undefined)} />}
+    {detail && <RequestDetail entry={detail} account={setAccount} now={now} close={()=>setDetail(undefined)} />}
     {account && <AccountInfo account={account} close={()=>setAccount(undefined)} />}
     {exporting && <EditDialog title="导出请求日志" close={()=>setExporting(false)} submit="下载" save={async form=>{
       const result=await api.createRequestLogExport({filter,includeBodies:form.has('includeBodies')})

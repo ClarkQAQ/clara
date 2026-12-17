@@ -221,7 +221,7 @@ func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation,
 			return withoutLegacyFinishCalls(messages), err
 		}
 	}
-	history, err := compactor.Fit(ctx, language, "", source, nil)
+	history, err := compactor.Fit(relay.WithModelCall(ctx), language, "", source, nil)
 	if err != nil || len(history) == 0 {
 		return nil, next, ErrInvalid
 	}

@@ -11,6 +11,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/agentcontext"
+	"clara/internal/relay"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -124,7 +125,7 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 			} else {
 				compact := modelCompactor(language)
 				compact.Force = true
-				rewrite.History, err = compact.Fit(ctx, language, "", e.observed, nil)
+				rewrite.History, err = compact.Fit(relay.WithModelCall(ctx), language, "", e.observed, nil)
 			}
 			if err != nil {
 				return tool.ErrorResult(err.Error()), nil

@@ -373,6 +373,29 @@ func (s *Service) StoragePath(ctx context.Context, actor, spaceID, pageID string
 	return location, err
 }
 
+func (s *Service) StorageCreate(ctx context.Context, actor, operationID, folderID, spaceID, title, markdown string) (blob.LibraryEntry, error) {
+	if operationID == "" {
+		operationID = id.New("wiki_create")
+	}
+	var input Mutation
+	if spaceID == "" {
+		input = Mutation{Action: "create_space", LibraryFolderID: folderID, Name: &title}
+	} else {
+		input = Mutation{Action: "create_page", SpaceID: spaceID, Title: &title, Markdown: markdown}
+	}
+	receipt, err := s.Mutate(ctx, actor, operationID, input)
+	if err != nil {
+		return blob.LibraryEntry{}, err
+	}
+	return receipt.CreatedEntry(), nil
+}
+
+func (r MutationResult) CreatedEntry() blob.LibraryEntry {
+	return blob.LibraryEntry{
+		ID: r.EntryID, Kind: strings.TrimPrefix(r.Action, "create_"), SpaceID: r.SpaceID, PageID: r.PageID,
+	}
+}
+
 func (s *Service) StorageMkdir(ctx context.Context, actor, name string, parents bool) error {
 	parts, err := storageParts(name)
 	if err != nil || len(parts) == 0 {

@@ -95,6 +95,45 @@ func TestKnowledgeDefaultCapabilitiesEveryAgentMode(t *testing.T) {
 	}
 }
 
+func TestKnowledgeStorageCreateRecovery(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	s.Knowledge = knowledge.New(s.DB, s.Blobs)
+	chat := ordinaryTest(t, s)
+	j := job{account: "one", conversation: chat.ID, kind: "ordinary", turn: "create-wiki"}
+	tools, _ := s.assembleTools(j)
+	tools = workspaceOperationTools(j, tools)
+	run := func(call model.ToolCall) string {
+		t.Helper()
+		result, err := knowledgeFixtureTool(t, tools, call.Name).Run(ctx, call)
+		if err != nil || result.IsError {
+			t.Fatalf("%s failed: %+v, %v", call.Name, result, err)
+		}
+		state := &checkpoint{Effects: map[string]bool{call.ID: true}, Staged: []model.Message{
+			{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+				model.ToolCallPart{ToolCallID: call.ID, ToolName: call.Name, Input: "{}"},
+			}},
+		}}
+		if err := s.recoverKnowledgeEdits(ctx, j, state); err != nil {
+			t.Fatal(err)
+		}
+		recovered := state.savedToolResult(call.ID).Output
+		text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](recovered)
+		if !ok || text.Text != result.Content || state.recoverPending() {
+			t.Fatalf("%s recovered %+v, want %s", call.Name, recovered, result.Content)
+		}
+		return text.Text
+	}
+	space := run(model.ToolCall{ID: "space", Name: "mkdir", Input: `{"kind":"space","path":"/mnt/space/项目资料"}`})
+	var created struct {
+		SpaceID string `json:"space_id"`
+	}
+	if err := json.Unmarshal([]byte(space), &created); err != nil || created.SpaceID == "" {
+		t.Fatalf("invalid recovered space: %s, %v", space, err)
+	}
+	run(model.ToolCall{ID: "page", Name: "write", Input: fmt.Sprintf(`{"kind":"page","path":"/mnt/wiki/%s/pages/手册","content":"正文"}`, created.SpaceID)})
+}
+
 func TestKnowledgeCrossSpaceEditAndRecovery(t *testing.T) {
 	s, preferred, _ := testKnowledge(t, "\u9ed8\u8ba4\u7a7a\u95f4")
 	ctx := t.Context()

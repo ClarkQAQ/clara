@@ -30,7 +30,7 @@ func TestAccountSnapshotScopesRunningAndHistory(t *testing.T) {
 		t.Helper()
 		amount := "0.01"
 		total := int64(6)
-		if err := service.FinishPriced(ctx, id, "succeeded", 200, []Attempt{{Channel: "private"}},
+		if err := service.FinishPriced(ctx, id, 0, "succeeded", 200, []Attempt{{Channel: "private"}},
 			&Usage{Total: &total}, &Upstream{Channel: "private"}, nil, nil, "requested-model", &amount, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -140,5 +140,57 @@ func exerciseEntRequestLog(t *testing.T, config entstore.Config) {
 	}
 	if _, err := service.Body(ctx, pending, "output"); !ent.IsNotFound(err) {
 		t.Fatalf("cleared log body still accessible: %v", err)
+	}
+
+	t.Run("RetryTiming", func(t *testing.T) {
+		testRetryTiming(t, service)
+	})
+}
+
+func testRetryTiming(t *testing.T, service Store) {
+	ctx := t.Context()
+	start := time.Now().Add(-10 * time.Second).UnixMilli()
+	entry := Entry{
+		Account: "account", Alias: "model", Protocol: "agent",
+		Started: start + 3000, RetryStartedAt: start, PriorFailedMs: 2000,
+	}
+	id, _, err := service.StartObserved(ctx, entry, Body{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, err := service.Snapshot(ctx, Filter{}, 0)
+	if err != nil || len(running.Running) != 1 || running.Running[0].RetryStartedAt != start || running.Running[0].PriorFailedMs != 2000 {
+		t.Fatalf("running retry: %+v %v", running, err)
+	}
+	finished := start + 6000
+	attempts := []Attempt{
+		{Channel: "unavailable", Result: "unavailable"},
+		{Channel: "active", Result: "succeeded", DurationMs: 3000, FirstOutputAt: &finished, OutputMs: new(int64)},
+	}
+	if err := service.FinishPriced(ctx, id, finished, "succeeded", 200, attempts, nil, nil, nil, nil, "model", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	filter := Filter{From: entry.Started}
+	snapshot, err := service.Snapshot(ctx, filter, 0)
+	if err != nil || len(snapshot.Entries) != 1 || snapshot.P95 != 3000 {
+		t.Fatalf("request timing: %+v %v", snapshot, err)
+	}
+	row := snapshot.Entries[0]
+	if row.Started != entry.Started || row.Finished != finished || row.RetryStartedAt != start || row.PriorFailedMs != 2000 {
+		t.Fatalf("retry timing: %+v", row)
+	}
+	var recorded []struct {
+		DurationMs    *int64 `json:"duration_ms"`
+		FirstOutputAt *int64 `json:"first_output_at"`
+		OutputMs      *int64 `json:"output_ms"`
+	}
+	if err := json.Unmarshal(row.Attempts, &recorded); err != nil || len(recorded) != 2 ||
+		recorded[0].DurationMs == nil || *recorded[0].DurationMs != 0 || recorded[0].FirstOutputAt != nil || recorded[0].OutputMs != nil ||
+		recorded[1].FirstOutputAt == nil || *recorded[1].FirstOutputAt != finished || recorded[1].OutputMs == nil || *recorded[1].OutputMs != 0 {
+		t.Fatalf("attempt timing: %s %v", row.Attempts, err)
+	}
+	account, err := service.SnapshotAccount(ctx, entry.Account, filter, 0)
+	if err != nil || len(account.Entries) != 1 || account.P95 != 3000 || account.Entries[0].RetryStartedAt != 0 || account.Entries[0].PriorFailedMs != 0 {
+		t.Fatalf("account log timing: %+v %v", account, err)
 	}
 }

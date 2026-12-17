@@ -1339,6 +1339,14 @@ func init() {
 	requestlogDescInboundProtocol := requestlogFields[19].Descriptor()
 	// requestlog.DefaultInboundProtocol holds the default value on creation for the inbound_protocol field.
 	requestlog.DefaultInboundProtocol = requestlogDescInboundProtocol.Default.(string)
+	// requestlogDescRetryStartedAt is the schema descriptor for retry_started_at field.
+	requestlogDescRetryStartedAt := requestlogFields[22].Descriptor()
+	// requestlog.DefaultRetryStartedAt holds the default value on creation for the retry_started_at field.
+	requestlog.DefaultRetryStartedAt = requestlogDescRetryStartedAt.Default.(int64)
+	// requestlogDescPriorFailedMs is the schema descriptor for prior_failed_ms field.
+	requestlogDescPriorFailedMs := requestlogFields[23].Descriptor()
+	// requestlog.DefaultPriorFailedMs holds the default value on creation for the prior_failed_ms field.
+	requestlog.DefaultPriorFailedMs = requestlogDescPriorFailedMs.Default.(int64)
 	requestsettingFields := schema.RequestSetting{}.Fields()
 	_ = requestsettingFields
 	// requestsettingDescDays is the schema descriptor for days field.

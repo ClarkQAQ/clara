@@ -24,6 +24,10 @@ func (f *fileTools) All() []tool.Tool {
 			items[i] = f.list(item)
 		case "stat":
 			items[i] = f.stat()
+		case "write":
+			items[i] = f.write(item)
+		case "copy":
+			items[i] = f.copy(item)
 		case "edit":
 			items[i] = f.scopeEdit(item)
 		case "glob", "grep":

@@ -686,7 +686,8 @@ type RequestLog struct {
 	StartedAt int64 `protobuf:"varint,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	// Request end time in Unix milliseconds. Zero while running.
 	FinishedAt int64 `protobuf:"varint,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	// Upstream attempts as JSON text.
+	// Upstream attempts as JSON text. For streamed output, first_output_at is a Unix timestamp
+	// in milliseconds and output_ms is the elapsed time from first output to the end of the attempt.
 	AttemptsJson string `protobuf:"bytes,9,opt,name=attempts_json,json=attemptsJson,proto3" json:"attempts_json,omitempty"`
 	// Model or tool usage as JSON text. Empty when unavailable.
 	UsageJson string `protobuf:"bytes,10,opt,name=usage_json,json=usageJson,proto3" json:"usage_json,omitempty"`
@@ -716,7 +717,11 @@ type RequestLog struct {
 	// model, web_search, web_fetch, speech, asr, or document_ocr.
 	Kind string `protobuf:"bytes,23,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Successful requests, billable characters, or recognized pages, depending on kind.
-	Quantity      *int64 `protobuf:"varint,24,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
+	Quantity *int64 `protobuf:"varint,24,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
+	// Start of the first request in this retry sequence, in Unix milliseconds. Zero for the initial request.
+	RetryStartedAt int64 `protobuf:"varint,25,opt,name=retry_started_at,json=retryStartedAt,proto3" json:"retry_started_at,omitempty"`
+	// Combined duration of earlier failed requests in milliseconds, excluding waits between requests.
+	PriorFailedMs int64 `protobuf:"varint,26,opt,name=prior_failed_ms,json=priorFailedMs,proto3" json:"prior_failed_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -915,6 +920,20 @@ func (x *RequestLog) GetKind() string {
 func (x *RequestLog) GetQuantity() int64 {
 	if x != nil && x.Quantity != nil {
 		return *x.Quantity
+	}
+	return 0
+}
+
+func (x *RequestLog) GetRetryStartedAt() int64 {
+	if x != nil {
+		return x.RetryStartedAt
+	}
+	return 0
+}
+
+func (x *RequestLog) GetPriorFailedMs() int64 {
+	if x != nil {
+		return x.PriorFailedMs
 	}
 	return 0
 }
@@ -2287,7 +2306,7 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	"\fchannel_name\x18\x02 \x01(\tR\vchannelName\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1a\n" +
 	"\bprotocol\x18\x04 \x01(\tR\bprotocol\x12\x19\n" +
-	"\bkey_name\x18\x05 \x01(\tR\akeyName\"\x9b\a\n" +
+	"\bkey_name\x18\x05 \x01(\tR\akeyName\"\xed\a\n" +
 	"\n" +
 	"RequestLog\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12\x18\n" +
@@ -2319,7 +2338,9 @@ const file_cloud_v1_observability_proto_rawDesc = "" +
 	"\x06amount\x18\x15 \x01(\tH\x04R\x06amount\x88\x01\x01\x12)\n" +
 	"\x10billing_currency\x18\x16 \x01(\tR\x0fbillingCurrency\x12\x12\n" +
 	"\x04kind\x18\x17 \x01(\tR\x04kind\x12\x1f\n" +
-	"\bquantity\x18\x18 \x01(\x03H\x05R\bquantity\x88\x01\x01B\x06\n" +
+	"\bquantity\x18\x18 \x01(\x03H\x05R\bquantity\x88\x01\x01\x12(\n" +
+	"\x10retry_started_at\x18\x19 \x01(\x03R\x0eretryStartedAt\x12&\n" +
+	"\x0fprior_failed_ms\x18\x1a \x01(\x03R\rpriorFailedMsB\x06\n" +
 	"\x04_tpsB\x0f\n" +
 	"\r_input_tokensB\x10\n" +
 	"\x0e_output_tokensB\x11\n" +

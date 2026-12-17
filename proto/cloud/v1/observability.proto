@@ -130,7 +130,8 @@ message RequestLog {
   int64 started_at = 7;
   // Request end time in Unix milliseconds. Zero while running.
   int64 finished_at = 8;
-  // Upstream attempts as JSON text.
+  // Upstream attempts as JSON text. For streamed output, first_output_at is a Unix timestamp
+  // in milliseconds and output_ms is the elapsed time from first output to the end of the attempt.
   string attempts_json = 9;
   // Model or tool usage as JSON text. Empty when unavailable.
   string usage_json = 10;
@@ -161,6 +162,10 @@ message RequestLog {
   string kind = 23;
   // Successful requests, billable characters, or recognized pages, depending on kind.
   optional int64 quantity = 24;
+  // Start of the first request in this retry sequence, in Unix milliseconds. Zero for the initial request.
+  int64 retry_started_at = 25;
+  // Combined duration of earlier failed requests in milliseconds, excluding waits between requests.
+  int64 prior_failed_ms = 26;
 }
 
 // UsageHour represents request usage for one UTC clock hour.

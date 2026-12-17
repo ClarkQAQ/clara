@@ -68,6 +68,7 @@ func generateConversationTitle(ctx context.Context, language model.LanguageModel
 		ProviderOptions: options,
 	}
 	var response *model.Response
+	ctx = relay.WithModelCall(ctx)
 	retry := core.RetryWithExponentialBackoffRespectingRetryHeaders[*model.Response](core.DefaultRetryOptions())
 	_, err = retry(ctx, func() (*model.Response, error) {
 		if err := ctx.Err(); err != nil {

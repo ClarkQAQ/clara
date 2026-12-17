@@ -63416,6 +63416,10 @@ type RequestLogMutation struct {
 	appendupstream        jsontext.Value
 	tps                   *float64
 	addtps                *float64
+	retry_started_at      *int64
+	addretry_started_at   *int64
+	prior_failed_ms       *int64
+	addprior_failed_ms    *int64
 	clearedFields         map[string]struct{}
 	request_bodies        map[int64]struct{}
 	removedrequest_bodies map[int64]struct{}
@@ -64561,6 +64565,118 @@ func (m *RequestLogMutation) ResetTps() {
 	delete(m.clearedFields, requestlog.FieldTps)
 }
 
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (m *RequestLogMutation) SetRetryStartedAt(i int64) {
+	m.retry_started_at = &i
+	m.addretry_started_at = nil
+}
+
+// RetryStartedAt returns the value of the "retry_started_at" field in the mutation.
+func (m *RequestLogMutation) RetryStartedAt() (r int64, exists bool) {
+	v := m.retry_started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetryStartedAt returns the old "retry_started_at" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldRetryStartedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetryStartedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetryStartedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetryStartedAt: %w", err)
+	}
+	return oldValue.RetryStartedAt, nil
+}
+
+// AddRetryStartedAt adds i to the "retry_started_at" field.
+func (m *RequestLogMutation) AddRetryStartedAt(i int64) {
+	if m.addretry_started_at != nil {
+		*m.addretry_started_at += i
+	} else {
+		m.addretry_started_at = &i
+	}
+}
+
+// AddedRetryStartedAt returns the value that was added to the "retry_started_at" field in this mutation.
+func (m *RequestLogMutation) AddedRetryStartedAt() (r int64, exists bool) {
+	v := m.addretry_started_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetryStartedAt resets all changes to the "retry_started_at" field.
+func (m *RequestLogMutation) ResetRetryStartedAt() {
+	m.retry_started_at = nil
+	m.addretry_started_at = nil
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (m *RequestLogMutation) SetPriorFailedMs(i int64) {
+	m.prior_failed_ms = &i
+	m.addprior_failed_ms = nil
+}
+
+// PriorFailedMs returns the value of the "prior_failed_ms" field in the mutation.
+func (m *RequestLogMutation) PriorFailedMs() (r int64, exists bool) {
+	v := m.prior_failed_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPriorFailedMs returns the old "prior_failed_ms" field's value of the RequestLog entity.
+// If the RequestLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestLogMutation) OldPriorFailedMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPriorFailedMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPriorFailedMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPriorFailedMs: %w", err)
+	}
+	return oldValue.PriorFailedMs, nil
+}
+
+// AddPriorFailedMs adds i to the "prior_failed_ms" field.
+func (m *RequestLogMutation) AddPriorFailedMs(i int64) {
+	if m.addprior_failed_ms != nil {
+		*m.addprior_failed_ms += i
+	} else {
+		m.addprior_failed_ms = &i
+	}
+}
+
+// AddedPriorFailedMs returns the value that was added to the "prior_failed_ms" field in this mutation.
+func (m *RequestLogMutation) AddedPriorFailedMs() (r int64, exists bool) {
+	v := m.addprior_failed_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPriorFailedMs resets all changes to the "prior_failed_ms" field.
+func (m *RequestLogMutation) ResetPriorFailedMs() {
+	m.prior_failed_ms = nil
+	m.addprior_failed_ms = nil
+}
+
 // AddRequestBodyIDs adds the "request_bodies" edge to the RequestBody entity by ids.
 func (m *RequestLogMutation) AddRequestBodyIDs(ids ...int64) {
 	if m.request_bodies == nil {
@@ -64649,7 +64765,7 @@ func (m *RequestLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RequestLogMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 23)
 	if m.account_id != nil {
 		fields = append(fields, requestlog.FieldAccountID)
 	}
@@ -64713,6 +64829,12 @@ func (m *RequestLogMutation) Fields() []string {
 	if m.tps != nil {
 		fields = append(fields, requestlog.FieldTps)
 	}
+	if m.retry_started_at != nil {
+		fields = append(fields, requestlog.FieldRetryStartedAt)
+	}
+	if m.prior_failed_ms != nil {
+		fields = append(fields, requestlog.FieldPriorFailedMs)
+	}
 	return fields
 }
 
@@ -64763,6 +64885,10 @@ func (m *RequestLogMutation) Field(name string) (ent.Value, bool) {
 		return m.Upstream()
 	case requestlog.FieldTps:
 		return m.Tps()
+	case requestlog.FieldRetryStartedAt:
+		return m.RetryStartedAt()
+	case requestlog.FieldPriorFailedMs:
+		return m.PriorFailedMs()
 	}
 	return nil, false
 }
@@ -64814,6 +64940,10 @@ func (m *RequestLogMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldUpstream(ctx)
 	case requestlog.FieldTps:
 		return m.OldTps(ctx)
+	case requestlog.FieldRetryStartedAt:
+		return m.OldRetryStartedAt(ctx)
+	case requestlog.FieldPriorFailedMs:
+		return m.OldPriorFailedMs(ctx)
 	}
 	return nil, fmt.Errorf("unknown RequestLog field %s", name)
 }
@@ -64970,6 +65100,20 @@ func (m *RequestLogMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTps(v)
 		return nil
+	case requestlog.FieldRetryStartedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetryStartedAt(v)
+		return nil
+	case requestlog.FieldPriorFailedMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPriorFailedMs(v)
+		return nil
 	}
 	return fmt.Errorf("unknown RequestLog field %s", name)
 }
@@ -64996,6 +65140,12 @@ func (m *RequestLogMutation) AddedFields() []string {
 	if m.addtps != nil {
 		fields = append(fields, requestlog.FieldTps)
 	}
+	if m.addretry_started_at != nil {
+		fields = append(fields, requestlog.FieldRetryStartedAt)
+	}
+	if m.addprior_failed_ms != nil {
+		fields = append(fields, requestlog.FieldPriorFailedMs)
+	}
 	return fields
 }
 
@@ -65016,6 +65166,10 @@ func (m *RequestLogMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedPriceVersion()
 	case requestlog.FieldTps:
 		return m.AddedTps()
+	case requestlog.FieldRetryStartedAt:
+		return m.AddedRetryStartedAt()
+	case requestlog.FieldPriorFailedMs:
+		return m.AddedPriorFailedMs()
 	}
 	return nil, false
 }
@@ -65066,6 +65220,20 @@ func (m *RequestLogMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddTps(v)
+		return nil
+	case requestlog.FieldRetryStartedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetryStartedAt(v)
+		return nil
+	case requestlog.FieldPriorFailedMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPriorFailedMs(v)
 		return nil
 	}
 	return fmt.Errorf("unknown RequestLog numeric field %s", name)
@@ -65201,6 +65369,12 @@ func (m *RequestLogMutation) ResetField(name string) error {
 		return nil
 	case requestlog.FieldTps:
 		m.ResetTps()
+		return nil
+	case requestlog.FieldRetryStartedAt:
+		m.ResetRetryStartedAt()
+		return nil
+	case requestlog.FieldPriorFailedMs:
+		m.ResetPriorFailedMs()
 		return nil
 	}
 	return fmt.Errorf("unknown RequestLog field %s", name)
