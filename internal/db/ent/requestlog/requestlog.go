@@ -56,6 +56,10 @@ const (
 	FieldUpstream = "upstream"
 	// FieldTps holds the string denoting the tps field in the database.
 	FieldTps = "tps"
+	// FieldRetryStartedAt holds the string denoting the retry_started_at field in the database.
+	FieldRetryStartedAt = "retry_started_at"
+	// FieldPriorFailedMs holds the string denoting the prior_failed_ms field in the database.
+	FieldPriorFailedMs = "prior_failed_ms"
 	// EdgeRequestBodies holds the string denoting the request_bodies edge name in mutations.
 	EdgeRequestBodies = "request_bodies"
 	// RequestBodyFieldID holds the string denoting the ID field of the RequestBody.
@@ -95,6 +99,8 @@ var Columns = []string{
 	FieldInboundProtocol,
 	FieldUpstream,
 	FieldTps,
+	FieldRetryStartedAt,
+	FieldPriorFailedMs,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -126,6 +132,10 @@ var (
 	DefaultAccountName string
 	// DefaultInboundProtocol holds the default value on creation for the "inbound_protocol" field.
 	DefaultInboundProtocol string
+	// DefaultRetryStartedAt holds the default value on creation for the "retry_started_at" field.
+	DefaultRetryStartedAt int64
+	// DefaultPriorFailedMs holds the default value on creation for the "prior_failed_ms" field.
+	DefaultPriorFailedMs int64
 )
 
 // OrderOption defines the ordering options for the RequestLog queries.
@@ -219,6 +229,16 @@ func ByInboundProtocol(opts ...sql.OrderTermOption) OrderOption {
 // ByTps orders the results by the tps field.
 func ByTps(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTps, opts...).ToFunc()
+}
+
+// ByRetryStartedAt orders the results by the retry_started_at field.
+func ByRetryStartedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetryStartedAt, opts...).ToFunc()
+}
+
+// ByPriorFailedMs orders the results by the prior_failed_ms field.
+func ByPriorFailedMs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPriorFailedMs, opts...).ToFunc()
 }
 
 // ByRequestBodiesCount orders the results by request_bodies count.

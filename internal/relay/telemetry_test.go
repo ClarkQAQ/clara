@@ -93,6 +93,50 @@ func waitRequestLog(t *testing.T, ctx context.Context, logs requestlog.Store, ma
 	}
 }
 
+func TestStreamTimingStartsWithDeliveredContent(t *testing.T) {
+	for _, tc := range []struct {
+		frame  string
+		output bool
+	}{
+		{`{"type":"response.created","response":{"id":"r"}}`, false},
+		{`{"type":"response.output_text.delta","delta":""}`, false},
+		{`{"type":"response.output_text.delta","delta":"hi"}`, true},
+		{`{"type":"response.reasoning_summary_text.delta","delta":"thinking"}`, true},
+		{`{"type":"response.function_call_arguments.delta","delta":"{"}`, true},
+		{`{"type":"response.completed","response":{"usage":{"output_tokens":42}}}`, false},
+		{`{"choices":[{"delta":{"role":"assistant","content":null}}]}`, false},
+		{`{"choices":[{"delta":{"content":"","tool_calls":[]}}]}`, false},
+		{`{"choices":[{"delta":{"tool_calls":[{"id":"call","function":{"name":"search","arguments":""}}]}}]}`, false},
+		{`{"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{}"}}]}}]}`, true},
+		{`{"choices":[{"delta":{"reasoning_content":"thinking"}}]}`, true},
+		{`{"choices":[{"delta":{"content":"hi"}}]}`, true},
+		{`{"choices":[],"usage":{"completion_tokens":42}}`, false},
+		{`{"choices":[{"delta":{},"finish_reason":"stop"}]}`, false},
+	} {
+		out := newAttemptWriter(httptest.NewRecorder(), "test")
+		out.Header().Set("Content-Type", "text/event-stream")
+		var output bool
+		out.chunk = func() { output = true }
+		out.event([]byte("data: " + tc.frame))
+		if output != tc.output {
+			t.Errorf("output = %v for %s", output, tc.frame)
+		}
+	}
+}
+
+func assertStreamTiming(t *testing.T, entry requestlog.Entry) {
+	t.Helper()
+	var attempts []requestlog.Attempt
+	if err := json.Unmarshal(entry.Attempts, &attempts); err != nil || len(attempts) == 0 {
+		t.Fatalf("stream attempts: %s %v", entry.Attempts, err)
+	}
+	last := attempts[len(attempts)-1]
+	if last.FirstOutputAt == nil || last.OutputMs == nil || *last.FirstOutputAt < entry.Started ||
+		*last.OutputMs < 0 || *last.OutputMs > last.DurationMs || *last.FirstOutputAt+*last.OutputMs > entry.Finished {
+		t.Fatalf("invalid stream timing in [%d, %d]: %s", entry.Started, entry.Finished, entry.Attempts)
+	}
+}
+
 func TestSpeedWindowAndMissingTPS(t *testing.T) {
 	now := time.Unix(100, 0)
 	var window speedWindow
@@ -217,6 +261,14 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	if err := json.Unmarshal(item.Attempts, &attempts); err != nil || len(attempts) != 3 {
 		t.Fatalf("attempts: %s %v", item.Attempts, err)
 	}
+	for _, attempt := range attempts {
+		if attempt.FirstOutputAt != nil || attempt.OutputMs != nil {
+			t.Fatalf("non-streaming request has output timings: %s", item.Attempts)
+		}
+	}
+	if item.TPS == nil || *item.TPS <= 0 {
+		t.Fatalf("missing non-streaming TPS: %+v", item)
+	}
 	if out.Code != 200 || item.Upstream == nil || item.Upstream.ChannelName != "healthy" || item.AccountName != "Fixture Name" ||
 		attempts[0].KeyName != "fixture-key" || len(attempts[0].Errors) != 1 || attempts[0].Errors[0].Code != "upstream_connection_error" ||
 		len(attempts[1].Errors) != 1 || attempts[1].Errors[0].Code != "rate_limit" || attempts[1].Errors[0].Message != "quota reached" {
@@ -235,6 +287,10 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 		out := httptest.NewRecorder()
 		service.ServeHTTP(out, makeRequest(ctx, `{"model":"fixture","input":"`+input+`","stream":true}`))
 		entry := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > previous })
+		assertStreamTiming(t, entry)
+		if entry.TPS != nil {
+			t.Fatal("stream without usage reported TPS")
+		}
 		previous = entry.Sequence
 		if out.Body.Len() <= 256 || strings.Count(out.Body.String(), `"delta":"x"`) != 12 {
 			t.Fatalf("expected all streamed events to reach the client: %s", out.Body.String())
@@ -276,6 +332,7 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 	stop()
 	<-finished
 	canceled := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > previous })
+	assertStreamTiming(t, canceled)
 	if canceled.State != "canceled" || canceled.TPS != nil || canceled.Upstream != nil || !strings.Contains(writer.Body.String(), "delivered") {
 		t.Fatalf("canceled request: %+v", canceled)
 	}
@@ -301,6 +358,7 @@ func TestCapturedTelemetryWithFailoverAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	wsCanceled := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.Sequence > canceled.Sequence })
+	assertStreamTiming(t, wsCanceled)
 	if wsCanceled.State != "canceled" {
 		t.Fatalf("socket did not record cancellation: %+v", wsCanceled)
 	}

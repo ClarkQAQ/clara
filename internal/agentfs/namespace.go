@@ -49,6 +49,7 @@ type mountEntry struct {
 }
 
 type WikiStorage interface {
+	StorageCreate(ctx context.Context, actor, operationID, folderID, spaceID, title, markdown string) (blob.LibraryEntry, error)
 	StorageStat(context.Context, string, string) (blob.Entry, error)
 	StorageList(context.Context, string, string) ([]blob.Entry, error)
 	StorageRead(context.Context, string, string) ([]byte, string, error)

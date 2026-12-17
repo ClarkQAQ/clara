@@ -186,6 +186,53 @@ func verifyWikiStorageSpaceSearch(t *testing.T, databaseURL string) {
 	}
 }
 
+func TestWikiStorageCreateReceipts(t *testing.T) {
+	ctx := t.Context()
+	s := wikiFixture(t, "", 0)
+	folder, err := s.Blobs.CreateLibraryNode(ctx, "owner", "folder", "Project", "root")
+	if err != nil {
+		t.Fatal(err)
+	}
+	space, err := s.StorageCreate(ctx, "owner", "new-space", folder.ID, "", "项目手册", "")
+	if err != nil || space.Kind != "space" || space.SpaceID == "" || space.PageID != "" {
+		t.Fatalf("create space: %+v, %v", space, err)
+	}
+	if _, err := s.StorageCreate(ctx, "owner", "new-space", "root", "", "项目手册", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("reused receipt after changing folder: %v", err)
+	}
+	sharefixture.Join(t, ctx, s.Blobs, "owner", "editor", blob.ShareTarget{SpaceID: space.SpaceID}, RoleEditor)
+	const body = "# 发布清单\n"
+	page, err := s.StorageCreate(ctx, "editor", "new-page", "", space.SpaceID, "发布流程", body)
+	if err != nil || page.Kind != "page" || page.SpaceID != space.SpaceID || page.PageID == "" {
+		t.Fatalf("create page: %+v, %v", page, err)
+	}
+	if replay, err := s.StorageCreate(ctx, "editor", "new-page", "", space.SpaceID, "发布流程", body); err != nil || replay != page {
+		t.Fatalf("replayed page: %+v, %v", replay, err)
+	}
+	if _, err := s.StorageCreate(ctx, "editor", "new-page", "", space.SpaceID, "发布流程", "changes"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("reused receipt after changing content: %v", err)
+	}
+	if current, err := s.GetPage(ctx, "owner", space.SpaceID, page.PageID); err != nil || current.Markdown != body {
+		t.Fatalf("page content: %+v, %v", current, err)
+	}
+	for _, tc := range []struct {
+		actor, operation, parent, name string
+		entry                          blob.LibraryEntry
+	}{
+		{"owner", "new-space", folder.ID, "项目手册", space},
+		{"editor", "new-page", space.ID, "发布流程", page},
+	} {
+		receipt, found, err := s.MutationReceipt(ctx, tc.actor, tc.operation)
+		if err != nil || !found || receipt.CreatedEntry() != tc.entry {
+			t.Fatalf("receipt for %s: %+v, %v", tc.operation, receipt, err)
+		}
+		node, err := s.Blobs.LibraryEntry(ctx, "owner", tc.entry.ID)
+		if err != nil || node.Kind != tc.entry.Kind || node.ParentID != tc.parent || node.Name != tc.name {
+			t.Fatalf("library node for %s: %+v, %v", tc.operation, node, err)
+		}
+	}
+}
+
 func TestWikiStorageDirectoryAndAttachmentOperations(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { verifyWikiStorageDirectories(t, "") })
 	t.Run("PostgreSQL", func(t *testing.T) { verifyWikiStorageDirectories(t, postgresfixture.DSN(t)) })

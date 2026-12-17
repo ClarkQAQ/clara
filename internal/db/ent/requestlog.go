@@ -60,6 +60,10 @@ type RequestLog struct {
 	Upstream jsontext.Value `json:"upstream,omitempty"`
 	// Tps holds the value of the "tps" field.
 	Tps *float64 `json:"tps,omitempty"`
+	// RetryStartedAt holds the value of the "retry_started_at" field.
+	RetryStartedAt int64 `json:"retry_started_at,omitempty"`
+	// PriorFailedMs holds the value of the "prior_failed_ms" field.
+	PriorFailedMs int64 `json:"prior_failed_ms,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the RequestLogQuery when eager-loading is set.
 	Edges        RequestLogEdges `json:"edges"`
@@ -93,7 +97,7 @@ func (*RequestLog) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case requestlog.FieldTps:
 			values[i] = new(sql.NullFloat64)
-		case requestlog.FieldID, requestlog.FieldStatus, requestlog.FieldCreatedAt, requestlog.FieldFinishedAt, requestlog.FieldTokens, requestlog.FieldPriceVersion:
+		case requestlog.FieldID, requestlog.FieldStatus, requestlog.FieldCreatedAt, requestlog.FieldFinishedAt, requestlog.FieldTokens, requestlog.FieldPriceVersion, requestlog.FieldRetryStartedAt, requestlog.FieldPriorFailedMs:
 			values[i] = new(sql.NullInt64)
 		case requestlog.FieldAccountID, requestlog.FieldKind, requestlog.FieldAlias, requestlog.FieldProtocol, requestlog.FieldState, requestlog.FieldPriceName, requestlog.FieldBillingCurrency, requestlog.FieldAmount, requestlog.FieldBalanceAmount, requestlog.FieldAccountName, requestlog.FieldInboundProtocol:
 			values[i] = new(sql.NullString)
@@ -256,6 +260,18 @@ func (_m *RequestLog) assignValues(columns []string, values []any) error {
 				_m.Tps = new(float64)
 				*_m.Tps = value.Float64
 			}
+		case requestlog.FieldRetryStartedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field retry_started_at", values[i])
+			} else if value.Valid {
+				_m.RetryStartedAt = value.Int64
+			}
+		case requestlog.FieldPriorFailedMs:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field prior_failed_ms", values[i])
+			} else if value.Valid {
+				_m.PriorFailedMs = value.Int64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -367,6 +383,12 @@ func (_m *RequestLog) String() string {
 		builder.WriteString("tps=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("retry_started_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RetryStartedAt))
+	builder.WriteString(", ")
+	builder.WriteString("prior_failed_ms=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PriorFailedMs))
 	builder.WriteByte(')')
 	return builder.String()
 }

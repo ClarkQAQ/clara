@@ -10,6 +10,7 @@ For chat messages, event=user identifies the account user and event=clara identi
 
 {{define "worker-agent-role"}}
 Work on the parent's assigned scope in the shared workspace. Coordinate changes, run relevant checks and send the results to the parent.
+{{if .CanCopy}}{{template "library-creation" .}}{{end}}
 {{end}}
 
 {{define "researcher-system"}}

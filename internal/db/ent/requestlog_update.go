@@ -401,6 +401,48 @@ func (_u *RequestLogUpdate) ClearTps() *RequestLogUpdate {
 	return _u
 }
 
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (_u *RequestLogUpdate) SetRetryStartedAt(v int64) *RequestLogUpdate {
+	_u.mutation.ResetRetryStartedAt()
+	_u.mutation.SetRetryStartedAt(v)
+	return _u
+}
+
+// SetNillableRetryStartedAt sets the "retry_started_at" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillableRetryStartedAt(v *int64) *RequestLogUpdate {
+	if v != nil {
+		_u.SetRetryStartedAt(*v)
+	}
+	return _u
+}
+
+// AddRetryStartedAt adds value to the "retry_started_at" field.
+func (_u *RequestLogUpdate) AddRetryStartedAt(v int64) *RequestLogUpdate {
+	_u.mutation.AddRetryStartedAt(v)
+	return _u
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (_u *RequestLogUpdate) SetPriorFailedMs(v int64) *RequestLogUpdate {
+	_u.mutation.ResetPriorFailedMs()
+	_u.mutation.SetPriorFailedMs(v)
+	return _u
+}
+
+// SetNillablePriorFailedMs sets the "prior_failed_ms" field if the given value is not nil.
+func (_u *RequestLogUpdate) SetNillablePriorFailedMs(v *int64) *RequestLogUpdate {
+	if v != nil {
+		_u.SetPriorFailedMs(*v)
+	}
+	return _u
+}
+
+// AddPriorFailedMs adds value to the "prior_failed_ms" field.
+func (_u *RequestLogUpdate) AddPriorFailedMs(v int64) *RequestLogUpdate {
+	_u.mutation.AddPriorFailedMs(v)
+	return _u
+}
+
 // AddRequestBodyIDs adds the "request_bodies" edge to the RequestBody entity by IDs.
 func (_u *RequestLogUpdate) AddRequestBodyIDs(ids ...int64) *RequestLogUpdate {
 	_u.mutation.AddRequestBodyIDs(ids...)
@@ -605,6 +647,18 @@ func (_u *RequestLogUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if _u.mutation.TpsCleared() {
 		_spec.ClearField(requestlog.FieldTps, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.RetryStartedAt(); ok {
+		_spec.SetField(requestlog.FieldRetryStartedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetryStartedAt(); ok {
+		_spec.AddField(requestlog.FieldRetryStartedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.PriorFailedMs(); ok {
+		_spec.SetField(requestlog.FieldPriorFailedMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPriorFailedMs(); ok {
+		_spec.AddField(requestlog.FieldPriorFailedMs, field.TypeInt64, value)
 	}
 	if _u.mutation.RequestBodiesCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1043,6 +1097,48 @@ func (_u *RequestLogUpdateOne) ClearTps() *RequestLogUpdateOne {
 	return _u
 }
 
+// SetRetryStartedAt sets the "retry_started_at" field.
+func (_u *RequestLogUpdateOne) SetRetryStartedAt(v int64) *RequestLogUpdateOne {
+	_u.mutation.ResetRetryStartedAt()
+	_u.mutation.SetRetryStartedAt(v)
+	return _u
+}
+
+// SetNillableRetryStartedAt sets the "retry_started_at" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillableRetryStartedAt(v *int64) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetRetryStartedAt(*v)
+	}
+	return _u
+}
+
+// AddRetryStartedAt adds value to the "retry_started_at" field.
+func (_u *RequestLogUpdateOne) AddRetryStartedAt(v int64) *RequestLogUpdateOne {
+	_u.mutation.AddRetryStartedAt(v)
+	return _u
+}
+
+// SetPriorFailedMs sets the "prior_failed_ms" field.
+func (_u *RequestLogUpdateOne) SetPriorFailedMs(v int64) *RequestLogUpdateOne {
+	_u.mutation.ResetPriorFailedMs()
+	_u.mutation.SetPriorFailedMs(v)
+	return _u
+}
+
+// SetNillablePriorFailedMs sets the "prior_failed_ms" field if the given value is not nil.
+func (_u *RequestLogUpdateOne) SetNillablePriorFailedMs(v *int64) *RequestLogUpdateOne {
+	if v != nil {
+		_u.SetPriorFailedMs(*v)
+	}
+	return _u
+}
+
+// AddPriorFailedMs adds value to the "prior_failed_ms" field.
+func (_u *RequestLogUpdateOne) AddPriorFailedMs(v int64) *RequestLogUpdateOne {
+	_u.mutation.AddPriorFailedMs(v)
+	return _u
+}
+
 // AddRequestBodyIDs adds the "request_bodies" edge to the RequestBody entity by IDs.
 func (_u *RequestLogUpdateOne) AddRequestBodyIDs(ids ...int64) *RequestLogUpdateOne {
 	_u.mutation.AddRequestBodyIDs(ids...)
@@ -1277,6 +1373,18 @@ func (_u *RequestLogUpdateOne) sqlSave(ctx context.Context) (_node *RequestLog, 
 	}
 	if _u.mutation.TpsCleared() {
 		_spec.ClearField(requestlog.FieldTps, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.RetryStartedAt(); ok {
+		_spec.SetField(requestlog.FieldRetryStartedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetryStartedAt(); ok {
+		_spec.AddField(requestlog.FieldRetryStartedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.PriorFailedMs(); ok {
+		_spec.SetField(requestlog.FieldPriorFailedMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPriorFailedMs(); ok {
+		_spec.AddField(requestlog.FieldPriorFailedMs, field.TypeInt64, value)
 	}
 	if _u.mutation.RequestBodiesCleared() {
 		edge := &sqlgraph.EdgeSpec{

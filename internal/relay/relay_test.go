@@ -146,6 +146,7 @@ func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 			t.Fatalf("snapshot: %+v %v", logs, err)
 		}
 		entry := logs.Entries[0]
+		assertStreamTiming(t, entry)
 		if entry.Upstream == nil || entry.Upstream.Model != "target" || entry.Upstream.KeyName != "key" || entry.TPS == nil || *entry.TPS <= 0 {
 			t.Fatalf("upstream summary: %+v", entry)
 		}
@@ -733,6 +734,7 @@ func TestStickyFailoverReplaysContinuationAndDoesNotReplayPartialStreams(t *test
 		t.Fatalf("partial stream: %d %s", out.Code, out.Body)
 	}
 	partial := waitRequestLog(t, ctx, service.logs, func(e requestlog.Entry) bool { return e.State == "failed" && e.Status == 502 })
+	assertStreamTiming(t, partial)
 	var failures []requestlog.Attempt
 	if err := json.Unmarshal(partial.Attempts, &failures); err != nil || len(failures) != 1 ||
 		len(failures[0].Errors) != 1 || failures[0].Errors[0].Code != "upstream_stream_interrupted" || partial.TPS != nil {

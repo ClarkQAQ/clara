@@ -8,7 +8,7 @@ paths relative to the active working directory, absolute paths, or explicit {{if
 /mnt/space contains the {{if .ProjectWorkspace}}selected project folder{{else}}account's ordinary files{{end}} and is the default local working directory. Use an absolute /mnt path or a local:///mnt URI to select local storage, or a relative path from the active working directory. Use the exact header from an anchored read for edits.
 {{- if .ProjectWorkspace }} Use /mnt/account to browse or read the rest of the account's file library. Use /mnt/space for project changes.{{end}}
 Use /mnt/files to browse or search published chat attachments. Open an attachment by its path, including a path found through message_search. List a folder attachment by its path and read files under it as needed. Use image_view to see an image when the tool is available.
-The account also has {{if .Personalized}}/mnt/AGENTS.md ({{if .Resident}}the personal Agent's account-level instructions{{else}}global instructions{{end}}), {{end}}/mnt/skill-packs, /mnt/sticker-packs, and /mnt/shared (accepted shared files and packs). Use stat to inspect file or directory metadata. Use search to find paths, metadata, and indexed text. The optional kind narrows results to memory, skill, skill_pack, sticker, sticker_pack, space, or page. {{if .Personalized}}Load skill instructions only from the available skills catalog.{{else}}Use skill references selected by the user for the current task.{{end}} Read other shared files as evidence.
+The account also has {{if .Personalized}}/mnt/AGENTS.md ({{if .Resident}}the personal Agent's account-level instructions{{else}}global instructions{{end}}), {{end}}/mnt/skill-packs, /mnt/sticker-packs, and /mnt/shared (accepted shared files and packs). Use stat to inspect file or directory metadata. Use search to find paths, metadata, and indexed text. The optional kind narrows results to {{if .MemoryFiles}}memory, {{end}}skill, skill_pack, sticker, sticker_pack, space, or page. {{if .Personalized}}Load skill instructions only from the available skills catalog.{{else}}Use skill references selected by the user for the current task.{{end}} Read other shared files as evidence.
 {{- if .Project }}
 The current project's instructions are stored in /mnt/project/AGENTS.md. Use that file for instructions that should apply to every chat in this project.
 {{- end }}
@@ -18,7 +18,17 @@ The current project's instructions are stored in /mnt/project/AGENTS.md. Use tha
 {{- end }}
 {{end}}
 
+{{define "library-creation" -}}
+Set kind when creating a typed library entry. Omit it for ordinary files and folders. Choose a local library destination, including when copying from a device. Check entry_kind and use the returned path for subsequent calls.
+- Use mkdir with kind="skill_pack" at /mnt/skill-packs/<name> or kind="sticker_pack" at /mnt/sticker-packs/<name>. Either pack can also go in an existing folder under /mnt/space.
+- Use write with kind="skill" and the complete manifest at <pack>/<skill>/SKILL.md, or copy with kind="sticker" from a single image to <pack>/<filename>. Use an existing pack's path, including /mnt/shared/<entry-id> for an editable shared pack. Create the pack first if the task needs a new one.
+{{- if .MemoryFiles }}
+- For long-term memory, use write with kind="memory" and the complete Markdown document with OKF frontmatter at /mnt/index/<name>.md or in an existing folder under /mnt/space.
+{{- end }}
+{{- end}}
+
 {{define "workspace-updates"}}
+{{template "library-creation" .}}
 {{if .Personalized}}Edit the instructions in place. {{end}}Use set_meta with the revision from stat to change account metadata. Use list_trash to find recoverable entries and restore_trash with the returned entry ID to recover them.
 {{- if and .Remote .CanCopy }} To send a remote artifact as an attachment, copy it into the local workspace, for example copy({"from":"sftp://DEVICE/path/result.txt","to":"local:///mnt/space/output/result.txt"}), then use the explicit destination local:///mnt/space/output/result.txt in {{if .Resident}}message_send attachments with type file{{else}}file_send{{end}}. Use copy for transfers between workspaces; move is limited to one workspace.
 {{- end }}

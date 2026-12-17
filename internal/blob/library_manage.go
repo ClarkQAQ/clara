@@ -95,39 +95,52 @@ func (s *Store) LibraryFolder(ctx context.Context, actor, id string) (LibraryEnt
 	}
 	return item, nil
 }
+
+// LibraryLocation binds a new library entry to an owned folder before its write transaction.
+func (s *Store) LibraryLocation(ctx context.Context, actor, parentID string) (context.Context, error) {
+	folder, err := s.LibraryFolder(ctx, actor, parentID)
+	if err != nil {
+		return nil, err
+	}
+	var key int64
+	if folder.ID != "root" {
+		key, err = ResolveFileID(ctx, s.db.Client, folder.ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return WithLibraryLocation(ctx, key), nil
+}
+
 func (s *Store) CreateLibraryNode(ctx context.Context, actor, kind, name, parentID string) (LibraryEntry, error) {
-	root, err := s.LibraryFolder(ctx, actor, parentID)
+	target, err := packName(name)
 	if err != nil {
 		return LibraryEntry{}, err
 	}
-	base, err := packName(name)
-	if err != nil {
-		return LibraryEntry{}, err
-	}
-	var n int64
-	if root.ID != "root" {
-		n, err = ResolveFileID(ctx, s.db.Client, root.ID)
+	if kind != "folder" {
+		ctx, err = s.LibraryLocation(ctx, actor, parentID)
 		if err != nil {
 			return LibraryEntry{}, err
 		}
 	}
-	ctx = WithLibraryLocation(ctx, n)
-	switch Scope(kind) {
-	case SkillPacks, StickerPacks:
+	scope := s.Scope(Space)
+	switch kind {
+	case string(SkillPacks), string(StickerPacks):
 		p, err := s.CreatePack(ctx, actor, Scope(kind), name)
 		if err != nil {
 			return LibraryEntry{}, err
 		}
 		return s.LibraryEntry(ctx, actor, p.ID)
-	}
-	scope := s.Scope(Space)
-	target := path.Join(root.Path, base)
-	switch kind {
 	case "folder":
+		var root LibraryEntry
+		root, err = s.LibraryFolder(ctx, actor, parentID)
+		if err != nil {
+			return LibraryEntry{}, err
+		}
+		target = path.Join(root.Path, target)
 		err = scope.Mkdir(ctx, actor, target, 0755, false)
 	case "memory":
 		scope = s.Scope(Index)
-		target = base
 		if !strings.EqualFold(path.Ext(target), ".md") {
 			target += ".md"
 		}

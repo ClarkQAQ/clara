@@ -16,6 +16,7 @@ type Mutation struct {
 	Action               string    `json:"action"`
 	SpaceID              string    `json:"space_id,omitempty"`
 	PageID               string    `json:"page_id,omitempty"`
+	LibraryFolderID      string    `json:"library_folder_id,omitempty"`
 	ParentID             *string   `json:"parent_id,omitempty"`
 	Name                 *string   `json:"name,omitempty"`
 	Title                *string   `json:"title,omitempty"`
@@ -29,6 +30,7 @@ type MutationResult struct {
 	Action           string `json:"action"`
 	SpaceID          string `json:"space_id"`
 	PageID           string `json:"page_id,omitempty"`
+	EntryID          string `json:"entry_id,omitempty"`
 	Revision         int64  `json:"revision"`
 	MetadataRevision int64  `json:"metadata_revision"`
 	Deleted          bool   `json:"deleted"`
@@ -60,9 +62,11 @@ func (s *Service) Mutate(ctx context.Context, actor, operationID string, input M
 	owner := actor
 	if input.Action != "create_space" {
 		owner, err = s.ownerOf(ctx, input.SpaceID)
-		if err != nil {
-			return result, err
-		}
+	} else if input.LibraryFolderID != "" {
+		ctx, err = s.Blobs.LibraryLocation(ctx, actor, input.LibraryFolderID)
+	}
+	if err != nil {
+		return result, err
 	}
 	err = s.Blobs.WriteKnowledge(ctx, owner, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
 		if err := AuthorizeAccount(ctx, tx.Client(), actor); err != nil {
@@ -143,6 +147,8 @@ func (s *Service) mutate(ctx context.Context, tx *ent.Tx, writer *blob.Knowledge
 			return result, err
 		}
 		result.SpaceID, result.MetadataRevision = space.ID, space.MetadataRevision
+		result.EntryID, err = blob.PublicFileID(ctx, tx.Client(), space.storageNodeID)
+		return result, err
 	case "update_space":
 		current, _, err := authorizedSpace(ctx, tx.Client(), actor, in.SpaceID, false, false)
 		if err != nil {
@@ -188,6 +194,9 @@ func (s *Service) mutate(ctx context.Context, tx *ent.Tx, writer *blob.Knowledge
 			return result, err
 		}
 		result.PageID, result.Revision, result.MetadataRevision = page.ID, page.Revision, page.MetadataRevision
+		entry, err := writer.Stat(pageDocumentPath(page.SpaceID, page.ID))
+		result.EntryID = entry.ID
+		return result, err
 	case "update_page":
 		current, err := authorizedPage(ctx, tx.Client(), actor, in.SpaceID, in.PageID, true)
 		if err != nil {

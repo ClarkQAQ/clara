@@ -51,6 +51,7 @@ func entEntry(row *ent.RequestLog) (Entry, error) {
 		Sequence: row.ID, Account: row.AccountID, AccountName: row.AccountName, InboundProtocol: row.InboundProtocol,
 		TPS: row.Tps, Kind: row.Kind, Alias: row.Alias, Protocol: row.Protocol, State: row.State, Status: int(row.Status),
 		Started: row.CreatedAt, Finished: row.FinishedAt, Attempts: row.Attempts, Usage: row.Usage,
+		RetryStartedAt: row.RetryStartedAt, PriorFailedMs: row.PriorFailedMs,
 		PriceVersion: row.PriceVersion, Price: row.Price, PriceName: row.PriceName, BillingCurrency: row.BillingCurrency,
 		Amount: row.Amount, BalanceAmount: row.BalanceAmount,
 	}

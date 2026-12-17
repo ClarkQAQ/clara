@@ -47,6 +47,13 @@ func (f Files) namespace() Namespace {
 	return Namespace{Store: f.Store, Account: f.Account, Root: f.LocalRoot, WorkspaceOptions: f.WorkspaceOptions}
 }
 
+func (f Files) cwd() string {
+	if f.CwdSource != nil {
+		return f.CwdSource()
+	}
+	return f.Cwd
+}
+
 func (f Files) ResolvePath(value string) (corefs.Path, error) {
 	if name, ok := localWorkspaceName(value); ok {
 		if !f.RemoteAllowed {
@@ -57,10 +64,7 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 		alias, tail, _ := strings.Cut(strings.TrimPrefix(value, remotePrefix), "/")
 		value = Target{Scheme: "sftp", Alias: alias, Path: "/" + tail}.String()
 	}
-	cwd := f.Cwd
-	if f.CwdSource != nil {
-		cwd = f.CwdSource()
-	}
+	cwd := f.cwd()
 	if strings.HasPrefix(cwd, "ssh://") {
 		cwd = "sftp://" + strings.TrimPrefix(cwd, "ssh://")
 	}

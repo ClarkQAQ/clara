@@ -72,18 +72,10 @@ func (s *Server) createLibraryEntry(ctx context.Context, actor string, input lib
 	if input.Kind != "space" {
 		return s.Blobs.CreateLibraryNode(ctx, actor, input.Kind, name, parent)
 	}
-	folder, err := s.Blobs.LibraryFolder(ctx, actor, parent)
+	ctx, err := s.Blobs.LibraryLocation(ctx, actor, parent)
 	if err != nil {
 		return blob.LibraryEntry{}, err
 	}
-	var key int64
-	if folder.ID != "root" {
-		key, err = blob.ResolveFileID(ctx, s.Auth.DB.Client, folder.ID)
-		if err != nil {
-			return blob.LibraryEntry{}, err
-		}
-	}
-	ctx = blob.WithLibraryLocation(ctx, key)
 	space, err := s.Knowledge.CreateSpace(ctx, actor, name, "")
 	if err != nil {
 		return blob.LibraryEntry{}, err

@@ -300,6 +300,15 @@ func (s *Service) Grep(ctx context.Context, root Path, options SearchOptions) ([
 
 // Copy copies one file or directory tree.
 func (s *Service) Copy(ctx context.Context, source, destination Path) error {
+	return s.copy(ctx, source, destination, true)
+}
+
+// CopyFile copies a single file without traversing a directory source.
+func (s *Service) CopyFile(ctx context.Context, source, destination Path) error {
+	return s.copy(ctx, source, destination, false)
+}
+
+func (s *Service) copy(ctx context.Context, source, destination Path, recursive bool) error {
 	entry, err := s.FS.Stat(ctx, source)
 	if err != nil {
 		return err
@@ -317,6 +326,9 @@ func (s *Service) Copy(ctx context.Context, source, destination Path) error {
 		}
 		_, err = s.Create(ctx, destination, data, entry.Mode.Perm())
 		return err
+	}
+	if !recursive {
+		return errs.New(errs.CodeInvalidArgument, "copy requires a single file")
 	}
 	source = entry.Path
 	destination, err = ResolvePath(s.FS, destination.String())

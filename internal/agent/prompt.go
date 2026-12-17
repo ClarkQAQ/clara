@@ -15,6 +15,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/db/ent/conversation"
 	"clara/internal/db/entstore"
+	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
@@ -562,7 +563,7 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		compactedRequest, compactedWindow = project(messages), window
 		return compactedRequest, err
 	}
-	compacted, err := compact.Fit(ctx, language, "", history, p.tools)
+	compacted, err := compact.Fit(relay.WithModelCall(ctx), language, "", history, p.tools)
 	if err != nil {
 		return core.PrepareStepResult{}, err
 	}

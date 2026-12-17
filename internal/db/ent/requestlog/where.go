@@ -139,6 +139,16 @@ func Tps(v float64) predicate.RequestLog {
 	return predicate.RequestLog(sql.FieldEQ(FieldTps, v))
 }
 
+// RetryStartedAt applies equality check predicate on the "retry_started_at" field. It's identical to RetryStartedAtEQ.
+func RetryStartedAt(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldRetryStartedAt, v))
+}
+
+// PriorFailedMs applies equality check predicate on the "prior_failed_ms" field. It's identical to PriorFailedMsEQ.
+func PriorFailedMs(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldPriorFailedMs, v))
+}
+
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.RequestLog {
 	return predicate.RequestLog(sql.FieldEQ(FieldAccountID, v))
@@ -1162,6 +1172,86 @@ func TpsIsNil() predicate.RequestLog {
 // TpsNotNil applies the NotNil predicate on the "tps" field.
 func TpsNotNil() predicate.RequestLog {
 	return predicate.RequestLog(sql.FieldNotNull(FieldTps))
+}
+
+// RetryStartedAtEQ applies the EQ predicate on the "retry_started_at" field.
+func RetryStartedAtEQ(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldRetryStartedAt, v))
+}
+
+// RetryStartedAtNEQ applies the NEQ predicate on the "retry_started_at" field.
+func RetryStartedAtNEQ(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNEQ(FieldRetryStartedAt, v))
+}
+
+// RetryStartedAtIn applies the In predicate on the "retry_started_at" field.
+func RetryStartedAtIn(vs ...int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIn(FieldRetryStartedAt, vs...))
+}
+
+// RetryStartedAtNotIn applies the NotIn predicate on the "retry_started_at" field.
+func RetryStartedAtNotIn(vs ...int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotIn(FieldRetryStartedAt, vs...))
+}
+
+// RetryStartedAtGT applies the GT predicate on the "retry_started_at" field.
+func RetryStartedAtGT(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGT(FieldRetryStartedAt, v))
+}
+
+// RetryStartedAtGTE applies the GTE predicate on the "retry_started_at" field.
+func RetryStartedAtGTE(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGTE(FieldRetryStartedAt, v))
+}
+
+// RetryStartedAtLT applies the LT predicate on the "retry_started_at" field.
+func RetryStartedAtLT(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLT(FieldRetryStartedAt, v))
+}
+
+// RetryStartedAtLTE applies the LTE predicate on the "retry_started_at" field.
+func RetryStartedAtLTE(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLTE(FieldRetryStartedAt, v))
+}
+
+// PriorFailedMsEQ applies the EQ predicate on the "prior_failed_ms" field.
+func PriorFailedMsEQ(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldEQ(FieldPriorFailedMs, v))
+}
+
+// PriorFailedMsNEQ applies the NEQ predicate on the "prior_failed_ms" field.
+func PriorFailedMsNEQ(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNEQ(FieldPriorFailedMs, v))
+}
+
+// PriorFailedMsIn applies the In predicate on the "prior_failed_ms" field.
+func PriorFailedMsIn(vs ...int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldIn(FieldPriorFailedMs, vs...))
+}
+
+// PriorFailedMsNotIn applies the NotIn predicate on the "prior_failed_ms" field.
+func PriorFailedMsNotIn(vs ...int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldNotIn(FieldPriorFailedMs, vs...))
+}
+
+// PriorFailedMsGT applies the GT predicate on the "prior_failed_ms" field.
+func PriorFailedMsGT(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGT(FieldPriorFailedMs, v))
+}
+
+// PriorFailedMsGTE applies the GTE predicate on the "prior_failed_ms" field.
+func PriorFailedMsGTE(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldGTE(FieldPriorFailedMs, v))
+}
+
+// PriorFailedMsLT applies the LT predicate on the "prior_failed_ms" field.
+func PriorFailedMsLT(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLT(FieldPriorFailedMs, v))
+}
+
+// PriorFailedMsLTE applies the LTE predicate on the "prior_failed_ms" field.
+func PriorFailedMsLTE(v int64) predicate.RequestLog {
+	return predicate.RequestLog(sql.FieldLTE(FieldPriorFailedMs, v))
 }
 
 // HasRequestBodies applies the HasEdge predicate on the "request_bodies" edge.

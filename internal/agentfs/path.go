@@ -150,6 +150,15 @@ func WorkspaceCwd(cwd, root string) string {
 }
 
 func ResolveWorkspace(raw, cwd, root string) (Target, error) {
+	target, err := resolveMount(raw, cwd, root)
+	if err == nil && target.Scheme == "local" {
+		target.Path = virtualPath(root, target.Path)
+	}
+	return target, err
+}
+
+// Resolve before mapping legacy absolute paths into the ordinary file library.
+func resolveMount(raw, cwd, root string) (Target, error) {
 	cwd = WorkspaceCwd(cwd, root)
 	if !strings.Contains(raw, "://") && strings.HasPrefix(raw, "/") {
 		name, err := blob.Clean(raw)
@@ -160,11 +169,7 @@ func ResolveWorkspace(raw, cwd, root string) (Target, error) {
 			return Target{Scheme: "local", Path: name}, nil
 		}
 	}
-	target, err := Resolve(raw, cwd)
-	if err == nil && target.Scheme == "local" {
-		target.Path = virtualPath(root, target.Path)
-	}
-	return target, err
+	return Resolve(raw, cwd)
 }
 
 func Resolve(raw, cwd string) (Target, error) {

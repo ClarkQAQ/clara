@@ -179,7 +179,11 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 		t.Fatalf("watch permission: %v", err)
 	}
 	logs := requestlog.New(root)
-	seq, err := logs.Start(ctx, admin.ID, "model", "responses", 0, nil)
+	start := time.Now().Add(-10 * time.Second).UnixMilli()
+	seq, _, err := logs.StartObserved(ctx, requestlog.Entry{
+		Account: admin.ID, Alias: "model", Protocol: "agent",
+		Started: start + 3000, RetryStartedAt: start, PriorFailedMs: 2000,
+	}, requestlog.Body{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,11 +198,17 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	if !first.Receive() || first.Msg().GetEntry().GetState() != "running" {
 		t.Fatalf("running event: %v", first.Err())
 	}
+	if entry := first.Msg().Entry; entry.RetryStartedAt != start || entry.PriorFailedMs != 2000 || entry.StartedAt != start+3000 {
+		t.Fatalf("running retry timing: %v", entry)
+	}
 	cursor := first.Msg().Cursor
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := logs.Finish(ctx, seq, "succeeded", 200, nil, nil); err != nil {
+	attempts := []requestlog.Attempt{{
+		Channel: "target", Result: "succeeded", DurationMs: 3000, FirstOutputAt: new(start + 4000), OutputMs: new(int64(2000)),
+	}}
+	if err := logs.FinishPriced(ctx, seq, start+6000, "succeeded", 200, attempts, nil, nil, new(5.0), nil, "model", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	reconnected, err := watch(ctx, admin.ID, cursor)
@@ -211,6 +221,15 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	}
 	if !reconnected.Receive() || reconnected.Msg().Cursor <= cursor || reconnected.Msg().GetEntry().GetState() != "succeeded" {
 		t.Fatalf("replayed event: %v", reconnected.Err())
+	}
+	replayed := reconnected.Msg().Entry
+	if replayed.RetryStartedAt != start || replayed.PriorFailedMs != 2000 || replayed.FinishedAt != start+6000 || replayed.GetTps() != 5 {
+		t.Fatalf("replayed timing: %v", replayed)
+	}
+	var recorded []requestlog.Attempt
+	if err := json.Unmarshal([]byte(replayed.AttemptsJson), &recorded); err != nil || len(recorded) != 1 ||
+		recorded[0].FirstOutputAt == nil || *recorded[0].FirstOutputAt != start+4000 || recorded[0].OutputMs == nil || *recorded[0].OutputMs != 2000 {
+		t.Fatalf("replayed attempt: %s %v", replayed.AttemptsJson, err)
 	}
 	if pollLogged.Load() {
 		t.Error("request change polling SQL was logged")
@@ -253,7 +272,11 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	}
 	rename()
 	logs := requestlog.New(root)
-	seq, _, err := logs.StartObserved(ctx, requestlog.Entry{Account: member.ID, AccountName: name, Alias: "model"}, requestlog.Body{State: "saved", Format: "application/json", Data: []byte("client body")}, true)
+	start := time.Now().Add(-10 * time.Second).UnixMilli()
+	seq, _, err := logs.StartObserved(ctx, requestlog.Entry{
+		Account: member.ID, AccountName: name, Alias: "model", Protocol: "agent",
+		Started: start + 3000, RetryStartedAt: start, PriorFailedMs: 2000,
+	}, requestlog.Body{State: "saved", Format: "application/json", Data: []byte("client body")}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,6 +319,10 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 	name = "Renamed display"
 	rename()
 	entries := list()
+	if len(entries) != 2 || entries[1].RetryStartedAt != start || entries[1].PriorFailedMs != 2000 ||
+		entries[0].RetryStartedAt != 0 || entries[0].PriorFailedMs != 0 {
+		t.Fatalf("request timing: %v", entries)
+	}
 	if entries[1].AccountReference.Label != name || entries[1].CacheHitRate == nil || *entries[1].CacheHitRate != 0.25 ||
 		entries[1].OutputTokens == nil || *entries[1].OutputTokens != 0 || entries[0].CacheHitRate != nil || entries[0].OutputTokens != nil {
 		t.Fatalf("summaries: %v", entries)
@@ -341,11 +368,15 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 			t.Fatalf("export: %d %v", response.StatusCode, err)
 		}
 		var exported struct {
+			requestlog.Entry
 			Input  *exportedBody `json:"input_body"`
 			Output *exportedBody `json:"output_body"`
 		}
 		if err := json.Unmarshal(raw, &exported); err != nil {
 			t.Fatal(err)
+		}
+		if exported.RetryStartedAt != start || exported.PriorFailedMs != 2000 || exported.Started != start+3000 {
+			t.Fatalf("exported timing: %s", raw)
 		}
 		if include {
 			if exported.Input == nil || exported.Output == nil || *exported.Input.Content != "client body" || *exported.Output.Content != "server body" {

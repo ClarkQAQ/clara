@@ -67,11 +67,18 @@ func sensitiveWorkspacePath(name string) bool {
 	return false
 }
 
+func workspaceOperationTool(name string) bool {
+	switch name {
+	case "mkdir", "edit", "write", "restore_trash":
+		return true
+	}
+	return false
+}
+
 func workspaceOperationTools(j job, tools []tool.Tool) []tool.Tool {
 	tools = slices.Clone(tools)
 	for i, item := range tools {
-		switch item.Info().Name {
-		case "edit", "write", "restore_trash":
+		if workspaceOperationTool(item.Info().Name) {
 			tools[i] = callTool{Tool: item, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 				ctx = agentfs.WithOperationID(ctx, knowledgeEditID(j.turn, call.ID))
 				return item.Run(ctx, call)

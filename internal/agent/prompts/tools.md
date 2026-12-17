@@ -65,7 +65,8 @@ create_project takes a project object with title, plus optional icon, color,
 pinned, collapsed, folder_entry_id, and knowledge_space_ids. The workspace
 folder is created automatically when folder_entry_id is omitted. If the user
 specifies a workspace folder, use stat or mkdir under local:///mnt/space to get
-its ID. Use knowledge_list_spaces to get IDs for reference spaces.
+its ID. For reference spaces, use search with kind="space" or list /mnt/wiki.
+Read the space ID from /mnt/wiki/<space_id> in the returned path.
 update_project requires project_id and a project object. Include only changed
 settings. An empty color clears the custom color; an empty knowledge_space_ids
 array clears reference spaces. Available icons are {{.}}.

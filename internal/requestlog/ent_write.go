@@ -73,6 +73,7 @@ func (s Store) startObserved(ctx context.Context, entry Entry, input Body, obser
 		create := tx.RequestLog.Create().SetAccountID(entry.Account).SetAccountName(entry.AccountName).
 			SetAlias(entry.Alias).SetProtocol(entry.Protocol).SetInboundProtocol(entry.InboundProtocol).
 			SetCreatedAt(entry.Started).SetPriceVersion(entry.PriceVersion).SetState("running").
+			SetRetryStartedAt(entry.RetryStartedAt).SetPriorFailedMs(entry.PriorFailedMs).
 			SetPriceName(entry.PriceName).SetBillingCurrency(entry.BillingCurrency)
 		if entry.Kind != "" {
 			create.SetKind(entry.Kind)
@@ -154,14 +155,14 @@ func (s Store) Finish(ctx context.Context, id int64, state string, status int, a
 }
 
 func (s Store) FinishObserved(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body) error {
-	return s.FinishPriced(ctx, id, state, status, attempts, usage, upstream, tps, output, "", nil, nil)
+	return s.FinishPriced(ctx, id, 0, state, status, attempts, usage, upstream, tps, output, "", nil, nil)
 }
 
-func (s Store) FinishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, modelAlias string, amount *string, wallet *billing.Service) error {
-	return s.finishPriced(ctx, id, state, status, attempts, usage, upstream, tps, output, billing.ChargeUsage{Kind: "model", ModelAlias: modelAlias}, amount, wallet)
+func (s Store) FinishPriced(ctx context.Context, id, finishedAt int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, modelAlias string, amount *string, wallet *billing.Service) error {
+	return s.finishPriced(ctx, id, finishedAt, state, status, attempts, usage, upstream, tps, output, billing.ChargeUsage{Kind: "model", ModelAlias: modelAlias}, amount, wallet)
 }
 
-func (s Store) finishPriced(ctx context.Context, id int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, chargeUsage billing.ChargeUsage, amount *string, wallet *billing.Service) error {
+func (s Store) finishPriced(ctx context.Context, id, finishedAt int64, state string, status int, attempts []Attempt, usage *Usage, upstream *Upstream, tps *float64, output *Body, chargeUsage billing.ChargeUsage, amount *string, wallet *billing.Service) error {
 	if attempts == nil {
 		attempts = []Attempt{}
 	}
@@ -195,8 +196,11 @@ func (s Store) finishPriced(ctx context.Context, id int64, state string, status 
 		}
 	}
 	return s.write(ctx, func(tx *ent.Tx, settings *ent.RequestSetting) error {
+		if finishedAt == 0 {
+			finishedAt = time.Now().UnixMilli()
+		}
 		finish := tx.RequestLog.Update().Where(requestlog.IDEQ(id), requestlog.FinishedAtEQ(0)).
-			SetState(state).SetStatus(int64(status)).SetFinishedAt(time.Now().UnixMilli()).SetAttempts(raw)
+			SetState(state).SetStatus(int64(status)).SetFinishedAt(finishedAt).SetAttempts(raw)
 		if usageJSON != nil {
 			finish.SetUsage(usageJSON)
 		} else {

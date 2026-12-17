@@ -157,18 +157,10 @@ func (s *Store) GetLibraryMemory(ctx context.Context, actor, id string) (Library
 
 func (s *Store) CreateLibraryMemory(ctx context.Context, actor, parentID string, fields LibraryMemoryFields) (LibraryMemoryDocument, error) {
 	var result LibraryMemoryDocument
-	folder, err := s.LibraryFolder(ctx, actor, parentID)
+	ctx, err := s.LibraryLocation(ctx, actor, parentID)
 	if err != nil {
 		return result, err
 	}
-	var parent int64
-	if folder.ID != "root" {
-		parent, err = ResolveFileID(ctx, s.db.Client, folder.ID)
-		if err != nil {
-			return result, err
-		}
-	}
-	ctx = WithLibraryLocation(ctx, parent)
 	name := "/" + id.New("memory") + ".md"
 	body, err := editLibraryMemory("", name, fields, true)
 	if err != nil {

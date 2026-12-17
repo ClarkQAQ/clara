@@ -1054,7 +1054,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					return messages, ctx.Err()
 				}
 				result, err := childPrompt.prepare(ctx, childLanguage, history, window, false)
-				return agentfs.WithTimezone(ctx, childPrompt.timezone), result, err
+				return agentfs.WithTimezone(relay.WithModelCall(ctx), childPrompt.timezone), result, err
 			}
 			return tool.TaskSetup{ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
 				OnRetry: func(ctx context.Context, err *core.ProviderError, delay time.Duration) {
@@ -1293,7 +1293,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				editor.observe(result.History)
 			}
 			nextWindow = result.ContextState
-			return agentfs.WithTimezone(ctx, p.timezone), result, nil
+			return agentfs.WithTimezone(relay.WithModelCall(ctx), p.timezone), result, nil
 		},
 		OnHistory: func(history []model.Message) error {
 			var toolOperation string
