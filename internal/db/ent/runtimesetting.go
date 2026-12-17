@@ -22,6 +22,8 @@ type RuntimeSetting struct {
 	Revision int64 `json:"revision,omitempty"`
 	// Registration holds the value of the "registration" field.
 	Registration bool `json:"registration,omitempty"`
+	// SSHEnabled holds the value of the "ssh_enabled" field.
+	SSHEnabled bool `json:"ssh_enabled,omitempty"`
 	// NostrAdmission holds the value of the "nostr_admission" field.
 	NostrAdmission int32 `json:"nostr_admission,omitempty"`
 	// MaxConcurrentTurns holds the value of the "max_concurrent_turns" field.
@@ -60,7 +62,7 @@ func (*RuntimeSetting) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case runtimesetting.FieldSpeechVoices:
 			values[i] = new([]byte)
-		case runtimesetting.FieldRegistration, runtimesetting.FieldTickEnabled:
+		case runtimesetting.FieldRegistration, runtimesetting.FieldSSHEnabled, runtimesetting.FieldTickEnabled:
 			values[i] = new(sql.NullBool)
 		case runtimesetting.FieldSpeechCfgScale:
 			values[i] = new(sql.NullFloat64)
@@ -100,6 +102,12 @@ func (_m *RuntimeSetting) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field registration", values[i])
 			} else if value.Valid {
 				_m.Registration = value.Bool
+			}
+		case runtimesetting.FieldSSHEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field ssh_enabled", values[i])
+			} else if value.Valid {
+				_m.SSHEnabled = value.Bool
 			}
 		case runtimesetting.FieldNostrAdmission:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -228,6 +236,9 @@ func (_m *RuntimeSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("registration=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Registration))
+	builder.WriteString(", ")
+	builder.WriteString("ssh_enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SSHEnabled))
 	builder.WriteString(", ")
 	builder.WriteString("nostr_admission=")
 	builder.WriteString(fmt.Sprintf("%v", _m.NostrAdmission))

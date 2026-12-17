@@ -10,6 +10,8 @@ import (
 
 	"clara/internal/apperror"
 	"clara/internal/auth"
+	v1 "clara/internal/rpc/cloud/v1"
+	"connectrpc.com/connect"
 )
 
 func TestDesktopBrowserSignInHTTP(t *testing.T) {
@@ -20,7 +22,7 @@ func TestDesktopBrowserSignInHTTP(t *testing.T) {
 	const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	post := func(path, token, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)).WithContext(t.Context())
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader(body))
 		request.Header.Set("Content-Type", "application/json")
 		if token != "" {
 			request.Header.Set("Authorization", "Bearer "+token)
@@ -34,6 +36,7 @@ func TestDesktopBrowserSignInHTTP(t *testing.T) {
 	}
 	const authorizePath = "/api/desktop/authorize"
 	const tokenPath = "/api/desktop/token"
+	const logoutPath = "/api/desktop/logout"
 	authorizeBody := `{"redirect_uri":"` + redirect + `","code_challenge":"` + challenge + `"}`
 	denied := post(authorizePath, "", authorizeBody, http.StatusUnauthorized)
 	if denied.Header().Get(apperror.HTTPCodeHeader) != "credentials_invalid" {
@@ -56,18 +59,36 @@ func TestDesktopBrowserSignInHTTP(t *testing.T) {
 			t.Fatal(err)
 		}
 		exchanged := post(tokenPath, "", string(body), http.StatusOK)
-		var login struct{ Token string }
-		if err := json.Unmarshal(exchanged.Body.Bytes(), &login); err != nil || login.Token == "" {
+		var login struct {
+			Token     string `json:"token"`
+			AccountID string `json:"account_id"`
+		}
+		if err := json.Unmarshal(exchanged.Body.Bytes(), &login); err != nil || login.Token == "" || login.AccountID != "one" {
 			t.Fatalf("invalid token response: %v", err)
 		}
 		post(tokenPath, "", string(body), http.StatusUnauthorized)
-		return "Bearer " + login.Token
+		return login.Token
 	}
 	old, current := exchange(), exchange()
-	if account, err := fixture.app.Auth.AuthenticateDesktop(t.Context(), current); err != nil || account.ID != "one" {
-		t.Fatalf("invalid desktop session: %v, %v", account, err)
+	if login, err := fixture.app.Auth.DesktopSession(t.Context(), "Bearer "+current); err != nil || login.AccountID != "one" || login.ClientID != deviceID {
+		t.Fatalf("invalid desktop session: %v, %v", login, err)
 	}
-	if _, err := fixture.app.Auth.AuthenticateDesktop(t.Context(), old); !errors.Is(err, auth.ErrCredentials) {
+	if _, err := fixture.app.Auth.DesktopSession(t.Context(), "Bearer "+old); !errors.Is(err, auth.ErrCredentials) {
 		t.Fatalf("replaced desktop token authentication: %v", err)
+	}
+	if _, err := fixture.app.GetAccount(t.Context(), preferenceRequest(&v1.GetAccountRequest{}, current)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("device token accepted for account access: %v", err)
+	}
+	if _, err := fixture.app.ListModels(t.Context(), preferenceRequest(&v1.ListModelsRequest{}, current)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("device token accepted for model access: %v", err)
+	}
+	post(logoutPath, fixture.token["one"], "", http.StatusUnauthorized)
+	post(logoutPath, current, "", http.StatusNoContent)
+	post(logoutPath, current, "", http.StatusNoContent)
+	if _, err := fixture.app.Auth.DesktopSession(t.Context(), "Bearer "+current); !errors.Is(err, auth.ErrCredentials) {
+		t.Fatalf("desktop session still valid after logout: %v", err)
+	}
+	if _, err := fixture.app.Auth.AuthenticateSession(t.Context(), "Bearer "+fixture.token["one"]); err != nil {
+		t.Fatalf("browser session invalidated by device logout: %v", err)
 	}
 }

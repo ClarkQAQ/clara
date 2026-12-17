@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"net/http"
 
 	"clara/internal/db/ent"
 	"clara/internal/device"
@@ -14,79 +15,118 @@ func (s *Server) ListDevices(ctx context.Context, req *connect.Request[v1.ListDe
 	if err != nil {
 		return nil, err
 	}
-	list, keys, err := s.Devices.ListWithKeys(ctx, account.ID)
+	return s.listDevices(ctx, account.ID, false)
+}
+
+func (s *Server) listDevices(ctx context.Context, accountID string, admin bool) (*connect.Response[v1.ListDevicesResponse], error) {
+	msg := &v1.ListDevicesResponse{SshEnabled: s.Devices.SSHEnabled()}
+	if msg.SshEnabled || admin {
+		listSSH := s.Devices.ListWithKeys
+		if admin {
+			listSSH = s.Devices.SSHConfiguration
+		}
+		list, keys, err := listSSH(ctx, accountID)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+		for _, value := range keys {
+			msg.SshKeys = append(msg.SshKeys, sshKeyMessage(value))
+		}
+		if len(msg.SshKeys) > 0 {
+			msg.PublicKey = msg.SshKeys[0].PublicKey
+		}
+		for _, value := range list {
+			msg.Devices = append(msg.Devices, &v1.Device{
+				Alias: value.Alias, Address: value.Address, Username: value.Username,
+				Fingerprint: value.Fingerprint, Enabled: value.Enabled, CheckedAt: value.CheckedAt,
+				Connected: value.Connected, KeyId: value.KeyID, JumpAlias: &value.JumpAlias,
+				ProbeFailure: value.ProbeFailure, ProbeFailureAlias: value.ProbeFailureAlias,
+			})
+		}
+	}
+	desktops, err := s.Devices.Desktops(ctx, accountID)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.ListDevicesResponse{}
-	for _, value := range keys {
-		msg.SshKeys = append(msg.SshKeys, sshKeyMessage(value))
-	}
-	if len(msg.SshKeys) > 0 {
-		msg.PublicKey = msg.SshKeys[0].PublicKey
-	}
-	for _, value := range list {
-		msg.Devices = append(msg.Devices, &v1.Device{
-			Alias: value.Alias, Address: value.Address, Username: value.Username,
-			Fingerprint: value.Fingerprint, Enabled: value.Enabled, CheckedAt: value.CheckedAt,
-			Connected: value.Connected, KeyId: value.KeyID, JumpAlias: &value.JumpAlias,
-			ProbeFailure: value.ProbeFailure, ProbeFailureAlias: value.ProbeFailureAlias,
-		})
+	for _, d := range desktops {
+		msg.DesktopDevices = append(msg.DesktopDevices, &v1.DesktopDevice{Id: d.ID, Name: d.Name, Platform: d.Platform, Online: d.Online, Enabled: d.Enabled, LastSeenAt: d.LastSeenAt, SessionId: d.SessionID})
 	}
 	return connect.NewResponse(msg), nil
 }
 
+func (s *Server) sshAccount(ctx context.Context, header http.Header) (string, error) {
+	account, err := s.account(ctx, header)
+	if err != nil {
+		return "", err
+	}
+	if !s.Devices.SSHEnabled() {
+		return "", s.rpcError(ctx, device.ErrSSHDisabled)
+	}
+	return account.ID, nil
+}
+
 func (s *Server) PutDevice(ctx context.Context, req *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	accountID, err := s.sshAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	value := req.Msg.Device
+	return s.putDevice(ctx, accountID, req.Msg.Device, req.Msg.CreateOnly)
+}
+
+func (s *Server) putDevice(ctx context.Context, accountID string, value *v1.Device, createOnly bool) (*connect.Response[v1.PutDeviceResponse], error) {
 	if value == nil {
 		return nil, s.rpcError(ctx, device.ErrInvalid)
 	}
-	err = s.Devices.Put(ctx, device.Config{
-		AccountID: account.ID, Alias: value.Alias, Address: value.Address, Username: value.Username,
+	err := s.Devices.Put(ctx, device.Config{
+		AccountID: accountID, Alias: value.Alias, Address: value.Address, Username: value.Username,
 		Fingerprint: value.Fingerprint, Enabled: value.Enabled, KeyID: value.KeyId,
 		JumpAlias: value.GetJumpAlias(), PreserveJump: value.JumpAlias == nil,
-		CreateOnly: req.Msg.CreateOnly,
+		CreateOnly: createOnly,
 	})
 	return response(&v1.PutDeviceResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) SetDeviceEnabled(ctx context.Context, req *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	accountID, err := s.sshAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	err = s.Devices.SetEnabled(ctx, account.ID, req.Msg.Alias, req.Msg.Enabled)
+	err = s.Devices.SetEnabled(ctx, accountID, req.Msg.Alias, req.Msg.Enabled)
 	return response(&v1.SetDeviceEnabledResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) DeleteDevice(ctx context.Context, req *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	accountID, err := s.sshAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	err = s.Devices.Delete(ctx, account.ID, req.Msg.Alias)
+	err = s.Devices.Delete(ctx, accountID, req.Msg.Alias)
 	return response(&v1.DeleteDeviceResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) ProbeDevice(ctx context.Context, req *connect.Request[v1.ProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	accountID, err := s.sshAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	connected, failure, failureAlias, err := s.Devices.Probe(ctx, account.ID, req.Msg.Alias)
+	return s.probeDevice(ctx, accountID, req.Msg.Alias)
+}
+
+func (s *Server) probeDevice(ctx context.Context, accountID, alias string) (*connect.Response[v1.ProbeDeviceResponse], error) {
+	connected, failure, failureAlias, err := s.Devices.Probe(ctx, accountID, alias)
 	return response(&v1.ProbeDeviceResponse{Connected: connected, Failure: failure, FailureAlias: failureAlias}, s.rpcError(ctx, err))
 }
 
 func (s *Server) CreateSSHKey(ctx context.Context, req *connect.Request[v1.CreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	accountID, err := s.sshAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	key, err := s.Devices.CreateKey(ctx, account.ID, req.Msg.Name)
+	return s.createSSHKey(ctx, accountID, req.Msg.Name)
+}
+
+func (s *Server) createSSHKey(ctx context.Context, accountID, name string) (*connect.Response[v1.CreateSSHKeyResponse], error) {
+	key, err := s.Devices.CreateKey(ctx, accountID, name)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -94,14 +134,23 @@ func (s *Server) CreateSSHKey(ctx context.Context, req *connect.Request[v1.Creat
 }
 
 func (s *Server) DeleteSSHKey(ctx context.Context, req *connect.Request[v1.DeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error) {
-	account, err := s.account(ctx, req.Header())
+	accountID, err := s.sshAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
 	}
-	err = s.Devices.DeleteKey(ctx, account.ID, req.Msg.Id)
+	err = s.Devices.DeleteKey(ctx, accountID, req.Msg.Id)
 	return response(&v1.DeleteSSHKeyResponse{}, s.rpcError(ctx, err))
 }
 
 func sshKeyMessage(value *ent.SSHKey) *v1.SSHKey {
 	return &v1.SSHKey{Id: value.ID, Name: value.Name, PublicKey: value.PublicKey, Fingerprint: value.Fingerprint, CreatedAt: value.CreatedAt}
+}
+
+func (s *Server) SetDesktopDeviceEnabled(ctx context.Context, req *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Devices.SetDesktopEnabled(ctx, account.ID, req.Msg.Id, req.Msg.Enabled)
+	return response(&v1.SetDesktopDeviceEnabledResponse{}, s.rpcError(ctx, err))
 }

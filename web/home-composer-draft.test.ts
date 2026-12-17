@@ -19,7 +19,7 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, 'localStorage')
 })
 
-test('accounts, conversations, workspaces and devices restore independent drafts', () => {
+test('accounts, conversations and workspaces restore independent drafts', () => {
   function entries(account: string) {
     const drafts = createComposerDrafts(account)
     return [
@@ -27,7 +27,6 @@ test('accounts, conversations, workspaces and devices restore independent drafts
       drafts.home({fileId: 'a', path: '/a'}), drafts.home({fileId: 'b', path: '/b'}),
       drafts.home({spaceId: 'a', pageId: ''}), drafts.home({spaceId: 'a', pageId: 'b'}),
       drafts.home({spaceId: 'a', pageId: 'c'}), drafts.home({spaceId: 'b', pageId: 'c'}),
-      drafts.device('a'), drafts.device('a', 'b'), drafts.device('b'), drafts.device('b', 'b'),
     ]
   }
   const drafts = entries('first')
@@ -52,12 +51,10 @@ test('only serializable composer fields survive reload, including a withdrawn qu
   const knowledgeContext = {spaceId: 'current', pageId: ''}
   const quote = {id: 'withdrawn', preview: 'Question', question: true, revision: '9007199254740993'}
   draft.cloudCreation = {projectId: '', requestId: 'pending'}
-  draft.plan = true
   draft.edit({attachments: [{...attachment, image}, folder], parts, knowledgeContext, quote})
   const restored = createComposerDrafts('account').conversation('chat')
   expect(restored.getSnapshot()).toEqual({attachments: [attachment, folder], parts, knowledgeContext, quote})
   expect(restored.cloudCreation).toBeUndefined()
-  expect(restored.plan).toBeUndefined()
   restored.clearQuote(9007199254740993n)
   expect(restored.getSnapshot().quote).toEqual(quote)
   restored.clearQuote(9007199254740994n)
@@ -97,19 +94,9 @@ test('a delayed success cannot clear a newer edit even if the text is identical'
   expect(updates).toEqual(['send', 'new', 'send', ''])
 })
 
-test('temporary chats and device image bytes stay in memory', () => {
+test('temporary chats stay in memory', () => {
   new ComposerDraft().edit({parts: textParts('temporary')})
-  const draft = createComposerDrafts('account').device('computer')
-  draft.images.set('local', {data: 'bytes', mediaType: 'image/png'})
-  draft.edit({attachments: [{name: 'device.png', path: 'local'}]})
   expect(stored.size).toBe(0)
-  draft.edit({parts: textParts('keep')})
-  const restored = createComposerDrafts('account').device('computer')
-  expect(restored.getSnapshot().attachments).toEqual([])
-  expect(inlineText(restored.getSnapshot().parts)).toBe('keep')
-  expect(restored.images.size).toBe(0)
-  draft.clear()
-  expect(draft.images.size).toBe(0)
 })
 
 test('invalid records and storage failures do not prevent editing or switching drafts', () => {

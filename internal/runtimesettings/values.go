@@ -25,6 +25,7 @@ type Values struct {
 
 type Account struct {
 	Registration   bool           `json:"registration"`
+	SSHEnabled     bool           `json:"ssh_enabled"`
 	NostrAdmission NostrAdmission `json:"nostr_admission,omitempty"`
 }
 

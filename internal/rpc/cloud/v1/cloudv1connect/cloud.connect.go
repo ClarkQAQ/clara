@@ -406,6 +406,9 @@ const (
 	// CloudServiceSetDeviceEnabledProcedure is the fully-qualified name of the CloudService's
 	// SetDeviceEnabled RPC.
 	CloudServiceSetDeviceEnabledProcedure = "/cloud.v1.CloudService/SetDeviceEnabled"
+	// CloudServiceSetDesktopDeviceEnabledProcedure is the fully-qualified name of the CloudService's
+	// SetDesktopDeviceEnabled RPC.
+	CloudServiceSetDesktopDeviceEnabledProcedure = "/cloud.v1.CloudService/SetDesktopDeviceEnabled"
 	// CloudServiceDeleteDeviceProcedure is the fully-qualified name of the CloudService's DeleteDevice
 	// RPC.
 	CloudServiceDeleteDeviceProcedure = "/cloud.v1.CloudService/DeleteDevice"
@@ -505,6 +508,33 @@ const (
 	// CloudServiceGetAdminAccountProcedure is the fully-qualified name of the CloudService's
 	// GetAdminAccount RPC.
 	CloudServiceGetAdminAccountProcedure = "/cloud.v1.CloudService/GetAdminAccount"
+	// CloudServiceAdminListDevicesProcedure is the fully-qualified name of the CloudService's
+	// AdminListDevices RPC.
+	CloudServiceAdminListDevicesProcedure = "/cloud.v1.CloudService/AdminListDevices"
+	// CloudServiceAdminPutDeviceProcedure is the fully-qualified name of the CloudService's
+	// AdminPutDevice RPC.
+	CloudServiceAdminPutDeviceProcedure = "/cloud.v1.CloudService/AdminPutDevice"
+	// CloudServiceAdminSetDeviceEnabledProcedure is the fully-qualified name of the CloudService's
+	// AdminSetDeviceEnabled RPC.
+	CloudServiceAdminSetDeviceEnabledProcedure = "/cloud.v1.CloudService/AdminSetDeviceEnabled"
+	// CloudServiceAdminDeleteDeviceProcedure is the fully-qualified name of the CloudService's
+	// AdminDeleteDevice RPC.
+	CloudServiceAdminDeleteDeviceProcedure = "/cloud.v1.CloudService/AdminDeleteDevice"
+	// CloudServiceAdminProbeDeviceProcedure is the fully-qualified name of the CloudService's
+	// AdminProbeDevice RPC.
+	CloudServiceAdminProbeDeviceProcedure = "/cloud.v1.CloudService/AdminProbeDevice"
+	// CloudServiceAdminCreateSSHKeyProcedure is the fully-qualified name of the CloudService's
+	// AdminCreateSSHKey RPC.
+	CloudServiceAdminCreateSSHKeyProcedure = "/cloud.v1.CloudService/AdminCreateSSHKey"
+	// CloudServiceAdminDeleteSSHKeyProcedure is the fully-qualified name of the CloudService's
+	// AdminDeleteSSHKey RPC.
+	CloudServiceAdminDeleteSSHKeyProcedure = "/cloud.v1.CloudService/AdminDeleteSSHKey"
+	// CloudServiceAdminSetDesktopDeviceEnabledProcedure is the fully-qualified name of the
+	// CloudService's AdminSetDesktopDeviceEnabled RPC.
+	CloudServiceAdminSetDesktopDeviceEnabledProcedure = "/cloud.v1.CloudService/AdminSetDesktopDeviceEnabled"
+	// CloudServiceAdminRevokeDesktopDeviceProcedure is the fully-qualified name of the CloudService's
+	// AdminRevokeDesktopDevice RPC.
+	CloudServiceAdminRevokeDesktopDeviceProcedure = "/cloud.v1.CloudService/AdminRevokeDesktopDevice"
 	// CloudServiceEditAccountProcedure is the fully-qualified name of the CloudService's EditAccount
 	// RPC.
 	CloudServiceEditAccountProcedure = "/cloud.v1.CloudService/EditAccount"
@@ -883,12 +913,14 @@ type CloudServiceClient interface {
 	//
 	// Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.ServerStreamForClient[v1.ListSkillsResponse], error)
-	// ListDevices lists the current account's SSH connections and public keys.
+	// ListDevices lists the current account's SSH connections, public keys and desktop devices.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// PutDevice saves an SSH device configuration on the current account.
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
 	// SetDeviceEnabled enables or disables an SSH connection on the current account.
 	SetDeviceEnabled(context.Context, *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error)
+	// SetDesktopDeviceEnabled pauses or resumes Agent access without signing the device out.
+	SetDesktopDeviceEnabled(context.Context, *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error)
 	// DeleteDevice deletes an unused SSH connection on the current account.
 	DeleteDevice(context.Context, *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error)
 	// CreateSSHKey generates an SSH key for the current account and returns the public key.
@@ -972,6 +1004,42 @@ type CloudServiceClient interface {
 	//
 	// Requires administrator privileges.
 	GetAdminAccount(context.Context, *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error)
+	// AdminListDevices lists connections and public keys, including offline SSH configuration.
+	//
+	// Requires administrator privileges.
+	AdminListDevices(context.Context, *connect.Request[v1.AdminListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// AdminPutDevice saves an SSH configuration for the specified account.
+	//
+	// Requires administrator privileges.
+	AdminPutDevice(context.Context, *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
+	// AdminSetDeviceEnabled changes the saved enabled state of an SSH connection.
+	//
+	// Requires administrator privileges.
+	AdminSetDeviceEnabled(context.Context, *connect.Request[v1.AdminSetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error)
+	// AdminDeleteDevice removes an unused SSH connection.
+	//
+	// Requires administrator privileges.
+	AdminDeleteDevice(context.Context, *connect.Request[v1.AdminDeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error)
+	// AdminProbeDevice tests an SSH connection when SSH is enabled on the deployment.
+	//
+	// Requires administrator privileges.
+	AdminProbeDevice(context.Context, *connect.Request[v1.AdminProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
+	// AdminCreateSSHKey creates an SSH key and returns its public key.
+	//
+	// Requires administrator privileges.
+	AdminCreateSSHKey(context.Context, *connect.Request[v1.AdminCreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error)
+	// AdminDeleteSSHKey removes an unused SSH key.
+	//
+	// Requires administrator privileges.
+	AdminDeleteSSHKey(context.Context, *connect.Request[v1.AdminDeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error)
+	// AdminSetDesktopDeviceEnabled pauses or resumes access to a desktop installation.
+	//
+	// Requires administrator privileges.
+	AdminSetDesktopDeviceEnabled(context.Context, *connect.Request[v1.AdminSetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error)
+	// AdminRevokeDesktopDevice revokes one desktop session on the specified account.
+	//
+	// Requires administrator privileges.
+	AdminRevokeDesktopDevice(context.Context, *connect.Request[v1.AdminRevokeDesktopDeviceRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	// EditAccount edits the specified account's profile, role, active state, or password.
 	//
 	// Requires administrator privileges.
@@ -1880,6 +1948,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("SetDeviceEnabled")),
 			connect.WithClientOptions(opts...),
 		),
+		setDesktopDeviceEnabled: connect.NewClient[v1.SetDesktopDeviceEnabledRequest, v1.SetDesktopDeviceEnabledResponse](
+			httpClient,
+			baseURL+CloudServiceSetDesktopDeviceEnabledProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SetDesktopDeviceEnabled")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteDevice: connect.NewClient[v1.DeleteDeviceRequest, v1.DeleteDeviceResponse](
 			httpClient,
 			baseURL+CloudServiceDeleteDeviceProcedure,
@@ -2082,6 +2156,60 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CloudServiceGetAdminAccountProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("GetAdminAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		adminListDevices: connect.NewClient[v1.AdminListDevicesRequest, v1.ListDevicesResponse](
+			httpClient,
+			baseURL+CloudServiceAdminListDevicesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminListDevices")),
+			connect.WithClientOptions(opts...),
+		),
+		adminPutDevice: connect.NewClient[v1.AdminPutDeviceRequest, v1.PutDeviceResponse](
+			httpClient,
+			baseURL+CloudServiceAdminPutDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminPutDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		adminSetDeviceEnabled: connect.NewClient[v1.AdminSetDeviceEnabledRequest, v1.SetDeviceEnabledResponse](
+			httpClient,
+			baseURL+CloudServiceAdminSetDeviceEnabledProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminSetDeviceEnabled")),
+			connect.WithClientOptions(opts...),
+		),
+		adminDeleteDevice: connect.NewClient[v1.AdminDeleteDeviceRequest, v1.DeleteDeviceResponse](
+			httpClient,
+			baseURL+CloudServiceAdminDeleteDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		adminProbeDevice: connect.NewClient[v1.AdminProbeDeviceRequest, v1.ProbeDeviceResponse](
+			httpClient,
+			baseURL+CloudServiceAdminProbeDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminProbeDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		adminCreateSSHKey: connect.NewClient[v1.AdminCreateSSHKeyRequest, v1.CreateSSHKeyResponse](
+			httpClient,
+			baseURL+CloudServiceAdminCreateSSHKeyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminCreateSSHKey")),
+			connect.WithClientOptions(opts...),
+		),
+		adminDeleteSSHKey: connect.NewClient[v1.AdminDeleteSSHKeyRequest, v1.DeleteSSHKeyResponse](
+			httpClient,
+			baseURL+CloudServiceAdminDeleteSSHKeyProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteSSHKey")),
+			connect.WithClientOptions(opts...),
+		),
+		adminSetDesktopDeviceEnabled: connect.NewClient[v1.AdminSetDesktopDeviceEnabledRequest, v1.SetDesktopDeviceEnabledResponse](
+			httpClient,
+			baseURL+CloudServiceAdminSetDesktopDeviceEnabledProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminSetDesktopDeviceEnabled")),
+			connect.WithClientOptions(opts...),
+		),
+		adminRevokeDesktopDevice: connect.NewClient[v1.AdminRevokeDesktopDeviceRequest, v1.RevokeSessionResponse](
+			httpClient,
+			baseURL+CloudServiceAdminRevokeDesktopDeviceProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminRevokeDesktopDevice")),
 			connect.WithClientOptions(opts...),
 		),
 		editAccount: connect.NewClient[v1.EditAccountRequest, v1.EditAccountResponse](
@@ -2383,6 +2511,7 @@ type cloudServiceClient struct {
 	listDevices                          *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	putDevice                            *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
 	setDeviceEnabled                     *connect.Client[v1.SetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
+	setDesktopDeviceEnabled              *connect.Client[v1.SetDesktopDeviceEnabledRequest, v1.SetDesktopDeviceEnabledResponse]
 	deleteDevice                         *connect.Client[v1.DeleteDeviceRequest, v1.DeleteDeviceResponse]
 	createSSHKey                         *connect.Client[v1.CreateSSHKeyRequest, v1.CreateSSHKeyResponse]
 	deleteSSHKey                         *connect.Client[v1.DeleteSSHKeyRequest, v1.DeleteSSHKeyResponse]
@@ -2417,6 +2546,15 @@ type cloudServiceClient struct {
 	getRuntimeSettings                   *connect.Client[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse]
 	updateRuntimeSettings                *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
 	getAdminAccount                      *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
+	adminListDevices                     *connect.Client[v1.AdminListDevicesRequest, v1.ListDevicesResponse]
+	adminPutDevice                       *connect.Client[v1.AdminPutDeviceRequest, v1.PutDeviceResponse]
+	adminSetDeviceEnabled                *connect.Client[v1.AdminSetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
+	adminDeleteDevice                    *connect.Client[v1.AdminDeleteDeviceRequest, v1.DeleteDeviceResponse]
+	adminProbeDevice                     *connect.Client[v1.AdminProbeDeviceRequest, v1.ProbeDeviceResponse]
+	adminCreateSSHKey                    *connect.Client[v1.AdminCreateSSHKeyRequest, v1.CreateSSHKeyResponse]
+	adminDeleteSSHKey                    *connect.Client[v1.AdminDeleteSSHKeyRequest, v1.DeleteSSHKeyResponse]
+	adminSetDesktopDeviceEnabled         *connect.Client[v1.AdminSetDesktopDeviceEnabledRequest, v1.SetDesktopDeviceEnabledResponse]
+	adminRevokeDesktopDevice             *connect.Client[v1.AdminRevokeDesktopDeviceRequest, v1.RevokeSessionResponse]
 	editAccount                          *connect.Client[v1.EditAccountRequest, v1.EditAccountResponse]
 	issueLoginLink                       *connect.Client[v1.IssueLoginLinkRequest, v1.IssueLoginLinkResponse]
 	redeemLoginLink                      *connect.Client[v1.RedeemLoginLinkRequest, v1.RedeemLoginLinkResponse]
@@ -3109,6 +3247,11 @@ func (c *cloudServiceClient) SetDeviceEnabled(ctx context.Context, req *connect.
 	return c.setDeviceEnabled.CallUnary(ctx, req)
 }
 
+// SetDesktopDeviceEnabled calls cloud.v1.CloudService.SetDesktopDeviceEnabled.
+func (c *cloudServiceClient) SetDesktopDeviceEnabled(ctx context.Context, req *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
+	return c.setDesktopDeviceEnabled.CallUnary(ctx, req)
+}
+
 // DeleteDevice calls cloud.v1.CloudService.DeleteDevice.
 func (c *cloudServiceClient) DeleteDevice(ctx context.Context, req *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
 	return c.deleteDevice.CallUnary(ctx, req)
@@ -3279,6 +3422,51 @@ func (c *cloudServiceClient) UpdateRuntimeSettings(ctx context.Context, req *con
 // GetAdminAccount calls cloud.v1.CloudService.GetAdminAccount.
 func (c *cloudServiceClient) GetAdminAccount(ctx context.Context, req *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error) {
 	return c.getAdminAccount.CallUnary(ctx, req)
+}
+
+// AdminListDevices calls cloud.v1.CloudService.AdminListDevices.
+func (c *cloudServiceClient) AdminListDevices(ctx context.Context, req *connect.Request[v1.AdminListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {
+	return c.adminListDevices.CallUnary(ctx, req)
+}
+
+// AdminPutDevice calls cloud.v1.CloudService.AdminPutDevice.
+func (c *cloudServiceClient) AdminPutDevice(ctx context.Context, req *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
+	return c.adminPutDevice.CallUnary(ctx, req)
+}
+
+// AdminSetDeviceEnabled calls cloud.v1.CloudService.AdminSetDeviceEnabled.
+func (c *cloudServiceClient) AdminSetDeviceEnabled(ctx context.Context, req *connect.Request[v1.AdminSetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error) {
+	return c.adminSetDeviceEnabled.CallUnary(ctx, req)
+}
+
+// AdminDeleteDevice calls cloud.v1.CloudService.AdminDeleteDevice.
+func (c *cloudServiceClient) AdminDeleteDevice(ctx context.Context, req *connect.Request[v1.AdminDeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
+	return c.adminDeleteDevice.CallUnary(ctx, req)
+}
+
+// AdminProbeDevice calls cloud.v1.CloudService.AdminProbeDevice.
+func (c *cloudServiceClient) AdminProbeDevice(ctx context.Context, req *connect.Request[v1.AdminProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error) {
+	return c.adminProbeDevice.CallUnary(ctx, req)
+}
+
+// AdminCreateSSHKey calls cloud.v1.CloudService.AdminCreateSSHKey.
+func (c *cloudServiceClient) AdminCreateSSHKey(ctx context.Context, req *connect.Request[v1.AdminCreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error) {
+	return c.adminCreateSSHKey.CallUnary(ctx, req)
+}
+
+// AdminDeleteSSHKey calls cloud.v1.CloudService.AdminDeleteSSHKey.
+func (c *cloudServiceClient) AdminDeleteSSHKey(ctx context.Context, req *connect.Request[v1.AdminDeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error) {
+	return c.adminDeleteSSHKey.CallUnary(ctx, req)
+}
+
+// AdminSetDesktopDeviceEnabled calls cloud.v1.CloudService.AdminSetDesktopDeviceEnabled.
+func (c *cloudServiceClient) AdminSetDesktopDeviceEnabled(ctx context.Context, req *connect.Request[v1.AdminSetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
+	return c.adminSetDesktopDeviceEnabled.CallUnary(ctx, req)
+}
+
+// AdminRevokeDesktopDevice calls cloud.v1.CloudService.AdminRevokeDesktopDevice.
+func (c *cloudServiceClient) AdminRevokeDesktopDevice(ctx context.Context, req *connect.Request[v1.AdminRevokeDesktopDeviceRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
+	return c.adminRevokeDesktopDevice.CallUnary(ctx, req)
 }
 
 // EditAccount calls cloud.v1.CloudService.EditAccount.
@@ -3711,12 +3899,14 @@ type CloudServiceHandler interface {
 	//
 	// Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
 	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest], *connect.ServerStream[v1.ListSkillsResponse]) error
-	// ListDevices lists the current account's SSH connections and public keys.
+	// ListDevices lists the current account's SSH connections, public keys and desktop devices.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	// PutDevice saves an SSH device configuration on the current account.
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
 	// SetDeviceEnabled enables or disables an SSH connection on the current account.
 	SetDeviceEnabled(context.Context, *connect.Request[v1.SetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error)
+	// SetDesktopDeviceEnabled pauses or resumes Agent access without signing the device out.
+	SetDesktopDeviceEnabled(context.Context, *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error)
 	// DeleteDevice deletes an unused SSH connection on the current account.
 	DeleteDevice(context.Context, *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error)
 	// CreateSSHKey generates an SSH key for the current account and returns the public key.
@@ -3800,6 +3990,42 @@ type CloudServiceHandler interface {
 	//
 	// Requires administrator privileges.
 	GetAdminAccount(context.Context, *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error)
+	// AdminListDevices lists connections and public keys, including offline SSH configuration.
+	//
+	// Requires administrator privileges.
+	AdminListDevices(context.Context, *connect.Request[v1.AdminListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// AdminPutDevice saves an SSH configuration for the specified account.
+	//
+	// Requires administrator privileges.
+	AdminPutDevice(context.Context, *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
+	// AdminSetDeviceEnabled changes the saved enabled state of an SSH connection.
+	//
+	// Requires administrator privileges.
+	AdminSetDeviceEnabled(context.Context, *connect.Request[v1.AdminSetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error)
+	// AdminDeleteDevice removes an unused SSH connection.
+	//
+	// Requires administrator privileges.
+	AdminDeleteDevice(context.Context, *connect.Request[v1.AdminDeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error)
+	// AdminProbeDevice tests an SSH connection when SSH is enabled on the deployment.
+	//
+	// Requires administrator privileges.
+	AdminProbeDevice(context.Context, *connect.Request[v1.AdminProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error)
+	// AdminCreateSSHKey creates an SSH key and returns its public key.
+	//
+	// Requires administrator privileges.
+	AdminCreateSSHKey(context.Context, *connect.Request[v1.AdminCreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error)
+	// AdminDeleteSSHKey removes an unused SSH key.
+	//
+	// Requires administrator privileges.
+	AdminDeleteSSHKey(context.Context, *connect.Request[v1.AdminDeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error)
+	// AdminSetDesktopDeviceEnabled pauses or resumes access to a desktop installation.
+	//
+	// Requires administrator privileges.
+	AdminSetDesktopDeviceEnabled(context.Context, *connect.Request[v1.AdminSetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error)
+	// AdminRevokeDesktopDevice revokes one desktop session on the specified account.
+	//
+	// Requires administrator privileges.
+	AdminRevokeDesktopDevice(context.Context, *connect.Request[v1.AdminRevokeDesktopDeviceRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	// EditAccount edits the specified account's profile, role, active state, or password.
 	//
 	// Requires administrator privileges.
@@ -4704,6 +4930,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("SetDeviceEnabled")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceSetDesktopDeviceEnabledHandler := connect.NewUnaryHandler(
+		CloudServiceSetDesktopDeviceEnabledProcedure,
+		svc.SetDesktopDeviceEnabled,
+		connect.WithSchema(cloudServiceMethods.ByName("SetDesktopDeviceEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceDeleteDeviceHandler := connect.NewUnaryHandler(
 		CloudServiceDeleteDeviceProcedure,
 		svc.DeleteDevice,
@@ -4906,6 +5138,60 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		CloudServiceGetAdminAccountProcedure,
 		svc.GetAdminAccount,
 		connect.WithSchema(cloudServiceMethods.ByName("GetAdminAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminListDevicesHandler := connect.NewUnaryHandler(
+		CloudServiceAdminListDevicesProcedure,
+		svc.AdminListDevices,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminListDevices")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminPutDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceAdminPutDeviceProcedure,
+		svc.AdminPutDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminPutDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminSetDeviceEnabledHandler := connect.NewUnaryHandler(
+		CloudServiceAdminSetDeviceEnabledProcedure,
+		svc.AdminSetDeviceEnabled,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminSetDeviceEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminDeleteDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceAdminDeleteDeviceProcedure,
+		svc.AdminDeleteDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminProbeDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceAdminProbeDeviceProcedure,
+		svc.AdminProbeDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminProbeDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminCreateSSHKeyHandler := connect.NewUnaryHandler(
+		CloudServiceAdminCreateSSHKeyProcedure,
+		svc.AdminCreateSSHKey,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminCreateSSHKey")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminDeleteSSHKeyHandler := connect.NewUnaryHandler(
+		CloudServiceAdminDeleteSSHKeyProcedure,
+		svc.AdminDeleteSSHKey,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteSSHKey")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminSetDesktopDeviceEnabledHandler := connect.NewUnaryHandler(
+		CloudServiceAdminSetDesktopDeviceEnabledProcedure,
+		svc.AdminSetDesktopDeviceEnabled,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminSetDesktopDeviceEnabled")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminRevokeDesktopDeviceHandler := connect.NewUnaryHandler(
+		CloudServiceAdminRevokeDesktopDeviceProcedure,
+		svc.AdminRevokeDesktopDevice,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminRevokeDesktopDevice")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceEditAccountHandler := connect.NewUnaryHandler(
@@ -5336,6 +5622,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServicePutDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceSetDeviceEnabledProcedure:
 			cloudServiceSetDeviceEnabledHandler.ServeHTTP(w, r)
+		case CloudServiceSetDesktopDeviceEnabledProcedure:
+			cloudServiceSetDesktopDeviceEnabledHandler.ServeHTTP(w, r)
 		case CloudServiceDeleteDeviceProcedure:
 			cloudServiceDeleteDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceCreateSSHKeyProcedure:
@@ -5404,6 +5692,24 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceUpdateRuntimeSettingsHandler.ServeHTTP(w, r)
 		case CloudServiceGetAdminAccountProcedure:
 			cloudServiceGetAdminAccountHandler.ServeHTTP(w, r)
+		case CloudServiceAdminListDevicesProcedure:
+			cloudServiceAdminListDevicesHandler.ServeHTTP(w, r)
+		case CloudServiceAdminPutDeviceProcedure:
+			cloudServiceAdminPutDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceAdminSetDeviceEnabledProcedure:
+			cloudServiceAdminSetDeviceEnabledHandler.ServeHTTP(w, r)
+		case CloudServiceAdminDeleteDeviceProcedure:
+			cloudServiceAdminDeleteDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceAdminProbeDeviceProcedure:
+			cloudServiceAdminProbeDeviceHandler.ServeHTTP(w, r)
+		case CloudServiceAdminCreateSSHKeyProcedure:
+			cloudServiceAdminCreateSSHKeyHandler.ServeHTTP(w, r)
+		case CloudServiceAdminDeleteSSHKeyProcedure:
+			cloudServiceAdminDeleteSSHKeyHandler.ServeHTTP(w, r)
+		case CloudServiceAdminSetDesktopDeviceEnabledProcedure:
+			cloudServiceAdminSetDesktopDeviceEnabledHandler.ServeHTTP(w, r)
+		case CloudServiceAdminRevokeDesktopDeviceProcedure:
+			cloudServiceAdminRevokeDesktopDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceEditAccountProcedure:
 			cloudServiceEditAccountHandler.ServeHTTP(w, r)
 		case CloudServiceIssueLoginLinkProcedure:
@@ -5995,6 +6301,10 @@ func (UnimplementedCloudServiceHandler) SetDeviceEnabled(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SetDeviceEnabled is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) SetDesktopDeviceEnabled(context.Context, *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SetDesktopDeviceEnabled is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) DeleteDevice(context.Context, *connect.Request[v1.DeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.DeleteDevice is not implemented"))
 }
@@ -6129,6 +6439,42 @@ func (UnimplementedCloudServiceHandler) UpdateRuntimeSettings(context.Context, *
 
 func (UnimplementedCloudServiceHandler) GetAdminAccount(context.Context, *connect.Request[v1.GetAdminAccountRequest]) (*connect.Response[v1.GetAdminAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetAdminAccount is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminListDevices(context.Context, *connect.Request[v1.AdminListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminListDevices is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminPutDevice(context.Context, *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminPutDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminSetDeviceEnabled(context.Context, *connect.Request[v1.AdminSetDeviceEnabledRequest]) (*connect.Response[v1.SetDeviceEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminSetDeviceEnabled is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminDeleteDevice(context.Context, *connect.Request[v1.AdminDeleteDeviceRequest]) (*connect.Response[v1.DeleteDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminDeleteDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminProbeDevice(context.Context, *connect.Request[v1.AdminProbeDeviceRequest]) (*connect.Response[v1.ProbeDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminProbeDevice is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminCreateSSHKey(context.Context, *connect.Request[v1.AdminCreateSSHKeyRequest]) (*connect.Response[v1.CreateSSHKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminCreateSSHKey is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminDeleteSSHKey(context.Context, *connect.Request[v1.AdminDeleteSSHKeyRequest]) (*connect.Response[v1.DeleteSSHKeyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminDeleteSSHKey is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminSetDesktopDeviceEnabled(context.Context, *connect.Request[v1.AdminSetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminSetDesktopDeviceEnabled is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminRevokeDesktopDevice(context.Context, *connect.Request[v1.AdminRevokeDesktopDeviceRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminRevokeDesktopDevice is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) EditAccount(context.Context, *connect.Request[v1.EditAccountRequest]) (*connect.Response[v1.EditAccountResponse], error) {

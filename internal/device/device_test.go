@@ -7,6 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"net/url"
 	"os"
@@ -64,6 +66,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	devices.SetSSHEnabled(true)
 	keys, err := devices.Keys(ctx, "one")
 	if err != nil || len(keys) != 1 {
 		t.Fatalf("default SSH key: %v (%d keys)", err, len(keys))
@@ -251,6 +254,74 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	}
 }
 
+func TestSSHShutdown(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	service, root := connectionTestService(t, "", "one")
+	config, pin := fixtureSSHConfig(t, "user", connectionTestKey(t, service))
+	disconnected := make(chan struct{}, 4)
+	address := sshListener(t, func(conn net.Conn) {
+		serveSSH(conn, config)
+		disconnected <- struct{}{}
+	})
+	value := device.Config{AccountID: "one", Alias: "test", Address: address, Username: "user", Fingerprint: pin, Enabled: true}
+	if err := service.Put(ctx, value); err != nil {
+		t.Fatal(err)
+	}
+	remote, closeFiles, err := service.Files(ctx, "one", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeFiles()
+	runner, err := service.Runner(ctx, "one", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := tool.Spec{Command: "wait-for-disconnect"}
+	process, err := runner.Start(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer process.Close()
+	service.SetSSHEnabled(true)
+	if _, err := remote.Stat(ctx, corefs.Path(root)); err != nil {
+		t.Fatalf("unchanged settings interrupted SFTP: %v", err)
+	}
+	service.SetSSHEnabled(false)
+	for range 2 {
+		select {
+		case <-disconnected:
+		case <-time.After(2 * time.Second):
+			t.Fatal("SSH session remained open")
+		}
+	}
+	if poll, _ := process.Poll(ctx, time.Second); poll.Running {
+		t.Fatal("command is still running")
+	}
+	if _, err := remote.Stat(ctx, corefs.Path(root)); err == nil {
+		t.Fatal("SFTP session survived shutdown")
+	}
+	if aliases, err := service.EnabledAliases(ctx, "one"); err != nil || len(aliases) != 0 {
+		t.Fatalf("aliases while disabled: %v, %v", aliases, err)
+	}
+	if _, _, _, err := service.Probe(ctx, "one", "test"); !errors.Is(err, device.ErrSSHDisabled) {
+		t.Fatalf("probe while disabled: %v", err)
+	}
+	if _, _, err := service.Files(ctx, "one", "test"); !errors.Is(err, device.ErrSSHDisabled) {
+		t.Fatalf("files while disabled: %v", err)
+	}
+	if _, err := service.Runner(ctx, "one", "test"); !errors.Is(err, device.ErrSSHDisabled) {
+		t.Fatalf("new runner while disabled: %v", err)
+	}
+	service.SetSSHEnabled(true)
+	if _, err := runner.Start(ctx, spec); !errors.Is(err, device.ErrSSHDisabled) {
+		t.Fatalf("old runner after restart: %v", err)
+	}
+	if ok, _, _, err := service.Probe(ctx, "one", "test"); !ok || err != nil {
+		t.Fatalf("probe after restart: %v, %v", ok, err)
+	}
+}
+
 func serveSSH(connection net.Conn, config *ssh.ServerConfig) {
 	defer connection.Close()
 	_, channels, requests, err := ssh.NewServerConn(connection, config)
@@ -291,6 +362,10 @@ func serveSSHSession(incoming ssh.NewChannel) {
 					return
 				}
 				_ = req.Reply(true, nil)
+				if payload.Command == "wait-for-disconnect" {
+					_, _ = io.Copy(io.Discard, channel)
+					return
+				}
 				_, _ = channel.Write([]byte(payload.Command + "\n"))
 				_, _ = channel.SendRequest("exit-status", false, binary.BigEndian.AppendUint32(nil, 0))
 				return

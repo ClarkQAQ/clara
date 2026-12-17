@@ -63,6 +63,11 @@ func Registration(v bool) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldRegistration, v))
 }
 
+// SSHEnabled applies equality check predicate on the "ssh_enabled" field. It's identical to SSHEnabledEQ.
+func SSHEnabled(v bool) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldSSHEnabled, v))
+}
+
 // NostrAdmission applies equality check predicate on the "nostr_admission" field. It's identical to NostrAdmissionEQ.
 func NostrAdmission(v int32) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldEQ(FieldNostrAdmission, v))
@@ -176,6 +181,16 @@ func RegistrationEQ(v bool) predicate.RuntimeSetting {
 // RegistrationNEQ applies the NEQ predicate on the "registration" field.
 func RegistrationNEQ(v bool) predicate.RuntimeSetting {
 	return predicate.RuntimeSetting(sql.FieldNEQ(FieldRegistration, v))
+}
+
+// SSHEnabledEQ applies the EQ predicate on the "ssh_enabled" field.
+func SSHEnabledEQ(v bool) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldEQ(FieldSSHEnabled, v))
+}
+
+// SSHEnabledNEQ applies the NEQ predicate on the "ssh_enabled" field.
+func SSHEnabledNEQ(v bool) predicate.RuntimeSetting {
+	return predicate.RuntimeSetting(sql.FieldNEQ(FieldSSHEnabled, v))
 }
 
 // NostrAdmissionEQ applies the EQ predicate on the "nostr_admission" field.

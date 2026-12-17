@@ -50,12 +50,8 @@ func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectUR
 	return code, nil
 }
 
-func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, verifier string, clients ...SessionClient) (string, error) {
-	if !validDesktopRedirect(redirectURI) || !validDesktopVerifier(verifier) || len(code) != 64 {
-		return "", ErrDesktopLoginRequest
-	}
-	client := firstSessionClient(clients)
-	if client.ID != "" && !validDesktopKey(client.ID) {
+func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, verifier string, client SessionClient) (string, error) {
+	if !validDesktopRedirect(redirectURI) || !validDesktopVerifier(verifier) || len(code) != 64 || !validDesktopKey(client.ID) {
 		return "", ErrDesktopLoginRequest
 	}
 	client.Browser = ""
@@ -120,22 +116,28 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 	return token, nil
 }
 
-func (s Service) AuthenticateDesktop(ctx context.Context, authorization string) (*ent.Account, error) {
+// DesktopSession authenticates a reverse connection and identifies its installation.
+func (s Service) DesktopSession(ctx context.Context, authorization string) (*ent.Session, error) {
 	id := sessionDigest(authorization)
 	if id == "" {
 		return nil, ErrCredentials
 	}
-	value, login, err := findSecuritySession(ctx, s.DB.Client, id)
+	login, err := s.DB.Session.Query().Where(session.IDEQ(id), session.DesktopEQ(true), session.ClientIDNEQ(""),
+		session.HasAccountWith(account.DisabledEQ(false))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrCredentials
+	}
 	if err != nil {
 		return nil, err
-	}
-	if !login.Desktop {
-		return nil, ErrCredentials
 	}
 	if err := s.checkAdmissionSource(ctx, login.NostrPubkey, login.AccountID, login.OriginID); err != nil {
 		return nil, err
 	}
-	return value, nil
+	return login, nil
+}
+
+func (s Service) RevokeDesktop(ctx context.Context, authorization string) error {
+	return s.revoke(ctx, authorization, true)
 }
 
 func desktopBrowserSession(ctx context.Context, tx *ent.Tx, id string) (*ent.Session, error) {

@@ -11,7 +11,6 @@ export type TaskEntry = {
   call_id?: string; tool?: string; change?: TaskChange; queued?: boolean; truncated?: boolean
 }
 export type TaskRow = {sequence: bigint; text: string}
-export type TaskPage = {events: TaskRow[]; more: boolean}
 
 export function readTask(text: string): TaskEntry | undefined {
   try {

@@ -70,14 +70,16 @@ func (NostrAdmission) EnumDescriptor() ([]byte, []int) {
 	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{0}
 }
 
-// RuntimeAccountSettings configures account registration and Nostr admission.
+// RuntimeAccountSettings configures registration, Nostr admission and SSH access.
 type RuntimeAccountSettings struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Registration bool                   `protobuf:"varint,1,opt,name=registration,proto3" json:"registration,omitempty"`
 	// Omit in an update to preserve the current requirement.
 	NostrAdmission *NostrAdmission `protobuf:"varint,3,opt,name=nostr_admission,json=nostrAdmission,proto3,enum=cloud.v1.NostrAdmission,oneof" json:"nostr_admission,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Omit in an update to preserve the current deployment setting.
+	SshEnabled    *bool `protobuf:"varint,4,opt,name=ssh_enabled,json=sshEnabled,proto3,oneof" json:"ssh_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RuntimeAccountSettings) Reset() {
@@ -122,6 +124,13 @@ func (x *RuntimeAccountSettings) GetNostrAdmission() NostrAdmission {
 		return *x.NostrAdmission
 	}
 	return NostrAdmission_NOSTR_ADMISSION_OFF
+}
+
+func (x *RuntimeAccountSettings) GetSshEnabled() bool {
+	if x != nil && x.SshEnabled != nil {
+		return *x.SshEnabled
+	}
+	return false
 }
 
 // RuntimeAgentSettings configures concurrency and personal Agent heartbeats.
@@ -1212,11 +1221,14 @@ var File_cloud_v1_runtime_settings_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\"\xab\x01\n" +
+	"\x1fcloud/v1/runtime_settings.proto\x12\bcloud.v1\"\xe1\x01\n" +
 	"\x16RuntimeAccountSettings\x12\"\n" +
 	"\fregistration\x18\x01 \x01(\bR\fregistration\x12F\n" +
-	"\x0fnostr_admission\x18\x03 \x01(\x0e2\x18.cloud.v1.NostrAdmissionH\x00R\x0enostrAdmission\x88\x01\x01B\x12\n" +
-	"\x10_nostr_admissionJ\x04\b\x02\x10\x03R\vsession_ttl\"\x91\x02\n" +
+	"\x0fnostr_admission\x18\x03 \x01(\x0e2\x18.cloud.v1.NostrAdmissionH\x00R\x0enostrAdmission\x88\x01\x01\x12$\n" +
+	"\vssh_enabled\x18\x04 \x01(\bH\x01R\n" +
+	"sshEnabled\x88\x01\x01B\x12\n" +
+	"\x10_nostr_admissionB\x0e\n" +
+	"\f_ssh_enabledJ\x04\b\x02\x10\x03R\vsession_ttl\"\x91\x02\n" +
 	"\x14RuntimeAgentSettings\x120\n" +
 	"\x14max_concurrent_turns\x18\x01 \x01(\x03R\x12maxConcurrentTurns\x124\n" +
 	"\x16quota_concurrent_turns\x18\x02 \x01(\x03R\x14quotaConcurrentTurns\x12&\n" +

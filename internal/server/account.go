@@ -84,12 +84,26 @@ func (s *Server) ListSessions(ctx context.Context, req *connect.Request[v1.ListS
 }
 
 func (s *Server) RevokeSession(ctx context.Context, req *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error) {
-	err := s.Auth.RevokeSignInSession(ctx, req.Header().Get("Authorization"), req.Msg.Id)
+	owner, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Auth.RevokeSignInSession(ctx, req.Header().Get("Authorization"), req.Msg.Id)
+	if err == nil {
+		s.Devices.CheckDesktops(ctx, owner.ID)
+	}
 	return response(&v1.RevokeSessionResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) RevokeAllSessions(ctx context.Context, req *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error) {
-	err := s.Auth.RevokeAllSessions(ctx, req.Header().Get("Authorization"))
+	owner, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Auth.RevokeAllSessions(ctx, req.Header().Get("Authorization"))
+	if err == nil {
+		s.Devices.CheckDesktops(ctx, owner.ID)
+	}
 	return securityResponse(&v1.RevokeAllSessionsResponse{}, s.rpcError(ctx, err))
 }
 

@@ -65,6 +65,20 @@ func (_u *RuntimeSettingUpdate) SetNillableRegistration(v *bool) *RuntimeSetting
 	return _u
 }
 
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (_u *RuntimeSettingUpdate) SetSSHEnabled(v bool) *RuntimeSettingUpdate {
+	_u.mutation.SetSSHEnabled(v)
+	return _u
+}
+
+// SetNillableSSHEnabled sets the "ssh_enabled" field if the given value is not nil.
+func (_u *RuntimeSettingUpdate) SetNillableSSHEnabled(v *bool) *RuntimeSettingUpdate {
+	if v != nil {
+		_u.SetSSHEnabled(*v)
+	}
+	return _u
+}
+
 // SetNostrAdmission sets the "nostr_admission" field.
 func (_u *RuntimeSettingUpdate) SetNostrAdmission(v int32) *RuntimeSettingUpdate {
 	_u.mutation.ResetNostrAdmission()
@@ -385,6 +399,9 @@ func (_u *RuntimeSettingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.SSHEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldSSHEnabled, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.NostrAdmission(); ok {
 		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)
 	}
@@ -515,6 +532,20 @@ func (_u *RuntimeSettingUpdateOne) SetRegistration(v bool) *RuntimeSettingUpdate
 func (_u *RuntimeSettingUpdateOne) SetNillableRegistration(v *bool) *RuntimeSettingUpdateOne {
 	if v != nil {
 		_u.SetRegistration(*v)
+	}
+	return _u
+}
+
+// SetSSHEnabled sets the "ssh_enabled" field.
+func (_u *RuntimeSettingUpdateOne) SetSSHEnabled(v bool) *RuntimeSettingUpdateOne {
+	_u.mutation.SetSSHEnabled(v)
+	return _u
+}
+
+// SetNillableSSHEnabled sets the "ssh_enabled" field if the given value is not nil.
+func (_u *RuntimeSettingUpdateOne) SetNillableSSHEnabled(v *bool) *RuntimeSettingUpdateOne {
+	if v != nil {
+		_u.SetSSHEnabled(*v)
 	}
 	return _u
 }
@@ -868,6 +899,9 @@ func (_u *RuntimeSettingUpdateOne) sqlSave(ctx context.Context) (_node *RuntimeS
 	}
 	if value, ok := _u.mutation.Registration(); ok {
 		_spec.SetField(runtimesetting.FieldRegistration, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.SSHEnabled(); ok {
+		_spec.SetField(runtimesetting.FieldSSHEnabled, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.NostrAdmission(); ok {
 		_spec.SetField(runtimesetting.FieldNostrAdmission, field.TypeInt32, value)

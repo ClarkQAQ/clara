@@ -99,7 +99,7 @@ func (s *Store) AccountProfile(ctx context.Context, id string) (AccountProfile, 
 
 func (s *Store) SessionIdentity(ctx context.Context, digest string) (SessionIdentity, error) {
 	return s.accounts.sessions.Get(ctx, digest, func(ctx context.Context, digest string) (SessionIdentity, error) {
-		row, err := s.Session.Query().Where(session.IDEQ(digest), session.HasAccountWith(account.DisabledEQ(false))).Select(
+		row, err := s.Session.Query().Where(session.IDEQ(digest), session.DesktopEQ(false), session.HasAccountWith(account.DisabledEQ(false))).Select(
 			session.FieldAccountID, session.FieldOriginID, session.FieldNostrPubkey,
 		).Only(ctx)
 		if err != nil {

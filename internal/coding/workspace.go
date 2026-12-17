@@ -32,10 +32,6 @@ type Workspace struct {
 }
 
 func ResolveWorkspace(path string) (Workspace, error) {
-	return resolveWorkspace(path, "")
-}
-
-func resolveWorkspace(path, standaloneWorkspace string) (Workspace, error) {
 	if filepath.VolumeName(path) != "" && !filepath.IsAbs(path) {
 		return Workspace{}, fmt.Errorf("drive-relative working directory %q requires an absolute drive path", path)
 	}
@@ -56,15 +52,13 @@ func resolveWorkspace(path, standaloneWorkspace string) (Workspace, error) {
 	}
 	root := cwd
 	git := false
-	if cwd != standaloneWorkspace {
-		for dir := cwd; ; dir = filepath.Dir(dir) {
-			if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-				root, git = dir, true
-				break
-			}
-			if filepath.Dir(dir) == dir {
-				break
-			}
+	for dir := cwd; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			root, git = dir, true
+			break
+		}
+		if filepath.Dir(dir) == dir {
+			break
 		}
 	}
 	storage, err := local.New(root)

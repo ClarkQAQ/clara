@@ -1,0 +1,187 @@
+package deviceagent
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"clara/pkg/appwire"
+	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
+	"clara/pkg/tool/fs/host"
+	"clara/pkg/util/errs"
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+)
+
+func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(bool)) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	files, err := host.New(home)
+	if err != nil {
+		return err
+	}
+	ctx, stop := context.WithCancel(parent)
+	var calls sync.WaitGroup
+	defer calls.Wait()
+	defer stop()
+	conn.SetReadLimit(2 * appwire.DesktopChunkSize)
+	hello := appwire.DesktopHello{Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName()}
+	if err := wsjson.Write(ctx, conn, hello); err != nil {
+		return err
+	}
+	var mu sync.Mutex
+	active := make(map[uint64]context.CancelFunc)
+	uploads := make(map[uint64][]byte)
+	var ready bool
+	for {
+		var r appwire.DesktopRequest
+		if err := wsjson.Read(ctx, conn, &r); err != nil {
+			return err
+		}
+		switch r.Method {
+		case "state":
+			ready = r.Enabled
+			if !ready {
+				clear(uploads)
+				mu.Lock()
+				for _, cancel := range active {
+					cancel()
+				}
+				mu.Unlock()
+			}
+			enabled(ready)
+			continue
+		case "cancel":
+			delete(uploads, r.ID)
+			mu.Lock()
+			if cancel := active[r.ID]; cancel != nil {
+				cancel()
+			}
+			mu.Unlock()
+			continue
+		}
+		if !ready || r.ID == 0 {
+			return errors.New("unexpected device request")
+		}
+		if r.Method == "write" {
+			if r.More {
+				uploads[r.ID] = append(uploads[r.ID], r.Data...)
+				continue
+			}
+			if previous, ok := uploads[r.ID]; ok {
+				r.Data = append(previous, r.Data...)
+				delete(uploads, r.ID)
+			}
+		}
+		callCtx, cancel := context.WithCancel(ctx)
+		mu.Lock()
+		active[r.ID] = cancel
+		mu.Unlock()
+		calls.Go(func() {
+			defer cancel()
+			response, err := execute(callCtx, files, r)
+			mu.Lock()
+			delete(active, r.ID)
+			mu.Unlock()
+			if callCtx.Err() != nil {
+				return
+			}
+			response.ID = r.ID
+			if err != nil {
+				response.Error, response.Code = err.Error(), errs.CodeOf(err)
+				if e, ok := errors.AsType[*errs.Error](err); ok {
+					response.Error = e.Message
+				}
+			}
+			if wsjson.Write(ctx, conn, response) != nil {
+				stop()
+			}
+		})
+	}
+}
+
+// URI paths always start with a slash. On Windows the drive is the first segment.
+func devicePath(p corefs.Path) string {
+	if runtime.GOOS == "windows" && !strings.HasPrefix(string(p), "/") {
+		return "/" + string(p)
+	}
+	return string(p)
+}
+
+func hostPath(p corefs.Path) corefs.Path {
+	if runtime.GOOS == "windows" && len(p) >= 3 && p[0] == '/' && p[2] == ':' {
+		p = p[1:]
+		if len(p) == 2 {
+			p += "/"
+		}
+	}
+	return p
+}
+
+func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest) (appwire.DesktopResponse, error) {
+	var result appwire.DesktopResponse
+	var err error
+	path := hostPath(r.Path)
+	switch r.Method {
+	case "stat", "write":
+		var entry corefs.Entry
+		if r.Method == "stat" {
+			entry, err = files.Stat(ctx, path)
+		} else {
+			entry, err = files.WriteFile(ctx, path, r.Data, corefs.WriteOptions{Mode: r.Mode, CreateDirs: r.CreateDirs, Overwrite: r.Overwrite})
+		}
+		entry.Path = r.Path
+		result.Entry = &entry
+	case "list":
+		result.Entries, err = files.ReadDir(ctx, path)
+		parent := strings.TrimSuffix(r.Path.String(), "/")
+		for i := range result.Entries {
+			e := &result.Entries[i]
+			e.Path = corefs.Path(parent + "/" + e.Name)
+		}
+	case "read":
+		result.Data, err = files.ReadAt(ctx, path, r.Offset, min(r.Limit, appwire.DesktopChunkSize))
+	case "mkdir":
+		err = files.MkdirAll(ctx, path, r.Mode)
+	case "remove":
+		err = files.Remove(ctx, path, corefs.RemoveOptions{Recursive: r.Recursive})
+	case "rename":
+		err = files.Rename(ctx, path, hostPath(r.To))
+	case "exec":
+		dir, resolveErr := files.ResolvePath(string(path))
+		if resolveErr != nil {
+			return result, resolveErr
+		}
+		process, startErr := tool.NewLocal().Start(ctx, tool.Spec{
+			Command: r.Command, Workdir: filepath.FromSlash(string(dir)), Env: r.Env, Timeout: r.Timeout, MaxOutput: r.MaxOutput,
+		})
+		if startErr != nil {
+			return result, startErr
+		}
+		defer process.Close()
+		for {
+			poll, pollErr := process.Poll(ctx, time.Second)
+			if pollErr != nil {
+				return result, pollErr
+			}
+			if n := r.MaxOutput - len(result.Output); n > 0 {
+				result.Output += poll.Output[:min(len(poll.Output), n)]
+			}
+			if !poll.Running {
+				result.ExitCode, result.TimedOut = poll.ExitCode, poll.TimedOut
+				break
+			}
+		}
+	default:
+		err = errs.ErrUnsupported
+	}
+	return result, err
+}

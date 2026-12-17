@@ -4,40 +4,38 @@ import { api } from './api'
 import { formatAccountTime } from './account-time'
 import { CopyAction, Markdown, TimelineControls, TurnProcess } from './agent-timeline'
 import { useChatScroll } from './chat-scroll'
-import { desktopCall } from './desktop-api'
 import { Dialog } from './dialog'
 import { DiffLines } from './diff-code'
 import { errorMessage } from './errors'
 import { usePreferences } from './preferences'
 import { Mark, OpenTask } from './team-activity'
-import { mergeTaskRows, readTask, taskRounds, type TaskChange, type TaskEntry, type TaskPage, type TaskRow } from './task-transcript'
+import { mergeTaskRows, readTask, taskRounds, type TaskChange, type TaskEntry, type TaskRow } from './task-transcript'
 import './task-thread.css'
 
 type Report = (error: unknown) => void
 type Selection = {owner: string; id: string; index: number; name: string; recorded: boolean}
 type Activity = {kind: string; text: string}
-type Source = {session: string; device?: string; active: boolean; report: Report}
+type Source = {session: string; active: boolean; report: Report}
 
 function savedSelection(owner: string): Selection | undefined {
   const value = history.state?.claraTask
   return value?.owner===owner ? value : undefined
 }
 
-export function TaskThreadHost({session, device, active, report, events, children}: Source & {
+export function TaskThreadHost({session, active, report, events, children}: Source & {
   events: Activity[]; children: ReactNode
 }) {
-  const owner = JSON.stringify([device,session])
-  const [selected,select] = useState(()=>savedSelection(owner))
+  const [selected,select] = useState(()=>savedSelection(session))
   const origin = useRef<{button: HTMLButtonElement; scroll: HTMLElement; position: number; top: number} | undefined>(undefined)
   useEffect(()=>{
-    const pop = ()=>select(savedSelection(owner))
+    const pop = ()=>select(savedSelection(session))
     window.addEventListener('popstate',pop)
     return ()=>window.removeEventListener('popstate',pop)
-  },[owner])
+  },[session])
   function open(item: TaskEntry, index: number, button: HTMLButtonElement) {
     const scroll = button.closest<HTMLElement>('.timeline')
     if (scroll) origin.current={button,scroll,position:scroll.scrollTop,top:button.getBoundingClientRect().top}
-    const next = {owner,id:item.id,index,name:item.name,recorded:!!item.at}
+    const next = {owner:session,id:item.id,index,name:item.name,recorded:!!item.at}
     history.pushState({...history.state,claraTask:next},'',location.href)
     select(next)
   }
@@ -59,14 +57,14 @@ export function TaskThreadHost({session, device, active, report, events, childre
   const running=active && (status==='started' || status==='followup')
   return <OpenTask.Provider value={open}>
     {children}
-    {selected && <TaskThread key={selected.id} selected={selected} session={session} device={device} report={report}
-      active={running} fallback={records} close={()=>savedSelection(owner) ? history.back() : select(undefined)} />}
+    {selected && <TaskThread key={selected.id} selected={selected} session={session} report={report}
+      active={running} fallback={records} close={()=>savedSelection(session) ? history.back() : select(undefined)} />}
   </OpenTask.Provider>
 }
 
 const noQuestions = new Set<bigint>()
 
-function TaskThread({session,device,selected,active,fallback,report,close}: Source & {
+function TaskThread({session,selected,active,fallback,report,close}: Source & {
   selected: Selection; fallback: TaskRow[]; close: ()=>void
 }) {
   const {timezone}=usePreferences()
@@ -87,12 +85,10 @@ function TaskThread({session,device,selected,active,fallback,report,close}: Sour
 
   useEffect(()=>()=>older.current?.abort(),[])
 
-  async function getPage(before: bigint, after: bigint, signal: AbortSignal): Promise<TaskPage> {
-    if (!device) return api.getTaskHistory({id:session,taskId:selected.id,before,after},{signal})
-    const result=await desktopCall(device,'task_history',{session_id:session,task_id:selected.id,
-      task_before:String(before),task_after:String(after)},signal)
-    return {events:result.events.map(row=>({...row,sequence:BigInt(row.sequence)})),more:result.more}
+  function getPage(before: bigint, after: bigint, signal: AbortSignal) {
+    return api.getTaskHistory({id:session,taskId:selected.id,before,after},{signal})
   }
+
   // A fast follow-up can start and finish between two updates of the parent timeline.
   useEffect(()=>{
     if (!selected.recorded) return
@@ -117,7 +113,7 @@ function TaskThread({session,device,selected,active,fallback,report,close}: Sour
     }
     void load()
     return ()=>{controller.abort();clearTimeout(timer)}
-  },[session,device,selected.id,selected.recorded,active,retry,fallback.length])
+  },[session,selected.id,selected.recorded,active,retry,fallback.length])
   async function loadOlder() {
     if (!rows.length || paging) return
     const controller=new AbortController()

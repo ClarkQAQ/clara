@@ -1,4 +1,4 @@
-// Package appwire defines the versioned Clara Code ACP extension contract.
+// Package appwire defines the Clara Code ACP extensions and the device protocol.
 package appwire
 
 const (

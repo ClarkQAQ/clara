@@ -134,10 +134,33 @@ message ListSkillsResponse {
   string next_cursor = 2;
 }
 
-// ListDevicesRequest lists SSH connections and keys for the current account.
+// DesktopDevice is a signed-in installation of the desktop connector.
+message DesktopDevice {
+  // Stable installation identity used in device:// paths.
+  string id = 1;
+  string name = 2;
+  string platform = 3;
+  // The connector has a live connection, even when paused.
+  bool online = 4;
+  // The account allows its agents to use this device.
+  bool enabled = 5;
+  // Most recent connection or disconnection time in Unix milliseconds.
+  int64 last_seen_at = 6;
+  // Pass this ID to RevokeSession to sign out this installation.
+  string session_id = 7;
+}
+
+message SetDesktopDeviceEnabledRequest {
+  string id = 1;
+  bool enabled = 2;
+}
+
+message SetDesktopDeviceEnabledResponse {}
+
+// ListDevicesRequest lists SSH and desktop connections for the current account.
 message ListDevicesRequest {}
 
-// ListDevicesResponse returns SSH connections and public keys that can be installed on remote hosts.
+// ListDevicesResponse returns SSH connections, public keys and desktop devices.
 message ListDevicesResponse {
   // Device configurations and latest probe states, sorted by alias.
   repeated Device devices = 1;
@@ -145,6 +168,9 @@ message ListDevicesResponse {
   string public_key = 2;
   // Account SSH keys in creation order, with the default key first.
   repeated SSHKey ssh_keys = 3;
+  repeated DesktopDevice desktop_devices = 4;
+  // Whether the deployment allows live SSH connections.
+  bool ssh_enabled = 5;
 }
 
 // PutDeviceRequest creates, updates, or disables a device by alias.
@@ -184,6 +210,53 @@ message DeleteSSHKeyRequest {
 }
 
 message DeleteSSHKeyResponse {}
+
+message AdminListDevicesRequest {
+  string account_id = 1;
+}
+
+message AdminPutDeviceRequest {
+  string account_id = 1;
+  Device device = 2;
+  bool create_only = 3;
+}
+
+message AdminSetDeviceEnabledRequest {
+  string account_id = 1;
+  string alias = 2;
+  bool enabled = 3;
+}
+
+message AdminDeleteDeviceRequest {
+  string account_id = 1;
+  string alias = 2;
+}
+
+message AdminProbeDeviceRequest {
+  string account_id = 1;
+  string alias = 2;
+}
+
+message AdminCreateSSHKeyRequest {
+  string account_id = 1;
+  string name = 2;
+}
+
+message AdminDeleteSSHKeyRequest {
+  string account_id = 1;
+  string id = 2;
+}
+
+message AdminSetDesktopDeviceEnabledRequest {
+  string account_id = 1;
+  string id = 2;
+  bool enabled = 3;
+}
+
+message AdminRevokeDesktopDeviceRequest {
+  string account_id = 1;
+  string session_id = 2;
+}
 
 // GetSpeechRequest reads the current account's speech configuration.
 message GetSpeechRequest {}

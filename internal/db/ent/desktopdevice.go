@@ -25,6 +25,8 @@ type DesktopDevice struct {
 	Name string `json:"name,omitempty"`
 	// LastSeenAt holds the value of the "last_seen_at" field.
 	LastSeenAt int64 `json:"last_seen_at,omitempty"`
+	// Enabled holds the value of the "enabled" field.
+	Enabled bool `json:"enabled,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the DesktopDeviceQuery when eager-loading is set.
 	Edges        DesktopDeviceEdges `json:"edges"`
@@ -56,6 +58,8 @@ func (*DesktopDevice) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case desktopdevice.FieldEnabled:
+			values[i] = new(sql.NullBool)
 		case desktopdevice.FieldID, desktopdevice.FieldLastSeenAt:
 			values[i] = new(sql.NullInt64)
 		case desktopdevice.FieldAccountID, desktopdevice.FieldDeviceID, desktopdevice.FieldName:
@@ -104,6 +108,12 @@ func (_m *DesktopDevice) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field last_seen_at", values[i])
 			} else if value.Valid {
 				_m.LastSeenAt = value.Int64
+			}
+		case desktopdevice.FieldEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field enabled", values[i])
+			} else if value.Valid {
+				_m.Enabled = value.Bool
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -157,6 +167,9 @@ func (_m *DesktopDevice) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("last_seen_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LastSeenAt))
+	builder.WriteString(", ")
+	builder.WriteString("enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Enabled))
 	builder.WriteByte(')')
 	return builder.String()
 }

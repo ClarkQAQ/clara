@@ -1,8 +1,6 @@
 import { filePreviewKind, mediaPreviewHint, type FilePreviewKind } from './file-preview-types'
 import type { ComposerAttachment } from './home-composer-draft'
 
-export const maxDesktopComposerAttachments = 10
-
 export type ComposerAttachmentKind = FilePreviewKind | 'code' | 'web'
 
 export function composerAttachmentKind(name: string, mime = ''): ComposerAttachmentKind | undefined {
@@ -54,11 +52,6 @@ export function composerAttachmentName(file: Pick<File, 'name' | 'type'>): strin
 
   const base = name.replace(/\.+$/, '') || defaultName
   return /\.[^.]+$/.test(base) ? base : base + extension
-}
-
-export function desktopComposerAttachmentBatch(files: readonly File[], attachedCount: number): {accepted: File[]; skipped: number} {
-  const accepted = files.slice(0, Math.max(0, maxDesktopComposerAttachments - attachedCount))
-  return {accepted, skipped: files.length - accepted.length}
 }
 
 export function composerLibraryBatch(files: readonly ComposerAttachment[], attachments: readonly Pick<ComposerAttachment, 'path'>[]) {

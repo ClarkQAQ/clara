@@ -28,12 +28,18 @@ The production web build supports installation over HTTPS and on localhost. Serv
 
 Conversation speech playback uses a Connect RPC server stream. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
 
-## Connected device Agents
+## Connection management
 
-The device-side implementation lives in [internal/deviceagent](../../internal/deviceagent). A host application supplies a credential store, a browser opener, and the Clara Code executable.
+`RuntimeAccountSettings.ssh_enabled` controls deployment-wide SSH access. Omit the field in a runtime settings update to preserve its current value. When disabled, `ListDevices` returns only desktop devices and the flag. Account SSH operations and all connection probes return the reason `ssh_disabled`.
 
-A device client checks the protocol version with `GET /api/desktop/status` and opens `/desktop/authorize` in the browser. After the user approves, the browser sends the loopback redirect URI and PKCE challenge to `POST /api/desktop/authorize`. The client exchanges the returned code at `POST /api/desktop/token` using its verifier and persistent `device_id`. A successful exchange replaces the previous device session for the same account and installation. The `platform` and `device_name` fields identify the device in the session list.
+Administrators use `AdminListDevices` with `account_id` to read saved configuration and desktop state. The `Admin` variants of the SSH key and connection methods accept the same fields as the account methods plus `account_id`. Configuration remains editable while SSH is off. Use `AdminSetDesktopDeviceEnabled` with the installation ID to pause or resume access and `AdminRevokeDesktopDevice` with the session ID to end a desktop authorization.
 
-The device initiates a WebSocket connection to `/api/desktop/connect` using its device session. The Cloud web interface discovers devices on the current account with `POST /api/desktop/devices` and sends requests to a selected device with `POST /api/desktop/call`. The device runs the Agent in a shared folder and keeps its transcript locally. An offline device retains its listing and becomes available after reconnecting. Forward WebSocket upgrades and route device requests and connections to the same Cloud process.
+## Desktop connections
 
-Device model requests use `POST /api/desktop/models/v1/responses` and `POST /api/desktop/models/v1/responses/compact`. Preserve response streaming and disconnect handling in the proxy. These endpoints use the Cloud Agent model catalog and account billing. Cloud request logs retain usage metadata for device model requests.
+[Clara Device Agent](../device-agent/README.md) checks protocol version 2 at `GET /api/desktop/status`. The tray opens a temporary loopback page to select the Cloud origin and redirects the browser to `/desktop/authorize`. The authenticated browser approves a loopback redirect URI and PKCE challenge at `POST /api/desktop/authorize`. The client posts the resulting code, verifier, redirect URI, installation ID, platform and device name to `POST /api/desktop/token`. The response contains `account_id` and `token`. Reauthorizing an installation replaces its previous session on that account.
+
+The device token authenticates `GET /api/desktop/connect?version=2` and `POST /api/desktop/logout`. Cloud identifies the installation from the session. Forward WebSocket upgrades to the Cloud process running the Agents. Keep the connection open between heartbeats, which run every 25 seconds.
+
+The [device protocol](../../pkg/appwire/desktop.go) starts with the device home and shell, followed by Cloud's enabled state. Cloud sends requests with connection-local IDs for file operations and commands. Reads use byte ranges. Writes use chunks with the same ID until the final chunk. State changes and cancellation travel on the same connection. Only the Cloud Agent dispatches tool requests.
+
+The WebUI uses the browser session for `ListDevices`, `SetDesktopDeviceEnabled` and `RevokeSession`. The desktop list reports online and enabled states separately. The installation ID identifies a tool target and its enabled setting. The session ID identifies the authorization to revoke.

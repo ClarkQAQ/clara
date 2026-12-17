@@ -70,9 +70,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	})
 	api.POST("/desktop/authorize", echo.WrapHandler(http.HandlerFunc(s.DesktopAuthorize)))
 	api.POST("/desktop/token", echo.WrapHandler(http.HandlerFunc(s.DesktopToken)))
+	api.POST("/desktop/logout", echo.WrapHandler(http.HandlerFunc(s.DesktopLogout)))
 	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.connectDesktop)))
-	api.POST("/desktop/devices", echo.WrapHandler(http.HandlerFunc(s.listDesktopDevices)))
-	api.POST("/desktop/call", echo.WrapHandler(http.HandlerFunc(s.callDesktop)))
 	nostr := api.Group("/nostr")
 	nostr.POST("/login", echo.WrapHandler(http.HandlerFunc(s.nostrLogin)))
 	nostr.POST("/link/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrLink)))
@@ -129,9 +128,6 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	if s.Relay != nil {
 		api.Any("/v1/*", echo.WrapHandler(http.StripPrefix(apipath.Prefix, s.Relay)))
 		api.Any("/v1", appendTrailingSlash)
-		desktopModels := echo.WrapHandler(http.StripPrefix(apipath.Prefix+"/desktop/models", http.HandlerFunc(s.Relay.DesktopResponses)))
-		api.POST("/desktop/models/v1/responses", desktopModels)
-		api.POST("/desktop/models/v1/responses/compact", desktopModels)
 	}
 	var root fs.FS = web.Assets()
 	if cfg.WebRoot != "" {

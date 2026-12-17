@@ -39,6 +39,12 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 			t.Errorf("Plan Mode enables %q", text)
 		}
 	}
+	for _, child := range []bool{false, true} {
+		disabled := prompt.System(prompt.Config{Mode: prompt.Plan, Subagent: child, Tools: items, Parameters: &prompt.Parameters{OmitSSH: true}})
+		if strings.Contains(disabled, "SSH") || strings.Contains(disabled, "SFTP") || !strings.Contains(disabled, "# Plan Mode") {
+			t.Errorf("unexpected Plan Mode guidance without SSH, child=%v", child)
+		}
+	}
 	execute := prompt.System(prompt.Config{Mode: prompt.Execute, Tools: items, Overrides: map[string]string{"coding": "Custom workflow."}})
 	for _, text := range []string{stdin, checklist, goal, "# Anchored file edits", "# Delegation", "Custom workflow."} {
 		if !strings.Contains(execute, text) {

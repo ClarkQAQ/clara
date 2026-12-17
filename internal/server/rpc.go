@@ -36,7 +36,6 @@ import (
 type Server struct {
 	requestExports exportTickets
 	wikiPresence   wikiPresenceHub
-	desktops       desktopHub
 	Relay          *relay.Service
 	OIDC           *auth.OIDC
 	Passkeys       *auth.Passkeys
@@ -90,7 +89,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, blob.ErrProjectFolderRequired), errors.Is(err, blob.ErrProjectFolderInUse),
 		errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
 		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
-		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse),
+		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse), errors.Is(err, device.ErrSSHDisabled),
 		errors.Is(err, device.ErrKeyRequired), errors.Is(err, device.ErrJumpUnavailable),
 		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
 		errors.Is(err, auth.ErrOwnsKnowledgeSpace), errors.Is(err, channel.ErrBotNotConfigured),

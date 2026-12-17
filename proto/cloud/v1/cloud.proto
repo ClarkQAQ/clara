@@ -313,12 +313,14 @@ service CloudService {
   //
   // Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
   rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);
-  // ListDevices lists the current account's SSH connections and public keys.
+  // ListDevices lists the current account's SSH connections, public keys and desktop devices.
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
   // PutDevice saves an SSH device configuration on the current account.
   rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
   // SetDeviceEnabled enables or disables an SSH connection on the current account.
   rpc SetDeviceEnabled(SetDeviceEnabledRequest) returns (SetDeviceEnabledResponse);
+  // SetDesktopDeviceEnabled pauses or resumes Agent access without signing the device out.
+  rpc SetDesktopDeviceEnabled(SetDesktopDeviceEnabledRequest) returns (SetDesktopDeviceEnabledResponse);
   // DeleteDevice deletes an unused SSH connection on the current account.
   rpc DeleteDevice(DeleteDeviceRequest) returns (DeleteDeviceResponse);
   // CreateSSHKey generates an SSH key for the current account and returns the public key.
@@ -402,6 +404,42 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc GetAdminAccount(GetAdminAccountRequest) returns (GetAdminAccountResponse);
+  // AdminListDevices lists connections and public keys, including offline SSH configuration.
+  //
+  // Requires administrator privileges.
+  rpc AdminListDevices(AdminListDevicesRequest) returns (ListDevicesResponse);
+  // AdminPutDevice saves an SSH configuration for the specified account.
+  //
+  // Requires administrator privileges.
+  rpc AdminPutDevice(AdminPutDeviceRequest) returns (PutDeviceResponse);
+  // AdminSetDeviceEnabled changes the saved enabled state of an SSH connection.
+  //
+  // Requires administrator privileges.
+  rpc AdminSetDeviceEnabled(AdminSetDeviceEnabledRequest) returns (SetDeviceEnabledResponse);
+  // AdminDeleteDevice removes an unused SSH connection.
+  //
+  // Requires administrator privileges.
+  rpc AdminDeleteDevice(AdminDeleteDeviceRequest) returns (DeleteDeviceResponse);
+  // AdminProbeDevice tests an SSH connection when SSH is enabled on the deployment.
+  //
+  // Requires administrator privileges.
+  rpc AdminProbeDevice(AdminProbeDeviceRequest) returns (ProbeDeviceResponse);
+  // AdminCreateSSHKey creates an SSH key and returns its public key.
+  //
+  // Requires administrator privileges.
+  rpc AdminCreateSSHKey(AdminCreateSSHKeyRequest) returns (CreateSSHKeyResponse);
+  // AdminDeleteSSHKey removes an unused SSH key.
+  //
+  // Requires administrator privileges.
+  rpc AdminDeleteSSHKey(AdminDeleteSSHKeyRequest) returns (DeleteSSHKeyResponse);
+  // AdminSetDesktopDeviceEnabled pauses or resumes access to a desktop installation.
+  //
+  // Requires administrator privileges.
+  rpc AdminSetDesktopDeviceEnabled(AdminSetDesktopDeviceEnabledRequest) returns (SetDesktopDeviceEnabledResponse);
+  // AdminRevokeDesktopDevice revokes one desktop session on the specified account.
+  //
+  // Requires administrator privileges.
+  rpc AdminRevokeDesktopDevice(AdminRevokeDesktopDeviceRequest) returns (RevokeSessionResponse);
   // EditAccount edits the specified account's profile, role, active state, or password.
   //
   // Requires administrator privileges.

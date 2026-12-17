@@ -54,7 +54,7 @@ func checkTickIntervalMigration(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	defer legacy.Close()
-	for _, field := range []string{"tick_enabled", "tick_interval_ns"} {
+	for _, field := range []string{"tick_enabled", "tick_interval_ns", "ssh_enabled"} {
 		if _, err := legacy.ExecContext(ctx, "ALTER TABLE runtime_settings DROP COLUMN "+field); err != nil {
 			t.Fatal(err)
 		}
@@ -77,6 +77,7 @@ func checkTickIntervalMigration(t *testing.T, dsn string) {
 		t.Fatalf("unexpected migrated settings: %+v", upgraded.Current())
 	}
 	saved, err := upgraded.Update(ctx, audit.Actor{Identity: "admin"}, 7, func(next *Values) error {
+		next.Account.SSHEnabled = true
 		next.Agent.TickEnabled = false
 		next.Agent.TickInterval = time.Millisecond
 		return nil
@@ -117,6 +118,7 @@ func TestSettingsImportUpdateAndReopen(t *testing.T) {
 	updated, err := settings.Update(ctx, actor, before.Revision, func(values *Values) error {
 		callbackValue = values
 		values.Account.Registration = true
+		values.Account.SSHEnabled = true
 		values.Account.NostrAdmission = NostrAdmissionPhoneVerified
 		values.Agent.QuotaConcurrentTurns = 0
 		return nil

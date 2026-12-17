@@ -37,6 +37,7 @@ type Config struct {
 // Parameters describe the host's actual tool semantics.
 type Parameters struct {
 	PlanInterface    string
+	OmitSSH          bool
 	Paths            string
 	ExamplePath      string
 	ExampleHeader    string

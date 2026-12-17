@@ -488,6 +488,258 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/AdminCreateSSHKey": {
+      "post": {
+        "summary": "AdminCreateSSHKey creates an SSH key and returns its public key.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminCreateSSHKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1CreateSSHKeyResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminCreateSSHKeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminDeleteDevice": {
+      "post": {
+        "summary": "AdminDeleteDevice removes an unused SSH connection.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminDeleteDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminDeleteDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminDeleteSSHKey": {
+      "post": {
+        "summary": "AdminDeleteSSHKey removes an unused SSH key.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminDeleteSSHKey",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1DeleteSSHKeyResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminDeleteSSHKeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminListDevices": {
+      "post": {
+        "summary": "AdminListDevices lists connections and public keys, including offline SSH configuration.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminListDevices",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ListDevicesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminListDevicesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminProbeDevice": {
+      "post": {
+        "summary": "AdminProbeDevice tests an SSH connection when SSH is enabled on the deployment.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminProbeDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ProbeDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminProbeDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminPutDevice": {
+      "post": {
+        "summary": "AdminPutDevice saves an SSH configuration for the specified account.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminPutDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1PutDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminPutDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminRevokeDesktopDevice": {
+      "post": {
+        "summary": "AdminRevokeDesktopDevice revokes one desktop session on the specified account.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminRevokeDesktopDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RevokeSessionResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminRevokeDesktopDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminSetDesktopDeviceEnabled": {
+      "post": {
+        "summary": "AdminSetDesktopDeviceEnabled pauses or resumes access to a desktop installation.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminSetDesktopDeviceEnabled",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetDesktopDeviceEnabledResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminSetDesktopDeviceEnabledRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminSetDeviceEnabled": {
+      "post": {
+        "summary": "AdminSetDeviceEnabled changes the saved enabled state of an SSH connection.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminSetDeviceEnabled",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetDeviceEnabledResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminSetDeviceEnabledRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/AnswerQuestion": {
       "post": {
         "summary": "AnswerQuestion answers or skips pending questions for a turn.",
@@ -3272,7 +3524,7 @@
     },
     "/cloud.v1.CloudService/ListDevices": {
       "post": {
-        "summary": "ListDevices lists the current account's SSH connections and public keys.",
+        "summary": "ListDevices lists the current account's SSH connections, public keys and desktop devices.",
         "operationId": "CloudService_ListDevices",
         "responses": {
           "200": {
@@ -3285,7 +3537,7 @@
         "parameters": [
           {
             "name": "body",
-            "description": "ListDevicesRequest lists SSH connections and keys for the current account.",
+            "description": "ListDevicesRequest lists SSH and desktop connections for the current account.",
             "in": "body",
             "required": true,
             "schema": {
@@ -4979,6 +5231,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1SetConversationPresentationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/SetDesktopDeviceEnabled": {
+      "post": {
+        "summary": "SetDesktopDeviceEnabled pauses or resumes Agent access without signing the device out.",
+        "operationId": "CloudService_SetDesktopDeviceEnabled",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetDesktopDeviceEnabledResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SetDesktopDeviceEnabledRequest"
             }
           }
         ],
@@ -6924,6 +7203,47 @@
         }
       }
     },
+    "v1AdminCreateSSHKeyRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminDeleteDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminDeleteSSHKeyRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminListDevicesRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        }
+      }
+    },
     "v1AdminMessageFeedbackEntry": {
       "type": "object",
       "properties": {
@@ -6977,6 +7297,31 @@
       },
       "description": "AdminMessageFeedbackEntry records message or execution feedback visible to administrators."
     },
+    "v1AdminProbeDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminPutDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "device": {
+          "$ref": "#/definitions/v1Device"
+        },
+        "createOnly": {
+          "type": "boolean"
+        }
+      }
+    },
     "v1AdminQuotaWindowState": {
       "type": "object",
       "properties": {
@@ -7000,6 +7345,45 @@
         },
         "nextPeriod": {
           "type": "string"
+        }
+      }
+    },
+    "v1AdminRevokeDesktopDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminSetDesktopDeviceEnabledRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1AdminSetDeviceEnabledRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
         }
       }
     },
@@ -10108,6 +10492,39 @@
     "v1DeleteToolChannelResponse": {
       "type": "object"
     },
+    "v1DesktopDevice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable installation identity used in device:// paths."
+        },
+        "name": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "online": {
+          "type": "boolean",
+          "description": "The connector has a live connection, even when paused."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "The account allows its agents to use this device."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Most recent connection or disconnection time in Unix milliseconds."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Pass this ID to RevokeSession to sign out this installation."
+        }
+      },
+      "description": "DesktopDevice is a signed-in installation of the desktop connector."
+    },
     "v1Device": {
       "type": "object",
       "properties": {
@@ -12551,7 +12968,7 @@
     },
     "v1ListDevicesRequest": {
       "type": "object",
-      "description": "ListDevicesRequest lists SSH connections and keys for the current account."
+      "description": "ListDevicesRequest lists SSH and desktop connections for the current account."
     },
     "v1ListDevicesResponse": {
       "type": "object",
@@ -12575,9 +12992,20 @@
             "$ref": "#/definitions/v1SSHKey"
           },
           "description": "Account SSH keys in creation order, with the default key first."
+        },
+        "desktopDevices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DesktopDevice"
+          }
+        },
+        "sshEnabled": {
+          "type": "boolean",
+          "description": "Whether the deployment allows live SSH connections."
         }
       },
-      "description": "ListDevicesResponse returns SSH connections and public keys that can be installed on remote hosts."
+      "description": "ListDevicesResponse returns SSH connections, public keys and desktop devices."
     },
     "v1ListFilesRequest": {
       "type": "object",
@@ -15198,9 +15626,13 @@
               "$ref": "#/definitions/v1NostrAdmission"
             }
           ]
+        },
+        "sshEnabled": {
+          "type": "boolean",
+          "description": "Omit in an update to preserve the current deployment setting."
         }
       },
-      "description": "RuntimeAccountSettings configures account registration and Nostr admission."
+      "description": "RuntimeAccountSettings configures registration, Nostr admission and SSH access."
     },
     "v1RuntimeAgentSettings": {
       "type": "object",
@@ -15907,6 +16339,20 @@
         }
       },
       "description": "Conversation after updating appearance or model preferences."
+    },
+    "v1SetDesktopDeviceEnabledRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1SetDesktopDeviceEnabledResponse": {
+      "type": "object"
     },
     "v1SetDeviceEnabledRequest": {
       "type": "object",

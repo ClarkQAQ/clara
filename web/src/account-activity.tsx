@@ -10,7 +10,7 @@ import { usePreferences } from './preferences'
 import { SettingRow, SettingsGroup, StatusLabel } from './settings-components'
 import { SessionClientType, type Session, type SecurityEvent } from './rpc/cloud/v1/accounts_pb'
 
-const sessionPlatforms: Record<string, string> = {
+export const sessionPlatforms: Record<string, string> = {
   android: 'Android', chromeos: 'ChromeOS', ios: 'iOS', ipados: 'iPadOS',
   linux: 'Linux', macos: 'macOS', windows: 'Windows',
 }
@@ -20,7 +20,7 @@ type ClientInfo = Pick<Session, 'browser' | 'platform' | 'deviceName' | 'clientT
 function deviceLabel(item: ClientInfo) {
   switch (item.clientType) {
     case SessionClientType.BROWSER: return item.browser || '浏览器'
-    case SessionClientType.DESKTOP: return '设备 Agent'
+    case SessionClientType.DESKTOP: return '本地设备'
     case SessionClientType.DELEGATED: return '代登录会话'
     default: return '登录会话'
   }
@@ -101,7 +101,19 @@ export function AccountSessions({accountId, revokeCurrent}: {
   </div>
 }
 
+export const connectionActionLabels: Record<string, string> = {
+  'account.ssh.put': '保存 SSH 连接',
+  'account.ssh.status': '更改 SSH 连接启用状态',
+  'account.ssh.delete': '删除 SSH 连接',
+  'account.ssh.probe': '测试 SSH 连接',
+  'account.ssh_key.create': '创建 SSH 密钥',
+  'account.ssh_key.delete': '删除 SSH 密钥',
+  'account.desktop.status': '更改本地设备启用状态',
+  'account.session.revoke': '退出设备',
+}
+
 const historyLabels: Record<string, string> = {
+  ...connectionActionLabels,
   'account.login': '登录成功',
   'account.logout': '退出登录',
   'account.password.change': '更改密码',
@@ -114,7 +126,6 @@ const historyLabels: Record<string, string> = {
   'account.mfa.enable': '启用身份验证器 App',
   'account.mfa.disable': '关闭身份验证器 App',
   'account.mfa.recovery_regenerate': '重新生成恢复码',
-  'account.session.revoke': '退出设备',
   'account.session.revoke_all': '全部退出登录',
   'account.device.trust': '信任设备',
   'account.device.untrust': '移除设备信任',

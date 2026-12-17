@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { composerAttachmentKind, composerAttachmentName, composerLibraryBatch, desktopComposerAttachmentBatch, transferFiles } from './src/composer-attachments'
+import { composerAttachmentKind, composerAttachmentName, composerLibraryBatch, transferFiles } from './src/composer-attachments'
 
 function transfer(files: File[], items: Pick<DataTransferItem, 'kind' | 'getAsFile'>[] = []) {
   return {files, items} as unknown as Pick<DataTransfer, 'files' | 'items'>
@@ -48,14 +48,6 @@ test('classifies uploaded content and library files without MIME metadata', () =
   expect(composerAttachmentKind('config.json', 'application/json')).toBe('code')
   expect(composerAttachmentKind('readme.md')).toBe('markdown')
   expect(composerAttachmentKind('archive.zip')).toBeUndefined()
-})
-
-test('respects the remaining Desktop attachment limit and selection order', () => {
-  const files = [new File([], '1.txt'), new File([], '2.txt'), new File([], '3.txt')]
-  expect(desktopComposerAttachmentBatch(files, 0)).toEqual({accepted: files, skipped: 0})
-  expect(desktopComposerAttachmentBatch(files, 8)).toEqual({accepted: files.slice(0, 2), skipped: 1})
-  expect(desktopComposerAttachmentBatch(files, 10)).toEqual({accepted: [], skipped: 3})
-  expect(desktopComposerAttachmentBatch(files, 11)).toEqual({accepted: [], skipped: 3})
 })
 
 test('adds all new library files in selection order regardless of the attachment count', () => {

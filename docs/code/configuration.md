@@ -13,7 +13,7 @@ The data directory depends on the platform.
 | Platform | Default data directory |
 | --- | --- |
 | Linux | `~/.local/share/clara-code`, or `clara-code` under `XDG_DATA_HOME` when set |
-| macOS | `~/Library/Application Support/clara-code` |
+| macOS | `~/Library/Application Support/ClaraCode` |
 | Windows | `%LOCALAPPDATA%\ClaraCode` |
 
 `CLARA_CODE_HOME` overrides this directory on all platforms. See [config.example.toml](../../cmd/clara-code/config.example.toml) for the complete schema. Migrate legacy top-level `endpoint`, `protocol`, `api_key_*`, and `[models]` settings to the provider and model tables below. Set `model_provider` and `model` to select them directly. This configuration migration preserves saved sessions.

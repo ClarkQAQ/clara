@@ -80,11 +80,12 @@ export function DesktopAuthorization({identity, mark}: {identity: string; mark: 
 
   return <main className="login"><section className="login-card" aria-busy={busy}>
     {mark}
-    <h1>授权设备登录</h1>
+    <h1>授权本地设备</h1>
     {request ? <>
       <p className="subtle account-nostr-pubkey">{identity}</p>
+      <p>允许该账号的 Cloud Agent 在这台设备上读写文件、执行命令。</p>
       {error && <div role="alert" className="error">{error}</div>}
-      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? '正在授权…' : '授权登录'}</button>
+      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? '正在授权…' : '授权连接'}</button>
       <button type="button" className="plain" disabled={busy} onClick={cancel}>取消</button>
     </> : <>
       <p role="alert" className="error">授权链接无效，请在设备上重新发起授权。</p>

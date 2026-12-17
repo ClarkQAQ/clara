@@ -5,6 +5,7 @@ import { api } from './api'
 import { accountIdentity, accountName, nostrIdentity } from './account-identity'
 import { formatAccountTime } from './account-time'
 import { ConfirmAction } from './dialog'
+import { Connections } from './connections'
 import { useErrorReporter } from './error-provider'
 import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
@@ -23,7 +24,7 @@ import { ToolChannels } from './admin-tool-channels'
 import { Channels, Models } from './admin-models'
 import { Audit, Requests } from './admin-logs'
 import { AdminRuntimeSettings } from './admin-runtime-settings'
-import { CopyIcon, EditIcon, LinkIcon, PlusIcon, TrashIcon } from './openai-icons'
+import { CopyIcon, DesktopIcon, EditIcon, LinkIcon, PlusIcon, TrashIcon } from './openai-icons'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
 import {
   DataTable, EditDialog, field, Filters, ListContinuation, ListStatus, mergeListRows, PanelStatus,
@@ -74,6 +75,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
     }),
   })
   const [edit,setEdit]=useState<Account|'new'>()
+  const [connections, setConnections] = useState<Account>()
   const [billing, setBilling] = useState<{account: Account; view: 'subscription' | 'balance' | 'entries'}>()
   const [remove,setRemove]=useState<Account>()
   const [link,setLink]=useState<{url:string;expires:bigint}>()
@@ -123,6 +125,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
         const plan = adminPlanLabel(overview)
         const actions: SidebarMenuItem[] = [
           {id: 'edit', label: '编辑', icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
+          {id: 'connections', label: '管理连接', icon: <DesktopIcon aria-hidden="true" />, action: () => setConnections(account)},
           {id: 'link', label: '登录链接', icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
             action: () => void createLink(account)},
           {id: 'subscription', label: '管理订阅', icon: <BadgeCheck aria-hidden="true" />, separated: true,
@@ -146,6 +149,7 @@ function Accounts({currentAccount,onAccount,heading}: {currentAccount:string;onA
         ]}
       })} />}
     <ListContinuation {...panel} columns={8} />
+    {connections && <Connections key={connections.id} report={report} admin={{account: connections, close: () => setConnections(undefined)}} />}
     {billing && (billing.view === 'entries'
       ? <Dialog className="billing-history-dialog" title="余额流水" description={accountName(billing.account)} close={() => setBilling(undefined)}>
           <BillingHistory admin view="balance" accountId={billing.account.id} />

@@ -14,7 +14,7 @@ func TestBashMediaCommandSelection(t *testing.T) {
 	cwd := func() string { return DefaultCwd }
 	disabled := CommandToolWithNamespace(Namespace{Store: store, Account: "one"}, nil, cwd, CommandOptions{Remote: true})
 	description := disabled.Info().Description
-	if strings.Contains(description, "ffmpeg") || strings.Contains(description, "ffprobe") || !strings.Contains(description, "ssh://") {
+	if strings.Contains(description, "ffmpeg") || strings.Contains(description, "ffprobe") || strings.Contains(description, "ssh://") || !strings.Contains(description, "device://") {
 		t.Fatalf("unexpected command description: %s", description)
 	}
 	for _, script := range []string{"ffmpeg -version", "ffprobe -version", "/bin/ffmpeg -version", "/usr/bin/ffprobe -version", "(ffmpeg -version)", "bash -c 'ffprobe -version'"} {

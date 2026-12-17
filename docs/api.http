@@ -2487,7 +2487,7 @@ Authorization: Bearer {{token}}
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
 ### ListDevices
-# ListDevices lists the current account's SSH connections and public keys.
+# ListDevices lists the current account's SSH connections, public keys and desktop devices.
 # @name ListDevices
 POST {{host}}/cloud.v1.CloudService/ListDevices
 Content-Type: application/json
@@ -2537,6 +2537,22 @@ Authorization: Bearer {{token}}
 
 {
   "alias": "<alias>",
+  "enabled": false
+}
+
+### SetDesktopDeviceEnabled
+# SetDesktopDeviceEnabled pauses or resumes Agent access without signing the device out.
+# id (string)
+# enabled (bool)
+# @name SetDesktopDeviceEnabled
+POST {{host}}/cloud.v1.CloudService/SetDesktopDeviceEnabled
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
   "enabled": false
 }
 
@@ -3046,6 +3062,174 @@ Authorization: Bearer {{token}}
 
 {
   "id": "<id>"
+}
+
+### AdminListDevices
+# AdminListDevices lists connections and public keys, including offline SSH configuration.
+# Requires administrator privileges.
+# accountId (string)
+# @name AdminListDevices
+POST {{host}}/cloud.v1.CloudService/AdminListDevices
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>"
+}
+
+### AdminPutDevice
+# AdminPutDevice saves an SSH configuration for the specified account.
+# Requires administrator privileges.
+# accountId (string)
+# device (cloud.v1.Device)
+# createOnly (bool)
+# @name AdminPutDevice
+POST {{host}}/cloud.v1.CloudService/AdminPutDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "device": {
+    "alias": "<alias>",
+    "address": "<address>",
+    "username": "<username>",
+    "fingerprint": "<fingerprint>",
+    "enabled": false,
+    "checkedAt": "0",
+    "connected": false,
+    "keyId": "<keyId>",
+    "probeFailure": "<probeFailure>",
+    "probeFailureAlias": "<probeFailureAlias>"
+  },
+  "createOnly": false
+}
+
+### AdminSetDeviceEnabled
+# AdminSetDeviceEnabled changes the saved enabled state of an SSH connection.
+# Requires administrator privileges.
+# accountId (string)
+# alias (string)
+# enabled (bool)
+# @name AdminSetDeviceEnabled
+POST {{host}}/cloud.v1.CloudService/AdminSetDeviceEnabled
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "alias": "<alias>",
+  "enabled": false
+}
+
+### AdminDeleteDevice
+# AdminDeleteDevice removes an unused SSH connection.
+# Requires administrator privileges.
+# accountId (string)
+# alias (string)
+# @name AdminDeleteDevice
+POST {{host}}/cloud.v1.CloudService/AdminDeleteDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "alias": "<alias>"
+}
+
+### AdminProbeDevice
+# AdminProbeDevice tests an SSH connection when SSH is enabled on the deployment.
+# Requires administrator privileges.
+# accountId (string)
+# alias (string)
+# @name AdminProbeDevice
+POST {{host}}/cloud.v1.CloudService/AdminProbeDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "alias": "<alias>"
+}
+
+### AdminCreateSSHKey
+# AdminCreateSSHKey creates an SSH key and returns its public key.
+# Requires administrator privileges.
+# accountId (string)
+# name (string)
+# @name AdminCreateSSHKey
+POST {{host}}/cloud.v1.CloudService/AdminCreateSSHKey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "name": "<name>"
+}
+
+### AdminDeleteSSHKey
+# AdminDeleteSSHKey removes an unused SSH key.
+# Requires administrator privileges.
+# accountId (string)
+# id (string)
+# @name AdminDeleteSSHKey
+POST {{host}}/cloud.v1.CloudService/AdminDeleteSSHKey
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "id": "<id>"
+}
+
+### AdminSetDesktopDeviceEnabled
+# AdminSetDesktopDeviceEnabled pauses or resumes access to a desktop installation.
+# Requires administrator privileges.
+# accountId (string)
+# id (string)
+# enabled (bool)
+# @name AdminSetDesktopDeviceEnabled
+POST {{host}}/cloud.v1.CloudService/AdminSetDesktopDeviceEnabled
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "id": "<id>",
+  "enabled": false
+}
+
+### AdminRevokeDesktopDevice
+# AdminRevokeDesktopDevice revokes one desktop session on the specified account.
+# Requires administrator privileges.
+# accountId (string)
+# sessionId (string)
+# @name AdminRevokeDesktopDevice
+POST {{host}}/cloud.v1.CloudService/AdminRevokeDesktopDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "sessionId": "<sessionId>"
 }
 
 ### EditAccount

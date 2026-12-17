@@ -255,6 +255,7 @@
 .profile-device { display: flex; align-items: center; gap: 14px; margin: 12px 0; }
 .profile-device > span { position: relative; color: var(--muted); }
 .profile-device > span[data-connected="true"]::after { content: ''; position: absolute; right: -3px; bottom: 1px; width: 6px; height: 6px; border: 2px solid var(--panel); border-radius: 50%; background: #58b977; }
+.profile-device > div { overflow-wrap: anywhere; }
 .profile-device small { display: block; }
 
 .contact-dialog { width: min(540px,calc(100vw - 28px)); border-radius: 26px; padding: 0; background: var(--panel); }

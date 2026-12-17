@@ -277,17 +277,24 @@ func (s Service) accountProfile(ctx context.Context, id string) (entstore.Accoun
 }
 
 func (s Service) Revoke(ctx context.Context, header string) error {
-	token, ok := strings.CutPrefix(header, "Bearer ")
-	if !ok {
+	return s.revoke(ctx, header, false)
+}
+
+func (s Service) revoke(ctx context.Context, header string, desktop bool) error {
+	id := sessionDigest(header)
+	if id == "" {
 		return ErrCredentials
 	}
 	return s.write(ctx, func(tx *ent.Tx) error {
-		row, err := tx.Session.Get(ctx, digest(token))
+		row, err := tx.Session.Get(ctx, id)
 		if ent.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if row.Desktop != desktop {
+			return ErrCredentials
 		}
 		if err := tx.Session.DeleteOneID(row.ID).Exec(ctx); err != nil {
 			return err

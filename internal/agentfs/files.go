@@ -21,6 +21,7 @@ import (
 const (
 	remotePrefix   = "/.clara-devices/"
 	localNamespace = remotePrefix + "@local"
+	desktopPrefix  = "@device-"
 )
 
 type Files struct {
@@ -62,7 +63,7 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 		value = Target{Scheme: "local", Path: name}.String()
 	} else if strings.HasPrefix(value, remotePrefix) {
 		alias, tail, _ := strings.Cut(strings.TrimPrefix(value, remotePrefix), "/")
-		value = Target{Scheme: "sftp", Alias: alias, Path: "/" + tail}.String()
+		value = remoteTarget(alias, "/"+tail).String()
 	}
 	cwd := f.cwd()
 	if strings.HasPrefix(cwd, "ssh://") {
@@ -73,15 +74,15 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 		return "", err
 	}
 	switch target.Scheme {
-	case "sftp":
+	case "sftp", "device":
 		if !f.RemoteAllowed {
 			return "", fs.ErrPermission
 		}
-		return remotePath(target.Alias, target.Path), nil
+		return target.remotePath(target.Path), nil
 	case "local":
 		return f.accountPath(target.Path), nil
 	default:
-		return "", fmt.Errorf("use sftp:// for remote files")
+		return "", fmt.Errorf("unsupported file workspace")
 	}
 }
 
@@ -103,6 +104,46 @@ func localWorkspaceName(value string) (string, bool) {
 	return "", false
 }
 
+func remoteTarget(alias, name string) Target {
+	if id, ok := strings.CutPrefix(alias, desktopPrefix); ok {
+		return Target{Scheme: "device", Alias: id, Path: name}
+	}
+	return Target{Scheme: "sftp", Alias: alias, Path: name}
+}
+
+var ErrWorkspaceUnavailable = errors.New("workspace unavailable. Use pwd to select " + DefaultCwd + " or a connected device directory")
+
+func workspaceError(err error) error {
+	if errors.Is(err, device.ErrSSHDisabled) {
+		return ErrWorkspaceUnavailable
+	}
+	return err
+}
+
+func (t Target) DeviceFiles(ctx context.Context, devices *device.Service, account string) (corefs.FS, func() error, error) {
+	if t.Scheme == "device" {
+		return devices.DesktopFiles(account, t.Alias)
+	}
+	files, close, err := devices.Files(ctx, account, t.Alias)
+	return files, close, workspaceError(err)
+}
+
+func (t Target) remotePath(name string) corefs.Path {
+	alias := t.Alias
+	if t.Scheme == "device" {
+		alias = desktopPrefix + alias
+	}
+	return remotePath(alias, name)
+}
+
+func (t Target) instructionRoot() corefs.Path {
+	// A Windows drive is a root of its own. The bare device root uses the home drive.
+	if t.Scheme == "device" && len(t.Path) >= 3 && t.Path[2] == ':' && (len(t.Path) == 3 || t.Path[3] == '/') {
+		return t.remotePath(t.Path[:3])
+	}
+	return t.remotePath("/")
+}
+
 func remotePath(alias, name string) corefs.Path {
 	return corefs.Path(strings.TrimSuffix(remotePrefix+alias+name, "/"))
 }
@@ -117,7 +158,7 @@ func (f Files) target(value corefs.Path) (Target, error) {
 	}
 	if tail, ok := strings.CutPrefix(canonical.String(), remotePrefix); ok {
 		alias, name, _ := strings.Cut(tail, "/")
-		return Target{Scheme: "sftp", Alias: alias, Path: "/" + name}, nil
+		return remoteTarget(alias, "/"+name), nil
 	}
 	return Target{Scheme: "local", Path: canonical.String()}, nil
 }
@@ -127,8 +168,8 @@ func (f Files) instructionRules(ctx context.Context, name corefs.Path) (string, 
 	if err != nil {
 		return "", err
 	}
-	if target.Scheme == "sftp" {
-		return corefs.InstructionsFrom(ctx, f, remotePath(target.Alias, "/"), name)
+	if target.Scheme != "local" {
+		return corefs.InstructionsFrom(ctx, f, target.instructionRoot(), name)
 	}
 	if pathIn(target.Path, blob.LibraryFileRoot) || pathIn(target.Path, blob.ConversationFileRoot) || pathIn(target.Path, AccountLibraryRoot) ||
 		pathIn(target.Path, WikiRoot) || pathIn(target.Path, SharedRoot) {
@@ -166,8 +207,8 @@ func (f Files) workspaceRoot(name corefs.Path) (corefs.Path, error) {
 	if err != nil {
 		return "", err
 	}
-	if target.Scheme == "sftp" {
-		return remotePath(target.Alias, "/"), nil
+	if target.Scheme != "local" {
+		return target.remotePath("/"), nil
 	}
 	return f.accountPath("/"), nil
 }
@@ -185,7 +226,7 @@ func access[T any](ctx context.Context, f Files, value corefs.Path,
 		value, err := local(target.Path)
 		return value, localFileError(err)
 	}
-	files, close, err := f.Devices.Files(ctx, f.Account, target.Alias)
+	files, close, err := target.DeviceFiles(ctx, f.Devices, f.Account)
 	if err != nil {
 		return zero, err
 	}
@@ -221,7 +262,7 @@ func (f Files) Stat(ctx context.Context, value corefs.Path) (corefs.Entry, error
 		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
 		item, err := files.Stat(ctx, corefs.Path(target.Path))
-		item.Path = remotePath(target.Alias, item.Path.String())
+		item.Path = target.remotePath(item.Path.String())
 		return item, err
 	})
 	entry.ModTime = inTimezone(ctx, entry.ModTime)
@@ -239,7 +280,7 @@ func (f Files) ReadDir(ctx context.Context, value corefs.Path) ([]corefs.Entry, 
 	}, func(files corefs.FS, target Target) ([]corefs.Entry, error) {
 		list, err := files.ReadDir(ctx, corefs.Path(target.Path))
 		for i := range list {
-			list[i].Path = remotePath(target.Alias, list[i].Path.String())
+			list[i].Path = target.remotePath(list[i].Path.String())
 		}
 		return list, err
 	})
@@ -257,7 +298,7 @@ func (f Files) Open(ctx context.Context, value corefs.Path) (io.ReadCloser, erro
 		}
 		return io.NopCloser(bytes.NewReader(body)), nil
 	}
-	files, disconnect, err := f.Devices.Files(ctx, f.Account, target.Alias)
+	files, disconnect, err := target.DeviceFiles(ctx, f.Devices, f.Account)
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +374,7 @@ func (f Files) WriteFile(ctx context.Context, value corefs.Path, body []byte, op
 		return f.entry(item), err
 	}, func(files corefs.FS, target Target) (corefs.Entry, error) {
 		item, err := writeRemoteFile(ctx, files, corefs.Path(target.Path), body, options)
-		item.Path = remotePath(target.Alias, item.Path.String())
+		item.Path = target.remotePath(item.Path.String())
 		return item, err
 	})
 }

@@ -37,33 +37,70 @@ func failureDetails(err error) (stage, alias string) {
 }
 
 func (s *Service) Runner(ctx context.Context, account, alias string) (tool.Runner, error) {
+	access := s.sshContext()
 	route, err := s.target(ctx, account, alias)
 	if err != nil {
 		return nil, err
 	}
-	return deviceRunner(route), nil
+	return deviceRunner{access: access, route: route}, nil
 }
 
-type deviceRunner []endpoint
+type deviceRunner struct {
+	access context.Context
+	route  []endpoint
+}
 
-func (route deviceRunner) Start(ctx context.Context, spec tool.Spec) (tool.Process, error) {
-	host := route[len(route)-1]
-	runner, err := tool.NewSSH(tool.SSHConfig{
-		Address: host.Address, User: host.Username, PrivateKey: host.PrivateKey,
-		HostKeyCallback: host.hostKeyCallback(ctx), Timeout: sshTimeout, DialContext: routeDialer(route),
-	})
+func (r deviceRunner) Start(ctx context.Context, spec tool.Spec) (tool.Process, error) {
+	ctx, release, err := beginSSH(ctx, r.access)
 	if err != nil {
 		return nil, err
 	}
-	return runner.Start(ctx, spec)
+	host := r.route[len(r.route)-1]
+	runner, err := tool.NewSSH(tool.SSHConfig{
+		Address: host.Address, User: host.Username, PrivateKey: host.PrivateKey,
+		HostKeyCallback: host.hostKeyCallback(ctx), Timeout: sshTimeout, DialContext: routeDialer(r.route),
+	})
+	if err != nil {
+		release()
+		return nil, err
+	}
+	process, err := runner.Start(ctx, spec)
+	if err != nil {
+		release()
+		return nil, err
+	}
+	return &deviceProcess{Process: process, release: release}, nil
+}
+
+type deviceProcess struct {
+	tool.Process
+	release context.CancelFunc
+}
+
+func (p *deviceProcess) Close() error {
+	p.release()
+	return p.Process.Close()
 }
 
 func (s *Service) Files(ctx context.Context, account, alias string) (corefs.FS, func() error, error) {
-	route, err := s.target(ctx, account, alias)
+	ctx, release, err := beginSSH(ctx, s.sshContext())
 	if err != nil {
 		return nil, nil, err
 	}
-	return files(ctx, route)
+	route, err := s.target(ctx, account, alias)
+	if err != nil {
+		release()
+		return nil, nil, err
+	}
+	remote, close, err := files(ctx, route)
+	if err != nil {
+		release()
+		return nil, nil, err
+	}
+	return remote, func() error {
+		defer release()
+		return close()
+	}, nil
 }
 
 func files(ctx context.Context, route []endpoint) (corefs.FS, func() error, error) {

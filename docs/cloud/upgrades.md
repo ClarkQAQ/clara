@@ -32,6 +32,10 @@ Cloud initializes the current Ent schema on startup and applies supported schema
 
 If the new release changes persisted data in a way the previous binary cannot read, restore the matching database, blobs, and configuration before restarting the previous version.
 
+### SSH connections
+
+Startup adds the `ssh_enabled` runtime setting with the value `false`. Existing SSH keys, hosts and per-host settings are preserved. To resume SSH access, enable **Administration → Runtime settings → Account → SSH connections**. Restoring runtime settings from a backup made before this switch was introduced leaves SSH disabled.
+
 ### Sign-in sessions
 
 New and active sign-in sessions no longer expire. On the first startup, Cloud removes sessions that have already expired and discards the old session lifetime setting. Importing an older settings backup ignores that setting. Update Connect clients to remove references to `RuntimeAccountSettings.session_ttl` and `Session.expires_at`.
@@ -75,3 +79,7 @@ External Connect clients regenerate from `proto/cloud/v1/` and use `/api/rpc` as
 Use `SharingService` to create, list, edit, revoke, preview, and accept invitations. Clients continue to use `AccountStorageService` and `KnowledgeSpacesService` for member management and resource access.
 
 See the [API guide](api.md) for current endpoint paths and reverse proxy setup. See [storage configuration](configuration.md#blob-storage) before changing S3 endpoints or credentials.
+
+### Desktop protocol v2
+
+Deploy the Cloud binary and matching WebUI together. Startup adds the enabled column to desktop device records. Install [Device Agent](../device-agent/README.md) separately and authorize each computer from its tray. Previous device chat clients cannot connect to version 2. Cloud no longer serves the desktop chat or desktop model relay endpoints. Existing local Code settings, credentials and transcripts are neither imported nor deleted.
