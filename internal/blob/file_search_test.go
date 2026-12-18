@@ -93,3 +93,33 @@ func TestFileSearchDirectoryAndBytePaths(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectSearchUsesRelativeIndexedPathsWithoutObjectReads(t *testing.T) {
+	store, backend := blobCacheFixture(t)
+	ctx := t.Context()
+	const root = "/工作/Project_100%"
+	for _, name := range []string{"/Notes/Report.txt", "/Notes/100%.md", "/100x.md", "/Ä.txt", "/a_b.txt"} {
+		if err := store.Write(ctx, "one", root+name, []byte("report"), 0600, true, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := backend.opens.Load()
+	for term, want := range map[string]string{
+		"project": "", "工作": "", "ä": "", "notes/rep": "/Notes/Report.txt",
+		"_": "/a_b.txt", "100%": "/Notes/100%.md", "Ä": "/Ä.txt",
+	} {
+		results, next, err := store.SearchFiles(ctx, "one", root, term, "", 1)
+		if err != nil || next != "" {
+			t.Fatalf("%q: %v, next %q", term, err, next)
+		}
+		if want == "" && len(results) == 0 {
+			continue
+		}
+		if want == "" || len(results) != 1 || results[0].Path != root+want || results[0].Size != 6 || results[0].ID == "" {
+			t.Fatalf("%q: got %+v, want %q", term, results, want)
+		}
+	}
+	if got := backend.opens.Load() - before; got != 0 {
+		t.Fatalf("project search opened %d objects", got)
+	}
+}

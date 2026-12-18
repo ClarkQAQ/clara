@@ -159,7 +159,8 @@ function SkillsItems({pack, version}: PackItemsProps) {
   }
 
   const query = term.trim().toLocaleLowerCase()
-  const shown = skills?.filter(skill => [skill.id, skill.name, skill.description].some(value => value?.toLocaleLowerCase().includes(query)))
+  const shown = query ? skills?.filter(skill => [skill.id, skill.name, skill.title, skill.description, ...(skill.tags ?? [])]
+    .some(value => value?.toLocaleLowerCase().includes(query))) : skills
   return <>
     <div className="library-managed-toolbar">
       <div className="library-actions library-managed-actions">

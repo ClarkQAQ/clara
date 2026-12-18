@@ -36,6 +36,11 @@ type UpdatePageInput struct {
 	Tags                         []string
 }
 
+var pageSummaryFields = []string{
+	wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDescription, wikipage.FieldTags,
+	wikipage.FieldRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldDeletedAt, wikipage.FieldMetadataRevision,
+}
+
 func (s *Service) ListPages(ctx context.Context, actor, spaceID string, input ListPagesInput) (PageList, error) {
 	limit := input.Limit
 	if limit == 0 {
@@ -61,9 +66,7 @@ func (s *Service) ListPages(ctx context.Context, actor, spaceID string, input Li
 		} else {
 			query.Where(wikipage.DeletedAtEQ(0))
 		}
-		pages, err := query.Select(wikipage.FieldID, wikipage.FieldSpaceID,
-			wikipage.FieldTitle, wikipage.FieldDescription, wikipage.FieldTags, wikipage.FieldRevision,
-			wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldDeletedAt, wikipage.FieldMetadataRevision).
+		pages, err := query.Select(pageSummaryFields...).
 			Order(ent.Asc(wikipage.FieldID)).Limit(limit + 1).All(ctx)
 		if err != nil {
 			return err
@@ -142,7 +145,7 @@ func (s *Service) createPage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if err := writer.Mkdir(path.Join(pageRootPath(spaceID, row.ID), attachmentDirectory)); err != nil {
 		return Page{}, err
 	}
-	if err := s.indexPage(ctx, tx, &result); err != nil {
+	if err := s.refreshPage(ctx, tx, nil, row); err != nil {
 		return Page{}, err
 	}
 	return result, nil
@@ -230,14 +233,14 @@ func (s *Service) updatePage(ctx context.Context, tx *ent.Tx, writer *blob.Knowl
 	if err := syncDocumentMeta(writer, pageDocumentPath(spaceID, pageID), &current); err != nil {
 		return Page{}, err
 	}
-	page, err = tx.WikiPage.UpdateOneID(page.ID).SetTitle(title).
+	updated, err := tx.WikiPage.UpdateOneID(page.ID).SetTitle(title).
 		SetDescription(description).SetTags(tags).AddMetadataRevision(1).SetUpdatedAt(time.Now().UnixMilli()).Save(ctx)
 	if err != nil {
 		return Page{}, err
 	}
-	result = toPage(page)
+	result = toPage(updated)
 	result.Markdown = current.body
-	if err := s.indexPage(ctx, tx, &result); err != nil {
+	if err := s.refreshPage(ctx, tx, page, updated); err != nil {
 		return Page{}, err
 	}
 	return result, nil

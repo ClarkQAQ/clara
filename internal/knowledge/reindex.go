@@ -3,10 +3,8 @@ package knowledge
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 
-	"clara/internal/blob"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/wikipage"
 	"clara/internal/db/ent/wikisearchdocument"
@@ -51,10 +49,10 @@ func (s *Service) RepairSearchIndex(ctx context.Context, limit int) (int, error)
 
 func (s *Service) repairSearchPage(ctx context.Context, spaceID, pageID string) (bool, error) {
 	var repaired bool
-	var contentError error
-	err := s.pageWrite(ctx, spaceID, func(tx *ent.Tx, writer *blob.KnowledgeWriter) error {
+	err := s.ownerWrite(ctx, spaceID, func(tx *ent.Tx) error {
 		page, err := tx.WikiPage.Query().Where(wikipage.IDEQ(pageID), wikipage.SpaceIDEQ(spaceID), wikipage.DeletedAtEQ(0),
-			wikipage.HasSpaceWith(wikispace.DeletedAtEQ(0))).Only(ctx)
+			wikipage.HasSpaceWith(wikispace.DeletedAtEQ(0))).
+			Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDescription, wikipage.FieldTags).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}
@@ -65,22 +63,14 @@ func (s *Service) repairSearchPage(ctx context.Context, spaceID, pageID string) 
 		if err != nil || indexed {
 			return err
 		}
-		doc, err := readPageDocument(writer, spaceID, pageID)
-		if err != nil {
-			contentError = fmt.Errorf("repair wiki search projection for %q: %w", pageID, err)
-			return contentError
-		}
-		current := toPage(page)
-		current.Markdown = doc.body
-		if err := s.indexPage(ctx, tx, &current); err != nil {
+		if err := indexPage(ctx, tx, page); err != nil {
 			return err
 		}
 		repaired = true
 		return nil
 	})
-	// A space can be purged after candidate selection. A missing live page
-	// body is an integrity error, surfaced to the caller in that case.
-	if contentError == nil && errors.Is(err, fs.ErrNotExist) {
+	// A space can be purged after candidate selection.
+	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	return repaired && err == nil, err

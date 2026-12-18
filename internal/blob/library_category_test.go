@@ -65,9 +65,9 @@ func TestLibraryCategoryFilters(t *testing.T) {
 		{"memory metadata", "one", LibraryFilter{Category: "memory", Query: "workflow"}, []string{memory.Name}},
 		{"media", "one", LibraryFilter{Category: "media"}, []string{"photo.png", "clip.mp4", "voice.mp3"}},
 		{"documents", "one", LibraryFilter{Category: "documents"}, []string{"index.txt", "index.txt", "readme.pdf"}},
-		{"attachments", "one", LibraryFilter{AttachmentsOnly: true, View: "recommended"}, []string{"Research", "index.txt", "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip", memory.Name, "wave.png"}},
+		{"attachments", "one", LibraryFilter{AttachmentsOnly: true, Owner: "mine"}, []string{"Research", "index.txt", "index.txt", "readme.pdf", "photo.png", "clip.mp4", "voice.mp3", "archive.zip", memory.Name, "wave.png"}},
 		{"shared sticker attachment", "two", LibraryFilter{AttachmentsOnly: true, Query: "wave", Owner: "shared"}, []string{"wave.png"}},
-		{"filtered folder", "one", LibraryFilter{Category: "documents", ParentID: docs.ID, Query: "index"}, []string{"index.txt"}},
+		{"filtered folder", "one", LibraryFilter{Category: "documents", ParentID: docs.ID, Query: "index", Sort: "natural"}, []string{"index.txt"}},
 		{"pack members", "one", LibraryFilter{ParentID: stickers.ID}, []string{"outline"}},
 		{"legacy image filter", "one", LibraryFilter{Kind: "image"}, []string{"photo.png", "wave.png"}},
 		{"all search includes pack members", "one", LibraryFilter{Category: "all", Query: "wave"}, []string{"wave.png"}},
@@ -95,17 +95,6 @@ func TestLibraryCategoryFilters(t *testing.T) {
 	}
 	if _, err := s.LibraryList(ctx, "one", LibraryFilter{Category: "invalid"}); !errors.Is(err, fs.ErrInvalid) {
 		t.Fatalf("invalid category: %v", err)
-	}
-	if err := s.LibraryMark(ctx, "one", docs.ID, nil); err != nil {
-		t.Fatal(err)
-	}
-	favorite := true
-	if err := s.LibraryMark(ctx, "one", memory.ID, &favorite); err != nil {
-		t.Fatal(err)
-	}
-	recommended, err := s.LibraryList(ctx, "one", LibraryFilter{Category: "all", View: "recommended"})
-	if err != nil || len(recommended.Entries) < 2 || recommended.Entries[0].ID != docs.ID || recommended.Entries[1].ID != memory.ID {
-		t.Fatalf("recommended order: %+v, %v", recommended, err)
 	}
 }
 

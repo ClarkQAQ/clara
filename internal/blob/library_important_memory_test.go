@@ -45,8 +45,7 @@ func TestImportantMemoryIsOutsideLibraryCatalog(t *testing.T) {
 		SetLibrarySource("created").SetLibraryParentID(folderID).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	favorite := true
-	if err := s.LibraryMark(ctx, account, current.ID, &favorite); err != nil {
+	if err := s.SetLibraryFavorite(ctx, account, current.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -60,7 +59,7 @@ func TestImportantMemoryIsOutsideLibraryCatalog(t *testing.T) {
 	}
 	for _, filter := range []LibraryFilter{
 		{Category: "all"}, {Category: "memory"}, {ParentID: folder.ID},
-		{View: "recommended"}, {View: "favorites"}, {Query: body},
+		{Sort: "natural"}, {View: "favorites"}, {Query: body},
 	} {
 		page, err := s.LibraryList(ctx, account, filter)
 		if err != nil || slices.ContainsFunc(page.Entries, func(entry LibraryEntry) bool { return entry.ID == current.ID }) {
@@ -84,6 +83,10 @@ func TestImportantMemoryIsOutsideLibraryCatalog(t *testing.T) {
 	}
 	roots := []SearchRoot{{Account: account, Scope: Memory, Path: MemoryPath, Virtual: "/mnt/MEMORY.md"}}
 	page, err := s.SearchNodes(ctx, account, roots, body, "", 10)
+	if err != nil || len(page.Hits) != 0 {
+		t.Fatalf("important memory body indexed: %+v, %v", page, err)
+	}
+	page, err = s.SearchNodes(ctx, account, roots, "MEMORY.md", "", 10)
 	if err != nil || len(page.Hits) != 1 || page.Hits[0].Path != roots[0].Virtual || page.Hits[0].Name != "MEMORY.md" {
 		t.Fatalf("agent search for important memory: %+v, %v", page, err)
 	}

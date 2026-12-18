@@ -10,6 +10,22 @@ import (
 	"connectrpc.com/connect"
 )
 
+func (s *Server) SearchDevices(ctx context.Context, req *connect.Request[v1.SearchDevicesRequest]) (*connect.Response[v1.SearchDevicesResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	devices, cursor, err := s.Devices.SearchReferences(ctx, account.ID, req.Msg.Query, req.Msg.Cursor, int(req.Msg.Limit))
+	if err != nil {
+		return nil, s.rpcError(ctx, err)
+	}
+	msg := &v1.SearchDevicesResponse{NextCursor: cursor}
+	for _, item := range devices {
+		msg.Devices = append(msg.Devices, asComposerDevice(item))
+	}
+	return connect.NewResponse(msg), nil
+}
+
 func (s *Server) ListDevices(ctx context.Context, req *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error) {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
@@ -144,6 +160,15 @@ func (s *Server) DeleteSSHKey(ctx context.Context, req *connect.Request[v1.Delet
 
 func sshKeyMessage(value *ent.SSHKey) *v1.SSHKey {
 	return &v1.SSHKey{Id: value.ID, Name: value.Name, PublicKey: value.PublicKey, Fingerprint: value.Fingerprint, CreatedAt: value.CreatedAt}
+}
+
+func (s *Server) RenameDesktopDevice(ctx context.Context, req *connect.Request[v1.RenameDesktopDeviceRequest]) (*connect.Response[v1.RenameDesktopDeviceResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Devices.RenameDesktop(ctx, account.ID, req.Msg.Id, req.Msg.Name)
+	return response(&v1.RenameDesktopDeviceResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) SetDesktopDeviceEnabled(ctx context.Context, req *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {

@@ -69,6 +69,11 @@ func Name(v string) predicate.DesktopDevice {
 	return predicate.DesktopDevice(sql.FieldEQ(FieldName, v))
 }
 
+// CustomName applies equality check predicate on the "custom_name" field. It's identical to CustomNameEQ.
+func CustomName(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldEQ(FieldCustomName, v))
+}
+
 // LastSeenAt applies equality check predicate on the "last_seen_at" field. It's identical to LastSeenAtEQ.
 func LastSeenAt(v int64) predicate.DesktopDevice {
 	return predicate.DesktopDevice(sql.FieldEQ(FieldLastSeenAt, v))
@@ -272,6 +277,71 @@ func NameEqualFold(v string) predicate.DesktopDevice {
 // NameContainsFold applies the ContainsFold predicate on the "name" field.
 func NameContainsFold(v string) predicate.DesktopDevice {
 	return predicate.DesktopDevice(sql.FieldContainsFold(FieldName, v))
+}
+
+// CustomNameEQ applies the EQ predicate on the "custom_name" field.
+func CustomNameEQ(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldEQ(FieldCustomName, v))
+}
+
+// CustomNameNEQ applies the NEQ predicate on the "custom_name" field.
+func CustomNameNEQ(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldNEQ(FieldCustomName, v))
+}
+
+// CustomNameIn applies the In predicate on the "custom_name" field.
+func CustomNameIn(vs ...string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldIn(FieldCustomName, vs...))
+}
+
+// CustomNameNotIn applies the NotIn predicate on the "custom_name" field.
+func CustomNameNotIn(vs ...string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldNotIn(FieldCustomName, vs...))
+}
+
+// CustomNameGT applies the GT predicate on the "custom_name" field.
+func CustomNameGT(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldGT(FieldCustomName, v))
+}
+
+// CustomNameGTE applies the GTE predicate on the "custom_name" field.
+func CustomNameGTE(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldGTE(FieldCustomName, v))
+}
+
+// CustomNameLT applies the LT predicate on the "custom_name" field.
+func CustomNameLT(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldLT(FieldCustomName, v))
+}
+
+// CustomNameLTE applies the LTE predicate on the "custom_name" field.
+func CustomNameLTE(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldLTE(FieldCustomName, v))
+}
+
+// CustomNameContains applies the Contains predicate on the "custom_name" field.
+func CustomNameContains(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldContains(FieldCustomName, v))
+}
+
+// CustomNameHasPrefix applies the HasPrefix predicate on the "custom_name" field.
+func CustomNameHasPrefix(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldHasPrefix(FieldCustomName, v))
+}
+
+// CustomNameHasSuffix applies the HasSuffix predicate on the "custom_name" field.
+func CustomNameHasSuffix(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldHasSuffix(FieldCustomName, v))
+}
+
+// CustomNameEqualFold applies the EqualFold predicate on the "custom_name" field.
+func CustomNameEqualFold(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldEqualFold(FieldCustomName, v))
+}
+
+// CustomNameContainsFold applies the ContainsFold predicate on the "custom_name" field.
+func CustomNameContainsFold(v string) predicate.DesktopDevice {
+	return predicate.DesktopDevice(sql.FieldContainsFold(FieldCustomName, v))
 }
 
 // LastSeenAtEQ applies the EQ predicate on the "last_seen_at" field.

@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,8 +15,6 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
-
-const maxSkillMetadataFileSize = 512 << 10
 
 func (s *Server) ListSkills(ctx context.Context, req *connect.Request[v1.ListSkillsRequest], stream *connect.ServerStream[v1.ListSkillsResponse]) error {
 	account, err := s.account(ctx, req.Header())
@@ -95,110 +93,84 @@ func (s *Server) streamSkillPage(ctx context.Context, account string, req *v1.Li
 }
 
 func matchingSkill(item blob.SkillCandidate, query string) *v1.Skill {
-	skill := &v1.Skill{EntryId: item.EntryID, Name: item.Directory, PackName: item.PackName}
-	if item.Size <= maxSkillMetadataFileSize {
-		readSkillHeader([]byte(item.Header), skill)
-	}
-	if query != "" && !strings.Contains(strings.ToLower(skill.Name), query) &&
-		!strings.Contains(strings.ToLower(skill.Description), query) && !strings.Contains(strings.ToLower(skill.PackName), query) {
-		return nil
+	if query != "" {
+		match := func(value string) bool { return strings.Contains(strings.ToLower(value), query) }
+		if !match(item.Name) && !match(item.Title) && !match(item.Description) &&
+			!match(item.Directory) && !match(item.PackName) && !slices.ContainsFunc(item.Tags, match) {
+			return nil
+		}
 	}
 	root := path.Join(agentfs.SkillPacksRoot, item.PackName)
 	if item.ShareID != "" {
 		root = path.Join(agentfs.SharedRoot, item.ShareID)
 	}
-	skill.Path = path.Join(root, item.Directory, "SKILL.md")
-	return skill
+	return &v1.Skill{EntryId: item.EntryID, Name: item.Name, Description: item.Description,
+		PackName: item.PackName, Path: path.Join(root, item.Directory, "SKILL.md")}
 }
 
 type managedSkill struct {
-	ID          string `json:"id"`
-	EntryID     string `json:"entryId"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Path        string `json:"path"`
-	Size        int64  `json:"size"`
-	ModifiedAt  int64  `json:"modifiedAt"`
-	Valid       bool   `json:"valid"`
+	Name        string   `json:"name"`
+	Title       string   `json:"title,omitempty"`
+	Description string   `json:"description"`
+	Tags        []string `json:"tags,omitempty"`
+	ID          string   `json:"id"`
+	EntryID     string   `json:"entryId"`
+	Path        string   `json:"path"`
+	Size        int64    `json:"size"`
+	ModifiedAt  int64    `json:"modifiedAt"`
+	Valid       bool     `json:"valid"`
 }
 
-func summarizeSkill(item blob.Entry, root string, stat func(string) (blob.Entry, error), read func(string) ([]byte, error)) (managedSkill, error) {
-	id := path.Base(item.Path)
-	result := managedSkill{ID: id, Name: id, Path: root + item.Path,
-		Size: item.Size, ModifiedAt: item.Modified.UnixMilli()}
-	if !item.Mode.IsDir() {
-		return result, nil
+func (s *Server) managedSkills(ctx context.Context, actor, root string, entries []blob.Entry) ([]managedSkill, error) {
+	ids := make([]string, len(entries))
+	for i, entry := range entries {
+		ids[i] = entry.ID
 	}
-	manifest := item.Path + "/SKILL.md"
-	info, err := stat(manifest)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode.IsDir() {
-		return result, nil
-	}
+	items, err := s.Blobs.ResolveSkills(ctx, actor, ids, nil)
 	if err != nil {
-		return result, err
+		return nil, err
 	}
-	result.Path = root + manifest
-	result.Valid = true
-	result.Size = info.Size
-	result.ModifiedAt = max(result.ModifiedAt, info.Modified.UnixMilli())
-	if info.Size <= maxSkillMetadataFileSize {
-		body, err := read(manifest)
-		if errors.Is(err, fs.ErrNotExist) {
-			result.Valid = false
-			return result, nil
-		}
-		if err != nil {
-			return result, err
-		}
-		metadata := &v1.Skill{Name: id}
-		readSkillHeader(body, metadata)
-		result.Name, result.Description = metadata.Name, metadata.Description
+	byID := make(map[string]blob.SkillCandidate, len(items))
+	for _, item := range items {
+		byID[item.EntryID] = item
 	}
-	return result, nil
+	skills := make([]managedSkill, len(entries))
+	for i, entry := range entries {
+		id := path.Base(entry.Path)
+		item, valid := byID[entry.ID]
+		skill := managedSkill{ID: id, EntryID: entry.ID, Path: root + entry.Path, Valid: valid,
+			Size: entry.Size, ModifiedAt: entry.Modified.UnixMilli(), Name: id}
+		if valid {
+			skill.Name, skill.Title = item.Name, item.Title
+			skill.Description, skill.Tags = item.Description, item.Tags
+			skill.Path += "/SKILL.md"
+			skill.Size = item.Size
+			skill.ModifiedAt = max(skill.ModifiedAt, item.ModifiedAt)
+		}
+		skills[i] = skill
+	}
+	return skills, nil
 }
 
 func (s *Server) streamSkills(ctx context.Context, account string, emit func([]*v1.Skill) error) error {
-	workspace := agentfs.Namespace{Store: s.Blobs, Account: account}
-	batch := make([]*v1.Skill, 0, 32)
-	if err := agentfs.DiscoverSkills(ctx, s.Blobs, account, func(manifest agentfs.SkillManifest) error {
-		skill := &v1.Skill{EntryId: manifest.EntryID, Name: manifest.Name, Path: manifest.Path, PackName: manifest.PackName}
-		if manifest.Size <= maxSkillMetadataFileSize {
-			body, err := workspace.Read(ctx, manifest.Path)
-			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, blob.ErrVersionConflict) {
-				return nil
+	var after int64
+	for {
+		items, next, err := s.Blobs.SkillCandidates(ctx, account, "", after, 32)
+		if err != nil {
+			return err
+		}
+		if len(items) != 0 {
+			batch := make([]*v1.Skill, len(items))
+			for i, item := range items {
+				batch[i] = matchingSkill(item, "")
 			}
-			if err != nil {
+			if err := emit(batch); err != nil {
 				return err
 			}
-			readSkillHeader(body, skill)
 		}
-		batch = append(batch, skill)
-		if len(batch) < cap(batch) {
-			return nil
+		if next == 0 || ctx.Err() != nil {
+			return ctx.Err()
 		}
-		err := emit(batch)
-		batch = make([]*v1.Skill, 0, 32)
-		return err
-	}); err != nil {
-		return err
+		after = next
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if len(batch) > 0 {
-		return emit(batch)
-	}
-	return nil
-}
-
-func readSkillHeader(body []byte, skill *v1.Skill) {
-	var header struct{ Name, Description string }
-	if !blob.ReadFrontmatter(string(body), blob.SkillHeaderLimit, &header) {
-		return
-	}
-	if name := strings.TrimSpace(header.Name); name != "" && len([]rune(name)) <= 120 {
-		skill.Name = name
-	}
-	description := []rune(strings.Join(strings.Fields(header.Description), " "))
-	skill.Description = string(description[:min(len(description), 1024)])
 }

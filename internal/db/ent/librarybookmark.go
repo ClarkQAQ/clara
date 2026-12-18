@@ -23,8 +23,6 @@ type LibraryBookmark struct {
 	NodeID int64 `json:"node_id,omitempty"`
 	// Favorite holds the value of the "favorite" field.
 	Favorite bool `json:"favorite,omitempty"`
-	// OpenedAt holds the value of the "opened_at" field.
-	OpenedAt int64 `json:"opened_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the LibraryBookmarkQuery when eager-loading is set.
 	Edges        LibraryBookmarkEdges `json:"edges"`
@@ -58,7 +56,7 @@ func (*LibraryBookmark) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case librarybookmark.FieldFavorite:
 			values[i] = new(sql.NullBool)
-		case librarybookmark.FieldID, librarybookmark.FieldNodeID, librarybookmark.FieldOpenedAt:
+		case librarybookmark.FieldID, librarybookmark.FieldNodeID:
 			values[i] = new(sql.NullInt64)
 		case librarybookmark.FieldAccountID:
 			values[i] = new(sql.NullString)
@@ -100,12 +98,6 @@ func (_m *LibraryBookmark) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field favorite", values[i])
 			} else if value.Valid {
 				_m.Favorite = value.Bool
-			}
-		case librarybookmark.FieldOpenedAt:
-			if value, ok := values[i].(*sql.NullInt64); !ok {
-				return fmt.Errorf("unexpected type %T for field opened_at", values[i])
-			} else if value.Valid {
-				_m.OpenedAt = value.Int64
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -156,9 +148,6 @@ func (_m *LibraryBookmark) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("favorite=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Favorite))
-	builder.WriteString(", ")
-	builder.WriteString("opened_at=")
-	builder.WriteString(fmt.Sprintf("%v", _m.OpenedAt))
 	builder.WriteByte(')')
 	return builder.String()
 }

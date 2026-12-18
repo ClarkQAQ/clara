@@ -41483,6 +41483,7 @@ type DesktopDeviceMutation struct {
 	id              *int64
 	device_id       *string
 	name            *string
+	custom_name     *string
 	last_seen_at    *int64
 	addlast_seen_at *int64
 	enabled         *bool
@@ -41706,6 +41707,42 @@ func (m *DesktopDeviceMutation) ResetName() {
 	m.name = nil
 }
 
+// SetCustomName sets the "custom_name" field.
+func (m *DesktopDeviceMutation) SetCustomName(s string) {
+	m.custom_name = &s
+}
+
+// CustomName returns the value of the "custom_name" field in the mutation.
+func (m *DesktopDeviceMutation) CustomName() (r string, exists bool) {
+	v := m.custom_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCustomName returns the old "custom_name" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldCustomName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCustomName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCustomName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCustomName: %w", err)
+	}
+	return oldValue.CustomName, nil
+}
+
+// ResetCustomName resets all changes to the "custom_name" field.
+func (m *DesktopDeviceMutation) ResetCustomName() {
+	m.custom_name = nil
+}
+
 // SetLastSeenAt sets the "last_seen_at" field.
 func (m *DesktopDeviceMutation) SetLastSeenAt(i int64) {
 	m.last_seen_at = &i
@@ -41859,7 +41896,7 @@ func (m *DesktopDeviceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DesktopDeviceMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.account != nil {
 		fields = append(fields, desktopdevice.FieldAccountID)
 	}
@@ -41868,6 +41905,9 @@ func (m *DesktopDeviceMutation) Fields() []string {
 	}
 	if m.name != nil {
 		fields = append(fields, desktopdevice.FieldName)
+	}
+	if m.custom_name != nil {
+		fields = append(fields, desktopdevice.FieldCustomName)
 	}
 	if m.last_seen_at != nil {
 		fields = append(fields, desktopdevice.FieldLastSeenAt)
@@ -41889,6 +41929,8 @@ func (m *DesktopDeviceMutation) Field(name string) (ent.Value, bool) {
 		return m.DeviceID()
 	case desktopdevice.FieldName:
 		return m.Name()
+	case desktopdevice.FieldCustomName:
+		return m.CustomName()
 	case desktopdevice.FieldLastSeenAt:
 		return m.LastSeenAt()
 	case desktopdevice.FieldEnabled:
@@ -41908,6 +41950,8 @@ func (m *DesktopDeviceMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldDeviceID(ctx)
 	case desktopdevice.FieldName:
 		return m.OldName(ctx)
+	case desktopdevice.FieldCustomName:
+		return m.OldCustomName(ctx)
 	case desktopdevice.FieldLastSeenAt:
 		return m.OldLastSeenAt(ctx)
 	case desktopdevice.FieldEnabled:
@@ -41941,6 +41985,13 @@ func (m *DesktopDeviceMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetName(v)
+		return nil
+	case desktopdevice.FieldCustomName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCustomName(v)
 		return nil
 	case desktopdevice.FieldLastSeenAt:
 		v, ok := value.(int64)
@@ -42028,6 +42079,9 @@ func (m *DesktopDeviceMutation) ResetField(name string) error {
 		return nil
 	case desktopdevice.FieldName:
 		m.ResetName()
+		return nil
+	case desktopdevice.FieldCustomName:
+		m.ResetCustomName()
 		return nil
 	case desktopdevice.FieldLastSeenAt:
 		m.ResetLastSeenAt()
@@ -46080,6 +46134,7 @@ type FileMutation struct {
 	library_kind              *string
 	library_source            *string
 	library_name              *string
+	library_sort_key          *[]byte
 	library_parent_id         *int64
 	addlibrary_parent_id      *int64
 	library_space_id          *string
@@ -46444,6 +46499,55 @@ func (m *FileMutation) OldLibraryName(ctx context.Context) (v string, err error)
 // ResetLibraryName resets all changes to the "library_name" field.
 func (m *FileMutation) ResetLibraryName() {
 	m.library_name = nil
+}
+
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (m *FileMutation) SetLibrarySortKey(b []byte) {
+	m.library_sort_key = &b
+}
+
+// LibrarySortKey returns the value of the "library_sort_key" field in the mutation.
+func (m *FileMutation) LibrarySortKey() (r []byte, exists bool) {
+	v := m.library_sort_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLibrarySortKey returns the old "library_sort_key" field's value of the File entity.
+// If the File object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FileMutation) OldLibrarySortKey(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLibrarySortKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLibrarySortKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLibrarySortKey: %w", err)
+	}
+	return oldValue.LibrarySortKey, nil
+}
+
+// ClearLibrarySortKey clears the value of the "library_sort_key" field.
+func (m *FileMutation) ClearLibrarySortKey() {
+	m.library_sort_key = nil
+	m.clearedFields[file.FieldLibrarySortKey] = struct{}{}
+}
+
+// LibrarySortKeyCleared returns if the "library_sort_key" field was cleared in this mutation.
+func (m *FileMutation) LibrarySortKeyCleared() bool {
+	_, ok := m.clearedFields[file.FieldLibrarySortKey]
+	return ok
+}
+
+// ResetLibrarySortKey resets all changes to the "library_sort_key" field.
+func (m *FileMutation) ResetLibrarySortKey() {
+	m.library_sort_key = nil
+	delete(m.clearedFields, file.FieldLibrarySortKey)
 }
 
 // SetLibraryParentID sets the "library_parent_id" field.
@@ -47337,7 +47441,7 @@ func (m *FileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *FileMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.public_id != nil {
 		fields = append(fields, file.FieldPublicID)
 	}
@@ -47355,6 +47459,9 @@ func (m *FileMutation) Fields() []string {
 	}
 	if m.library_name != nil {
 		fields = append(fields, file.FieldLibraryName)
+	}
+	if m.library_sort_key != nil {
+		fields = append(fields, file.FieldLibrarySortKey)
 	}
 	if m.library_parent_id != nil {
 		fields = append(fields, file.FieldLibraryParentID)
@@ -47430,6 +47537,8 @@ func (m *FileMutation) Field(name string) (ent.Value, bool) {
 		return m.LibrarySource()
 	case file.FieldLibraryName:
 		return m.LibraryName()
+	case file.FieldLibrarySortKey:
+		return m.LibrarySortKey()
 	case file.FieldLibraryParentID:
 		return m.LibraryParentID()
 	case file.FieldLibrarySpaceID:
@@ -47487,6 +47596,8 @@ func (m *FileMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldLibrarySource(ctx)
 	case file.FieldLibraryName:
 		return m.OldLibraryName(ctx)
+	case file.FieldLibrarySortKey:
+		return m.OldLibrarySortKey(ctx)
 	case file.FieldLibraryParentID:
 		return m.OldLibraryParentID(ctx)
 	case file.FieldLibrarySpaceID:
@@ -47573,6 +47684,13 @@ func (m *FileMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLibraryName(v)
+		return nil
+	case file.FieldLibrarySortKey:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLibrarySortKey(v)
 		return nil
 	case file.FieldLibraryParentID:
 		v, ok := value.(int64)
@@ -47796,6 +47914,9 @@ func (m *FileMutation) ClearedFields() []string {
 	if m.FieldCleared(file.FieldPublicID) {
 		fields = append(fields, file.FieldPublicID)
 	}
+	if m.FieldCleared(file.FieldLibrarySortKey) {
+		fields = append(fields, file.FieldLibrarySortKey)
+	}
 	if m.FieldCleared(file.FieldDigest) {
 		fields = append(fields, file.FieldDigest)
 	}
@@ -47818,6 +47939,9 @@ func (m *FileMutation) ClearField(name string) error {
 	switch name {
 	case file.FieldPublicID:
 		m.ClearPublicID()
+		return nil
+	case file.FieldLibrarySortKey:
+		m.ClearLibrarySortKey()
 		return nil
 	case file.FieldDigest:
 		m.ClearDigest()
@@ -47850,6 +47974,9 @@ func (m *FileMutation) ResetField(name string) error {
 		return nil
 	case file.FieldLibraryName:
 		m.ResetLibraryName()
+		return nil
+	case file.FieldLibrarySortKey:
+		m.ResetLibrarySortKey()
 		return nil
 	case file.FieldLibraryParentID:
 		m.ResetLibraryParentID()
@@ -48963,11 +49090,9 @@ type IndexDocumentMutation struct {
 	name               *string
 	description        *string
 	tags               *string
-	body               *string
 	search_name        *string
 	search_description *string
 	search_tags        *string
-	search_body        *string
 	clearedFields      map[string]struct{}
 	blob               *string
 	clearedblob        bool
@@ -49224,42 +49349,6 @@ func (m *IndexDocumentMutation) ResetTags() {
 	m.tags = nil
 }
 
-// SetBody sets the "body" field.
-func (m *IndexDocumentMutation) SetBody(s string) {
-	m.body = &s
-}
-
-// Body returns the value of the "body" field in the mutation.
-func (m *IndexDocumentMutation) Body() (r string, exists bool) {
-	v := m.body
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldBody returns the old "body" field's value of the IndexDocument entity.
-// If the IndexDocument object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexDocumentMutation) OldBody(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldBody is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldBody requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldBody: %w", err)
-	}
-	return oldValue.Body, nil
-}
-
-// ResetBody resets all changes to the "body" field.
-func (m *IndexDocumentMutation) ResetBody() {
-	m.body = nil
-}
-
 // SetSearchName sets the "search_name" field.
 func (m *IndexDocumentMutation) SetSearchName(s string) {
 	m.search_name = &s
@@ -49368,42 +49457,6 @@ func (m *IndexDocumentMutation) ResetSearchTags() {
 	m.search_tags = nil
 }
 
-// SetSearchBody sets the "search_body" field.
-func (m *IndexDocumentMutation) SetSearchBody(s string) {
-	m.search_body = &s
-}
-
-// SearchBody returns the value of the "search_body" field in the mutation.
-func (m *IndexDocumentMutation) SearchBody() (r string, exists bool) {
-	v := m.search_body
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldSearchBody returns the old "search_body" field's value of the IndexDocument entity.
-// If the IndexDocument object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IndexDocumentMutation) OldSearchBody(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldSearchBody is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldSearchBody requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldSearchBody: %w", err)
-	}
-	return oldValue.SearchBody, nil
-}
-
-// ResetSearchBody resets all changes to the "search_body" field.
-func (m *IndexDocumentMutation) ResetSearchBody() {
-	m.search_body = nil
-}
-
 // SetBlobID sets the "blob" edge to the Blob entity by id.
 func (m *IndexDocumentMutation) SetBlobID(id string) {
 	m.blob = &id
@@ -49478,7 +49531,7 @@ func (m *IndexDocumentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IndexDocumentMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 7)
 	if m.blob != nil {
 		fields = append(fields, indexdocument.FieldDigest)
 	}
@@ -49491,9 +49544,6 @@ func (m *IndexDocumentMutation) Fields() []string {
 	if m.tags != nil {
 		fields = append(fields, indexdocument.FieldTags)
 	}
-	if m.body != nil {
-		fields = append(fields, indexdocument.FieldBody)
-	}
 	if m.search_name != nil {
 		fields = append(fields, indexdocument.FieldSearchName)
 	}
@@ -49502,9 +49552,6 @@ func (m *IndexDocumentMutation) Fields() []string {
 	}
 	if m.search_tags != nil {
 		fields = append(fields, indexdocument.FieldSearchTags)
-	}
-	if m.search_body != nil {
-		fields = append(fields, indexdocument.FieldSearchBody)
 	}
 	return fields
 }
@@ -49522,16 +49569,12 @@ func (m *IndexDocumentMutation) Field(name string) (ent.Value, bool) {
 		return m.Description()
 	case indexdocument.FieldTags:
 		return m.Tags()
-	case indexdocument.FieldBody:
-		return m.Body()
 	case indexdocument.FieldSearchName:
 		return m.SearchName()
 	case indexdocument.FieldSearchDescription:
 		return m.SearchDescription()
 	case indexdocument.FieldSearchTags:
 		return m.SearchTags()
-	case indexdocument.FieldSearchBody:
-		return m.SearchBody()
 	}
 	return nil, false
 }
@@ -49549,16 +49592,12 @@ func (m *IndexDocumentMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldDescription(ctx)
 	case indexdocument.FieldTags:
 		return m.OldTags(ctx)
-	case indexdocument.FieldBody:
-		return m.OldBody(ctx)
 	case indexdocument.FieldSearchName:
 		return m.OldSearchName(ctx)
 	case indexdocument.FieldSearchDescription:
 		return m.OldSearchDescription(ctx)
 	case indexdocument.FieldSearchTags:
 		return m.OldSearchTags(ctx)
-	case indexdocument.FieldSearchBody:
-		return m.OldSearchBody(ctx)
 	}
 	return nil, fmt.Errorf("unknown IndexDocument field %s", name)
 }
@@ -49596,13 +49635,6 @@ func (m *IndexDocumentMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTags(v)
 		return nil
-	case indexdocument.FieldBody:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetBody(v)
-		return nil
 	case indexdocument.FieldSearchName:
 		v, ok := value.(string)
 		if !ok {
@@ -49623,13 +49655,6 @@ func (m *IndexDocumentMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSearchTags(v)
-		return nil
-	case indexdocument.FieldSearchBody:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetSearchBody(v)
 		return nil
 	}
 	return fmt.Errorf("unknown IndexDocument field %s", name)
@@ -49692,9 +49717,6 @@ func (m *IndexDocumentMutation) ResetField(name string) error {
 	case indexdocument.FieldTags:
 		m.ResetTags()
 		return nil
-	case indexdocument.FieldBody:
-		m.ResetBody()
-		return nil
 	case indexdocument.FieldSearchName:
 		m.ResetSearchName()
 		return nil
@@ -49703,9 +49725,6 @@ func (m *IndexDocumentMutation) ResetField(name string) error {
 		return nil
 	case indexdocument.FieldSearchTags:
 		m.ResetSearchTags()
-		return nil
-	case indexdocument.FieldSearchBody:
-		m.ResetSearchBody()
 		return nil
 	}
 	return fmt.Errorf("unknown IndexDocument field %s", name)
@@ -49793,6 +49812,7 @@ type InstallationMutation struct {
 	id                          *string
 	conversation_files_migrated *bool
 	file_public_ids_migrated    *bool
+	metadata_search_migrated    *bool
 	billing_currency            *string
 	clearedFields               map[string]struct{}
 	done                        bool
@@ -49976,6 +49996,42 @@ func (m *InstallationMutation) ResetFilePublicIdsMigrated() {
 	m.file_public_ids_migrated = nil
 }
 
+// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
+func (m *InstallationMutation) SetMetadataSearchMigrated(b bool) {
+	m.metadata_search_migrated = &b
+}
+
+// MetadataSearchMigrated returns the value of the "metadata_search_migrated" field in the mutation.
+func (m *InstallationMutation) MetadataSearchMigrated() (r bool, exists bool) {
+	v := m.metadata_search_migrated
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMetadataSearchMigrated returns the old "metadata_search_migrated" field's value of the Installation entity.
+// If the Installation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *InstallationMutation) OldMetadataSearchMigrated(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMetadataSearchMigrated is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMetadataSearchMigrated requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMetadataSearchMigrated: %w", err)
+	}
+	return oldValue.MetadataSearchMigrated, nil
+}
+
+// ResetMetadataSearchMigrated resets all changes to the "metadata_search_migrated" field.
+func (m *InstallationMutation) ResetMetadataSearchMigrated() {
+	m.metadata_search_migrated = nil
+}
+
 // SetBillingCurrency sets the "billing_currency" field.
 func (m *InstallationMutation) SetBillingCurrency(s string) {
 	m.billing_currency = &s
@@ -50046,12 +50102,15 @@ func (m *InstallationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *InstallationMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
 	if m.conversation_files_migrated != nil {
 		fields = append(fields, installation.FieldConversationFilesMigrated)
 	}
 	if m.file_public_ids_migrated != nil {
 		fields = append(fields, installation.FieldFilePublicIdsMigrated)
+	}
+	if m.metadata_search_migrated != nil {
+		fields = append(fields, installation.FieldMetadataSearchMigrated)
 	}
 	if m.billing_currency != nil {
 		fields = append(fields, installation.FieldBillingCurrency)
@@ -50068,6 +50127,8 @@ func (m *InstallationMutation) Field(name string) (ent.Value, bool) {
 		return m.ConversationFilesMigrated()
 	case installation.FieldFilePublicIdsMigrated:
 		return m.FilePublicIdsMigrated()
+	case installation.FieldMetadataSearchMigrated:
+		return m.MetadataSearchMigrated()
 	case installation.FieldBillingCurrency:
 		return m.BillingCurrency()
 	}
@@ -50083,6 +50144,8 @@ func (m *InstallationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldConversationFilesMigrated(ctx)
 	case installation.FieldFilePublicIdsMigrated:
 		return m.OldFilePublicIdsMigrated(ctx)
+	case installation.FieldMetadataSearchMigrated:
+		return m.OldMetadataSearchMigrated(ctx)
 	case installation.FieldBillingCurrency:
 		return m.OldBillingCurrency(ctx)
 	}
@@ -50107,6 +50170,13 @@ func (m *InstallationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFilePublicIdsMigrated(v)
+		return nil
+	case installation.FieldMetadataSearchMigrated:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMetadataSearchMigrated(v)
 		return nil
 	case installation.FieldBillingCurrency:
 		v, ok := value.(string)
@@ -50169,6 +50239,9 @@ func (m *InstallationMutation) ResetField(name string) error {
 		return nil
 	case installation.FieldFilePublicIdsMigrated:
 		m.ResetFilePublicIdsMigrated()
+		return nil
+	case installation.FieldMetadataSearchMigrated:
+		m.ResetMetadataSearchMigrated()
 		return nil
 	case installation.FieldBillingCurrency:
 		m.ResetBillingCurrency()
@@ -50234,8 +50307,6 @@ type LibraryBookmarkMutation struct {
 	node_id        *int64
 	addnode_id     *int64
 	favorite       *bool
-	opened_at      *int64
-	addopened_at   *int64
 	clearedFields  map[string]struct{}
 	account        *string
 	clearedaccount bool
@@ -50470,62 +50541,6 @@ func (m *LibraryBookmarkMutation) ResetFavorite() {
 	m.favorite = nil
 }
 
-// SetOpenedAt sets the "opened_at" field.
-func (m *LibraryBookmarkMutation) SetOpenedAt(i int64) {
-	m.opened_at = &i
-	m.addopened_at = nil
-}
-
-// OpenedAt returns the value of the "opened_at" field in the mutation.
-func (m *LibraryBookmarkMutation) OpenedAt() (r int64, exists bool) {
-	v := m.opened_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldOpenedAt returns the old "opened_at" field's value of the LibraryBookmark entity.
-// If the LibraryBookmark object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *LibraryBookmarkMutation) OldOpenedAt(ctx context.Context) (v int64, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldOpenedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldOpenedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldOpenedAt: %w", err)
-	}
-	return oldValue.OpenedAt, nil
-}
-
-// AddOpenedAt adds i to the "opened_at" field.
-func (m *LibraryBookmarkMutation) AddOpenedAt(i int64) {
-	if m.addopened_at != nil {
-		*m.addopened_at += i
-	} else {
-		m.addopened_at = &i
-	}
-}
-
-// AddedOpenedAt returns the value that was added to the "opened_at" field in this mutation.
-func (m *LibraryBookmarkMutation) AddedOpenedAt() (r int64, exists bool) {
-	v := m.addopened_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetOpenedAt resets all changes to the "opened_at" field.
-func (m *LibraryBookmarkMutation) ResetOpenedAt() {
-	m.opened_at = nil
-	m.addopened_at = nil
-}
-
 // ClearAccount clears the "account" edge to the Account entity.
 func (m *LibraryBookmarkMutation) ClearAccount() {
 	m.clearedaccount = true
@@ -50587,7 +50602,7 @@ func (m *LibraryBookmarkMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *LibraryBookmarkMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 3)
 	if m.account != nil {
 		fields = append(fields, librarybookmark.FieldAccountID)
 	}
@@ -50596,9 +50611,6 @@ func (m *LibraryBookmarkMutation) Fields() []string {
 	}
 	if m.favorite != nil {
 		fields = append(fields, librarybookmark.FieldFavorite)
-	}
-	if m.opened_at != nil {
-		fields = append(fields, librarybookmark.FieldOpenedAt)
 	}
 	return fields
 }
@@ -50614,8 +50626,6 @@ func (m *LibraryBookmarkMutation) Field(name string) (ent.Value, bool) {
 		return m.NodeID()
 	case librarybookmark.FieldFavorite:
 		return m.Favorite()
-	case librarybookmark.FieldOpenedAt:
-		return m.OpenedAt()
 	}
 	return nil, false
 }
@@ -50631,8 +50641,6 @@ func (m *LibraryBookmarkMutation) OldField(ctx context.Context, name string) (en
 		return m.OldNodeID(ctx)
 	case librarybookmark.FieldFavorite:
 		return m.OldFavorite(ctx)
-	case librarybookmark.FieldOpenedAt:
-		return m.OldOpenedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown LibraryBookmark field %s", name)
 }
@@ -50663,13 +50671,6 @@ func (m *LibraryBookmarkMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFavorite(v)
 		return nil
-	case librarybookmark.FieldOpenedAt:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetOpenedAt(v)
-		return nil
 	}
 	return fmt.Errorf("unknown LibraryBookmark field %s", name)
 }
@@ -50681,9 +50682,6 @@ func (m *LibraryBookmarkMutation) AddedFields() []string {
 	if m.addnode_id != nil {
 		fields = append(fields, librarybookmark.FieldNodeID)
 	}
-	if m.addopened_at != nil {
-		fields = append(fields, librarybookmark.FieldOpenedAt)
-	}
 	return fields
 }
 
@@ -50694,8 +50692,6 @@ func (m *LibraryBookmarkMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case librarybookmark.FieldNodeID:
 		return m.AddedNodeID()
-	case librarybookmark.FieldOpenedAt:
-		return m.AddedOpenedAt()
 	}
 	return nil, false
 }
@@ -50711,13 +50707,6 @@ func (m *LibraryBookmarkMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddNodeID(v)
-		return nil
-	case librarybookmark.FieldOpenedAt:
-		v, ok := value.(int64)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddOpenedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown LibraryBookmark numeric field %s", name)
@@ -50754,9 +50743,6 @@ func (m *LibraryBookmarkMutation) ResetField(name string) error {
 		return nil
 	case librarybookmark.FieldFavorite:
 		m.ResetFavorite()
-		return nil
-	case librarybookmark.FieldOpenedAt:
-		m.ResetOpenedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown LibraryBookmark field %s", name)
@@ -92719,7 +92705,6 @@ type WikiSearchDocumentMutation struct {
 	typ           string
 	id            *int
 	title_key     *string
-	body          *string
 	clearedFields map[string]struct{}
 	page          *string
 	clearedpage   bool
@@ -92898,42 +92883,6 @@ func (m *WikiSearchDocumentMutation) ResetTitleKey() {
 	m.title_key = nil
 }
 
-// SetBody sets the "body" field.
-func (m *WikiSearchDocumentMutation) SetBody(s string) {
-	m.body = &s
-}
-
-// Body returns the value of the "body" field in the mutation.
-func (m *WikiSearchDocumentMutation) Body() (r string, exists bool) {
-	v := m.body
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldBody returns the old "body" field's value of the WikiSearchDocument entity.
-// If the WikiSearchDocument object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *WikiSearchDocumentMutation) OldBody(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldBody is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldBody requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldBody: %w", err)
-	}
-	return oldValue.Body, nil
-}
-
-// ResetBody resets all changes to the "body" field.
-func (m *WikiSearchDocumentMutation) ResetBody() {
-	m.body = nil
-}
-
 // ClearPage clears the "page" edge to the WikiPage entity.
 func (m *WikiSearchDocumentMutation) ClearPage() {
 	m.clearedpage = true
@@ -92995,15 +92944,12 @@ func (m *WikiSearchDocumentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WikiSearchDocumentMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 2)
 	if m.page != nil {
 		fields = append(fields, wikisearchdocument.FieldPageID)
 	}
 	if m.title_key != nil {
 		fields = append(fields, wikisearchdocument.FieldTitleKey)
-	}
-	if m.body != nil {
-		fields = append(fields, wikisearchdocument.FieldBody)
 	}
 	return fields
 }
@@ -93017,8 +92963,6 @@ func (m *WikiSearchDocumentMutation) Field(name string) (ent.Value, bool) {
 		return m.PageID()
 	case wikisearchdocument.FieldTitleKey:
 		return m.TitleKey()
-	case wikisearchdocument.FieldBody:
-		return m.Body()
 	}
 	return nil, false
 }
@@ -93032,8 +92976,6 @@ func (m *WikiSearchDocumentMutation) OldField(ctx context.Context, name string) 
 		return m.OldPageID(ctx)
 	case wikisearchdocument.FieldTitleKey:
 		return m.OldTitleKey(ctx)
-	case wikisearchdocument.FieldBody:
-		return m.OldBody(ctx)
 	}
 	return nil, fmt.Errorf("unknown WikiSearchDocument field %s", name)
 }
@@ -93056,13 +92998,6 @@ func (m *WikiSearchDocumentMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTitleKey(v)
-		return nil
-	case wikisearchdocument.FieldBody:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetBody(v)
 		return nil
 	}
 	return fmt.Errorf("unknown WikiSearchDocument field %s", name)
@@ -93118,9 +93053,6 @@ func (m *WikiSearchDocumentMutation) ResetField(name string) error {
 		return nil
 	case wikisearchdocument.FieldTitleKey:
 		m.ResetTitleKey()
-		return nil
-	case wikisearchdocument.FieldBody:
-		m.ResetBody()
 		return nil
 	}
 	return fmt.Errorf("unknown WikiSearchDocument field %s", name)

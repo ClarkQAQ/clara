@@ -40,6 +40,20 @@ func (_c *DesktopDeviceCreate) SetName(v string) *DesktopDeviceCreate {
 	return _c
 }
 
+// SetCustomName sets the "custom_name" field.
+func (_c *DesktopDeviceCreate) SetCustomName(v string) *DesktopDeviceCreate {
+	_c.mutation.SetCustomName(v)
+	return _c
+}
+
+// SetNillableCustomName sets the "custom_name" field if the given value is not nil.
+func (_c *DesktopDeviceCreate) SetNillableCustomName(v *string) *DesktopDeviceCreate {
+	if v != nil {
+		_c.SetCustomName(*v)
+	}
+	return _c
+}
+
 // SetLastSeenAt sets the "last_seen_at" field.
 func (_c *DesktopDeviceCreate) SetLastSeenAt(v int64) *DesktopDeviceCreate {
 	_c.mutation.SetLastSeenAt(v)
@@ -106,6 +120,10 @@ func (_c *DesktopDeviceCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *DesktopDeviceCreate) defaults() {
+	if _, ok := _c.mutation.CustomName(); !ok {
+		v := desktopdevice.DefaultCustomName
+		_c.mutation.SetCustomName(v)
+	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		v := desktopdevice.DefaultEnabled
 		_c.mutation.SetEnabled(v)
@@ -132,6 +150,9 @@ func (_c *DesktopDeviceCreate) check() error {
 		if err := desktopdevice.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`ent: validator failed for field "DesktopDevice.name": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.CustomName(); !ok {
+		return &ValidationError{Name: "custom_name", err: errors.New(`ent: missing required field "DesktopDevice.custom_name"`)}
 	}
 	if _, ok := _c.mutation.LastSeenAt(); !ok {
 		return &ValidationError{Name: "last_seen_at", err: errors.New(`ent: missing required field "DesktopDevice.last_seen_at"`)}
@@ -182,6 +203,10 @@ func (_c *DesktopDeviceCreate) createSpec() (*DesktopDevice, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(desktopdevice.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.CustomName(); ok {
+		_spec.SetField(desktopdevice.FieldCustomName, field.TypeString, value)
+		_node.CustomName = value
 	}
 	if value, ok := _c.mutation.LastSeenAt(); ok {
 		_spec.SetField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)
@@ -293,6 +318,18 @@ func (u *DesktopDeviceUpsert) SetName(v string) *DesktopDeviceUpsert {
 // UpdateName sets the "name" field to the value that was provided on create.
 func (u *DesktopDeviceUpsert) UpdateName() *DesktopDeviceUpsert {
 	u.SetExcluded(desktopdevice.FieldName)
+	return u
+}
+
+// SetCustomName sets the "custom_name" field.
+func (u *DesktopDeviceUpsert) SetCustomName(v string) *DesktopDeviceUpsert {
+	u.Set(desktopdevice.FieldCustomName, v)
+	return u
+}
+
+// UpdateCustomName sets the "custom_name" field to the value that was provided on create.
+func (u *DesktopDeviceUpsert) UpdateCustomName() *DesktopDeviceUpsert {
+	u.SetExcluded(desktopdevice.FieldCustomName)
 	return u
 }
 
@@ -413,6 +450,20 @@ func (u *DesktopDeviceUpsertOne) SetName(v string) *DesktopDeviceUpsertOne {
 func (u *DesktopDeviceUpsertOne) UpdateName() *DesktopDeviceUpsertOne {
 	return u.Update(func(s *DesktopDeviceUpsert) {
 		s.UpdateName()
+	})
+}
+
+// SetCustomName sets the "custom_name" field.
+func (u *DesktopDeviceUpsertOne) SetCustomName(v string) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetCustomName(v)
+	})
+}
+
+// UpdateCustomName sets the "custom_name" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertOne) UpdateCustomName() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateCustomName()
 	})
 }
 
@@ -704,6 +755,20 @@ func (u *DesktopDeviceUpsertBulk) SetName(v string) *DesktopDeviceUpsertBulk {
 func (u *DesktopDeviceUpsertBulk) UpdateName() *DesktopDeviceUpsertBulk {
 	return u.Update(func(s *DesktopDeviceUpsert) {
 		s.UpdateName()
+	})
+}
+
+// SetCustomName sets the "custom_name" field.
+func (u *DesktopDeviceUpsertBulk) SetCustomName(v string) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetCustomName(v)
+	})
+}
+
+// UpdateCustomName sets the "custom_name" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertBulk) UpdateCustomName() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateCustomName()
 	})
 }
 

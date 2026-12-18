@@ -37,6 +37,10 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 	// and re-indexing on edits are covered through the write workflow tests.
 	notes := strings.Repeat("## \u8fd0\u7ef4\u7ef4\u62a4\n\n\u5148\u6838\u9a8c\u7ebf\u4e0a\u670d\u52a1\u3001\u7248\u672c\u6807\u8bb0\u548c\u6570\u636e\u5e93\u8fde\u63a5\uff0c\u518d\u66f4\u65b0\u76d1\u63a7\u89c4\u5219\u3002 "+
 		"Check deployment status, feature flags, audit logs, database pool, request latency and current alerts.\n\n", 75)
+	document, err := ParseEditorMarkdown(notes)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for first := 0; first < count; first += 100 {
 		if err := service.DB.Write(ctx, func(tx *ent.Tx) error {
 			for i := first; i < min(first+100, count); i++ {
@@ -44,18 +48,17 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 				if i >= 10_000 {
 					parent = private.ID
 				}
-				page := Page{ID: fmt.Sprintf("scale_page_%05d", i), SpaceID: parent,
-					Title: fmt.Sprintf("\u8fd0\u884c\u624b\u518c %05d", i), Description: "\u5e94\u7528\u7ef4\u62a4", Markdown: notes,
-					Tags: []string{"\u8fd0\u7ef4", "\u751f\u4ea7"}}
+				tags := []string{"\u8fd0\u7ef4", "\u751f\u4ea7", "Status"}
 				if i == 9876 || i >= 10_000 {
-					page.Markdown += "\n\n\u7279\u4f8b \u91ca\u538b\u66f2\u7ebf and Cernunnos"
+					tags = append(tags, "\u91ca\u538b\u66f2\u7ebf", "Cernunnos")
 				}
-				if err := tx.WikiPage.Create().SetID(page.ID).SetSpaceID(page.SpaceID).SetTitle(page.Title).
-					SetDescription(page.Description).SetTags(page.Tags).SetDocument([]byte(`{"type":"doc","content":[{"type":"paragraph"}]}`)).
-					SetCreatedAt(int64(i)).SetUpdatedAt(int64(i)).Exec(ctx); err != nil {
+				page, err := tx.WikiPage.Create().SetID(fmt.Sprintf("scale_page_%05d", i)).SetSpaceID(parent).
+					SetTitle(fmt.Sprintf("\u8fd0\u884c\u624b\u518c %05d", i)).SetDescription("\u5e94\u7528\u7ef4\u62a4").
+					SetTags(tags).SetDocument(document).SetCreatedAt(int64(i)).SetUpdatedAt(int64(i)).Save(ctx)
+				if err != nil {
 					return err
 				}
-				if err := service.indexPage(ctx, tx, &page); err != nil {
+				if err := indexPage(ctx, tx, page); err != nil {
 					return err
 				}
 			}
@@ -76,7 +79,7 @@ func measureWikiCatalog(t *testing.T, dsn string) {
 	queries := []struct {
 		query string
 		n     int
-	}{{"\u7ef4\u62a4", 20}, {"Status", 20}, {"\u91ca\u538b\u66f2\u7ebf", 1}, {"Cernunnos", 1}, {"\u7f3a\u5931\u6761\u76ee", 0}}
+	}{{"\u7ef4\u62a4", 20}, {"Status", 20}, {"\u91ca\u538b\u66f2\u7ebf", 1}, {"Cernunnos", 1}, {"deployment", 0}, {"\u7f3a\u5931\u6761\u76ee", 0}}
 	for _, check := range queries {
 		var elapsed []time.Duration
 		var cursor string

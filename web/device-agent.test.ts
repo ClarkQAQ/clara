@@ -43,21 +43,25 @@ test('local device availability and Agent access are independent of SSH and of e
   const {DesktopDeviceRow} = await import('./src/connections')
   const render = (online: boolean, enabled: boolean, blocked = false) => renderToStaticMarkup(createElement(DesktopDeviceRow, {
     device: create(DesktopDeviceSchema, {id: 'lab', name: '实验室', platform: 'macos', online, enabled, lastSeenAt: 1700000000000n}),
-    blocked, toggle() {}, revoke() {},
+    blocked, toggle() {}, open() {},
   }))
   const paused = render(true, false)
   expect(paused).toContain('macOS')
   expect(paused).toContain('>在线<')
+  expect(paused).toContain('id="desktop-lab"')
+  expect(paused).toContain('aria-label="重命名 实验室"')
+  expect(paused).not.toContain('disabled=""')
   expect(paused).toContain('aria-label="启用 实验室"')
   expect(paused).not.toContain('checked=""')
   expect(paused).not.toContain('密钥')
   const offline = render(false, true)
   expect(offline).toContain('>离线<')
   expect(offline).toContain('上次在线')
+  expect(offline).toContain('aria-label="重命名 实验室"')
   expect(offline).toContain('checked=""')
   expect(offline).toContain('撤销授权')
   expect(offline).not.toContain('disabled=""')
-  expect(render(true, true, true).match(/disabled=""/g)).toHaveLength(2)
+  expect(render(true, true, true).match(/disabled=""/g)).toHaveLength(3)
 })
 
 test('the home composer sits directly below the greeting without a workspace selector', async () => {
@@ -100,10 +104,12 @@ test('managing another account scopes every connection operation and revokes onl
     await client.deleteDevice({alias: 'lab'})
     await client.createSSHKey({name: 'key'})
     await client.deleteSSHKey({id: 'key-id'})
+    await client.renameDesktopDevice({id: 'desktop-id', name: '实验室'})
     await client.setDesktopDeviceEnabled({id: 'desktop-id', enabled: true})
     await client.revokeSession({id: 'session-id'})
     const own = connectionClient()
     await own.listDevices({})
+    await own.renameDesktopDevice({id: 'my-desktop', name: '工作电脑'})
     await own.revokeSession({id: 'my-session'})
     expect(requests).toEqual([
       ['AdminListDevices', {accountId}],
@@ -113,9 +119,11 @@ test('managing another account scopes every connection operation and revokes onl
       ['AdminDeleteDevice', {accountId, alias: 'lab'}],
       ['AdminCreateSSHKey', {accountId, name: 'key'}],
       ['AdminDeleteSSHKey', {accountId, id: 'key-id'}],
+      ['AdminRenameDesktopDevice', {accountId, id: 'desktop-id', name: '实验室'}],
       ['AdminSetDesktopDeviceEnabled', {accountId, id: 'desktop-id', enabled: true}],
       ['AdminRevokeDesktopDevice', {accountId, sessionId: 'session-id'}],
       ['ListDevices', {}],
+      ['RenameDesktopDevice', {id: 'my-desktop', name: '工作电脑'}],
       ['RevokeSession', {id: 'my-session'}],
     ])
   } finally {

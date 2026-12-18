@@ -74,11 +74,6 @@ func Tags(v string) predicate.IndexDocument {
 	return predicate.IndexDocument(sql.FieldEQ(FieldTags, v))
 }
 
-// Body applies equality check predicate on the "body" field. It's identical to BodyEQ.
-func Body(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldEQ(FieldBody, v))
-}
-
 // SearchName applies equality check predicate on the "search_name" field. It's identical to SearchNameEQ.
 func SearchName(v string) predicate.IndexDocument {
 	return predicate.IndexDocument(sql.FieldEQ(FieldSearchName, v))
@@ -92,11 +87,6 @@ func SearchDescription(v string) predicate.IndexDocument {
 // SearchTags applies equality check predicate on the "search_tags" field. It's identical to SearchTagsEQ.
 func SearchTags(v string) predicate.IndexDocument {
 	return predicate.IndexDocument(sql.FieldEQ(FieldSearchTags, v))
-}
-
-// SearchBody applies equality check predicate on the "search_body" field. It's identical to SearchBodyEQ.
-func SearchBody(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldEQ(FieldSearchBody, v))
 }
 
 // DigestEQ applies the EQ predicate on the "digest" field.
@@ -359,71 +349,6 @@ func TagsContainsFold(v string) predicate.IndexDocument {
 	return predicate.IndexDocument(sql.FieldContainsFold(FieldTags, v))
 }
 
-// BodyEQ applies the EQ predicate on the "body" field.
-func BodyEQ(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldEQ(FieldBody, v))
-}
-
-// BodyNEQ applies the NEQ predicate on the "body" field.
-func BodyNEQ(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldNEQ(FieldBody, v))
-}
-
-// BodyIn applies the In predicate on the "body" field.
-func BodyIn(vs ...string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldIn(FieldBody, vs...))
-}
-
-// BodyNotIn applies the NotIn predicate on the "body" field.
-func BodyNotIn(vs ...string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldNotIn(FieldBody, vs...))
-}
-
-// BodyGT applies the GT predicate on the "body" field.
-func BodyGT(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldGT(FieldBody, v))
-}
-
-// BodyGTE applies the GTE predicate on the "body" field.
-func BodyGTE(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldGTE(FieldBody, v))
-}
-
-// BodyLT applies the LT predicate on the "body" field.
-func BodyLT(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldLT(FieldBody, v))
-}
-
-// BodyLTE applies the LTE predicate on the "body" field.
-func BodyLTE(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldLTE(FieldBody, v))
-}
-
-// BodyContains applies the Contains predicate on the "body" field.
-func BodyContains(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldContains(FieldBody, v))
-}
-
-// BodyHasPrefix applies the HasPrefix predicate on the "body" field.
-func BodyHasPrefix(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldHasPrefix(FieldBody, v))
-}
-
-// BodyHasSuffix applies the HasSuffix predicate on the "body" field.
-func BodyHasSuffix(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldHasSuffix(FieldBody, v))
-}
-
-// BodyEqualFold applies the EqualFold predicate on the "body" field.
-func BodyEqualFold(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldEqualFold(FieldBody, v))
-}
-
-// BodyContainsFold applies the ContainsFold predicate on the "body" field.
-func BodyContainsFold(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldContainsFold(FieldBody, v))
-}
-
 // SearchNameEQ applies the EQ predicate on the "search_name" field.
 func SearchNameEQ(v string) predicate.IndexDocument {
 	return predicate.IndexDocument(sql.FieldEQ(FieldSearchName, v))
@@ -617,71 +542,6 @@ func SearchTagsEqualFold(v string) predicate.IndexDocument {
 // SearchTagsContainsFold applies the ContainsFold predicate on the "search_tags" field.
 func SearchTagsContainsFold(v string) predicate.IndexDocument {
 	return predicate.IndexDocument(sql.FieldContainsFold(FieldSearchTags, v))
-}
-
-// SearchBodyEQ applies the EQ predicate on the "search_body" field.
-func SearchBodyEQ(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldEQ(FieldSearchBody, v))
-}
-
-// SearchBodyNEQ applies the NEQ predicate on the "search_body" field.
-func SearchBodyNEQ(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldNEQ(FieldSearchBody, v))
-}
-
-// SearchBodyIn applies the In predicate on the "search_body" field.
-func SearchBodyIn(vs ...string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldIn(FieldSearchBody, vs...))
-}
-
-// SearchBodyNotIn applies the NotIn predicate on the "search_body" field.
-func SearchBodyNotIn(vs ...string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldNotIn(FieldSearchBody, vs...))
-}
-
-// SearchBodyGT applies the GT predicate on the "search_body" field.
-func SearchBodyGT(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldGT(FieldSearchBody, v))
-}
-
-// SearchBodyGTE applies the GTE predicate on the "search_body" field.
-func SearchBodyGTE(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldGTE(FieldSearchBody, v))
-}
-
-// SearchBodyLT applies the LT predicate on the "search_body" field.
-func SearchBodyLT(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldLT(FieldSearchBody, v))
-}
-
-// SearchBodyLTE applies the LTE predicate on the "search_body" field.
-func SearchBodyLTE(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldLTE(FieldSearchBody, v))
-}
-
-// SearchBodyContains applies the Contains predicate on the "search_body" field.
-func SearchBodyContains(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldContains(FieldSearchBody, v))
-}
-
-// SearchBodyHasPrefix applies the HasPrefix predicate on the "search_body" field.
-func SearchBodyHasPrefix(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldHasPrefix(FieldSearchBody, v))
-}
-
-// SearchBodyHasSuffix applies the HasSuffix predicate on the "search_body" field.
-func SearchBodyHasSuffix(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldHasSuffix(FieldSearchBody, v))
-}
-
-// SearchBodyEqualFold applies the EqualFold predicate on the "search_body" field.
-func SearchBodyEqualFold(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldEqualFold(FieldSearchBody, v))
-}
-
-// SearchBodyContainsFold applies the ContainsFold predicate on the "search_body" field.
-func SearchBodyContainsFold(v string) predicate.IndexDocument {
-	return predicate.IndexDocument(sql.FieldContainsFold(FieldSearchBody, v))
 }
 
 // HasBlob applies the HasEdge predicate on the "blob" edge.

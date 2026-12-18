@@ -1,13 +1,15 @@
 import type { KnowledgeSelection } from './knowledge-api'
 import type { ComposerChat, ComposerContent, QueuedMessage } from './rpc/cloud/v1/conversations_pb'
-import type { Skill } from './rpc/cloud/v1/workspace_pb'
+import type { ComposerDevice, Skill } from './rpc/cloud/v1/workspace_pb'
 
 export type SkillReference = Pick<Skill, 'name' | 'path'> & Partial<Pick<Skill, 'entryId' | 'description' | 'packName'>>
 export type ChatReference = Pick<ComposerChat, 'conversationId' | 'title'>
+export type DeviceReference = Pick<ComposerDevice, 'kind' | 'id' | 'name'>
 export type InlineReferencePart =
   | {case: 'skill'; value: SkillReference}
   | {case: 'wiki'; value: KnowledgeSelection}
   | {case: 'chat'; value: ChatReference}
+  | {case: 'device'; value: DeviceReference}
 export type InlinePart = {case: 'text'; value: string} | InlineReferencePart
 
 export function isInlinePart(part: unknown): part is InlinePart {
@@ -17,6 +19,8 @@ export function isInlinePart(part: unknown): part is InlinePart {
   if (!value || typeof value !== 'object') return false
   if (part.case === 'chat') return 'conversationId' in value && typeof value.conversationId === 'string' &&
     'title' in value && typeof value.title === 'string'
+  if (part.case === 'device') return 'kind' in value && (value.kind === 'ssh' || value.kind === 'desktop') &&
+    'id' in value && typeof value.id === 'string' && 'name' in value && typeof value.name === 'string'
   if ('description' in value && typeof value.description !== 'string') return false
   if (part.case === 'skill') return 'path' in value && typeof value.path === 'string' &&
     'name' in value && typeof value.name === 'string' && (!('entryId' in value) || typeof value.entryId === 'string') &&
@@ -28,7 +32,7 @@ export function isInlinePart(part: unknown): part is InlinePart {
 
 export function inlineLabel(part: InlinePart): string {
   if (part.case === 'text') return part.value
-  if (part.case === 'skill') return part.value.name
+  if (part.case === 'skill' || part.case === 'device') return part.value.name
   if (part.case === 'chat') return part.value.title
   return part.value.title || (part.value.pageId ? 'Wiki 页面' : 'Wiki 空间')
 }
@@ -60,6 +64,9 @@ export function readParts(content: ComposerContent): InlinePart[] {
     else if (value.case === 'chat') {
       const {conversationId, title} = value.value
       result.push({case: 'chat', value: {conversationId, title}})
+    } else if (value.case === 'device') {
+      const {kind, id, name} = value.value
+      result.push({case: 'device', value: {kind, id, name}})
     } else if (value.case === 'wiki') {
       const {spaceId, pageId, title, spaceName, description} = value.value
       result.push({case: 'wiki', value: {spaceId, pageId, title, spaceName, description}})

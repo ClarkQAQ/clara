@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
-type KnowledgeDockAnchor = 'bottom-left' | 'bottom-center' | 'bottom-right'
+type DockCorner = 'bottom-left' | 'bottom-right'
+type KnowledgeDockAnchor = DockCorner | 'bottom-center'
+type BubblePreference = {key: string; minimized: boolean; corner?: DockCorner}
 
 type DockPosition = {id: KnowledgeDockAnchor; label: string}
 type Point = {x: number; y: number}
@@ -25,7 +27,6 @@ const widePositions: DockPosition[] = [
   centerPosition,
   {id:'bottom-right', label:'右下角'},
 ]
-const compactPositions = [centerPosition]
 
 function storageKey(accountId: string) {
   return 'clara.knowledge-dock.anchor.' + accountId
@@ -39,6 +40,38 @@ function readAnchor(accountId: string): KnowledgeDockAnchor {
     return centerPosition.id
   }
 }
+
+function readBubble(key: string): BubblePreference {
+  try {
+    const value = key && JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (value?.corner === 'bottom-left' || value?.corner === 'bottom-right') {
+      return {key, minimized: value.minimized === true, corner: value.corner}
+    }
+  } catch {
+    // Ignore an unreadable preference.
+  }
+  return {key, minimized: false}
+}
+
+export function useKnowledgeDockBubble(accountId: string, dock: boolean) {
+  const key = dock ? 'clara.knowledge-dock.bubble.' + accountId : ''
+  const [stored, setStored] = useState(() => readBubble(key))
+  if (stored.key !== key) setStored(readBubble(key))
+
+  function save(minimized: boolean, corner: DockCorner) {
+    if (!key) return
+    setStored({key, minimized, corner})
+    try {
+      localStorage.setItem(key, JSON.stringify({minimized, corner}))
+    } catch {
+      // Keep the preference in memory.
+    }
+  }
+
+  return {...stored, save}
+}
+
+export type KnowledgeDockBubble = ReturnType<typeof useKnowledgeDockBubble>
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
@@ -75,11 +108,11 @@ function draggedPosition(geometry: Geometry, offset: Point, pointer: Point): Poi
   }
 }
 
-function nearestAnchor({left, width, dockWidth}: Geometry, x: number): KnowledgeDockAnchor {
+export function nearestDockAnchor({left, width, dockWidth}: Pick<Geometry, 'left' | 'width' | 'dockWidth'>, x: number, minimized: boolean): KnowledgeDockAnchor {
   const travel = width - dockWidth
-  if (travel <= 0) return centerPosition.id
-  const nearestIndex = Math.round(((x - left) / travel) * (widePositions.length - 1))
-  return widePositions[nearestIndex].id
+  const fraction = travel > 0 ? (x - left) / travel : 0.5
+  if (minimized) return fraction < 0.5 ? 'bottom-left' : 'bottom-right'
+  return widePositions[Math.round(fraction * (widePositions.length - 1))].id
 }
 
 function positionAtAnchor(geometry: Geometry | undefined, anchor: KnowledgeDockAnchor): CSSProperties {
@@ -91,7 +124,7 @@ function positionAtAnchor(geometry: Geometry | undefined, anchor: KnowledgeDockA
   return {left:geometry ? left + geometry.width / 2 : '50%', bottom, transform:'translateX(-50%)'}
 }
 
-export function useKnowledgeDockPosition(accountId: string) {
+export function useKnowledgeDockPosition(accountId: string, bubble: KnowledgeDockBubble) {
   const workspaceRef = useRef<HTMLDivElement>(null)
   const dockRef = useRef<HTMLElement>(null)
   const drag = useRef<Drag>(null)
@@ -101,9 +134,12 @@ export function useKnowledgeDockPosition(accountId: string) {
   const [preference,setPreference] = useState(() => ({accountId, anchor:readAnchor(accountId)}))
   const preferred = preference.accountId === accountId ? preference.anchor : readAnchor(accountId)
   const compact = (geometry?.width ?? window.innerWidth) < compactWidth
-  const anchor = compact ? centerPosition.id : preferred
-  const positions = compact ? compactPositions : widePositions
-  const position = !compact && pointer && geometry && drag.current ? draggedPosition(geometry, drag.current.offset, pointer) : undefined
+  const panelAnchor = compact ? centerPosition.id : preferred
+  const corner = bubble.corner ?? (panelAnchor === 'bottom-left' ? 'bottom-left' : 'bottom-right')
+  const anchor = bubble.minimized ? corner : panelAnchor
+  const positions = compact ? [] : widePositions
+  const canDrag = bubble.minimized || !compact
+  const position = canDrag && pointer && geometry && drag.current ? draggedPosition(geometry, drag.current.offset, pointer) : undefined
   const positionStyle: CSSProperties = {
     maxWidth:geometry?.width ?? '100%',
     maxHeight:geometry?.height ?? '100%',
@@ -111,6 +147,10 @@ export function useKnowledgeDockPosition(accountId: string) {
   }
 
   function selectPosition(next: KnowledgeDockAnchor) {
+    if (bubble.minimized) {
+      if (next !== centerPosition.id) bubble.save(true, next)
+      return
+    }
     setPreference({accountId, anchor:next})
     try {
       localStorage.setItem(storageKey(accountId), next)
@@ -129,13 +169,14 @@ export function useKnowledgeDockPosition(accountId: string) {
   }
 
   useLayoutEffect(() => {
+    stopDrag()
     const workspace = workspaceRef.current
     const dock = dockRef.current
     if (!workspace || !dock) return
     function update() {
       if (!workspace || !dock) return
       const next = measure(workspace, dock)
-      if (next.width < compactWidth) stopDrag()
+      if (!bubble.minimized && next.width < compactWidth) stopDrag()
       setGeometry(previous => sameGeometry(previous, next) ? previous : next)
     }
     function cancel(event: KeyboardEvent) {
@@ -162,10 +203,10 @@ export function useKnowledgeDockPosition(accountId: string) {
       viewport?.removeEventListener('resize', update)
       viewport?.removeEventListener('scroll', update)
     }
-  }, [])
+  }, [bubble.key, bubble.minimized])
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (compact || !event.isPrimary || event.button !== 0 || drag.current || !dockRef.current) return
+    if (!canDrag || !event.isPrimary || event.button !== 0 || drag.current || !dockRef.current) return
     const panel = dockRef.current.getBoundingClientRect()
     const handle = event.currentTarget
     draggedClick.current = false
@@ -193,9 +234,9 @@ export function useKnowledgeDockPosition(accountId: string) {
     const dock = dockRef.current
     if (current.moved && workspace && dock) {
       const latest = measure(workspace, dock)
-      if (latest.width >= compactWidth) {
+      if (bubble.minimized || latest.width >= compactWidth) {
         const finalPosition = draggedPosition(latest, current.offset, {x:event.clientX, y:event.clientY})
-        selectPosition(nearestAnchor(latest, finalPosition.x))
+        selectPosition(nearestDockAnchor(latest, finalPosition.x, bubble.minimized))
       }
     }
     stopDrag()
@@ -213,6 +254,7 @@ export function useKnowledgeDockPosition(accountId: string) {
 
   return {
     workspaceRef, dockRef, anchor, positions, selectPosition, dragging:!!position, positionStyle, consumeDragClick,
+    setMinimized: (minimized: boolean) => bubble.save(minimized, corner),
     bottomSpace: (geometry?.dockHeight ?? 0) + (geometry?.bottom ?? 0),
     handleProps:{onPointerDown, onPointerMove, onPointerUp, onPointerCancel:cancelPointer, onLostPointerCapture:cancelPointer},
   }

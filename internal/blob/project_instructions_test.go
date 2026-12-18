@@ -134,13 +134,16 @@ func TestProjectInstructionsSearchSkipsLegacyOrphan(t *testing.T) {
 		t.Fatal(err)
 	}
 	roots := []SearchRoot{{Account: "one", Scope: ProjectInstructions, Path: name, Virtual: name}}
-	if page, err := store.SearchNodes(ctx, "one", roots, query, "", 10); err != nil || len(page.Hits) != 1 {
+	if page, err := store.SearchNodes(ctx, "one", roots, query, "", 10); err != nil || len(page.Hits) != 0 {
+		t.Fatalf("rule body was indexed: %+v, %v", page, err)
+	}
+	if page, err := store.SearchNodes(ctx, "one", roots, id, "", 10); err != nil || len(page.Hits) != 1 {
 		t.Fatalf("owned rules search: %+v, %v", page, err)
 	}
 	if err := database.SidebarGroup.DeleteOneID(id).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if page, err := store.SearchNodes(ctx, "one", roots, query, "", 10); err != nil || len(page.Hits) != 0 {
+	if page, err := store.SearchNodes(ctx, "one", roots, id, "", 10); err != nil || len(page.Hits) != 0 {
 		t.Fatalf("orphan visible in indexed search: %+v, %v", page, err)
 	}
 	if entries, err := scope.Search(ctx, "one", "/", id); err != nil || len(entries) != 0 {

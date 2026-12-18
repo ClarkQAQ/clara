@@ -1,13 +1,18 @@
 package device
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
+	"clara/internal/apperror"
 	"clara/internal/auth"
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/account"
 	"clara/internal/db/ent/desktopdevice"
 	"clara/internal/db/ent/session"
 	"clara/pkg/appwire"
@@ -65,12 +70,15 @@ func (s *Service) Desktops(ctx context.Context, account string) ([]Desktop, erro
 	if s == nil {
 		return nil, nil
 	}
-	rows, err := s.DB.DesktopDevice.Query().Where(desktopdevice.AccountIDEQ(account)).
-		Order(desktopdevice.ByName(), desktopdevice.ByDeviceID()).All(ctx)
+	return s.listDesktops(ctx, s.DB.Client, account)
+}
+
+func (s *Service) listDesktops(ctx context.Context, client *ent.Client, account string) ([]Desktop, error) {
+	rows, err := client.DesktopDevice.Query().Where(desktopdevice.AccountIDEQ(account)).All(ctx)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	logins, err := s.DB.Session.Query().Where(session.AccountIDEQ(account), session.DesktopEQ(true)).
+	logins, err := client.Session.Query().Where(session.AccountIDEQ(account), session.DesktopEQ(true)).
 		Select(session.FieldID, session.FieldClientID, session.FieldPlatform).All(ctx)
 	if err != nil {
 		return nil, err
@@ -85,14 +93,35 @@ func (s *Service) Desktops(ctx context.Context, account string) ([]Desktop, erro
 		if login == nil {
 			continue
 		}
-		item := Desktop{ID: row.DeviceID, Name: row.Name, LastSeenAt: row.LastSeenAt, Enabled: row.Enabled,
+		item := Desktop{ID: row.DeviceID, Name: cmp.Or(row.CustomName, row.Name), LastSeenAt: row.LastSeenAt, Enabled: row.Enabled,
 			SessionID: login.ID, Platform: login.Platform}
 		if l := s.desktops.lookup(desktopKey{account, row.DeviceID}); l != nil && l.session == login.ID {
 			item.Online, item.Home, item.Shell = true, l.hello.Home, l.hello.Shell
 		}
 		list = append(list, item)
 	}
+	slices.SortFunc(list, func(a, b Desktop) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+	})
 	return list, nil
+}
+
+func (s *Service) RenameDesktop(ctx context.Context, accountID, id, name string) error {
+	name = auth.NormalizeDesktopName(name)
+	if name == "" || utf8.RuneCountInString(name) > auth.DesktopNameLimit {
+		return apperror.Wrap(ErrInvalid, "desktop_name_invalid", "Device names must contain 1 to 80 characters.", nil)
+	}
+	details := map[string]any{"device_id": id, "name": name}
+	return s.change(ctx, accountID, "account.desktop.rename", details, func(tx *ent.Tx) error {
+		n, err := tx.DesktopDevice.Update().Where(
+			desktopdevice.AccountIDEQ(accountID), desktopdevice.DeviceIDEQ(id),
+			desktopdevice.HasAccountWith(account.HasSessionsWith(session.DesktopEQ(true), session.ClientIDEQ(id))),
+		).SetCustomName(name).Save(ctx)
+		if err == nil && n == 0 {
+			return &ent.NotFoundError{}
+		}
+		return err
+	})
 }
 
 func (s *Service) SetDesktopEnabled(ctx context.Context, account, id string, enabled bool) error {

@@ -162,6 +162,7 @@ const reasonMessages: Record<string, string> = {
   trusted_device_unavailable: '当前会话无法信任此设备',
   delegated_session_forbidden: '当前会话无权执行此操作',
   device_offline: '此设备当前离线',
+  desktop_name_invalid: '设备名称须为 1 至 80 个字符',
   desktop_unavailable: '暂时无法访问此设备',
   last_login_method: '账号至少要保留一种登录方式',
   email_change_unavailable: '站点尚未配置邮箱换绑',
@@ -393,6 +394,10 @@ function isNetworkError(error: unknown) {
 }
 
 export function reasonMessage(reason: string, params?: Record<string, string>) {
+  if (reason === 'device_reference_unavailable') {
+    const device = params?.name ? '设备「' + params.name + '」' : '引用的设备'
+    return device + '不可用，请恢复连接或移除引用。'
+  }
   const field = params?.field
   if (reason === 'duration_invalid' && field && Object.hasOwn(durationFields, field)) {
     return `${durationFields[field]}须为带单位的正数`

@@ -599,6 +599,7 @@ message ComposerPart {
     Skill skill = 2;
     ComposerWiki wiki = 3;
     ComposerChat chat = 4;
+    ComposerDevice device = 5;
   }
 }
 
@@ -615,6 +616,19 @@ message ComposerWiki {
   string title = 3;
   string description = 4;
   string space_name = 5;
+}
+
+message ResolveComposerReferencesRequest {
+  // Library IDs of selected skills, pages and spaces.
+  repeated string entry_ids = 1;
+  // Virtual manifest paths of older skill references without a library ID.
+  repeated string skill_paths = 2;
+}
+
+// Only available references are included. Match skills by ID or path and Wiki items by space and page ID.
+message ResolveComposerReferencesResponse {
+  repeated Skill skills = 1;
+  repeated ComposerWiki wiki = 2;
 }
 
 // A skill the user selected to load when sending a message.

@@ -1,6 +1,7 @@
 package blob
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -11,7 +12,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"time"
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/account"
@@ -57,8 +57,8 @@ type LibraryEntry struct {
 	PageID         string `json:"pageId,omitempty"`
 }
 type LibraryFilter struct {
-	ParentID, Kind, Category, Query, Owner, Source, View, Cursor string
-	FoldersOnly, AttachmentsOnly                                 bool
+	ParentID, Kind, Category, Query, Owner, Source, View, Sort, Cursor string
+	FoldersOnly, AttachmentsOnly                                       bool
 }
 type LibraryPage struct {
 	Entries    []LibraryEntry `json:"entries"`
@@ -177,9 +177,7 @@ func (a libraryAccess) describe(ctx context.Context, c *ent.Client, rows []*ent.
 	result := make([]LibraryEntry, 0, len(rows))
 	for _, r := range rows {
 		item := LibraryEntry{Hidden: r.LibraryHidden, ID: r.PublicID, ParentID: "root", Kind: r.LibraryKind, Name: r.LibraryName, Path: string(r.Path), Scope: Scope(r.Kind), Source: r.LibrarySource, OwnerID: r.AccountID, Role: "owner", CreatedAt: r.CreatedAt, ModifiedAt: r.ModifiedAt, Favorite: fav[r.ID], SpaceID: r.LibrarySpaceID, PageID: r.LibraryPageID}
-		if item.Scope == Index {
-			_, item.Title, _, _ = documentMetadata(r.SearchText)
-		}
+		item.Title = libraryTitle(r)
 		if r.Edges.Account != nil {
 			if item.Scope == Space && r.AccountID != a.actor {
 				item.OwnerName = sharedFileOwnerName(r.Edges.Account)
@@ -273,41 +271,7 @@ func (s *Store) LibraryEntry(ctx context.Context, actor, id string) (LibraryEntr
 type libraryCursor struct {
 	Key      string
 	Time, ID int64
-	OpenedAt int64 `json:",omitempty"`
-	Favorite int64 `json:",omitempty"`
-}
-
-const (
-	recommendationOpenedAt = "recommendation_opened_at"
-	recommendationFavorite = "recommendation_favorite"
-)
-
-func orderLibraryRecommendations(sel *sql.Selector, actor string, position libraryCursor) {
-	bookmark := sql.Dialect(sel.Dialect()).Table(librarybookmark.Table)
-	modifiedAt, id := sel.C(file.FieldModifiedAt), sel.C(file.FieldID)
-	sel.LeftJoin(bookmark).OnP(sql.And(sql.ColumnsEQ(bookmark.C(librarybookmark.FieldNodeID), id), sql.EQ(bookmark.C(librarybookmark.FieldAccountID), actor)))
-	openedAt := sql.Expr(fmt.Sprintf("COALESCE(%s, 0)", bookmark.C(librarybookmark.FieldOpenedAt)))
-	favorite := sql.Expr(fmt.Sprintf("CASE WHEN %s THEN CAST(1 AS BIGINT) ELSE CAST(0 AS BIGINT) END", bookmark.C(librarybookmark.FieldFavorite)))
-	sel.AppendSelectExprAs(openedAt, recommendationOpenedAt).AppendSelectExprAs(favorite, recommendationFavorite)
-	sel.OrderBy(sql.Desc(recommendationOpenedAt), sql.Desc(recommendationFavorite), sql.Desc(modifiedAt), sql.Desc(id))
-	if position.ID > 0 {
-		sel.Where(sql.P(func(b *sql.Builder) {
-			b.WriteByte('(').Join(openedAt).Comma().Join(favorite).Comma().Ident(modifiedAt).Comma().Ident(id)
-			b.WriteString(") < (").Arg(position.OpenedAt).Comma().Arg(position.Favorite).Comma().Arg(position.Time).Comma().Arg(position.ID).WriteByte(')')
-		}))
-	}
-}
-
-func recommendationValue(row *ent.File, field string) (int64, error) {
-	value, err := row.Value(field)
-	if err != nil {
-		return 0, err
-	}
-	rank, ok := value.(int64)
-	if !ok {
-		return 0, fmt.Errorf("unexpected recommendation value %s of type %T", field, value)
-	}
-	return rank, nil
+	Name     string `json:",omitempty"`
 }
 
 func applyLibrarySearch(q *ent.FileQuery, query string) {
@@ -354,7 +318,11 @@ func (s *Store) SearchLibrarySpaces(ctx context.Context, actor, spaceID, query, 
 
 func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, spaceID string, size int) (LibraryPage, error) {
 	res := LibraryPage{Entries: []LibraryEntry{}}
-	if size < 1 || size > 50 || !slices.Contains([]string{"", "mine", "shared"}, f.Owner) || !slices.Contains([]string{"", "recommended", "favorites", "all"}, f.View) || len(f.Query) > 512 {
+	if f.Sort == "" {
+		f.Sort = "modified"
+	}
+	if size < 1 || size > 50 || len(f.Query) > 512 || !slices.Contains([]string{"", "mine", "shared"}, f.Owner) ||
+		!slices.Contains([]string{"", "favorites", "all"}, f.View) || !slices.Contains([]string{"modified", "natural"}, f.Sort) {
 		return res, fs.ErrInvalid
 	}
 	var categoryKinds []string
@@ -386,8 +354,16 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	f.Cursor = ""
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprint(actor, f, spaceID))))
 	if cursor != "" {
+		maxLength := 512
+		if f.Sort == "natural" {
+			// A 4096-byte filename can expand sixfold in JSON before base64 encoding.
+			maxLength += base64.RawURLEncoding.EncodedLen(4096 * 6)
+		}
+		if len(cursor) > maxLength {
+			return res, fs.ErrInvalid
+		}
 		data, err := base64.RawURLEncoding.DecodeString(cursor)
-		if len(cursor) > 512 || err != nil || json.Unmarshal(data, &position) != nil || position.Key != key || position.ID <= 0 {
+		if err != nil || json.Unmarshal(data, &position) != nil || position.Key != key || position.ID <= 0 {
 			return res, fs.ErrInvalid
 		}
 	}
@@ -397,7 +373,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 		if err != nil {
 			return err
 		}
-		filtered := f.Query != "" || f.Kind != "" || len(categoryKinds) != 0 || f.Source != "" || f.Owner != "" || f.View == "favorites" || f.View == "recommended"
+		filtered := f.Query != "" || f.Kind != "" || len(categoryKinds) != 0 || f.Source != "" || f.Owner != "" || f.View == "favorites"
 		inFolder := f.ParentID != "" && f.ParentID != "root"
 		root := !filtered && !inFolder
 		q := a.base(c, f.Owner, root)
@@ -453,11 +429,12 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 				sel.Where(sql.In(sel.C(file.FieldID), b.Select(t.C(librarybookmark.FieldNodeID)).From(t).Where(sql.And(sql.EQ(t.C(librarybookmark.FieldAccountID), actor), sql.EQ(t.C(librarybookmark.FieldFavorite), true)))))
 			})
 		}
-		// Recent openings and favorites take priority on the recommendation shelf.
-		if f.View == "recommended" {
-			q.Modify(func(sel *sql.Selector) {
-				orderLibraryRecommendations(sel, actor, position)
-			})
+		if f.Sort == "natural" {
+			q.Order(ent.Asc(file.FieldLibrarySortKey), ent.Asc(file.FieldID))
+			if position.ID > 0 {
+				sortKey := librarySortKey(position.Name)
+				q.Where(file.Or(file.LibrarySortKeyGT(sortKey), file.And(file.LibrarySortKeyEQ(sortKey), file.IDGT(position.ID))))
+			}
 		} else {
 			q.Order(ent.Desc(file.FieldModifiedAt), ent.Desc(file.FieldID))
 			if position.ID > 0 {
@@ -472,15 +449,8 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 			rows = rows[:size]
 			last := rows[size-1]
 			next := libraryCursor{Key: key, Time: last.ModifiedAt, ID: last.ID}
-			if f.View == "recommended" {
-				next.OpenedAt, err = recommendationValue(last, recommendationOpenedAt)
-				if err != nil {
-					return err
-				}
-				next.Favorite, err = recommendationValue(last, recommendationFavorite)
-				if err != nil {
-					return err
-				}
+			if f.Sort == "natural" {
+				next.Name = cmp.Or(libraryTitle(last), last.LibraryName)
 			}
 			data, _ := json.Marshal(next)
 			res.NextCursor = base64.RawURLEncoding.EncodeToString(data)
@@ -490,7 +460,7 @@ func (s *Store) libraryList(ctx context.Context, actor string, f LibraryFilter, 
 	})
 	return res, err
 }
-func (s *Store) LibraryMark(ctx context.Context, actor, id string, favorite *bool) error {
+func (s *Store) SetLibraryFavorite(ctx context.Context, actor, id string, favorite bool) error {
 	return s.writeAccount(ctx, actor, false, func(tx *ent.Tx) error {
 		_, err := s.LibraryEntryTx(ctx, tx, actor, id)
 		if err != nil {
@@ -500,11 +470,12 @@ func (s *Store) LibraryMark(ctx context.Context, actor, id string, favorite *boo
 		if err != nil {
 			return err
 		}
-		builder := tx.LibraryBookmark.Create().SetAccountID(actor).SetNodeID(n)
-		if favorite != nil {
-			return builder.SetFavorite(*favorite).OnConflictColumns(librarybookmark.FieldAccountID, librarybookmark.FieldNodeID).UpdateFavorite().Exec(ctx)
+		if !favorite {
+			_, err := tx.LibraryBookmark.Delete().Where(librarybookmark.AccountIDEQ(actor), librarybookmark.NodeIDEQ(n)).Exec(ctx)
+			return err
 		}
-		return builder.SetOpenedAt(time.Now().UnixMilli()).OnConflictColumns(librarybookmark.FieldAccountID, librarybookmark.FieldNodeID).UpdateOpenedAt().Exec(ctx)
+		return tx.LibraryBookmark.Create().SetAccountID(actor).SetNodeID(n).SetFavorite(true).
+			OnConflictColumns(librarybookmark.FieldAccountID, librarybookmark.FieldNodeID).UpdateFavorite().Exec(ctx)
 	})
 }
 func (s *Store) libraryViewTx(ctx context.Context, tx *ent.Tx, actor, id string) (LibraryEntry, error) {

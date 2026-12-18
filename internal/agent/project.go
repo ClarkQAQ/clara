@@ -126,7 +126,7 @@ func (s *Service) RebaseProjectContext(ctx context.Context, tx *ent.Tx, id strin
 		} else if root != "" && row.ComposerContent != nil {
 			body = row.ComposerContent.Text()
 		}
-		body = withConversationReferences(body, row.ComposerContent)
+		body = withComposerReferences(body, row.ComposerContent)
 		body = withHistoryQuote(body, row)
 		bytes += len(body) + messageFilesSize(files[row.Key])
 		if bytes > 1<<20 && len(history) > 0 {

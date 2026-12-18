@@ -27,7 +27,7 @@ import { assertPasskey, passkeyError, supportsPasskeys, type SecurityReturn } fr
 import { NostrDialog, nostrLogin } from './nostr-auth'
 import { PageHeading, SettingRow, SettingsGroup } from './settings-components'
 import { ManagementNavigation, settingsNavGroups, settingsTitle } from './settings-navigation'
-import { isManagementPath, isSecuritySubpage, isBillingSection, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath, type SettingsSection } from './settings-route'
+import { deviceSettingsPath, isManagementPath, isSecuritySubpage, isBillingSection, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath, type SettingsSection } from './settings-route'
 import { AppNotices } from './app-notices'
 import { PwaProvider, PwaSettings, usePwaUpdateGuard } from './pwa'
 import { UploadTasksProvider, WorkspaceUploads } from './upload-tasks'
@@ -60,6 +60,7 @@ import { type KnowledgeSelection } from './knowledge-api'
 import { KnowledgeChatTargetContext, fileChatChoices, isKnowledgeChatCandidate, knowledgeChatChoices, knowledgeChatMeta, type KnowledgeChatReference, type KnowledgeChatTarget } from './knowledge-chat-context'
 import { KnowledgeChatWindow } from './knowledge-chat-window'
 import { useKnowledgeDockChat } from './knowledge-dock-chat'
+import { useKnowledgeDockBubble } from './knowledge-dock-position'
 import { refreshKnowledgeDirectory } from './knowledge-data'
 import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute } from './knowledge-route'
 import { applyRuntimeModes, defaultChoice, resolveModelChoice, runtimeMode, runtimeModes, type ModelChoice } from './reasoning'
@@ -76,7 +77,7 @@ import { PreferencesProvider, usePreferences } from './preferences'
 import { claraBrandName, defaultPersonalAgentName, PersonalAgentNameContext, usePersonalAgentName } from './personal-agent-name'
 import { useChatScroll } from './chat-scroll'
 import { ComposerEditor, type ComposerEditorHandle, type ComposerSearch } from './composer-editor'
-import { composerContent, inlineText, legacyParts, queueParts, readParts, referenceError, skillPart, textParts, type InlinePart } from './composer-content'
+import { composerContent, inlineText, legacyParts, queueParts, readParts, referenceError, skillPart, textParts, type DeviceReference, type InlinePart } from './composer-content'
 import { conversationHash, InlineContent, InlineNavigation } from './inline-reference'
 import type { ComposerLibrarySelection } from './composer-library'
 import { useInputActivity } from './use-input-activity'
@@ -329,7 +330,7 @@ type ShellProps = {
   admin?:AdminSection
   openAdmin: (section:AdminSection) => void
   settings?: SettingsSection
-  openSettings: (section: SettingsSection) => void
+  openSettings: (section: SettingsSection, device?: DeviceReference) => void
   leaveManagement: () => void
   openWorkspace: () => void
   spaceRoute?: KnowledgeRoute
@@ -375,7 +376,9 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
   const dockKey = !managementOpen && viewer.id ? 'file:' + viewer.id : dockSpace ? 'space:' + dockSpace : ''
   const dock = !managementOpen && (!!viewer.id || !!dockTarget)
   const {chat: dockChat, update: updateDock, expand: expandDock, select: selectDock} = useKnowledgeDockChat(dockKey, viewer.id ? undefined : spaceRoute?.pageId)
-  const chatOpen = dockKey ? dock && dockChat.expanded : page === 'chat'
+  const dockBubble = useKnowledgeDockBubble(account.id, dock)
+  const chatActive = (page === 'chat' || dock) && !dockBubble.minimized
+  const chatOpen = dockKey ? chatActive && dockChat.expanded : page === 'chat'
   const { conversations, activities, sidebar: projects, ready: workspaceReady,
     notices, foreground, markRead, dismiss, subscribeTimeline, setCurrentChat } = workspace
   const generalSettingsOpen = settings === 'general'
@@ -875,7 +878,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
         else choose('chat', id, opened)
       }
     } catch (reason) {
-      if (!session || temporary.current === session) { report(reason); throw reason }
+      if (!session || temporary.current === session) throw reason
     }
     finally {
       if (dock) updateDock(value => ({...value, sending: false}))
@@ -930,10 +933,10 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
     return true
   }
 
-  function openSetting(value: SettingsSection) {
+  function openSetting(value: SettingsSection, device?: DeviceReference) {
     if (!prepareManagementNavigation()) return
-    openSettings(value)
-    focusPageHeading()
+    openSettings(value, device)
+    if (!device) focusPageHeading()
   }
 
   function openManagement(value: AdminSection) {
@@ -1024,8 +1027,8 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
     }}}
     filePath={filePath} knowledgeContext={knowledgeContext}
     knowledgePending={viewer.id ? !viewer.node || viewer.dirty : dock && !!dockTarget?.dirty}
-    project={dock ? undefined : project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={page === 'chat' || dock}
-    visible={foreground && !drawer && !search && (page === 'chat' || dock)} />
+    project={dock ? undefined : project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={chatActive}
+    visible={foreground && !drawer && !search && chatActive} />
 
   return <PersonalAgentNameContext value={personalAgentName}><SharedClaraFaceProvider><div className={'shell ' + (!sidebar && !managementOpen ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-management={managementOpen || undefined} data-file-view={!!viewer.id || undefined}>
@@ -1140,10 +1143,11 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
       </Suspense>}
       {settings === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
       {viewer.id && <LibraryFileView key={viewer.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
-      <InlineNavigation value={{openSpace, openChat: openReferencedChat, newTab: temporaryMode || !!chat?.temporary}}>
+      <InlineNavigation value={{openSpace, openChat: openReferencedChat, openDevice: device => openSetting('devices', device),
+        newTab: temporaryMode || !!chat?.temporary}}>
       <ComposerEnvironment value={{mobile, visible: foreground && !drawer && !search, asr: !!billing.overview?.rights?.asr?.enabled,
         temporary: !dock && (temporaryMode || !!chat?.temporary), conversationId: chat?.id}}>
-      <KnowledgeChatWindow accountId={account.id} dock={dock} visible={page === 'chat' || dock} target={viewer.id ? undefined : dockTarget} fileId={viewer.id}
+      <KnowledgeChatWindow accountId={account.id} dock={dock} bubble={dockBubble} visible={page === 'chat' || dock} target={viewer.id ? undefined : dockTarget} fileId={viewer.id}
         conversation={dockConversation} chats={dockChats} expanded={dockChat.expanded} expand={expandDock}
         create={() => selectDock('')} select={selectDockChat} openFull={openDockFull}>{dockKey && !dock ? null : chat ?
         <Chat key={dock ? 'dock:' + dockChat.revision + ':' + chat.id : chat.id} conversation={chat} branchSource={branchSource}
@@ -1151,7 +1155,7 @@ function WorkspaceShell({ workspace, account, setAccount, workspaceHash, updateW
           onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
           goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
           catalog={catalog} choice={modelChoice} changeModel={changeModel} modelSave={modelSave} refreshCatalog={refreshCatalog} report={report}
-          project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)} pageActive={page === 'chat' || dock} chatOpen={chatOpen} speechCache={speechCache}
+          project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)} pageActive={chatActive} chatOpen={chatOpen} speechCache={speechCache}
           claraTopbar={mobileClara ? claraTopbar : null} viewPlans={chat.clara ? viewPlans : undefined}
           shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}
           dock={dock} dockPlaceholder={dock ? dockPlaceholder : undefined} filePath={filePath} knowledgeContext={knowledgeContext}
@@ -1236,6 +1240,7 @@ function Composer({ personal = false, onSend, busy, placeholder, stop, stopLabel
   const {parts, attachments, quote, knowledgeContext: restoredKnowledgeContext} = content
   const value = useMemo(() => inlineText(parts), [parts])
   const refError = referenceError(parts)
+  const [deviceError, setDeviceError] = useState<{parts: InlinePart[]; message: string}>()
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
   const modes = runtimeModes(composerPreference, personal)
   const [sending, setSending] = useState(false)
@@ -1595,12 +1600,19 @@ function Composer({ personal = false, onSend, busy, placeholder, stop, stopLabel
     const options: ComposerSubmission = {...draft, knowledgeContext: submission.knowledgeContext, mode, queueAction, queueVersion}
     sendLock.current=true
     inputActivity.clear()
+    setDeviceError(undefined)
     setSending(true)
     try {
       await onSend(value, filePath ? [...new Set([...paths,filePath])] : paths, submission.requestId, options)
       composerDraft.clear(content)
       setConfirmation(undefined)
     } catch (reason) {
+      if (errorReason(reason) === 'device_reference_unavailable') {
+        setDeviceError({parts, message: errorMessage(reason)})
+        setConfirmation(undefined)
+        return
+      }
+      report(reason)
       if (ConnectError.from(reason).code === Code.Aborted || ConnectError.from(reason).code === Code.FailedPrecondition) {
         setConfirmation(undefined)
         if (conversationId) void api.getMessageQueue({id:conversationId}).then(result => {if(result.queue)setQueue?.(result.queue)}).catch(() => {})
@@ -1677,6 +1689,7 @@ function Composer({ personal = false, onSend, busy, placeholder, stop, stopLabel
     {!projectReady && <p className="subtle" role="status">请在项目设置中选择工作文件夹。</p>}
     {blockedProjectInput && <p className="subtle" role="status">请移除工作文件夹以外的资料库文件。</p>}
     {refError && <p className="subtle" role="status">{refError}</p>}
+    {deviceError?.parts === parts && <p className="composer-device-error" role="alert">{deviceError.message}</p>}
     <ComposerEditor ref={input} parts={parts} onChange={parts => composerDraft.edit({parts})}
       label={placeholder} placeholder={inputPlaceholder} hidden={dictating && !value} readOnly={draftLocked}
       smartPunctuation={appearance.smartPunctuation} knowledgeEnabled chatReferences={!environment.temporary} selectionRef={composerDraft.selection}
@@ -1734,6 +1747,7 @@ function Composer({ personal = false, onSend, busy, placeholder, stop, stopLabel
       pickKnowledge={pickKnowledge}
       pickFile={file => addLibraryFiles([file])} projectFolder={projectFolder}
       excludeConversationId={conversationId || composerDraft.cloudCreation?.conversation?.id}
+      pickDevice={value => input.current?.insert([{case: 'device', value}])}
       pickChat={environment.temporary ? undefined : value => input.current?.insert([{case: 'chat', value}])}
       openChat={environment.temporary ? id => window.open('/' + conversationHash(id), '_blank', 'noopener') : undefined}
       upload={()=>{closeActions();uploader.current?.click()}} files={()=>{closeActions();setFilePicker(true)}}
@@ -2178,8 +2192,8 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
     for (const group of turnFiles) {
       for (const id of group.messageIds) knownGroups.set(id, group.groupId)
     }
-    return buildAgentTurnGroups(messages, branchAfterMessageSequence, knownGroups)
-  }, [conversation.clara, branchAfterMessageSequence, messages, turnFiles])
+    return buildAgentTurnGroups(messages, branchAfterMessageSequence, knownGroups, events)
+  }, [conversation.clara, branchAfterMessageSequence, messages, turnFiles, events])
   const turnNavigation = turnGroups && turnGroups.entries.length > 3 ? turnGroups.entries : undefined
   const [turnTarget, setTurnTarget] = useState<string>()
   const turnTargetTimer = useRef<number>(undefined)
@@ -2374,18 +2388,16 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
 
   async function send(text: string, paths: string[], requestId: string, options: ComposerSubmission) {
     const acknowledge = conversation.clara ? startSend() : undefined
-    try {
-      if (modelSave) await modelSave
-      // Wait for the rewrite to own the conversation before submitting the queued message.
-      if (contextRequestRef.current) await contextRequestRef.current.started
-      const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, requestId, attachmentPaths:paths, ...options, modelSelection:choice})
-      if (result.status !== 'removed') {
-        acknowledge?.(result.messageId)
-        if (!conversation.clara && (editableInput || retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()
-      }
-      onActivity?.()
-      if (!conversation.clara) jumpToLatest()
-    } catch (reason) {report(reason); throw reason}
+    if (modelSave) await modelSave
+    // Wait for the rewrite to own the conversation before submitting the queued message.
+    if (contextRequestRef.current) await contextRequestRef.current.started
+    const result = await (conversation.clara ? api.sendClaraMessage : api.sendMessage)({id:conversation.id, text, requestId, attachmentPaths:paths, ...options, modelSelection:choice})
+    if (result.status !== 'removed') {
+      acknowledge?.(result.messageId)
+      if (!conversation.clara && (editableInput || retryTurnId || retryMessageId || turns.some(turn => turn.continueSequence > 0n))) void refreshTimeline()
+    }
+    onActivity?.()
+    if (!conversation.clara) jumpToLatest()
   }
 
   async function rewriteContext(action: ContextAction) {
@@ -2531,6 +2543,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
       const uncertain = uncertainMutation(reason)
       if (!uncertain) editRequest.current = undefined
       if (uncertain || errorReason(reason) === 'retry_stale') void refreshTimeline()
+      if (errorReason(reason) === 'device_reference_unavailable') return errorMessage(reason)
       report(reason)
     } finally {
       retryInFlight.current = false
@@ -2683,6 +2696,10 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
     </>
     if (!conversation.clara) {
       const files = filesByGroup.get(turn.id)
+      const steeringMessages = new Map<string, React.ReactNode>()
+      for (const [key, batch] of turnGroups?.steering.get(turn.id) ?? []) {
+        if (batch.length) steeringMessages.set(key, batch.map(message => renderTimelineMessage(message)))
+      }
       const canRegenerate = canRecover && turn.id === retryTurnId && (turn.state === 'stopped' || turn.state === 'failed' ||
         (!final && turn.state === 'completed' && !!files?.length))
       const action = continueAction ?? (canRegenerate && <button type="button" className="chip turn-retry" disabled={retryDisabled || !!editingInput}
@@ -2692,7 +2709,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
         renderFinal={renderFinal} conversation={conversation.id} notices={notices} report={report}
         epoch={playbackEpoch} animateInitial={liveTurns.has(turn.id)} onReveal={followReveal}
         contextOperationRunning={activeContextOperation?.turnId === turn.id} pendingQuestions={pendingQuestionSequences}
-        files={files} outputs={outputMessagesByTurn.get(turn.id)?.map(message => renderTimelineMessage(message))}
+        files={files} steeringMessages={steeringMessages} outputs={outputMessagesByTurn.get(turn.id)?.map(message => renderTimelineMessage(message))}
         action={action} />
     }
     if (turn.state === 'running') return <TaskRetryStatus key={turn.id} events={group} />
@@ -2848,11 +2865,12 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
       ? () => void regenerate(message.id === retryMessageId ? {case: 'messageId', value: message.id} : {case: 'turnId', value: message.turnId})
       : undefined
     const output = isTurnOutput(message)
+    const steering = turn && turnGroups?.steering.get(turn.id)?.get(message.sendKey)?.includes(message)
     const rows = timelineMarkersBefore(message.sequence)
-    if (!output || endOfUnfinished) rows.push(timelineDate(message.id, message.createdAt))
+    if (!steering && (!output || endOfUnfinished)) rows.push(timelineDate(message.id, message.createdAt))
     if (final && !conversation.clara) {
       rows.push(process(turn, message, (draft, reveals, live) => renderTimelineMessage(message, {draft, reveals, retry, live})))
-    } else if (!output) {
+    } else if (!output && !steering) {
       rows.push(renderTimelineMessage(message, {retry}))
     }
     if (endOfUnfinished) rows.push(process(turn))
@@ -3062,12 +3080,13 @@ type MessageEdit = {
   blocked: boolean
   start?: () => void
   cancel: () => void
-  submit: (parts: InlinePart[]) => void
+  submit: (parts: InlinePart[]) => Promise<string | undefined>
 }
 
 function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?: React.ReactNode; cancel: () => void}) {
   const {temporary, conversationId} = React.useContext(ComposerEnvironment)
   const [parts, setParts] = useState(edit.initialParts)
+  const [deviceError, setDeviceError] = useState<string>()
   const [search, setSearch] = useState<ComposerSearch>()
   const input = useRef<ComposerEditorHandle>(null)
   const actions = useRef<ComposerActionsHandle>(null)
@@ -3078,7 +3097,7 @@ function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?: React.
   useLayoutEffect(() => input.current?.focus({preventScroll: true}), [])
   return <form className="message-editor" onSubmit={event => {
     event.preventDefault()
-    if (canSubmit) edit.submit(parts)
+    if (canSubmit) void edit.submit(parts).then(setDeviceError)
   }} onKeyDown={event => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && !edit.busy) {
       event.preventDefault()
@@ -3089,15 +3108,17 @@ function MessageEditor({edit, quote, cancel}: {edit: MessageEdit; quote?: React.
     {quote}
     <InlineNavigation value={{newTab: true}}>
       <ComposerEditor ref={input} label="编辑消息" invalid={tooLong || !!refError} readOnly={edit.busy}
-        parts={parts} onChange={setParts} onSearch={setSearch} knowledgeEnabled chatReferences={!temporary}
+        parts={parts} onChange={value => {setParts(value); setDeviceError(undefined)}} onSearch={setSearch} knowledgeEnabled chatReferences={!temporary}
         onBlur={() => input.current?.closeMenu(true)} onMenuKey={event => actions.current?.keyDown(event) ?? false} />
     </InlineNavigation>
     {search && <ComposerActions ref={actions} priority={search.priority} query={search.query} input={input.current?.dom ?? null}
       close={() => input.current?.closeMenu(false)} dismiss={() => input.current?.closeMenu(true)}
       uploadsDisabled pick={skill => input.current?.insert([skillPart(skill)])}
+      pickDevice={value => input.current?.insert([{case: 'device', value}])}
       excludeConversationId={conversationId} pickChat={temporary ? undefined : value => input.current?.insert([{case: 'chat', value}])}
       pickKnowledge={value => input.current?.insert([{case: 'wiki', value}])} />}
     {refError && <span className="error" role="status">{refError}</span>}
+    {deviceError && <span className="error" role="alert">{deviceError}</span>}
     {tooLong && <span className="error" role="status">消息超过长度限制。</span>}
     <div className="message-editor-actions">
       <button className="chip" type="button" disabled={edit.busy} onClick={cancel}>取消</button>
@@ -3316,14 +3337,14 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, in
   useRetryOnReconnect(!loading && restoreFailure === 'connection' && !pendingGrant.current, retryRestore)
 
   function navigateManagement(destination: string, replace = false) {
-    if (location.pathname !== destination) {
+    if (location.pathname + location.search !== destination) {
       const workspaceReturn = isManagementPath(location.pathname) ? workspaceReturnPath(history.state?.workspaceReturn, location.origin)
         : location.pathname + location.search + location.hash
       const state = {workspaceHash: workspaceHash.current, workspaceReturn}
       if (replace) history.replaceState(state, '', destination)
       else history.pushState(state, '', destination)
     }
-    setPath(destination)
+    setPath(location.pathname)
   }
 
   function returnToWorkspace(replace = false) {
@@ -3521,7 +3542,8 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, in
   if (canonicalPagePath(path) === appPages.desktopAuthorize) return <DesktopAuthorization identity={accountIdentity(account)} mark={<ClaraMark />} />
   return <UploadTasksProvider key={account.id}><Shell account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
-      openAdmin={next=>navigateManagement(adminPath(next))} settings={settings} openSettings={next=>navigateManagement(settingsPath(next))}
+      openAdmin={next=>navigateManagement(adminPath(next))} settings={settings}
+      openSettings={(next, device) => navigateManagement(device ? deviceSettingsPath(device) : settingsPath(next))}
       leaveManagement={leaveManagement} openWorkspace={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
       sharedRoute={sharedRoute} updateSharedStorage={updateSharedStorage}
       calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}

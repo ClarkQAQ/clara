@@ -48,11 +48,17 @@ func TestBackfillLibraryCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := db.File.Update().ClearLibrarySortKey().Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	acceptTestShareLink(t, ctx, s, createTestShareLink(t, ctx, s, folder.ID, ShareViewer))
 	for range 2 {
 		if err := s.BackfillLibraryCatalog(ctx); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if unkeyed, err := db.File.Query().Where(file.LibraryKindNEQ(""), file.LibrarySortKeyIsNil()).Count(ctx); err != nil || unkeyed != 0 {
+		t.Fatalf("missing sort keys after backfill: %d, %v", unkeyed, err)
 	}
 	for _, want := range []LibraryEntry{note, folder, pack, skill} {
 		got, err := s.LibraryEntry(ctx, "one", want.ID)
@@ -64,11 +70,11 @@ func TestBackfillLibraryCatalog(t *testing.T) {
 	if data, err := s.Read(ctx, "one", path); err != nil || string(data) != "Project reference text" {
 		t.Fatalf("content: %q, %v", data, err)
 	}
-	shared, err := s.LibraryList(ctx, "two", LibraryFilter{Category: "documents", Query: "reference", Owner: "shared"})
+	shared, err := s.LibraryList(ctx, "two", LibraryFilter{Category: "documents", Query: "archive", Owner: "shared"})
 	if err != nil || len(shared.Entries) != 1 || shared.Entries[0].ID != note.ID || shared.Entries[0].Role != ShareViewer {
 		t.Fatalf("shared search: %+v, %v", shared, err)
 	}
-	page, err := s.LibraryList(ctx, "one", LibraryFilter{Category: "all", View: "recommended"})
+	page, err := s.LibraryList(ctx, "one", LibraryFilter{Category: "all", Owner: "mine", Sort: "natural"})
 	if err != nil || slices.ContainsFunc(page.Entries, func(node LibraryEntry) bool {
 		return node.ID == hidden.ID || node.Scope == SkillPacks && node.Kind != "skill_pack" || strings.HasPrefix(node.Path, "/.agents")
 	}) {

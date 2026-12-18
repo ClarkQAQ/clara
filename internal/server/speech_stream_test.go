@@ -58,7 +58,7 @@ func TestSpeechStreamForwardsAudioBeforeSynthesisEnds(t *testing.T) {
 				t.Fatal(err)
 			}
 			stream := openSpeechStream(t, ctx, client, request, fixture.token["one"])
-			if frame := readSpeechFrame(t, stream, first); frame.SampleRate != 16000 ||
+			if frame := readSpeechFrame(t, stream, first); frame.SampleRate != 16000 || !frame.WaitForCompletion ||
 				frame.CacheRevision == "" || frame.CacheRevision != speechConfig.Msg.CacheRevision {
 				t.Fatalf("first speech frame = %v, configuration = %v", frame, speechConfig.Msg)
 			}
@@ -70,7 +70,7 @@ func TestSpeechStreamForwardsAudioBeforeSynthesisEnds(t *testing.T) {
 			switch scenario {
 			case "complete":
 				close(sendTail)
-				if frame := readSpeechFrame(t, stream, tail); frame.SampleRate != 0 || frame.CacheRevision != "" {
+				if frame := readSpeechFrame(t, stream, tail); frame.SampleRate != 0 || frame.CacheRevision != "" || frame.WaitForCompletion {
 					t.Fatalf("metadata repeated in tail frame: %v", frame)
 				}
 				requireSpeechStreamEnd(t, stream, 0)
@@ -405,7 +405,7 @@ func TestSpeechChannelPreferencesAndCharges(t *testing.T) {
 		t.Fatal(err)
 	}
 	stream := openSpeechStream(t, ctx, client, request, token)
-	if frame := readSpeechFrame(t, stream, []byte{1, 0}); frame.SampleRate != 24000 || frame.CacheRevision == voices.Msg.CacheRevision {
+	if frame := readSpeechFrame(t, stream, []byte{1, 0}); frame.SampleRate != 24000 || frame.CacheRevision == voices.Msg.CacheRevision || frame.WaitForCompletion {
 		t.Fatalf("voice change did not refresh stream metadata: %v", frame)
 	}
 	requireSpeechStreamEnd(t, stream, 0)

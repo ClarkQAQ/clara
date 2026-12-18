@@ -98,9 +98,25 @@ func TestWikiStorageUsesTheSameDocumentAsCollaboration(t *testing.T) {
 	if _, err := service.StorageStat(ctx, "other", name); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("another account can stat private file: %v", err)
 	}
-	search, err := service.StorageSearch(ctx, "owner", "/", "\u5bcc\u6587\u672c", "", 20)
-	if err != nil || len(search.Hits) != 1 || search.Hits[0].Entry.Path != name {
-		t.Fatalf("indexed file search = %+v, %v", search, err)
+	for _, query := range []string{"\u65b0\u6807\u9898", "\u6d41\u7a0b"} {
+		search, err := service.StorageSearch(ctx, "owner", "/", query, "", 20)
+		if err != nil || len(search.Hits) != 1 || search.Hits[0].Entry.Path != name || search.Hits[0].Snippet != "" {
+			t.Fatalf("metadata search for %q = %+v, %v", query, search, err)
+		}
+	}
+	for _, query := range []string{"\u539f\u59cb\u6807\u9898", "\u65b0\u6b63\u6587", "\u5bcc\u6587\u672c"} {
+		search, err := service.StorageSearch(ctx, "owner", "/", query, "", 20)
+		if err != nil || len(search.Hits) != 0 {
+			t.Fatalf("obsolete title or body matched %q = %+v, %v", query, search, err)
+		}
+		catalog, err := service.Blobs.LibraryList(ctx, "owner", blob.LibraryFilter{Kind: "page", Query: query})
+		if err != nil || len(catalog.Entries) != 0 {
+			t.Fatalf("obsolete title or body in library for %q = %+v, %v", query, catalog, err)
+		}
+	}
+	custom, err := service.Blobs.LibraryList(ctx, "owner", blob.LibraryFilter{Kind: "page", Query: "ready"})
+	if err != nil || len(custom.Entries) != 1 || custom.Entries[0].PageID != page.ID {
+		t.Fatalf("custom metadata after body edit: %+v, %v", custom, err)
 	}
 }
 

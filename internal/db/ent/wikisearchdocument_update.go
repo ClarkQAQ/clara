@@ -42,20 +42,6 @@ func (_u *WikiSearchDocumentUpdate) SetNillableTitleKey(v *string) *WikiSearchDo
 	return _u
 }
 
-// SetBody sets the "body" field.
-func (_u *WikiSearchDocumentUpdate) SetBody(v string) *WikiSearchDocumentUpdate {
-	_u.mutation.SetBody(v)
-	return _u
-}
-
-// SetNillableBody sets the "body" field if the given value is not nil.
-func (_u *WikiSearchDocumentUpdate) SetNillableBody(v *string) *WikiSearchDocumentUpdate {
-	if v != nil {
-		_u.SetBody(*v)
-	}
-	return _u
-}
-
 // Mutation returns the WikiSearchDocumentMutation object of the builder.
 func (_u *WikiSearchDocumentUpdate) Mutation() *WikiSearchDocumentMutation {
 	return _u.mutation
@@ -117,9 +103,6 @@ func (_u *WikiSearchDocumentUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.TitleKey(); ok {
 		_spec.SetField(wikisearchdocument.FieldTitleKey, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Body(); ok {
-		_spec.SetField(wikisearchdocument.FieldBody, field.TypeString, value)
-	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -152,20 +135,6 @@ func (_u *WikiSearchDocumentUpdateOne) SetTitleKey(v string) *WikiSearchDocument
 func (_u *WikiSearchDocumentUpdateOne) SetNillableTitleKey(v *string) *WikiSearchDocumentUpdateOne {
 	if v != nil {
 		_u.SetTitleKey(*v)
-	}
-	return _u
-}
-
-// SetBody sets the "body" field.
-func (_u *WikiSearchDocumentUpdateOne) SetBody(v string) *WikiSearchDocumentUpdateOne {
-	_u.mutation.SetBody(v)
-	return _u
-}
-
-// SetNillableBody sets the "body" field if the given value is not nil.
-func (_u *WikiSearchDocumentUpdateOne) SetNillableBody(v *string) *WikiSearchDocumentUpdateOne {
-	if v != nil {
-		_u.SetBody(*v)
 	}
 	return _u
 }
@@ -260,9 +229,6 @@ func (_u *WikiSearchDocumentUpdateOne) sqlSave(ctx context.Context) (_node *Wiki
 	}
 	if value, ok := _u.mutation.TitleKey(); ok {
 		_spec.SetField(wikisearchdocument.FieldTitleKey, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Body(); ok {
-		_spec.SetField(wikisearchdocument.FieldBody, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &WikiSearchDocument{config: _u.config}

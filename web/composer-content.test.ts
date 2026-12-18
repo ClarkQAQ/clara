@@ -41,3 +41,14 @@ test('only distinct references count towards per-message limits', () => {
   expect(referenceError([...parts, ...parts])).toBeUndefined()
   expect(referenceError([...parts, {case: 'wiki', value: {spaceId: 'two', pageId: '0', title: '同名'}}])).toBeDefined()
 })
+
+test('messages and queued drafts preserve same-name devices and repeated references', () => {
+  const ssh: InlinePart = {case: 'device', value: {kind: 'ssh', id: 'dev', name: 'dev'}}
+  const desktop: InlinePart = {case: 'device', value: {kind: 'desktop', id: 'installation-42', name: 'dev'}}
+  const parts: InlinePart[] = [ssh, {case: 'text', value: ' 和 '}, desktop, ssh]
+  const content = create(ComposerContentSchema, composerContent(parts))
+  expect(readParts(content)).toEqual(parts)
+  const item = create(QueuedMessageSchema, {composerContent: content})
+  expect(queueParts(item)).toEqual(parts)
+  expect(inlineText(queueParts(item))).toBe('dev 和 devdev')
+})

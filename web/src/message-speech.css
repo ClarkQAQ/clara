@@ -3,10 +3,6 @@
   opacity: 1;
 }
 
-.message-speech[aria-disabled='true'] {
-  cursor: wait;
-}
-
 .message-speech .message-speech-stop {
   display: none;
 }

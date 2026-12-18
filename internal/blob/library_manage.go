@@ -427,5 +427,5 @@ func (s *Store) RefreshKnowledgeNode(ctx context.Context, tx *ent.Tx, physical s
 	if err != nil {
 		return err
 	}
-	return s.Scope(Knowledge).updateNodeIndex(ctx, tx, node)
+	return s.Scope(Knowledge).updateNodeIndex(ctx, tx, node, false)
 }

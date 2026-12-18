@@ -27,11 +27,9 @@ func (IndexDocument) Fields() []ent.Field {
 		field.String("name"),
 		field.String("description"),
 		field.String("tags"),
-		field.String("body"),
 		field.String("search_name"),
 		field.String("search_description"),
 		field.String("search_tags"),
-		field.String("search_body"),
 	}
 }
 

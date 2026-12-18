@@ -39,17 +39,15 @@ func TestIndexSearchSharesRootDocuments(t *testing.T) {
 		}
 		return page.Files
 	}
-	for _, term := range []string{"\u957f\u671f\u8bb0\u5fc6", "alpha beta", "\"gamma\"", "design review", "planning", "\u65e5\u7a0b"} {
+	for _, term := range []string{"\u9879\u76ee\u8ba1\u5212", "design review", "planning", "\u65e5\u7a0b"} {
 		hits := search("one", "/", term, 1)
 		item := hits[0]
-		if item.Path != filename || item.Name != "\u9879\u76ee\u8ba1\u5212" || item.Description != "Design review" || len(item.Tags) != 2 || item.Revision == "" {
+		if item.Path != filename || item.Name != "\u9879\u76ee\u8ba1\u5212" || item.Description != "Design review" || len(item.Tags) != 2 || item.Revision == "" || item.Snippet != "" {
 			t.Fatalf("metadata for %q: %+v", term, item)
 		}
 	}
-	search("one", "/", "\u8bb0\u5fc6", 2)
-	search("one", "/", "alpha beta", 1)
-	if after := search("one", "/", "\u957f\u671f\u8bb0\u5fc6", 1)[0]; !strings.Contains(after.Snippet, "\u957f\u671f\u8bb0\u5fc6") {
-		t.Fatalf("missing matching snippet: %+v", after)
+	for _, term := range []string{"\u8bb0\u5fc6", "alpha beta", "\"gamma\"", "Ignored title", "Another topic"} {
+		search("one", "/", term, 0)
 	}
 	for _, move := range []func() error{
 		func() error { return store.Rename(ctx, "one", filename, "/invalid.txt") },
@@ -63,7 +61,8 @@ func TestIndexSearchSharesRootDocuments(t *testing.T) {
 	if err := store.Copy(ctx, "one", filename, duplicate); err != nil {
 		t.Fatal(err)
 	}
-	search("one", "/", "alpha beta", 2)
+	search("one", "/", "planning", 2)
+	search("one", "/", "alpha beta", 0)
 	if err := store.Rename(ctx, "one", filename, "/renamed.md"); err != nil {
 		t.Fatal(err)
 	}
@@ -73,30 +72,33 @@ func TestIndexSearchSharesRootDocuments(t *testing.T) {
 	if err := store.Remove(ctx, "one", "/renamed.md", false); err != nil {
 		t.Fatal(err)
 	}
-	search("one", "/", "alpha beta", 1)
+	search("one", "/", "planning", 1)
 	write("one", duplicate, "+++\r\ntitle = \"Updated metadata\"\r\ndescription = \"Updated description\"\r\ntags = [\"updated\"]\r\n+++\r\nreplacement")
-	search("one", "/", "alpha beta", 0)
-	updated := search("one", "/", "replacement", 1)[0]
+	search("one", "/", "planning", 0)
+	search("one", "/", "replacement", 0)
+	updated := search("one", "/", "updated", 1)[0]
 	if updated.Name != "Updated metadata" || updated.Description != "Updated description" || len(updated.Tags) != 1 || updated.Tags[0] != "updated" {
 		t.Fatalf("TOML metadata not applied: %+v", updated)
 	}
-	search("two", "/", "alpha beta", 1)
-	search("two", "/", "replacement", 0)
+	search("two", "/", "planning", 1)
+	search("two", "/", "updated", 0)
 	if err := store.Remove(ctx, "two", filename, false); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := database.IndexDocument.Query().Where(indexdocument.SearchBodyContains("alpha beta")).Count(ctx); err != nil || count != 0 {
+	if count, err := database.IndexDocument.Query().Where(indexdocument.SearchTagsContains("planning")).Count(ctx); err != nil || count != 0 {
 		t.Fatalf("unreferenced content still indexed: %d %v", count, err)
 	}
 }
 
 func TestIndexPaginationVersionsAndValidation(t *testing.T) {
-	files, _ := testLibrary(t, 1024)
+	const quota = 2048
+	files, _ := testLibrary(t, quota)
 	store := files.Scope(Index)
 	ctx := t.Context()
+	const original = "---\nname: \u8bb0\u5fc6\n---\n"
 	for i := range indexPageSize + 1 {
 		name := fmt.Sprintf("/doc-%03d.md", i)
-		if err := store.Write(ctx, "one", name, []byte("\u8bb0\u5fc6"), 0600, false, false); err != nil {
+		if err := store.Write(ctx, "one", name, []byte(original), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +132,7 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 	}
 	const name = "/doc-000.md"
 	old, revision, err := store.ReadVersion(ctx, "one", name)
-	if err != nil || string(old) != "\u8bb0\u5fc6" || revision == "" {
+	if err != nil || string(old) != original || revision == "" {
 		t.Fatalf("initial revision: %q %q %v", old, revision, err)
 	}
 	unchanged, current, err := store.ReadChanged(ctx, "one", name, revision)
@@ -154,7 +156,7 @@ func TestIndexPaginationVersionsAndValidation(t *testing.T) {
 			t.Fatalf("invalid document %q accepted: %v", input.name, err)
 		}
 	}
-	if err := store.Write(ctx, "one", "/over.md", []byte(strings.Repeat("z", 1025)), 0600, false, false); !errors.Is(err, ErrQuota) {
+	if err := store.Write(ctx, "one", "/over.md", []byte(strings.Repeat("z", quota+1)), 0600, false, false); !errors.Is(err, ErrQuota) {
 		t.Fatalf("account quota bypassed: %v", err)
 	}
 }
@@ -165,7 +167,7 @@ func TestIndexHidesLegacyEntriesAndRejectsDirectoryOperations(t *testing.T) {
 	ctx := t.Context()
 	const visible = "/root.MD"
 	const term = "archiveword"
-	if err := store.Write(ctx, "one", visible, []byte(term), 0600, true, false); err != nil {
+	if err := store.Write(ctx, "one", visible, []byte("---\ntitle: "+term+"\n---\n"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
 	root, err := database.File.Query().Where(file.KindEQ(string(Index)), file.PathEQ([]byte(visible))).Only(ctx)
@@ -235,9 +237,12 @@ func TestIndexSearchContinuesLegacyCursorInPathOrder(t *testing.T) {
 	ctx := t.Context()
 	const term = "\u65c5\u884c\u6e05\u5355"
 	for i := range 2 * indexPageSize {
-		if err := store.Write(ctx, "one", fmt.Sprintf("/low-%03d.md", i), []byte(term), 0600, false, false); err != nil {
+		if err := store.Write(ctx, "one", fmt.Sprintf("/low-%03d.md", i), []byte("---\ndescription: "+term+"\n---\n"), 0600, false, false); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := store.Write(ctx, "one", "/low-body.md", []byte(term), 0600, false, false); err != nil {
+		t.Fatal(err)
 	}
 	const firstRankedPath = "/z-first.md"
 	const secondRankedPath = "/z-second.md"

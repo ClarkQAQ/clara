@@ -13,71 +13,98 @@ import (
 	"clara/internal/db/ent/file"
 )
 
-func TestLibraryRecommendationPagination(t *testing.T) {
+func TestLibrarySortPagination(t *testing.T) {
 	s, db := testLibrary(t, 0)
 	ctx := t.Context()
-	type rankedEntry struct {
-		id, openedAt, favorite, modifiedAt int64
-		publicID                           string
+	type entry struct {
+		id, number, modified int64
+		publicID             string
 	}
-	var ranked []rankedEntry
+	var entries []entry
 	for i := int64(1); i <= 109; i++ {
-		entry := rankedEntry{id: i, modifiedAt: 20 + i%3}
-		switch {
-		case i <= 52:
-			entry.openedAt = 20 + i%2
-			entry.favorite = i % 2
-			entry.modifiedAt = 10
-		case i <= 104:
-			entry.favorite = 1
+		item := entry{id: i, number: 110 - i, modified: i % 3}
+		name := fmt.Sprintf("file-%d.txt", item.number)
+		if item.number == 51 {
+			item.number = 50
+			name = "FILE-50.txt"
 		}
-		name := fmt.Sprintf("file-%03d.txt", i)
 		row, err := db.File.Create().SetID(i).SetAccountID("one").SetLibraryKind("text").SetLibraryName(name).
-			SetPath([]byte("/" + name)).SetMode(0644).SetModifiedAt(entry.modifiedAt).Save(ctx)
+			SetLibrarySortKey(librarySortKey(name)).SetPath([]byte("/" + name)).SetMode(0644).SetModifiedAt(item.modified).Save(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		entry.publicID = row.PublicID
-		if entry.openedAt > 0 || entry.favorite > 0 {
-			if err := db.LibraryBookmark.Create().SetAccountID("one").SetNodeID(i).
-				SetOpenedAt(entry.openedAt).SetFavorite(entry.favorite > 0).Exec(ctx); err != nil {
-				t.Fatal(err)
-			}
-		}
-		ranked = append(ranked, entry)
+		item.publicID = row.PublicID
+		entries = append(entries, item)
 	}
-	slices.SortFunc(ranked, func(a, b rankedEntry) int {
-		return cmp.Or(cmp.Compare(b.openedAt, a.openedAt), cmp.Compare(b.favorite, a.favorite),
-			cmp.Compare(b.modifiedAt, a.modifiedAt), cmp.Compare(b.id, a.id))
-	})
-	var want, got []string
-	for _, entry := range ranked {
-		want = append(want, entry.publicID)
-	}
-	filter := LibraryFilter{View: "recommended"}
-	for pageIndex, size := range []int{50, 50, 9} {
-		page, err := s.LibraryList(ctx, "one", filter)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(page.Entries) != size || (page.NextCursor != "") != (pageIndex < 2) {
-			t.Fatalf("page %d has %d entries and cursor %q", pageIndex+1, len(page.Entries), page.NextCursor)
-		}
-		for _, entry := range page.Entries {
-			got = append(got, entry.ID)
-		}
-		filter.Cursor = page.NextCursor
-		if pageIndex == 0 {
-			if _, err := s.LibraryList(ctx, "two", filter); !errors.Is(err, fs.ErrInvalid) {
-				t.Fatalf("cursor reuse across accounts: %v", err)
+	for _, order := range []string{"modified", "natural"} {
+		t.Run(order, func(t *testing.T) {
+			slices.SortFunc(entries, func(a, b entry) int {
+				if order == "natural" {
+					return cmp.Or(cmp.Compare(a.number, b.number), cmp.Compare(a.id, b.id))
+				}
+				return cmp.Or(cmp.Compare(b.modified, a.modified), cmp.Compare(b.id, a.id))
+			})
+			filter := LibraryFilter{Sort: order}
+			for pageIndex, size := range []int{50, 50, 9} {
+				page, err := s.LibraryList(ctx, "one", filter)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(page.Entries) != size || (page.NextCursor != "") != (pageIndex < 2) {
+					t.Fatalf("page %d has %d entries and cursor %q", pageIndex+1, len(page.Entries), page.NextCursor)
+				}
+				for i, item := range page.Entries {
+					if want := entries[pageIndex*50+i]; item.ID != want.publicID {
+						t.Fatalf("page %d entry %d = %s, want file %d (ID %d)", pageIndex+1, i, item.Name, want.number, want.id)
+					}
+				}
+				filter.Cursor = page.NextCursor
+				if pageIndex != 0 {
+					continue
+				}
+				if _, err := s.LibraryList(ctx, "two", filter); !errors.Is(err, fs.ErrInvalid) {
+					t.Fatalf("cursor reuse across accounts: %v", err)
+				}
+				if _, err := s.LibraryList(ctx, "one", LibraryFilter{Owner: "mine", Sort: order, Cursor: filter.Cursor}); !errors.Is(err, fs.ErrInvalid) {
+					t.Fatalf("cursor reuse across filters: %v", err)
+				}
 			}
-			if _, err := s.LibraryList(ctx, "one", LibraryFilter{View: "all", Cursor: filter.Cursor}); !errors.Is(err, fs.ErrInvalid) {
-				t.Fatalf("cursor reuse across filters: %v", err)
-			}
-		}
+		})
 	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("page order = %v, want %v", got, want)
+}
+
+func TestLibraryNaturalSortUsesDisplayName(t *testing.T) {
+	s, _ := testLibrary(t, 0)
+	ctx := t.Context()
+	prefix := strings.Repeat("资料", 95)
+	if err := s.Write(ctx, "one", "/"+prefix+"10.txt", []byte("sample"), 0644, false, false); err != nil {
+		t.Fatal(err)
+	}
+	memory, err := s.CreateLibraryMemory(ctx, "one", "root", LibraryMemoryFields{Title: prefix + "2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.LibraryListPage(ctx, "one", LibraryFilter{Sort: "natural"}, 1)
+	if err != nil || len(first.Entries) != 1 || first.Entries[0].ID != memory.Entry.ID || first.NextCursor == "" {
+		t.Fatalf("first page: %+v, %v", first, err)
+	}
+	next, err := s.LibraryListPage(ctx, "one", LibraryFilter{Sort: "natural", Cursor: first.NextCursor}, 1)
+	if err != nil || len(next.Entries) != 1 || next.Entries[0].Name != prefix+"10.txt" || next.NextCursor != "" {
+		t.Fatalf("next page: %+v, %v", next, err)
+	}
+	if _, err := s.SaveLibraryMemory(ctx, "one", memory.Entry.ID, memory.Revision, LibraryMemoryFields{Title: prefix + "20"}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.LibraryList(ctx, "one", LibraryFilter{Sort: "natural"})
+	if err != nil || len(page.Entries) != 2 || page.Entries[1].ID != memory.Entry.ID {
+		t.Fatalf("after changing memory title: %+v, %v", page, err)
+	}
+	if err := s.Rename(ctx, "one", "/"+prefix+"10.txt", "/"+prefix+"30.txt"); err != nil {
+		t.Fatal(err)
+	}
+	page, err = s.LibraryList(ctx, "one", LibraryFilter{Sort: "natural"})
+	if err != nil || len(page.Entries) != 2 || page.Entries[0].ID != memory.Entry.ID {
+		t.Fatalf("after renaming file: %+v, %v", page, err)
 	}
 }
 
@@ -118,27 +145,29 @@ func TestLibraryTreeFiltersAndHiddenUpload(t *testing.T) {
 	if !slices.Contains(got, pack.ID) || !slices.Contains(got, note.ID) {
 		t.Fatal(got)
 	}
-	if got := list("one", LibraryFilter{Query: "meeting"}); !slices.Equal(got, []string{note.ID}) {
+	if got := list("one", LibraryFilter{Query: "meeting"}); len(got) != 0 {
+		t.Fatalf("body matched: %v", got)
+	}
+	if got := list("one", LibraryFilter{Query: "notes"}); !slices.Equal(got, []string{note.ID}) {
 		t.Fatal(got)
 	}
 	if got := list("one", LibraryFilter{Kind: "skill_pack"}); !slices.Equal(got, []string{pack.ID}) {
 		t.Fatal(got)
 	}
-	yes := true
-	if err := s.LibraryMark(ctx, "one", note.ID, &yes); err != nil {
+	if err := s.SetLibraryFavorite(ctx, "one", note.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := list("one", LibraryFilter{View: "favorites"}); !slices.Equal(got, []string{note.ID}) {
 		t.Fatal(got)
 	}
-	if got := list("one", LibraryFilter{View: "recommended"}); len(got) != 3 {
+	if got := list("one", LibraryFilter{Sort: "natural"}); !slices.Equal(got, []string{folder.ID}) {
 		t.Fatal(got)
 	}
 	draft, _, err := s.CreateChatUpload(ctx, "one", "fixture", "photo.txt", strings.NewReader("private draft"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := list("one", LibraryFilter{Query: "private draft"}); len(got) != 0 {
+	if got := list("one", LibraryFilter{Query: "photo.txt"}); len(got) != 0 {
 		t.Fatal(got)
 	}
 	view, err := s.LocateLibraryEntry(ctx, "one", LibraryLocator{ID: draft.ID})

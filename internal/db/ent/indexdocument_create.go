@@ -46,12 +46,6 @@ func (_c *IndexDocumentCreate) SetTags(v string) *IndexDocumentCreate {
 	return _c
 }
 
-// SetBody sets the "body" field.
-func (_c *IndexDocumentCreate) SetBody(v string) *IndexDocumentCreate {
-	_c.mutation.SetBody(v)
-	return _c
-}
-
 // SetSearchName sets the "search_name" field.
 func (_c *IndexDocumentCreate) SetSearchName(v string) *IndexDocumentCreate {
 	_c.mutation.SetSearchName(v)
@@ -67,12 +61,6 @@ func (_c *IndexDocumentCreate) SetSearchDescription(v string) *IndexDocumentCrea
 // SetSearchTags sets the "search_tags" field.
 func (_c *IndexDocumentCreate) SetSearchTags(v string) *IndexDocumentCreate {
 	_c.mutation.SetSearchTags(v)
-	return _c
-}
-
-// SetSearchBody sets the "search_body" field.
-func (_c *IndexDocumentCreate) SetSearchBody(v string) *IndexDocumentCreate {
-	_c.mutation.SetSearchBody(v)
 	return _c
 }
 
@@ -139,9 +127,6 @@ func (_c *IndexDocumentCreate) check() error {
 	if _, ok := _c.mutation.Tags(); !ok {
 		return &ValidationError{Name: "tags", err: errors.New(`ent: missing required field "IndexDocument.tags"`)}
 	}
-	if _, ok := _c.mutation.Body(); !ok {
-		return &ValidationError{Name: "body", err: errors.New(`ent: missing required field "IndexDocument.body"`)}
-	}
 	if _, ok := _c.mutation.SearchName(); !ok {
 		return &ValidationError{Name: "search_name", err: errors.New(`ent: missing required field "IndexDocument.search_name"`)}
 	}
@@ -150,9 +135,6 @@ func (_c *IndexDocumentCreate) check() error {
 	}
 	if _, ok := _c.mutation.SearchTags(); !ok {
 		return &ValidationError{Name: "search_tags", err: errors.New(`ent: missing required field "IndexDocument.search_tags"`)}
-	}
-	if _, ok := _c.mutation.SearchBody(); !ok {
-		return &ValidationError{Name: "search_body", err: errors.New(`ent: missing required field "IndexDocument.search_body"`)}
 	}
 	if len(_c.mutation.BlobIDs()) == 0 {
 		return &ValidationError{Name: "blob", err: errors.New(`ent: missing required edge "IndexDocument.blob"`)}
@@ -202,10 +184,6 @@ func (_c *IndexDocumentCreate) createSpec() (*IndexDocument, *sqlgraph.CreateSpe
 		_spec.SetField(indexdocument.FieldTags, field.TypeString, value)
 		_node.Tags = value
 	}
-	if value, ok := _c.mutation.Body(); ok {
-		_spec.SetField(indexdocument.FieldBody, field.TypeString, value)
-		_node.Body = value
-	}
 	if value, ok := _c.mutation.SearchName(); ok {
 		_spec.SetField(indexdocument.FieldSearchName, field.TypeString, value)
 		_node.SearchName = value
@@ -217,10 +195,6 @@ func (_c *IndexDocumentCreate) createSpec() (*IndexDocument, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.SearchTags(); ok {
 		_spec.SetField(indexdocument.FieldSearchTags, field.TypeString, value)
 		_node.SearchTags = value
-	}
-	if value, ok := _c.mutation.SearchBody(); ok {
-		_spec.SetField(indexdocument.FieldSearchBody, field.TypeString, value)
-		_node.SearchBody = value
 	}
 	if nodes := _c.mutation.BlobIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -339,18 +313,6 @@ func (u *IndexDocumentUpsert) UpdateTags() *IndexDocumentUpsert {
 	return u
 }
 
-// SetBody sets the "body" field.
-func (u *IndexDocumentUpsert) SetBody(v string) *IndexDocumentUpsert {
-	u.Set(indexdocument.FieldBody, v)
-	return u
-}
-
-// UpdateBody sets the "body" field to the value that was provided on create.
-func (u *IndexDocumentUpsert) UpdateBody() *IndexDocumentUpsert {
-	u.SetExcluded(indexdocument.FieldBody)
-	return u
-}
-
 // SetSearchName sets the "search_name" field.
 func (u *IndexDocumentUpsert) SetSearchName(v string) *IndexDocumentUpsert {
 	u.Set(indexdocument.FieldSearchName, v)
@@ -384,18 +346,6 @@ func (u *IndexDocumentUpsert) SetSearchTags(v string) *IndexDocumentUpsert {
 // UpdateSearchTags sets the "search_tags" field to the value that was provided on create.
 func (u *IndexDocumentUpsert) UpdateSearchTags() *IndexDocumentUpsert {
 	u.SetExcluded(indexdocument.FieldSearchTags)
-	return u
-}
-
-// SetSearchBody sets the "search_body" field.
-func (u *IndexDocumentUpsert) SetSearchBody(v string) *IndexDocumentUpsert {
-	u.Set(indexdocument.FieldSearchBody, v)
-	return u
-}
-
-// UpdateSearchBody sets the "search_body" field to the value that was provided on create.
-func (u *IndexDocumentUpsert) UpdateSearchBody() *IndexDocumentUpsert {
-	u.SetExcluded(indexdocument.FieldSearchBody)
 	return u
 }
 
@@ -503,20 +453,6 @@ func (u *IndexDocumentUpsertOne) UpdateTags() *IndexDocumentUpsertOne {
 	})
 }
 
-// SetBody sets the "body" field.
-func (u *IndexDocumentUpsertOne) SetBody(v string) *IndexDocumentUpsertOne {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.SetBody(v)
-	})
-}
-
-// UpdateBody sets the "body" field to the value that was provided on create.
-func (u *IndexDocumentUpsertOne) UpdateBody() *IndexDocumentUpsertOne {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.UpdateBody()
-	})
-}
-
 // SetSearchName sets the "search_name" field.
 func (u *IndexDocumentUpsertOne) SetSearchName(v string) *IndexDocumentUpsertOne {
 	return u.Update(func(s *IndexDocumentUpsert) {
@@ -556,20 +492,6 @@ func (u *IndexDocumentUpsertOne) SetSearchTags(v string) *IndexDocumentUpsertOne
 func (u *IndexDocumentUpsertOne) UpdateSearchTags() *IndexDocumentUpsertOne {
 	return u.Update(func(s *IndexDocumentUpsert) {
 		s.UpdateSearchTags()
-	})
-}
-
-// SetSearchBody sets the "search_body" field.
-func (u *IndexDocumentUpsertOne) SetSearchBody(v string) *IndexDocumentUpsertOne {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.SetSearchBody(v)
-	})
-}
-
-// UpdateSearchBody sets the "search_body" field to the value that was provided on create.
-func (u *IndexDocumentUpsertOne) UpdateSearchBody() *IndexDocumentUpsertOne {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.UpdateSearchBody()
 	})
 }
 
@@ -842,20 +764,6 @@ func (u *IndexDocumentUpsertBulk) UpdateTags() *IndexDocumentUpsertBulk {
 	})
 }
 
-// SetBody sets the "body" field.
-func (u *IndexDocumentUpsertBulk) SetBody(v string) *IndexDocumentUpsertBulk {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.SetBody(v)
-	})
-}
-
-// UpdateBody sets the "body" field to the value that was provided on create.
-func (u *IndexDocumentUpsertBulk) UpdateBody() *IndexDocumentUpsertBulk {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.UpdateBody()
-	})
-}
-
 // SetSearchName sets the "search_name" field.
 func (u *IndexDocumentUpsertBulk) SetSearchName(v string) *IndexDocumentUpsertBulk {
 	return u.Update(func(s *IndexDocumentUpsert) {
@@ -895,20 +803,6 @@ func (u *IndexDocumentUpsertBulk) SetSearchTags(v string) *IndexDocumentUpsertBu
 func (u *IndexDocumentUpsertBulk) UpdateSearchTags() *IndexDocumentUpsertBulk {
 	return u.Update(func(s *IndexDocumentUpsert) {
 		s.UpdateSearchTags()
-	})
-}
-
-// SetSearchBody sets the "search_body" field.
-func (u *IndexDocumentUpsertBulk) SetSearchBody(v string) *IndexDocumentUpsertBulk {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.SetSearchBody(v)
-	})
-}
-
-// UpdateSearchBody sets the "search_body" field to the value that was provided on create.
-func (u *IndexDocumentUpsertBulk) UpdateSearchBody() *IndexDocumentUpsertBulk {
-	return u.Update(func(s *IndexDocumentUpsert) {
-		s.UpdateSearchBody()
 	})
 }
 

@@ -297,9 +297,14 @@ func TestKnowledgeRPCSharingAndLiveRevocation(t *testing.T) {
 	if !stream.Receive() || stream.Msg().GetBatch().GetToRevision() != applied.Msg.Page.Revision {
 		t.Fatalf("viewer did not receive committed edit: %+v, %v", stream.Msg(), stream.Err())
 	}
-	search, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "\u56de\u6eda"}))
-	if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].Page.Id != pageID {
-		t.Fatalf("search: %+v, %v", search, err)
+	search, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "\u90e8\u7f72"}))
+	if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].Page.Id != pageID || search.Msg.Hits[0].Snippet != "" ||
+		search.Msg.Hits[0].Page.Revision != applied.Msg.Page.Revision {
+		t.Fatalf("title search after edit: %+v, %v", search, err)
+	}
+	bodyHits, err := client.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "\u56de\u6eda"}))
+	if err != nil || len(bodyHits.Msg.Hits) != 0 {
+		t.Fatalf("body search after edit: %+v, %v", bodyHits, err)
 	}
 	base := "/api/knowledge/spaces/" + spaceID + "/pages/" + pageID + "/attachments"
 	raw := fixture.request(t, "two", http.MethodPost, base+"?name=file.txt", []byte("team attachment"), http.StatusCreated)

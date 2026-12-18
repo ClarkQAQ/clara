@@ -19,7 +19,7 @@ import (
 
 type searchInput struct {
 	Path   string `json:"path,omitempty" description:"An account search root. Omit to search all available account roots."`
-	Query  string `json:"query" description:"A short keyword or phrase for path, metadata, and indexed text search."`
+	Query  string `json:"query" description:"A short keyword or phrase for file names, paths, and metadata."`
 	Kind   string `json:"kind,omitempty" enum:"memory,skill,skill_pack,sticker,sticker_pack,space,page" description:"Restrict results to a library entry type. Memory selects long-term documents from the account index."`
 	Cursor string `json:"cursor,omitempty" description:"The next_cursor from a result with the same root, query, and kind."`
 }
@@ -36,7 +36,7 @@ type searchResultHit struct {
 
 func (f *fileTools) Search() tool.Tool {
 	return f.describePaths(tool.Func(tool.Definition{Name: "search",
-		Description: "Search paths, metadata, and indexed text across account storage. Use kind to find a specific library entry type. Results include entry_kind when available. Use read or stat on matching paths. A skill directory contains its SKILL.md. Continue with next_cursor.",
+		Description: "Search account file names, paths, and metadata, including titles, descriptions and tags. File bodies are excluded. Use kind to find a specific library entry type. Results include entry_kind when available. Use read or stat on matching paths. A skill directory contains its SKILL.md. Continue with next_cursor.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true}, f.storage.indexedSearch))
 }
 

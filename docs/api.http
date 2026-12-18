@@ -2486,6 +2486,40 @@ Authorization: Bearer {{token}}
 # The request type is cloud.v1.ListSkillsRequest and the response type is cloud.v1.ListSkillsResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
+### ResolveComposerReferences
+# ResolveComposerReferences looks up display metadata for selected library references.
+# entryIds (repeated string) — Library IDs of selected skills, pages and spaces.
+# skillPaths (repeated string) — Virtual manifest paths of older skill references without a library ID.
+# @name ResolveComposerReferences
+POST {{host}}/cloud.v1.CloudService/ResolveComposerReferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "entryIds": [],
+  "skillPaths": []
+}
+
+### SearchDevices
+# SearchDevices finds available SSH connections and online desktop devices by name.
+# query (string)
+# limit (int32)
+# cursor (string)
+# @name SearchDevices
+POST {{host}}/cloud.v1.CloudService/SearchDevices
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "query": "<query>",
+  "limit": 0,
+  "cursor": "<cursor>"
+}
+
 ### ListDevices
 # ListDevices lists the current account's SSH connections, public keys and desktop devices.
 # @name ListDevices
@@ -2538,6 +2572,22 @@ Authorization: Bearer {{token}}
 {
   "alias": "<alias>",
   "enabled": false
+}
+
+### RenameDesktopDevice
+# RenameDesktopDevice changes the display name of a desktop installation on the current account.
+# id (string)
+# name (string) — A non-empty display name of up to 80 characters.
+# @name RenameDesktopDevice
+POST {{host}}/cloud.v1.CloudService/RenameDesktopDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "name": "<name>"
 }
 
 ### SetDesktopDeviceEnabled
@@ -2625,7 +2675,8 @@ Authorization: Bearer {{token}}
 
 ### StreamMessageSpeech (streaming)
 # StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
-# Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.
+# Each data frame carries a StreamMessageSpeechResponse. The first frame includes the sample rate and voice cache version alongside the PCM data.
+# When wait_for_completion is set, buffer the audio and start playback only after the stream ends successfully.
 # Clients should read to the end of the Connect stream to confirm completion or receive an error.
 # /api/rpc/cloud.v1.CloudService/StreamMessageSpeech
 # The request type is cloud.v1.StreamMessageSpeechRequest and the response type is cloud.v1.StreamMessageSpeechResponse.
@@ -3194,6 +3245,25 @@ Authorization: Bearer {{token}}
 {
   "accountId": "<accountId>",
   "id": "<id>"
+}
+
+### AdminRenameDesktopDevice
+# AdminRenameDesktopDevice changes a desktop display name on the specified account.
+# Requires administrator privileges.
+# accountId (string)
+# id (string)
+# name (string)
+# @name AdminRenameDesktopDevice
+POST {{host}}/cloud.v1.CloudService/AdminRenameDesktopDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "id": "<id>",
+  "name": "<name>"
 }
 
 ### AdminSetDesktopDeviceEnabled

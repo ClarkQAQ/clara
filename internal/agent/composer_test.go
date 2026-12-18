@@ -1,17 +1,131 @@
 package agent
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
+	"clara/internal/apperror"
 	"clara/internal/composer"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/message"
+	"clara/internal/device"
+	"clara/internal/secret"
 	"clara/pkg/model"
 )
+
+func TestComposerDeviceModelInputs(t *testing.T) {
+	ctx := t.Context()
+	s := testService(t)
+	box, err := secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Devices, err = device.New(s.DB, box)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Devices.SetSSHEnabled(true)
+	if err := s.Devices.Put(ctx, device.Config{AccountID: "one", Alias: "build", Enabled: true, Address: "127.0.0.1:22", Username: "fixture-user"}); err != nil {
+		t.Fatal(err)
+	}
+	const a, b = "ABCD-1234_abcd", "EFGH-5678_efgh"
+	connectAgentDesktop(t, s, b)
+	connectAgentDesktop(t, s, a)
+	first, cursor, err := s.Devices.SearchReferences(ctx, "one", "FIXTURE", "", 1)
+	if err != nil || len(first) != 1 || first[0].Kind != "desktop" || first[0].ID != a || cursor == "" {
+		t.Fatalf("first desktop: %v, %v", first, err)
+	}
+	second, next, err := s.Devices.SearchReferences(ctx, "one", "fixture", cursor, 1)
+	if err != nil || len(second) != 1 || second[0].ID != b || second[0].Name != first[0].Name || next != "" {
+		t.Fatalf("second desktop with the same name: %v, %v", second, err)
+	}
+	desktop := composer.Part{Device: &first[0]}
+	ssh := composer.Part{Device: &composer.Device{Kind: "ssh", ID: "build", Name: "build"}}
+	content := &composer.Content{Parts: []composer.Part{desktop, {Text: " to "}, ssh, {Text: " and "}, desktop}}
+	temp, err := s.CreateTemporaryConversation(ctx, "one", "Temporary", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	personal, err := s.Create(ctx, "one", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, chat := range []*ent.Conversation{temp, personal} {
+		sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{ComposerContent: content})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := pendingRunInputs(ctx, s.DB.Client, nextJob(t, s, chat.ID), "")
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("device inputs: %+v, %v", rows, err)
+		}
+		body := rows[0].Body
+		if !strings.HasPrefix(body, "Device fixture to build and Device fixture") || strings.Contains(body, b) ||
+			strings.Contains(body, "127.0.0.1") || strings.Contains(body, "fixture-user") {
+			t.Fatalf("device input: %q", body)
+		}
+		for _, target := range []string{"device://" + a + "/", "sftp://build/", "ssh://build/"} {
+			if strings.Count(body, target) != 1 {
+				t.Fatalf("expected one occurrence of %s in %q", target, body)
+			}
+		}
+		if err := s.Stop(ctx, "one", chat.ID, false, sent.TurnID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const renamed = "Design studio"
+	if err := s.Devices.RenameDesktop(ctx, "one", a, renamed); err != nil {
+		t.Fatal(err)
+	}
+	found, _, err := s.Devices.SearchReferences(ctx, "one", "studio", "", 3)
+	if err != nil || len(found) != 1 || found[0].ID != a || found[0].Name != renamed {
+		t.Fatalf("renamed desktop: %v, %v", found, err)
+	}
+	chat := ordinaryTest(t, s)
+	content.Parts = append(content.Parts, composer.Part{Chat: &composer.Chat{ConversationID: personal.ID, Title: personal.Title}})
+	if _, err := s.Submit(ctx, "one", chat.ID, SubmitInput{ComposerContent: content}); err != nil {
+		t.Fatal(err)
+	}
+	capture := &capturedPromptModel{}
+	s.Model = capture
+	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	requirePromptText(t, requireDeveloperPrefix(t, capture.calls[0]), renamed)
+	requirePromptText(t, promptLayerText(capture.calls[0], model.MessageRoleUser), "Device fixture to build", "ssh://build/", "device://"+a+"/", personal.ID)
+	if stored := transcript(t, s, chat.ID); !reflect.DeepEqual(stored, []string{"user:" + content.Text(), "assistant:Demo reply: " + content.Text()}) {
+		t.Fatalf("device metadata in transcript: %q", stored)
+	}
+	if err := s.Devices.SetDesktopEnabled(ctx, "one", a, false); err != nil {
+		t.Fatal(err)
+	}
+	if remaining, _, err := s.Devices.SearchReferences(ctx, "one", "fixture", cursor, 1); err != nil || !reflect.DeepEqual(remaining, second) {
+		t.Fatalf("first desktop disappeared before loading more: %v, %v", remaining, err)
+	}
+	if err := s.DB.Session.DeleteOneID("session-" + b).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	offline := composer.Device{Kind: "desktop", ID: "offline", Name: "Offline computer"}
+	if err := s.DB.Session.Create().SetID("session-offline").SetAccountID("one").SetDesktop(true).SetClientID(offline.ID).SetDeviceName(offline.Name).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.DesktopDevice.Create().SetAccountID("one").SetDeviceID(offline.ID).SetName(offline.Name).SetLastSeenAt(1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if devices, _, err := s.Devices.SearchReferences(ctx, "one", "", "", 3); err != nil || len(devices) != 1 || devices[0].Kind != "ssh" {
+		t.Fatalf("unavailable desktops visible: %v, %v", devices, err)
+	}
+	for _, d := range []composer.Device{first[0], second[0], offline} {
+		_, err := s.Submit(ctx, "one", chat.ID, SubmitInput{ComposerContent: &composer.Content{Parts: []composer.Part{{Device: &d}}}})
+		if detail, ok := apperror.Details(err); !ok || detail.Reason != "device_reference_unavailable" || detail.Params["name"] != d.Name {
+			t.Fatalf("unavailable desktop %s: %v", d.ID, err)
+		}
+	}
+}
 
 func TestComposerChatModelInputs(t *testing.T) {
 	ctx := t.Context()

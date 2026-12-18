@@ -1,5 +1,6 @@
 import { adminSection } from './admin-route'
 import { appPages, canonicalPagePath, isAppPage, settingsPages } from './app-routes'
+import type { DeviceReference } from './composer-content'
 
 export type SettingsSection = keyof typeof settingsPages
 const sections = Object.keys(settingsPages) as SettingsSection[]
@@ -32,6 +33,18 @@ export function isSecuritySubpage(section: SettingsSection): section is Security
 
 export function settingsPath(section: SettingsSection) {
   return settingsPages[section]
+}
+
+export function deviceSettingsPath({kind, id}: DeviceReference) {
+  return settingsPath('devices') + '?' + new URLSearchParams({[kind]: id})
+}
+
+export function deviceSettingsTarget(search: string) {
+  const query = new URLSearchParams(search)
+  for (const kind of ['ssh', 'desktop'] as const) {
+    const id = query.get(kind)
+    if (id) return {kind, id}
+  }
 }
 
 export function settingsPageSection(section: SettingsSection) {

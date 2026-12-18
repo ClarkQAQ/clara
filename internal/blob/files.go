@@ -29,7 +29,7 @@ type fileEntry struct {
 	id                      int64
 	digest                  *string
 	checksum                uint32
-	text                    string
+	header                  string
 	restore                 bool
 	oldPath                 string
 	originConversationID    string
@@ -56,7 +56,7 @@ func nodeEntry(item *ent.File) fileEntry {
 	entry.hidden = item.LibraryHidden
 	entry.ID = item.PublicID
 	entry.MetaRevision = item.MetaRevision
-	entry.text = item.SearchText
+	entry.header = item.SearchText
 	entry.originConversationID = item.OriginConversationID
 	entry.originConversationTitle = item.OriginConversationTitle
 	entry.attachmentSubmissionKey = item.AttachmentSubmissionKey
@@ -223,7 +223,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 			}
 			builder := tx.File.Create().SetAccountID(account).SetKind(string(s.kind)).SetPath([]byte(entry.Path)).
 				SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).SetNillableDigest(entry.digest).
-				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.text).SetSearchIndexed(true).
+				SetMeta(meta).SetMetaRevision(entry.MetaRevision).SetSearchText(entry.header).SetSearchIndexed(true).
 				SetOriginConversationID(entry.originConversationID).SetOriginConversationTitle(entry.originConversationTitle).
 				SetAttachmentSubmissionKey(entry.attachmentSubmissionKey).SetLibraryHidden(entry.hidden).
 				SetLibraryParentID(entry.libraryParentID).SetCreatedAt(entry.createdAt).SetLibrarySource(entry.librarySource)
@@ -251,7 +251,7 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 						return err
 					}
 				}
-				if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+				if err := s.updateNodeIndex(ctx, tx, item, true); err != nil {
 					return err
 				}
 				if err := s.recordChange(ctx, tx, account, "create", item, "", true); err != nil {
@@ -263,14 +263,14 @@ func (s *ScopedStore) createFiles(ctx context.Context, tx *ent.Tx, account strin
 	return nil
 }
 
-func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry, changed bool) error {
+func (s *ScopedStore) overwriteFile(ctx context.Context, tx *ent.Tx, entry fileEntry, previousHeader string, changed bool) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
-	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetSearchText(entry.text).
+	item, err := tx.File.UpdateOneID(entry.id).SetNillableDigest(entry.digest).SetSearchText(entry.header).
 		SetMode(int64(entry.Mode)).SetModifiedAt(entry.Modified.UnixMilli()).Save(ctx)
 	if err != nil {
 		return fileError(err)
 	}
-	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+	if err := s.updateNodeIndex(ctx, tx, item, entry.header != previousHeader); err != nil {
 		return err
 	}
 	return s.recordChange(ctx, tx, item.AccountID, "write", item, "", changed)
@@ -281,7 +281,12 @@ func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntr
 	if err != nil {
 		return fileError(err)
 	}
-	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+	if s.kind == SkillPacks && packSkillManifest(entry.oldPath) {
+		if err := s.syncSkillHeader(ctx, tx, item.AccountID, entry.oldPath, "", time.Now().UnixMilli()); err != nil {
+			return err
+		}
+	}
+	if err := s.updateNodeIndex(ctx, tx, item, true); err != nil {
 		return err
 	}
 	return s.recordChange(ctx, tx, item.AccountID, "move", item, entry.oldPath, true)
@@ -309,6 +314,9 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 		remove.Where(s.visibleWorkspaceNode())
 	}
 	_, err = remove.Exec(ctx)
+	if err == nil && s.kind == SkillPacks && packSkillManifest(name) {
+		return s.syncSkillHeader(ctx, tx, account, name, "", time.Now().UnixMilli())
+	}
 	return err
 }
 

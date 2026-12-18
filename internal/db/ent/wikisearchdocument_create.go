@@ -34,12 +34,6 @@ func (_c *WikiSearchDocumentCreate) SetTitleKey(v string) *WikiSearchDocumentCre
 	return _c
 }
 
-// SetBody sets the "body" field.
-func (_c *WikiSearchDocumentCreate) SetBody(v string) *WikiSearchDocumentCreate {
-	_c.mutation.SetBody(v)
-	return _c
-}
-
 // SetPage sets the "page" edge to the WikiPage entity.
 func (_c *WikiSearchDocumentCreate) SetPage(v *WikiPage) *WikiSearchDocumentCreate {
 	return _c.SetPageID(v.ID)
@@ -90,9 +84,6 @@ func (_c *WikiSearchDocumentCreate) check() error {
 	if _, ok := _c.mutation.TitleKey(); !ok {
 		return &ValidationError{Name: "title_key", err: errors.New(`ent: missing required field "WikiSearchDocument.title_key"`)}
 	}
-	if _, ok := _c.mutation.Body(); !ok {
-		return &ValidationError{Name: "body", err: errors.New(`ent: missing required field "WikiSearchDocument.body"`)}
-	}
 	if len(_c.mutation.PageIDs()) == 0 {
 		return &ValidationError{Name: "page", err: errors.New(`ent: missing required edge "WikiSearchDocument.page"`)}
 	}
@@ -126,10 +117,6 @@ func (_c *WikiSearchDocumentCreate) createSpec() (*WikiSearchDocument, *sqlgraph
 	if value, ok := _c.mutation.TitleKey(); ok {
 		_spec.SetField(wikisearchdocument.FieldTitleKey, field.TypeString, value)
 		_node.TitleKey = value
-	}
-	if value, ok := _c.mutation.Body(); ok {
-		_spec.SetField(wikisearchdocument.FieldBody, field.TypeString, value)
-		_node.Body = value
 	}
 	if nodes := _c.mutation.PageIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -212,18 +199,6 @@ func (u *WikiSearchDocumentUpsert) UpdateTitleKey() *WikiSearchDocumentUpsert {
 	return u
 }
 
-// SetBody sets the "body" field.
-func (u *WikiSearchDocumentUpsert) SetBody(v string) *WikiSearchDocumentUpsert {
-	u.Set(wikisearchdocument.FieldBody, v)
-	return u
-}
-
-// UpdateBody sets the "body" field to the value that was provided on create.
-func (u *WikiSearchDocumentUpsert) UpdateBody() *WikiSearchDocumentUpsert {
-	u.SetExcluded(wikisearchdocument.FieldBody)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -280,20 +255,6 @@ func (u *WikiSearchDocumentUpsertOne) SetTitleKey(v string) *WikiSearchDocumentU
 func (u *WikiSearchDocumentUpsertOne) UpdateTitleKey() *WikiSearchDocumentUpsertOne {
 	return u.Update(func(s *WikiSearchDocumentUpsert) {
 		s.UpdateTitleKey()
-	})
-}
-
-// SetBody sets the "body" field.
-func (u *WikiSearchDocumentUpsertOne) SetBody(v string) *WikiSearchDocumentUpsertOne {
-	return u.Update(func(s *WikiSearchDocumentUpsert) {
-		s.SetBody(v)
-	})
-}
-
-// UpdateBody sets the "body" field to the value that was provided on create.
-func (u *WikiSearchDocumentUpsertOne) UpdateBody() *WikiSearchDocumentUpsertOne {
-	return u.Update(func(s *WikiSearchDocumentUpsert) {
-		s.UpdateBody()
 	})
 }
 
@@ -518,20 +479,6 @@ func (u *WikiSearchDocumentUpsertBulk) SetTitleKey(v string) *WikiSearchDocument
 func (u *WikiSearchDocumentUpsertBulk) UpdateTitleKey() *WikiSearchDocumentUpsertBulk {
 	return u.Update(func(s *WikiSearchDocumentUpsert) {
 		s.UpdateTitleKey()
-	})
-}
-
-// SetBody sets the "body" field.
-func (u *WikiSearchDocumentUpsertBulk) SetBody(v string) *WikiSearchDocumentUpsertBulk {
-	return u.Update(func(s *WikiSearchDocumentUpsert) {
-		s.SetBody(v)
-	})
-}
-
-// UpdateBody sets the "body" field to the value that was provided on create.
-func (u *WikiSearchDocumentUpsertBulk) UpdateBody() *WikiSearchDocumentUpsertBulk {
-	return u.Update(func(s *WikiSearchDocumentUpsert) {
-		s.UpdateBody()
 	})
 }
 

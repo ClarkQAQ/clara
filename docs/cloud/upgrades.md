@@ -64,6 +64,10 @@ The old per-account monthly token limit is retired. Monthly token usage remains 
 
 Cloud assigns `libfile_` IDs to existing files and directories on startup and updates stored attachment paths. Reopen previously bookmarked files from the library to get their current URLs. Request fresh transfers and reopen images referenced by old numeric paths. External Connect clients must regenerate their bindings for the string `FileAttachment.file_id` field.
 
+### Library sorting
+
+Startup builds natural sort keys for existing library entries and removes the opening history used for recommendations. Favorites are preserved. Clients using `GET /api/library/entries` should remove `view=recommended` and restart pagination after upgrading.
+
 ### Skill and sticker packs
 
 The first startup of the pack-only release permanently deletes standalone Cloud skills and stickers, including old single-skill shares. Export any standalone items you need before upgrading and import them into packs after the upgrade. Existing packs and conversation attachments remain available. Storage reclaims unreferenced blobs after the `BLOB_GRACE` interval.
@@ -71,6 +75,10 @@ The first startup of the pack-only release permanently deletes standalone Cloud 
 ### Sharing invitations
 
 Cloud removes unaccepted email invitations on startup. Current members keep their access and role. Resource owners can create invitation links for recipients who had yet to join.
+
+## File search metadata
+
+The first startup removes body-only terms from the file and Wiki indexes and drops the search copies of page and memory bodies. It extracts document labels from cached file headers, including files in the trash. Original files and revisions stay intact. The migration runs in batches before requests are served and can be retried on restart. It uses the database alone. Large indexes may increase the first startup time. Freed database pages can be reused without compacting the database.
 
 ## Client compatibility
 

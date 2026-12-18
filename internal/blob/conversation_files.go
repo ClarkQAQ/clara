@@ -237,7 +237,7 @@ func (s *Store) snapshotConversationFile(ctx context.Context, tx *ent.Tx, accoun
 	entry.Modified = createdAt
 	entry.Meta = nil
 	entry.MetaRevision = 0
-	entry.text = ""
+	entry.header = ""
 	entry.originConversationID = conversation
 	entry.originConversationTitle = title
 	entry.attachmentSubmissionKey = submissionKey

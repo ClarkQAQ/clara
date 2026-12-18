@@ -84,6 +84,10 @@ func TestRestoreFolderWithLegacyImportantMemory(t *testing.T) {
 			if err != nil || restored.ID != wantID || restored.libraryParentID != 0 || restored.librarySource != "" {
 				t.Fatalf("restored memory metadata: %+v, %v", restored, err)
 			}
+			roots := []SearchRoot{{Account: account, Scope: Memory, Path: MemoryPath}}
+			if hits, err := store.SearchNodes(ctx, account, roots, previous, "", 1); err != nil || len(hits.Hits) != 0 {
+				t.Fatalf("restored memory body indexed: %+v, %v", hits, err)
+			}
 			if scenario.hasCurrent {
 				object, err := db.Blob.Get(ctx, oldRevision)
 				if err != nil || object.TouchedAt <= 1 {

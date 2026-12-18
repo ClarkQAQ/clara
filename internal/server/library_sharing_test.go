@@ -90,7 +90,7 @@ func TestLibraryRecipientRemovesDirectShares(t *testing.T) {
 		}
 		checkOwnerLabel := func(want string) {
 			t.Helper()
-			catalogEntries := catalog("two", "view=recommended")
+			catalogEntries := catalog("two", "owner=shared")
 			for _, id := range []string{folderID, fileID, inheritedID} {
 				if got := find(catalogEntries, id).OwnerName; got != want {
 					t.Errorf("library entry %s owner = %q, want %q", id, got, want)
@@ -116,12 +116,12 @@ func TestLibraryRecipientRemovesDirectShares(t *testing.T) {
 		}
 		checkOwnerLabel("")
 
-		items := catalog("two", "view=recommended")
+		items := catalog("two", "owner=shared")
 		if folder, file, inherited := find(items, folderID), find(items, fileID), find(items, inheritedID); !folder.CanRemoveShare ||
 			!file.CanRemoveShare || file.ShareID != folderID || file.Role != "editor" || inherited.CanRemoveShare {
 			t.Fatalf("incorrect remove-share actions: folder %+v, direct %+v, inherited %+v", folder, file, inherited)
 		}
-		if ownerFile := find(catalog("one", "view=recommended"), fileID); ownerFile.CanRemoveShare {
+		if ownerFile := find(catalog("one", "owner=mine"), fileID); ownerFile.CanRemoveShare {
 			t.Fatalf("owner can remove incoming sharing: %+v", ownerFile)
 		}
 		remove := func(id string) {
@@ -135,12 +135,12 @@ func TestLibraryRecipientRemovesDirectShares(t *testing.T) {
 		if items := shares("two"); len(items) != 1 || items[0].EntryId != folderID {
 			t.Fatalf("direct share still listed after removal: %v", items)
 		}
-		if file := find(catalog("two", "view=recommended"), fileID); file.CanRemoveShare || file.ShareID != folderID {
+		if file := find(catalog("two", "owner=shared"), fileID); file.CanRemoveShare || file.ShareID != folderID {
 			t.Fatalf("inherited access should survive direct removal: %+v", file)
 		}
 		remove(folderID)
-		if recommended, received := catalog("two", "view=recommended"), shares("two"); len(recommended) != 0 || len(received) != 0 {
-			t.Fatalf("removed shares still visible: catalog %+v, received %v", recommended, received)
+		if visible, received := catalog("two", "owner=shared"), shares("two"); len(visible) != 0 || len(received) != 0 {
+			t.Fatalf("removed shares still visible: catalog %+v, received %v", visible, received)
 		}
 		content := "/api/library/content?id=" + fileID
 		fixture.request(t, "two", http.MethodGet, content, nil, http.StatusNotFound)

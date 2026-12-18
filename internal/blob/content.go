@@ -94,9 +94,9 @@ func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writ
 
 type contentSource struct {
 	contentMeta
-	open       func() (io.ReadSeekCloser, error)
-	stage      *uploadBody
-	searchText string
+	open   func() (io.ReadSeekCloser, error)
+	stage  *uploadBody
+	header string
 }
 
 func (s *StagedContent) source() contentSource {

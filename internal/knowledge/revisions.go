@@ -172,7 +172,7 @@ func (s *Service) editPage(ctx context.Context, actor, spaceID, pageID string, i
 		result.Page = toPage(updated)
 		result.Page.Markdown = markdown
 		result.Batch = toBatch(row)
-		if err := s.indexPage(ctx, tx, &result.Page); err != nil {
+		if err := s.refreshPage(ctx, tx, page, updated); err != nil {
 			return err
 		}
 		if input.receiptHash != "" {

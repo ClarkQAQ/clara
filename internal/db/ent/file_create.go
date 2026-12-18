@@ -100,6 +100,12 @@ func (_c *FileCreate) SetNillableLibraryName(v *string) *FileCreate {
 	return _c
 }
 
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (_c *FileCreate) SetLibrarySortKey(v []byte) *FileCreate {
+	_c.mutation.SetLibrarySortKey(v)
+	return _c
+}
+
 // SetLibraryParentID sets the "library_parent_id" field.
 func (_c *FileCreate) SetLibraryParentID(v int64) *FileCreate {
 	_c.mutation.SetLibraryParentID(v)
@@ -584,6 +590,10 @@ func (_c *FileCreate) createSpec() (*File, *sqlgraph.CreateSpec) {
 		_spec.SetField(file.FieldLibraryName, field.TypeString, value)
 		_node.LibraryName = value
 	}
+	if value, ok := _c.mutation.LibrarySortKey(); ok {
+		_spec.SetField(file.FieldLibrarySortKey, field.TypeBytes, value)
+		_node.LibrarySortKey = value
+	}
 	if value, ok := _c.mutation.LibraryParentID(); ok {
 		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
 		_node.LibraryParentID = value
@@ -813,6 +823,24 @@ func (u *FileUpsert) SetLibraryName(v string) *FileUpsert {
 // UpdateLibraryName sets the "library_name" field to the value that was provided on create.
 func (u *FileUpsert) UpdateLibraryName() *FileUpsert {
 	u.SetExcluded(file.FieldLibraryName)
+	return u
+}
+
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (u *FileUpsert) SetLibrarySortKey(v []byte) *FileUpsert {
+	u.Set(file.FieldLibrarySortKey, v)
+	return u
+}
+
+// UpdateLibrarySortKey sets the "library_sort_key" field to the value that was provided on create.
+func (u *FileUpsert) UpdateLibrarySortKey() *FileUpsert {
+	u.SetExcluded(file.FieldLibrarySortKey)
+	return u
+}
+
+// ClearLibrarySortKey clears the value of the "library_sort_key" field.
+func (u *FileUpsert) ClearLibrarySortKey() *FileUpsert {
+	u.SetNull(file.FieldLibrarySortKey)
 	return u
 }
 
@@ -1210,6 +1238,27 @@ func (u *FileUpsertOne) SetLibraryName(v string) *FileUpsertOne {
 func (u *FileUpsertOne) UpdateLibraryName() *FileUpsertOne {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateLibraryName()
+	})
+}
+
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (u *FileUpsertOne) SetLibrarySortKey(v []byte) *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibrarySortKey(v)
+	})
+}
+
+// UpdateLibrarySortKey sets the "library_sort_key" field to the value that was provided on create.
+func (u *FileUpsertOne) UpdateLibrarySortKey() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibrarySortKey()
+	})
+}
+
+// ClearLibrarySortKey clears the value of the "library_sort_key" field.
+func (u *FileUpsertOne) ClearLibrarySortKey() *FileUpsertOne {
+	return u.Update(func(s *FileUpsert) {
+		s.ClearLibrarySortKey()
 	})
 }
 
@@ -1816,6 +1865,27 @@ func (u *FileUpsertBulk) SetLibraryName(v string) *FileUpsertBulk {
 func (u *FileUpsertBulk) UpdateLibraryName() *FileUpsertBulk {
 	return u.Update(func(s *FileUpsert) {
 		s.UpdateLibraryName()
+	})
+}
+
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (u *FileUpsertBulk) SetLibrarySortKey(v []byte) *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.SetLibrarySortKey(v)
+	})
+}
+
+// UpdateLibrarySortKey sets the "library_sort_key" field to the value that was provided on create.
+func (u *FileUpsertBulk) UpdateLibrarySortKey() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.UpdateLibrarySortKey()
+	})
+}
+
+// ClearLibrarySortKey clears the value of the "library_sort_key" field.
+func (u *FileUpsertBulk) ClearLibrarySortKey() *FileUpsertBulk {
+	return u.Update(func(s *FileUpsert) {
+		s.ClearLibrarySortKey()
 	})
 }
 

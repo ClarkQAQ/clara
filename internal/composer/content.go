@@ -8,10 +8,17 @@ type Content struct {
 }
 
 type Part struct {
-	Text  string `json:"text,omitempty"`
-	Skill *Skill `json:"skill,omitempty"`
-	Wiki  *Wiki  `json:"wiki,omitempty"`
-	Chat  *Chat  `json:"chat,omitempty"`
+	Text   string  `json:"text,omitempty"`
+	Skill  *Skill  `json:"skill,omitempty"`
+	Wiki   *Wiki   `json:"wiki,omitempty"`
+	Chat   *Chat   `json:"chat,omitempty"`
+	Device *Device `json:"device,omitempty"`
+}
+
+type Device struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 type Chat struct {
@@ -45,6 +52,8 @@ func (c *Content) Text() string {
 			text.WriteString(part.Wiki.Title)
 		case part.Chat != nil:
 			text.WriteString(part.Chat.Title)
+		case part.Device != nil:
+			text.WriteString(part.Device.Name)
 		default:
 			text.WriteString(part.Text)
 		}

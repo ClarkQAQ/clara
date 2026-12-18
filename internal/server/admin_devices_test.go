@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -200,13 +201,37 @@ func TestAdminDesktopRevocation(t *testing.T) {
 			t.Fatal(err)
 		}
 		state(false)
+		rename := func(actor, account, name string) error {
+			_, err := app.AdminRenameDesktopDevice(ctx, preferenceRequest(&v1.AdminRenameDesktopDeviceRequest{AccountId: account, Id: clientID, Name: name}, actor))
+			return err
+		}
+		requireErrorDetail(t, rename(member, "two", "invalid"), "admin_required")
+		requireErrorDetail(t, rename(admin, "two", "   "), "desktop_name_invalid")
+		if err := rename(admin, "one", "invalid"); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("wrong account rename: %v", err)
+		}
+		if err := rename(admin, "two", "  Office Laptop  "); err != nil {
+			t.Fatal(err)
+		}
 		list, err := app.AdminListDevices(ctx, preferenceRequest(&v1.AdminListDevicesRequest{AccountId: "two"}, admin))
 		if err != nil || len(list.Msg.DesktopDevices) != 1 {
 			t.Fatalf("admin desktop list: %v %v", list, err)
 		}
 		d := list.Msg.DesktopDevices[0]
-		if !d.Online || d.Enabled || d.SessionId != id {
+		if !d.Online || d.Enabled || d.SessionId != id || d.Name != "Office Laptop" {
 			t.Fatalf("wrong desktop: %v", d)
+		}
+		own, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, member))
+		if err != nil || len(own.Msg.DesktopDevices) != 1 || own.Msg.DesktopDevices[0].Name != d.Name {
+			t.Fatalf("desktop name for owner: %v %v", own, err)
+		}
+		audit, err := db.AuditEntry.Query().Where(auditentry.ActionEQ("account.desktop.rename")).Only(ctx)
+		if err != nil || audit.ActorID != "one" || audit.IdentityID != "one" || audit.TargetID != "two" {
+			t.Fatalf("desktop rename audit: %v %v", audit, err)
+		}
+		var details map[string]string
+		if err := json.Unmarshal(audit.DetailsJSON, &details); err != nil || details["device_id"] != clientID || details["name"] != d.Name {
+			t.Fatalf("desktop rename details: %v %v", details, err)
 		}
 		toggle.Enabled = true
 		if _, err := app.AdminSetDesktopDeviceEnabled(ctx, preferenceRequest(toggle, admin)); err != nil {

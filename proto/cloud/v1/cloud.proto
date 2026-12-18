@@ -313,12 +313,18 @@ service CloudService {
   //
   // Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
   rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);
+  // ResolveComposerReferences looks up display metadata for selected library references.
+  rpc ResolveComposerReferences(ResolveComposerReferencesRequest) returns (ResolveComposerReferencesResponse);
+  // SearchDevices finds available SSH connections and online desktop devices by name.
+  rpc SearchDevices(SearchDevicesRequest) returns (SearchDevicesResponse);
   // ListDevices lists the current account's SSH connections, public keys and desktop devices.
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
   // PutDevice saves an SSH device configuration on the current account.
   rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
   // SetDeviceEnabled enables or disables an SSH connection on the current account.
   rpc SetDeviceEnabled(SetDeviceEnabledRequest) returns (SetDeviceEnabledResponse);
+  // RenameDesktopDevice changes the display name of a desktop installation on the current account.
+  rpc RenameDesktopDevice(RenameDesktopDeviceRequest) returns (RenameDesktopDeviceResponse);
   // SetDesktopDeviceEnabled pauses or resumes Agent access without signing the device out.
   rpc SetDesktopDeviceEnabled(SetDesktopDeviceEnabledRequest) returns (SetDesktopDeviceEnabledResponse);
   // DeleteDevice deletes an unused SSH connection on the current account.
@@ -333,7 +339,8 @@ service CloudService {
   rpc SetSpeech(SetSpeechRequest) returns (SetSpeechResponse);
   // StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
   //
-  // Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.
+  // Each data frame carries a StreamMessageSpeechResponse. The first frame includes the sample rate and voice cache version alongside the PCM data.
+  // When wait_for_completion is set, buffer the audio and start playback only after the stream ends successfully.
   // Clients should read to the end of the Connect stream to confirm completion or receive an error.
   rpc StreamMessageSpeech(StreamMessageSpeechRequest) returns (stream StreamMessageSpeechResponse);
   // SynthesizeSpeech synthesizes text with the current or specified voice.
@@ -432,6 +439,10 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc AdminDeleteSSHKey(AdminDeleteSSHKeyRequest) returns (DeleteSSHKeyResponse);
+  // AdminRenameDesktopDevice changes a desktop display name on the specified account.
+  //
+  // Requires administrator privileges.
+  rpc AdminRenameDesktopDevice(AdminRenameDesktopDeviceRequest) returns (RenameDesktopDeviceResponse);
   // AdminSetDesktopDeviceEnabled pauses or resumes access to a desktop installation.
   //
   // Requires administrator privileges.

@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/file"
@@ -25,8 +24,6 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
-
-const searchTextLimit = 256 << 10
 
 type SearchRoot struct {
 	Account string
@@ -49,45 +46,31 @@ type SearchPage struct {
 	NextCursor string
 }
 
-func contentSearchText(source contentSource, alreadyRead []byte) (string, error) {
+func contentHeader(source contentSource, alreadyRead []byte) (string, error) {
 	if source.stage != nil {
-		return source.searchText, nil
+		return source.header, nil
 	}
 	if alreadyRead != nil {
-		return searchableBytes(alreadyRead), nil
+		return documentHeader(alreadyRead), nil
 	}
 	reader, err := source.open()
 	if err != nil {
 		return "", err
 	}
-	body, err := io.ReadAll(io.LimitReader(reader, searchTextLimit+1))
-	return searchableBytes(body), errors.Join(err, reader.Close())
+	prefix, err := io.ReadAll(io.LimitReader(reader, documentFrontmatterLimit))
+	return documentHeader(prefix), errors.Join(err, reader.Close())
 }
 
-type searchPrefix struct{ bytes.Buffer }
+type headerPrefix struct{ bytes.Buffer }
 
-func (p *searchPrefix) Write(data []byte) (int, error) {
-	length := len(data)
-	_, err := p.Buffer.Write(data[:min(length, searchTextLimit+1-p.Len())])
-	return length, err
+func (p *headerPrefix) Write(data []byte) (int, error) {
+	_, err := p.Buffer.Write(data[:min(len(data), documentFrontmatterLimit-p.Len())])
+	return len(data), err
 }
 
-func searchableBytes(body []byte) string {
-	if len(body) > searchTextLimit {
-		cut := searchTextLimit
-		for cut > 0 && !utf8.RuneStart(body[cut]) {
-			cut--
-		}
-		body = body[:cut]
-	}
-	if !utf8.Valid(body) || strings.IndexByte(string(body), 0) >= 0 {
-		return ""
-	}
-	return string(body)
-}
-
-func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent.File) error {
+func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent.File, reindex bool) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
+	previousName := item.LibraryName
 	if err := s.syncLibraryNode(ctx, tx.Client(), item); err != nil {
 		return err
 	}
@@ -97,23 +80,36 @@ func (s *ScopedStore) updateNodeIndex(ctx context.Context, tx *ent.Tx, item *ent
 	if s.kind == Index && (item.Digest == nil || !fs.FileMode(item.Mode).IsRegular() || !entstore.IsIndexDocumentPath(string(item.Path))) {
 		return nil
 	}
-	if s.kind == SkillPacks && path.Base(string(item.Path)) == "SKILL.md" && strings.Count(string(item.Path), "/") == 3 {
-		skill, err := s.nodes(tx.Client(), item.AccountID).Where(filePath(path.Dir(string(item.Path)))).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
+	if s.kind == SkillPacks && packSkillManifest(string(item.Path)) {
+		if err := s.syncSkillHeader(ctx, tx, item.AccountID, string(item.Path), item.SearchText, item.ModifiedAt); err != nil {
 			return err
 		}
-		if skill != nil {
-			skill, err = tx.File.UpdateOneID(skill.ID).SetSearchText(item.SearchText).SetModifiedAt(item.ModifiedAt).Save(ctx)
-			if err != nil {
-				return err
-			}
-			if err = s.indexNodeTerms(ctx, tx, skill); err != nil {
-				return err
-			}
-		}
+	}
+	if !reindex && previousName == item.LibraryName {
+		return nil
 	}
 	return s.indexNodeTerms(ctx, tx, item)
 }
+
+func (s *ScopedStore) syncSkillHeader(ctx context.Context, tx *ent.Tx, account, manifest, header string, modified int64) error {
+	skill, err := s.nodes(tx.Client(), account).Where(filePath(path.Dir(manifest))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	change := tx.File.UpdateOneID(skill.ID).SetModifiedAt(modified)
+	if skill.SearchText == header {
+		return change.Exec(ctx)
+	}
+	skill, err = change.SetSearchText(header).Save(ctx)
+	if err != nil {
+		return err
+	}
+	return s.indexNodeTerms(ctx, tx, skill)
+}
+
 func (s *ScopedStore) indexNodeTerms(ctx context.Context, tx *ent.Tx, item *ent.File) error {
 	if _, err := tx.StorageTerm.Delete().Where(storageterm.NodeIDEQ(item.ID)).Exec(ctx); err != nil {
 		return err
@@ -122,7 +118,7 @@ func (s *ScopedStore) indexNodeTerms(ctx context.Context, tx *ent.Tx, item *ent.
 	for _, field := range []struct {
 		text   string
 		weight int
-	}{{item.LibraryName, 9}, {item.SearchPath, 8}, {string(item.Meta), 5}, {searchHeader(s.kind, item.SearchPath, item.SearchText), 5}, {item.SearchText, 1}} {
+	}{{item.LibraryName, 9}, {item.SearchPath, 8}, {string(item.Meta), 5}, {searchHeader(item.LibraryKind, item.SearchPath, item.SearchText), 5}} {
 		searchtext.Visit(searchtext.Normalize(field.text), searchtext.CJKAll, func(term string) {
 			if len(term) <= 128 && (len(terms) < 4096 || terms[term] != 0) {
 				terms[term] = max(terms[term], field.weight)
@@ -306,7 +302,7 @@ func (s *Store) SearchNodes(ctx context.Context, actor string, roots []SearchRoo
 				}
 			}
 			page.Hits = append(page.Hits, SearchHit{
-				Entry: entry, EntryKind: kind, Name: name, Snippet: searchExcerpt(node.SearchText, query, terms),
+				Entry: entry, EntryKind: kind, Name: name,
 			})
 		}
 		return nil
@@ -320,24 +316,4 @@ func underPath(name, root string) bool {
 
 func viewPath(virtual, root, name string) string {
 	return path.Join(virtual, strings.TrimPrefix(name, strings.TrimSuffix(root, "/")))
-}
-
-func searchExcerpt(body, query string, terms []string) string {
-	if body == "" {
-		return ""
-	}
-	text := strings.ToLower(body)
-	first := strings.Index(text, query)
-	if first < 0 {
-		for _, term := range terms {
-			if first = strings.Index(text, term); first >= 0 {
-				break
-			}
-		}
-	}
-	first = max(0, first)
-	start := max(0, utf8.RuneCountInString(text[:first])-40)
-	runes := []rune(body)
-	start = min(start, len(runes))
-	return string(runes[start:min(len(runes), start+150)])
 }

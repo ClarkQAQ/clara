@@ -39,7 +39,7 @@ func filePathHook(searchable bool) ent.Hook {
 
 func searchTextHook(next ent.Mutator) ent.Mutator {
 	return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
-		for _, name := range []string{"name", "description", "tags", "body"} {
+		for _, name := range []string{"name", "description", "tags"} {
 			value, changed := mutation.Field(name)
 			if !changed {
 				if _, changed := mutation.Field("search_" + name); changed {

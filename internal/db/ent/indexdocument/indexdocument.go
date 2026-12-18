@@ -21,16 +21,12 @@ const (
 	FieldDescription = "description"
 	// FieldTags holds the string denoting the tags field in the database.
 	FieldTags = "tags"
-	// FieldBody holds the string denoting the body field in the database.
-	FieldBody = "body"
 	// FieldSearchName holds the string denoting the search_name field in the database.
 	FieldSearchName = "search_name"
 	// FieldSearchDescription holds the string denoting the search_description field in the database.
 	FieldSearchDescription = "search_description"
 	// FieldSearchTags holds the string denoting the search_tags field in the database.
 	FieldSearchTags = "search_tags"
-	// FieldSearchBody holds the string denoting the search_body field in the database.
-	FieldSearchBody = "search_body"
 	// EdgeBlob holds the string denoting the blob edge name in mutations.
 	EdgeBlob = "blob"
 	// BlobFieldID holds the string denoting the ID field of the Blob.
@@ -53,11 +49,9 @@ var Columns = []string{
 	FieldName,
 	FieldDescription,
 	FieldTags,
-	FieldBody,
 	FieldSearchName,
 	FieldSearchDescription,
 	FieldSearchTags,
-	FieldSearchBody,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -107,11 +101,6 @@ func ByTags(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTags, opts...).ToFunc()
 }
 
-// ByBody orders the results by the body field.
-func ByBody(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldBody, opts...).ToFunc()
-}
-
 // BySearchName orders the results by the search_name field.
 func BySearchName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchName, opts...).ToFunc()
@@ -125,11 +114,6 @@ func BySearchDescription(opts ...sql.OrderTermOption) OrderOption {
 // BySearchTags orders the results by the search_tags field.
 func BySearchTags(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchTags, opts...).ToFunc()
-}
-
-// BySearchBody orders the results by the search_body field.
-func BySearchBody(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldSearchBody, opts...).ToFunc()
 }
 
 // ByBlobField orders the results by blob field.

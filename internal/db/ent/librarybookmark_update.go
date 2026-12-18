@@ -42,27 +42,6 @@ func (_u *LibraryBookmarkUpdate) SetNillableFavorite(v *bool) *LibraryBookmarkUp
 	return _u
 }
 
-// SetOpenedAt sets the "opened_at" field.
-func (_u *LibraryBookmarkUpdate) SetOpenedAt(v int64) *LibraryBookmarkUpdate {
-	_u.mutation.ResetOpenedAt()
-	_u.mutation.SetOpenedAt(v)
-	return _u
-}
-
-// SetNillableOpenedAt sets the "opened_at" field if the given value is not nil.
-func (_u *LibraryBookmarkUpdate) SetNillableOpenedAt(v *int64) *LibraryBookmarkUpdate {
-	if v != nil {
-		_u.SetOpenedAt(*v)
-	}
-	return _u
-}
-
-// AddOpenedAt adds value to the "opened_at" field.
-func (_u *LibraryBookmarkUpdate) AddOpenedAt(v int64) *LibraryBookmarkUpdate {
-	_u.mutation.AddOpenedAt(v)
-	return _u
-}
-
 // Mutation returns the LibraryBookmarkMutation object of the builder.
 func (_u *LibraryBookmarkUpdate) Mutation() *LibraryBookmarkMutation {
 	return _u.mutation
@@ -124,12 +103,6 @@ func (_u *LibraryBookmarkUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.Favorite(); ok {
 		_spec.SetField(librarybookmark.FieldFavorite, field.TypeBool, value)
 	}
-	if value, ok := _u.mutation.OpenedAt(); ok {
-		_spec.SetField(librarybookmark.FieldOpenedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedOpenedAt(); ok {
-		_spec.AddField(librarybookmark.FieldOpenedAt, field.TypeInt64, value)
-	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -163,27 +136,6 @@ func (_u *LibraryBookmarkUpdateOne) SetNillableFavorite(v *bool) *LibraryBookmar
 	if v != nil {
 		_u.SetFavorite(*v)
 	}
-	return _u
-}
-
-// SetOpenedAt sets the "opened_at" field.
-func (_u *LibraryBookmarkUpdateOne) SetOpenedAt(v int64) *LibraryBookmarkUpdateOne {
-	_u.mutation.ResetOpenedAt()
-	_u.mutation.SetOpenedAt(v)
-	return _u
-}
-
-// SetNillableOpenedAt sets the "opened_at" field if the given value is not nil.
-func (_u *LibraryBookmarkUpdateOne) SetNillableOpenedAt(v *int64) *LibraryBookmarkUpdateOne {
-	if v != nil {
-		_u.SetOpenedAt(*v)
-	}
-	return _u
-}
-
-// AddOpenedAt adds value to the "opened_at" field.
-func (_u *LibraryBookmarkUpdateOne) AddOpenedAt(v int64) *LibraryBookmarkUpdateOne {
-	_u.mutation.AddOpenedAt(v)
 	return _u
 }
 
@@ -277,12 +229,6 @@ func (_u *LibraryBookmarkUpdateOne) sqlSave(ctx context.Context) (_node *Library
 	}
 	if value, ok := _u.mutation.Favorite(); ok {
 		_spec.SetField(librarybookmark.FieldFavorite, field.TypeBool, value)
-	}
-	if value, ok := _u.mutation.OpenedAt(); ok {
-		_spec.SetField(librarybookmark.FieldOpenedAt, field.TypeInt64, value)
-	}
-	if value, ok := _u.mutation.AddedOpenedAt(); ok {
-		_spec.AddField(librarybookmark.FieldOpenedAt, field.TypeInt64, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &LibraryBookmark{config: _u.config}

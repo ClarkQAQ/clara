@@ -17,6 +17,7 @@ import (
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/indexdocument"
 	"clara/internal/db/entstore"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -72,36 +73,42 @@ func (s *ScopedStore) validateIndexDocument(body []byte) error {
 }
 
 func putIndexDocument(ctx context.Context, tx *ent.Tx, digest string, body []byte) error {
-	name, description, tags := indexMetadata(string(body))
+	_, name, description, tags := documentMetadata(string(body[:min(len(body), documentFrontmatterLimit)]))
 	encoded, err := json.Marshal(tags)
 	if err != nil {
 		return err
 	}
 	return tx.IndexDocument.Create().SetDigest(digest).SetName(name).SetDescription(description).
-		SetTags(string(encoded)).SetBody(string(body)).
+		SetTags(string(encoded)).
 		OnConflictColumns(indexdocument.FieldDigest).Ignore().Exec(ctx)
 }
 
-func indexMetadata(body string) (string, string, []string) {
-	_, title, description, tags := documentMetadata(body)
-	return title, description, tags
+type documentLabels struct {
+	Type        string   `yaml:"type,omitempty" toml:"type"`
+	Name        string   `yaml:"name,omitempty" toml:"name"`
+	Title       string   `yaml:"title,omitempty" toml:"title"`
+	Description string   `yaml:"description,omitempty" toml:"description"`
+	Tags        []string `yaml:"tags,omitempty" toml:"tags"`
 }
 
-func documentMetadata(body string) (string, string, string, []string) {
-	var meta struct {
-		Type        string   `yaml:"type" toml:"type"`
-		Name        string   `yaml:"name" toml:"name"`
-		Title       string   `yaml:"title" toml:"title"`
-		Description string   `yaml:"description" toml:"description"`
-		Tags        []string `yaml:"tags" toml:"tags"`
+func readDocumentLabels(body string) documentLabels {
+	var meta documentLabels
+	header := splitFrontmatter(body, documentFrontmatterLimit)
+	if header.header == "" {
+		return documentLabels{}
 	}
-	if !ReadFrontmatter(body, documentFrontmatterLimit, &meta) {
-		return "", "", "", []string{}
+	if !header.decode(&meta) {
+		// A non-list tags field must not hide an otherwise valid skill.
+		var labels struct{ Name, Title, Description, Type string }
+		if !header.decode(&labels) {
+			return documentLabels{}
+		}
+		meta = documentLabels{Name: labels.Name, Title: labels.Title, Description: labels.Description, Type: labels.Type}
 	}
-	name := strings.TrimSpace(meta.Title)
-	if name == "" {
-		name = strings.TrimSpace(meta.Name)
-	}
+	meta.Type = indexLabel(meta.Type, 120)
+	meta.Name = indexLabel(meta.Name, documentTitleLimit)
+	meta.Title = indexLabel(meta.Title, documentTitleLimit)
+	meta.Description = indexLabel(meta.Description, 1024)
 	tags := make([]string, 0, min(len(meta.Tags), documentTagsLimit))
 	for _, raw := range meta.Tags {
 		if len(tags) == documentTagsLimit {
@@ -111,22 +118,47 @@ func documentMetadata(body string) (string, string, string, []string) {
 			tags = append(tags, tag)
 		}
 	}
-	return indexLabel(meta.Type, 120), indexLabel(name, documentTitleLimit), indexLabel(meta.Description, documentDescriptionLimit), tags
+	meta.Tags = tags
+	return meta
 }
 
-func searchHeader(scope Scope, name, body string) string {
-	if scope != Index && !strings.HasSuffix(name, ".md") {
+// Only the recognized labels survive in the file and trash search caches.
+func documentHeader(data []byte) string {
+	meta := readDocumentLabels(string(data[:min(len(data), documentFrontmatterLimit)]))
+	if meta.Type == "" && meta.Name == "" && meta.Title == "" && meta.Description == "" && len(meta.Tags) == 0 {
 		return ""
 	}
-	concept, title, description, tags := documentMetadata(body)
-	return strings.Join(append([]string{concept, title, description}, tags...), " ")
+	header, err := yaml.Marshal(meta)
+	if err != nil {
+		return ""
+	}
+	return "---\n" + string(header) + "---\n"
+}
+
+func documentMetadata(body string) (string, string, string, []string) {
+	meta := readDocumentLabels(body)
+	if meta.Title == "" {
+		meta.Title = meta.Name
+	}
+	if meta.Tags == nil {
+		meta.Tags = []string{}
+	}
+	return meta.Type, meta.Title, indexLabel(meta.Description, documentDescriptionLimit), meta.Tags
+}
+
+func searchHeader(kind, name, header string) string {
+	if header == "" || kind != "skill" && !strings.HasSuffix(name, ".md") {
+		return ""
+	}
+	meta := readDocumentLabels(header)
+	return strings.Join(append([]string{meta.Type, meta.Name, meta.Title, meta.Description}, meta.Tags...), " ")
 }
 
 func (s *ScopedStore) entryView(entry fileEntry) Entry {
 	if !strings.EqualFold(path.Ext(entry.Path), ".md") || entry.Mode.IsDir() {
 		return entry.Entry
 	}
-	return documentEntryMeta(entry.Entry, entry.text)
+	return documentEntryMeta(entry.Entry, entry.header)
 }
 
 func documentEntryMeta(result Entry, text string) Entry {
@@ -177,7 +209,7 @@ func (s *ScopedStore) ListIndexPage(ctx context.Context, account, cursor string,
 	return s.searchIndex(ctx, account, "", cursor, limit)
 }
 
-// SearchIndex searches titles, metadata, filenames, and Markdown at the index root.
+// SearchIndex searches titles, descriptions, tags, and filenames at the index root.
 func (s *ScopedStore) SearchIndex(ctx context.Context, account, root, term, cursor string) (IndexPage, error) {
 	root, err := Clean(root)
 	if err != nil {
@@ -229,7 +261,6 @@ func (s *ScopedStore) searchIndex(ctx context.Context, account, term, cursor str
 				if err := json.Unmarshal([]byte(document.Tags), &item.Tags); err != nil {
 					return IndexPage{}, err
 				}
-				item.Snippet = indexSnippet(document.Body, document.SearchBody, term)
 			}
 		}
 		if item.Name == "" {
@@ -241,20 +272,6 @@ func (s *ScopedStore) searchIndex(ctx context.Context, account, term, cursor str
 		page.NextCursor = encodeIndexCursor(key, results.NextPath, results.NextRank)
 	}
 	return page, nil
-}
-
-func indexSnippet(body, searchable, term string) string {
-	if term == "" {
-		return ""
-	}
-	offset := strings.Index(searchable, strings.ToLower(term))
-	if offset < 0 {
-		return ""
-	}
-	start := max(0, utf8.RuneCountInString(searchable[:offset])-40)
-	end := start + utf8.RuneCountInString(term) + 100
-	runes := []rune(body)
-	return strings.Join(strings.Fields(string(runes[start:min(end, len(runes))])), " ")
 }
 
 func indexCursorKey(account, prefix, term string) string {

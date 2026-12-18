@@ -192,7 +192,7 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 			SetMode(submission.ModeSteer).SetStatus(submission.StatusPendingEdit).SetFingerprint(fingerprint).
 			SetModelAlias(model.Alias).SetReasoningEffort(model.Effort).SetRuntimeMode(model.RuntimeMode).SetPlanMode(chat.PlanMode).SetCreatedAt(now())
 		if edit.ComposerContent != nil {
-			if err := validateConversationReferences(ctx, tx.Client(), chat, edit.ComposerContent); err != nil {
+			if err := s.validateComposerReferences(ctx, tx.Client(), chat, edit.ComposerContent); err != nil {
 				return err
 			}
 			if !validSubmissionContent(composed.body, composed.draft, composed.skills, len(input.files) != 0) {

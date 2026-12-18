@@ -81,7 +81,6 @@
 .inline-ui-fields label { display: grid; gap: 5px; }
 .inline-ui-fields :is(input, select) { width: 100%; min-height: 39px; }
 .inline-ui-fields input[role="combobox"] { flex: 1 1 80px; min-height: 28px; border: 0; padding: 0 4px; outline: none; background: transparent; }
-.inline-ui-fields .chip-input:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .inline-ui-fields [role="alert"] { color: var(--tint); }
 .inline-ui-range { display: flex; align-items: center; gap: 12px; }
 .inline-ui-range input[type="range"] { margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }

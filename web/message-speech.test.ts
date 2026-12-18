@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test'
+import { create } from '@bufbuild/protobuf'
 import { createMessageSpeechCache, createMessageSpeechPlayer, messageSpeechCacheByteLimit } from './src/message-speech-audio'
+import { streamMessageSpeech } from './src/message-speech-stream'
+import { StreamMessageSpeechResponseSchema } from './src/rpc/cloud/v1/workspace_pb'
 
 test('speech cache matches the message text and voice revision and evicts the least recently used entry', () => {
   const cache = createMessageSpeechCache()
@@ -67,6 +70,66 @@ function playbackFixture() {
   })
   return {player, audio, sources, status}
 }
+
+function firstFrame(waitForCompletion: boolean, pcm = new Uint8Array(1920)) {
+  return create(StreamMessageSpeechResponseSchema, {pcm, sampleRate: 8000, cacheRevision: 'voice', waitForCompletion})
+}
+
+for (const wait of [true, false]) {
+  test(wait ? 'buffered audio starts only after successful completion' : 'live audio starts before completion', async () => {
+    const {player, sources, status} = playbackFixture()
+    async function* frames() {
+      yield firstFrame(wait)
+      expect(status).toEqual(wait ? [] : ['playing'])
+      yield create(StreamMessageSpeechResponseSchema, {pcm: new Uint8Array([0, 64])})
+      expect(sources).toHaveLength(wait ? 0 : 1)
+    }
+    const completed = await streamMessageSpeech(frames(), new AbortController().signal, rate => {
+      expect(rate).toBe(8000)
+      return player
+    })
+    expect(status).toEqual(['playing'])
+    expect(sources).toHaveLength(2)
+    expect(sources[1].buffer?.samples[0]).toBe(.5)
+    expect(completed?.revision).toBe('voice')
+    expect(completed?.audio.chunks.map(chunk => chunk.byteLength)).toEqual([1920, 2])
+  })
+}
+
+test('a failed or canceled buffered stream never creates a player or returns audio', async () => {
+  for (const cancel of [false, true]) {
+    const controller = new AbortController()
+    const failure = new Error('interrupted')
+    async function* frames() {
+      yield firstFrame(true)
+      if (cancel) controller.abort(failure)
+      else throw failure
+    }
+    const pending = streamMessageSpeech(frames(), controller.signal, () => { throw new Error('unexpected player') })
+    await expect(pending).rejects.toBe(failure)
+  }
+})
+
+test('large buffered clips play on demand without entering the cache or overflowing the live queue', async () => {
+  const {player, audio, sources, status} = playbackFixture()
+  const pcm = new Uint8Array(32 * 1024)
+  const next = create(StreamMessageSpeechResponseSchema, {pcm})
+  async function* frames() {
+    yield firstFrame(true, pcm)
+    for (let bytes = 0; bytes < messageSpeechCacheByteLimit; bytes += pcm.byteLength) yield next
+    expect(status).toEqual([])
+  }
+  const completed = await streamMessageSpeech(frames(), new AbortController().signal, () => player)
+  expect(completed).toBeUndefined()
+  expect(sources).toHaveLength(4)
+  for (let index = 0; index < 18; index++) {
+    audio.currentTime = sources[index].startsAt + .12
+    sources[index].onended?.()
+  }
+  expect(sources.length).toBeGreaterThan(18)
+  player.stop()
+  expect(sources.slice(18).every(source => source.stopped)).toBe(true)
+})
 
 test('playback starts with enough samples and finishes the tail after the stream ends', () => {
   const {player, audio, sources, status} = playbackFixture()

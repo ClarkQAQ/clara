@@ -138,7 +138,10 @@ func TestIndexedSearchMemoryFilterAndCursor(t *testing.T) {
 			t.Fatalf("accepted unavailable cursor: %+v", result)
 		}
 	}
-	if hits, _ := searchToolPage(t, owner, searchInput{Query: query, Path: MemoryPath}); len(hits) != 1 || hits[0].Path != "local://"+MemoryPath || hits[0].Kind != "file" {
+	if hits, _ := searchToolPage(t, owner, searchInput{Query: query, Path: MemoryPath}); len(hits) != 0 {
+		t.Fatalf("important memory body matched: %+v", hits)
+	}
+	if hits, _ := searchToolPage(t, owner, searchInput{Query: "MEMORY.md", Path: MemoryPath}); len(hits) != 1 || hits[0].Path != "local://"+MemoryPath || hits[0].Kind != "file" {
 		t.Fatalf("important memory search changed: %+v", hits)
 	}
 }

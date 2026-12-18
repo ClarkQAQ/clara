@@ -180,7 +180,7 @@ func (s *ScopedStore) saveTrashFiles(ctx context.Context, tx *ent.Tx, key string
 			builders = append(builders, tx.TrashFile.Create().SetItemID(key).SetKind(string(s.kind)).SetPath([]byte(item.Path)).
 				SetLibraryParentID(item.libraryParentID).SetCreatedAt(item.createdAt).SetLibrarySource(item.librarySource).
 				SetMode(int64(item.Mode)).SetModifiedAt(item.Modified.UnixMilli()).SetNillableDigest(item.digest).
-				SetNodeID(item.id).SetPublicID(item.ID).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.text).
+				SetNodeID(item.id).SetPublicID(item.ID).SetMeta(meta).SetMetaRevision(item.MetaRevision).SetSearchText(item.header).
 				SetOriginConversationID(item.originConversationID).SetOriginConversationTitle(item.originConversationTitle))
 		}
 		if err := tx.TrashFile.CreateBulk(builders...).Exec(ctx); err != nil {
@@ -367,7 +367,7 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 			entry.restore = true
 			entry.MetaRevision = f.MetaRevision
 			entry.libraryParentID, entry.createdAt, entry.librarySource = f.LibraryParentID, f.CreatedAt, f.LibrarySource
-			entry.text = f.SearchText
+			entry.header = f.SearchText
 			entry.originConversationID = f.OriginConversationID
 			entry.originConversationTitle = f.OriginConversationTitle
 			_ = json.Unmarshal(f.Meta, &entry.Meta)

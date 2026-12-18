@@ -53,6 +53,7 @@ func TestOrdinaryTurnSendsFilesAcrossToolCalls(t *testing.T) {
 	if len(links) != len(wanted) {
 		t.Fatalf("got %d files, want %d", len(links), len(wanted))
 	}
+	countTest(t, 0, s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("message"), event.BodyNEQ("")))
 	first, err := s.DB.Event.Query().Where(event.TurnIDEQ(turn), event.KindEQ("progress")).Select(event.FieldBody).String(ctx)
 	if err != nil {
 		t.Fatal(err)

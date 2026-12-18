@@ -92,7 +92,7 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 		return result, "", err
 	}
 	defer staged.Close()
-	text, err := contentSearchText(staged.source(), nil)
+	text, err := contentHeader(staged.source(), nil)
 	if err != nil {
 		return result, "", err
 	}
@@ -127,7 +127,7 @@ func (s *Store) CreateChatUpload(ctx context.Context, account, key, name string,
 			return err
 		}
 		setUploadRevision(ctx, revision)
-		entry := fileEntry{Entry: Entry{Path: location, Mode: 0600, Modified: now}, digest: &revision, text: text, hidden: true}
+		entry := fileEntry{Entry: Entry{Path: location, Mode: 0600, Modified: now}, digest: &revision, header: text, hidden: true}
 		if err := s.Scope(Space).createFiles(ctx, tx, account, []fileEntry{entry}); err != nil {
 			return err
 		}
@@ -401,7 +401,7 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 	if source.Size > s.MaxFileBytes() {
 		return result, ErrTreeLimit
 	}
-	text, err := contentSearchText(source, nil)
+	text, err := contentHeader(source, nil)
 	if err != nil {
 		return result, err
 	}
@@ -425,7 +425,7 @@ func (s *Store) CreateChatOutput(ctx context.Context, account, conversation, nam
 		if err != nil {
 			return err
 		}
-		entry := fileEntry{Entry: Entry{Path: location, Mode: 0600, Modified: now, Meta: map[string]any{"source": "generated"}}, digest: &digest, text: text, hidden: chat.Temporary, originConversationID: chat.ID, originConversationTitle: chat.Title}
+		entry := fileEntry{Entry: Entry{Path: location, Mode: 0600, Modified: now, Meta: map[string]any{"source": "generated"}}, digest: &digest, header: text, hidden: chat.Temporary, originConversationID: chat.ID, originConversationTitle: chat.Title}
 		if err := s.Scope(Space).createFiles(ctx, tx, account, []fileEntry{entry}); err != nil {
 			return err
 		}
@@ -587,7 +587,7 @@ func (s *Store) PublishTemporaryChatFiles(ctx context.Context, tx *ent.Tx, accou
 		if err != nil {
 			return err
 		}
-		if err = s.updateNodeIndex(ctx, tx, row); err != nil {
+		if err = s.updateNodeIndex(ctx, tx, row, true); err != nil {
 			return err
 		}
 		if err := s.recordChange(ctx, tx, account, "create", row, "", true); err != nil {

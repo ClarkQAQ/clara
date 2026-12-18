@@ -23,6 +23,8 @@ type DesktopDevice struct {
 	DeviceID string `json:"device_id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
+	// CustomName holds the value of the "custom_name" field.
+	CustomName string `json:"custom_name,omitempty"`
 	// LastSeenAt holds the value of the "last_seen_at" field.
 	LastSeenAt int64 `json:"last_seen_at,omitempty"`
 	// Enabled holds the value of the "enabled" field.
@@ -62,7 +64,7 @@ func (*DesktopDevice) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case desktopdevice.FieldID, desktopdevice.FieldLastSeenAt:
 			values[i] = new(sql.NullInt64)
-		case desktopdevice.FieldAccountID, desktopdevice.FieldDeviceID, desktopdevice.FieldName:
+		case desktopdevice.FieldAccountID, desktopdevice.FieldDeviceID, desktopdevice.FieldName, desktopdevice.FieldCustomName:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -102,6 +104,12 @@ func (_m *DesktopDevice) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
+			}
+		case desktopdevice.FieldCustomName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field custom_name", values[i])
+			} else if value.Valid {
+				_m.CustomName = value.String
 			}
 		case desktopdevice.FieldLastSeenAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -164,6 +172,9 @@ func (_m *DesktopDevice) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	builder.WriteString("custom_name=")
+	builder.WriteString(_m.CustomName)
 	builder.WriteString(", ")
 	builder.WriteString("last_seen_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LastSeenAt))

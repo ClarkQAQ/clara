@@ -196,15 +196,16 @@ func TestSkillPageSparseMatches(t *testing.T) {
 			t.Fatal(err)
 		}
 		store := app.Blobs.Scope(blob.SkillPacks)
-		for _, item := range []struct{ dir, body string }{
-			{"one", "---\nname: Find One\n---"},
-			{"two", "---\nname: Find Two\n---"},
-			{"three", "---\nname: Find Three\n---"},
-			{"extra", "Find in body only"},
-			{"Four", "---\nname: \"\\u0046ind Four\"\n---"},
-			{"four", "plain markdown"},
+		for _, item := range []struct{ file, body string }{
+			{"one/SKILL.md", "---\nname: Find One\n---"},
+			{"two/SKILL.md", "---\nname: Find Two\n---"},
+			{"three/SKILL.md", "---\nname: Find Three\n---"},
+			{"extra/SKILL.md", "Find in body only"},
+			{"find-missing/notes", "Missing manifest"},
+			{"Four/SKILL.md", "---\nname: \"\\u0046ind Four\"\n---"},
+			{"four/SKILL.md", "plain markdown"},
 		} {
-			if err := store.Write(ctx, "one", "/Tools/"+item.dir+"/SKILL.md", []byte(item.body), 0600, true, false); err != nil {
+			if err := store.Write(ctx, "one", "/Tools/"+item.file, []byte(item.body), 0600, true, false); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -247,7 +248,7 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 			if actor == "one" {
 				sharedID = pack.ID
 			}
-			body := "---\nname: Review\ndescription: >-\n  中文\n  校对 " + actor + "\n---\nbody-only"
+			body := "---\nname: Review\ntitle: Proofreader\ntags: [稿件, Quality]\ndescription: >-\n  中文\n  校对 " + actor + "\n---\nbody-only"
 			if err := store.Write(ctx, actor, "/Writing/draft/SKILL.md", []byte(body), 0600, true, false); err != nil {
 				t.Fatal(err)
 			}
@@ -274,14 +275,14 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 			t.Fatalf("pending share: %v", items)
 		}
 		sharefixture.Accept(t, ctx, app.Blobs, "two", invite)
-		for _, term := range []string{"", " EvIe ", "中文 校", "RITIN"} {
+		for _, term := range []string{"", " EvIe ", "中文 校", "RITIN", "draft", "proof", "稿件", "QUAl"} {
 			items := find(term)
 			if len(items) != 2 || items[0].EntryId == items[1].EntryId || items[0].Name != "Review" || items[1].Name != "Review" ||
 				items[0].Path != "/mnt/shared/"+sharedID+"/draft/SKILL.md" || items[1].Path != "/mnt/skill-packs/Writing/draft/SKILL.md" {
 				t.Fatalf("same-named skills for %q: %v", term, items)
 			}
 		}
-		for _, term := range []string{"body-only", "draft"} {
+		for _, term := range []string{"body-only", "tags", "description"} {
 			if items := find(term); len(items) != 0 {
 				t.Fatalf("non-display match for %q: %v", term, items)
 			}
@@ -296,17 +297,27 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 }
 
 func TestSkillHeaders(t *testing.T) {
+	ctx := t.Context()
+	app := testLibrary(t, 0).app
+	if _, err := app.Blobs.CreatePack(ctx, "one", blob.SkillPacks, "Tools"); err != nil {
+		t.Fatal(err)
+	}
+	store := app.Blobs.Scope(blob.SkillPacks)
 	for _, tt := range []struct{ body, name, description string }{
 		{"+++\nname = 'TOML'\ndescription = 'description'\n+++\n", "TOML", "description"},
+		{"---\nname: Review\ndescription: Edit\ntags: invalid\n---\nText", "Review", "Edit"},
 		{"\ufeff---\r\nname: YAML\r\ndescription: \u4e2d\u6587\r\n---\r\n", "YAML", "\u4e2d\u6587"},
+		{"---\nname: Large\n---\n" + strings.Repeat("a", 512<<10), "Large", ""},
 		{"plain markdown", "fallback", ""},
 		{"---\nname: [invalid\n---", "fallback", ""},
 		{"---\nname: " + strings.Repeat("x", 9000) + "\n---", "fallback", ""},
 	} {
-		skill := &v1.Skill{Name: "fallback"}
-		readSkillHeader([]byte(tt.body), skill)
-		if skill.Name != tt.name || skill.Description != tt.description {
-			t.Fatalf("header: %+v", skill)
+		if err := store.Write(ctx, "one", "/Tools/fallback/SKILL.md", []byte(tt.body), 0600, true, true); err != nil {
+			t.Fatal(err)
+		}
+		items, _, err := app.Blobs.SkillCandidates(ctx, "one", "", 0, 1)
+		if err != nil || len(items) != 1 || items[0].Name != tt.name || items[0].Description != tt.description {
+			t.Fatalf("header: %+v, %v", items, err)
 		}
 	}
 }

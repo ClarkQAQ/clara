@@ -25,16 +25,12 @@ type IndexDocument struct {
 	Description string `json:"description,omitempty"`
 	// Tags holds the value of the "tags" field.
 	Tags string `json:"tags,omitempty"`
-	// Body holds the value of the "body" field.
-	Body string `json:"body,omitempty"`
 	// SearchName holds the value of the "search_name" field.
 	SearchName string `json:"search_name,omitempty"`
 	// SearchDescription holds the value of the "search_description" field.
 	SearchDescription string `json:"search_description,omitempty"`
 	// SearchTags holds the value of the "search_tags" field.
 	SearchTags string `json:"search_tags,omitempty"`
-	// SearchBody holds the value of the "search_body" field.
-	SearchBody string `json:"search_body,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the IndexDocumentQuery when eager-loading is set.
 	Edges        IndexDocumentEdges `json:"edges"`
@@ -68,7 +64,7 @@ func (*IndexDocument) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case indexdocument.FieldID:
 			values[i] = new(sql.NullInt64)
-		case indexdocument.FieldDigest, indexdocument.FieldName, indexdocument.FieldDescription, indexdocument.FieldTags, indexdocument.FieldBody, indexdocument.FieldSearchName, indexdocument.FieldSearchDescription, indexdocument.FieldSearchTags, indexdocument.FieldSearchBody:
+		case indexdocument.FieldDigest, indexdocument.FieldName, indexdocument.FieldDescription, indexdocument.FieldTags, indexdocument.FieldSearchName, indexdocument.FieldSearchDescription, indexdocument.FieldSearchTags:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -115,12 +111,6 @@ func (_m *IndexDocument) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Tags = value.String
 			}
-		case indexdocument.FieldBody:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field body", values[i])
-			} else if value.Valid {
-				_m.Body = value.String
-			}
 		case indexdocument.FieldSearchName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field search_name", values[i])
@@ -138,12 +128,6 @@ func (_m *IndexDocument) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field search_tags", values[i])
 			} else if value.Valid {
 				_m.SearchTags = value.String
-			}
-		case indexdocument.FieldSearchBody:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field search_body", values[i])
-			} else if value.Valid {
-				_m.SearchBody = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -198,9 +182,6 @@ func (_m *IndexDocument) String() string {
 	builder.WriteString("tags=")
 	builder.WriteString(_m.Tags)
 	builder.WriteString(", ")
-	builder.WriteString("body=")
-	builder.WriteString(_m.Body)
-	builder.WriteString(", ")
 	builder.WriteString("search_name=")
 	builder.WriteString(_m.SearchName)
 	builder.WriteString(", ")
@@ -209,9 +190,6 @@ func (_m *IndexDocument) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("search_tags=")
 	builder.WriteString(_m.SearchTags)
-	builder.WriteString(", ")
-	builder.WriteString("search_body=")
-	builder.WriteString(_m.SearchBody)
 	builder.WriteByte(')')
 	return builder.String()
 }

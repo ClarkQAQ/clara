@@ -121,7 +121,11 @@ func resolveStorage(ctx context.Context, client *ent.Client, actor string, parts
 		if target.page != nil {
 			return target, fs.ErrNotExist
 		}
-		page, err := loadPage(ctx, client, space.ID, name, false)
+		var fields []string
+		if !write {
+			fields = pageSummaryFields
+		}
+		page, err := loadPage(ctx, client, space.ID, name, false, fields...)
 		if err != nil {
 			return target, err
 		}
@@ -364,7 +368,7 @@ func (s *Service) StoragePath(ctx context.Context, actor, spaceID, pageID string
 		if pageID == "" {
 			return nil
 		}
-		if _, err := loadPage(ctx, client, spaceID, pageID, false); err != nil {
+		if _, err := loadPage(ctx, client, spaceID, pageID, false, wikipage.FieldID); err != nil {
 			return err
 		}
 		location = pageRootPath(spaceID, pageID)
@@ -607,9 +611,7 @@ func (s *Service) storageWriteDocument(ctx context.Context, tx *ent.Tx, writer *
 		if err != nil {
 			return err
 		}
-		projection := toPage(updated)
-		projection.Markdown = doc.body
-		if err := s.indexPage(ctx, tx, &projection); err != nil {
+		if err := s.refreshPage(ctx, tx, page, updated); err != nil {
 			return err
 		}
 		result.PageID, result.Revision, result.MetadataRevision = page.ID, updated.Revision, updated.MetadataRevision
@@ -820,7 +822,7 @@ func (s *Service) StorageSearch(ctx context.Context, actor, name, query, cursor 
 		root = target
 		if root.space != nil {
 			ref := Reference{SpaceID: root.space.ID}
-			if root.document == pageDocumentType {
+			if root.page != nil {
 				ref.PageID = root.page.ID
 			}
 			scope = []Reference{ref}
@@ -849,14 +851,7 @@ func (s *Service) StorageSearch(ctx context.Context, actor, name, query, cursor 
 			return result, err
 		}
 		for _, hit := range hits.Hits {
-			folder, err := s.StoragePath(ctx, actor, hit.Page.SpaceID, hit.Page.ID)
-			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
-				continue
-			}
-			if err != nil {
-				return result, err
-			}
-			file := path.Join(folder, pageDocumentName)
+			file := pageDocumentPath(hit.Page.SpaceID, hit.Page.ID)
 			if name != "/" && file != name && !strings.HasPrefix(file, name+"/") {
 				continue
 			}

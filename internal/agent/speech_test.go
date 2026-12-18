@@ -99,9 +99,9 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		{temporary.ID, "temporary", "", synthesis{"\u4e34\u65f6\u56de\u590d", "default_voice"}},
 	} {
 		var audio []byte
-		err := session.StreamMessageSpeech(ctx, tc.conversationID, tc.messageID, tc.voice, func(sampleRate int, pcm []byte) error {
-			if sampleRate != 32000 {
-				t.Fatalf("sample rate = %d", sampleRate)
+		err := session.StreamMessageSpeech(ctx, tc.conversationID, tc.messageID, tc.voice, func(sampleRate int, pcm []byte, waitForCompletion bool) error {
+			if sampleRate != 32000 || !waitForCompletion {
+				t.Fatalf("sample rate = %d, wait for completion = %t", sampleRate, waitForCompletion)
 			}
 			audio = append(audio, pcm...)
 			return nil

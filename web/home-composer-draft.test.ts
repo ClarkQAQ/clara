@@ -46,7 +46,7 @@ test('only serializable composer fields survive reload, including a withdrawn qu
   const knowledge = [{spaceId: 'one', pageId: 'two', title: 'Example', spaceName: 'Wiki'}]
   const parts: InlinePart[] = [
     ...textParts('前'), {case: 'skill', value: skill}, {case: 'chat', value: {conversationId: 'another', title: '报告'}},
-    {case: 'wiki', value: knowledge[0]}, ...textParts('后'),
+    {case: 'wiki', value: knowledge[0]}, {case: 'device', value: {kind: 'ssh', id: 'server', name: 'server'}}, ...textParts('后'),
   ]
   const knowledgeContext = {spaceId: 'current', pageId: ''}
   const quote = {id: 'withdrawn', preview: 'Question', question: true, revision: '9007199254740993'}

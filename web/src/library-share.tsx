@@ -10,7 +10,7 @@ import { storageApi } from './storage-sharing-data'
 export function libraryShareLabel(node?: LibraryNode) {
   if (!node?.shareTargetId || node.kind === 'skill') return
   if (node.scope === 'knowledge' && node.kind !== 'space') return '分享所属空间'
-  if (node.packId && node.packId !== node.id) return '分享贴纸包'
+  if (node.packId && node.packId !== node.id) return
   return '分享'
 }
 

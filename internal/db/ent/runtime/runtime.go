@@ -893,8 +893,12 @@ func init() {
 	desktopdeviceDescName := desktopdeviceFields[3].Descriptor()
 	// desktopdevice.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	desktopdevice.NameValidator = desktopdeviceDescName.Validators[0].(func(string) error)
+	// desktopdeviceDescCustomName is the schema descriptor for custom_name field.
+	desktopdeviceDescCustomName := desktopdeviceFields[4].Descriptor()
+	// desktopdevice.DefaultCustomName holds the default value on creation for the custom_name field.
+	desktopdevice.DefaultCustomName = desktopdeviceDescCustomName.Default.(string)
 	// desktopdeviceDescEnabled is the schema descriptor for enabled field.
-	desktopdeviceDescEnabled := desktopdeviceFields[5].Descriptor()
+	desktopdeviceDescEnabled := desktopdeviceFields[6].Descriptor()
 	// desktopdevice.DefaultEnabled holds the default value on creation for the enabled field.
 	desktopdevice.DefaultEnabled = desktopdeviceDescEnabled.Default.(bool)
 	desktoplogincodeFields := schema.DesktopLoginCode{}.Fields()
@@ -978,27 +982,27 @@ func init() {
 	// file.DefaultLibraryName holds the default value on creation for the library_name field.
 	file.DefaultLibraryName = fileDescLibraryName.Default.(string)
 	// fileDescLibraryParentID is the schema descriptor for library_parent_id field.
-	fileDescLibraryParentID := fileFields[7].Descriptor()
+	fileDescLibraryParentID := fileFields[8].Descriptor()
 	// file.DefaultLibraryParentID holds the default value on creation for the library_parent_id field.
 	file.DefaultLibraryParentID = fileDescLibraryParentID.Default.(int64)
 	// fileDescLibrarySpaceID is the schema descriptor for library_space_id field.
-	fileDescLibrarySpaceID := fileFields[8].Descriptor()
+	fileDescLibrarySpaceID := fileFields[9].Descriptor()
 	// file.DefaultLibrarySpaceID holds the default value on creation for the library_space_id field.
 	file.DefaultLibrarySpaceID = fileDescLibrarySpaceID.Default.(string)
 	// fileDescLibraryPageID is the schema descriptor for library_page_id field.
-	fileDescLibraryPageID := fileFields[9].Descriptor()
+	fileDescLibraryPageID := fileFields[10].Descriptor()
 	// file.DefaultLibraryPageID holds the default value on creation for the library_page_id field.
 	file.DefaultLibraryPageID = fileDescLibraryPageID.Default.(string)
 	// fileDescLibraryHidden is the schema descriptor for library_hidden field.
-	fileDescLibraryHidden := fileFields[10].Descriptor()
+	fileDescLibraryHidden := fileFields[11].Descriptor()
 	// file.DefaultLibraryHidden holds the default value on creation for the library_hidden field.
 	file.DefaultLibraryHidden = fileDescLibraryHidden.Default.(bool)
 	// fileDescCreatedAt is the schema descriptor for created_at field.
-	fileDescCreatedAt := fileFields[11].Descriptor()
+	fileDescCreatedAt := fileFields[12].Descriptor()
 	// file.DefaultCreatedAt holds the default value on creation for the created_at field.
 	file.DefaultCreatedAt = fileDescCreatedAt.Default.(int64)
 	// fileDescPath is the schema descriptor for path field.
-	fileDescPath := fileFields[12].Descriptor()
+	fileDescPath := fileFields[13].Descriptor()
 	// file.PathValidator is a validator for the "path" field. It is called by the builders before save.
 	file.PathValidator = func() func([]byte) error {
 		validators := fileDescPath.Validators
@@ -1016,23 +1020,23 @@ func init() {
 		}
 	}()
 	// fileDescSearchPath is the schema descriptor for search_path field.
-	fileDescSearchPath := fileFields[13].Descriptor()
+	fileDescSearchPath := fileFields[14].Descriptor()
 	// file.DefaultSearchPath holds the default value on creation for the search_path field.
 	file.DefaultSearchPath = fileDescSearchPath.Default.(string)
 	// fileDescMetaRevision is the schema descriptor for meta_revision field.
-	fileDescMetaRevision := fileFields[18].Descriptor()
+	fileDescMetaRevision := fileFields[19].Descriptor()
 	// file.DefaultMetaRevision holds the default value on creation for the meta_revision field.
 	file.DefaultMetaRevision = fileDescMetaRevision.Default.(int64)
 	// fileDescSearchText is the schema descriptor for search_text field.
-	fileDescSearchText := fileFields[19].Descriptor()
+	fileDescSearchText := fileFields[20].Descriptor()
 	// file.DefaultSearchText holds the default value on creation for the search_text field.
 	file.DefaultSearchText = fileDescSearchText.Default.(string)
 	// fileDescSearchIndexed is the schema descriptor for search_indexed field.
-	fileDescSearchIndexed := fileFields[20].Descriptor()
+	fileDescSearchIndexed := fileFields[21].Descriptor()
 	// file.DefaultSearchIndexed holds the default value on creation for the search_indexed field.
 	file.DefaultSearchIndexed = fileDescSearchIndexed.Default.(bool)
 	// fileDescPathHash is the schema descriptor for path_hash field.
-	fileDescPathHash := fileFields[21].Descriptor()
+	fileDescPathHash := fileFields[22].Descriptor()
 	// file.PathHashValidator is a validator for the "path_hash" field. It is called by the builders before save.
 	file.PathHashValidator = func() func([]byte) error {
 		validators := fileDescPathHash.Validators
@@ -1050,15 +1054,15 @@ func init() {
 		}
 	}()
 	// fileDescOriginConversationID is the schema descriptor for origin_conversation_id field.
-	fileDescOriginConversationID := fileFields[22].Descriptor()
+	fileDescOriginConversationID := fileFields[23].Descriptor()
 	// file.DefaultOriginConversationID holds the default value on creation for the origin_conversation_id field.
 	file.DefaultOriginConversationID = fileDescOriginConversationID.Default.(string)
 	// fileDescOriginConversationTitle is the schema descriptor for origin_conversation_title field.
-	fileDescOriginConversationTitle := fileFields[23].Descriptor()
+	fileDescOriginConversationTitle := fileFields[24].Descriptor()
 	// file.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	file.DefaultOriginConversationTitle = fileDescOriginConversationTitle.Default.(string)
 	// fileDescAttachmentSubmissionKey is the schema descriptor for attachment_submission_key field.
-	fileDescAttachmentSubmissionKey := fileFields[24].Descriptor()
+	fileDescAttachmentSubmissionKey := fileFields[25].Descriptor()
 	// file.DefaultAttachmentSubmissionKey holds the default value on creation for the attachment_submission_key field.
 	file.DefaultAttachmentSubmissionKey = fileDescAttachmentSubmissionKey.Default.(string)
 	goalFields := schema.Goal{}.Fields()
@@ -1095,8 +1099,12 @@ func init() {
 	installationDescFilePublicIdsMigrated := installationFields[2].Descriptor()
 	// installation.DefaultFilePublicIdsMigrated holds the default value on creation for the file_public_ids_migrated field.
 	installation.DefaultFilePublicIdsMigrated = installationDescFilePublicIdsMigrated.Default.(bool)
+	// installationDescMetadataSearchMigrated is the schema descriptor for metadata_search_migrated field.
+	installationDescMetadataSearchMigrated := installationFields[3].Descriptor()
+	// installation.DefaultMetadataSearchMigrated holds the default value on creation for the metadata_search_migrated field.
+	installation.DefaultMetadataSearchMigrated = installationDescMetadataSearchMigrated.Default.(bool)
 	// installationDescBillingCurrency is the schema descriptor for billing_currency field.
-	installationDescBillingCurrency := installationFields[3].Descriptor()
+	installationDescBillingCurrency := installationFields[4].Descriptor()
 	// installation.DefaultBillingCurrency holds the default value on creation for the billing_currency field.
 	installation.DefaultBillingCurrency = installationDescBillingCurrency.Default.(string)
 	// installationDescID is the schema descriptor for id field.
@@ -1109,10 +1117,6 @@ func init() {
 	librarybookmarkDescFavorite := librarybookmarkFields[2].Descriptor()
 	// librarybookmark.DefaultFavorite holds the default value on creation for the favorite field.
 	librarybookmark.DefaultFavorite = librarybookmarkDescFavorite.Default.(bool)
-	// librarybookmarkDescOpenedAt is the schema descriptor for opened_at field.
-	librarybookmarkDescOpenedAt := librarybookmarkFields[3].Descriptor()
-	// librarybookmark.DefaultOpenedAt holds the default value on creation for the opened_at field.
-	librarybookmark.DefaultOpenedAt = librarybookmarkDescOpenedAt.Default.(int64)
 	logingrantFields := schema.LoginGrant{}.Fields()
 	_ = logingrantFields
 	// logingrantDescID is the schema descriptor for id field.

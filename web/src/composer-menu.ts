@@ -7,6 +7,7 @@ export const sourceLabels = {
   chats: '聊天',
   pages: '页面',
   spaces: '资料空间',
+  devices: '设备',
   skills: '技能',
 }
 export type ComposerSource = keyof typeof sourceLabels
@@ -14,7 +15,7 @@ export type SourceMode = 'preview' | 'list' | 'off'
 
 export function sourceMode(priority: ComposerSearchPriority, expanded: ComposerSource | undefined, term: string,
   source: ComposerSource): SourceMode {
-  if (!term && source !== 'spaces' && source !== 'skills') return 'off'
+  if (!term && (source === 'files' || source === 'chats' || source === 'pages')) return 'off'
   if (expanded) return source === expanded ? 'list' : 'off'
   if (priority === 'skills') return source === 'skills' ? 'list' : 'off'
   return priority === 'default' || source === 'skills' ? 'preview' : 'off'
@@ -28,7 +29,7 @@ const sectionLabels = {
 }
 type Section = keyof typeof sectionLabels
 const sectionOrder: Record<ComposerSearchPriority, Section[]> = {
-  default: ['attachments', 'resources', 'files', 'chats', 'pages', 'spaces', 'commands', 'skills'],
+  default: ['attachments', 'resources', 'files', 'chats', 'pages', 'spaces', 'devices', 'commands', 'skills'],
   skills: ['skills'],
   commands: ['commands', 'attachments', 'skills'],
 }

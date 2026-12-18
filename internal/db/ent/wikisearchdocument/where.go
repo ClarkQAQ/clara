@@ -64,11 +64,6 @@ func TitleKey(v string) predicate.WikiSearchDocument {
 	return predicate.WikiSearchDocument(sql.FieldEQ(FieldTitleKey, v))
 }
 
-// Body applies equality check predicate on the "body" field. It's identical to BodyEQ.
-func Body(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldEQ(FieldBody, v))
-}
-
 // PageIDEQ applies the EQ predicate on the "page_id" field.
 func PageIDEQ(v string) predicate.WikiSearchDocument {
 	return predicate.WikiSearchDocument(sql.FieldEQ(FieldPageID, v))
@@ -197,71 +192,6 @@ func TitleKeyEqualFold(v string) predicate.WikiSearchDocument {
 // TitleKeyContainsFold applies the ContainsFold predicate on the "title_key" field.
 func TitleKeyContainsFold(v string) predicate.WikiSearchDocument {
 	return predicate.WikiSearchDocument(sql.FieldContainsFold(FieldTitleKey, v))
-}
-
-// BodyEQ applies the EQ predicate on the "body" field.
-func BodyEQ(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldEQ(FieldBody, v))
-}
-
-// BodyNEQ applies the NEQ predicate on the "body" field.
-func BodyNEQ(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldNEQ(FieldBody, v))
-}
-
-// BodyIn applies the In predicate on the "body" field.
-func BodyIn(vs ...string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldIn(FieldBody, vs...))
-}
-
-// BodyNotIn applies the NotIn predicate on the "body" field.
-func BodyNotIn(vs ...string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldNotIn(FieldBody, vs...))
-}
-
-// BodyGT applies the GT predicate on the "body" field.
-func BodyGT(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldGT(FieldBody, v))
-}
-
-// BodyGTE applies the GTE predicate on the "body" field.
-func BodyGTE(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldGTE(FieldBody, v))
-}
-
-// BodyLT applies the LT predicate on the "body" field.
-func BodyLT(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldLT(FieldBody, v))
-}
-
-// BodyLTE applies the LTE predicate on the "body" field.
-func BodyLTE(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldLTE(FieldBody, v))
-}
-
-// BodyContains applies the Contains predicate on the "body" field.
-func BodyContains(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldContains(FieldBody, v))
-}
-
-// BodyHasPrefix applies the HasPrefix predicate on the "body" field.
-func BodyHasPrefix(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldHasPrefix(FieldBody, v))
-}
-
-// BodyHasSuffix applies the HasSuffix predicate on the "body" field.
-func BodyHasSuffix(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldHasSuffix(FieldBody, v))
-}
-
-// BodyEqualFold applies the EqualFold predicate on the "body" field.
-func BodyEqualFold(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldEqualFold(FieldBody, v))
-}
-
-// BodyContainsFold applies the ContainsFold predicate on the "body" field.
-func BodyContainsFold(v string) predicate.WikiSearchDocument {
-	return predicate.WikiSearchDocument(sql.FieldContainsFold(FieldBody, v))
 }
 
 // HasPage applies the HasEdge predicate on the "page" edge.

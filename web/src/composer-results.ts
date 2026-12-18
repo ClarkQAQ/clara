@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { chatExcerpt } from './chat-results'
-import type { ChatReference } from './composer-content'
+import type { ChatReference, DeviceReference } from './composer-content'
 import { searchComposerFiles } from './composer-library'
 import { pageSize, previewSize, sourceMode, type ComposerSearchPriority, type ComposerSource, type SourceMode } from './composer-menu'
 import type { ComposerAttachment } from './home-composer-draft'
@@ -12,6 +12,7 @@ export type Suggestion = {id: string; name: string; description?: string} & (
   | {kind: 'skill'; skill: Skill}
   | {kind: 'file'; fileKind: string; file: ComposerAttachment}
   | {kind: 'chat'; reference: ChatReference}
+  | {kind: 'device'; reference: DeviceReference}
   | {kind: 'wiki'; reference: KnowledgeSelection}
 )
 
@@ -107,6 +108,13 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     })))
     return result.nextCursor
   })
+  const devices = useSource(term, mode('devices'), delay, async (cursor, limit, signal, append) => {
+    const result = await api.searchDevices({query: term, cursor, limit}, {signal})
+    append(result.devices.map(({kind, id, name}) => ({
+      kind: 'device', id: 'device:' + kind + ':' + id, name, reference: {kind, id, name},
+    })))
+    return result.nextCursor
+  })
   const skillQuery = priority === 'commands' && 'skills'.startsWith(needle) ? '' : term
   const skills = useSource(skillQuery, mode('skills'), delay, async (cursor, limit, signal, append) => {
     let next = ''
@@ -120,5 +128,5 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     }
     return next
   })
-  return {files: fileResults, chats: chatResults, pages, spaces, skills}
+  return {files: fileResults, chats: chatResults, pages, spaces, devices, skills}
 }
