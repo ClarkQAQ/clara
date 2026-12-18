@@ -389,7 +389,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 						t.Errorf("resident prompt included ordinary Agent policy %q", absent)
 					}
 				}
-				for _, required := range []string{"message_send", skipReplyToolName, messageReactionTool, "manage_conversations", "get_plan", "update_plan"} {
+				for _, required := range []string{"message_send", "inbox_read", skipReplyToolName, messageReactionTool, "manage_conversations", "get_plan", "update_plan"} {
 					if !promptTool(call, required) {
 						t.Errorf("resident prompt lacks tool %q", required)
 					}
@@ -453,7 +453,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				if !strings.HasPrefix(policy, prompt.Default("base")) {
 					t.Fatal("ordinary Agent lost the full Clara Code base")
 				}
-				if strings.Contains(policy, "message_send") || strings.Contains(policy, finishSilentlyToolName) ||
+				if strings.Contains(policy, "message_send") || strings.Contains(policy, finishSilentlyToolName) || promptTool(call, "inbox_read") ||
 					promptTool(call, "message_send") || promptTool(call, skipReplyToolName) || promptTool(call, messageReactionTool) || promptTool(call, finishSilentlyToolName) {
 					t.Fatal("resident-only context or tools leaked to a regular Agent")
 				}

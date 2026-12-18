@@ -2651,7 +2651,7 @@ function Chat({ conversation, viewPlans, branchSource, onTitle, goHome, openConv
   const progressEvent = currentEvents.findLast(event => ['tool','step','resume','task','plan'].includes(event.kind))
   const residentRetry = conversation.clara && running?.state === 'running' ? modelRetryLabels(currentEvents, 'main').get('') : undefined
   const toolStatus: Record<string,string> = {
-    message_send:'正在写消息', channel_list:'查看渠道', message_search:'翻找记录', conversation_search:'查找聊天',
+    message_send:'正在写消息', channel_list:'查看渠道', inbox_read:'读取收件箱', message_search:'翻找记录', conversation_search:'查找聊天',
     compress_context:'整理记忆', fold_context:'整理记忆', exec_command:'执行任务',
     read:'查阅资料', list:'查看文件', grep:'查找资料', glob:'查找文件',
   }

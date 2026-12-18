@@ -285,7 +285,15 @@ export function AutomationsPage({ item, draft, edit, close, pick, store, viewPla
           <TooltipButton className="icon" label="关闭详情" onClick={closeDetail}><X /></TooltipButton>
         </div>
       </header>
-      {trigger !== 'cron' && <>
+      {trigger === 'cron' ? <>
+        <AutomationHistory key={item.id} id={item.id} latest={store.latestRun?.rule === item.id ? store.latestRun.id : undefined} />
+        <Disclosure title="任务设置" className="automation-schedule-details">
+          <div className="automation-metadata">
+            <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
+            <div className="automation-meta-row"><span>运行时间</span><code>{item.trigger.case === 'cron' ? item.trigger.value.expression : item.expression}</code></div>
+          </div>
+        </Disclosure>
+      </> : <>
         <div className="automation-metadata">
           <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
           {!viewPlans && trigger === 'inbox' && <InboxEndpoint key={item.id} automationId={item.id} confirm={store.setConfirmation} />}
@@ -298,13 +306,6 @@ export function AutomationsPage({ item, draft, edit, close, pick, store, viewPla
         </div>
         <AutomationMessages key={item.id} item={item} readOnly={!!viewPlans} refreshAutomation={imap ? store.refresh : undefined} />
       </>}
-      <AutomationHistory key={item.id} id={item.id} latest={store.latestRun?.rule === item.id ? store.latestRun.id : undefined} />
-      {trigger === 'cron' && <Disclosure title="任务设置" className="automation-schedule-details">
-        <div className="automation-metadata">
-          <div className="automation-meta-row"><span>任务内容</span><p>{item.prompt}</p></div>
-          <div className="automation-meta-row"><span>运行时间</span><code>{item.trigger.case === 'cron' ? item.trigger.value.expression : item.expression}</code></div>
-        </div>
-      </Disclosure>}
     </div>}
     {!viewPlans && draft && <AutomationEditor key={draft.id ?? 'new'} draft={draft} item={store.items.find(entry => entry.id === draft.id)}
       close={close} toggle={store.toggle} toggling={store.busy} save={async (automation, imapPassword) => {
@@ -675,7 +676,7 @@ function AutomationMessages({ item, readOnly, refreshAutomation }: {
   function remove(message: AutomationMessage) {
     setConfirmation({
       title: '删除消息',
-      description: `删除「${messageSubject(message)}」后，尚未交给 ${personalAgentName} 的执行将取消。已经交给 ${personalAgentName} 的执行将继续。`,
+      description: `删除「${messageSubject(message)}」后，${personalAgentName} 将无法再从收件箱读取这条消息。尚未投递的通知将取消。`,
       label: '删除消息',
       danger: true,
       run: async () => {

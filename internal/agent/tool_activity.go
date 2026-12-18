@@ -47,7 +47,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	switch call.ToolName {
 	case "exec_command":
 		activity.Category, label = "shell", args.Cmd
-	case "read", "list", "stat", "read_skill":
+	case "read", "list", "stat", "read_skill", inboxReadToolName:
 		activity.Category, label = "read", args.Path
 		if label == "" {
 			label = args.Name

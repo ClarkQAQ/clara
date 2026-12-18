@@ -15430,6 +15430,7 @@ type AutomationMessageMutation struct {
 	topic             *string
 	read_at           *int64
 	addread_at        *int64
+	read_by_clara     *bool
 	deleted_at        *int64
 	adddeleted_at     *int64
 	payload_digest    *[]byte
@@ -15927,6 +15928,55 @@ func (m *AutomationMessageMutation) ResetReadAt() {
 	m.addread_at = nil
 }
 
+// SetReadByClara sets the "read_by_clara" field.
+func (m *AutomationMessageMutation) SetReadByClara(b bool) {
+	m.read_by_clara = &b
+}
+
+// ReadByClara returns the value of the "read_by_clara" field in the mutation.
+func (m *AutomationMessageMutation) ReadByClara() (r bool, exists bool) {
+	v := m.read_by_clara
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadByClara returns the old "read_by_clara" field's value of the AutomationMessage entity.
+// If the AutomationMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AutomationMessageMutation) OldReadByClara(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadByClara is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadByClara requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadByClara: %w", err)
+	}
+	return oldValue.ReadByClara, nil
+}
+
+// ClearReadByClara clears the value of the "read_by_clara" field.
+func (m *AutomationMessageMutation) ClearReadByClara() {
+	m.read_by_clara = nil
+	m.clearedFields[automationmessage.FieldReadByClara] = struct{}{}
+}
+
+// ReadByClaraCleared returns if the "read_by_clara" field was cleared in this mutation.
+func (m *AutomationMessageMutation) ReadByClaraCleared() bool {
+	_, ok := m.clearedFields[automationmessage.FieldReadByClara]
+	return ok
+}
+
+// ResetReadByClara resets all changes to the "read_by_clara" field.
+func (m *AutomationMessageMutation) ResetReadByClara() {
+	m.read_by_clara = nil
+	delete(m.clearedFields, automationmessage.FieldReadByClara)
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *AutomationMessageMutation) SetDeletedAt(i int64) {
 	m.deleted_at = &i
@@ -16107,7 +16157,7 @@ func (m *AutomationMessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AutomationMessageMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.run != nil {
 		fields = append(fields, automationmessage.FieldRunID)
 	}
@@ -16137,6 +16187,9 @@ func (m *AutomationMessageMutation) Fields() []string {
 	}
 	if m.read_at != nil {
 		fields = append(fields, automationmessage.FieldReadAt)
+	}
+	if m.read_by_clara != nil {
+		fields = append(fields, automationmessage.FieldReadByClara)
 	}
 	if m.deleted_at != nil {
 		fields = append(fields, automationmessage.FieldDeletedAt)
@@ -16172,6 +16225,8 @@ func (m *AutomationMessageMutation) Field(name string) (ent.Value, bool) {
 		return m.Topic()
 	case automationmessage.FieldReadAt:
 		return m.ReadAt()
+	case automationmessage.FieldReadByClara:
+		return m.ReadByClara()
 	case automationmessage.FieldDeletedAt:
 		return m.DeletedAt()
 	case automationmessage.FieldPayloadDigest:
@@ -16205,6 +16260,8 @@ func (m *AutomationMessageMutation) OldField(ctx context.Context, name string) (
 		return m.OldTopic(ctx)
 	case automationmessage.FieldReadAt:
 		return m.OldReadAt(ctx)
+	case automationmessage.FieldReadByClara:
+		return m.OldReadByClara(ctx)
 	case automationmessage.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	case automationmessage.FieldPayloadDigest:
@@ -16288,6 +16345,13 @@ func (m *AutomationMessageMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetReadAt(v)
 		return nil
+	case automationmessage.FieldReadByClara:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadByClara(v)
+		return nil
 	case automationmessage.FieldDeletedAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -16358,7 +16422,11 @@ func (m *AutomationMessageMutation) AddField(name string, value ent.Value) error
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *AutomationMessageMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(automationmessage.FieldReadByClara) {
+		fields = append(fields, automationmessage.FieldReadByClara)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -16371,6 +16439,11 @@ func (m *AutomationMessageMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *AutomationMessageMutation) ClearField(name string) error {
+	switch name {
+	case automationmessage.FieldReadByClara:
+		m.ClearReadByClara()
+		return nil
+	}
 	return fmt.Errorf("unknown AutomationMessage nullable field %s", name)
 }
 
@@ -16407,6 +16480,9 @@ func (m *AutomationMessageMutation) ResetField(name string) error {
 		return nil
 	case automationmessage.FieldReadAt:
 		m.ResetReadAt()
+		return nil
+	case automationmessage.FieldReadByClara:
+		m.ResetReadByClara()
 		return nil
 	case automationmessage.FieldDeletedAt:
 		m.ResetDeletedAt()

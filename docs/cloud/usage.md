@@ -174,9 +174,11 @@ Page bodies are limited to 256 KiB. Attachments follow the single-file limit in 
 
 Open **Automations**, create a rule, and enter the task for the personal Agent to perform when it receives the event. Cron rules use five fields, default to UTC, and can specify a time zone in the expression. Use **Run now** to execute a cron rule once, including paused rules. IMAP connects through TLS to public mail servers and uses an account username and application password. It starts collecting new mail after the first connection and resumes from the last processed position.
 
-Select a rule to inspect its run history. Pending occurrences are waiting for delivery. Delivered occurrences may be waiting for the personal Agent to process them. Once linked to an execution, history displays its recorded state.
+Select a cron rule to inspect its run history. Pending occurrences are waiting for delivery. Delivered occurrences may be waiting for the personal Agent to process them. Once linked to an execution, history displays its recorded state.
 
-HTTP and IMAP messages appear in the rule's inbox. Messages are marked read when the personal Agent loads them into its execution context. Add messages manually to an enabled rule to trigger the personal Agent. Deleting a message cancels delivery if it has not reached the personal Agent.
+HTTP requests, IMAP emails and messages added manually to an enabled rule appear in its inbox. The personal Agent receives a new-message notice with the message ID. It calls `inbox_read(message_id)` to get the rule's task as configured at receipt, the source and the complete stored message. The tool returns the configured `task` separately from the external `message` data. IMAP keeps up to 8 KiB of extracted body text and reports when the body is truncated or unavailable.
+
+The inbox marks a new message read on the first successful tool read. Deleting a message cancels any pending notification and prevents future reads. Messages received before this change keep their original delivery and read behavior.
 
 Copy the HTTP inbox address and token from the rule details. Tokens are stored encrypted and can be displayed or copied from the details. Existing tokens keep accepting messages after an upgrade. Use **Reset token** to issue a new token that can be displayed, then update the sender. External systems can post arbitrary JSON up to 64 KiB. Optional `subject`, `topic`, and `body` string fields supply the title, topic, and message text.
 

@@ -177,6 +177,26 @@ func (_u *AutomationMessageUpdate) AddReadAt(v int64) *AutomationMessageUpdate {
 	return _u
 }
 
+// SetReadByClara sets the "read_by_clara" field.
+func (_u *AutomationMessageUpdate) SetReadByClara(v bool) *AutomationMessageUpdate {
+	_u.mutation.SetReadByClara(v)
+	return _u
+}
+
+// SetNillableReadByClara sets the "read_by_clara" field if the given value is not nil.
+func (_u *AutomationMessageUpdate) SetNillableReadByClara(v *bool) *AutomationMessageUpdate {
+	if v != nil {
+		_u.SetReadByClara(*v)
+	}
+	return _u
+}
+
+// ClearReadByClara clears the value of the "read_by_clara" field.
+func (_u *AutomationMessageUpdate) ClearReadByClara() *AutomationMessageUpdate {
+	_u.mutation.ClearReadByClara()
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *AutomationMessageUpdate) SetDeletedAt(v int64) *AutomationMessageUpdate {
 	_u.mutation.ResetDeletedAt()
@@ -313,6 +333,12 @@ func (_u *AutomationMessageUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if value, ok := _u.mutation.AddedReadAt(); ok {
 		_spec.AddField(automationmessage.FieldReadAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ReadByClara(); ok {
+		_spec.SetField(automationmessage.FieldReadByClara, field.TypeBool, value)
+	}
+	if _u.mutation.ReadByClaraCleared() {
+		_spec.ClearField(automationmessage.FieldReadByClara, field.TypeBool)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(automationmessage.FieldDeletedAt, field.TypeInt64, value)
@@ -550,6 +576,26 @@ func (_u *AutomationMessageUpdateOne) AddReadAt(v int64) *AutomationMessageUpdat
 	return _u
 }
 
+// SetReadByClara sets the "read_by_clara" field.
+func (_u *AutomationMessageUpdateOne) SetReadByClara(v bool) *AutomationMessageUpdateOne {
+	_u.mutation.SetReadByClara(v)
+	return _u
+}
+
+// SetNillableReadByClara sets the "read_by_clara" field if the given value is not nil.
+func (_u *AutomationMessageUpdateOne) SetNillableReadByClara(v *bool) *AutomationMessageUpdateOne {
+	if v != nil {
+		_u.SetReadByClara(*v)
+	}
+	return _u
+}
+
+// ClearReadByClara clears the value of the "read_by_clara" field.
+func (_u *AutomationMessageUpdateOne) ClearReadByClara() *AutomationMessageUpdateOne {
+	_u.mutation.ClearReadByClara()
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *AutomationMessageUpdateOne) SetDeletedAt(v int64) *AutomationMessageUpdateOne {
 	_u.mutation.ResetDeletedAt()
@@ -716,6 +762,12 @@ func (_u *AutomationMessageUpdateOne) sqlSave(ctx context.Context) (_node *Autom
 	}
 	if value, ok := _u.mutation.AddedReadAt(); ok {
 		_spec.AddField(automationmessage.FieldReadAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ReadByClara(); ok {
+		_spec.SetField(automationmessage.FieldReadByClara, field.TypeBool, value)
+	}
+	if _u.mutation.ReadByClaraCleared() {
+		_spec.ClearField(automationmessage.FieldReadByClara, field.TypeBool)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(automationmessage.FieldDeletedAt, field.TypeInt64, value)

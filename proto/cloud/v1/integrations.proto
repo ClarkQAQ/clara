@@ -81,7 +81,7 @@ message AutomationMessage {
   string topic = 9;
   // Deprecated account-owner read time in Unix milliseconds. Only historical values are preserved.
   int64 read_at = 10 [deprecated = true];
-  // Whether the personal Agent has read this message into a run checkpoint.
+  // Whether the personal Agent has successfully read the message content.
   bool read_by_clara = 11;
 }
 

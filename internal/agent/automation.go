@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/agent/prompts"
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/db/ent"
@@ -389,14 +390,25 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 		if err != nil {
 			return err
 		}
-		item, err := pendingAutomationRuns(tx.Client()).Where(automationrun.IDEQ(key), automationrun.AccountIDEQ(account)).Only(ctx)
+		item, err := pendingAutomationRuns(tx.Client()).Where(automationrun.IDEQ(key), automationrun.AccountIDEQ(account)).
+			WithAutomationMessages(func(q *ent.AutomationMessageQuery) {
+				q.Where(automationmessage.ReadByClaraNotNil()).Select(automationmessage.FieldRunID)
+			}).Only(ctx)
 		if err != nil {
 			return ent.MaskNotFound(err)
 		}
 		if owner.Disabled {
 			return errAutomationAccountInactive
 		}
-		runID, err = s.Clara.enqueue(ctx, tx, account, clara.ID, "automation", item.Prompt, key)
+		kind, body := "automation", item.Prompt
+		if message := item.Edges.AutomationMessages; message != nil {
+			kind = AutomationInbox
+			body, err = prompts.Render("automation-input", message.RunID)
+			if err != nil {
+				return err
+			}
+		}
+		runID, err = s.Clara.enqueue(ctx, tx, account, clara.ID, kind, body, key)
 		if err != nil {
 			return err
 		}

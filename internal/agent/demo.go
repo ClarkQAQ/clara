@@ -40,6 +40,8 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	var lastToolOutput string
 	var ranTool bool
 	var approved bool
+	canReadInbox := slices.ContainsFunc(call.Tools, func(t model.Tool) bool { return t.GetName() == inboxReadToolName })
+	var inboxReads model.ResponseContent
 	toolResults := make(map[string]bool)
 	for _, message := range call.Prompt {
 		if message.Role == model.MessageRoleDeveloper {
@@ -67,6 +69,10 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		if !demoInput(message) {
 			continue
 		}
+		if ranTool || message.Metadata != nil && message.Metadata.TurnID != turn {
+			last = ""
+			inboxReads = nil
+		}
 		ranTool = false
 		lastToolOutput = ""
 		clear(toolResults)
@@ -75,8 +81,21 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 		for _, part := range message.Content {
 			if text, ok := model.AsMessagePart[model.TextPart](part); ok {
+				if id, ok := strings.CutPrefix(text.Text, "New inbox message: "); ok && canReadInbox {
+					input, _ := json.Marshal(inboxReadInput{MessageID: id})
+					inboxReads = append(inboxReads, model.ToolCallContent{ToolCallID: "read_" + id, ToolName: inboxReadToolName, Input: string(input)})
+					continue
+				}
 				last = text.Text
 			}
+		}
+	}
+	if len(inboxReads) > 0 {
+		if !ranTool {
+			return &model.Response{Content: inboxReads, FinishReason: model.FinishReasonToolCalls}, nil
+		}
+		if last == "" {
+			return demoText(""), nil
 		}
 	}
 	body, channel, _ := splitDemoInput(last)

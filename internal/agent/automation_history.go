@@ -56,15 +56,16 @@ func (s *Service) ListAutomationRuns(ctx context.Context, account, rule, before 
 		if err != nil {
 			return err
 		}
-		keys := make([]string, 0, 2*len(rows))
-		index := make(map[string]int, len(rows)*2)
+		keys := make([]string, 0, 3*len(rows))
+		index := make(map[string]int, 3*len(rows))
 		for i, item := range rows {
 			legacy := agent.ConversationID + ":automation:" + item.ID
 			key := id.Derive("event", "resident", legacy)
-			keys = append(keys, key, legacy)
-			index[key], index[legacy] = i, i
+			inbox := id.Derive("event", "resident", agent.ConversationID+":"+AutomationInbox+":"+item.ID)
+			keys = append(keys, key, legacy, inbox)
+			index[key], index[legacy], index[inbox] = i, i, i
 		}
-		events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(agent.ID), residentevent.KindEQ("automation"), residentevent.KeyIn(keys...)).
+		events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(agent.ID), residentevent.KindIn("automation", AutomationInbox), residentevent.KeyIn(keys...)).
 			Select(residentevent.FieldKey, residentevent.FieldRunID, residentevent.FieldDelivered).All(ctx)
 		if err != nil {
 			return err
