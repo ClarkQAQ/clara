@@ -236,9 +236,13 @@ func (header messageHeader) prependAt(body string, zone *time.Location) string {
 	timestamp := time.UnixMilli(header.createdAt).In(zone).Format(time.RFC3339Nano)
 	var output strings.Builder
 	fmt.Fprintf(&output, "[channel=%s", header.channel)
-	if header.id != "" {
-		messageID, _ := json.Marshal(header.id)
-		fmt.Fprintf(&output, " message_id=%s", messageID)
+	field, value := "message_id", header.id
+	if header.inboxMessageID != "" {
+		field, value = "inbox_message_id", header.inboxMessageID
+	}
+	if value != "" {
+		messageID, _ := json.Marshal(value)
+		fmt.Fprintf(&output, " %s=%s", field, messageID)
 	}
 	fmt.Fprintf(&output, " timestamp=%s", timestamp)
 	if source := header.source; source != nil {
@@ -278,9 +282,14 @@ func parseMessageHeader(text string) (messageHeader, string, bool) {
 		return messageHeader{}, text, false
 	}
 	var header messageHeader
-	if rawID, present := strings.CutPrefix(fields, "message_id="); present {
+	field, rawID, _ := strings.Cut(fields, "=")
+	if field == "message_id" || field == "inbox_message_id" {
+		target := &header.id
+		if field == "inbox_message_id" {
+			target = &header.inboxMessageID
+		}
 		decoder := json.NewDecoder(strings.NewReader(rawID))
-		if err := decoder.Decode(&header.id); err != nil || header.id == "" {
+		if err := decoder.Decode(target); err != nil || *target == "" {
 			return messageHeader{}, text, false
 		}
 		var ok bool

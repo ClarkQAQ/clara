@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/agent/prompts"
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/db/ent"
@@ -402,11 +401,7 @@ func (s *Service) deliverAutomationRun(ctx context.Context, account, key string)
 		}
 		kind, body := "automation", item.Prompt
 		if message := item.Edges.AutomationMessages; message != nil {
-			kind = AutomationInbox
-			body, err = prompts.Render("automation-input", message.RunID)
-			if err != nil {
-				return err
-			}
+			kind, body = AutomationInbox, message.RunID
 		}
 		runID, err = s.Clara.enqueue(ctx, tx, account, clara.ID, kind, body, key)
 		if err != nil {

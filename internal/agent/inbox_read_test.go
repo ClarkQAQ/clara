@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"clara/internal/db/ent/automationmessage"
 	"clara/internal/db/ent/residentevent"
@@ -74,8 +75,31 @@ func TestInboxReadIMAPAndManual(t *testing.T) {
 	if err != nil || len(rows) != 2 || rows[1].RawJSON != "" || rows[0].ID != manualID {
 		t.Fatalf("unexpected inbox: %+v, %v", rows, err)
 	}
+	chat, err := s.Clara.Ensure(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := nextJob(t, s, chat.ID)
+	state, err := s.begin(ctx, j)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notifications, err := s.receive(ctx, j, state)
+	if err != nil || len(notifications) != len(rows) {
+		t.Fatalf("notifications: %d, %v", len(notifications), err)
+	}
+	seen := make(map[string]bool)
+	for _, notification := range notifications {
+		header, body, ok := modelInputHeader(notification)
+		if !ok || header.channel != "internal" || header.event != "inbox" || header.id != "" || body != "New inbox message." {
+			t.Fatalf("unexpected inbox notice: %+v %q", header, body)
+		}
+		seen[header.inboxMessageID] = true
+	}
 	for _, row := range rows {
-		countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.BodyEQ("New inbox message: "+row.ID)))
+		if !seen[row.ID] {
+			t.Fatalf("missing notification for %q", row.ID)
+		}
 		requireInboxUnavailable(t, s, "two", row.ID)
 	}
 	requireInboxUnavailable(t, s, "one", "missing")
@@ -119,7 +143,7 @@ func TestDemoReadsInboxAlongsideChat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	submitTest(t, s, chat.ID, "Hello", "steer")
+	submitTest(t, s, chat.ID, "New inbox message.", "steer")
 	rule, err := s.PutAutomation(ctx, "one", Automation{Kind: AutomationInbox, Title: "Reports", Prompt: "Read", Enabled: true})
 	if err != nil {
 		t.Fatal(err)
@@ -132,11 +156,14 @@ func TestDemoReadsInboxAlongsideChat(t *testing.T) {
 	if err := s.deliverAutomationRuns(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Mix a notification queued before the header change with a new one.
+	queued := s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("inbox")).FirstX(ctx)
+	s.DB.ResidentEvent.UpdateOneID(queued.ID).SetBody("New inbox message: " + queued.Body).ExecX(ctx)
 	if err := s.execute(ctx, nextJob(t, s, chat.ID), s.Clara.stream, s.Clara.checkReply); err != nil {
 		t.Fatal(err)
 	}
 	countTest(t, 2, s.DB.AutomationMessage.Query().Where(automationmessage.ReadByClaraEQ(true)))
-	if history := transcript(t, s, chat.ID); len(history) != 2 || history[1] != "assistant:Demo reply: Hello" {
+	if history := transcript(t, s, chat.ID); len(history) != 2 || history[1] != "assistant:Demo reply: New inbox message." {
 		t.Fatalf("unexpected transcript: %q", history)
 	}
 }
@@ -199,6 +226,8 @@ func TestInboxReadModelRequests(t *testing.T) {
 			if err := s.deliverAutomationRuns(ctx); err != nil {
 				t.Fatal(err)
 			}
+			instant := time.Date(2026, 12, 17, 15, 53, 54, 0, time.UTC)
+			s.DB.ResidentEvent.Update().Where(residentevent.KindEQ("inbox")).SetCreatedAt(instant.UnixMilli()).ExecX(ctx)
 			chat, err := s.Clara.Ensure(ctx, "one")
 			if err != nil {
 				t.Fatal(err)
@@ -246,8 +275,8 @@ func TestInboxReadModelRequests(t *testing.T) {
 			}
 			first, second := <-frames, <-frames
 			raw, _ := json.Marshal(first)
-			notice, _ := json.Marshal("New inbox message: " + messageID)
-			if !bytes.Contains(first.Tools, []byte(`"inbox_read"`)) || !bytes.Contains(raw, notice) ||
+			notice, _ := json.Marshal(fmt.Sprintf("[channel=internal inbox_message_id=%q timestamp=2026-12-17T23:53:54+08:00 event=inbox]\nNew inbox message.", messageID))
+			if !bytes.Contains(first.Tools, []byte(`"inbox_read"`)) || !bytes.Contains(raw, notice) || bytes.Count(raw, []byte(messageID)) != 1 ||
 				bytes.Contains(raw, []byte(task)) || bytes.Contains(raw, []byte("external content")) || bytes.Contains(raw, []byte(rule.Prompt)) {
 				t.Fatal("first request should contain only the notice and the read tool for this message")
 			}

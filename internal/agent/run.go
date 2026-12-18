@@ -492,10 +492,11 @@ func inputAttachmentURI(file MessageAttachment) string {
 }
 
 type messageHeader struct {
-	id, event, channel, channelLabel string
-	createdAt                        int64
-	source                           *wire.InboundSource
-	zone                             *time.Location
+	id, inboxMessageID           string
+	event, channel, channelLabel string
+	createdAt                    int64
+	source                       *wire.InboundSource
+	zone                         *time.Location
 }
 
 func (header messageHeader) forConversation() messageHeader {
@@ -576,6 +577,11 @@ func (s *Service) receive(ctx context.Context, j job, state *checkpoint) ([]mode
 			header := messageHeader{id: row.ID, event: row.Role, channel: row.ChannelID, channelLabel: row.ChannelLabel, createdAt: row.CreatedAt, source: row.ChannelSource}
 			if j.kind == "ordinary" {
 				header = header.forConversation()
+			} else if row.Role == AutomationInbox {
+				// Previously queued notices stored the ID after the notification text.
+				header.id = ""
+				header.inboxMessageID = strings.TrimPrefix(row.Body, "New inbox message: ")
+				body = inboxNotice
 			}
 			message := model.NewUserMessage(header.prependAt(body, zone))
 			message.Metadata = &model.MessageMetadata{Kind: "user", TurnID: j.turn}
@@ -640,10 +646,6 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		for _, event := range events {
 			row := pendingRunInput{ID: event.Key, Role: event.Kind, Body: event.Body,
 				ChannelID: "internal", CreatedAt: event.CreatedAt, ResidentEventID: event.ID}
-			if event.Kind == AutomationInbox {
-				// The notice already carries the inbox ID. Keep the event key internal.
-				row.ChannelID = ""
-			}
 			if event.MessageID != "" {
 				source, err := replyMessage(ctx, client, j.conversation, event.MessageID)
 				if err != nil && !ent.IsNotFound(err) {

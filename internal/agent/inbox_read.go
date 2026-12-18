@@ -14,8 +14,10 @@ import (
 
 const inboxReadToolName = "inbox_read"
 
+var inboxNotice = prompts.MustRender("automation-input", nil)
+
 type inboxReadInput struct {
-	MessageID string `json:"message_id" description:"Message ID from the new inbox notification."`
+	MessageID string `json:"message_id" description:"The full inbox_message_id from the internal inbox notification header."`
 }
 
 type inboxReadResult struct {

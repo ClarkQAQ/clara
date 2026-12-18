@@ -176,7 +176,7 @@ Open **Automations**, create a rule, and enter the task for the personal Agent t
 
 Select a cron rule to inspect its run history. Pending occurrences are waiting for delivery. Delivered occurrences may be waiting for the personal Agent to process them. Once linked to an execution, history displays its recorded state.
 
-HTTP requests, IMAP emails and messages added manually to an enabled rule appear in its inbox. The personal Agent receives a new-message notice with the message ID. It calls `inbox_read(message_id)` to get the rule's task as configured at receipt, the source and the complete stored message. The tool returns the configured `task` separately from the external `message` data. IMAP keeps up to 8 KiB of extracted body text and reports when the body is truncated or unavailable.
+HTTP requests, IMAP emails and messages added manually to an enabled rule appear in its inbox. The personal Agent receives a `New inbox message.` notice with `channel=internal`, `event=inbox` and the full `inbox_message_id` in the header. It passes this ID to `inbox_read` as `message_id` to get the rule's task as configured at receipt, the source and the complete stored message. The tool returns the configured `task` separately from the external `message` data. IMAP keeps up to 8 KiB of extracted body text and reports when the body is truncated or unavailable.
 
 The inbox marks a new message read on the first successful tool read. Deleting a message cancels any pending notification and prevents future reads. Messages received before this change keep their original delivery and read behavior.
 
