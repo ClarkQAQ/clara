@@ -31,7 +31,7 @@ type AdminFilter struct {
 }
 
 type AdminObject struct {
-	Digest, Name                                     string
+	Digest, Name, MIME                               string
 	Size, CreatedAt, TouchedAt, Accounts, References int64
 }
 
@@ -135,7 +135,10 @@ func (s *Store) AdminList(ctx context.Context, filter AdminFilter) ([]AdminObjec
 		}
 		for _, row := range rows {
 			ref := summary[row.ID]
-			result = append(result, AdminObject{Digest: row.ID, Name: ref.filename(), Size: row.Size, CreatedAt: row.CreatedAt, TouchedAt: row.TouchedAt, Accounts: ref.Accounts, References: ref.RefCount})
+			result = append(result, AdminObject{
+				Digest: row.ID, Name: ref.filename(), MIME: ref.mimeType(), Size: row.Size,
+				CreatedAt: row.CreatedAt, TouchedAt: row.TouchedAt, Accounts: ref.Accounts, References: ref.RefCount,
+			})
 		}
 		return nil
 	})
@@ -171,6 +174,22 @@ func (r referenceInfo) filename() string {
 		return ""
 	}
 	return strings.ToValidUTF8(path.Base(string(r.Path)), "�")
+}
+
+func (r referenceInfo) mimeType() string {
+	// Library titles can hide the extension of the underlying document.
+	for _, name := range []string{string(r.Path), r.LibraryName} {
+		switch strings.ToLower(path.Ext(name)) {
+		case "":
+			continue
+		case ".md", ".markdown":
+			return "text/markdown"
+		}
+		if _, media := libraryMedia(name); media != "" && media != "application/octet-stream" {
+			return media
+		}
+	}
+	return ""
 }
 
 func referenceSummary(ctx context.Context, tx *ent.Tx, keys []string) (map[string]referenceInfo, error) {

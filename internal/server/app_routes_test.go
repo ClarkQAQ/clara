@@ -23,7 +23,7 @@ func TestAppPageRouting(t *testing.T) {
 	handler := (&Server{}).Handler(config.Env{WebRoot: root})
 	entryID := id.New("libfile")
 	for _, path := range []string{"/", "/reminders/calendar?view=month", "/reminders/calendar/", "/reminders", "/reminders/", "/admin/tool-channels", "/admin/diagnostics", "/admin/backup",
-		"/settings", "/settings/account/", "/settings/security", "/settings/security/api-key", "/settings/redemptions",
+		"/settings", "/settings/account/", "/settings/security", "/settings/security/password", "/settings/security/api-key", "/settings/redemptions",
 		"/share", "/share/", "/spaces/shared", "/spaces/shared/" + entryID + "/", "/spaces?file=" + entryID, "/spaces?folder=" + entryID, "/spaces/team_01/pages/notes.2/"} {
 		t.Run(path, func(t *testing.T) {
 			for _, method := range []string{http.MethodGet, http.MethodHead} {
@@ -40,6 +40,30 @@ func TestAppPageRouting(t *testing.T) {
 		})
 	}
 	for _, path := range []string{"/calendar", "/calendar/reminders", "/reminders/calendar/extra", "/reminders/extra", "/admin/unknown", "/settings/unknown", "/spaces/team/notes", "/api/calendar", "/assets/missing.js", "/spaces/shared/102/", "/spaces?file=102", "/spaces?folder=102"} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusNotFound {
+			t.Errorf("GET %s: status %d, want 404", path, response.Code)
+		}
+	}
+}
+
+func TestChangePasswordRedirect(t *testing.T) {
+	const entry = "/.well-known/change-password"
+	handler := (&Server{}).Handler(config.Env{})
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		for _, path := range []string{entry, entry + "?file=123"} {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(method, path, nil))
+			if response.Code != http.StatusTemporaryRedirect || response.Header().Get("Location") != "/settings/security/password" {
+				t.Errorf("%s %s: status %d, Location %q", method, path, response.Code, response.Header().Get("Location"))
+			}
+			if method == http.MethodHead && response.Body.Len() != 0 {
+				t.Errorf("HEAD %s: unexpected body %q", path, response.Body.String())
+			}
+		}
+	}
+	for _, path := range []string{"/.well-known/resource-that-should-not-exist-whose-status-code-should-not-be-200", entry + "/extra", "/api" + entry} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != http.StatusNotFound {

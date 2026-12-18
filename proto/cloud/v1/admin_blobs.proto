@@ -30,6 +30,7 @@ message AdminBlob {
   int64 touched_at = 5;
   int64 accounts = 6;
   int64 references = 7;
+  string mime_type = 8;
 }
 
 message AdminListBlobsResponse {

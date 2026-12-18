@@ -24,21 +24,25 @@ const (
 )
 
 func (s *Server) detectPreviewType(ctx context.Context, content blob.DownloadContent) (string, error) {
-	const sniffLimit = 512
-	size := min(content.Size, sniffLimit)
-	var prefix []byte
-	if size > 0 {
-		reader, err := s.Blobs.OpenDownloadRange(ctx, content, 0, size)
-		if err != nil {
-			return "", err
-		}
-		prefix = make([]byte, size)
-		_, err = io.ReadFull(reader, prefix)
-		if err := errors.Join(err, reader.Close()); err != nil {
-			return "", err
-		}
+	prefix, err := s.contentPrefix(ctx, content)
+	if err != nil {
+		return "", err
 	}
-	return previewFileType(content.Path, prefix, size == content.Size), nil
+	return previewFileType(content.Path, prefix, int64(len(prefix)) == content.Size), nil
+}
+
+func (s *Server) contentPrefix(ctx context.Context, content blob.DownloadContent) ([]byte, error) {
+	size := min(content.Size, 512)
+	if size <= 0 {
+		return nil, nil
+	}
+	reader, err := s.Blobs.OpenDownloadRange(ctx, content, 0, size)
+	if err != nil {
+		return nil, err
+	}
+	prefix := make([]byte, size)
+	_, err = io.ReadFull(reader, prefix)
+	return prefix, errors.Join(err, reader.Close())
 }
 
 func previewFileType(name string, prefix []byte, complete bool) string {

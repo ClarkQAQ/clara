@@ -3,7 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { CircleCheck, Download, Eye, LoaderCircle, Users } from 'lucide-react'
 import { formatAccountTime } from './account-time'
 import { AccountInfo, AccountLink } from './admin-account-ref'
-import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from './admin-components'
+import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
 import { api, downloadURL, prepareAdminBlob } from './api'
 import { Checkbox } from './checkbox'
 import { Dialog } from './dialog'
@@ -24,7 +24,7 @@ const orders = [
   [AdminBlobSort.CREATED_AT, false, '创建时间降序'], [AdminBlobSort.CREATED_AT, true, '创建时间升序'],
   [AdminBlobSort.SIZE, false, '文件大小降序'], [AdminBlobSort.SIZE, true, '文件大小升序'],
 ] as const
-const columns = ['文件', '文件大小', '创建时间', '使用时间', '引用账号', '操作']
+const columns = ['文件', 'MIME 类型', '文件大小', '创建时间', '使用时间', '引用账号', '操作']
 const kinds: Record<string, string> = {
   '': '文件', instructions: '自定义指令', resident_instructions: '个人 Agent 指令', legacy_instructions: '旧版指令',
   skill_pack: '技能包', sticker_pack: '表情包', index: '记忆文档', knowledge: '知识空间', memory: '重要记忆',
@@ -85,12 +85,12 @@ export function AdminBlobs({heading}: {heading: AdminHeading}) {
       setVersion(value => value + 1)
       setSelected(new Set())
     }}>
-      <label>搜索 Blob<input name="prefix" type="search" placeholder="摘要前缀" /></label>
+      <label>搜索文件<input name="prefix" type="search" placeholder="摘要前缀" /></label>
       <label>引用状态<select name="references"><option value="">全部</option><option value="used">有引用</option><option value="unused">无引用</option></select></label>
       <label>排序方式<select name="order">{orders.map(([, , label], i) => <option key={label} value={i}>{label}</option>)}</select></label>
     </Filters>
     <ListStatus {...panel} columns={columns.length} />
-    {panel.data && <DataTable label="Blob 文件列表" variant="workspace" columns={columns} rows={panel.data.blobs.map(row => {
+    {panel.data && <DataTable label="文件列表" variant="workspace" columns={columns} rows={panel.data.blobs.map(row => {
       const {digest} = row
       const name = row.name || digest
       return {id: digest, cells: [
@@ -103,6 +103,7 @@ export function AdminBlobs({heading}: {heading: AdminHeading}) {
           }} />
           <AdminEntityButton label={name} detail={digest} onClick={() => setPreview(row)} />
         </div>,
+        <AdminText>{row.mimeType || '未知'}</AdminText>,
         formatBytes(row.size),
         row.createdAt ? formatAccountTime(row.createdAt, timezone) : '未知',
         formatAccountTime(row.touchedAt, timezone),

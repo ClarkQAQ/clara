@@ -18,11 +18,11 @@
 }
 .effort-heading { display:grid; grid-template-columns:26px minmax(0,1fr) 26px; align-items:start; gap:4px; margin-bottom:9px; line-height:1.25; }
 .effort-mark { width:15px; height:15px; margin:6px 0 0 4px; color:var(--muted); }
-.effort-title { min-width:0; display:grid; justify-items:center; gap:2px; }
+.effort-title { min-width:0; display:grid; justify-items:center; gap:2px; padding:2px 6px; border-radius:6px; }
+.effort-title:is(:hover,:focus-visible) { background:var(--hover); }
 .effort-title strong { color:var(--effort-accent-text); font-size:1.14rem; font-weight:500; }
 .effort-model, .effort-hold-hint { grid-area:2 / 1; min-width:0; max-width:100%; font-size:.93rem; color:var(--muted); }
-.effort-model { display:flex; align-items:center; gap:2px; border-radius:999px; }
-.effort-model:is(:hover,:focus-visible) { background:var(--raised); color:var(--foreground); }
+.effort-model { display:flex; align-items:center; gap:2px; }
 .effort-model span, .effort-hold-hint { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .effort-model svg { width:.93rem; height:.93rem; flex:none; }
 .effort-hold-hint { align-self:center; visibility:hidden; }

@@ -17,6 +17,7 @@
   "settings": {
     "account": "/settings/account",
     "security": "/settings/security",
+    "securityPassword": "/settings/security/password",
     "securityPasskeys": "/settings/security/passkeys",
     "securitySessions": "/settings/security/sessions",
     "securityHistory": "/settings/security/history",
