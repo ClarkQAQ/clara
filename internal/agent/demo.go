@@ -81,7 +81,7 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		}
 		for _, part := range message.Content {
 			if text, ok := model.AsMessagePart[model.TextPart](part); ok {
-				if id, ok := strings.CutPrefix(text.Text, "New inbox message: "); ok && canReadInbox {
+				if id := demoInboxMessageID(text.Text); canReadInbox && id != "" {
 					input, _ := json.Marshal(inboxReadInput{MessageID: id})
 					inboxReads = append(inboxReads, model.ToolCallContent{ToolCallID: "read_" + id, ToolName: inboxReadToolName, Input: string(input)})
 					continue
@@ -493,6 +493,14 @@ func demoSummary(ctx context.Context, history []model.Message) (*model.Response,
 		}
 	}
 	return demoText("Compacted the demo conversation context."), nil
+}
+
+func demoInboxMessageID(text string) string {
+	header, _, ok := parseMessageHeader(text)
+	if !ok || header.channel != "internal" || header.event != AutomationInbox {
+		return ""
+	}
+	return header.inboxMessageID
 }
 
 func splitDemoInput(text string) (body, channel, event string) {

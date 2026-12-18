@@ -94,7 +94,7 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if eventBody != "New inbox message: "+firstID {
+	if eventBody != firstID {
 		t.Fatalf("unexpected Clara input: %q", eventBody)
 	}
 	countTest(t, AutomationMessagePageSize+2, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("inbox")))
@@ -327,7 +327,7 @@ func TestAutomationInboxReadAndDeletePreserveReceipt(t *testing.T) {
 		}
 	}
 	countTest(t, 1, s.DB.ResidentEvent.Query().Where(residentevent.KindEQ("inbox"),
-		residentevent.KeyEQ(automationEventKey(t, s, "inbox", afterDelivery)), residentevent.BodyEQ("New inbox message: "+afterDelivery)))
+		residentevent.KeyEQ(automationEventKey(t, s, "inbox", afterDelivery)), residentevent.BodyEQ(afterDelivery)))
 	requireInboxUnavailable(t, s, "one", afterDelivery)
 	assertDeletedAutomationMessages(t, 2, s.DB.AutomationMessage.Query().Where(automationmessage.BodyStatusEQ("")))
 	if rows, err := s.ListAutomationMessages(ctx, "one", rule.ID, 0); err != nil || len(rows) != 0 {
