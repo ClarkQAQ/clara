@@ -16,7 +16,7 @@ Disabling heartbeats stops new scheduled checks and checks triggered by follows.
 
 ## Blob storage
 
-- Open **Administration → Blob file management** (`/admin/blobs`) to find objects by digest prefix or reference status, preview or download content, and inspect the accounts and paths that reference each object. The account list includes files in trash. Sharing access alone does not count as a reference.
+- Open **Administration → File management** (`/admin/blobs`) to find objects by digest prefix or reference status, check MIME types, preview or download content, and inspect the accounts and paths that reference each object. The account list includes files in trash. Sharing access alone does not count as a reference.
 
   Sort by size, creation time, or last use in either direction. Last use tracks writes, reuse, and reference releases. Reading a file leaves this time unchanged. Objects created before creation tracking show an unknown creation time and sort last by creation time.
 

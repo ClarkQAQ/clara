@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { KeyRound } from 'lucide-react'
 import { api, apiURL } from './api'
 import { nostrIdentity } from './account-identity'
@@ -13,7 +13,7 @@ import { supportsPasskeys, type SecurityReturn, type SecurityTask } from './acco
 import { usePreferences } from './preferences'
 import { SettingRow, SettingsGroup, StatusLabel } from './settings-components'
 import { SidebarMenu } from './sidebar-menu'
-import type { SettingsSection } from './settings-route'
+import { passwordSettingsAction, type SettingsSection } from './settings-route'
 import type { Account, RotateAPIKeyResponse } from './rpc/cloud/v1/accounts_pb'
 import type { GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 import './account-security.css'
@@ -164,29 +164,44 @@ function SecurityLink({label, to, open}: {label: string; to: SettingsSection; op
   </button>
 }
 
-export function AccountSecurity(props: AccountActions & {open: (section: SettingsSection) => void; passkeys?: boolean}) {
-  const {account, revokeCurrent, open, passkeys} = props
+export function AccountSecurity(props: AccountActions & {
+  open: (section: SettingsSection) => void
+  section: 'security' | 'securityPassword' | 'securityPasskeys'
+}) {
+  const {account, revokeCurrent, open, section} = props
   const {security, methods, task, notice, noticeError, openTask, closeTask, complete} = useSecurityActions(props)
   const [password, setPassword] = useState(false)
   const changePassword = useRef<HTMLButtonElement>(null)
-  const closePassword = () => {
+  const passwordAction = passwordSettingsAction(account.email, methods)
+
+  function openPassword() {
+    if (passwordAction === 'change') setPassword(true)
+    else if (passwordAction === 'add' && changePassword.current) openTask({kind: 'password-add'}, changePassword.current)
+  }
+
+  function closePassword() {
     setPassword(false)
     requestAnimationFrame(() => changePassword.current?.focus({preventScroll: true}))
   }
 
+  const handlePasswordLink = useEffectEvent(() => {
+    openPassword()
+    open('security')
+  })
+  useLayoutEffect(() => {
+    if (section === 'securityPassword' && methods) handlePasswordLink()
+  }, [section, methods])
+
   return <div className="account-settings">
     <SecurityNotice notice={notice} error={noticeError} />
     <PanelStatus busy={security.busy} error={security.error} refresh={() => void security.refresh()} />
-    {passkeys ? methods && <PasskeySettings methods={methods} choose={openTask} /> : <>
+    {section === 'securityPasskeys' ? methods && <PasskeySettings methods={methods} choose={openTask} /> : <>
       <SettingsGroup title="登录方式">
         <SecurityLink label="通行密钥" to="securityPasskeys" open={open} />
         {methods && <SettingRow label="密码"
           description={methods.hasPassword ? undefined : account.email ? '尚未设置' : '请先在「账号」中添加电子邮箱'}>
-          <button ref={changePassword} type="button" className="chip"
-            disabled={!methods.allowChanges || (!methods.hasPassword && !account.email)} onClick={event => {
-              if (methods.hasPassword) setPassword(true)
-              else openTask({kind: 'password-add'}, event.currentTarget)
-            }}>{methods.hasPassword ? '更改密码' : '添加密码'}</button>
+          <button ref={changePassword} type="button" className="chip" disabled={!passwordAction}
+            onClick={openPassword}>{methods.hasPassword ? '更改密码' : '添加密码'}</button>
         </SettingRow>}
       </SettingsGroup>
       {methods && <>

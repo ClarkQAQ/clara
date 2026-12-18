@@ -22,6 +22,8 @@ In development, Vite proxies `/api` requests to `CLARA_DEV_BACKEND`, which defau
 
 Page routes are declared in [`web/app-routes.json`](../../web/app-routes.json). Frontend navigation, Vite development and preview, and the Go service share this route table.
 
+Forward `GET` and `HEAD` requests for [`/.well-known/change-password`](https://www.w3.org/TR/change-password-url/) at the origin root to Clara. It returns a `307` redirect to `/settings/security/password`, which opens the password dialog after sign-in. Keep unknown `/.well-known/` paths returning `404` so password managers can detect support.
+
 File and directory IDs use the `libfile_` prefix. Use the ID returned by the library or workspace APIs in entry selectors, transfers, and file URLs such as `/spaces?file=libfile_01h2xcejqtf2nbrexx3vqjhp41`.
 
 `GET /api/library/entries` accepts `sort=modified` (newest changes first, the default) or `sort=natural` (ascending display name with numeric ordering). Keep the same sort and filters when passing `nextCursor` as `cursor`. Use `view=favorites` to list saved items.

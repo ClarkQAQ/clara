@@ -3251,7 +3251,8 @@ function SettingsPage({ report, section, openFiles, openSetting, account, subscr
       <PwaSettings />
     </>}
     {section==='account' && <AccountDetails {...accountActions} plans={() => openSetting('subscription')} subscriptionName={subscriptionName} />}
-    {(section==='security' || section==='securityPasskeys') && <AccountSecurity {...accountActions} open={openSetting} passkeys={section==='securityPasskeys'} />}
+    {(section==='security' || section==='securityPassword' || section==='securityPasskeys') &&
+      <AccountSecurity {...accountActions} open={openSetting} section={section} />}
     {section==='securitySessions' && <AccountSessions accountId={account.id} revokeCurrent={revokeCurrent} />}
     {section==='securityHistory' && <AccountSecurityHistory key={account.id} />}
   </section>
@@ -3543,7 +3544,8 @@ function App({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, in
   return <UploadTasksProvider key={account.id}><Shell account={account} setAccount={setAccount} workspaceHash={workspaceHash.current}
       updateWorkspace={updateWorkspace} admin={inAdmin?section??rememberedAdminSection():undefined}
       openAdmin={next=>navigateManagement(adminPath(next))} settings={settings}
-      openSettings={(next, device) => navigateManagement(device ? deviceSettingsPath(device) : settingsPath(next))}
+      openSettings={(next, device) => navigateManagement(device ? deviceSettingsPath(device) : settingsPath(next),
+        settings === 'securityPassword' && next === 'security')}
       leaveManagement={leaveManagement} openWorkspace={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
       sharedRoute={sharedRoute} updateSharedStorage={updateSharedStorage}
       calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}

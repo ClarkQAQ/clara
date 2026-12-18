@@ -133,6 +133,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	if cfg.WebRoot != "" {
 		root = os.DirFS(cfg.WebRoot)
 	}
+	registerGet(app, "/.well-known/change-password", http.RedirectHandler(web.ChangePasswordPath(), http.StatusTemporaryRedirect))
 	assets := http.FileServerFS(root)
 	registerGet(app, "/assets/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cacheControl := "no-cache"

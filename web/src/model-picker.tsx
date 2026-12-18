@@ -182,11 +182,12 @@ export function ModelPicker({ref,catalog,choice,change,refresh,onTriggerOpen,ico
       data-level={value} data-special={value==='ultra'||value==='persistent'}>
       <div className="effort-heading">
         <Zap className="effort-mark" aria-hidden="true" />
-        <div className="effort-title">
+        <button type="button" className="effort-title" aria-label={'切换模型 '+title}
+          onClick={()=>{focusPanel.current = true; setOpen('models')}}>
           <strong>{label(value) || '默认强度'}</strong>
-          <button type="button" className="effort-model" aria-label={'切换模型 '+title} onClick={()=>setOpen('models')}><span>{title}</span><ChevronRight /></button>
+          <span className="effort-model"><span>{title}</span><ChevronRight /></span>
           {modes.persistent && <span className="effort-hold-hint">按住以启用</span>}
-        </div>
+        </button>
         <TooltipButton className="icon effort-reset" label="恢复默认推理强度" disabled={!selected}
           onClick={()=>commit('')}><RotateCcw /></TooltipButton>
       </div>

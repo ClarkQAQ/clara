@@ -56,9 +56,18 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		requireErrorDetail(t, err, "admin_required")
 		_, err = s.AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{}, user))
 		requireErrorDetail(t, err, "admin_required")
-		list, err := s.AdminListBlobs(ctx, preferenceRequest(&v1.AdminListBlobsRequest{DigestPrefix: key[:10]}, admin))
-		if err != nil || len(list.Msg.Blobs) != 1 || list.Msg.Blobs[0].Name != "page.md" {
-			t.Fatalf("list: %v %v", list, err)
+		image := write("two", "/image.bin", "\x89PNG\r\n\x1a\n")
+		empty := write("two", "/empty.TXT", "")
+		for _, want := range []struct{ digest, name, media string }{
+			{key, "page.md", "text/markdown"},
+			{orphan, "", "text/plain"},
+			{image, "image.bin", "image/png"},
+			{empty, "empty.TXT", "text/plain"},
+		} {
+			list, err := s.AdminListBlobs(ctx, preferenceRequest(&v1.AdminListBlobsRequest{DigestPrefix: want.digest[:10]}, admin))
+			if err != nil || len(list.Msg.Blobs) != 1 || list.Msg.Blobs[0].Name != want.name || list.Msg.Blobs[0].MimeType != want.media {
+				t.Fatalf("list %q: %v %v", want.name, list, err)
+			}
 		}
 		grant, err := s.AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: key, Preview: true}, admin))
 		if err != nil || grant.Msg.ContentType != "text/markdown" {

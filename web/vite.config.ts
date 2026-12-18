@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Connect } from 'vite'
 import react from '@vitejs/plugin-react'
-import { isAppPage } from './src/app-routes.ts'
+import { isAppPage, settingsPages } from './src/app-routes.ts'
 import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
 
@@ -11,6 +11,11 @@ const serveAppPage: Connect.NextHandleFunction = (request, response, next) => {
     const queryStart = target.indexOf('?')
     const pathname = queryStart === -1 ? target : target.slice(0, queryStart)
     const query = queryStart === -1 ? '' : target.slice(queryStart)
+    if (pathname === '/.well-known/change-password') {
+      response.writeHead(307, {Location: settingsPages.securityPassword})
+      response.end()
+      return
+    }
     if (pathname === '/debug/clara-face' || pathname === '/debug/clara-face/') request.url = '/face-preview.html' + query
     else if (isAppPage(pathname, query)) request.url = '/index.html' + query
     else if (query && isAppPage(pathname)) {

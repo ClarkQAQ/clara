@@ -4,7 +4,10 @@ import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
 import { libraryFilePathID } from './src/library-id'
-import { deviceSettingsPath, deviceSettingsTarget, isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, billingSections, workspaceReturnPath } from './src/settings-route'
+import {
+  billingSections, deviceSettingsPath, deviceSettingsTarget, isManagementPath, isSecuritySubpage, managementLoginReturnPath,
+  passwordSettingsAction, securityPageTitles, settingsPageSection, settingsPath, settingsSection, workspaceReturnPath,
+} from './src/settings-route'
 import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
 
 const fileID = 'libfile_01h2xcejqtf2nbrexx3vqjhp41'
@@ -39,6 +42,7 @@ describe('direct page routes', () => {
       ['subscriptions', 'balances', 'redemptionCodes', 'orders'], ['settings', 'blobs', 'backup', 'diagnostics', 'audit'],
     ])
     expect(adminNavGroups[1].items.map(([, label]) => label)).toEqual(['渠道管理', '模型管理', '工具管理', '请求日志', '回复评价'])
+    expect(adminNavGroups[3].items.find(([key]) => key === 'blobs')?.[1]).toBe('文件管理')
   })
 
   test('billing administration pages have independent destinations', () => {
@@ -95,6 +99,38 @@ describe('direct page routes', () => {
     for (const path of ['/admin/accounts', '/settings/security', '/share#invite=a', '/desktop/authorize', '//example.org', '/not-a-page']) {
       expect(workspaceReturnPath(path, origin)).toBeUndefined()
     }
+  })
+
+  test('the password link shares the security page and discovery bypasses the app shell', () => {
+    const path = settingsPath('securityPassword')
+    expect(path).toBe('/settings/security/password')
+    expect(isAppPage(path)).toBe(true)
+    expect(isManagementPath(path)).toBe(true)
+    expect(settingsSection(path)).toBe('securityPassword')
+    expect(settingsSection(path + '/')).toBe('securityPassword')
+    expect(settingsPageSection('securityPassword')).toBe('security')
+    expect(isAppPage('/.well-known/change-password')).toBe(false)
+    expect(isAppPage('/.well-known/resource-that-should-not-exist-whose-status-code-should-not-be-200')).toBe(false)
+  })
+
+  test('the password link survives both OIDC sign-in and a failed attempt followed by a retry', () => {
+    const path = settingsPath('securityPassword')
+    expect(managementLoginReturnPath(path, false)).toBe(path)
+    expect(managementLoginReturnPath(path, true)).toBe(path)
+    expect(managementLoginReturnPath('/admin/accounts', false)).toBe('/admin/accounts')
+    expect(managementLoginReturnPath('/admin/accounts', true)).toBeUndefined()
+    expect(managementLoginReturnPath('/unknown', false)).toBeUndefined()
+    expect(managementLoginReturnPath(null, true)).toBeUndefined()
+  })
+
+  test('the password link and button offer the same action for each sign-in state', () => {
+    const email = 'user@example.test'
+    expect(passwordSettingsAction(email)).toBeUndefined()
+    expect(passwordSettingsAction(email, {allowChanges: true, hasPassword: true})).toBe('change')
+    expect(passwordSettingsAction(email, {allowChanges: true, hasPassword: false})).toBe('add')
+    expect(passwordSettingsAction('', {allowChanges: true, hasPassword: false})).toBeUndefined()
+    expect(passwordSettingsAction(email, {allowChanges: false, hasPassword: true})).toBeUndefined()
+    expect(passwordSettingsAction(email, {allowChanges: false, hasPassword: false})).toBeUndefined()
   })
 
   test('serves each account security subpage as a settings destination', () => {

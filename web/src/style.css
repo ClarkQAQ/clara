@@ -86,7 +86,6 @@ small, .subtle { color: var(--muted); }
 .clara-mark.large { width: 57px; height: 57px; }
 .clara-brand-mark { width: 57px; height: 57px; }
 .shell {
-  --shell-radius: 16px;
   --shell-divider: color-mix(in srgb, var(--line) 66%, var(--base));
   --rail-selected: color-mix(in srgb, var(--raised) 70%, var(--chrome));
   height: 100vh;
@@ -116,7 +115,6 @@ small, .subtle { color: var(--muted); }
   width: var(--side);
   background: var(--base);
   border-right: 1px solid var(--shell-divider);
-  border-radius: var(--shell-radius) 0 0 var(--shell-radius);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -190,11 +188,6 @@ small, .subtle { color: var(--muted); }
 .collapsed :is(.sidebar,.sidebar-resize) { display:none; }
 .sidebar-chat-content { display:flex; flex:1; flex-direction:column; min-height:0; }
 .sidebar-chat-content[hidden] { display:none; }
-@media (width > 760px) {
-  .shell.collapsed { background: var(--chrome); }
-  .collapsed .main { border-radius: var(--shell-radius) 0 0 var(--shell-radius); background: var(--base); }
-
-}
 .veil { display: none; }
 .home { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px clamp(96px, 14vh, 176px); gap: 32px; }
 .home-compose { width: min(100%, var(--content)); }

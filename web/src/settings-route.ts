@@ -1,6 +1,7 @@
 import { adminSection } from './admin-route'
 import { appPages, canonicalPagePath, isAppPage, settingsPages } from './app-routes'
 import type { DeviceReference } from './composer-content'
+import type { GetAccountSecurityResponse } from './rpc/cloud/v1/account_security_pb'
 
 export type SettingsSection = keyof typeof settingsPages
 const sections = Object.keys(settingsPages) as SettingsSection[]
@@ -47,7 +48,14 @@ export function deviceSettingsTarget(search: string) {
   }
 }
 
+export function passwordSettingsAction(email: string, methods?: Pick<GetAccountSecurityResponse, 'allowChanges' | 'hasPassword'>) {
+  if (!methods?.allowChanges) return
+  if (methods.hasPassword) return 'change'
+  if (email) return 'add'
+}
+
 export function settingsPageSection(section: SettingsSection) {
+  if (section === 'securityPassword') return 'security'
   return section !== 'usage' && isBillingSection(section) ? 'subscription' : section
 }
 
@@ -60,6 +68,12 @@ export function settingsSection(path: string): SettingsSection | undefined {
 
 export function isManagementPath(path: string) {
   return Boolean(settingsSection(path) || adminSection(path) || canonicalPagePath(path) === appPages.admin)
+}
+
+export function managementLoginReturnPath(pending: string | null, failed: boolean) {
+  if (!pending) return
+  if (failed) return settingsSection(pending) === 'securityPassword' ? pending : undefined
+  return isManagementPath(pending) ? pending : undefined
 }
 
 export function workspaceReturnPath(value: unknown, origin: string) {

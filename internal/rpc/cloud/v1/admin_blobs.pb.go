@@ -154,9 +154,10 @@ type AdminBlob struct {
 	// Unix milliseconds, or zero for objects written before creation tracking.
 	CreatedAt int64 `protobuf:"varint,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Updated by writes, reuse and reference release, in Unix milliseconds.
-	TouchedAt     int64 `protobuf:"varint,5,opt,name=touched_at,json=touchedAt,proto3" json:"touched_at,omitempty"`
-	Accounts      int64 `protobuf:"varint,6,opt,name=accounts,proto3" json:"accounts,omitempty"`
-	References    int64 `protobuf:"varint,7,opt,name=references,proto3" json:"references,omitempty"`
+	TouchedAt     int64  `protobuf:"varint,5,opt,name=touched_at,json=touchedAt,proto3" json:"touched_at,omitempty"`
+	Accounts      int64  `protobuf:"varint,6,opt,name=accounts,proto3" json:"accounts,omitempty"`
+	References    int64  `protobuf:"varint,7,opt,name=references,proto3" json:"references,omitempty"`
+	MimeType      string `protobuf:"bytes,8,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -238,6 +239,13 @@ func (x *AdminBlob) GetReferences() int64 {
 		return x.References
 	}
 	return 0
+}
+
+func (x *AdminBlob) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
 }
 
 type AdminListBlobsResponse struct {
@@ -879,7 +887,7 @@ const file_cloud_v1_admin_blobs_proto_rawDesc = "" +
 	"\x04sort\x18\x03 \x01(\x0e2\x17.cloud.v1.AdminBlobSortR\x04sort\x12\x1c\n" +
 	"\tascending\x18\x04 \x01(\bR\tascending\x12\x16\n" +
 	"\x06cursor\x18\x05 \x01(\tR\x06cursorB\r\n" +
-	"\v_referenced\"\xc5\x01\n" +
+	"\v_referenced\"\xe2\x01\n" +
 	"\tAdminBlob\x12\x16\n" +
 	"\x06digest\x18\x01 \x01(\tR\x06digest\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -891,7 +899,8 @@ const file_cloud_v1_admin_blobs_proto_rawDesc = "" +
 	"\baccounts\x18\x06 \x01(\x03R\baccounts\x12\x1e\n" +
 	"\n" +
 	"references\x18\a \x01(\x03R\n" +
-	"references\"d\n" +
+	"references\x12\x1b\n" +
+	"\tmime_type\x18\b \x01(\tR\bmimeType\"d\n" +
 	"\x16AdminListBlobsResponse\x12)\n" +
 	"\x05blobs\x18\x01 \x03(\v2\x13.cloud.v1.AdminBlobR\x05blobs\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +

@@ -7477,6 +7477,9 @@
         "references": {
           "type": "string",
           "format": "int64"
+        },
+        "mimeType": {
+          "type": "string"
         }
       }
     },

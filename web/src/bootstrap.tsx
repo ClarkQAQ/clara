@@ -9,7 +9,7 @@ import { reasonMessage } from './errors'
 import { Application } from './main'
 import { ServerStatusProvider } from './server-status'
 import { shareInvitePath, takeShareLoginReturn } from './share-route'
-import { isManagementPath } from './settings-route'
+import { managementLoginReturnPath } from './settings-route'
 
 document.documentElement.dataset.theme = localStorage.getItem('clara.theme') || 'dark'
 document.documentElement.dataset.accent = localStorage.getItem('clara.accent') || 'pink'
@@ -46,15 +46,15 @@ if (shareReturn) {
   history.replaceState(history.state, '', shareInvitePath(shareReturn))
 } else if (loginGrant) {
   history.replaceState(null, '', location.pathname + location.search)
-} else if (oidcReturn || initialMfaChallenge) {
-  const managementPath = sessionStorage.getItem(pendingManagementLogin)
+} else if (oidcReturn || initialMfaChallenge || initialAuthError) {
+  const path = managementLoginReturnPath(sessionStorage.getItem(pendingManagementLogin), !!initialAuthError)
+    ?? location.pathname + location.search
   sessionStorage.removeItem(pendingManagementLogin)
-  history.replaceState(null, '', managementPath && isManagementPath(managementPath) ? managementPath : location.pathname + location.search)
-} else if (initialAuthError) {
-  loginHash.delete('auth-error')
-  const remainingHash = loginHash.toString()
-  history.replaceState(history.state, '', location.pathname + location.search + (remainingHash ? '#' + remainingHash : ''))
-  sessionStorage.removeItem(pendingManagementLogin)
+  if (initialAuthError) {
+    loginHash.delete('auth-error')
+    const remainingHash = loginHash.toString()
+    history.replaceState(history.state, '', path + (remainingHash ? '#' + remainingHash : ''))
+  } else history.replaceState(null, '', path)
 }
 
 createRoot(document.getElementById('root')!).render(

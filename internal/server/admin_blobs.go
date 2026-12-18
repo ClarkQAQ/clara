@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"errors"
+	"mime"
+	"net/http"
 	"strings"
 	"time"
 
@@ -28,9 +30,27 @@ func (s *Server) AdminListBlobs(ctx context.Context, req *connect.Request[v1.Adm
 	}
 	out := &v1.AdminListBlobsResponse{NextCursor: next}
 	for _, r := range rows {
-		out.Blobs = append(out.Blobs, &v1.AdminBlob{Digest: r.Digest, Name: r.Name, CreatedAt: r.CreatedAt, TouchedAt: r.TouchedAt, Size: r.Size, Accounts: r.Accounts, References: r.References})
+		out.Blobs = append(out.Blobs, &v1.AdminBlob{
+			Digest: r.Digest, Name: r.Name, MimeType: s.adminBlobMIME(ctx, r),
+			CreatedAt: r.CreatedAt, TouchedAt: r.TouchedAt, Size: r.Size, Accounts: r.Accounts, References: r.References,
+		})
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (s *Server) adminBlobMIME(ctx context.Context, row blob.AdminObject) string {
+	if row.MIME != "" || row.Size == 0 {
+		return row.MIME
+	}
+	prefix, err := s.contentPrefix(ctx, blob.DownloadContent{Entry: blob.Entry{Size: row.Size}, Revision: row.Digest})
+	if err != nil {
+		return ""
+	}
+	media, _, _ := mime.ParseMediaType(http.DetectContentType(prefix))
+	if media == previewUnknown {
+		return previewFileType(row.Name, prefix, int64(len(prefix)) == row.Size)
+	}
+	return media
 }
 
 func (s *Server) AdminListBlobReferences(ctx context.Context, req *connect.Request[v1.AdminListBlobReferencesRequest]) (*connect.Response[v1.AdminListBlobReferencesResponse], error) {
