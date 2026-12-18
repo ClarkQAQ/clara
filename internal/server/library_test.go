@@ -142,6 +142,56 @@ func TestUsageDistinguishesDisabledAndUnlimitedStorage(t *testing.T) {
 	check(true)
 }
 
+func TestLibrarySortAndFavorites(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		fixture := testLibraryWithStore(t, config.Env{
+			DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
+		}, database)
+		for _, name := range []string{"file2.txt", "file10.txt"} {
+			fixture.request(t, "one", http.MethodPut, "/api/files?path=/"+name, []byte("notes"), http.StatusNoContent)
+		}
+		const entries = "/api/library/entries?"
+		getPage := func(query string) blob.LibraryPage {
+			t.Helper()
+			res := fixture.request(t, "one", http.MethodGet, entries+query, nil, http.StatusOK)
+			var page blob.LibraryPage
+			if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil {
+				t.Fatal(err)
+			}
+			return page
+		}
+		first := getPage("sort=natural&limit=1")
+		if len(first.Entries) != 1 || first.Entries[0].Name != "file2.txt" || first.NextCursor == "" {
+			t.Fatalf("natural sort first page: %+v", first)
+		}
+		next := getPage("sort=natural&cursor=" + first.NextCursor)
+		if len(next.Entries) != 1 || next.Entries[0].Name != "file10.txt" || next.NextCursor != "" {
+			t.Fatalf("natural sort second page: %+v", next)
+		}
+		for _, query := range []string{"sort=modified&cursor=" + first.NextCursor, "sort=invalid", "view=recommended"} {
+			fixture.request(t, "one", http.MethodGet, entries+query, nil, http.StatusBadRequest)
+		}
+		id := first.Entries[0].ID
+		fixture.request(t, "one", http.MethodGet, "/api/library/entry?id="+id, nil, http.StatusOK)
+		if count, err := database.LibraryBookmark.Query().Count(t.Context()); err != nil || count != 0 {
+			t.Fatalf("reading an entry created %d bookmarks: %v", count, err)
+		}
+		fixture.request(t, "one", http.MethodPut, "/api/library/favorite?id="+id, []byte(`{"favorite":true}`), http.StatusNoContent)
+		if page := getPage("view=favorites&sort=natural"); len(page.Entries) != 1 || page.Entries[0].ID != id || !page.Entries[0].Favorite {
+			t.Fatalf("favorites: %+v", page)
+		}
+		for _, query := range []string{"", "sort=modified"} {
+			if page := getPage(query); len(page.Entries) != 2 || page.Entries[0].Name != "file10.txt" {
+				t.Fatalf("modified order with %q: %+v", query, page)
+			}
+		}
+		fixture.request(t, "one", http.MethodPut, "/api/library/favorite?id="+id, []byte(`{"favorite":false}`), http.StatusNoContent)
+		if page := getPage("view=favorites"); len(page.Entries) != 0 {
+			t.Fatalf("after removing favorite: %+v", page)
+		}
+	})
+}
+
 func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))

@@ -35,6 +35,12 @@ test('localizes Connect details before status and keeps identity verification ma
   expect(errorMessage(duration)).toBe('回收站保留时长须为带单位的正数')
   expect(errorMessage(connectFailure(Code.InvalidArgument, 'conversation_reference_unavailable')))
     .toBe('引用的聊天不可用，请移除引用或重新选择。')
+  expect(errorMessage(connectFailure(Code.InvalidArgument, 'device_reference_unavailable')))
+    .toBe('引用的设备不可用，请恢复连接或移除引用。')
+  expect(errorMessage(connectFailure(Code.InvalidArgument, 'device_reference_unavailable', {name: '开发机'})))
+    .toBe('设备「开发机」不可用，请恢复连接或移除引用。')
+  expect(errorMessage(connectFailure(Code.InvalidArgument, 'desktop_name_invalid')))
+    .toBe('设备名称须为 1 至 80 个字符')
 })
 
 test('falls back to Chinese status messages and hides unknown server and browser diagnostics', () => {

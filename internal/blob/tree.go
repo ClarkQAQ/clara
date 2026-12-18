@@ -387,12 +387,12 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 					var err error
 					if entry.Source != nil {
 						source := entry.Source.source()
-						searchable, err = contentSearchText(source, nil)
+						searchable, err = contentHeader(source, nil)
 						if err == nil {
 							key, err = s.putBlobSource(ctx, tx, source, now, uploads)
 						}
 					} else {
-						searchable = searchableBytes(entry.Body)
+						searchable = documentHeader(entry.Body)
 						key, err = s.putBlob(ctx, tx, entry.Body, now, uploads)
 					}
 					if err != nil {
@@ -403,7 +403,7 @@ func (s *ScopedStore) replaceTrees(ctx context.Context, account string, updates 
 				name := path.Join(update.Root, entry.Path)
 				previous := previousByPath[name]
 				entries = append(entries, fileEntry{Entry: Entry{ID: previous.ID, Path: name, Mode: entry.Mode, Modified: time.UnixMilli(now),
-					Meta: previous.Meta, MetaRevision: previous.MetaRevision}, digest: entry.digest, text: searchable,
+					Meta: previous.Meta, MetaRevision: previous.MetaRevision}, digest: entry.digest, header: searchable,
 					id: previous.id, libraryParentID: previous.libraryParentID, createdAt: previous.createdAt, librarySource: previous.librarySource, restore: previous.Mode.IsDir() == entry.Mode.IsDir()})
 			}
 			if err := s.createFiles(ctx, tx, account, entries); err != nil {

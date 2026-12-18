@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Fragment, lazy, memo, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ArrowRight, Brain, Circle, CircleCheck, FaceSlightlySmilingPlus, Infinity as InfinityIcon, Lightbulb, ListChecks, ListEnd, Mic, ScanText, Volume2, Wrench } from 'lucide-react'
 import { LiveStatus, TeamActivity, teamControl } from './team-activity'
 import { CopyAction } from './message-action'
@@ -76,7 +76,7 @@ type ProcessItem =
   | {kind: 'activity'; event: Event}
   | ReasoningItem
 
-function processItems(events: Event[], active: boolean, finalText?: string) {
+function processItems(events: Event[], active: boolean, finalText?: string, steeringMessages?: ReadonlyMap<string, ReactNode>) {
   const ordered: Event[] = []
   const results = new Map<bigint, Event>()
   const pendingTools = new Map<bigint, NonNullable<Event['tool']>>()
@@ -109,6 +109,12 @@ function processItems(events: Event[], active: boolean, finalText?: string) {
         // Older turns recorded progress at the end of the step.
         ordered.splice(stepStart, 0, event)
         liveText = ''
+        break
+      case 'steer':
+        if (!steeringMessages?.has(event.text)) break
+        // Keep leading inputs ahead of late step.text without moving progress past tools.
+        if (ordered.length === stepStart) stepStart++
+        ordered.push(event)
         break
       case 'progress':
       case 'resume':
@@ -378,8 +384,9 @@ export function TaskRetryStatus({events, fallback}: {events: Event[]; fallback?:
 
 export type InlineTools = Map<bigint, Pick<GetToolCallDetailsResponse, 'input' | 'output' | 'inputTruncated' | 'outputTruncated' | 'status'>>
 
-export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action, away }: {
-  turn: Turn; events: Event[]; inlineTools?: InlineTools; inlineMessages?: Map<bigint, ReactNode>; finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[], live?: boolean) => ReactNode; structured?: boolean
+export function TurnProcess({ turn, events, inlineTools, inlineMessages, steeringMessages, finalText, renderFinal, structured, conversation, notices, report, epoch, animateInitial, onReveal, contextOperationRunning, pendingQuestions, files, outputs, action, away }: {
+  turn: Turn; events: Event[]; inlineTools?: InlineTools; inlineMessages?: Map<bigint, ReactNode>; steeringMessages?: ReadonlyMap<string, ReactNode>
+  finalText?: string; renderFinal?: (draft?: string, reveals?: ReplyReveal[], live?: boolean) => ReactNode; structured?: boolean
   conversation: string; notices?: ReactNode; report: Report; epoch: number; animateInitial: boolean; onReveal: () => void; contextOperationRunning?: boolean
   pendingQuestions: Set<bigint>; files?: TurnFile[]; outputs?: ReactNode; action?: ReactNode; away?: boolean
 }) {
@@ -391,7 +398,7 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalTe
   const open = override && (override.active === undefined || override.active === active) ? override.open : active
   const retry = turn.state === 'running' ? modelRetryLabels(events, 'main').get('') : undefined
   const running = turn.state === 'running' && !retry && !contextOperationRunning
-  const {items, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan} = processItems(events, running, finalText)
+  const {items, results, liveText, streamingReasoning, pendingTools, modelStep, latestPlan} = processItems(events, running, finalText, steeringMessages)
   // Keep the last visible checklist in place while the reader is scrolled up.
   const [lastFollowedPlan, setLastFollowedPlan] = useState(latestPlan)
   if (!away && lastFollowedPlan !== latestPlan) setLastFollowedPlan(latestPlan)
@@ -431,6 +438,7 @@ export function TurnProcess({ turn, events, inlineTools, inlineMessages, finalTe
             live={latest && running && !waitingForQuestion && item.event.sequence > lastResume} />
         }
         if (item.kind === 'question') return <QuestionHistory key={key} event={item.event} resolution={item.resolution} pending={pendingQuestions.has(item.event.sequence)} />
+        if (item.event.kind === 'steer') return <Fragment key={key}>{steeringMessages?.get(item.event.text)}</Fragment>
         if (item.event.kind === 'task.message') return open && inlineMessages?.get(item.event.sequence)
         if (item.event.kind === 'progress' || item.event.kind === 'step.text') {
           return <div className="turn-progress" key={key}><Markdown text={item.event.text} files={files} report={report} /></div>

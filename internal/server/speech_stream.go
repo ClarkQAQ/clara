@@ -28,11 +28,12 @@ func (s *Server) StreamMessageSpeech(ctx context.Context, req *connect.Request[v
 	revision := session.CacheRevision(voice)
 	started := false
 	err = session.StreamMessageSpeech(ctx, req.Msg.GetConversationId(), req.Msg.GetMessageId(), voice,
-		func(sampleRate int, pcm []byte) error {
+		func(sampleRate int, pcm []byte, waitForCompletion bool) error {
 			frame := &v1.StreamMessageSpeechResponse{Pcm: pcm}
 			if !started {
 				frame.SampleRate = uint32(sampleRate)
 				frame.CacheRevision = revision
+				frame.WaitForCompletion = waitForCompletion
 				started = true
 			}
 			return stream.Send(frame)

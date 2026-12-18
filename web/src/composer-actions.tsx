@@ -1,8 +1,9 @@
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type AriaAttributes, type ComponentType, type Ref } from 'react'
 import { MessageCircle, RotateCw, Sparkles } from 'lucide-react'
-import type { ChatReference } from './composer-content'
+import type { ChatReference, DeviceReference } from './composer-content'
 import { useComposerResults, type Suggestion } from './composer-results'
 import type { ComposerAttachment } from './home-composer-draft'
+import { deviceAppearance } from './inline-reference'
 import { type KnowledgeSelection } from './knowledge-api'
 import { composerMenu, previewSize, sourceLabels, type ComposerSearchPriority, type ComposerSource } from './composer-menu'
 import { nodeIcon } from './library-node-icon'
@@ -22,13 +23,15 @@ export type ComposerCommand = {
 type Action = (ComposerCommand | Suggestion) & {disabled?: boolean; closeOnPick?: boolean}
 type ActionPlacement = { above: boolean; maxHeight: number; width?: number; left?: number; top?: number }
 
-function actionIcon(item: Action) {
-  if ('icon' in item) return item.icon
+function actionAppearance(item: Action) {
+  if ('icon' in item) return item
+  const {description} = item
   switch (item.kind) {
-    case 'skill': return Sparkles
-    case 'chat': return MessageCircle
-    case 'file': return nodeIcon(item.fileKind)
-    case 'wiki': return item.reference.pageId ? FileIcon : StackIcon
+    case 'skill': return {icon: Sparkles, description}
+    case 'chat': return {icon: MessageCircle, description}
+    case 'device': return deviceAppearance(item.reference)
+    case 'file': return {icon: nodeIcon(item.fileKind), description}
+    case 'wiki': return {icon: item.reference.pageId ? FileIcon : StackIcon, description}
   }
 }
 
@@ -37,7 +40,7 @@ function matches(item: ComposerCommand, term: string) {
 }
 
 export function ComposerActions({ ref, query, priority, upload, files, pick, close, dismiss, input, uploadsDisabled, docked = false,
-  commands, pickKnowledge, pickFile, projectFolder, pickChat, openChat, excludeConversationId }: {
+  commands, pickKnowledge, pickFile, projectFolder, pickChat, pickDevice, openChat, excludeConversationId }: {
   ref: Ref<ComposerActionsHandle>; query: string; upload?: () => void; files?: () => void
   pick: (skill: Skill) => void; close: () => void; dismiss: () => void; input: HTMLElement | null; uploadsDisabled: boolean
   priority: ComposerSearchPriority; docked?: boolean
@@ -46,6 +49,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
   pickFile?: (file: ComposerAttachment) => void
   projectFolder?: string
   pickChat?: (value: ChatReference) => void
+  pickDevice: (value: DeviceReference) => void
   openChat?: (id: string) => void
   excludeConversationId?: string
 }) {
@@ -116,7 +120,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
     attachments: attachments.filter(item => matches(item, needle)),
     commands: (commands ?? []).filter(item => matches(item, needle)).map(item => ({...item, closeOnPick: true})),
     files: suggestions('files'), chats: suggestions('chats'), pages: suggestions('pages'),
-    spaces: suggestions('spaces'), skills: suggestions('skills'),
+    spaces: suggestions('spaces'), devices: suggestions('devices'), skills: suggestions('skills'),
   }, hint, expanded?.source)
   const activeIndex = activeId === undefined ? -1 : options.findIndex(({item}) => item.id === activeId && !item.disabled)
   const active = activeIndex === -1 ? options.findIndex(({item}) => !item.disabled) : activeIndex
@@ -226,6 +230,7 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
       item.run()
     } else if (item.kind === 'skill') pick(item.skill)
     else if (item.kind === 'wiki') pickKnowledge?.(item.reference)
+    else if (item.kind === 'device') pickDevice(item.reference)
     else if (item.kind === 'chat' && pickChat) pickChat(item.reference)
     else {
       close()
@@ -281,10 +286,10 @@ export function ComposerActions({ ref, query, priority, upload, files, pick, clo
             {group.hint ? <div className="composer-action-hint" role="status"
               style={{top: offset * rowHeight, height: rowHeight}}>{group.hint}</div> : options.slice(start, end).map(({item, row}, i) => {
               const index = start + i
-              const Icon = actionIcon(item)
+              const {icon: Icon, description} = actionAppearance(item)
               return <button type="button" key={item.id} id={id + '-' + index} className="composer-action" role="option" aria-selected={index === active}
-                aria-label={item.name} aria-description={item.description} aria-disabled={item.disabled} disabled={item.disabled}
-                title={item.description} style={{top: row * rowHeight, height: rowHeight}}
+                aria-label={item.name} aria-description={description} aria-disabled={item.disabled} disabled={item.disabled}
+                title={description} style={{top: row * rowHeight, height: rowHeight}}
                 onPointerMove={event => {if (event.pointerType === 'mouse' && !item.disabled) setActiveId(item.id)}} onMouseDown={event => event.preventDefault()} onClick={() => runAction(item)}>
                 <Icon aria-hidden="true" />
                 <span className="composer-action-name">{item.name}</span>

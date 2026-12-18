@@ -48,20 +48,6 @@ func (_c *LibraryBookmarkCreate) SetNillableFavorite(v *bool) *LibraryBookmarkCr
 	return _c
 }
 
-// SetOpenedAt sets the "opened_at" field.
-func (_c *LibraryBookmarkCreate) SetOpenedAt(v int64) *LibraryBookmarkCreate {
-	_c.mutation.SetOpenedAt(v)
-	return _c
-}
-
-// SetNillableOpenedAt sets the "opened_at" field if the given value is not nil.
-func (_c *LibraryBookmarkCreate) SetNillableOpenedAt(v *int64) *LibraryBookmarkCreate {
-	if v != nil {
-		_c.SetOpenedAt(*v)
-	}
-	return _c
-}
-
 // SetAccount sets the "account" edge to the Account entity.
 func (_c *LibraryBookmarkCreate) SetAccount(v *Account) *LibraryBookmarkCreate {
 	return _c.SetAccountID(v.ID)
@@ -106,10 +92,6 @@ func (_c *LibraryBookmarkCreate) defaults() {
 		v := librarybookmark.DefaultFavorite
 		_c.mutation.SetFavorite(v)
 	}
-	if _, ok := _c.mutation.OpenedAt(); !ok {
-		v := librarybookmark.DefaultOpenedAt
-		_c.mutation.SetOpenedAt(v)
-	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -122,9 +104,6 @@ func (_c *LibraryBookmarkCreate) check() error {
 	}
 	if _, ok := _c.mutation.Favorite(); !ok {
 		return &ValidationError{Name: "favorite", err: errors.New(`ent: missing required field "LibraryBookmark.favorite"`)}
-	}
-	if _, ok := _c.mutation.OpenedAt(); !ok {
-		return &ValidationError{Name: "opened_at", err: errors.New(`ent: missing required field "LibraryBookmark.opened_at"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`ent: missing required edge "LibraryBookmark.account"`)}
@@ -163,10 +142,6 @@ func (_c *LibraryBookmarkCreate) createSpec() (*LibraryBookmark, *sqlgraph.Creat
 	if value, ok := _c.mutation.Favorite(); ok {
 		_spec.SetField(librarybookmark.FieldFavorite, field.TypeBool, value)
 		_node.Favorite = value
-	}
-	if value, ok := _c.mutation.OpenedAt(); ok {
-		_spec.SetField(librarybookmark.FieldOpenedAt, field.TypeInt64, value)
-		_node.OpenedAt = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -249,24 +224,6 @@ func (u *LibraryBookmarkUpsert) UpdateFavorite() *LibraryBookmarkUpsert {
 	return u
 }
 
-// SetOpenedAt sets the "opened_at" field.
-func (u *LibraryBookmarkUpsert) SetOpenedAt(v int64) *LibraryBookmarkUpsert {
-	u.Set(librarybookmark.FieldOpenedAt, v)
-	return u
-}
-
-// UpdateOpenedAt sets the "opened_at" field to the value that was provided on create.
-func (u *LibraryBookmarkUpsert) UpdateOpenedAt() *LibraryBookmarkUpsert {
-	u.SetExcluded(librarybookmark.FieldOpenedAt)
-	return u
-}
-
-// AddOpenedAt adds v to the "opened_at" field.
-func (u *LibraryBookmarkUpsert) AddOpenedAt(v int64) *LibraryBookmarkUpsert {
-	u.Add(librarybookmark.FieldOpenedAt, v)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -326,27 +283,6 @@ func (u *LibraryBookmarkUpsertOne) SetFavorite(v bool) *LibraryBookmarkUpsertOne
 func (u *LibraryBookmarkUpsertOne) UpdateFavorite() *LibraryBookmarkUpsertOne {
 	return u.Update(func(s *LibraryBookmarkUpsert) {
 		s.UpdateFavorite()
-	})
-}
-
-// SetOpenedAt sets the "opened_at" field.
-func (u *LibraryBookmarkUpsertOne) SetOpenedAt(v int64) *LibraryBookmarkUpsertOne {
-	return u.Update(func(s *LibraryBookmarkUpsert) {
-		s.SetOpenedAt(v)
-	})
-}
-
-// AddOpenedAt adds v to the "opened_at" field.
-func (u *LibraryBookmarkUpsertOne) AddOpenedAt(v int64) *LibraryBookmarkUpsertOne {
-	return u.Update(func(s *LibraryBookmarkUpsert) {
-		s.AddOpenedAt(v)
-	})
-}
-
-// UpdateOpenedAt sets the "opened_at" field to the value that was provided on create.
-func (u *LibraryBookmarkUpsertOne) UpdateOpenedAt() *LibraryBookmarkUpsertOne {
-	return u.Update(func(s *LibraryBookmarkUpsert) {
-		s.UpdateOpenedAt()
 	})
 }
 
@@ -575,27 +511,6 @@ func (u *LibraryBookmarkUpsertBulk) SetFavorite(v bool) *LibraryBookmarkUpsertBu
 func (u *LibraryBookmarkUpsertBulk) UpdateFavorite() *LibraryBookmarkUpsertBulk {
 	return u.Update(func(s *LibraryBookmarkUpsert) {
 		s.UpdateFavorite()
-	})
-}
-
-// SetOpenedAt sets the "opened_at" field.
-func (u *LibraryBookmarkUpsertBulk) SetOpenedAt(v int64) *LibraryBookmarkUpsertBulk {
-	return u.Update(func(s *LibraryBookmarkUpsert) {
-		s.SetOpenedAt(v)
-	})
-}
-
-// AddOpenedAt adds v to the "opened_at" field.
-func (u *LibraryBookmarkUpsertBulk) AddOpenedAt(v int64) *LibraryBookmarkUpsertBulk {
-	return u.Update(func(s *LibraryBookmarkUpsert) {
-		s.AddOpenedAt(v)
-	})
-}
-
-// UpdateOpenedAt sets the "opened_at" field to the value that was provided on create.
-func (u *LibraryBookmarkUpsertBulk) UpdateOpenedAt() *LibraryBookmarkUpsertBulk {
-	return u.Update(func(s *LibraryBookmarkUpsert) {
-		s.UpdateOpenedAt()
 	})
 }
 

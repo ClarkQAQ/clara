@@ -1,18 +1,20 @@
 import { DisplayError } from './errors'
-import { streamMessageSpeechRPC } from './api'
-import { messageSpeechCacheByteLimit, type MessageSpeechAudio } from './message-speech-audio'
+import { messageSpeechCacheByteLimit, type MessageSpeechAudio, type MessageSpeechPlayer } from './message-speech-audio'
+import type { StreamMessageSpeechResponse } from './rpc/cloud/v1/workspace_pb'
 
-type SpeechStreamEvents = {start(sampleRate: number): void; audio(chunk: ArrayBuffer): void}
 type CompletedSpeech = {revision: string; audio: MessageSpeechAudio}
 const maxPCMFrameBytes = 32 * 1024
 
-export async function streamMessageSpeech(conversationId: string, messageId: string, signal: AbortSignal, events: SpeechStreamEvents): Promise<CompletedSpeech | undefined> {
+export async function streamMessageSpeech(
+  frames: AsyncIterable<StreamMessageSpeechResponse>, signal: AbortSignal, preparePlayer: (rate: number) => MessageSpeechPlayer,
+): Promise<CompletedSpeech | undefined> {
   signal.throwIfAborted()
   let metadata: {sampleRate: number; revision: string} | undefined
+  let player: MessageSpeechPlayer | undefined
   let receivedBytes = 0
-  let chunks: ArrayBuffer[] | undefined = []
+  const chunks: ArrayBuffer[] = []
 
-  for await (const {pcm, sampleRate, cacheRevision} of streamMessageSpeechRPC({conversationId, messageId}, {signal})) {
+  for await (const {pcm, sampleRate, cacheRevision, waitForCompletion} of frames) {
     signal.throwIfAborted()
     if (!pcm.byteLength || pcm.byteLength % 2 !== 0 || pcm.byteLength > maxPCMFrameBytes) {
       throw new DisplayError('收到无效的语音数据')
@@ -20,18 +22,21 @@ export async function streamMessageSpeech(conversationId: string, messageId: str
     if (!metadata) {
       if (!Number.isSafeInteger(sampleRate) || sampleRate <= 0 || !cacheRevision) throw new DisplayError('收到无效的语音格式')
       metadata = {sampleRate, revision: cacheRevision}
-      events.start(sampleRate)
-    } else if (sampleRate !== 0 || cacheRevision !== '') {
+      if (!waitForCompletion) player = preparePlayer(sampleRate)
+    } else if (sampleRate !== 0 || cacheRevision !== '' || waitForCompletion) {
       throw new DisplayError('收到重复的语音格式')
     }
     const chunk = Uint8Array.from(pcm).buffer
     receivedBytes += chunk.byteLength
-    if (receivedBytes > messageSpeechCacheByteLimit) chunks = undefined
-    chunks?.push(chunk)
-    events.audio(chunk)
+    if (!player || receivedBytes <= messageSpeechCacheByteLimit) chunks.push(chunk)
+    else chunks.length = 0
+    player?.append(chunk)
   }
 
   signal.throwIfAborted()
   if (!metadata) throw new DisplayError('语音服务未返回音频')
-  return chunks ? {revision: metadata.revision, audio: {sampleRate: metadata.sampleRate, chunks}} : undefined
+  if (player) player.finish()
+  else preparePlayer(metadata.sampleRate).finish(chunks)
+  if (receivedBytes > messageSpeechCacheByteLimit) return
+  return {revision: metadata.revision, audio: {sampleRate: metadata.sampleRate, chunks}}
 }

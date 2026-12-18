@@ -185,6 +185,7 @@ func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) err
 	}
 	for _, field := range []struct{ table, column string }{
 		{"sessions", "expires_at"},
+		{"library_bookmarks", "opened_at"},
 		{"runtime_settings", "session_ttl_ns"},
 		{"runtime_settings", "billing"},
 		{"runtime_settings", "quota_storage_bytes"},
@@ -195,6 +196,9 @@ func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) err
 		{"resident_agents", "tick_memory"},
 		{"resident_agents", "tick_context_version"},
 		{"agent_tick_runs", "context_version"},
+		{"index_documents", "body"},
+		{"index_documents", "search_body"},
+		{"wiki_search_documents", "body"},
 	} {
 		var exists bool
 		if err := tx.QueryRowContext(ctx, columnExists, field.table, field.column).Scan(&exists); err != nil {
@@ -209,6 +213,14 @@ func migrateLegacyColumns(ctx context.Context, pool *sql.DB, backend string) err
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS sessions_expiry"); err != nil {
+				return err
+			}
+		}
+		if field.table == "library_bookmarks" {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM library_bookmarks WHERE NOT favorite"); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS librarybookmark_account_id_opened_at"); err != nil {
 				return err
 			}
 		}

@@ -375,7 +375,11 @@ func (s *Service) EnabledAliases(ctx context.Context, accountID string) ([]strin
 	if !s.SSHEnabled() {
 		return nil, nil
 	}
-	query := s.DB.Device.Query().Where(device.AccountIDEQ(accountID), device.EnabledEQ(true),
+	return enabledAliases(ctx, s.DB.Client, accountID)
+}
+
+func enabledAliases(ctx context.Context, client *ent.Client, accountID string) ([]string, error) {
+	query := client.Device.Query().Where(device.AccountIDEQ(accountID), device.EnabledEQ(true),
 		device.KeyIDNEQ(""), device.HasAccountWith(account.DisabledEQ(false)))
 	devices, err := query.
 		Select(device.FieldAlias, device.FieldJumpAlias).All(ctx)

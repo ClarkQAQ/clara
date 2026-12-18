@@ -30,3 +30,20 @@ test('inline chat links use the workspace route and respect editor navigation', 
   expect(editor).toContain('target="_blank"')
   expect(editor).toContain('rel="noopener"')
 })
+
+test('same-name devices link to distinct settings targets with their snapshot names', () => {
+  const content = <InlineContent parts={[
+    {case: 'device', value: {kind: 'ssh', id: 'dev', name: 'dev'}},
+    {case: 'text', value: ' 与 '},
+    {case: 'device', value: {kind: 'desktop', id: 'desktop-01', name: 'dev'}},
+  ]} />
+  const message = renderToStaticMarkup(content)
+  expect(message).toContain('href="/settings/devices?ssh=dev"')
+  expect(message).toContain('href="/settings/devices?desktop=desktop-01"')
+  expect(message).toContain('aria-description="SSH 连接"')
+  expect(message).toContain('aria-description="本地设备"')
+  expect(message).toContain('dev</a> 与 <a')
+  expect(message).not.toContain('target=')
+  const editor = renderToStaticMarkup(<InlineNavigation value={{newTab: true}}>{content}</InlineNavigation>)
+  expect(editor.match(/target="_blank"/g)).toHaveLength(2)
+})

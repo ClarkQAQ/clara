@@ -503,13 +503,15 @@ func TestAccountInstructionMountUsesAgentScope(t *testing.T) {
 		if read.IsError || read.Content != tc.own {
 			t.Fatalf("file tool read the wrong instructions: %+v", read)
 		}
-		hits, err := tc.workspace.search(ctx, MountRoot, tc.own, "", "", 12)
+		hits, err := tc.workspace.search(ctx, MountRoot, "AGENTS", "", "", 12)
 		if err != nil || len(hits.Hits) != 1 || hits.Hits[0].Path != InstructionsPath {
 			t.Fatalf("search for own rules returned %+v: %v", hits, err)
 		}
-		hits, err = tc.workspace.search(ctx, MountRoot, tc.other, "", "", 12)
-		if err != nil || len(hits.Hits) != 0 {
-			t.Fatalf("search for other rules returned %+v: %v", hits, err)
+		for _, body := range []string{tc.own, tc.other} {
+			hits, err = tc.workspace.search(ctx, MountRoot, body, "", "", 12)
+			if err != nil || len(hits.Hits) != 0 {
+				t.Fatalf("search for instruction body returned %+v: %v", hits, err)
+			}
 		}
 	}
 }

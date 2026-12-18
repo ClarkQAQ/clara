@@ -127,19 +127,10 @@ func (s *Server) packItems(w http.ResponseWriter, r *http.Request, actor string)
 		if value.Role != "owner" {
 			root = path.Join(agentfs.SharedRoot, value.ID)
 		}
-		skills := make([]managedSkill, 0, len(entries))
-		for _, entry := range entries {
-			skill, err := summarizeSkill(entry, root, func(name string) (blob.Entry, error) {
-				return s.Blobs.PackStat(ctx, actor, id, name)
-			}, func(name string) ([]byte, error) {
-				body, _, err := s.Blobs.PackReadVersion(ctx, actor, id, name)
-				return body, err
-			})
-			if err != nil {
-				s.libraryError(w, r, err)
-				return
-			}
-			skills = append(skills, skill)
+		skills, err := s.managedSkills(ctx, actor, root, entries)
+		if err != nil {
+			s.libraryError(w, r, err)
+			return
 		}
 		libraryJSON(w, http.StatusOK, map[string]any{"skills": skills})
 		return

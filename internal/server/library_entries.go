@@ -26,7 +26,8 @@ func (s *Server) libraryEntries(w http.ResponseWriter, r *http.Request, actor st
 	res, err := s.Blobs.LibraryListPage(r.Context(), actor, blob.LibraryFilter{
 		FoldersOnly: q.Get("onlyFolders") == "1", AttachmentsOnly: q.Get("onlyAttachments") == "1",
 		ParentID: q.Get("parentId"), Kind: q.Get("kind"), Category: q.Get("category"),
-		Query: q.Get("q"), Owner: q.Get("owner"), Source: q.Get("source"), View: q.Get("view"), Cursor: q.Get("cursor"),
+		Query: q.Get("q"), Owner: q.Get("owner"), Source: q.Get("source"), View: q.Get("view"),
+		Sort: q.Get("sort"), Cursor: q.Get("cursor"),
 	}, limit)
 	if err != nil {
 		s.libraryError(w, r, err)
@@ -132,9 +133,6 @@ func (s *Server) libraryEntry(w http.ResponseWriter, r *http.Request, actor stri
 		if err == nil && q.Get("actions") == "1" {
 			err = s.Blobs.LibraryActions(ctx, actor, &result)
 		}
-		if err == nil && !result.Hidden && q.Get("actions") != "1" && q.Get("navigation") != "1" {
-			err = s.Blobs.LibraryMark(ctx, actor, result.ID, nil)
-		}
 	case http.MethodPost, http.MethodPatch:
 		var input libraryNodeInput
 		if err := decodeTransferUploadJSON(w, r, &input, false); err != nil {
@@ -232,7 +230,7 @@ func (s *Server) libraryFavorite(w http.ResponseWriter, r *http.Request, actor s
 		s.libraryError(w, r, fs.ErrInvalid)
 		return
 	}
-	err := s.Blobs.LibraryMark(r.Context(), actor, r.URL.Query().Get("id"), input.Favorite)
+	err := s.Blobs.SetLibraryFavorite(r.Context(), actor, r.URL.Query().Get("id"), *input.Favorite)
 	if err != nil {
 		s.libraryError(w, r, err)
 		return

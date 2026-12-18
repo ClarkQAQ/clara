@@ -30,6 +30,7 @@ func (File) Fields() []ent.Field {
 		field.String("library_kind").Default(""),
 		field.String("library_source").Default(""),
 		field.String("library_name").Default(""),
+		field.Bytes("library_sort_key").Optional(),
 		field.Int64("library_parent_id").Default(0),
 		field.String("library_space_id").Default(""),
 		field.String("library_page_id").Default(""),

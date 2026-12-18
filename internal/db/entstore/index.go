@@ -59,12 +59,11 @@ func (s *Store) searchIndex(ctx context.Context, accountID, prefix, after, term 
 					indexdocument.SearchNameContains(term),
 					indexdocument.SearchDescriptionContains(term),
 					indexdocument.SearchTagsContains(term),
-					indexdocument.SearchBodyContains(term),
 				))),
 			))
 		}
 		query.Order(ent.Asc(file.FieldPath)).Limit(limit + 1)
-		files, err := indexFiles(query, term != "").All(ctx)
+		files, err := indexFiles(query).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -137,7 +136,7 @@ func (s *Store) SearchRankedIndex(ctx context.Context, accountID, prefix, after,
 			ids[position] = hit.ID
 			positions[hit.ID] = position
 		}
-		files, err := indexFiles(tx.File.Query().Where(file.IDIn(ids...)), true).All(ctx)
+		files, err := indexFiles(tx.File.Query().Where(file.IDIn(ids...))).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -150,16 +149,12 @@ func (s *Store) SearchRankedIndex(ctx context.Context, accountID, prefix, after,
 	return page, err
 }
 
-func indexFiles(query *ent.FileQuery, withBody bool) *ent.FileQuery {
+func indexFiles(query *ent.FileQuery) *ent.FileQuery {
 	query.Select(file.FieldPath, file.FieldModifiedAt, file.FieldDigest)
 	return query.WithBlob(func(query *ent.BlobQuery) {
 		query.Select(blob.FieldSize)
 		query.WithIndexDocuments(func(documents *ent.IndexDocumentQuery) {
-			fields := []string{indexdocument.FieldName, indexdocument.FieldDescription, indexdocument.FieldTags}
-			if withBody {
-				fields = append(fields, indexdocument.FieldBody, indexdocument.FieldSearchBody)
-			}
-			documents.Select(fields...)
+			documents.Select(indexdocument.FieldName, indexdocument.FieldDescription, indexdocument.FieldTags)
 		})
 	})
 }
@@ -218,9 +213,7 @@ func indexMatchRank(node, document *entsql.SelectTable, term string) entsql.Quer
 			WriteString(" WHEN ").Join(entsql.Or(
 			indexTextMatches(document.C(indexdocument.FieldSearchTags), pattern),
 			indexTextMatches(document.C(indexdocument.FieldSearchDescription), pattern),
-		)).WriteString(" THEN 2").
-			WriteString(" WHEN ").Join(indexTextMatches(document.C(indexdocument.FieldSearchBody), pattern)).
-			WriteString(" THEN 1 ELSE 0 END")
+		)).WriteString(" THEN 2 ELSE 0 END")
 	})
 }
 

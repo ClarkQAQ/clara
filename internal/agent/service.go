@@ -726,6 +726,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if !deferredInput {
 			turn, err = activeRunID(ctx, tx.Client(), conversation)
 		}
+		steeringKey := steeringMessageKey(value, turn, messageID)
 		if !deferredInput && ent.IsNotFound(err) {
 			if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 				active, err := activeRunCount(ctx, tx.Client(), account)
@@ -848,7 +849,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if !value.Temporary {
 			s.DB.NotifyAccountActivityAfterCommit(tx, account)
 		}
-		return insertEvent(ctx, s.DB, tx, conversation, turn, "message", "")
+		return insertEvent(ctx, s.DB, tx, conversation, turn, "message", steeringKey)
 	})
 	if err == nil {
 		s.Log.DebugContext(logging.WithRunID(ctx, turn), "agent message accepted", "conversation_id", conversation)

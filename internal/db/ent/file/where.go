@@ -84,6 +84,11 @@ func LibraryName(v string) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldLibraryName, v))
 }
 
+// LibrarySortKey applies equality check predicate on the "library_sort_key" field. It's identical to LibrarySortKeyEQ.
+func LibrarySortKey(v []byte) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibrarySortKey, v))
+}
+
 // LibraryParentID applies equality check predicate on the "library_parent_id" field. It's identical to LibraryParentIDEQ.
 func LibraryParentID(v int64) predicate.File {
 	return predicate.File(sql.FieldEQ(FieldLibraryParentID, v))
@@ -567,6 +572,56 @@ func LibraryNameEqualFold(v string) predicate.File {
 // LibraryNameContainsFold applies the ContainsFold predicate on the "library_name" field.
 func LibraryNameContainsFold(v string) predicate.File {
 	return predicate.File(sql.FieldContainsFold(FieldLibraryName, v))
+}
+
+// LibrarySortKeyEQ applies the EQ predicate on the "library_sort_key" field.
+func LibrarySortKeyEQ(v []byte) predicate.File {
+	return predicate.File(sql.FieldEQ(FieldLibrarySortKey, v))
+}
+
+// LibrarySortKeyNEQ applies the NEQ predicate on the "library_sort_key" field.
+func LibrarySortKeyNEQ(v []byte) predicate.File {
+	return predicate.File(sql.FieldNEQ(FieldLibrarySortKey, v))
+}
+
+// LibrarySortKeyIn applies the In predicate on the "library_sort_key" field.
+func LibrarySortKeyIn(vs ...[]byte) predicate.File {
+	return predicate.File(sql.FieldIn(FieldLibrarySortKey, vs...))
+}
+
+// LibrarySortKeyNotIn applies the NotIn predicate on the "library_sort_key" field.
+func LibrarySortKeyNotIn(vs ...[]byte) predicate.File {
+	return predicate.File(sql.FieldNotIn(FieldLibrarySortKey, vs...))
+}
+
+// LibrarySortKeyGT applies the GT predicate on the "library_sort_key" field.
+func LibrarySortKeyGT(v []byte) predicate.File {
+	return predicate.File(sql.FieldGT(FieldLibrarySortKey, v))
+}
+
+// LibrarySortKeyGTE applies the GTE predicate on the "library_sort_key" field.
+func LibrarySortKeyGTE(v []byte) predicate.File {
+	return predicate.File(sql.FieldGTE(FieldLibrarySortKey, v))
+}
+
+// LibrarySortKeyLT applies the LT predicate on the "library_sort_key" field.
+func LibrarySortKeyLT(v []byte) predicate.File {
+	return predicate.File(sql.FieldLT(FieldLibrarySortKey, v))
+}
+
+// LibrarySortKeyLTE applies the LTE predicate on the "library_sort_key" field.
+func LibrarySortKeyLTE(v []byte) predicate.File {
+	return predicate.File(sql.FieldLTE(FieldLibrarySortKey, v))
+}
+
+// LibrarySortKeyIsNil applies the IsNil predicate on the "library_sort_key" field.
+func LibrarySortKeyIsNil() predicate.File {
+	return predicate.File(sql.FieldIsNull(FieldLibrarySortKey))
+}
+
+// LibrarySortKeyNotNil applies the NotNil predicate on the "library_sort_key" field.
+func LibrarySortKeyNotNil() predicate.File {
+	return predicate.File(sql.FieldNotNull(FieldLibrarySortKey))
 }
 
 // LibraryParentIDEQ applies the EQ predicate on the "library_parent_id" field.

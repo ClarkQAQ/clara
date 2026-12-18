@@ -20,8 +20,15 @@ import (
 )
 
 const desktopCodeTTL = 5 * time.Minute
+const DesktopNameLimit = 80
 
 var ErrDesktopLoginRequest = apperror.New("invalid_request", "Invalid desktop sign-in request")
+
+func NormalizeDesktopName(name string) string {
+	return strings.Join(strings.FieldsFunc(name, func(ch rune) bool {
+		return unicode.IsControl(ch) || unicode.IsSpace(ch)
+	}), " ")
+}
 
 func (s Service) AuthorizeDesktop(ctx context.Context, authorization, redirectURI, challenge string) (string, error) {
 	if !validDesktopRedirect(redirectURI) || !validDesktopKey(challenge) {
@@ -62,10 +69,8 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 	default:
 		client.Platform = ""
 	}
-	name := []rune(strings.Join(strings.FieldsFunc(client.DeviceName, func(ch rune) bool {
-		return unicode.IsControl(ch) || unicode.IsSpace(ch)
-	}), " "))
-	client.DeviceName = string(name[:min(len(name), 80)])
+	name := []rune(NormalizeDesktopName(client.DeviceName))
+	client.DeviceName = string(name[:min(len(name), DesktopNameLimit)])
 	hash := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
 	grantID := digest(code)

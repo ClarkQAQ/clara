@@ -119,7 +119,7 @@ message Skill {
 
 // ListSkillsRequest enumerates skills available to the current account.
 message ListSkillsRequest {
-  // Match the display name, description or pack name.
+  // Match the skill name, title, description, tags, directory or pack name.
   string query = 1;
   // Number of skills across all batches in this page. An empty request streams all skills.
   int32 limit = 2;
@@ -134,10 +134,32 @@ message ListSkillsResponse {
   string next_cursor = 2;
 }
 
+// A device reference shown in the composer and saved with the message.
+message ComposerDevice {
+  // Connection type, ssh or desktop.
+  string kind = 1;
+  // Account SSH alias or desktop installation ID.
+  string id = 2;
+  // Display name at selection time.
+  string name = 3;
+}
+
+message SearchDevicesRequest {
+  string query = 1;
+  int32 limit = 2;
+  string cursor = 3;
+}
+
+message SearchDevicesResponse {
+  repeated ComposerDevice devices = 1;
+  string next_cursor = 2;
+}
+
 // DesktopDevice is a signed-in installation of the desktop connector.
 message DesktopDevice {
   // Stable installation identity used in device:// paths.
   string id = 1;
+  // The account's display name for this installation, initially the reported hostname.
   string name = 2;
   string platform = 3;
   // The connector has a live connection, even when paused.
@@ -149,6 +171,14 @@ message DesktopDevice {
   // Pass this ID to RevokeSession to sign out this installation.
   string session_id = 7;
 }
+
+message RenameDesktopDeviceRequest {
+  string id = 1;
+  // A non-empty display name of up to 80 characters.
+  string name = 2;
+}
+
+message RenameDesktopDeviceResponse {}
 
 message SetDesktopDeviceEnabledRequest {
   string id = 1;
@@ -247,6 +277,12 @@ message AdminDeleteSSHKeyRequest {
   string id = 2;
 }
 
+message AdminRenameDesktopDeviceRequest {
+  string account_id = 1;
+  string id = 2;
+  string name = 3;
+}
+
 message AdminSetDesktopDeviceEnabledRequest {
   string account_id = 1;
   string id = 2;
@@ -296,6 +332,8 @@ message StreamMessageSpeechResponse {
   uint32 sample_rate = 2;
   // Version of the voice and generation settings used for this synthesis. Only sent in the first chunk.
   string cache_revision = 3;
+  // Wait for the stream to finish successfully before playing any audio. Only set in the first chunk.
+  bool wait_for_completion = 4;
 }
 
 message RecognizeSpeechRequest {

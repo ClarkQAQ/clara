@@ -21,7 +21,7 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := index.Write(ctx, "two", "/foreign.md", []byte("\u5173\u952e\u8bcd\u6ee1\u5802\u5f69"), 0600, false, false); err != nil {
+	if err := index.Write(ctx, "two", "/foreign.md", []byte("---\ntitle: \u5ba2\u6237\u7b14\u8bb0\n---\n\u5173\u952e\u8bcd\u6ee1\u5802\u5f69"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	tools, _ := s.assembleTools(job{account: "one", kind: "ordinary"})
@@ -59,7 +59,10 @@ func TestAgentLongTermMemoryUsesAccountFileTools(t *testing.T) {
 	if _, failed := call("set_meta", meta); !failed {
 		t.Fatal("stale metadata revision was accepted")
 	}
-	search := map[string]any{"query": "\u6ee1\u5802\u5f69", "path": directory}
+	if body, failed := call("search", map[string]any{"query": "\u6ee1\u5802\u5f69", "path": directory}); failed || !strings.Contains(body, `"hits":[]`) {
+		t.Fatalf("body-only search: %s", body)
+	}
+	search := map[string]any{"query": "\u5ba2\u6237\u7b14\u8bb0", "path": directory}
 	seen := make(map[string]bool)
 	pageSizes := []int{12, 12, 1}
 	for pageNumber, size := range pageSizes {

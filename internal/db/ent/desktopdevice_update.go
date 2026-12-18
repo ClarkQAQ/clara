@@ -71,6 +71,20 @@ func (_u *DesktopDeviceUpdate) SetNillableName(v *string) *DesktopDeviceUpdate {
 	return _u
 }
 
+// SetCustomName sets the "custom_name" field.
+func (_u *DesktopDeviceUpdate) SetCustomName(v string) *DesktopDeviceUpdate {
+	_u.mutation.SetCustomName(v)
+	return _u
+}
+
+// SetNillableCustomName sets the "custom_name" field if the given value is not nil.
+func (_u *DesktopDeviceUpdate) SetNillableCustomName(v *string) *DesktopDeviceUpdate {
+	if v != nil {
+		_u.SetCustomName(*v)
+	}
+	return _u
+}
+
 // SetLastSeenAt sets the "last_seen_at" field.
 func (_u *DesktopDeviceUpdate) SetLastSeenAt(v int64) *DesktopDeviceUpdate {
 	_u.mutation.ResetLastSeenAt()
@@ -191,6 +205,9 @@ func (_u *DesktopDeviceUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(desktopdevice.FieldName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.CustomName(); ok {
+		_spec.SetField(desktopdevice.FieldCustomName, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.LastSeenAt(); ok {
 		_spec.SetField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)
 	}
@@ -289,6 +306,20 @@ func (_u *DesktopDeviceUpdateOne) SetName(v string) *DesktopDeviceUpdateOne {
 func (_u *DesktopDeviceUpdateOne) SetNillableName(v *string) *DesktopDeviceUpdateOne {
 	if v != nil {
 		_u.SetName(*v)
+	}
+	return _u
+}
+
+// SetCustomName sets the "custom_name" field.
+func (_u *DesktopDeviceUpdateOne) SetCustomName(v string) *DesktopDeviceUpdateOne {
+	_u.mutation.SetCustomName(v)
+	return _u
+}
+
+// SetNillableCustomName sets the "custom_name" field if the given value is not nil.
+func (_u *DesktopDeviceUpdateOne) SetNillableCustomName(v *string) *DesktopDeviceUpdateOne {
+	if v != nil {
+		_u.SetCustomName(*v)
 	}
 	return _u
 }
@@ -442,6 +473,9 @@ func (_u *DesktopDeviceUpdateOne) sqlSave(ctx context.Context) (_node *DesktopDe
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(desktopdevice.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CustomName(); ok {
+		_spec.SetField(desktopdevice.FieldCustomName, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.LastSeenAt(); ok {
 		_spec.SetField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)

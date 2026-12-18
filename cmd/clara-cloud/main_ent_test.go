@@ -225,7 +225,7 @@ func requestEntInstructions(t *testing.T, ctx context.Context, client *http.Clie
 
 func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base, file, proof, owner, visitor string) {
 	t.Helper()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPut, file, strings.NewReader("# Portable\n"+proof))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPut, file, strings.NewReader("---\ntitle: "+proof+"\n---\n# Portable\nbodyonly"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,10 +241,10 @@ func verifyEntIndex(t *testing.T, ctx context.Context, client *http.Client, base
 	}
 	response.Body.Close()
 	for _, account := range []struct {
-		token string
-		want  int
-	}{{owner, 1}, {visitor, 0}} {
-		request, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/library/index?term="+url.QueryEscape(proof), nil)
+		token, term string
+		want        int
+	}{{owner, proof, 1}, {visitor, proof, 0}, {owner, "bodyonly", 0}} {
+		request, err = http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/library/index?term="+url.QueryEscape(account.term), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -131,14 +131,14 @@ func authorizedSpace(ctx context.Context, client *ent.Client, actor, spaceID str
 	return space, member.Role, nil
 }
 
-func loadPage(ctx context.Context, client *ent.Client, spaceID, pageID string, deleted bool) (*ent.WikiPage, error) {
+func loadPage(ctx context.Context, client *ent.Client, spaceID, pageID string, deleted bool, fields ...string) (*ent.WikiPage, error) {
 	query := client.WikiPage.Query().Where(wikipage.IDEQ(pageID), wikipage.SpaceIDEQ(spaceID))
 	if deleted {
 		query.Where(wikipage.DeletedAtGT(0))
 	} else {
 		query.Where(wikipage.DeletedAtEQ(0))
 	}
-	page, err := query.Only(ctx)
+	page, err := query.Select(fields...).Only(ctx)
 	return page, normalizeError(err)
 }
 

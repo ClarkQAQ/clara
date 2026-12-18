@@ -116,7 +116,6 @@
   color: var(--muted);
 }
 
-.clara-reaction-search label:focus-within { outline: 2px solid var(--accent); }
 .clara-reaction-search svg { width: 16px; height: 16px; }
 .clara-reaction-search input[type='search'] {
   width: 100%;

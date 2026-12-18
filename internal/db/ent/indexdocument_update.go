@@ -85,20 +85,6 @@ func (_u *IndexDocumentUpdate) SetNillableTags(v *string) *IndexDocumentUpdate {
 	return _u
 }
 
-// SetBody sets the "body" field.
-func (_u *IndexDocumentUpdate) SetBody(v string) *IndexDocumentUpdate {
-	_u.mutation.SetBody(v)
-	return _u
-}
-
-// SetNillableBody sets the "body" field if the given value is not nil.
-func (_u *IndexDocumentUpdate) SetNillableBody(v *string) *IndexDocumentUpdate {
-	if v != nil {
-		_u.SetBody(*v)
-	}
-	return _u
-}
-
 // SetSearchName sets the "search_name" field.
 func (_u *IndexDocumentUpdate) SetSearchName(v string) *IndexDocumentUpdate {
 	_u.mutation.SetSearchName(v)
@@ -137,20 +123,6 @@ func (_u *IndexDocumentUpdate) SetSearchTags(v string) *IndexDocumentUpdate {
 func (_u *IndexDocumentUpdate) SetNillableSearchTags(v *string) *IndexDocumentUpdate {
 	if v != nil {
 		_u.SetSearchTags(*v)
-	}
-	return _u
-}
-
-// SetSearchBody sets the "search_body" field.
-func (_u *IndexDocumentUpdate) SetSearchBody(v string) *IndexDocumentUpdate {
-	_u.mutation.SetSearchBody(v)
-	return _u
-}
-
-// SetNillableSearchBody sets the "search_body" field if the given value is not nil.
-func (_u *IndexDocumentUpdate) SetNillableSearchBody(v *string) *IndexDocumentUpdate {
-	if v != nil {
-		_u.SetSearchBody(*v)
 	}
 	return _u
 }
@@ -239,9 +211,6 @@ func (_u *IndexDocumentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.Tags(); ok {
 		_spec.SetField(indexdocument.FieldTags, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Body(); ok {
-		_spec.SetField(indexdocument.FieldBody, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.SearchName(); ok {
 		_spec.SetField(indexdocument.FieldSearchName, field.TypeString, value)
 	}
@@ -250,9 +219,6 @@ func (_u *IndexDocumentUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.SearchTags(); ok {
 		_spec.SetField(indexdocument.FieldSearchTags, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.SearchBody(); ok {
-		_spec.SetField(indexdocument.FieldSearchBody, field.TypeString, value)
 	}
 	if _u.mutation.BlobCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -361,20 +327,6 @@ func (_u *IndexDocumentUpdateOne) SetNillableTags(v *string) *IndexDocumentUpdat
 	return _u
 }
 
-// SetBody sets the "body" field.
-func (_u *IndexDocumentUpdateOne) SetBody(v string) *IndexDocumentUpdateOne {
-	_u.mutation.SetBody(v)
-	return _u
-}
-
-// SetNillableBody sets the "body" field if the given value is not nil.
-func (_u *IndexDocumentUpdateOne) SetNillableBody(v *string) *IndexDocumentUpdateOne {
-	if v != nil {
-		_u.SetBody(*v)
-	}
-	return _u
-}
-
 // SetSearchName sets the "search_name" field.
 func (_u *IndexDocumentUpdateOne) SetSearchName(v string) *IndexDocumentUpdateOne {
 	_u.mutation.SetSearchName(v)
@@ -413,20 +365,6 @@ func (_u *IndexDocumentUpdateOne) SetSearchTags(v string) *IndexDocumentUpdateOn
 func (_u *IndexDocumentUpdateOne) SetNillableSearchTags(v *string) *IndexDocumentUpdateOne {
 	if v != nil {
 		_u.SetSearchTags(*v)
-	}
-	return _u
-}
-
-// SetSearchBody sets the "search_body" field.
-func (_u *IndexDocumentUpdateOne) SetSearchBody(v string) *IndexDocumentUpdateOne {
-	_u.mutation.SetSearchBody(v)
-	return _u
-}
-
-// SetNillableSearchBody sets the "search_body" field if the given value is not nil.
-func (_u *IndexDocumentUpdateOne) SetNillableSearchBody(v *string) *IndexDocumentUpdateOne {
-	if v != nil {
-		_u.SetSearchBody(*v)
 	}
 	return _u
 }
@@ -545,9 +483,6 @@ func (_u *IndexDocumentUpdateOne) sqlSave(ctx context.Context) (_node *IndexDocu
 	if value, ok := _u.mutation.Tags(); ok {
 		_spec.SetField(indexdocument.FieldTags, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Body(); ok {
-		_spec.SetField(indexdocument.FieldBody, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.SearchName(); ok {
 		_spec.SetField(indexdocument.FieldSearchName, field.TypeString, value)
 	}
@@ -556,9 +491,6 @@ func (_u *IndexDocumentUpdateOne) sqlSave(ctx context.Context) (_node *IndexDocu
 	}
 	if value, ok := _u.mutation.SearchTags(); ok {
 		_spec.SetField(indexdocument.FieldSearchTags, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.SearchBody(); ok {
-		_spec.SetField(indexdocument.FieldSearchBody, field.TypeString, value)
 	}
 	if _u.mutation.BlobCleared() {
 		edge := &sqlgraph.EdgeSpec{

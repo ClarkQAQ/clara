@@ -53,7 +53,7 @@ func (s *Service) SpeechSession(ctx context.Context, account string) (*SpeechSes
 	return &SpeechSession{Client: client, service: s, account: account, channel: ch}, nil
 }
 
-func (s *SpeechSession) generate(ctx context.Context, voice, text string, emit func(int, []byte) error) error {
+func (s *SpeechSession) generate(ctx context.Context, voice string, synthesize func() (int64, error)) error {
 	if _, err := s.Resolve(voice); err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func (s *SpeechSession) generate(ctx context.Context, voice, text string, emit f
 	if err != nil {
 		return err
 	}
-	characters, err := s.StreamPCM(ctx, voice, text, emit)
+	characters, err := synthesize()
 	return errors.Join(err, charge.Finish(ctx, characters, err))
 }
 
@@ -70,7 +70,7 @@ func (s *Service) Synthesize(ctx context.Context, account, conversation, voice, 
 }
 
 // StreamMessageSpeech relays audio for a saved assistant message without creating a file.
-func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte) error) error {
+func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte, waitForCompletion bool) error) error {
 	if conversationID == "" || messageID == "" {
 		return ErrInvalid
 	}
@@ -85,7 +85,10 @@ func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID,
 	if text == "" {
 		return ErrInvalid
 	}
-	return s.generate(ctx, s.SelectedAlias(voice), text, emit)
+	voice = s.SelectedAlias(voice)
+	return s.generate(ctx, voice, func() (int64, error) {
+		return s.StreamPlayback(ctx, voice, text, emit)
+	})
 }
 
 // MessageSpeechText returns the assistant's readable text without embedded cards.
@@ -138,13 +141,16 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	var pcm bytes.Buffer
 	fileLimit := s.Blobs.MaxFileBytes()
 	var sampleRate int
-	err = session.generate(ctx, voice, text, func(rate int, chunk []byte) error {
+	write := func(rate int, chunk []byte) error {
 		sampleRate = rate
 		if int64(pcm.Len())+int64(len(chunk))+64 > fileLimit {
 			return errors.New("synthesized audio exceeds file limit")
 		}
 		_, err := pcm.Write(chunk)
 		return err
+	}
+	err = session.generate(ctx, voice, func() (int64, error) {
+		return session.StreamPCM(ctx, voice, text, write)
 	})
 	if err != nil {
 		return "", err

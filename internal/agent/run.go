@@ -647,7 +647,7 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 				}
 				if source != nil {
 					row.MessageID, row.ReplyTo = source.ID, source.ReplyTo
-					row.Body = withConversationReferences(source.Body, source.ComposerContent)
+					row.Body = withComposerReferences(source.Body, source.ComposerContent)
 					row.MessageKey = source.Key
 					row.ChannelID, row.ChannelLabel, row.ChannelSource = source.ChannelID, source.ChannelLabel, source.ChannelSource
 					row.CreatedAt, row.QuestionQuote = source.CreatedAt, source.QuestionQuote

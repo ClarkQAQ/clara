@@ -24,6 +24,7 @@ import (
 	"clara/internal/db/ent/file"
 	"clara/internal/db/entstore"
 	"clara/internal/runtimesettings"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -430,7 +431,7 @@ func (s *ScopedStore) write(ctx context.Context, account, name string, body []by
 
 func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, reader io.Reader, mode fs.FileMode, parents, overwrite bool, revision string) (string, error) {
 	if staged, ok := reader.(*uploadBody); ok && (s.kind == Space || s.kind == ConversationFiles) {
-		var prefix searchPrefix
+		var prefix headerPrefix
 		meta, err := scanContent(ctx, staged, staged.size, &prefix)
 		if err != nil {
 			return "", err
@@ -438,7 +439,7 @@ func (s *ScopedStore) WriteStream(ctx context.Context, account, name string, rea
 		if meta.Size != staged.size {
 			return "", io.ErrUnexpectedEOF
 		}
-		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged, searchText: searchableBytes(prefix.Bytes())}, mode, parents, overwrite, revision)
+		return s.writeSource(ctx, account, name, contentSource{contentMeta: meta, stage: staged, header: documentHeader(prefix.Bytes())}, mode, parents, overwrite, revision)
 	}
 	limit := s.MaxFileBytes()
 	if s.kind == Index {
@@ -506,9 +507,9 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 			return "", err
 		}
 	}
-	var searchText string
+	var header string
 	if s.kind != ConversationFiles {
-		searchText, err = contentSearchText(source, indexBody)
+		header, err = contentHeader(source, indexBody)
 		if err != nil {
 			return "", err
 		}
@@ -566,12 +567,12 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 		if existing && (s.kind.virtualTextFile() || s.kind == Space && revision != "") {
 			mode = previous.Mode
 		}
-		entry := fileEntry{Entry: Entry{Path: name, Mode: mode, Modified: time.UnixMilli(now)}, digest: &key, id: previous.id, text: searchText}
+		entry := fileEntry{Entry: Entry{Path: name, Mode: mode, Modified: time.UnixMilli(now)}, digest: &key, id: previous.id, header: header}
 		if !existing {
 			return s.createFiles(ctx, tx, account, []fileEntry{entry})
 		}
 		changed := digest != source.SHA256 && digest != source.SHA512 || previous.Mode != mode
-		if err := s.overwriteFile(ctx, tx, entry, changed); err != nil {
+		if err := s.overwriteFile(ctx, tx, entry, previous.header, changed); err != nil {
 			return err
 		}
 		if previous.digest != nil && digest != key {
@@ -769,7 +770,7 @@ func (s *ScopedStore) SetMetadata(ctx context.Context, account, name string, mod
 			entry.Modified = *modified
 		}
 		changed := entry.Mode != oldMode || entry.Modified.UnixMilli() != oldModified
-		return s.overwriteFile(ctx, tx, entry, changed)
+		return s.overwriteFile(ctx, tx, entry, entry.header, changed)
 	})
 }
 
@@ -871,6 +872,10 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 	}
 	prefix := strings.TrimSuffix(root, "/") + "/"
 	term = asciiLower(term)
+	// search_path stores normalized UTF-8. Exclude the root before matching
+	// so a term in the project name does not fetch every file below it.
+	offset := utf8.RuneCountInString(strings.ToValidUTF8(prefix, "�")) + 1
+	needle := strings.ToLower(term)
 	scope := strings.Join([]string{account, string(s.kind), s.conversation, root, term}, "\x00")
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(scope)))
 	var after fileSearchCursor
@@ -890,7 +895,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 		if s.kind == ProjectInstructions && root != "/" {
 			return requireProjectInstructions(ctx, client, account, root)
 		}
-		order := []func(*sql.Selector){ent.Desc(file.FieldModifiedAt), ent.Asc(file.FieldPath)}
+		order := []file.OrderOption{ent.Desc(file.FieldModifiedAt), ent.Asc(file.FieldPath)}
 		batch := target
 		if term == "" {
 			if err := s.isDirectory(ctx, client, account, root); err != nil {
@@ -909,9 +914,16 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 					return
 				}
 				selector.Where(pathRange(column, prefix))
-				// The normalized path narrows candidates. Match the original relative bytes below.
 				if utf8.ValidString(term) && !strings.ContainsRune(term, 0) {
-					file.SearchPathContains(strings.ToLower(term))(selector)
+					selector.Where(sql.P(func(b *sql.Builder) {
+						if selector.Dialect() == dialect.Postgres {
+							b.WriteString("strpos(")
+						} else {
+							b.WriteString("instr(")
+						}
+						b.WriteString("substr(").Ident(selector.C(file.FieldSearchPath)).WriteString(", ").
+							Arg(offset).WriteString("), ").Arg(needle).WriteString(") > 0")
+					}))
 				}
 				if len(after.Path) != 0 {
 					updated := selector.C(file.FieldModifiedAt)
@@ -919,16 +931,20 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 						sql.And(sql.EQ(updated, after.Modified), sql.GT(column, after.Path))))
 				}
 			}
-			files, err := s.listFiles(ctx, client, account, filter, batch, order...)
+			files, err := s.nodes(client, account).Where(filter).Order(order...).Limit(batch).WithBlob().
+				Select(file.FieldPublicID, file.FieldPath, file.FieldMode, file.FieldModifiedAt,
+					file.FieldDigest, file.FieldMeta, file.FieldMetaRevision).All(ctx)
 			if err != nil {
 				return err
 			}
-			for _, entry := range files {
-				if !strings.Contains(asciiLower(strings.TrimPrefix(entry.Path, prefix)), term) {
+			for _, item := range files {
+				// Preserve byte paths and ASCII-only case folding after the SQL prefilter.
+				name := string(item.Path)
+				if term != "" && !strings.Contains(asciiLower(strings.TrimPrefix(name, prefix)), term) {
 					continue
 				}
 				if s.kind == ProjectInstructions {
-					err := requireProjectInstructions(ctx, client, account, entry.Path)
+					err := requireProjectInstructions(ctx, client, account, name)
 					if errors.Is(err, fs.ErrNotExist) {
 						continue
 					}
@@ -936,7 +952,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 						return err
 					}
 				}
-				entries = append(entries, entry.Entry)
+				entries = append(entries, nodeEntry(item).Entry)
 				if len(entries) == target {
 					return nil
 				}
@@ -945,7 +961,7 @@ func (s *ScopedStore) SearchFiles(ctx context.Context, account, root, term, curs
 				return nil
 			}
 			last := files[len(files)-1]
-			after = fileSearchCursor{Modified: last.Modified.UnixMilli(), Path: []byte(last.Path)}
+			after = fileSearchCursor{Modified: last.ModifiedAt, Path: last.Path}
 			batch = max(batch, fileBatchSize)
 		}
 	})

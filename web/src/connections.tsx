@@ -5,7 +5,7 @@ import { accountIdentity } from './account-identity'
 import { sessionPlatforms } from './account-activity'
 import { formatAccountTime, shortDateTime } from './account-time'
 import { ConfirmAction, Dialog } from './dialog'
-import { errorMessage } from './errors'
+import { DisplayError, errorMessage, reasonMessage } from './errors'
 import { Switch } from './form-controls'
 import { DesktopIcon } from './openai-icons'
 import { claraBrandName } from './personal-agent-name'
@@ -13,6 +13,7 @@ import { usePreferences } from './preferences'
 import type { Account } from './rpc/cloud/v1/accounts_pb'
 import type { DesktopDevice, Device, ListDevicesResponse, SSHKey } from './rpc/cloud/v1/workspace_pb'
 import { PageHeading, type PageHeadingProps, SettingRow, SettingsDisclosure, SettingsGroup, SettingsTabPanels, StatusLabel } from './settings-components'
+import { deviceSettingsTarget } from './settings-route'
 import { TooltipButton } from './tooltip'
 import './connections.css'
 
@@ -23,12 +24,13 @@ const views = [
 ] as const
 
 type View = typeof views[number]['id']
+type DesktopAction = 'rename-desktop' | 'revoke-desktop'
 type Overlay =
   | { kind: 'device' | 'remove-device'; alias: string }
   | { kind: 'device-form'; alias?: string }
   | { kind: 'key' | 'remove-key'; id: string }
   | { kind: 'key-form' }
-  | { kind: 'revoke-desktop'; device: DesktopDevice }
+  | { kind: DesktopAction; device: DesktopDevice }
 type DeviceInput = Pick<Device, 'alias' | 'address' | 'username' | 'fingerprint' | 'enabled' | 'keyId' | 'jumpAlias'>
 type ConnectionIndex = ReadonlyMap<string, Device>
 type Report = (error: unknown) => void
@@ -188,30 +190,40 @@ function DeviceForm({ device, keys, devices, busy, close, save, report }: {
   </Dialog>
 }
 
-function KeyForm({ busy, close, save }: { busy: boolean; close: () => void; save: (name: string) => Promise<void> }) {
+function ConnectionNameForm({ desktopName, busy, close, save }: {
+  desktopName?: string; busy: boolean; close: () => void; save: (name: string) => Promise<void>
+}) {
   const field = useRef<HTMLInputElement>(null)
-  const [name, setName] = useState('')
+  const [name, setName] = useState(desktopName ?? '')
   const [issue, setIssue] = useState('')
-  return <Dialog title="创建 SSH 密钥" className="connection-dialog" close={close} closeDisabled={busy} initialFocus={field}>
+  const rename = desktopName !== undefined
+  const value = rename ? name.replace(/[\p{Cc}\p{White_Space}]+/gu, ' ').trim() : name.trim()
+  const tooLong = rename && Array.from(value).length > 80
+  const disabled = busy || !value || tooLong || value === desktopName
+  const error = tooLong ? reasonMessage('desktop_name_invalid') : issue
+  return <Dialog title={rename ? '重命名设备' : '创建 SSH 密钥'} className="connection-dialog"
+    close={close} closeDisabled={busy} initialFocus={field}>
     <form className="work-form connection-form" onSubmit={event => {
       event.preventDefault()
-      if (!name.trim() || busy) return
+      if (disabled) return
       setIssue('')
-      void save(name.trim()).then(close).catch(reason => setIssue(errorMessage(reason)))
+      void save(value).then(close).catch(reason => setIssue(errorMessage(reason)))
     }}>
-      <label>密钥名称<input ref={field} value={name} onChange={event => setName(event.target.value)}
-        maxLength={240} placeholder="例如家用设备" required disabled={busy} /></label>
-      {issue && <p className="connection-error" role="alert">{issue}</p>}
+      <label>{rename ? '设备名称' : '密钥名称'}<input ref={field} value={name}
+        onChange={event => { setName(event.target.value); setIssue('') }}
+        maxLength={rename ? undefined : 240} placeholder={rename ? undefined : '例如家用设备'}
+        aria-invalid={tooLong || undefined} required disabled={busy} /></label>
+      {error && <p className="connection-error" role="alert">{error}</p>}
       <div className="dialog-actions">
         <button type="button" className="chip" disabled={busy} onClick={close}>取消</button>
-        <button className="primary" disabled={busy || !name.trim()}>{busy ? '创建中…' : '创建'}</button>
+        <button className="primary" disabled={disabled}>{rename ? '保存' : '创建'}{busy && '中…'}</button>
       </div>
     </form>
   </Dialog>
 }
 
 type ConnectionClient = Pick<typeof api, 'listDevices' | 'putDevice' | 'setDeviceEnabled' | 'deleteDevice'
-  | 'probeDevice' | 'createSSHKey' | 'deleteSSHKey' | 'setDesktopDeviceEnabled' | 'revokeSession'>
+  | 'probeDevice' | 'createSSHKey' | 'deleteSSHKey' | 'renameDesktopDevice' | 'setDesktopDeviceEnabled' | 'revokeSession'>
 
 export function connectionClient(accountId?: string): ConnectionClient {
   if (accountId === undefined) return api
@@ -223,6 +235,7 @@ export function connectionClient(accountId?: string): ConnectionClient {
     probeDevice: ({alias}) => api.adminProbeDevice({accountId, alias}),
     createSSHKey: ({name}) => api.adminCreateSSHKey({accountId, name}),
     deleteSSHKey: ({id}) => api.adminDeleteSSHKey({accountId, id}),
+    renameDesktopDevice: ({id, name}) => api.adminRenameDesktopDevice({accountId, id, name}),
     setDesktopDeviceEnabled: ({id, enabled}) => api.adminSetDesktopDeviceEnabled({accountId, id, enabled}),
     revokeSession: ({id}) => api.adminRevokeDesktopDevice({accountId, sessionId: id}),
   }
@@ -332,8 +345,9 @@ export function AgentConnectionList({snapshot}: {snapshot: ListDevicesResponse})
   </>
 }
 
-export function DesktopDeviceRow({device, blocked, toggle, revoke}: {
-  device: DesktopDevice; blocked: boolean; toggle: (enabled: boolean) => void; revoke: (button: HTMLButtonElement) => void
+export function DesktopDeviceRow({device, blocked, toggle, open}: {
+  device: DesktopDevice; blocked: boolean; toggle: (enabled: boolean) => void
+  open: (kind: DesktopAction, button: HTMLButtonElement) => void
 }) {
   const {timezone} = usePreferences()
   const details = [
@@ -341,16 +355,22 @@ export function DesktopDeviceRow({device, blocked, toggle, revoke}: {
     device.lastSeenAt ? (device.online ? '连接于 ' : '上次在线 ') + formatAccountTime(device.lastSeenAt, timezone, shortDateTime) : '',
   ].filter(Boolean).join(' · ')
   return <SettingRow className="connection-row" label={
-    <span className="connection-desktop">
+    <span className="connection-desktop" id={'desktop-' + device.id} tabIndex={-1}>
       <span className="connection-icon" aria-hidden="true"><DesktopIcon /></span>
-      <span className="connection-name">{device.name}{details && <small>{details}</small>}</span>
+      <span className="connection-name">
+        <span className="connection-desktop-title">{device.name}
+          <TooltipButton className="icon" label={`重命名 ${device.name}`} tooltip="重命名" side="above" disabled={blocked}
+            onClick={event => open('rename-desktop', event.currentTarget)}><Pencil /></TooltipButton>
+        </span>
+        {details && <small>{details}</small>}
+      </span>
     </span>
   }>
     <StatusLabel tone={device.online ? 'success' : 'neutral'}>{device.online ? '在线' : '离线'}</StatusLabel>
     <Switch label="启用" aria-label={`启用 ${device.name}`} checked={device.enabled} disabled={blocked}
       onChange={event => toggle(event.target.checked)} />
     <button type="button" className="chip danger" disabled={blocked} aria-label={`撤销授权 ${device.name}`}
-      onClick={event => revoke(event.currentTarget)}>撤销授权</button>
+      onClick={event => open('revoke-desktop', event.currentTarget)}>撤销授权</button>
   </SettingRow>
 }
 
@@ -363,16 +383,28 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
   const {timezone} = usePreferences()
   const add = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const [selectedView, setView] = useState<View>('ssh')
+  const [target, setTarget] = useState(() => admin ? undefined : deviceSettingsTarget(location.search))
+  const [selectedView, setView] = useState<View>(target?.kind ?? 'ssh')
   const [overlay, setOverlay] = useState<Overlay>()
   const {client, snapshot, issue, loading, operation, read, change, toggle} = useConnections(admin?.account.id)
   const showSSH = !!admin || !!snapshot?.sshEnabled
   const view = showSSH ? selectedView : 'desktop'
+  useEffect(() => {
+    if (!snapshot || !target) return
+    const label = document.getElementById(target.kind + '-' + target.id)
+    if (label) {
+      label.focus({preventScroll: true})
+      label.scrollIntoView({block: 'center'})
+    } else {
+      report(new DisplayError('引用的设备已不存在或无法访问。'))
+    }
+    setTarget(undefined)
+  }, [snapshot, target, report])
   const probeUnavailable = admin?.account.disabled ? '账号已停用' : snapshot && !snapshot.sshEnabled ? 'SSH 已关闭' : ''
   useEffect(() => {
     if (snapshot && !showSSH && selectedView !== 'desktop') {
       setView('desktop')
-      setOverlay(value => value?.kind === 'revoke-desktop' ? value : undefined)
+      setOverlay(value => value && 'device' in value ? value : undefined)
     }
   }, [snapshot, showSSH, selectedView])
   const devices = snapshot?.devices ?? []
@@ -421,9 +453,9 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       {!snapshot.desktopDevices.length && <p className="connection-empty">暂无本地设备</p>}
       {snapshot.desktopDevices.map(item => <DesktopDeviceRow key={item.id} device={item} blocked={blocked}
         toggle={enabled => void toggle(item, enabled).catch(report)}
-        revoke={button => {
+        open={(kind, button) => {
           opener.current = button
-          setOverlay({kind: 'revoke-desktop', device: item})
+          setOverlay({kind, device: item})
         }} />)}
     </>}
     {snapshot && view === 'keys' && <>
@@ -443,7 +475,7 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
     {snapshot && view === 'ssh' && <>
       {!devices.length && <p className="connection-empty">暂无 SSH 连接</p>}
       {devices.map(item => <SettingRow key={item.alias} className="connection-row" label={
-        <button type="button" className="connection-row-button" onClick={event => {
+        <button type="button" className="connection-row-button" id={'ssh-' + item.alias} onClick={event => {
           opener.current = event.currentTarget
           setOverlay({ kind: 'device', alias: item.alias })
         }}>
@@ -475,6 +507,8 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       {panel}
     </div>}
 
+    {overlay?.kind === 'rename-desktop' && <ConnectionNameForm desktopName={overlay.device.name} busy={busy} close={close}
+      save={name => change('rename-desktop', () => client.renameDesktopDevice({id: overlay.device.id, name}))} />}
     {overlay?.kind === 'revoke-desktop' && <ConfirmAction close={close} action={{
       title: '撤销设备授权',
       description: `「${overlay.device.name}」将退出登录，重新授权后才能再次使用。`,
@@ -516,7 +550,7 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       run: () => change('remove', () => client.deleteDevice({ alias: device.alias })),
     }} />}
 
-    {overlay?.kind === 'key-form' && <KeyForm busy={busy} close={close}
+    {overlay?.kind === 'key-form' && <ConnectionNameForm busy={busy} close={close}
       save={name => change('create-key', () => client.createSSHKey({ name }))} />}
     {overlay?.kind === 'key' && key && <Dialog title={key.name} className="connection-dialog" close={close}>
       <dl className="connection-detail">

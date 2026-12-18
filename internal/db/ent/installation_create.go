@@ -50,6 +50,20 @@ func (_c *InstallationCreate) SetNillableFilePublicIdsMigrated(v *bool) *Install
 	return _c
 }
 
+// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
+func (_c *InstallationCreate) SetMetadataSearchMigrated(v bool) *InstallationCreate {
+	_c.mutation.SetMetadataSearchMigrated(v)
+	return _c
+}
+
+// SetNillableMetadataSearchMigrated sets the "metadata_search_migrated" field if the given value is not nil.
+func (_c *InstallationCreate) SetNillableMetadataSearchMigrated(v *bool) *InstallationCreate {
+	if v != nil {
+		_c.SetMetadataSearchMigrated(*v)
+	}
+	return _c
+}
+
 // SetBillingCurrency sets the "billing_currency" field.
 func (_c *InstallationCreate) SetBillingCurrency(v string) *InstallationCreate {
 	_c.mutation.SetBillingCurrency(v)
@@ -113,6 +127,10 @@ func (_c *InstallationCreate) defaults() {
 		v := installation.DefaultFilePublicIdsMigrated
 		_c.mutation.SetFilePublicIdsMigrated(v)
 	}
+	if _, ok := _c.mutation.MetadataSearchMigrated(); !ok {
+		v := installation.DefaultMetadataSearchMigrated
+		_c.mutation.SetMetadataSearchMigrated(v)
+	}
 	if _, ok := _c.mutation.BillingCurrency(); !ok {
 		v := installation.DefaultBillingCurrency
 		_c.mutation.SetBillingCurrency(v)
@@ -126,6 +144,9 @@ func (_c *InstallationCreate) check() error {
 	}
 	if _, ok := _c.mutation.FilePublicIdsMigrated(); !ok {
 		return &ValidationError{Name: "file_public_ids_migrated", err: errors.New(`ent: missing required field "Installation.file_public_ids_migrated"`)}
+	}
+	if _, ok := _c.mutation.MetadataSearchMigrated(); !ok {
+		return &ValidationError{Name: "metadata_search_migrated", err: errors.New(`ent: missing required field "Installation.metadata_search_migrated"`)}
 	}
 	if _, ok := _c.mutation.BillingCurrency(); !ok {
 		return &ValidationError{Name: "billing_currency", err: errors.New(`ent: missing required field "Installation.billing_currency"`)}
@@ -178,6 +199,10 @@ func (_c *InstallationCreate) createSpec() (*Installation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.FilePublicIdsMigrated(); ok {
 		_spec.SetField(installation.FieldFilePublicIdsMigrated, field.TypeBool, value)
 		_node.FilePublicIdsMigrated = value
+	}
+	if value, ok := _c.mutation.MetadataSearchMigrated(); ok {
+		_spec.SetField(installation.FieldMetadataSearchMigrated, field.TypeBool, value)
+		_node.MetadataSearchMigrated = value
 	}
 	if value, ok := _c.mutation.BillingCurrency(); ok {
 		_spec.SetField(installation.FieldBillingCurrency, field.TypeString, value)
@@ -256,6 +281,18 @@ func (u *InstallationUpsert) SetFilePublicIdsMigrated(v bool) *InstallationUpser
 // UpdateFilePublicIdsMigrated sets the "file_public_ids_migrated" field to the value that was provided on create.
 func (u *InstallationUpsert) UpdateFilePublicIdsMigrated() *InstallationUpsert {
 	u.SetExcluded(installation.FieldFilePublicIdsMigrated)
+	return u
+}
+
+// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
+func (u *InstallationUpsert) SetMetadataSearchMigrated(v bool) *InstallationUpsert {
+	u.Set(installation.FieldMetadataSearchMigrated, v)
+	return u
+}
+
+// UpdateMetadataSearchMigrated sets the "metadata_search_migrated" field to the value that was provided on create.
+func (u *InstallationUpsert) UpdateMetadataSearchMigrated() *InstallationUpsert {
+	u.SetExcluded(installation.FieldMetadataSearchMigrated)
 	return u
 }
 
@@ -344,6 +381,20 @@ func (u *InstallationUpsertOne) SetFilePublicIdsMigrated(v bool) *InstallationUp
 func (u *InstallationUpsertOne) UpdateFilePublicIdsMigrated() *InstallationUpsertOne {
 	return u.Update(func(s *InstallationUpsert) {
 		s.UpdateFilePublicIdsMigrated()
+	})
+}
+
+// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
+func (u *InstallationUpsertOne) SetMetadataSearchMigrated(v bool) *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetMetadataSearchMigrated(v)
+	})
+}
+
+// UpdateMetadataSearchMigrated sets the "metadata_search_migrated" field to the value that was provided on create.
+func (u *InstallationUpsertOne) UpdateMetadataSearchMigrated() *InstallationUpsertOne {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateMetadataSearchMigrated()
 	})
 }
 
@@ -601,6 +652,20 @@ func (u *InstallationUpsertBulk) SetFilePublicIdsMigrated(v bool) *InstallationU
 func (u *InstallationUpsertBulk) UpdateFilePublicIdsMigrated() *InstallationUpsertBulk {
 	return u.Update(func(s *InstallationUpsert) {
 		s.UpdateFilePublicIdsMigrated()
+	})
+}
+
+// SetMetadataSearchMigrated sets the "metadata_search_migrated" field.
+func (u *InstallationUpsertBulk) SetMetadataSearchMigrated(v bool) *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.SetMetadataSearchMigrated(v)
+	})
+}
+
+// UpdateMetadataSearchMigrated sets the "metadata_search_migrated" field to the value that was provided on create.
+func (u *InstallationUpsertBulk) UpdateMetadataSearchMigrated() *InstallationUpsertBulk {
+	return u.Update(func(s *InstallationUpsert) {
+		s.UpdateMetadataSearchMigrated()
 	})
 }
 

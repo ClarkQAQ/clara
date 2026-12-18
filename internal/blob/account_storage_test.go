@@ -35,7 +35,7 @@ func TestAccountNodeMetaSearchAndRestore(t *testing.T) {
 	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/mnt/shared/" + entry.ID}}
 	search := func(cursor string) SearchPage {
 		t.Helper()
-		result, err := store.SearchNodes(ctx, "two", roots, "\u91ca\u538b\u66f2\u7ebf", cursor, 1)
+		result, err := store.SearchNodes(ctx, "two", roots, "\u6062\u590d\u624b\u518c", cursor, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -164,7 +164,7 @@ func TestSharedAgentsFolderExcludesPrivateWorkspacePaths(t *testing.T) {
 	roots := []SearchRoot{{Account: "one", Scope: Space, Path: root, Virtual: "/mnt/shared/" + node.ID}}
 	next := ""
 	for _, name := range paths[:2] {
-		result, err := store.SearchNodes(ctx, "two", roots, "fixture", next, 1)
+		result, err := store.SearchNodes(ctx, "two", roots, "txt", next, 1)
 		if err != nil || len(result.Hits) != 1 || result.Hits[0].Path != roots[0].Virtual+name {
 			t.Fatalf("search page for %s = %+v, %v", name, result, err)
 		}
@@ -220,9 +220,9 @@ func TestAccountStorageSearchScale(t *testing.T) {
 		if err := db.Write(ctx, func(tx *ent.Tx) error {
 			var nodes []*ent.FileCreate
 			for i := start; i < min(start+100, 10_020); i++ {
-				owner, body := "one", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment procedure."
+				owner, description := "one", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment procedure."
 				if i >= 10_000 {
-					owner, body = "two", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment \u9ed1\u66dc\u77f3 private."
+					owner, description = "two", "\u4e0a\u7ebf\u6b65\u9aa4 \u53d1\u5e03\u624b\u518c Deployment \u9ed1\u66dc\u77f3 private."
 				}
 				kind := kinds[i%len(kinds)]
 				name := fmt.Sprintf("/handbook_%05d.md", i)
@@ -230,14 +230,14 @@ func TestAccountStorageSearchScale(t *testing.T) {
 					name = "/guides/reference" + name
 				}
 				nodes = append(nodes, tx.File.Create().SetAccountID(owner).SetKind(string(kind)).SetMode(0600).
-					SetPath([]byte(name)).SetModifiedAt(1).SetSearchText(body).SetSearchIndexed(true))
+					SetPath([]byte(name)).SetModifiedAt(1).SetMeta([]byte(fmt.Sprintf(`{"description":%q}`, description))).SetSearchIndexed(true))
 			}
 			rows, err := tx.File.CreateBulk(nodes...).Save(ctx)
 			if err != nil {
 				return err
 			}
 			for _, row := range rows {
-				if err := store.Scope(Scope(row.Kind)).updateNodeIndex(ctx, tx, row); err != nil {
+				if err := store.Scope(Scope(row.Kind)).updateNodeIndex(ctx, tx, row, true); err != nil {
 					return err
 				}
 			}

@@ -72,7 +72,7 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 	if result.IsError || !strings.HasPrefix(result.Content, "Exit 0\nupdated-project-rule") {
 		t.Fatalf("shell could not write memory or read project rules: %+v", result)
 	}
-	page, err := store.Scope(blob.Index).SearchIndex(ctx, account, "/", "\u957f\u671f\u8bb0\u5fc6", "")
+	page, err := store.Scope(blob.Index).SearchIndex(ctx, account, "/", "note", "")
 	if err != nil || len(page.Files) != 1 || page.Files[0].Path != "/note.md" {
 		t.Fatalf("Bash write absent from search: %+v, %v", page, err)
 	}

@@ -181,6 +181,70 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 	})
 }
 
+func TestTimelineSteeringOrderAcrossPages(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *entstore.Store) {
+		ctx := t.Context()
+		owner := seedServerAccount(t, ctx, database, "steering@example.test", false)
+		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
+		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		chat, err := agents.Create(ctx, owner.ID, "Steering", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const turn = "steered"
+		if err := testRun(database.Run, chat, turn, run.StateCompleted, 10, 1).SetFinishedAt(60).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		file := json.RawMessage(`{"name":"notes.txt","path":"/files/notes.txt"}`)
+		message := func(key, role string) *ent.MessageCreate {
+			return database.Message.Create().SetConversationID(chat.ID).SetTurnID(turn).SetKey(key).
+				SetRole(role).SetBody(key).SetCreatedAt(10)
+		}
+		messages, err := database.Message.CreateBulk(
+			message("prompt", "user"), message("input-file", "user").SetSendKey("prompt").SetAttachment(file),
+			message("output-file", "assistant").SetAttachment(file),
+			message("legacy", "clara"), message("child", "clara").SetSendKey("legacy").SetAttachment(file),
+			message("queued", "user").SetCreatedAt(5), message("answer", "assistant"),
+		).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		event := func(kind, body string) *ent.EventCreate {
+			return database.Event.Create().SetConversationID(chat.ID).SetTurnID(turn).SetKind(kind).SetBody(body).SetCreatedAt(20)
+		}
+		events, err := database.Event.CreateBulk(
+			event("message", ""), event("state", "running"), event("tool", "read"), event("message", ""),
+			event("message", ""), event("tool", "write"), event("message", "queued"), event("progress", "done"),
+		).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		read := func(after int64) []*v1.Event {
+			t.Helper()
+			page, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID, After: after}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return page.Process
+		}
+		for _, after := range []int64{0, messages[3].ID} {
+			got := read(after)
+			if len(got) != 5 || got[0].Text != "read" || got[2].Text != "write" || got[4].Text != "done" ||
+				got[1].Kind != "steer" || got[1].Text != "legacy" || got[1].Sequence != events[4].ID ||
+				got[3].Kind != "steer" || got[3].Text != "queued" || got[3].Sequence != events[6].ID {
+				t.Fatalf("unexpected process after %d: %v", after, got)
+			}
+		}
+		// An unmatched legacy event must not move the wrong input into the fold.
+		if err := event("message", "").Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(0); len(got) != 4 || got[2].Kind != "steer" || got[2].Text != "queued" {
+			t.Fatalf("ambiguous history affected explicit steering: %v", got)
+		}
+	})
+}
+
 func TestTimelineScopesProcessToMessagePage(t *testing.T) {
 	forEachServerDatabase(t, checkTimelineScopesProcessToMessagePage)
 }

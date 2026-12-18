@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"clara/internal/agentfs"
 	"clara/internal/apperror"
 	"clara/internal/composer"
 	"clara/internal/db/ent"
@@ -42,7 +43,14 @@ func conversationReferences(content *composer.Content) []conversationReference {
 
 var errConversationReferenceUnavailable = apperror.Wrap(ErrInvalid, "conversation_reference_unavailable", "A referenced conversation is unavailable.", nil)
 
-func validateConversationReferences(ctx context.Context, client *ent.Client, chat *ent.Conversation, content *composer.Content) error {
+type deviceKey struct {
+	kind, id string
+}
+
+func (s *Service) validateComposerReferences(ctx context.Context, client *ent.Client, chat *ent.Conversation, content *composer.Content) error {
+	if content == nil {
+		return nil
+	}
 	refs := conversationReferences(content)
 	ids := make([]string, 0, len(refs))
 	for _, ref := range refs {
@@ -61,19 +69,75 @@ func validateConversationReferences(ctx context.Context, client *ent.Client, cha
 			return errConversationReferenceUnavailable
 		}
 	}
+	var available map[deviceKey]bool
+	for _, part := range content.Parts {
+		d := part.Device
+		if d == nil {
+			continue
+		}
+		if available == nil {
+			devices, err := s.Devices.AvailableReferences(ctx, client, chat.AccountID)
+			if err != nil {
+				return err
+			}
+			available = make(map[deviceKey]bool, len(devices))
+			for _, item := range devices {
+				available[deviceKey{item.Kind, item.ID}] = true
+			}
+		}
+		if !available[deviceKey{d.Kind, d.ID}] || strings.TrimSpace(d.Name) == "" || d.Kind == "ssh" && d.Name != d.ID {
+			return apperror.Wrap(ErrInvalid, "device_reference_unavailable", "A referenced device is unavailable.", map[string]string{"name": d.Name})
+		}
+	}
 	return nil
 }
 
 const conversationLookupPrompt = "\n\nThe user referenced these conversations. Use message_search with scope=\"all\" and the corresponding owner_id to read relevant messages as needed.\n"
+const deviceLookupPrompt = "\n\nThe user referenced these devices. Match them to the currently available workspace roots. Use path for file paths and exec_command workdir, unless a separate workdir prefix is listed.\n"
+
+type deviceReference struct {
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`
+	Workdir string `json:"workdir_prefix,omitempty"`
+}
+
+func deviceReferences(content *composer.Content) []deviceReference {
+	var refs []deviceReference
+	seen := make(map[deviceKey]bool)
+	for _, part := range content.Parts {
+		d := part.Device
+		if d == nil || seen[deviceKey{d.Kind, d.ID}] {
+			continue
+		}
+		seen[deviceKey{d.Kind, d.ID}] = true
+		target := agentfs.Target{Scheme: "device", Alias: d.ID, Path: "/"}
+		ref := deviceReference{Kind: d.Kind, Name: d.Name}
+		if d.Kind == "ssh" {
+			target.Scheme = "ssh"
+			ref.Workdir = target.String()
+			target.Scheme = "sftp"
+		}
+		ref.Path = target.String()
+		refs = append(refs, ref)
+	}
+	return refs
+}
 
 // Only model inputs include lookup instructions. Stored messages keep their display text.
-func withConversationReferences(body string, content *composer.Content) string {
-	refs := conversationReferences(content)
-	if len(refs) == 0 {
+func withComposerReferences(body string, content *composer.Content) string {
+	if content == nil {
 		return body
 	}
-	data, _ := json.Marshal(refs)
-	return body + conversationLookupPrompt + string(data)
+	if refs := conversationReferences(content); len(refs) > 0 {
+		data, _ := json.Marshal(refs)
+		body += conversationLookupPrompt + string(data)
+	}
+	if refs := deviceReferences(content); len(refs) > 0 {
+		data, _ := json.Marshal(refs)
+		body += deviceLookupPrompt + string(data)
+	}
+	return body
 }
 
 // VisibleMessageText omits the model instructions generated for inline skills.

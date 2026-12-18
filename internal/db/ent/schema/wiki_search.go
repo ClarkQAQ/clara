@@ -38,7 +38,6 @@ func (WikiSearchDocument) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("page_id").NotEmpty().Unique().Immutable(),
 		field.String("title_key"),
-		field.Text("body"),
 	}
 }
 

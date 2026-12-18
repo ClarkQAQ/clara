@@ -656,6 +656,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/AdminRenameDesktopDevice": {
+      "post": {
+        "summary": "AdminRenameDesktopDevice changes a desktop display name on the specified account.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminRenameDesktopDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RenameDesktopDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminRenameDesktopDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/AdminRevokeDesktopDevice": {
       "post": {
         "summary": "AdminRevokeDesktopDevice revokes one desktop session on the specified account.",
@@ -4681,6 +4709,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/RenameDesktopDevice": {
+      "post": {
+        "summary": "RenameDesktopDevice changes the display name of a desktop installation on the current account.",
+        "operationId": "CloudService_RenameDesktopDevice",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RenameDesktopDeviceResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RenameDesktopDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/RenamePasskey": {
       "post": {
         "summary": "RenamePasskey changes the name of a passkey owned by the current account.",
@@ -4728,6 +4783,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1ReorderSidebarRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/ResolveComposerReferences": {
+      "post": {
+        "summary": "ResolveComposerReferences looks up display metadata for selected library references.",
+        "operationId": "CloudService_ResolveComposerReferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ResolveComposerReferencesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ResolveComposerReferencesRequest"
             }
           }
         ],
@@ -5063,6 +5145,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1SaveTemporaryConversationRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/SearchDevices": {
+      "post": {
+        "summary": "SearchDevices finds available SSH connections and online desktop devices by name.",
+        "operationId": "CloudService_SearchDevices",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SearchDevicesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SearchDevicesRequest"
             }
           }
         ],
@@ -5549,7 +5658,7 @@
     "/cloud.v1.CloudService/StreamMessageSpeech": {
       "post": {
         "summary": "StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.",
-        "description": "Each data frame carries a StreamMessageSpeechResponse. The first frame contains the sample rate, voice cache version, and PCM data. Later frames continue sending PCM.\nClients should read to the end of the Connect stream to confirm completion or receive an error.",
+        "description": "Each data frame carries a StreamMessageSpeechResponse. The first frame includes the sample rate and voice cache version alongside the PCM data.\nWhen wait_for_completion is set, buffer the audio and start playback only after the stream ends successfully.\nClients should read to the end of the Connect stream to confirm completion or receive an error.",
         "operationId": "CloudService_StreamMessageSpeech",
         "responses": {
           "200": {
@@ -7348,6 +7457,20 @@
         }
       }
     },
+    "v1AdminRenameDesktopDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
     "v1AdminRevokeDesktopDeviceRequest": {
       "type": "object",
       "properties": {
@@ -8955,6 +9078,24 @@
       },
       "description": "Ordered, editable message content. Each occurrence of a reference is preserved."
     },
+    "v1ComposerDevice": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Connection type, ssh or desktop."
+        },
+        "id": {
+          "type": "string",
+          "description": "Account SSH alias or desktop installation ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name at selection time."
+        }
+      },
+      "description": "A device reference shown in the composer and saved with the message."
+    },
     "v1ComposerPart": {
       "type": "object",
       "properties": {
@@ -8969,6 +9110,9 @@
         },
         "chat": {
           "$ref": "#/definitions/v1ComposerChat"
+        },
+        "device": {
+          "$ref": "#/definitions/v1ComposerDevice"
         }
       }
     },
@@ -10500,7 +10644,8 @@
           "description": "Stable installation identity used in device:// paths."
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "description": "The account's display name for this installation, initially the reported hostname."
         },
         "platform": {
           "type": "string"
@@ -13530,7 +13675,7 @@
       "properties": {
         "query": {
           "type": "string",
-          "description": "Match the display name, description or pack name."
+          "description": "Match the skill name, title, description, tags, directory or pack name."
         },
         "limit": {
           "type": "integer",
@@ -15101,6 +15246,21 @@
     "v1RemoveTrustedDeviceResponse": {
       "type": "object"
     },
+    "v1RenameDesktopDeviceRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "A non-empty display name of up to 80 characters."
+        }
+      }
+    },
+    "v1RenameDesktopDeviceResponse": {
+      "type": "object"
+    },
     "v1RenamePasskeyRequest": {
       "type": "object",
       "properties": {
@@ -15366,6 +15526,45 @@
         }
       },
       "description": "RequestUpstream describes the upstream model or tool target recorded in a log."
+    },
+    "v1ResolveComposerReferencesRequest": {
+      "type": "object",
+      "properties": {
+        "entryIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Library IDs of selected skills, pages and spaces."
+        },
+        "skillPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Virtual manifest paths of older skill references without a library ID."
+        }
+      }
+    },
+    "v1ResolveComposerReferencesResponse": {
+      "type": "object",
+      "properties": {
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1Skill"
+          }
+        },
+        "wiki": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ComposerWiki"
+          }
+        }
+      },
+      "description": "Only available references are included. Match skills by ID or path and Wiki items by space and page ID."
     },
     "v1ResolveDebugPaymentRequest": {
       "type": "object",
@@ -15804,6 +16003,36 @@
         }
       },
       "description": "Result of saving a temporary conversation."
+    },
+    "v1SearchDevicesRequest": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1SearchDevicesResponse": {
+      "type": "object",
+      "properties": {
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1ComposerDevice"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
     },
     "v1SearchHit": {
       "type": "object",
@@ -17041,6 +17270,10 @@
         "cacheRevision": {
           "type": "string",
           "description": "Version of the voice and generation settings used for this synthesis. Only sent in the first chunk."
+        },
+        "waitForCompletion": {
+          "type": "boolean",
+          "description": "Wait for the stream to finish successfully before playing any audio. Only set in the first chunk."
         }
       },
       "description": "StreamMessageSpeechResponse carries one sample-aligned chunk of mono s16le PCM."

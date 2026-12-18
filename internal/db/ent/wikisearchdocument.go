@@ -21,8 +21,6 @@ type WikiSearchDocument struct {
 	PageID string `json:"page_id,omitempty"`
 	// TitleKey holds the value of the "title_key" field.
 	TitleKey string `json:"title_key,omitempty"`
-	// Body holds the value of the "body" field.
-	Body string `json:"body,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the WikiSearchDocumentQuery when eager-loading is set.
 	Edges        WikiSearchDocumentEdges `json:"edges"`
@@ -56,7 +54,7 @@ func (*WikiSearchDocument) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case wikisearchdocument.FieldID:
 			values[i] = new(sql.NullInt64)
-		case wikisearchdocument.FieldPageID, wikisearchdocument.FieldTitleKey, wikisearchdocument.FieldBody:
+		case wikisearchdocument.FieldPageID, wikisearchdocument.FieldTitleKey:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -90,12 +88,6 @@ func (_m *WikiSearchDocument) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field title_key", values[i])
 			} else if value.Valid {
 				_m.TitleKey = value.String
-			}
-		case wikisearchdocument.FieldBody:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field body", values[i])
-			} else if value.Valid {
-				_m.Body = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -143,9 +135,6 @@ func (_m *WikiSearchDocument) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("title_key=")
 	builder.WriteString(_m.TitleKey)
-	builder.WriteString(", ")
-	builder.WriteString("body=")
-	builder.WriteString(_m.Body)
 	builder.WriteByte(')')
 	return builder.String()
 }

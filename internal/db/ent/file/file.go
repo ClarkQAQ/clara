@@ -25,6 +25,8 @@ const (
 	FieldLibrarySource = "library_source"
 	// FieldLibraryName holds the string denoting the library_name field in the database.
 	FieldLibraryName = "library_name"
+	// FieldLibrarySortKey holds the string denoting the library_sort_key field in the database.
+	FieldLibrarySortKey = "library_sort_key"
 	// FieldLibraryParentID holds the string denoting the library_parent_id field in the database.
 	FieldLibraryParentID = "library_parent_id"
 	// FieldLibrarySpaceID holds the string denoting the library_space_id field in the database.
@@ -94,6 +96,7 @@ var Columns = []string{
 	FieldLibraryKind,
 	FieldLibrarySource,
 	FieldLibraryName,
+	FieldLibrarySortKey,
 	FieldLibraryParentID,
 	FieldLibrarySpaceID,
 	FieldLibraryPageID,

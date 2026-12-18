@@ -66,12 +66,12 @@ func (s *ScopedStore) writeDefaultFile(ctx context.Context, tx *ent.Tx, account,
 		Entry:  Entry{Path: name, Mode: 0600, Modified: now},
 		id:     previous.id,
 		digest: &digest,
-		text:   searchableBytes(body),
+		header: documentHeader(body),
 	}
 	if previous.id == 0 {
 		return s.createFiles(ctx, tx, account, []fileEntry{entry})
 	}
-	if err := s.overwriteFile(ctx, tx, entry, true); err != nil {
+	if err := s.overwriteFile(ctx, tx, entry, previous.header, true); err != nil {
 		return err
 	}
 	if previous.digest != nil && *previous.digest != digest {

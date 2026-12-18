@@ -348,7 +348,7 @@ func TestLiveSynthesisFallsBackToHTTPWhenWebSocketIsUnavailable(t *testing.T) {
 			result, err := New(cfg).synthesizeLive(t.Context(), "", "fallback", Options{}, func(_ int, chunk []byte) error {
 				audio = append(audio, chunk...)
 				return nil
-			})
+			}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

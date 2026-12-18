@@ -65,8 +65,9 @@ func (s *ScopedStore) replaceFileBytes(ctx context.Context, tx *ent.Tx, owner st
 		return key, err
 	}
 	old := *entry.digest
-	entry.digest, entry.text, entry.Modified = &key, searchableBytes(content), time.UnixMilli(now)
-	if err := s.overwriteFile(ctx, tx, entry, true); err != nil {
+	previousHeader := entry.header
+	entry.digest, entry.header, entry.Modified = &key, documentHeader(content), time.UnixMilli(now)
+	if err := s.overwriteFile(ctx, tx, entry, previousHeader, true); err != nil {
 		return "", err
 	}
 	return key, s.releaseBlobs(ctx, tx, []string{old}, now)
@@ -90,7 +91,7 @@ func (w *KnowledgeWriter) writeSource(name string, source contentSource) error {
 	}
 	var text string
 	if strings.HasSuffix(name, "/page.md") || strings.HasSuffix(name, "/space.md") {
-		text, err = contentSearchText(source, nil)
+		text, err = contentHeader(source, nil)
 		if err != nil {
 			return err
 		}
@@ -117,7 +118,7 @@ func (w *KnowledgeWriter) ClonePersonal(name, sourceAccount, sourceName string) 
 	if err := w.prepare(name, source.Size, now); err != nil {
 		return 0, err
 	}
-	return source.Size, w.publish(name, *source.digest, source.Size, now, source.text)
+	return source.Size, w.publish(name, *source.digest, source.Size, now, source.header)
 }
 
 func (w *KnowledgeWriter) prepare(name string, size int64, now time.Time) error {
@@ -135,7 +136,7 @@ func (w *KnowledgeWriter) prepare(name string, size int64, now time.Time) error 
 }
 
 func (w *KnowledgeWriter) publish(name, digest string, size int64, now time.Time, text string) error {
-	entry := fileEntry{Entry: Entry{Path: name, Mode: 0600, Size: size, Modified: now}, digest: &digest, text: text}
+	entry := fileEntry{Entry: Entry{Path: name, Mode: 0600, Size: size, Modified: now}, digest: &digest, header: text}
 	return w.store.createFiles(w.ctx, w.tx, w.account, []fileEntry{entry})
 }
 

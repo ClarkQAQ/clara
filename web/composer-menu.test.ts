@@ -3,17 +3,18 @@ import { composerMenu, sourceMode, type ComposerSource } from './src/composer-me
 
 const sections = {
   attachments: ['上传'], files: ['报告.pdf'], chats: ['讨论'], commands: ['选择模型'], skills: ['起步', '设计'],
-  spaces: ['资料库'], pages: ['入门指南'],
+  spaces: ['资料库'], pages: ['入门指南'], devices: ['开发机', '笔记本'],
 }
 
-const sources: ComposerSource[] = ['files', 'chats', 'pages', 'spaces', 'skills']
+const sources: ComposerSource[] = ['files', 'chats', 'pages', 'spaces', 'devices', 'skills']
 
-test('only spaces and skills load before a query, and skill completion never fetches other groups', () => {
+test('spaces, devices and skills load before a query, and skill completion never fetches other groups', () => {
   expect(sources.map(kind => sourceMode('default', undefined, '', kind)))
-    .toEqual(['off', 'off', 'off', 'preview', 'preview'])
+    .toEqual(['off', 'off', 'off', 'preview', 'preview', 'preview'])
   expect(sources.map(kind => sourceMode('default', undefined, '查询', kind))).toEqual(sources.map(() => 'preview'))
   expect(sources.map(kind => sourceMode('skills', undefined, '开发', kind)))
-    .toEqual(['off', 'off', 'off', 'off', 'list'])
+    .toEqual(['off', 'off', 'off', 'off', 'off', 'list'])
+  expect(sourceMode('commands', undefined, '开发', 'devices')).toBe('off')
 })
 
 test('typing in an expanded group only loads its own results', () => {
@@ -23,14 +24,16 @@ test('typing in an expanded group only loads its own results', () => {
     }
   }
   expect(sourceMode('default', 'pages', '', 'pages')).toBe('off')
+  expect(sourceMode('default', 'devices', '', 'devices')).toBe('list')
 })
 
 test('matching files, chats and pages have independent headings outside keyboard order', () => {
   const {groups, options, rows} = composerMenu('default', sections)
-  expect(groups.map(group => group.label)).toEqual(['附件', '文件', '聊天', '页面', '资料空间', '操作', '技能'])
-  expect(options.map(({item}) => item)).toEqual(['上传', '报告.pdf', '讨论', '入门指南', '资料库', '选择模型', '起步', '设计'])
-  expect(options.map(({row}) => row)).toEqual([1, 3, 5, 7, 9, 11, 13, 14])
-  expect(rows).toBe(15)
+  expect(groups.map(group => group.label)).toEqual(['附件', '文件', '聊天', '页面', '资料空间', '设备', '操作', '技能'])
+  expect(options.map(({item}) => item)).toEqual(['上传', '报告.pdf', '讨论', '入门指南', '资料库', '开发机', '笔记本', '选择模型', '起步', '设计'])
+  expect(options.map(({row}) => row)).toEqual([1, 3, 5, 7, 9, 11, 12, 14, 16, 17])
+  expect(rows).toBe(18)
+  expect(composerMenu('default', {...sections, devices: []}).groups.some(group => group.kind === 'devices')).toBe(false)
 })
 
 test('the shared search prompt takes a row but never receives keyboard selection', () => {

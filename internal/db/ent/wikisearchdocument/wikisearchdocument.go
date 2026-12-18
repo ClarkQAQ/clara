@@ -16,8 +16,6 @@ const (
 	FieldPageID = "page_id"
 	// FieldTitleKey holds the string denoting the title_key field in the database.
 	FieldTitleKey = "title_key"
-	// FieldBody holds the string denoting the body field in the database.
-	FieldBody = "body"
 	// EdgePage holds the string denoting the page edge name in mutations.
 	EdgePage = "page"
 	// Table holds the table name of the wikisearchdocument in the database.
@@ -36,7 +34,6 @@ var Columns = []string{
 	FieldID,
 	FieldPageID,
 	FieldTitleKey,
-	FieldBody,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -70,11 +67,6 @@ func ByPageID(opts ...sql.OrderTermOption) OrderOption {
 // ByTitleKey orders the results by the title_key field.
 func ByTitleKey(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTitleKey, opts...).ToFunc()
-}
-
-// ByBody orders the results by the body field.
-func ByBody(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldBody, opts...).ToFunc()
 }
 
 // ByPageField orders the results by page field.

@@ -182,7 +182,7 @@ func (s *Store) CreateLibraryMemory(ctx context.Context, actor, parentID string,
 		if err := putIndexDocument(ctx, tx, digest, body); err != nil {
 			return err
 		}
-		node := fileEntry{Entry: Entry{Path: name, Mode: 0600, Modified: now}, digest: &digest, text: searchableBytes(body)}
+		node := fileEntry{Entry: Entry{Path: name, Mode: 0600, Modified: now}, digest: &digest, header: documentHeader(body)}
 		if err := store.createFiles(ctx, tx, actor, []fileEntry{node}); err != nil {
 			return err
 		}

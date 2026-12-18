@@ -118,7 +118,7 @@ export async function libraryTrail(id: string, signal: AbortSignal, known?: Libr
   const seen = new Set<string>()
   while (id && id !== 'root' && !seen.has(id)) {
     seen.add(id)
-    const item = known?.id === id ? known : await libraryJSON<LibraryNode>('entry', { id, navigation: '1' }, { signal })
+    const item = known?.id === id ? known : await libraryJSON<LibraryNode>('entry', { id }, { signal })
     chain.unshift(item)
     if (item.id === item.shareId) break
     id = item.parentId

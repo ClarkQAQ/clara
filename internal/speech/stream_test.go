@@ -58,6 +58,33 @@ func TestStreamPCMDeliversHTTPAudioBeforeCompletion(t *testing.T) {
 	}
 }
 
+func TestPlaybackWithoutWebSocketSkipsDiscovery(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/audio/speech" {
+			t.Errorf("unexpected playback request to %q", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		calls.Add(1)
+		w.Header().Set("Content-Type", "audio/pcm")
+		_, _ = w.Write([]byte{1, 0})
+	}))
+	t.Cleanup(upstream.Close)
+	client := testClient(upstream.URL)
+	var got []byte
+	units, err := client.StreamPlayback(t.Context(), "", "hello", func(_ int, pcm []byte, wait bool) error {
+		if !wait {
+			t.Error("HTTP playback started before completion")
+		}
+		got = append(got, pcm...)
+		return nil
+	})
+	if err != nil || calls.Load() != 1 || units != 5 || !bytes.Equal(got, []byte{1, 0}) {
+		t.Fatalf("calls=%d units=%d audio=%v err=%v", calls.Load(), units, got, err)
+	}
+}
+
 func TestStreamPCMWebSocketFramingAndFallback(t *testing.T) {
 	largeAudio := bytes.Repeat([]byte{1, 0}, pcmChunk)
 	firstSample := []byte{1, 0}
@@ -154,7 +181,10 @@ func TestStreamPCMWebSocketFramingAndFallback(t *testing.T) {
 			ch.Voice.MaxAudioBytes = tc.maxAudio
 			client := New(ch)
 			var got []byte
-			_, err := client.StreamPCM(t.Context(), "", "audio", func(sampleRate int, pcm []byte) error {
+			_, err := client.StreamPlayback(t.Context(), "", "audio", func(sampleRate int, pcm []byte, wait bool) error {
+				if wait != tc.wantFallback {
+					t.Fatalf("wait for completion = %t, expected HTTP fallback = %t", wait, tc.wantFallback)
+				}
 				if sampleRate != tc.wantSampleRate || len(pcm) == 0 || len(pcm)%2 != 0 || len(pcm) > pcmChunk {
 					t.Fatalf("sample rate = %d, frame length = %d", sampleRate, len(pcm))
 				}

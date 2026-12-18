@@ -447,7 +447,7 @@ func historyMessageBody(ctx context.Context, client *ent.Client, value *ent.Mess
 		if root != "" {
 			body = value.ComposerContent.Text()
 		}
-		return withConversationReferences(body, value.ComposerContent), nil
+		return withComposerReferences(body, value.ComposerContent), nil
 	}
 	if root == "" {
 		return value.Body, nil

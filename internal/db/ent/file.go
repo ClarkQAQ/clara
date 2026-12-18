@@ -32,6 +32,8 @@ type File struct {
 	LibrarySource string `json:"library_source,omitempty"`
 	// LibraryName holds the value of the "library_name" field.
 	LibraryName string `json:"library_name,omitempty"`
+	// LibrarySortKey holds the value of the "library_sort_key" field.
+	LibrarySortKey []byte `json:"library_sort_key,omitempty"`
 	// LibraryParentID holds the value of the "library_parent_id" field.
 	LibraryParentID int64 `json:"library_parent_id,omitempty"`
 	// LibrarySpaceID holds the value of the "library_space_id" field.
@@ -112,7 +114,7 @@ func (*File) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case file.FieldPath, file.FieldMeta, file.FieldPathHash:
+		case file.FieldLibrarySortKey, file.FieldPath, file.FieldMeta, file.FieldPathHash:
 			values[i] = new([]byte)
 		case file.FieldLibraryHidden, file.FieldSearchIndexed:
 			values[i] = new(sql.NullBool)
@@ -176,6 +178,12 @@ func (_m *File) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field library_name", values[i])
 			} else if value.Valid {
 				_m.LibraryName = value.String
+			}
+		case file.FieldLibrarySortKey:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field library_sort_key", values[i])
+			} else if value != nil {
+				_m.LibrarySortKey = *value
 			}
 		case file.FieldLibraryParentID:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -351,6 +359,9 @@ func (_m *File) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("library_name=")
 	builder.WriteString(_m.LibraryName)
+	builder.WriteString(", ")
+	builder.WriteString("library_sort_key=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LibrarySortKey))
 	builder.WriteString(", ")
 	builder.WriteString("library_parent_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LibraryParentID))

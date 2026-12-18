@@ -36,28 +36,33 @@ type SearchResult struct {
 	NextCursor string
 }
 
-func wikiPageTerms(page *Page) map[string]int {
+func wikiPageTerms(page *ent.WikiPage) map[string]int {
 	terms := make(map[string]int)
-	add := func(text string, mode searchtext.CJKMode, weight int) {
-		searchtext.Visit(searchtext.Normalize(text), mode, func(term string) {
+	add := func(text string, weight int) {
+		searchtext.Visit(searchtext.Normalize(text), searchtext.CJKAll, func(term string) {
 			terms[term] = max(terms[term], weight)
 		})
 	}
-	add(page.Markdown, searchtext.CJKPairs, 1)
-	add(page.Description, searchtext.CJKAll, 4)
+	add(page.Description, 4)
 	for _, tag := range page.Tags {
-		add(tag, searchtext.CJKAll, 4)
+		add(tag, 4)
 	}
-	add(page.Title, searchtext.CJKAll, 16)
+	add(page.Title, 16)
 	return terms
 }
 
-// The index and its projection are derived from the committed page revision.
-func (s *Service) indexPage(ctx context.Context, tx *ent.Tx, page *Page) error {
-	ctx = entstore.WithoutDebugLogging(ctx)
+func (s *Service) refreshPage(ctx context.Context, tx *ent.Tx, previous, page *ent.WikiPage) error {
 	if err := s.Blobs.RefreshKnowledgeNode(ctx, tx, pageDocumentPath(page.SpaceID, page.ID)); err != nil {
 		return err
 	}
+	if previous != nil && previous.Title == page.Title && previous.Description == page.Description && slices.Equal(previous.Tags, page.Tags) {
+		return nil
+	}
+	return indexPage(ctx, tx, page)
+}
+
+func indexPage(ctx context.Context, tx *ent.Tx, page *ent.WikiPage) error {
+	ctx = entstore.WithoutDebugLogging(ctx)
 	terms := wikiPageTerms(page)
 	previous, err := tx.WikiSearchTerm.Query().Where(wikisearchterm.PageIDEQ(page.ID)).
 		Select(wikisearchterm.FieldTerm, wikisearchterm.FieldWeight).All(ctx)
@@ -87,7 +92,7 @@ func (s *Service) indexPage(ctx context.Context, tx *ent.Tx, page *Page) error {
 			return err
 		}
 	}
-	return tx.WikiSearchDocument.Create().SetPageID(page.ID).SetTitleKey(searchtext.Normalize(page.Title)).SetBody(page.Markdown).
+	return tx.WikiSearchDocument.Create().SetPageID(page.ID).SetTitleKey(searchtext.Normalize(page.Title)).
 		OnConflictColumns(wikisearchdocument.FieldPageID).UpdateNewValues().Exec(ctx)
 }
 
@@ -237,33 +242,18 @@ func (s *Service) Search(ctx context.Context, actor string, scope []Reference, q
 		for _, hit := range hits {
 			ids = append(ids, hit.PageID)
 		}
-		pages, err := tx.WikiPage.Query().Where(wikipage.IDIn(ids...)).
-			Select(wikipage.FieldID, wikipage.FieldSpaceID, wikipage.FieldTitle, wikipage.FieldDescription,
-				wikipage.FieldTags, wikipage.FieldRevision, wikipage.FieldCreatedAt, wikipage.FieldUpdatedAt, wikipage.FieldMetadataRevision).All(ctx)
-		if err != nil {
-			return err
-		}
-		documents, err := tx.WikiSearchDocument.Query().Where(wikisearchdocument.PageIDIn(ids...)).
-			Select(wikisearchdocument.FieldPageID, wikisearchdocument.FieldBody).All(ctx)
+		pages, err := tx.WikiPage.Query().Where(wikipage.IDIn(ids...)).Select(pageSummaryFields...).All(ctx)
 		if err != nil {
 			return err
 		}
 		byID := make(map[string]*ent.WikiPage, len(pages))
-		bodyByID := make(map[string]string, len(documents))
 		for _, page := range pages {
 			byID[page.ID] = page
-		}
-		for _, document := range documents {
-			bodyByID[document.PageID] = document.Body
 		}
 		result.Hits = make([]SearchHit, 0, len(hits))
 		for _, hit := range hits {
 			page := toPageSummary(byID[hit.PageID])
-			body := bodyByID[hit.PageID]
-			if body == "" {
-				body = page.Description
-			}
-			result.Hits = append(result.Hits, SearchHit{Page: page, Snippet: wikiSnippet(body, query, words), SpaceName: hit.SpaceName})
+			result.Hits = append(result.Hits, SearchHit{Page: page, Snippet: wikiSnippet(page.Description, query, words), SpaceName: hit.SpaceName})
 		}
 		return nil
 	})
@@ -278,10 +268,10 @@ func stringsToAny(values []string) []any {
 	return result
 }
 
-func wikiSnippet(body, query string, words []string) string {
+func wikiSnippet(description, query string, words []string) string {
 	const width = 180
-	body = strings.Join(strings.Fields(body), " ")
-	lower := strings.ToLower(body)
+	description = strings.Join(strings.Fields(description), " ")
+	lower := strings.ToLower(description)
 	position := strings.Index(lower, query)
 	if position < 0 {
 		for _, word := range words {
@@ -294,7 +284,7 @@ func wikiSnippet(body, query string, words []string) string {
 	if position >= 0 {
 		location = utf8.RuneCountInString(lower[:position])
 	}
-	text := []rune(body)
+	text := []rune(description)
 	start := min(max(0, location-width/4), len(text))
 	end := min(start+width, len(text))
 	snippet := string(text[start:end])

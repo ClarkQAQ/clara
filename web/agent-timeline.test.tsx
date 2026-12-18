@@ -149,6 +149,56 @@ function status(html: string) {
   return [...html.matchAll(/class="thinking-status" role="status">([^<]*)</g)].map(match => match[1])
 }
 
+function renderSteered(events: Event[], state = 'running') {
+  const steeringMessages = new Map([
+    ['send-b', <article>引导乙</article>],
+    ['send-a', <><article>引导甲</article><article>附件甲</article></>],
+  ])
+  return renderToStaticMarkup(<TurnProcess turn={create(TurnSchema, {id: 'turn', state})} events={events}
+    steeringMessages={steeringMessages} conversation="chat" pendingQuestions={new Set()}
+    report={() => {}} epoch={0} animateInitial={false} onReveal={() => {}} />)
+}
+
+test('steering batches split tool groups in send order without breaking result matching', () => {
+  const html = renderSteered([
+    event(1, 'progress', '已开始'), call(2, 'read'), event(3, 'steer', 'send-a'), result(4, 2, 'failed'),
+    call(5, 'write'), event(6, 'steer', 'send-b'), event(7, 'progress', '已完成'),
+  ])
+  expect(html.match(/class="tool-group"/g)).toHaveLength(2)
+  expect(html.match(/已开始|已调用 read|失败|引导甲|附件甲|已调用 write|引导乙|已完成/g))
+    .toEqual(['已开始', '已调用 read', '失败', '引导甲', '附件甲', '已调用 write', '引导乙', '已完成'])
+  expect(html).not.toContain('send-')
+})
+
+test('steering alone makes a fold available and stays inside it after the turn ends', () => {
+  const events = [event(1, 'steer', 'send-a'), event(2, 'steer', 'send-b')]
+  expect(renderSteered(events).match(/引导甲|附件甲|引导乙/g)).toEqual(['引导甲', '附件甲', '引导乙'])
+  for (const state of ['completed', 'failed', 'stopped', 'interrupted']) {
+    const html = renderSteered(events, state)
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).not.toMatch(/引导甲|附件甲|引导乙/)
+  }
+})
+
+test('unloaded steering batches render no placeholder and do not split tools', () => {
+  const missing = event(2, 'steer', 'missing-key')
+  expect(renderSteered([missing])).not.toMatch(/aria-expanded|missing-key|引导/)
+  expect(renderSteered([call(1, 'read'), missing, call(3, 'write')]).match(/class="tool-group"/g)).toHaveLength(1)
+  expect(render([missing])).not.toMatch(/aria-expanded|missing-key/)
+})
+
+test('steering preserves late step progress placement and live previews', () => {
+  const events = [
+    event(1, 'step'), event(2, 'steer', 'send-a'), call(3, 'read'),
+    event(4, 'steer', 'send-b'), event(5, 'step.text', '读取前'),
+  ]
+  expect(renderSteered(events).match(/引导甲|读取前|已调用 read|引导乙/g)).toEqual(['引导甲', '读取前', '已调用 read', '引导乙'])
+  const preview = [event(6, 'model.start'), event(7, 'reasoning.preview', '{"active":true,"text":"思考预览。"}'), event(8, 'steer', 'send-a')]
+  expect(renderSteered(preview)).toContain('思考预览')
+  const draft = [event(9, 'text.delta', '回复草稿。'), event(10, 'steer', 'send-b')]
+  expect(renderSteered(draft)).toContain('回复草稿')
+})
+
 test('plan updates render ordered read-only steps without replacing tool details', () => {
   const snapshot = event(2, 'plan', JSON.stringify({explanation: '内部说明', plan: [
     {step: '检查工作区', status: 'completed'},

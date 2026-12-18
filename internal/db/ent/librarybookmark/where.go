@@ -69,11 +69,6 @@ func Favorite(v bool) predicate.LibraryBookmark {
 	return predicate.LibraryBookmark(sql.FieldEQ(FieldFavorite, v))
 }
 
-// OpenedAt applies equality check predicate on the "opened_at" field. It's identical to OpenedAtEQ.
-func OpenedAt(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldEQ(FieldOpenedAt, v))
-}
-
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
 func AccountIDEQ(v string) predicate.LibraryBookmark {
 	return predicate.LibraryBookmark(sql.FieldEQ(FieldAccountID, v))
@@ -187,46 +182,6 @@ func FavoriteEQ(v bool) predicate.LibraryBookmark {
 // FavoriteNEQ applies the NEQ predicate on the "favorite" field.
 func FavoriteNEQ(v bool) predicate.LibraryBookmark {
 	return predicate.LibraryBookmark(sql.FieldNEQ(FieldFavorite, v))
-}
-
-// OpenedAtEQ applies the EQ predicate on the "opened_at" field.
-func OpenedAtEQ(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldEQ(FieldOpenedAt, v))
-}
-
-// OpenedAtNEQ applies the NEQ predicate on the "opened_at" field.
-func OpenedAtNEQ(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldNEQ(FieldOpenedAt, v))
-}
-
-// OpenedAtIn applies the In predicate on the "opened_at" field.
-func OpenedAtIn(vs ...int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldIn(FieldOpenedAt, vs...))
-}
-
-// OpenedAtNotIn applies the NotIn predicate on the "opened_at" field.
-func OpenedAtNotIn(vs ...int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldNotIn(FieldOpenedAt, vs...))
-}
-
-// OpenedAtGT applies the GT predicate on the "opened_at" field.
-func OpenedAtGT(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldGT(FieldOpenedAt, v))
-}
-
-// OpenedAtGTE applies the GTE predicate on the "opened_at" field.
-func OpenedAtGTE(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldGTE(FieldOpenedAt, v))
-}
-
-// OpenedAtLT applies the LT predicate on the "opened_at" field.
-func OpenedAtLT(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldLT(FieldOpenedAt, v))
-}
-
-// OpenedAtLTE applies the LTE predicate on the "opened_at" field.
-func OpenedAtLTE(v int64) predicate.LibraryBookmark {
-	return predicate.LibraryBookmark(sql.FieldLTE(FieldOpenedAt, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

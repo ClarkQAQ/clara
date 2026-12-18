@@ -4,13 +4,23 @@ import { appPages, isAppPage } from './src/app-routes'
 import { calendarPath, calendarSectionAt } from './src/calendar-route'
 import { knowledgePath, knowledgeRoute } from './src/knowledge-route'
 import { libraryFilePathID } from './src/library-id'
-import { isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, billingSections, workspaceReturnPath } from './src/settings-route'
+import { deviceSettingsPath, deviceSettingsTarget, isManagementPath, isSecuritySubpage, securityPageTitles, settingsPageSection, settingsPath, settingsSection, billingSections, workspaceReturnPath } from './src/settings-route'
 import { shareInvitePath, shareInviteToken, shareLoginReturnToken, sharedStoragePath, sharedStorageRoute } from './src/share-route'
 
 const fileID = 'libfile_01h2xcejqtf2nbrexx3vqjhp41'
 const folderID = 'libfile_6r4gzcb060hjssvs1vyak7f3q5'
 
 describe('direct page routes', () => {
+  test('device links distinguish connection types and preserve installation IDs', () => {
+    for (const kind of ['ssh', 'desktop']) {
+      const id = 'dev/a+b&x'
+      const url = new URL(deviceSettingsPath({kind, id, name: '设备'}), 'https://clara.test')
+      expect(settingsSection(url.pathname)).toBe('devices')
+      expect(deviceSettingsTarget(url.search)).toEqual({kind, id})
+    }
+    expect(deviceSettingsTarget('?keys=test')).toBeUndefined()
+  })
+
   test('usage has its own settings page and transaction links belong to billing', () => {
     expect(billingSections.map(tab => tab.id)).toEqual(['subscription', 'usage', 'balance', 'orders', 'redemptions'])
     for (const {id: tab} of billingSections) {

@@ -421,7 +421,8 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	if err := store.Blob.Create().SetID("document").SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription("").SetTags("[]").SetBody("\u6587\u4ef6\uff0c\u542b 100% \u548c %_! \u6807\u8bb0").Exec(ctx); err != nil {
+	const description = "\u6587\u4ef6\uff0c\u542b 100% \u548c %_! \u6807\u8bb0"
+	if err := store.IndexDocument.Create().SetDigest("document").SetName("CAFÉ").SetDescription(description).SetTags("[]").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	add := func(owner, path string, digest bool) {
@@ -458,7 +459,7 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 	}
 	for _, node := range page.Files {
 		document := node.Edges.Blob.Edges.IndexDocuments
-		if document == nil || document.Name != "CAFÉ" || document.Body != "" || document.SearchBody != "" {
+		if document == nil || document.Name != "CAFÉ" || document.Description != description {
 			t.Fatalf("metadata-only listing returned %+v", document)
 		}
 	}
@@ -472,15 +473,15 @@ func exerciseIndexSearch(t *testing.T, store *Store) {
 func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 	t.Helper()
 	ctx := t.Context()
-	add := func(owner, path, title, description, tags, body string) {
+	add := func(owner, path, title, description, tags string) {
 		t.Helper()
 		digest := owner + path
 		if err := store.Blob.Create().SetID(digest).SetChecksum(1).SetSize(1).SetTouchedAt(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if title != "" || description != "" || tags != "" || body != "" {
+		if title != "" || description != "" || tags != "" {
 			if err := store.IndexDocument.Create().SetDigest(digest).SetName(title).SetDescription(description).
-				SetTags(tags).SetBody(body).Exec(ctx); err != nil {
+				SetTags(tags).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -498,35 +499,30 @@ func exerciseRankedIndexSearch(t *testing.T, store *Store) {
 	const pathMatch = prefix + "x-" + match + ".md"
 	const description = prefix + "w-\u63cf\u8ff0.md"
 	const tags = prefix + "v-\u6807\u7b7e.md"
-	add("owner", exact, "CAF\u00c9\u8bb0\u5fc6", match, `["`+match+`"]`, match)
-	add("owner", partial, "\u5173\u4e8e"+match, "", "[]", "")
-	add("owner", pathMatch, "", "", "", "")
-	add("owner", description, "", match, "[]", "")
-	add("owner", tags, "", "", `["`+match+`"]`, "")
-	add("other", prefix+"private.md", match, "", "[]", "")
-	add("owner", "/\u6392\u5e8f\u5916/other.md", match, "", "[]", "")
-	add("owner", prefix+"absent.md", "\u4e0e\u641c\u7d22\u65e0\u5173", "", "[]", "")
+	add("owner", exact, "CAF\u00c9\u8bb0\u5fc6", match, `["`+match+`"]`)
+	add("owner", partial, "\u5173\u4e8e"+match, "", "[]")
+	add("owner", pathMatch, "", "", "")
+	add("owner", description, "", match, "[]")
+	add("owner", tags, "", "", `["`+match+`"]`)
+	add("other", prefix+"private.md", match, "", "[]")
+	add("owner", "/\u6392\u5e8f\u5916/other.md", match, "", "[]")
+	add("owner", prefix+"absent.md", "\u4e0e\u641c\u7d22\u65e0\u5173", "", "[]")
 	if err := store.File.Create().SetAccountID("owner").SetKind("index").SetPath([]byte(prefix + match)).
 		SetMode(0).SetModifiedAt(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 
 	want := []string{exact, partial, pathMatch}
-	for i := range MaxIndexPageSize - 5 {
+	for i := range 2*MaxIndexPageSize - 4 {
 		path := fmt.Sprintf("%su-\u63cf\u8ff0-%02d.md", prefix, i)
-		add("owner", path, "", match, "[]", "")
+		add("owner", path, "", match, "[]")
 		want = append(want, path)
 	}
 	want = append(want, tags, description)
-	for i := range MaxIndexPageSize + 1 {
-		path := fmt.Sprintf("%sa-\u6b63\u6587-%02d.md", prefix, i)
-		add("owner", path, "", "", "[]", match)
-		want = append(want, path)
-	}
 
 	var after string
 	var afterRank int
-	for i, nextRank := range []int{2, 1, 0} {
+	for i, nextRank := range []int{2, 2, 0} {
 		page, err := store.SearchRankedIndex(ctx, "owner", prefix, after, term, afterRank)
 		if err != nil {
 			t.Fatal(err)

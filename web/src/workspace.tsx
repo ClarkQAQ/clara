@@ -26,10 +26,11 @@ export function FilePicker({ close, pick, root = '/', includeFolders = false }: 
   const [term, setTerm] = useState('')
   const [selected, setSelected] = useState<Map<string, ComposerAttachment>>()
   const search = useRef<HTMLInputElement>(null)
-  const {items, busy, error, refresh} = useKnowledgeCursor(JSON.stringify([path, term]), async (_cursor, signal) => {
-    const result = await api.listFiles({path, term}, {signal})
-    return {items: result.files, cursor: ''}
-  })
+  const query = term.trim()
+  const {items, busy, error, refresh, cursor, more} = useKnowledgeCursor(JSON.stringify([path, query]), async (cursor, signal) => {
+    const result = await api.listFiles({path, term: query, cursor, limit: 50}, {signal})
+    return {items: result.files, cursor: result.nextCursor}
+  }, query ? 150 : 0)
 
   function submit(files: ComposerAttachment[]) {
     pick(files)
@@ -61,10 +62,6 @@ export function FilePicker({ close, pick, root = '/', includeFolders = false }: 
       {includeFolders && !selected && <button type="button" className="chip" onClick={() => setSelected(new Map())}>多选</button>}
     </div>
     <div className="file-picker-list">
-      {busy && <p className="subtle" role="status">正在读取文件…</p>}
-      {error && <div className="file-picker-error" role="status">
-        {error}<button type="button" className="chip" onClick={() => void refresh()}>重试</button>
-      </div>}
       {!busy && !error && !items.length && <p className="subtle">没有匹配的文件</p>}
       {items.map(file => {
         const parent = parentPath(file.path)
@@ -88,6 +85,10 @@ export function FilePicker({ close, pick, root = '/', includeFolders = false }: 
             : <TooltipButton className="icon" label={'添加文件夹 ' + name} onClick={event => choose(attachment, event.ctrlKey || event.metaKey)}><FolderPlus aria-hidden="true" /></TooltipButton>)}
         </div>
       })}
+      {busy && <p className="subtle" role="status">正在读取文件…</p>}
+      {error ? <div className="file-picker-error" role="status">
+        {error}<button type="button" className="chip" onClick={() => void refresh(cursor)}>重试</button>
+      </div> : cursor && <button type="button" className="chip" disabled={busy} onClick={more}>加载更多</button>}
     </div>
     {selected && <div className="dialog-actions file-picker-selection">
       <span role="status">已选择 {selected.size} {includeFolders ? '项' : '个文件'}</span>

@@ -1,7 +1,6 @@
 package knowledge
 
 import (
-	"strings"
 	"testing"
 
 	"clara/internal/db/ent/wikisearchdocument"
@@ -21,10 +20,11 @@ func exerciseRepairSearchIndex(t *testing.T, databaseURL string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const target = "\u91cd\u5efa\u6d41\u7a0b"
 	var deleted Page
 	for _, title := range []string{"\u7b2c\u4e00\u7ae0", "\u7b2c\u4e8c\u7ae0", "\u5df2\u5f52\u6863"} {
 		deleted, err = service.CreatePage(ctx, "owner", space.ID, CreatePageInput{
-			Title: title, Markdown: "\u6b64\u7ae0\u5185\u5bb9\u8bb2\u89e3\u91cd\u5efa\u6d41\u7a0b\u3002\n",
+			Title: title, Description: target, Markdown: "# bodyonly\n",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -33,7 +33,6 @@ func exerciseRepairSearchIndex(t *testing.T, databaseURL string) {
 	if err := service.DeletePage(ctx, "owner", space.ID, deleted.ID); err != nil {
 		t.Fatal(err)
 	}
-	const target = "\u91cd\u5efa\u6d41\u7a0b"
 	usageBefore, err := service.Blobs.Usage(ctx, "owner")
 	if err != nil {
 		t.Fatal(err)
@@ -44,20 +43,25 @@ func exerciseRepairSearchIndex(t *testing.T, databaseURL string) {
 	if _, err := service.DB.WikiSearchTerm.Delete().Where(wikisearchterm.TermEQ("\u91cd\u5efa")).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Search repair must work without object storage.
+	metadata := New(service.DB, nil)
 	for _, test := range []struct{ limit, repaired, hits int }{{1, 1, 1}, {50, 1, 2}, {50, 0, 2}} {
-		repaired, err := service.RepairSearchIndex(ctx, test.limit)
+		repaired, err := metadata.RepairSearchIndex(ctx, test.limit)
 		if err != nil || repaired != test.repaired {
 			t.Fatalf("repair, limit %d = %d, %v", test.limit, repaired, err)
 		}
-		search, err := service.Search(ctx, "owner", []Reference{{SpaceID: space.ID}}, target, "", 20)
+		search, err := metadata.Search(ctx, "owner", []Reference{{SpaceID: space.ID}}, target, "", 20)
 		if err != nil || len(search.Hits) != test.hits {
 			t.Fatalf("search after repair = %+v, %v", search, err)
 		}
 		for _, hit := range search.Hits {
-			if hit.Page.ID == deleted.ID || !strings.Contains(hit.Snippet, target) {
+			if hit.Page.ID == deleted.ID || hit.Snippet != target || hit.Page.Markdown != "" || hit.Page.Document != nil {
 				t.Fatalf("unexpected repaired hit = %+v", hit)
 			}
 		}
+	}
+	if body, err := metadata.Search(ctx, "owner", nil, "bodyonly", "", 20); err != nil || len(body.Hits) != 0 {
+		t.Fatalf("body indexed after repair: %+v, %v", body, err)
 	}
 	indexed, err := service.DB.WikiSearchDocument.Query().Where(wikisearchdocument.PageIDEQ(deleted.ID)).Exist(ctx)
 	if err != nil || indexed {

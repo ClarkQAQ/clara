@@ -24,9 +24,11 @@ Page routes are declared in [`web/app-routes.json`](../../web/app-routes.json). 
 
 File and directory IDs use the `libfile_` prefix. Use the ID returned by the library or workspace APIs in entry selectors, transfers, and file URLs such as `/spaces?file=libfile_01h2xcejqtf2nbrexx3vqjhp41`.
 
+`GET /api/library/entries` accepts `sort=modified` (newest changes first, the default) or `sort=natural` (ascending display name with numeric ordering). Keep the same sort and filters when passing `nextCursor` as `cursor`. Use `view=favorites` to list saved items.
+
 The production web build supports installation over HTTPS and on localhost. Serve `/manifest.webmanifest` and `/service-worker.js` from the same origin as the app, with the app shell and assets from the same build. The app checks connectivity through `/api/health`. Users can manage updates under **Settings → App**.
 
-Conversation speech playback uses a Connect RPC server stream. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
+Conversation speech playback uses a Connect RPC server stream. When the first frame sets `wait_for_completion`, clients buffer the PCM audio and play it only after the stream ends successfully. Reverse proxies should forward each chunk from `/api/rpc/cloud.v1.CloudService/StreamMessageSpeech` and propagate client disconnects. For NGINX, disable buffering on this endpoint with `proxy_buffering off`.
 
 ## Connection management
 
@@ -42,4 +44,6 @@ The device token authenticates `GET /api/desktop/connect?version=2` and `POST /a
 
 The [device protocol](../../pkg/appwire/desktop.go) starts with the device home and shell, followed by Cloud's enabled state. Cloud sends requests with connection-local IDs for file operations and commands. Reads use byte ranges. Writes use chunks with the same ID until the final chunk. State changes and cancellation travel on the same connection. Only the Cloud Agent dispatches tool requests.
 
-The WebUI uses the browser session for `ListDevices`, `SetDesktopDeviceEnabled` and `RevokeSession`. The desktop list reports online and enabled states separately. The installation ID identifies a tool target and its enabled setting. The session ID identifies the authorization to revoke.
+The WebUI uses the browser session for `ListDevices`, `RenameDesktopDevice`, `SetDesktopDeviceEnabled` and `RevokeSession`. The desktop list reports online and enabled states separately. The installation ID identifies a tool target and its enabled setting. The session ID identifies the authorization to revoke.
+
+Send the installation `id` and a `name` of 1 to 80 characters to `RenameDesktopDevice`. Administrators use `AdminRenameDesktopDevice` with the additional `account_id` field. The display name applies to that installation on that account, including after reconnection or reauthorization. Existing `device://` paths stay valid.

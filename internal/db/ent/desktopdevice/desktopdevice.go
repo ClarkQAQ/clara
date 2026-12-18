@@ -18,6 +18,8 @@ const (
 	FieldDeviceID = "device_id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
+	// FieldCustomName holds the string denoting the custom_name field in the database.
+	FieldCustomName = "custom_name"
 	// FieldLastSeenAt holds the string denoting the last_seen_at field in the database.
 	FieldLastSeenAt = "last_seen_at"
 	// FieldEnabled holds the string denoting the enabled field in the database.
@@ -41,6 +43,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldDeviceID,
 	FieldName,
+	FieldCustomName,
 	FieldLastSeenAt,
 	FieldEnabled,
 }
@@ -60,6 +63,8 @@ var (
 	DeviceIDValidator func(string) error
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
+	// DefaultCustomName holds the default value on creation for the "custom_name" field.
+	DefaultCustomName string
 	// DefaultEnabled holds the default value on creation for the "enabled" field.
 	DefaultEnabled bool
 )
@@ -85,6 +90,11 @@ func ByDeviceID(opts ...sql.OrderTermOption) OrderOption {
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
+// ByCustomName orders the results by the custom_name field.
+func ByCustomName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCustomName, opts...).ToFunc()
 }
 
 // ByLastSeenAt orders the results by the last_seen_at field.

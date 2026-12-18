@@ -431,7 +431,7 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			return err
 		}
 		root := workspaceRoot(project)
-		if err := validateConversationReferences(ctx, tx.Client(), c, in.ComposerContent); err != nil {
+		if err := s.validateComposerReferences(ctx, tx.Client(), c, in.ComposerContent); err != nil {
 			return err
 		}
 		if err := s.validateSubmissionKnowledge(ctx, tx.Client(), c, project.SidebarGroup, in); err != nil {
@@ -638,6 +638,13 @@ func nextQueuedSubmission(ctx context.Context, tx *ent.Tx, conversation string) 
 	return "", &ent.NotFoundError{}
 }
 
+func steeringMessageKey(chat *ent.Conversation, activeTurn, key string) string {
+	if chat.Kind == conv.KindOrdinary && activeTurn != "" {
+		return key
+	}
+	return ""
+}
+
 func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, message, turn string) error {
 	if turn != "" && chat.Kind == conv.KindClara {
 		tick, err := isBackgroundTickRun(ctx, tx.Client(), turn)
@@ -649,6 +656,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	if err != nil {
 		return err
 	}
+	steeringKey := steeringMessageKey(chat, turn, message)
 	if turn == "" {
 		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
 			active, err := activeRunCount(ctx, tx.Client(), chat.AccountID)
@@ -701,7 +709,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 	if err := tx.Delegation.Update().Where(delegation.MessageIDEQ(message), delegation.StatusEQ("pending")).SetTurnID(turn).Exec(ctx); err != nil {
 		return err
 	}
-	return insertEvent(ctx, s.DB, tx, chat.ID, turn, "message", "")
+	return insertEvent(ctx, s.DB, tx, chat.ID, turn, "message", steeringKey)
 }
 
 func removeSubmissions(ctx context.Context, tx *ent.Tx, conversation, key string) error {

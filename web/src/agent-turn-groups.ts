@@ -1,4 +1,4 @@
-import type { ChatMessage } from './rpc/cloud/v1/conversations_pb'
+import type { ChatMessage, Event } from './rpc/cloud/v1/conversations_pb'
 
 export function messageDisplayText(message?: ChatMessage) {
   if (message?.role === 'user' && message.attachment && message.text) return message.text
@@ -19,9 +19,17 @@ function isInput(message: ChatMessage) {
   return message.role === 'user' || message.role === 'channel' || message.role === 'clara'
 }
 
-export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessageSequence: bigint, knownGroups: ReadonlyMap<string, string>) {
+export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessageSequence: bigint, knownGroups: ReadonlyMap<string, string>, events: readonly Event[] = []) {
   const groups: {messages: TurnMessages; id?: string}[] = []
   const linkedTurns = new Map<string, TurnMessages>()
+  const byMessage = new Map<string, string>()
+  const steering = new Map<string, Map<string, ChatMessage[]>>()
+  for (const event of events) {
+    if (event.kind !== 'steer' || !event.text) continue
+    const sends = steering.get(event.turnId) ?? new Map<string, ChatMessage[]>()
+    sends.set(event.text, [])
+    steering.set(event.turnId, sends)
+  }
   let legacy: { messages: TurnMessages; hasReply: boolean } | undefined
 
   for (const message of messages) {
@@ -32,6 +40,12 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
     const groupId = message.turnId || knownGroups.get(message.id)
     if (groupId) {
       legacy = undefined
+      const batch = input && steering.get(message.turnId)?.get(message.sendKey)
+      if (batch) {
+        batch.push(message)
+        byMessage.set(message.id, groupId)
+        continue
+      }
       const group = linkedTurns.get(groupId)
       if (group) {
         group.push(message)
@@ -56,7 +70,6 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
     }
   }
 
-  const byMessage = new Map<string, string>()
   const entries: AgentTurnGroup[] = groups.map(({messages: group, id: groupId}) => {
     const [first] = group
     const input = group.find(message => message.role === 'user') ?? group.find(isInput)
@@ -72,5 +85,5 @@ export function buildAgentTurnGroups(messages: ChatMessage[], branchAfterMessage
       reply: messageDisplayText(assistant ?? attachment).trim(),
     }
   })
-  return { entries, byMessage }
+  return { entries, byMessage, steering }
 }

@@ -46,11 +46,14 @@ func TestLibraryIndexManagement(t *testing.T) {
 		}
 		return page.Files
 	}
-	initial := search("one", "\u4e2d\u6587")
-	if len(initial) != 1 || initial[0].Name != "\u4f7f\u7528\u504f\u597d" || initial[0].Revision != strings.Trim(revision, `"`) || !strings.Contains(initial[0].Snippet, "\u4e2d\u6587") {
+	initial := search("one", "\u4f7f\u7528\u504f\u597d")
+	if len(initial) != 1 || initial[0].Name != "\u4f7f\u7528\u504f\u597d" || initial[0].Revision != strings.Trim(revision, `"`) || initial[0].Snippet != "" {
 		t.Fatalf("unexpected search results: %+v", initial)
 	}
-	if other := search("two", "\u4e2d\u6587"); len(other) != 0 {
+	if hits := search("one", "\u4e2d\u6587"); len(hits) != 0 || !strings.Contains(loaded.Body.String(), "\u4e2d\u6587") {
+		t.Fatalf("unexpected memory body search or read: %+v, %q", hits, loaded.Body.String())
+	}
+	if other := search("two", "\u4f7f\u7528\u504f\u597d"); len(other) != 0 {
 		t.Fatalf("search leaked another account's documents: %+v", other)
 	}
 	for _, update := range []struct {
@@ -68,11 +71,14 @@ func TestLibraryIndexManagement(t *testing.T) {
 	}
 	fixture.request(t, "one", http.MethodPost, file+"&to=/topics/renamed.md", nil, 400)
 	fixture.request(t, "one", http.MethodPost, file+"&to=/renamed.md", nil, 204)
-	if hits := search("one", "unique replacement"); len(hits) != 1 || hits[0].Path != "/renamed.md" || hits[0].Name != "renamed" {
+	if hits := search("one", "renamed"); len(hits) != 1 || hits[0].Path != "/renamed.md" || hits[0].Name != "renamed" {
 		t.Fatalf("search after edit and rename: %+v", hits)
 	}
+	if hits := search("one", "unique replacement"); len(hits) != 0 {
+		t.Fatalf("search returned body-only matches: %+v", hits)
+	}
 	fixture.request(t, "one", http.MethodDelete, root+"/file?path=/renamed.md", nil, 204)
-	if hits := search("one", "replacement"); len(hits) != 0 {
+	if hits := search("one", "renamed"); len(hits) != 0 {
 		t.Fatalf("search returned removed memory: %+v", hits)
 	}
 }

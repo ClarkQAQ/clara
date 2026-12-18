@@ -226,6 +226,12 @@
 .composer:focus-within { border-color: var(--edge); }
 .composer[data-file-drag='true'] { border-color: var(--accent); }
 .composer .composer-field[data-empty]::before { color: var(--muted); }
+.composer-device-error {
+  margin: 0 7px;
+  color: var(--foreground);
+  font-size: var(--interface-size);
+  overflow-wrap: anywhere;
+}
 .cloud-composer-attachments {
   --composer-file-size: clamp(56px, calc(var(--visible-height, 100dvh) * .23), 112px);
   align-content: flex-start;
@@ -585,6 +591,10 @@
 }
 .composer[data-compact='true'] .composer-tools {
   display: contents;
+}
+.composer[data-compact='true'] .composer-device-error {
+  grid-column: 1 / -1;
+  margin-block: 4px;
 }
 .composer[data-compact='true'] .composer-spacer {
   display: none;

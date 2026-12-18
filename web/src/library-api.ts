@@ -3,7 +3,8 @@ import { DisplayError, checkHttpResponse } from './errors'
 import { storageApi } from './storage-sharing-data'
 
 export type ManagedSkill = {
-  id: string; entryId: string; name: string; description: string; path: string; size: number; modifiedAt: number; valid: boolean
+  id: string; entryId: string; name: string; title?: string; description: string; tags?: string[]
+  path: string; size: number; modifiedAt: number; valid: boolean
 }
 export type StickerFile = {
   path: string; directory: boolean; size: number; modifiedAt: number; mime: string

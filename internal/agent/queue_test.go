@@ -13,6 +13,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/db/ent"
+	"clara/internal/db/ent/event"
 	"clara/internal/db/ent/message"
 	"clara/internal/db/ent/run"
 	"clara/internal/db/entstore"
@@ -121,6 +122,42 @@ func finishedRun(t *testing.T, done <-chan error) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("run did not finish")
+	}
+}
+
+func TestSteeringMessageEvents(t *testing.T) {
+	for _, kind := range []string{"ordinary", "clara"} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := t.Context()
+			s := testService(t)
+			chat, err := s.Create(ctx, "one", "", kind == "clara")
+			if err != nil {
+				t.Fatal(err)
+			}
+			first := submitTest(t, s, chat.ID, "first", "steer")
+			if _, err := s.begin(ctx, nextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			queued := submitTest(t, s, chat.ID, "queued", "queue")
+			direct := submitTest(t, s, chat.ID, "direct", "steer")
+			submitTest(t, s, chat.ID, "direct", "steer")
+			if _, err := s.ChangeQueue(ctx, "one", chat.ID, queued.MessageID, "steer", queueTest(t, s, chat.ID).Version); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Send(ctx, "one", chat.ID, "legacy", "", "legacy", "user"); err != nil {
+				t.Fatal(err)
+			}
+			legacy, _ := inputMessageKeys(chat.ID, "user", "legacy", "", false)
+			want := []string{"", direct.MessageID, queued.MessageID, legacy}
+			if kind == "clara" {
+				want = []string{"", "", "", ""}
+			}
+			got, err := s.DB.Event.Query().Where(event.TurnIDEQ(first.TurnID), event.KindEQ("message")).
+				Order(event.ByID()).Unique(false).Select(event.FieldBody).Strings(ctx)
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Fatalf("message events = %q, %v, want %q", got, err, want)
+			}
+		})
 	}
 }
 

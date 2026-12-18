@@ -47,7 +47,7 @@ export function createMessageSpeechCache(): MessageSpeechCache {
 
 export type MessageSpeechPlayer = {
   append(chunk: ArrayBuffer): void
-  finish(): void
+  finish(chunks?: readonly ArrayBuffer[]): void
   stop(): void
 }
 
@@ -61,6 +61,7 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
   const blockBytes = Math.ceil(sampleRate * blockSeconds) * 2
   const pending: {view: DataView; offset: number}[] = []
   const sources = new Set<AudioBufferSourceNode>()
+  let recording: Iterator<ArrayBuffer> | undefined
   let queuedBytes = 0
   let scheduledUntil = 0
   let playing = false
@@ -82,9 +83,23 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
     queuedBytes -= output.length * 2
   }
 
+  function enqueue(chunk: ArrayBuffer) {
+    pending.push({view: new DataView(chunk), offset: 0})
+    queuedBytes += chunk.byteLength
+  }
+
+  function blockReady() {
+    while (recording && queuedBytes < blockBytes) {
+      const chunk = recording.next()
+      if (chunk.done) recording = undefined
+      else enqueue(chunk.value)
+    }
+    return queuedBytes >= blockBytes || (finished && queuedBytes > 0)
+  }
+
   function schedule() {
     if (stopped) return
-    while (queuedBytes >= blockBytes || (finished && queuedBytes > 0)) {
+    while (blockReady()) {
       const sampleCount = Math.min(blockBytes, queuedBytes) / 2
       const now = context.currentTime
       const startsAt = scheduledUntil > now ? scheduledUntil : now + startDelaySeconds
@@ -125,17 +140,18 @@ export function createMessageSpeechPlayer(context: AudioContext, sampleRate: num
     append(chunk) {
       if (stopped) return
       if (queuedBytes + chunk.byteLength > maxPlaybackQueueBytes) throw new DisplayError('语音数据超过播放缓冲区上限')
-      pending.push({view: new DataView(chunk), offset: 0})
-      queuedBytes += chunk.byteLength
+      enqueue(chunk)
       schedule()
     },
-    finish() {
+    finish(chunks) {
       if (stopped) return
+      recording = chunks?.values()
       finished = true
       schedule()
     },
     stop() {
       stopped = true
+      recording = undefined
       pending.length = 0
       queuedBytes = 0
       for (const source of sources) {

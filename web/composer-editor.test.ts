@@ -11,6 +11,7 @@ import {punctuationEdit} from './src/smart-punctuation'
 const skill: InlinePart = {case: 'skill', value: {name: 'Go 项目起步', path: '/writing/go/SKILL.md', entryId: 'go'}}
 const page: InlinePart = {case: 'wiki', value: {spaceId: 'work', pageId: 'intro', title: '介绍'}}
 const chat: InlinePart = {case: 'chat', value: {conversationId: 'one', title: '季度报告'}}
+const device: InlinePart = {case: 'device', value: {kind: 'desktop', id: 'device-1', name: '开发机'}}
 
 function undoEdit(state: EditorState) {
   let result = state
@@ -94,11 +95,24 @@ test('plain text, internal references and malformed clipboard data paste predict
 })
 
 test('pasting into a temporary chat converts only chat references to titles', () => {
-  const parts = [skill, chat, page]
+  const parts = [skill, chat, page, device]
   const clipboard = {getData: (type: string) => type === composerClipboard ? JSON.stringify(parts) : inlineText(parts)}
   expect(clipboardParts(clipboard, true, true)).toEqual(parts)
-  expect(clipboardParts(clipboard, true, false)).toEqual([skill, ...textParts('季度报告'), page])
+  expect(clipboardParts(clipboard, true, false)).toEqual([skill, ...textParts('季度报告'), page, device])
   expect(clipboardParts(clipboard, false)).toEqual(textParts(inlineText(parts)))
+})
+
+test('device mentions replace the search and remain atomic beside other references', () => {
+  const original = composerState(composerFragment(textParts('在 工作')))
+  const menu = startSearch(original, 2, 2, '@', true)!
+  const query = menu.original.apply(menu.original.tr.insertText('@开发'))
+  expect(searchQuery(menu.original, query, menu.trigger)).toBe('开发')
+  const picked = insertParts(menu.original, [device, skill])
+  expect(composerParts(picked.doc.content)).toEqual([...textParts('在 '), device, skill, ...textParts('工作')])
+  expect(picked.selection.from).toBe(4)
+  const removed = picked.apply(picked.tr.delete(2, 3))
+  expect(composerParts(removed.doc.content)).toEqual([...textParts('在 '), skill, ...textParts('工作')])
+  expect(undoEdit(removed).doc.eq(picked.doc)).toBe(true)
 })
 
 test('smart punctuation and undo only affect the text after a reference', () => {

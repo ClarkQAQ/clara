@@ -1,20 +1,47 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import type { LibraryNode } from './src/library-nodes'
 
 async function loadLibrary() {
   const location = Object.getOwnPropertyDescriptor(globalThis, 'location')
   try {
     Object.defineProperty(globalThis, 'location', {configurable: true, value: {origin: 'https://clara.test'}})
-    const {composerFileResults} = await import('./src/composer-library')
+    const {composerFileResults, resolveSelection} = await import('./src/composer-library')
+    const {api} = await import('./src/api')
     const {projectAttachment} = await import('./src/library-nodes')
-    return {composerFileResults, projectAttachment}
+    return {composerFileResults, projectAttachment, resolveSelection, api}
   } finally {
     if (location) Object.defineProperty(globalThis, 'location', location)
     else Reflect.deleteProperty(globalThis, 'location')
   }
 }
 
-const {composerFileResults, projectAttachment} = await loadLibrary()
+const {composerFileResults, projectAttachment, resolveSelection, api} = await loadLibrary()
+
+test('library selections resolve metadata once and preserve order without loading documents', async () => {
+  const resolve = spyOn(api, 'resolveComposerReferences').mockResolvedValue({
+    skills: [{entryId: 's', path: '/mnt/skill-packs/pack/task/SKILL.md', name: '任务'}],
+    wiki: [{spaceId: 'wiki', pageId: '', title: '资料'}, {spaceId: 'wiki', pageId: 'a', title: '目录', description: '索引'}],
+  })
+  const signal = new AbortController().signal
+  const file = {kind: 'file', id: 'f', name: '报告.pdf', path: '/报告.pdf'} as LibraryNode
+  const page = {kind: 'page', id: 'p', spaceId: 'wiki', pageId: 'a'} as LibraryNode
+  try {
+    expect((await resolveSelection([file], signal)).parts).toEqual([])
+    expect(resolve).not.toHaveBeenCalled()
+    const {parts, attachments} = await resolveSelection([page, file, {kind: 'skill', id: 's'},
+      {kind: 'space', id: 'w', spaceId: 'wiki'}, page] as LibraryNode[], signal)
+    expect(resolve).toHaveBeenCalledTimes(1)
+    expect(resolve).toHaveBeenCalledWith({entryIds: ['p', 's', 'w']}, {signal})
+    expect(attachments.map(item => item.name)).toEqual(['报告.pdf'])
+    expect(parts.map(part => part.case)).toEqual(['wiki', 'skill', 'wiki', 'wiki'])
+    expect(parts[0].value).toMatchObject({title: '目录', description: '索引'})
+    expect(parts[2].value).toMatchObject({title: '资料'})
+    await expect(resolveSelection([{kind: 'skill', name: '已删除', id: 'missing'}] as LibraryNode[], signal))
+      .rejects.toThrow('无法引用「已删除」')
+  } finally {
+    resolve.mockRestore()
+  }
+})
 
 test('file search keeps shared files and attachable folders without duplicating other menu sections', () => {
   const nodes = [

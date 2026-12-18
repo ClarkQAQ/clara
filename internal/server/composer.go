@@ -18,6 +18,8 @@ func composerContent(value *v1.ComposerContent) *composer.Content {
 			item.Wiki = &composer.Wiki{SpaceID: wiki.SpaceId, PageID: wiki.PageId, Title: wiki.Title, Description: wiki.Description, SpaceName: wiki.SpaceName}
 		} else if chat := part.GetChat(); chat != nil {
 			item.Chat = &composer.Chat{ConversationID: chat.ConversationId, Title: chat.Title}
+		} else if device := part.GetDevice(); device != nil {
+			item.Device = &composer.Device{Kind: device.Kind, ID: device.Id, Name: device.Name}
 		} else {
 			item.Text = part.GetText()
 		}
@@ -39,10 +41,16 @@ func asComposerContent(content *composer.Content) *v1.ComposerContent {
 			part.Value = &v1.ComposerPart_Wiki{Wiki: &v1.ComposerWiki{SpaceId: wiki.SpaceID, PageId: wiki.PageID, Title: wiki.Title, Description: wiki.Description, SpaceName: wiki.SpaceName}}
 		} else if chat := item.Chat; chat != nil {
 			part.Value = &v1.ComposerPart_Chat{Chat: &v1.ComposerChat{ConversationId: chat.ConversationID, Title: chat.Title}}
+		} else if item.Device != nil {
+			part.Value = &v1.ComposerPart_Device{Device: asComposerDevice(*item.Device)}
 		} else {
 			part.Value = &v1.ComposerPart_Text{Text: item.Text}
 		}
 		value.Parts = append(value.Parts, part)
 	}
 	return value
+}
+
+func asComposerDevice(device composer.Device) *v1.ComposerDevice {
+	return &v1.ComposerDevice{Kind: device.Kind, Id: device.ID, Name: device.Name}
 }

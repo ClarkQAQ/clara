@@ -93,7 +93,9 @@ A member can opt into renewal of a finite term at expiration or automatic top-up
 | Speech recognition | DeepSeek | Per audio hour. Each successful request rounds the reported duration up to whole seconds, including recordings with no transcribed words. |
 | Document recognition | DeepSeek | Per 1,000 pages in successful OCR responses. Reading further pages of the same result is free. |
 
-For DeepSeek, use the API base URL and the key for that instance. For OpenSERP, enter the service URL. For Breeze, configure the HTTP URL, optional WebSocket URL, voice mappings, and generation parameters. Tool charges share the model allowance windows and account balance. Request logs retain the selected channel, rate, quantity, and amount.
+For DeepSeek, use the API base URL and the key for that instance. For OpenSERP, enter the service URL. For Breeze, configure the HTTP URL, voice mappings, and generation parameters. Tool charges share the model allowance windows and account balance. Request logs retain the selected channel, rate, quantity, and amount.
+
+For Breeze message playback, leave the WebSocket URL blank on servers that synthesize speech slower than real time. The WebUI waits for the entire HTTP synthesis to finish before playing. To play audio as it arrives, enter the WebSocket URL explicitly. If the WebSocket connection fails before the first audio sample, Cloud retries over HTTP and the WebUI waits for synthesis to finish.
 
 For [upgrades](upgrades.md#search-speech-and-document-recognition), Cloud no longer reads `WEB_SEARCH_*`, `SPEECH_HTTP_URL`, `SPEECH_WS_URL`, or deployment-wide Breeze settings. For backup transfers, include tool channels with a catalog that refers to them unless the destination already has the referenced instances.
 

@@ -295,25 +295,45 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 // StreamPCM delivers complete mono s16le samples and counts only fully
 // synthesized segments, including when a subsequent segment fails.
 func (c *Client) StreamPCM(ctx context.Context, alias, text string, emit func(sampleRate int, pcm []byte) error) (int64, error) {
+	return c.streamPCM(ctx, alias, text, emit, nil)
+}
+
+// StreamPlayback uses only explicitly configured WebSockets for Breeze and
+// reports whether the listener should wait for successful completion.
+func (c *Client) StreamPlayback(ctx context.Context, alias, text string, emit func(sampleRate int, pcm []byte, waitForCompletion bool) error) (int64, error) {
+	output := func(wait bool) pcmEmitter {
+		return func(rate int, pcm []byte) error {
+			if emit == nil {
+				return nil
+			}
+			return emit(rate, pcm, wait)
+		}
+	}
+	return c.streamPCM(ctx, alias, text, output(false), output(true))
+}
+
+func (c *Client) streamPCM(ctx context.Context, alias, text string, emit, buffered pcmEmitter) (int64, error) {
 	if !c.Enabled() {
 		return 0, ErrNotConfigured
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	send := func(sampleRate int, pcm []byte) error {
-		if err := ctx.Err(); err != nil {
-			return err
+	withContext := func(output pcmEmitter) pcmEmitter {
+		return func(rate int, pcm []byte) error {
+			if err := ctx.Err(); err != nil || output == nil {
+				return err
+			}
+			return output(rate, pcm)
 		}
-		if emit != nil {
-			return emit(sampleRate, pcm)
-		}
-		return nil
 	}
 	switch c.provider {
 	case "deepseek":
-		return c.streamDeepSeek(ctx, alias, text, send)
+		return c.streamDeepSeek(ctx, alias, text, withContext(emit))
 	case "breeze":
-		if _, err := c.synthesizeLive(ctx, alias, text, Options{}, send); err != nil {
+		if buffered != nil {
+			buffered = withContext(buffered)
+		}
+		if _, err := c.synthesizeLive(ctx, alias, text, Options{}, withContext(emit), buffered); err != nil {
 			return 0, err
 		}
 		return characterCount(text), nil
@@ -323,45 +343,39 @@ func (c *Client) StreamPCM(ctx context.Context, alias, text string, emit func(sa
 }
 
 // Retry over HTTP only before the first complete sample reaches the listener.
-func (c *Client) synthesizeLive(ctx context.Context, alias, text string, options Options, emit pcmEmitter) (Result, error) {
-	delivered := false
-	send := func(sampleRate int, chunk []byte) error {
-		delivered = true
-		if emit != nil {
-			return emit(sampleRate, chunk)
-		}
-		return nil
-	}
-	synthesize := func(attempt func(pcmEmitter) (Result, error)) (Result, error) {
-		output := alignedPCM{emit: send}
-		result, err := attempt(output.write)
+func (c *Client) synthesizeLive(ctx context.Context, alias, text string, options Options, emit, buffered pcmEmitter) (Result, error) {
+	var realtimeErr error
+	// File synthesis has no buffered playback callback and keeps WebSocket discovery.
+	if buffered == nil || c.explicitWS != "" {
+		delivered := false
+		output := alignedPCM{emit: func(rate int, pcm []byte) error {
+			delivered = true
+			return emit(rate, pcm)
+		}}
+		result, err := c.synthesizeRealtime(ctx, alias, text, options, output.write)
 		if err == nil {
 			err = output.finish(result.AudioBytes)
 		}
-		return result, err
-	}
-	realtime, realtimeErr := synthesize(func(emit pcmEmitter) (Result, error) {
-		return c.synthesizeRealtime(ctx, alias, text, options, emit)
-	})
-	if realtimeErr == nil && realtime.AudioBytes > 0 {
-		return realtime, nil
-	}
-	if delivered || errors.Is(realtimeErr, ErrNotConfigured) || errors.Is(realtimeErr, ErrUnknownVoice) {
-		return Result{}, realtimeErr
+		if err == nil || delivered || errors.Is(err, ErrNotConfigured) || errors.Is(err, ErrUnknownVoice) {
+			return result, err
+		}
+		realtimeErr = err
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	fallback, fallbackErr := synthesize(func(emit pcmEmitter) (Result, error) {
-		return c.synthesizeHTTP(ctx, alias, text, options, emit)
-	})
-	if fallbackErr != nil {
-		if realtimeErr == nil {
-			return Result{}, fallbackErr
-		}
-		return Result{}, fmt.Errorf("websocket failed: %v; http fallback failed: %w", realtimeErr, fallbackErr)
+	if buffered != nil {
+		emit = buffered
 	}
-	return fallback, nil
+	output := alignedPCM{emit: emit}
+	result, err := c.synthesizeHTTP(ctx, alias, text, options, output.write)
+	if err == nil {
+		err = output.finish(result.AudioBytes)
+	}
+	if err != nil && realtimeErr != nil {
+		return Result{}, fmt.Errorf("websocket failed: %v; http fallback failed: %w", realtimeErr, err)
+	}
+	return result, err
 }
 
 func (c *Client) websocketURL(ctx context.Context) (string, error) {

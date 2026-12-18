@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, streamMessageSpeechRPC } from './api'
 import { DisplayError, reasonMessage } from './errors'
 import { createMessageSpeechPlayer, type MessageSpeechCache, type MessageSpeechPlayer } from './message-speech-audio'
 import { streamMessageSpeech } from './message-speech-stream'
@@ -13,7 +13,6 @@ type SpeechRequest = {
   messageId: string
   controller: AbortController
   player?: MessageSpeechPlayer
-  playing: boolean
 }
 
 export function useMessageSpeech(conversationId: string, cache: MessageSpeechCache, report: (reason: unknown) => void, chatOpen: boolean) {
@@ -89,7 +88,6 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
         const player = createMessageSpeechPlayer(context, rate, {
           started() {
             if (current.current !== request) return
-            request.playing = true
             setActive({messageId, phase: 'playing'})
           },
           ended() {
@@ -103,18 +101,13 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
 
       const cached = cache.get(conversationId, messageId, text, cacheRevision)
       if (cached) {
-        const player = preparePlayer(cached.sampleRate)
-        for (const chunk of cached.chunks) player.append(chunk)
-        player.finish()
+        preparePlayer(cached.sampleRate).finish(cached.chunks)
         return
       }
 
-      const completed = await streamMessageSpeech(conversationId, messageId, signal, {
-        start: preparePlayer,
-        audio: chunk => request.player?.append(chunk),
-      })
+      const frames = streamMessageSpeechRPC({conversationId, messageId}, {signal})
+      const completed = await streamMessageSpeech(frames, signal, preparePlayer)
       if (current.current !== request) return
-      request.player?.finish()
       if (completed) cache.set(conversationId, messageId, text, completed.revision, completed.audio)
     } catch (reason) {
       fail(reason)
@@ -122,13 +115,9 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
   }
 
   function toggle(messageId: string, text: string) {
-    const request = current.current
-    if (request?.messageId === messageId) {
-      if (request.playing) stop()
-      return
-    }
+    if (current.current?.messageId === messageId) return stop()
     release()
-    const next = {messageId, controller: new AbortController(), playing: false}
+    const next = {messageId, controller: new AbortController()}
     current.current = next
     setActive({messageId, phase: 'loading'})
     void play(next, text)

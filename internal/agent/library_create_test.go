@@ -44,7 +44,7 @@ func TestAgentCreatesLibraryEntriesInProject(t *testing.T) {
 		{"mkdir", "space", "project", "Atlas 手册", ""},
 		{"write", "skill", "skill_pack", "brief/SKILL.md", "---\nname: Atlas brief\ndescription: Prepare a brief\n---\nSummarize the launch."},
 		{"copy", "sticker", "sticker_pack", "atlas.png", string(source)},
-		{"write", "page", "space", "pages/发布流程", "# Atlas launch\n\nReview the release.\n"},
+		{"write", "page", "space", "pages/Atlas 发布流程", "# Atlas launch\n\nReview the release.\n"},
 		{"write", "memory", "project", "atlas.md", "Atlas launches on Fridays."},
 	}
 	s.Model = &capturedPromptModel{reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {

@@ -381,17 +381,73 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 	kinds := event.KindIn("tool", "tool.call", "tool.result", "resume", "question", "question.async", "question.answered",
 		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry",
 		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
+	if turns[0].Kind == run.KindOrdinary {
+		kinds = event.Or(kinds, event.KindEQ("message"))
+	}
 	rows, err := events.Where(event.Or(kinds, event.And(event.KindEQ("reasoning.preview"), event.TurnIDIn(running...)),
 		event.And(event.KindEQ("text.delta"), event.TurnIDIn(active...), afterProcessBoundary))).
 		Order(ent.Asc(event.FieldID)).All(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := restoreSteeringKeys(ctx, tx, id, rows); err != nil {
+		return nil, nil, err
+	}
 	var process []*v1.Event
 	for _, row := range rows {
+		if row.Kind == "message" {
+			if row.Body != "" {
+				process = append(process, &v1.Event{Sequence: row.ID, TurnId: row.TurnID, Kind: "steer", Text: row.Body})
+			}
+			continue
+		}
 		process = append(process, asEvent(row))
 	}
 	return result, process, nil
+}
+
+// Older message events omitted the send key. Match whole turns, since a page
+// can start in the middle of a send. Published files also took an event slot.
+func restoreSteeringKeys(ctx context.Context, tx *ent.Tx, id string, rows []*ent.Event) error {
+	sends := make(map[string][]*ent.Event)
+	for _, row := range rows {
+		if row.Kind == "message" {
+			sends[row.TurnID] = append(sends[row.TurnID], row)
+		}
+	}
+	var turns []string
+	for turn, events := range sends {
+		if slices.ContainsFunc(events[1:], func(e *ent.Event) bool { return e.Body == "" }) {
+			turns = append(turns, turn)
+		}
+	}
+	if len(turns) == 0 {
+		return nil
+	}
+	roots, err := tx.Message.Query().Where(message.ConversationIDEQ(id), message.TurnIDIn(turns...), message.SendKeyEQ(""),
+		message.Or(message.RoleIn("user", "channel", "clara", "attachment"), message.And(message.RoleEQ("assistant"), message.AttachmentNotNil()))).
+		Select(message.FieldKey, message.FieldTurnID, message.FieldRole).Order(ent.Asc(message.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	byTurn := make(map[string][]*ent.Message)
+	for _, root := range roots {
+		byTurn[root.TurnID] = append(byTurn[root.TurnID], root)
+	}
+	for turn, batch := range byTurn {
+		events := sends[turn]
+		if !slices.EqualFunc(events, batch, func(e *ent.Event, root *ent.Message) bool {
+			return e.Body == "" || e.Body == root.Key
+		}) {
+			continue
+		}
+		for i, root := range batch {
+			if i > 0 && root.Role != "assistant" && root.Role != "attachment" {
+				events[i].Body = root.Key
+			}
+		}
+	}
+	return nil
 }
 
 func afterProcessBoundary(s *entsql.Selector) {

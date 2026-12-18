@@ -18,8 +18,6 @@ const (
 	FieldNodeID = "node_id"
 	// FieldFavorite holds the string denoting the favorite field in the database.
 	FieldFavorite = "favorite"
-	// FieldOpenedAt holds the string denoting the opened_at field in the database.
-	FieldOpenedAt = "opened_at"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
 	// Table holds the table name of the librarybookmark in the database.
@@ -39,7 +37,6 @@ var Columns = []string{
 	FieldAccountID,
 	FieldNodeID,
 	FieldFavorite,
-	FieldOpenedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -55,8 +52,6 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultFavorite holds the default value on creation for the "favorite" field.
 	DefaultFavorite bool
-	// DefaultOpenedAt holds the default value on creation for the "opened_at" field.
-	DefaultOpenedAt int64
 )
 
 // OrderOption defines the ordering options for the LibraryBookmark queries.
@@ -80,11 +75,6 @@ func ByNodeID(opts ...sql.OrderTermOption) OrderOption {
 // ByFavorite orders the results by the favorite field.
 func ByFavorite(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFavorite, opts...).ToFunc()
-}
-
-// ByOpenedAt orders the results by the opened_at field.
-func ByOpenedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldOpenedAt, opts...).ToFunc()
 }
 
 // ByAccountField orders the results by account field.

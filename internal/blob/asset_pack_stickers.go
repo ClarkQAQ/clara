@@ -171,7 +171,7 @@ func (s *ScopedStore) mergePackStickerTree(ctx context.Context, tx *ent.Tx, owne
 		}
 		if old.id == 0 {
 			created = append(created, entry)
-		} else if err := s.overwriteFile(ctx, tx, entry, true); err != nil {
+		} else if err := s.overwriteFile(ctx, tx, entry, old.header, true); err != nil {
 			return err
 		}
 	}

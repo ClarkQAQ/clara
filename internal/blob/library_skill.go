@@ -284,6 +284,6 @@ func (s *ScopedStore) writeSkillMember(ctx context.Context, tx *ent.Tx, uploads 
 	if err != nil {
 		return err
 	}
-	entry = fileEntry{Entry: Entry{Path: target, Mode: 0644, Modified: now}, digest: &key, text: searchableBytes(data)}
+	entry = fileEntry{Entry: Entry{Path: target, Mode: 0644, Modified: now}, digest: &key, header: documentHeader(data)}
 	return s.createFiles(ctx, tx, owner, []fileEntry{entry})
 }

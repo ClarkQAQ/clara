@@ -1,6 +1,8 @@
 package blob
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io/fs"
@@ -15,6 +17,8 @@ import (
 	"clara/internal/db/ent/wikipage"
 	"clara/internal/db/ent/wikispace"
 	"clara/internal/db/entstore"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
 type libraryLocationKey struct{}
@@ -42,6 +46,19 @@ func libraryMedia(name string) (string, string) {
 	default:
 		return "file", media
 	}
+}
+
+func libraryTitle(node *ent.File) string {
+	if Scope(node.Kind) != Index {
+		return ""
+	}
+	_, title, _, _ := documentMetadata(node.SearchText)
+	return title
+}
+
+func librarySortKey(name string) []byte {
+	order := collate.New(language.Chinese, collate.Numeric, collate.IgnoreCase)
+	return order.KeyFromString(new(collate.Buffer), name)
 }
 
 func (s *ScopedStore) syncLibraryNode(ctx context.Context, client *ent.Client, node *ent.File) error {
@@ -100,7 +117,8 @@ func (s *ScopedStore) syncLibraryNode(ctx context.Context, client *ent.Client, n
 			modified = max(modified, space.UpdatedAt)
 		case len(parts) == 4 && parts[1] == "pages" && parts[3] == "page.md":
 			kind, pageID = "page", parts[2]
-			page, err := client.WikiPage.Query().Where(wikipage.IDEQ(pageID), wikipage.SpaceIDEQ(spaceID)).Only(ctx)
+			page, err := client.WikiPage.Query().Where(wikipage.IDEQ(pageID), wikipage.SpaceIDEQ(spaceID)).
+				Select(wikipage.FieldTitle, wikipage.FieldUpdatedAt).Only(ctx)
 			if ent.IsNotFound(err) {
 				return nil
 			}
@@ -170,13 +188,20 @@ func (s *ScopedStore) syncLibraryNode(ctx context.Context, client *ent.Client, n
 		created = node.ModifiedAt
 	}
 	label = strings.ToValidUTF8(label, "\uFFFD")
-	if node.LibraryName == label && node.LibraryParentID == parentID && node.LibraryKind == kind && node.LibrarySource == source && node.CreatedAt == created && node.ModifiedAt == modified && node.LibrarySpaceID == spaceID && node.LibraryPageID == pageID {
+	sortKey := node.LibrarySortKey
+	if sortKey == nil || node.LibraryName != label || s.kind == Index {
+		sortKey = librarySortKey(cmp.Or(libraryTitle(node), label))
+	}
+	if node.LibraryName == label && bytes.Equal(node.LibrarySortKey, sortKey) && node.LibraryParentID == parentID &&
+		node.LibraryKind == kind && node.LibrarySource == source && node.CreatedAt == created && node.ModifiedAt == modified &&
+		node.LibrarySpaceID == spaceID && node.LibraryPageID == pageID {
 		return nil
 	}
-	err := client.File.UpdateOneID(node.ID).SetLibraryKind(kind).SetLibraryName(label).SetLibrarySource(source).
+	err := client.File.UpdateOneID(node.ID).SetLibraryKind(kind).SetLibraryName(label).SetLibrarySortKey(sortKey).SetLibrarySource(source).
 		SetLibraryParentID(parentID).SetCreatedAt(created).SetModifiedAt(modified).SetLibrarySpaceID(spaceID).SetLibraryPageID(pageID).Exec(ctx)
 	if err == nil {
 		node.LibraryName = label
+		node.LibrarySortKey = sortKey
 		node.LibraryKind = kind
 		node.LibraryParentID = parentID
 		node.LibrarySource = source
@@ -193,10 +218,13 @@ func (s *Store) BackfillLibraryCatalog(ctx context.Context) error {
 	ctx = entstore.WithoutDebugLogging(ctx)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.migrateMetadataSearch(ctx); err != nil {
+		return err
+	}
 	if err := s.db.Write(ctx, func(tx *ent.Tx) error {
 		return tx.File.Update().Where(file.KindEQ(string(Memory)), file.Or(
 			file.LibraryKindNEQ(""), file.LibraryNameNEQ(""), file.LibrarySourceNEQ(""), file.LibraryParentIDNEQ(0),
-		)).SetLibraryKind("").SetLibraryName("").SetLibrarySource("").SetLibraryParentID(0).Exec(ctx)
+		)).SetLibraryKind("").SetLibraryName("").ClearLibrarySortKey().SetLibrarySource("").SetLibraryParentID(0).Exec(ctx)
 	}); err != nil {
 		return err
 	}
@@ -205,9 +233,12 @@ func (s *Store) BackfillLibraryCatalog(ctx context.Context) error {
 		var rows []*ent.File
 		err := s.db.Write(ctx, func(tx *ent.Tx) error {
 			var err error
-			rows, err = tx.File.Query().Where(file.IDGT(after), file.LibraryHiddenEQ(false),
+			rows, err = tx.File.Query().Where(file.IDGT(after),
 				file.KindIn(string(Space), string(Knowledge), string(SkillPacks), string(StickerPacks), string(Index)),
-				file.Or(file.LibraryKindEQ(""), file.LibraryKindIn("space", "page"))).
+				file.Or(
+					file.And(file.LibraryHiddenEQ(false), file.LibraryKindIn("", "space", "page")),
+					file.And(file.LibraryKindNEQ(""), file.LibrarySortKeyIsNil()),
+				)).
 				Order(ent.Asc(file.FieldID)).Limit(fileBatchSize).All(ctx)
 			if err != nil {
 				return err

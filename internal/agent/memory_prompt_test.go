@@ -461,11 +461,14 @@ func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	assertSearch := func(query, path, snippet string) {
+	assertSearch := func(query, path, content string) {
 		t.Helper()
 		page, err := index.SearchIndex(ctx, "one", "/", query, "")
-		if err != nil || len(page.Files) != 1 || page.Files[0].Path != path || !strings.Contains(page.Files[0].Snippet, snippet) {
+		if err != nil || len(page.Files) != 1 || page.Files[0].Path != path || page.Files[0].Snippet != "" {
 			t.Fatalf("search for %q: %+v, %v", query, page, err)
+		}
+		if body, err := index.Read(ctx, "one", path); err != nil || !strings.Contains(string(body), content) {
+			t.Fatalf("read %q: %s, %v", path, body, err)
 		}
 	}
 

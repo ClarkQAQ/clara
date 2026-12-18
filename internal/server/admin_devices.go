@@ -90,6 +90,15 @@ func (s *Server) AdminDeleteSSHKey(ctx context.Context, req *connect.Request[v1.
 	return response(&v1.DeleteSSHKeyResponse{}, s.rpcError(ctx, err))
 }
 
+func (s *Server) AdminRenameDesktopDevice(ctx context.Context, req *connect.Request[v1.AdminRenameDesktopDeviceRequest]) (*connect.Response[v1.RenameDesktopDeviceResponse], error) {
+	ctx, err := s.deviceAdmin(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Devices.RenameDesktop(ctx, req.Msg.AccountId, req.Msg.Id, req.Msg.Name)
+	return response(&v1.RenameDesktopDeviceResponse{}, s.rpcError(ctx, err))
+}
+
 func (s *Server) AdminSetDesktopDeviceEnabled(ctx context.Context, req *connect.Request[v1.AdminSetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
 	ctx, err := s.deviceAdmin(ctx, req.Header())
 	if err != nil {

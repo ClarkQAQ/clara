@@ -30,6 +30,7 @@ import { useErrorReporter } from './error-provider'
 import { ConfirmAction, Dialog } from './dialog'
 import { downloadPack, isPackKind, uploadLibraryZip } from './library-api'
 import { FileSelectionActions, useFileDeletion } from './library-file-selection'
+import { categories, libraryEntriesQuery, sortOptions, useLibraryPreferences, type LibraryCategory } from './library-filters'
 import { libraryFileID } from './library-id'
 import { LibraryShareDialog, RemoveLibraryShareDialog, libraryShareLabel } from './library-share'
 import { CreateMemoryDialog } from './memory-editor'
@@ -58,10 +59,6 @@ type NodeList = { entries: LibraryNode[]; nextCursor: string }
 
 type ManagedNode = LibraryNode & { canCopy?: boolean; canMove?: boolean; canRename?: boolean; canDelete?: boolean }
 type Relocation = { mode: 'copy' | 'move'; node: LibraryNode } | { mode: 'move-selection'; nodes: LibraryNode[] }
-
-const categories = [
-  ['spaces', '空间'], ['skills', '技能'], ['stickers', '贴纸'], ['memory', '记忆'], ['media', '媒体'], ['documents', '文档'],
-] as const
 
 const sourceOptions: [string, string, ReactNode?][] = [
   ['', '所有来源'],
@@ -157,7 +154,7 @@ export function LibraryBrowser({
   trash,
   openShared,
   accountId,
-  initialCategory = '',
+  initialCategory,
   initialFolder = '',
   startChat,
 }: {
@@ -165,7 +162,7 @@ export function LibraryBrowser({
   trash: () => void
   openShared: () => void
   accountId?: string
-  initialCategory?: string
+  initialCategory?: LibraryCategory
   initialFolder?: string
   startChat: (selection: ComposerLibrarySelection) => void
 }) {
@@ -174,10 +171,9 @@ export function LibraryBrowser({
   const { timezone } = usePreferences()
   const [trail, setTrail] = useState<LibraryNode[]>([])
   const parent = trail.at(-1)
-  const [view, setView] = useState(initialCategory ? 'all' : 'recommended')
-  const [category, setCategory] = useState(initialCategory)
-  const layoutKey = 'clara:library-layout:' + (accountId ?? '')
-  const [layout, setLayout] = useState(() => localStorage.getItem(layoutKey) === 'grid' ? 'grid' : 'list')
+  const [view, setView] = useState<'all' | 'favorites'>('all')
+  const favorites = !parent && view === 'favorites'
+  const { category, setCategory, sort, setSort, layout, changeLayout } = useLibraryPreferences(accountId, initialCategory)
   const [q, setQ] = useState('')
   const [owner, setOwner] = useState('')
   const [source, setSource] = useState('')
@@ -208,13 +204,7 @@ export function LibraryBrowser({
   const results = useRef<HTMLDivElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
   const refresh = () => setRevision((n) => n + 1)
-  const query = new URLSearchParams()
-  query.set('parentId', parent?.id || 'root')
-  if (q.trim()) query.set('q', q.trim())
-  if (!parent) query.set('category', category || 'all')
-  if (owner) query.set('owner', owner)
-  if (source) query.set('source', source)
-  if (!parent && view !== 'all' && (view !== 'recommended' || !q.trim())) query.set('view', view)
+  const query = libraryEntriesQuery({ parent, category, sort, favorites, q, owner, source })
   const key = query.toString()
   const list = !restoringFolder && loaded?.key === key ? loaded : undefined
   const firstError = !restoringFolder && issue?.key === key ? issue.message : ''
@@ -284,19 +274,14 @@ export function LibraryBrowser({
     setOwner('')
     setSource('')
   }
-  function rootView(next: string) {
+  function rootView(next: 'all' | 'favorites') {
     enterFolder([])
-    setCategory('')
     setView(next)
     dismissToolbarMenu(true)
   }
-  function selectTab(id: string) {
-    setView(id === 'recommended' ? id : 'all')
-    setCategory(id === 'recommended' || id === 'all' ? '' : id)
-  }
-  function changeLayout(next: 'grid' | 'list') {
-    setLayout(next)
-    localStorage.setItem(layoutKey, next)
+  function selectTab(id: LibraryCategory) {
+    setView('all')
+    setCategory(id)
   }
   function clearSelection() {
     selection.clear()
@@ -553,7 +538,7 @@ export function LibraryBrowser({
       },
     },
   ]
-  const filterGroup = (options: [string, string, ReactNode?][], value: string, select: (id: string) => void): SidebarMenuItem[] =>
+  const filterGroup = <T extends string>(options: readonly (readonly [T, string, ReactNode?])[], value: T, select: (id: T) => void): SidebarMenuItem[] =>
     options.map(([id, label, icon]) => ({
       id: id || 'all',
       label,
@@ -580,8 +565,6 @@ export function LibraryBrowser({
     if (restoreFocus) toolbarMenu?.anchor.focus({preventScroll: true})
     setToolbarMenu(undefined)
   }
-  const tabs = [['recommended', '推荐'], ['all', '全部'], ...categories]
-  const tab = category || (view !== 'favorites' ? view : '')
   return (
     <section className="node-browser workspace-page" onKeyDown={event => {
       if (!selecting || selection.busy || chat.busy || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
@@ -591,7 +574,7 @@ export function LibraryBrowser({
       event.preventDefault()
       clearSelection()
     }}>
-      {(parent || view === 'favorites') && <WorkspaceBreadcrumbs items={[
+      {(parent || favorites) && <WorkspaceBreadcrumbs items={[
         { id: 'root', label: '资料空间', renderLink: label => <button type="button" onClick={() => rootView('all')}>{label}</button> },
         ...(parent ? trail.map((item, index) => ({
           id: item.id, label: item.name,
@@ -599,8 +582,8 @@ export function LibraryBrowser({
         })) : [{ id: 'favorites', label: '收藏' }]),
       ]} />}
       <WorkspacePageHeader heading={<>
-        <h1>{parent?.name || (view === 'favorites' ? '收藏' : '资料空间')}</h1>
-        {!restoringFolder && !parent && view !== 'favorites' && <LibraryStorageUsage revision={revision} />}
+        <h1>{parent?.name || (favorites ? '收藏' : '资料空间')}</h1>
+        {!restoringFolder && !parent && !favorites && <LibraryStorageUsage revision={revision} />}
       </>} actions={<>
         <WorkspacePageSearch aria-label="搜索资料空间" value={q} onChange={(e) => setQ(e.target.value)} />
         {writable && (
@@ -641,18 +624,16 @@ export function LibraryBrowser({
         }}
       />
       <div className="node-controls">
-        {!parent && (
-          <div className="node-tabs" role="group" aria-label="资源分类">
-            {tabs.map(([id, label]) => (
-              <button type="button" key={id} aria-pressed={tab === id} onClick={() => selectTab(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="node-tabs" role="group" aria-label="资源分类">
+          {categories.map(([id, label]) => (
+            <button type="button" key={id} aria-pressed={!favorites && category === id} onClick={() => selectTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="node-view-tools">
           <TooltipButton className="icon" label="筛选" aria-haspopup="menu"
-            aria-expanded={toolbarMenu?.type === 'filter'} data-filtered={!!(owner || source || view === 'favorites') || undefined}
+            aria-expanded={toolbarMenu?.type === 'filter'} data-filtered={!!(owner || source || favorites) || undefined}
             onClick={(e) => toggleMenu('filter', e.currentTarget)}><ListFilter /></TooltipButton>
           <div className="node-layout-switch" role="group" aria-label="显示方式">
             <TooltipButton className="icon" label="网格视图" aria-pressed={layout === 'grid'}
@@ -666,7 +647,10 @@ export function LibraryBrowser({
         close={() => setToolbarMenu(undefined)} items={createItems} />}
       {toolbarMenu?.type === 'filter' && <SidebarMenu anchor={toolbarMenu.anchor} align="end" label="筛选"
         className="node-filter-menu" clipWithin=".node-browser" close={() => setToolbarMenu(undefined)}
-        items={filterItems} groups={[{label: '来源', items: filterGroup(sourceOptions, source, setSource)}]} footerItems={filterLinks} />}
+        items={filterItems} groups={[
+          {label: '来源', items: filterGroup(sourceOptions, source, setSource)},
+          {label: '排序方式', items: filterGroup(sortOptions, sort, setSort)},
+        ]} footerItems={filterLinks} />}
       <div className="node-results" data-layout={layout} ref={results}>
         {firstError ? (
           <p role="alert">
@@ -715,7 +699,7 @@ export function LibraryBrowser({
                       <TooltipButton className="icon" label={(node.favorite ? '取消收藏 ' : '收藏 ') + title}
                         aria-pressed={node.favorite} onClick={() => {
                           void changeFavorite(node).then(() => {
-                            if (view === 'favorites') refresh()
+                            if (favorites) refresh()
                             else setLoaded((current) => current?.key === key ? {
                               ...current,
                               entries: current.entries.map((entry) => entry.id === node.id ? { ...entry, favorite: !node.favorite } : entry),
@@ -733,7 +717,7 @@ export function LibraryBrowser({
             ) : (
               <div className="node-empty">
                 <Folder />
-                <p>{q.trim() || category || owner || source ? '没有匹配的条目' : view === 'favorites' ? '暂无收藏' : '暂无条目'}</p>
+                <p>{q.trim() || (!favorites && category !== 'all') || owner || source ? '没有匹配的条目' : favorites ? '暂无收藏' : '暂无条目'}</p>
               </div>
             )}
             {list.nextCursor && <div className="node-continuation">
@@ -863,7 +847,7 @@ function LibraryDestination({
   useEffect(() => {
     const controller = new AbortController()
     if (wiki && spaceId)
-      void libraryJSON<LibraryNode>('entry', { spaceId, navigation: '1' }, { signal: controller.signal })
+      void libraryJSON<LibraryNode>('entry', { spaceId }, { signal: controller.signal })
         .then((space) => {
           if (!controller.signal.aborted) setTrail([space])
         })

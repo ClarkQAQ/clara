@@ -1569,6 +1569,7 @@ var (
 		{Name: "id", Type: field.TypeInt64, Increment: true},
 		{Name: "device_id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
+		{Name: "custom_name", Type: field.TypeString, Default: ""},
 		{Name: "last_seen_at", Type: field.TypeInt64},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "account_id", Type: field.TypeString},
@@ -1581,7 +1582,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "desktop_devices_accounts_desktop_devices",
-				Columns:    []*schema.Column{DesktopDevicesColumns[5]},
+				Columns:    []*schema.Column{DesktopDevicesColumns[6]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1590,7 +1591,7 @@ var (
 			{
 				Name:    "desktopdevice_account_id_device_id",
 				Unique:  true,
-				Columns: []*schema.Column{DesktopDevicesColumns[5], DesktopDevicesColumns[1]},
+				Columns: []*schema.Column{DesktopDevicesColumns[6], DesktopDevicesColumns[1]},
 			},
 		},
 	}
@@ -1788,6 +1789,7 @@ var (
 		{Name: "library_kind", Type: field.TypeString, Default: ""},
 		{Name: "library_source", Type: field.TypeString, Default: ""},
 		{Name: "library_name", Type: field.TypeString, Default: ""},
+		{Name: "library_sort_key", Type: field.TypeBytes, Nullable: true},
 		{Name: "library_parent_id", Type: field.TypeInt64, Default: 0},
 		{Name: "library_space_id", Type: field.TypeString, Default: ""},
 		{Name: "library_page_id", Type: field.TypeString, Default: ""},
@@ -1816,13 +1818,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "files_accounts_files",
-				Columns:    []*schema.Column{FilesColumns[23]},
+				Columns:    []*schema.Column{FilesColumns[24]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "files_blobs_files",
-				Columns:    []*schema.Column{FilesColumns[24]},
+				Columns:    []*schema.Column{FilesColumns[25]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1831,37 +1833,37 @@ var (
 			{
 				Name:    "file_account_id_kind_path_hash",
 				Unique:  true,
-				Columns: []*schema.Column{FilesColumns[23], FilesColumns[2], FilesColumns[19]},
+				Columns: []*schema.Column{FilesColumns[24], FilesColumns[2], FilesColumns[20]},
 			},
 			{
 				Name:    "file_account_id_library_parent_id_library_name",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[23], FilesColumns[6], FilesColumns[5]},
+				Columns: []*schema.Column{FilesColumns[24], FilesColumns[7], FilesColumns[5]},
 			},
 			{
 				Name:    "file_account_id_library_kind_library_source_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[23], FilesColumns[3], FilesColumns[4], FilesColumns[14], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[24], FilesColumns[3], FilesColumns[4], FilesColumns[15], FilesColumns[0]},
 			},
 			{
 				Name:    "files_digest",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[24]},
+				Columns: []*schema.Column{FilesColumns[25]},
 			},
 			{
 				Name:    "file_search_indexed_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[18], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[19], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_kind_modified_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[23], FilesColumns[2], FilesColumns[14], FilesColumns[0]},
+				Columns: []*schema.Column{FilesColumns[24], FilesColumns[2], FilesColumns[15], FilesColumns[0]},
 			},
 			{
 				Name:    "file_account_id_kind_origin_conversation_id",
 				Unique:  false,
-				Columns: []*schema.Column{FilesColumns[23], FilesColumns[2], FilesColumns[20]},
+				Columns: []*schema.Column{FilesColumns[24], FilesColumns[2], FilesColumns[21]},
 			},
 		},
 	}
@@ -1898,11 +1900,9 @@ var (
 		{Name: "name", Type: field.TypeString},
 		{Name: "description", Type: field.TypeString},
 		{Name: "tags", Type: field.TypeString},
-		{Name: "body", Type: field.TypeString},
 		{Name: "search_name", Type: field.TypeString},
 		{Name: "search_description", Type: field.TypeString},
 		{Name: "search_tags", Type: field.TypeString},
-		{Name: "search_body", Type: field.TypeString},
 		{Name: "digest", Type: field.TypeString, Unique: true},
 	}
 	// IndexDocumentsTable holds the schema information for the "index_documents" table.
@@ -1913,7 +1913,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "index_documents_blobs_index_documents",
-				Columns:    []*schema.Column{IndexDocumentsColumns[9]},
+				Columns:    []*schema.Column{IndexDocumentsColumns[7]},
 				RefColumns: []*schema.Column{BlobsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1924,6 +1924,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "conversation_files_migrated", Type: field.TypeBool, Default: false},
 		{Name: "file_public_ids_migrated", Type: field.TypeBool, Default: false},
+		{Name: "metadata_search_migrated", Type: field.TypeBool, Default: false},
 		{Name: "billing_currency", Type: field.TypeString, Default: ""},
 	}
 	// InstallationsTable holds the schema information for the "installations" table.
@@ -1937,7 +1938,6 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "node_id", Type: field.TypeInt64},
 		{Name: "favorite", Type: field.TypeBool, Default: false},
-		{Name: "opened_at", Type: field.TypeInt64, Default: 0},
 		{Name: "account_id", Type: field.TypeString},
 	}
 	// LibraryBookmarksTable holds the schema information for the "library_bookmarks" table.
@@ -1948,7 +1948,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "library_bookmarks_accounts_account",
-				Columns:    []*schema.Column{LibraryBookmarksColumns[4]},
+				Columns:    []*schema.Column{LibraryBookmarksColumns[3]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1957,17 +1957,12 @@ var (
 			{
 				Name:    "librarybookmark_account_id_node_id",
 				Unique:  true,
-				Columns: []*schema.Column{LibraryBookmarksColumns[4], LibraryBookmarksColumns[1]},
+				Columns: []*schema.Column{LibraryBookmarksColumns[3], LibraryBookmarksColumns[1]},
 			},
 			{
 				Name:    "librarybookmark_account_id_favorite_node_id",
 				Unique:  false,
-				Columns: []*schema.Column{LibraryBookmarksColumns[4], LibraryBookmarksColumns[2], LibraryBookmarksColumns[1]},
-			},
-			{
-				Name:    "librarybookmark_account_id_opened_at",
-				Unique:  false,
-				Columns: []*schema.Column{LibraryBookmarksColumns[4], LibraryBookmarksColumns[3]},
+				Columns: []*schema.Column{LibraryBookmarksColumns[3], LibraryBookmarksColumns[2], LibraryBookmarksColumns[1]},
 			},
 		},
 	}
@@ -3647,7 +3642,6 @@ var (
 	WikiSearchDocumentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "title_key", Type: field.TypeString},
-		{Name: "body", Type: field.TypeString, Size: 2147483647},
 		{Name: "page_id", Type: field.TypeString},
 	}
 	// WikiSearchDocumentsTable holds the schema information for the "wiki_search_documents" table.
@@ -3658,7 +3652,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "wiki_search_documents_wiki_pages_page",
-				Columns:    []*schema.Column{WikiSearchDocumentsColumns[3]},
+				Columns:    []*schema.Column{WikiSearchDocumentsColumns[2]},
 				RefColumns: []*schema.Column{WikiPagesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -3667,7 +3661,7 @@ var (
 			{
 				Name:    "wikisearchdocument_page_id",
 				Unique:  true,
-				Columns: []*schema.Column{WikiSearchDocumentsColumns[3]},
+				Columns: []*schema.Column{WikiSearchDocumentsColumns[2]},
 			},
 		},
 	}

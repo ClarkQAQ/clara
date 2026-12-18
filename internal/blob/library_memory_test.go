@@ -128,11 +128,10 @@ func TestLibraryMemorySaveUpdatesBothIndexes(t *testing.T) {
 	if err != nil || updated.Entry.ID != created.Entry.ID || updated.Entry.Path != created.Entry.Path || updated.Revision == current.Revision {
 		t.Fatalf("update memory: %+v, %v", updated, err)
 	}
-	for _, term := range []string{"Newtitle", "Newdescription", "newtag", "newbody", "Olddescription", "oldtag", "oldbody"} {
-		want := 0
-		if strings.HasPrefix(strings.ToLower(term), "new") {
-			want = 1
-		}
+	for term, want := range map[string]int{
+		"Newtitle": 1, "Newdescription": 1, "newtag": 1, "newbody": 0,
+		"Olddescription": 0, "oldtag": 0, "oldbody": 0,
+	} {
 		indexHits, err := index.SearchIndex(ctx, "one", "/", term, "")
 		if err != nil || len(indexHits.Files) != want {
 			t.Fatalf("index search %q, want %d: %+v, %v", term, want, indexHits, err)

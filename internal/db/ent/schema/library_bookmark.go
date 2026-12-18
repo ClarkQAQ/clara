@@ -15,7 +15,6 @@ func (LibraryBookmark) Fields() []ent.Field {
 		field.String("account_id").Immutable(),
 		field.Int64("node_id").Immutable(),
 		field.Bool("favorite").Default(false),
-		field.Int64("opened_at").Default(0),
 	}
 }
 
@@ -29,6 +28,5 @@ func (LibraryBookmark) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("account_id", "node_id").Unique(),
 		index.Fields("account_id", "favorite", "node_id"),
-		index.Fields("account_id", "opened_at"),
 	}
 }

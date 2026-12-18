@@ -56,7 +56,7 @@ func (s *ScopedStore) patchMeta(ctx context.Context, tx *ent.Tx, account, name s
 	if err != nil {
 		return Entry{}, err
 	}
-	if err := s.updateNodeIndex(ctx, tx, item); err != nil {
+	if err := s.updateNodeIndex(ctx, tx, item, true); err != nil {
 		return Entry{}, err
 	}
 	previous, _ := encodeMeta(current.Meta)

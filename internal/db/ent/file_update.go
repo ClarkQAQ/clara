@@ -122,6 +122,18 @@ func (_u *FileUpdate) SetNillableLibraryName(v *string) *FileUpdate {
 	return _u
 }
 
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (_u *FileUpdate) SetLibrarySortKey(v []byte) *FileUpdate {
+	_u.mutation.SetLibrarySortKey(v)
+	return _u
+}
+
+// ClearLibrarySortKey clears the value of the "library_sort_key" field.
+func (_u *FileUpdate) ClearLibrarySortKey() *FileUpdate {
+	_u.mutation.ClearLibrarySortKey()
+	return _u
+}
+
 // SetLibraryParentID sets the "library_parent_id" field.
 func (_u *FileUpdate) SetLibraryParentID(v int64) *FileUpdate {
 	_u.mutation.ResetLibraryParentID()
@@ -525,6 +537,12 @@ func (_u *FileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.LibraryName(); ok {
 		_spec.SetField(file.FieldLibraryName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.LibrarySortKey(); ok {
+		_spec.SetField(file.FieldLibrarySortKey, field.TypeBytes, value)
+	}
+	if _u.mutation.LibrarySortKeyCleared() {
+		_spec.ClearField(file.FieldLibrarySortKey, field.TypeBytes)
+	}
 	if value, ok := _u.mutation.LibraryParentID(); ok {
 		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
 	}
@@ -766,6 +784,18 @@ func (_u *FileUpdateOne) SetNillableLibraryName(v *string) *FileUpdateOne {
 	if v != nil {
 		_u.SetLibraryName(*v)
 	}
+	return _u
+}
+
+// SetLibrarySortKey sets the "library_sort_key" field.
+func (_u *FileUpdateOne) SetLibrarySortKey(v []byte) *FileUpdateOne {
+	_u.mutation.SetLibrarySortKey(v)
+	return _u
+}
+
+// ClearLibrarySortKey clears the value of the "library_sort_key" field.
+func (_u *FileUpdateOne) ClearLibrarySortKey() *FileUpdateOne {
+	_u.mutation.ClearLibrarySortKey()
 	return _u
 }
 
@@ -1201,6 +1231,12 @@ func (_u *FileUpdateOne) sqlSave(ctx context.Context) (_node *File, err error) {
 	}
 	if value, ok := _u.mutation.LibraryName(); ok {
 		_spec.SetField(file.FieldLibraryName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.LibrarySortKey(); ok {
+		_spec.SetField(file.FieldLibrarySortKey, field.TypeBytes, value)
+	}
+	if _u.mutation.LibrarySortKeyCleared() {
+		_spec.ClearField(file.FieldLibrarySortKey, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.LibraryParentID(); ok {
 		_spec.SetField(file.FieldLibraryParentID, field.TypeInt64, value)
