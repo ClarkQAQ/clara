@@ -32,6 +32,8 @@ const (
 	FieldTopic = "topic"
 	// FieldReadAt holds the string denoting the read_at field in the database.
 	FieldReadAt = "read_at"
+	// FieldReadByClara holds the string denoting the read_by_clara field in the database.
+	FieldReadByClara = "read_by_clara"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// FieldPayloadDigest holds the string denoting the payload_digest field in the database.
@@ -75,6 +77,7 @@ var Columns = []string{
 	FieldRawJSON,
 	FieldTopic,
 	FieldReadAt,
+	FieldReadByClara,
 	FieldDeletedAt,
 	FieldPayloadDigest,
 }
@@ -156,6 +159,11 @@ func ByTopic(opts ...sql.OrderTermOption) OrderOption {
 // ByReadAt orders the results by the read_at field.
 func ByReadAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReadAt, opts...).ToFunc()
+}
+
+// ByReadByClara orders the results by the read_by_clara field.
+func ByReadByClara(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReadByClara, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.

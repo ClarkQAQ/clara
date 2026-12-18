@@ -99,8 +99,9 @@ func (s *Service) CommitAutomationIMAPPoll(ctx context.Context, poll AutomationI
 			}
 			message := AutomationMessage{
 				ID: id.New("automation_message"), From: mail.From, Subject: mail.Subject, Body: mail.Body, BodyStatus: mail.BodyStatus,
+				RawJSON: string(body),
 			}
-			if err := insertAutomationMessage(ctx, tx, rule, key, "an IMAP email", string(body), message); err != nil {
+			if err := insertAutomationMessage(ctx, tx, rule, key, message); err != nil {
 				return err
 			}
 		}

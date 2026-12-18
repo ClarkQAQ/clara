@@ -443,6 +443,7 @@ var (
 		{Name: "raw_json", Type: field.TypeString},
 		{Name: "topic", Type: field.TypeString, Default: ""},
 		{Name: "read_at", Type: field.TypeInt64, Default: 0},
+		{Name: "read_by_clara", Type: field.TypeBool, Nullable: true},
 		{Name: "deleted_at", Type: field.TypeInt64, Default: 0},
 		{Name: "payload_digest", Type: field.TypeBytes},
 		{Name: "automation_id", Type: field.TypeString},
@@ -456,13 +457,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "automation_messages_automations_automation_messages",
-				Columns:    []*schema.Column{AutomationMessagesColumns[11]},
+				Columns:    []*schema.Column{AutomationMessagesColumns[12]},
 				RefColumns: []*schema.Column{AutomationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "automation_messages_automation_runs_automation_messages",
-				Columns:    []*schema.Column{AutomationMessagesColumns[12]},
+				Columns:    []*schema.Column{AutomationMessagesColumns[13]},
 				RefColumns: []*schema.Column{AutomationRunsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -471,7 +472,7 @@ var (
 			{
 				Name:    "automation_message_order",
 				Unique:  false,
-				Columns: []*schema.Column{AutomationMessagesColumns[11], AutomationMessagesColumns[0]},
+				Columns: []*schema.Column{AutomationMessagesColumns[12], AutomationMessagesColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						AutomationMessagesColumns[0].Name: true,
@@ -482,7 +483,7 @@ var (
 			{
 				Name:    "automationmessage_automation_id_source_key",
 				Unique:  true,
-				Columns: []*schema.Column{AutomationMessagesColumns[11], AutomationMessagesColumns[1]},
+				Columns: []*schema.Column{AutomationMessagesColumns[12], AutomationMessagesColumns[1]},
 			},
 		},
 	}

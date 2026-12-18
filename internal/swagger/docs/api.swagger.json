@@ -8467,7 +8467,7 @@
         },
         "readByClara": {
           "type": "boolean",
-          "description": "Whether the personal Agent has read this message into a run checkpoint."
+          "description": "Whether the personal Agent has successfully read the message content."
         }
       },
       "description": "AutomationMessage contains a message in an automation inbox and its delivery state."

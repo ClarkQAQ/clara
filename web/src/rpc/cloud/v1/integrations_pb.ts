@@ -283,7 +283,7 @@ export type AutomationMessage = Message<"cloud.v1.AutomationMessage"> & {
   readAt: bigint;
 
   /**
-   * Whether the personal Agent has read this message into a run checkpoint.
+   * Whether the personal Agent has successfully read the message content.
    *
    * @generated from field: bool read_by_clara = 11;
    */

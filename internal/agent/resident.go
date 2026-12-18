@@ -206,6 +206,7 @@ func (r *ResidentRuntime) messagingTools(j job, cwd func() string) []tool.Tool {
 	return []tool.Tool{
 		r.service.manageTool(j),
 		r.sendTool(j, cwd), r.reactionTool(j), r.channelsTool(j.account),
+		r.service.inboxReadTool(j.account),
 		r.service.tickSubscriptionsTool(j.account),
 	}
 }

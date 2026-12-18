@@ -2,7 +2,6 @@ package agent
 
 import (
 	"bytes"
-	"clara/internal/apperror"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -13,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"clara/internal/agent/prompts"
+	"clara/internal/apperror"
 	"clara/internal/db/ent"
 	"clara/internal/db/ent/automation"
 	"clara/internal/db/ent/automationmessage"
@@ -161,7 +160,7 @@ func (s *Service) ReceiveAutomationInbox(ctx context.Context, automationID, toke
 		if err != nil {
 			return err
 		}
-		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, sourceKey, "the HTTP inbox", automationInboxMessage(body))
+		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, sourceKey, automationInboxMessage(body))
 		return err
 	})
 	if err != nil {
@@ -207,7 +206,7 @@ func (s *Service) AddAutomationMessage(ctx context.Context, account, automationI
 		if err := RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
-		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, "manual:"+requestID, "a manually added inbox message", message)
+		messageID, err = queueAutomationInboxMessage(ctx, tx, rule, "manual:"+requestID, message)
 		return err
 	})
 	if err != nil {
@@ -228,7 +227,7 @@ func validAutomationRequestID(key string) bool {
 	return true
 }
 
-func queueAutomationInboxMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automation, sourceKey, source string, message AutomationMessage) (string, error) {
+func queueAutomationInboxMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automation, sourceKey string, message AutomationMessage) (string, error) {
 	if sourceKey != "" {
 		previous, err := tx.AutomationMessage.Query().Where(automationmessage.AutomationIDEQ(rule.ID), automationmessage.SourceKeyEQ(sourceKey)).Only(ctx)
 		if err == nil {
@@ -249,7 +248,7 @@ func queueAutomationInboxMessage(ctx context.Context, tx *ent.Tx, rule *ent.Auto
 	if sourceKey == "" {
 		sourceKey = "generated:" + message.ID
 	}
-	err := insertAutomationMessage(ctx, tx, rule, sourceKey, source, message.RawJSON, message)
+	err := insertAutomationMessage(ctx, tx, rule, sourceKey, message)
 	return message.ID, err
 }
 
@@ -264,20 +263,15 @@ func automationInboxMessage(body string) AutomationMessage {
 	return message
 }
 
-func insertAutomationMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automation, sourceKey, source, payload string, message AutomationMessage) error {
-	instruction, err := prompts.Render("automation-input", struct {
-		Task, Source string
-	}{Task: rule.Prompt, Source: source})
-	if err != nil {
-		return err
-	}
+func insertAutomationMessage(ctx context.Context, tx *ent.Tx, rule *ent.Automation, sourceKey string, message AutomationMessage) error {
 	if err := tx.AutomationRun.Create().SetID(message.ID).SetAutomationID(rule.ID).SetAccountID(rule.AccountID).
-		SetPrompt(instruction + "\n" + payload).SetScheduledAt(now()).Exec(ctx); err != nil {
+		SetPrompt(rule.Prompt).SetScheduledAt(now()).Exec(ctx); err != nil {
 		return err
 	}
 	return tx.AutomationMessage.Create().SetRunID(message.ID).SetAutomationID(rule.ID).SetSourceKey(sourceKey).
 		SetSender(message.From).SetSubject(message.Subject).SetTopic(message.Topic).SetBody(message.Body).
-		SetBodyStatus(message.BodyStatus).SetRawJSON(message.RawJSON).SetPayloadDigest(automationPayloadDigest(nil, payload)).Exec(ctx)
+		SetBodyStatus(message.BodyStatus).SetRawJSON(message.RawJSON).SetReadByClara(false).
+		SetPayloadDigest(automationPayloadDigest(nil, message.RawJSON)).Exec(ctx)
 }
 
 func automationPayloadDigest(saved []byte, payload string) []byte {
@@ -306,42 +300,59 @@ func (s *Service) ListAutomationMessages(ctx context.Context, account, automatio
 		if err != nil {
 			return err
 		}
-		read := make(map[string]bool, len(rows))
-		resident, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
+		if err := loadLegacyInboxReceipts(ctx, tx, account, rows); err != nil {
 			return err
-		}
-		if resident != nil && len(rows) > 0 {
-			prefix := resident.ConversationID + ":automation:"
-			keys := make([]string, 0, 2*len(rows))
-			runByKey := make(map[string]string, 2*len(rows))
-			for _, row := range rows {
-				legacy := prefix + row.RunID
-				current := id.Derive("event", "resident", legacy)
-				keys = append(keys, legacy, current)
-				runByKey[legacy], runByKey[current] = row.RunID, row.RunID
-			}
-			events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(resident.ID), residentevent.KindEQ("automation"),
-				residentevent.DeliveredEQ(true), residentevent.KeyIn(keys...)).Select(residentevent.FieldKey).Strings(ctx)
-			if err != nil {
-				return err
-			}
-			for _, key := range events {
-				read[runByKey[key]] = true
-			}
 		}
 		messages = make([]AutomationMessage, 0, len(rows))
 		for _, row := range rows {
 			run := row.Edges.Run
+			raw := row.RawJSON
+			if inboxSource(row.SourceKey) == "imap" {
+				raw = ""
+			}
 			messages = append(messages, AutomationMessage{
 				ID: row.RunID, From: row.Sender, Subject: row.Subject, Topic: row.Topic, Body: row.Body, BodyStatus: row.BodyStatus,
-				RawJSON: row.RawJSON, Cursor: row.ID, ReceivedAt: run.ScheduledAt, ReadAt: row.ReadAt,
-				Delivered: run.Delivered, ReadByClara: read[row.RunID],
+				RawJSON: raw, Cursor: row.ID, ReceivedAt: run.ScheduledAt, ReadAt: row.ReadAt,
+				Delivered: run.Delivered, ReadByClara: row.ReadByClara != nil && *row.ReadByClara,
 			})
 		}
 		return nil
 	})
 	return messages, err
+}
+
+// Older messages carried their content in the event and have no tool receipt.
+func loadLegacyInboxReceipts(ctx context.Context, tx *ent.Tx, account string, rows []*ent.AutomationMessage) error {
+	var legacy []*ent.AutomationMessage
+	for _, row := range rows {
+		if row.ReadByClara == nil {
+			legacy = append(legacy, row)
+		}
+	}
+	if len(legacy) == 0 {
+		return nil
+	}
+	resident, err := tx.ResidentAgent.Query().Where(residentagent.AccountIDEQ(account)).Only(ctx)
+	if err != nil {
+		return ent.MaskNotFound(err)
+	}
+	keys := make([]string, 0, 2*len(legacy))
+	byKey := make(map[string]*ent.AutomationMessage, 2*len(legacy))
+	for _, row := range legacy {
+		key := resident.ConversationID + ":automation:" + row.RunID
+		current := id.Derive("event", "resident", key)
+		keys = append(keys, key, current)
+		byKey[key], byKey[current] = row, row
+	}
+	events, err := tx.ResidentEvent.Query().Where(residentevent.AgentIDEQ(resident.ID), residentevent.KindEQ("automation"),
+		residentevent.DeliveredEQ(true), residentevent.KeyIn(keys...)).Select(residentevent.FieldKey).Strings(ctx)
+	if err != nil {
+		return err
+	}
+	for _, key := range events {
+		byKey[key].ReadByClara = new(true)
+	}
+	return nil
 }
 
 func (s *Service) CheckAutomationMessageAccess(ctx context.Context, account, automationID, messageID string) error {

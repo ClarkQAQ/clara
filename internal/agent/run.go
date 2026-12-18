@@ -640,6 +640,10 @@ func pendingRunInputs(ctx context.Context, client *ent.Client, j job, root strin
 		for _, event := range events {
 			row := pendingRunInput{ID: event.Key, Role: event.Kind, Body: event.Body,
 				ChannelID: "internal", CreatedAt: event.CreatedAt, ResidentEventID: event.ID}
+			if event.Kind == AutomationInbox {
+				// The notice already carries the inbox ID. Keep the event key internal.
+				row.ChannelID = ""
+			}
 			if event.MessageID != "" {
 				source, err := replyMessage(ctx, client, j.conversation, event.MessageID)
 				if err != nil && !ent.IsNotFound(err) {

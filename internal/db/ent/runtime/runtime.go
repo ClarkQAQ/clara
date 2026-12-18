@@ -370,11 +370,11 @@ func init() {
 	// automationmessage.DefaultReadAt holds the default value on creation for the read_at field.
 	automationmessage.DefaultReadAt = automationmessageDescReadAt.Default.(int64)
 	// automationmessageDescDeletedAt is the schema descriptor for deleted_at field.
-	automationmessageDescDeletedAt := automationmessageFields[11].Descriptor()
+	automationmessageDescDeletedAt := automationmessageFields[12].Descriptor()
 	// automationmessage.DefaultDeletedAt holds the default value on creation for the deleted_at field.
 	automationmessage.DefaultDeletedAt = automationmessageDescDeletedAt.Default.(int64)
 	// automationmessageDescPayloadDigest is the schema descriptor for payload_digest field.
-	automationmessageDescPayloadDigest := automationmessageFields[12].Descriptor()
+	automationmessageDescPayloadDigest := automationmessageFields[13].Descriptor()
 	// automationmessage.DefaultPayloadDigest holds the default value on creation for the payload_digest field.
 	automationmessage.DefaultPayloadDigest = automationmessageDescPayloadDigest.Default.([]byte)
 	automationrunFields := schema.AutomationRun{}.Fields()

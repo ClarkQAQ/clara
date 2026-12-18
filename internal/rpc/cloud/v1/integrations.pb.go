@@ -395,7 +395,7 @@ type AutomationMessage struct {
 	//
 	// Deprecated: Marked as deprecated in cloud/v1/integrations.proto.
 	ReadAt int64 `protobuf:"varint,10,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
-	// Whether the personal Agent has read this message into a run checkpoint.
+	// Whether the personal Agent has successfully read the message content.
 	ReadByClara   bool `protobuf:"varint,11,opt,name=read_by_clara,json=readByClara,proto3" json:"read_by_clara,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

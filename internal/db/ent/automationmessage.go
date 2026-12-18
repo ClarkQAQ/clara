@@ -38,6 +38,8 @@ type AutomationMessage struct {
 	Topic string `json:"topic,omitempty"`
 	// ReadAt holds the value of the "read_at" field.
 	ReadAt int64 `json:"read_at,omitempty"`
+	// ReadByClara holds the value of the "read_by_clara" field.
+	ReadByClara *bool `json:"read_by_clara,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt int64 `json:"deleted_at,omitempty"`
 	// PayloadDigest holds the value of the "payload_digest" field.
@@ -88,6 +90,8 @@ func (*AutomationMessage) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case automationmessage.FieldPayloadDigest:
 			values[i] = new([]byte)
+		case automationmessage.FieldReadByClara:
+			values[i] = new(sql.NullBool)
 		case automationmessage.FieldID, automationmessage.FieldReadAt, automationmessage.FieldDeletedAt:
 			values[i] = new(sql.NullInt64)
 		case automationmessage.FieldRunID, automationmessage.FieldAutomationID, automationmessage.FieldSourceKey, automationmessage.FieldSender, automationmessage.FieldSubject, automationmessage.FieldBody, automationmessage.FieldBodyStatus, automationmessage.FieldRawJSON, automationmessage.FieldTopic:
@@ -172,6 +176,13 @@ func (_m *AutomationMessage) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field read_at", values[i])
 			} else if value.Valid {
 				_m.ReadAt = value.Int64
+			}
+		case automationmessage.FieldReadByClara:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field read_by_clara", values[i])
+			} else if value.Valid {
+				_m.ReadByClara = new(bool)
+				*_m.ReadByClara = value.Bool
 			}
 		case automationmessage.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -260,6 +271,11 @@ func (_m *AutomationMessage) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("read_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ReadAt))
+	builder.WriteString(", ")
+	if v := _m.ReadByClara; v != nil {
+		builder.WriteString("read_by_clara=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("deleted_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DeletedAt))
