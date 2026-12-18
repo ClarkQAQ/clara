@@ -24480,6 +24480,8 @@ type BlobMutation struct {
 	addchecksum            *int64
 	size                   *int64
 	addsize                *int64
+	created_at             *int64
+	addcreated_at          *int64
 	touched_at             *int64
 	addtouched_at          *int64
 	clearedFields          map[string]struct{}
@@ -24713,6 +24715,62 @@ func (m *BlobMutation) AddedSize() (r int64, exists bool) {
 func (m *BlobMutation) ResetSize() {
 	m.size = nil
 	m.addsize = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *BlobMutation) SetCreatedAt(i int64) {
+	m.created_at = &i
+	m.addcreated_at = nil
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *BlobMutation) CreatedAt() (r int64, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Blob entity.
+// If the Blob object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobMutation) OldCreatedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// AddCreatedAt adds i to the "created_at" field.
+func (m *BlobMutation) AddCreatedAt(i int64) {
+	if m.addcreated_at != nil {
+		*m.addcreated_at += i
+	} else {
+		m.addcreated_at = &i
+	}
+}
+
+// AddedCreatedAt returns the value that was added to the "created_at" field in this mutation.
+func (m *BlobMutation) AddedCreatedAt() (r int64, exists bool) {
+	v := m.addcreated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *BlobMutation) ResetCreatedAt() {
+	m.created_at = nil
+	m.addcreated_at = nil
 }
 
 // SetTouchedAt sets the "touched_at" field.
@@ -25006,12 +25064,15 @@ func (m *BlobMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BlobMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 4)
 	if m.checksum != nil {
 		fields = append(fields, blob.FieldChecksum)
 	}
 	if m.size != nil {
 		fields = append(fields, blob.FieldSize)
+	}
+	if m.created_at != nil {
+		fields = append(fields, blob.FieldCreatedAt)
 	}
 	if m.touched_at != nil {
 		fields = append(fields, blob.FieldTouchedAt)
@@ -25028,6 +25089,8 @@ func (m *BlobMutation) Field(name string) (ent.Value, bool) {
 		return m.Checksum()
 	case blob.FieldSize:
 		return m.Size()
+	case blob.FieldCreatedAt:
+		return m.CreatedAt()
 	case blob.FieldTouchedAt:
 		return m.TouchedAt()
 	}
@@ -25043,6 +25106,8 @@ func (m *BlobMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldChecksum(ctx)
 	case blob.FieldSize:
 		return m.OldSize(ctx)
+	case blob.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
 	case blob.FieldTouchedAt:
 		return m.OldTouchedAt(ctx)
 	}
@@ -25068,6 +25133,13 @@ func (m *BlobMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSize(v)
 		return nil
+	case blob.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
 	case blob.FieldTouchedAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -25089,6 +25161,9 @@ func (m *BlobMutation) AddedFields() []string {
 	if m.addsize != nil {
 		fields = append(fields, blob.FieldSize)
 	}
+	if m.addcreated_at != nil {
+		fields = append(fields, blob.FieldCreatedAt)
+	}
 	if m.addtouched_at != nil {
 		fields = append(fields, blob.FieldTouchedAt)
 	}
@@ -25104,6 +25179,8 @@ func (m *BlobMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedChecksum()
 	case blob.FieldSize:
 		return m.AddedSize()
+	case blob.FieldCreatedAt:
+		return m.AddedCreatedAt()
 	case blob.FieldTouchedAt:
 		return m.AddedTouchedAt()
 	}
@@ -25128,6 +25205,13 @@ func (m *BlobMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSize(v)
+		return nil
+	case blob.FieldCreatedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCreatedAt(v)
 		return nil
 	case blob.FieldTouchedAt:
 		v, ok := value.(int64)
@@ -25168,6 +25252,9 @@ func (m *BlobMutation) ResetField(name string) error {
 		return nil
 	case blob.FieldSize:
 		m.ResetSize()
+		return nil
+	case blob.FieldCreatedAt:
+		m.ResetCreatedAt()
 		return nil
 	case blob.FieldTouchedAt:
 		m.ResetTouchedAt()

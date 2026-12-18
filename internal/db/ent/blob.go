@@ -21,6 +21,8 @@ type Blob struct {
 	Checksum int64 `json:"checksum,omitempty"`
 	// Size holds the value of the "size" field.
 	Size int64 `json:"size,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt int64 `json:"created_at,omitempty"`
 	// TouchedAt holds the value of the "touched_at" field.
 	TouchedAt int64 `json:"touched_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -87,7 +89,7 @@ func (*Blob) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case blob.FieldChecksum, blob.FieldSize, blob.FieldTouchedAt:
+		case blob.FieldChecksum, blob.FieldSize, blob.FieldCreatedAt, blob.FieldTouchedAt:
 			values[i] = new(sql.NullInt64)
 		case blob.FieldID:
 			values[i] = new(sql.NullString)
@@ -123,6 +125,12 @@ func (_m *Blob) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field size", values[i])
 			} else if value.Valid {
 				_m.Size = value.Int64
+			}
+		case blob.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Int64
 			}
 		case blob.FieldTouchedAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -191,6 +199,9 @@ func (_m *Blob) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("size=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Size))
+	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CreatedAt))
 	builder.WriteString(", ")
 	builder.WriteString("touched_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TouchedAt))

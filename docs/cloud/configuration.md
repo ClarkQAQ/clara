@@ -16,6 +16,12 @@ Disabling heartbeats stops new scheduled checks and checks triggered by follows.
 
 ## Blob storage
 
+- Open **Administration → Blob file management** (`/admin/blobs`) to find objects by digest prefix or reference status, preview or download content, and inspect the accounts and paths that reference each object. The account list includes files in trash. Sharing access alone does not count as a reference.
+
+  Sort by size, creation time, or last use in either direction. Last use tracks writes, reuse, and reference releases. Reading a file leaves this time unchanged. Objects created before creation tracking show an unknown creation time and sort last by creation time.
+
+  Permanent deletion applies across all accounts. Review the impact and confirm a second time for referenced objects. Deleting a Wiki page document also removes its attachments, comments, and revisions. Deleting `space.md` clears only the home page body. Deleting `SKILL.md` removes that skill's directory and preserves the rest of the pack. If storage cleanup fails, the reference changes have already committed. Retry the failed objects from the result dialog.
+
 - `BLOB_BACKEND=localfs` stores objects under `DATA_ROOT/blobs`. Blob storage is independent of the database. Migrate existing objects before switching blob backends.
 
   With `BLOB_BACKEND=s3fs`, set `S3_BUCKET`, `S3_ACCESS_KEY_ID`, and `S3_SECRET_ACCESS_KEY`. Use a dedicated `S3_PREFIX` per deployment. `S3_REGION` defaults to `us-east-1`. Set the signing region required by your provider. An empty `S3_ENDPOINT` uses the Amazon S3 regional endpoint. A custom endpoint uses path-style addressing. AWS S3 credentials require `s3:ListBucket` on the bucket and `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` on the object prefix.

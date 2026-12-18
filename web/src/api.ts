@@ -172,6 +172,12 @@ export async function prepareFilePreview(path: string, signal?: AbortSignal) {
 
 export type FilePreviewGrant = Awaited<ReturnType<typeof prepareFilePreview>>
 
+export async function prepareAdminBlob(digest: string, preview: boolean, signal?: AbortSignal) {
+  const grant = await api.adminCreateBlobDownload({digest, preview}, {signal})
+  return {name: grant.name, contentType: grant.contentType, revision: digest,
+    size: Number(grant.size), expiresAt: Number(grant.expiresAt), url: sameOriginURL(grant.url).href}
+}
+
 export async function readResource(target: TransferTarget, signal?: AbortSignal) {
   const grant = await prepareDownload(target, 'read', signal)
   const response = await fetch(sameOriginURL(grant.url), {signal, credentials: 'omit'})
@@ -185,9 +191,13 @@ export async function readResource(target: TransferTarget, signal?: AbortSignal)
 
 export async function downloadResource(target: TransferTarget) {
   const grant = await prepareDownload(target, 'download')
+  downloadURL(grant.url, target.name)
+}
+
+export function downloadURL(url: string, name = '') {
   const link = document.createElement('a')
-  link.href = sameOriginURL(grant.url).href
-  link.download = target.name ?? ''
+  link.href = sameOriginURL(url).href
+  link.download = name
   link.click()
 }
 

@@ -38,6 +38,12 @@ func TestLegacyBlobReusedBySHA512Writer(t *testing.T) {
 	if body, err := store.Read(ctx, "one", "/legacy.txt"); err != nil || string(body) != string(legacyBody) {
 		t.Fatalf("legacy content = %q, error = %v", body, err)
 	}
+	if row := database.Blob.GetX(ctx, legacy); row.CreatedAt != 0 {
+		t.Fatalf("reuse changed unknown creation time to %d", row.CreatedAt)
+	}
+	if content, err := store.AdminContent(ctx, legacy, ""); err != nil || content.Path != "legacy.txt" || content.Revision != legacy {
+		t.Fatalf("legacy download = %+v, error = %v", content, err)
+	}
 	newBody := []byte("new content")
 	if err := store.WriteIfMatch(ctx, "one", "/legacy.txt", newBody, 0600, false, legacy); err != nil {
 		t.Fatal(err)

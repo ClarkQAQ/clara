@@ -3066,6 +3066,91 @@ Authorization: Bearer {{token}}
 
 {}
 
+### AdminListBlobs
+# AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
+# digestPrefix (string)
+# referenced (optional bool)
+# sort (cloud.v1.AdminBlobSort)
+# ascending (bool)
+# cursor (string)
+# @name AdminListBlobs
+POST {{host}}/cloud.v1.CloudService/AdminListBlobs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digestPrefix": "<digestPrefix>",
+  "sort": "ADMIN_BLOB_SORT_CREATED_AT",
+  "ascending": false,
+  "cursor": "<cursor>"
+}
+
+### AdminListBlobReferences
+# AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
+# digest (string)
+# cursor (string)
+# @name AdminListBlobReferences
+POST {{host}}/cloud.v1.CloudService/AdminListBlobReferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digest": "<digest>",
+  "cursor": "<cursor>"
+}
+
+### AdminCreateBlobDownload
+# AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
+# digest (string)
+# preview (bool)
+# @name AdminCreateBlobDownload
+POST {{host}}/cloud.v1.CloudService/AdminCreateBlobDownload
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digest": "<digest>",
+  "preview": false
+}
+
+### AdminPreviewBlobDeletion
+# AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
+# digests (repeated string)
+# @name AdminPreviewBlobDeletion
+POST {{host}}/cloud.v1.CloudService/AdminPreviewBlobDeletion
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digests": []
+}
+
+### AdminDeleteBlobs
+# AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
+# digests (repeated string)
+# revision (string)
+# confirmReferences (bool)
+# @name AdminDeleteBlobs
+POST {{host}}/cloud.v1.CloudService/AdminDeleteBlobs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digests": [],
+  "revision": "<revision>",
+  "confirmReferences": false
+}
+
 ### GetRuntimeSettings
 # GetRuntimeSettings reads current runtime settings and their revision.
 # Requires administrator privileges.

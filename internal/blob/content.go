@@ -178,7 +178,7 @@ func (s *storage) putBlobSource(ctx context.Context, tx *ent.Tx, source contentS
 	case existing.SHA512 != source.SHA512:
 		return "", fmt.Errorf("blob content differs from its digest")
 	}
-	err = tx.Blob.Create().SetID(key).SetChecksum(int64(source.crc)).SetSize(source.Size).SetTouchedAt(now).
+	err = tx.Blob.Create().SetID(key).SetChecksum(int64(source.crc)).SetSize(source.Size).SetCreatedAt(now).SetTouchedAt(now).
 		OnConflictColumns("digest").UpdateTouchedAt().Exec(ctx)
 	return key, err
 }

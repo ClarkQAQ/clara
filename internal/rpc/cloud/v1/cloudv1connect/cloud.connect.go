@@ -508,6 +508,21 @@ const (
 	// CloudServiceGetDiagnosticsProcedure is the fully-qualified name of the CloudService's
 	// GetDiagnostics RPC.
 	CloudServiceGetDiagnosticsProcedure = "/cloud.v1.CloudService/GetDiagnostics"
+	// CloudServiceAdminListBlobsProcedure is the fully-qualified name of the CloudService's
+	// AdminListBlobs RPC.
+	CloudServiceAdminListBlobsProcedure = "/cloud.v1.CloudService/AdminListBlobs"
+	// CloudServiceAdminListBlobReferencesProcedure is the fully-qualified name of the CloudService's
+	// AdminListBlobReferences RPC.
+	CloudServiceAdminListBlobReferencesProcedure = "/cloud.v1.CloudService/AdminListBlobReferences"
+	// CloudServiceAdminCreateBlobDownloadProcedure is the fully-qualified name of the CloudService's
+	// AdminCreateBlobDownload RPC.
+	CloudServiceAdminCreateBlobDownloadProcedure = "/cloud.v1.CloudService/AdminCreateBlobDownload"
+	// CloudServiceAdminPreviewBlobDeletionProcedure is the fully-qualified name of the CloudService's
+	// AdminPreviewBlobDeletion RPC.
+	CloudServiceAdminPreviewBlobDeletionProcedure = "/cloud.v1.CloudService/AdminPreviewBlobDeletion"
+	// CloudServiceAdminDeleteBlobsProcedure is the fully-qualified name of the CloudService's
+	// AdminDeleteBlobs RPC.
+	CloudServiceAdminDeleteBlobsProcedure = "/cloud.v1.CloudService/AdminDeleteBlobs"
 	// CloudServiceGetRuntimeSettingsProcedure is the fully-qualified name of the CloudService's
 	// GetRuntimeSettings RPC.
 	CloudServiceGetRuntimeSettingsProcedure = "/cloud.v1.CloudService/GetRuntimeSettings"
@@ -1011,6 +1026,16 @@ type CloudServiceClient interface {
 	//
 	// Requires administrator privileges.
 	GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error)
+	// AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
+	AdminListBlobs(context.Context, *connect.Request[v1.AdminListBlobsRequest]) (*connect.Response[v1.AdminListBlobsResponse], error)
+	// AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
+	AdminListBlobReferences(context.Context, *connect.Request[v1.AdminListBlobReferencesRequest]) (*connect.Response[v1.AdminListBlobReferencesResponse], error)
+	// AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
+	AdminCreateBlobDownload(context.Context, *connect.Request[v1.AdminCreateBlobDownloadRequest]) (*connect.Response[v1.AdminCreateBlobDownloadResponse], error)
+	// AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
+	AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error)
+	// AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
+	AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error)
 	// GetRuntimeSettings reads current runtime settings and their revision.
 	//
 	// Requires administrator privileges.
@@ -2181,6 +2206,36 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("GetDiagnostics")),
 			connect.WithClientOptions(opts...),
 		),
+		adminListBlobs: connect.NewClient[v1.AdminListBlobsRequest, v1.AdminListBlobsResponse](
+			httpClient,
+			baseURL+CloudServiceAdminListBlobsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminListBlobs")),
+			connect.WithClientOptions(opts...),
+		),
+		adminListBlobReferences: connect.NewClient[v1.AdminListBlobReferencesRequest, v1.AdminListBlobReferencesResponse](
+			httpClient,
+			baseURL+CloudServiceAdminListBlobReferencesProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminListBlobReferences")),
+			connect.WithClientOptions(opts...),
+		),
+		adminCreateBlobDownload: connect.NewClient[v1.AdminCreateBlobDownloadRequest, v1.AdminCreateBlobDownloadResponse](
+			httpClient,
+			baseURL+CloudServiceAdminCreateBlobDownloadProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminCreateBlobDownload")),
+			connect.WithClientOptions(opts...),
+		),
+		adminPreviewBlobDeletion: connect.NewClient[v1.AdminPreviewBlobDeletionRequest, v1.AdminPreviewBlobDeletionResponse](
+			httpClient,
+			baseURL+CloudServiceAdminPreviewBlobDeletionProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminPreviewBlobDeletion")),
+			connect.WithClientOptions(opts...),
+		),
+		adminDeleteBlobs: connect.NewClient[v1.AdminDeleteBlobsRequest, v1.AdminDeleteBlobsResponse](
+			httpClient,
+			baseURL+CloudServiceAdminDeleteBlobsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteBlobs")),
+			connect.WithClientOptions(opts...),
+		),
 		getRuntimeSettings: connect.NewClient[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse](
 			httpClient,
 			baseURL+CloudServiceGetRuntimeSettingsProcedure,
@@ -2593,6 +2648,11 @@ type cloudServiceClient struct {
 	startWeChat                          *connect.Client[v1.StartWeChatRequest, v1.StartWeChatResponse]
 	checkWeChat                          *connect.Client[v1.CheckWeChatRequest, v1.CheckWeChatResponse]
 	getDiagnostics                       *connect.Client[v1.GetDiagnosticsRequest, v1.GetDiagnosticsResponse]
+	adminListBlobs                       *connect.Client[v1.AdminListBlobsRequest, v1.AdminListBlobsResponse]
+	adminListBlobReferences              *connect.Client[v1.AdminListBlobReferencesRequest, v1.AdminListBlobReferencesResponse]
+	adminCreateBlobDownload              *connect.Client[v1.AdminCreateBlobDownloadRequest, v1.AdminCreateBlobDownloadResponse]
+	adminPreviewBlobDeletion             *connect.Client[v1.AdminPreviewBlobDeletionRequest, v1.AdminPreviewBlobDeletionResponse]
+	adminDeleteBlobs                     *connect.Client[v1.AdminDeleteBlobsRequest, v1.AdminDeleteBlobsResponse]
 	getRuntimeSettings                   *connect.Client[v1.GetRuntimeSettingsRequest, v1.GetRuntimeSettingsResponse]
 	updateRuntimeSettings                *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
 	getAdminAccount                      *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
@@ -3475,6 +3535,31 @@ func (c *cloudServiceClient) GetDiagnostics(ctx context.Context, req *connect.Re
 	return c.getDiagnostics.CallUnary(ctx, req)
 }
 
+// AdminListBlobs calls cloud.v1.CloudService.AdminListBlobs.
+func (c *cloudServiceClient) AdminListBlobs(ctx context.Context, req *connect.Request[v1.AdminListBlobsRequest]) (*connect.Response[v1.AdminListBlobsResponse], error) {
+	return c.adminListBlobs.CallUnary(ctx, req)
+}
+
+// AdminListBlobReferences calls cloud.v1.CloudService.AdminListBlobReferences.
+func (c *cloudServiceClient) AdminListBlobReferences(ctx context.Context, req *connect.Request[v1.AdminListBlobReferencesRequest]) (*connect.Response[v1.AdminListBlobReferencesResponse], error) {
+	return c.adminListBlobReferences.CallUnary(ctx, req)
+}
+
+// AdminCreateBlobDownload calls cloud.v1.CloudService.AdminCreateBlobDownload.
+func (c *cloudServiceClient) AdminCreateBlobDownload(ctx context.Context, req *connect.Request[v1.AdminCreateBlobDownloadRequest]) (*connect.Response[v1.AdminCreateBlobDownloadResponse], error) {
+	return c.adminCreateBlobDownload.CallUnary(ctx, req)
+}
+
+// AdminPreviewBlobDeletion calls cloud.v1.CloudService.AdminPreviewBlobDeletion.
+func (c *cloudServiceClient) AdminPreviewBlobDeletion(ctx context.Context, req *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error) {
+	return c.adminPreviewBlobDeletion.CallUnary(ctx, req)
+}
+
+// AdminDeleteBlobs calls cloud.v1.CloudService.AdminDeleteBlobs.
+func (c *cloudServiceClient) AdminDeleteBlobs(ctx context.Context, req *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error) {
+	return c.adminDeleteBlobs.CallUnary(ctx, req)
+}
+
 // GetRuntimeSettings calls cloud.v1.CloudService.GetRuntimeSettings.
 func (c *cloudServiceClient) GetRuntimeSettings(ctx context.Context, req *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {
 	return c.getRuntimeSettings.CallUnary(ctx, req)
@@ -4056,6 +4141,16 @@ type CloudServiceHandler interface {
 	//
 	// Requires administrator privileges.
 	GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error)
+	// AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
+	AdminListBlobs(context.Context, *connect.Request[v1.AdminListBlobsRequest]) (*connect.Response[v1.AdminListBlobsResponse], error)
+	// AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
+	AdminListBlobReferences(context.Context, *connect.Request[v1.AdminListBlobReferencesRequest]) (*connect.Response[v1.AdminListBlobReferencesResponse], error)
+	// AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
+	AdminCreateBlobDownload(context.Context, *connect.Request[v1.AdminCreateBlobDownloadRequest]) (*connect.Response[v1.AdminCreateBlobDownloadResponse], error)
+	// AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
+	AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error)
+	// AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
+	AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error)
 	// GetRuntimeSettings reads current runtime settings and their revision.
 	//
 	// Requires administrator privileges.
@@ -5222,6 +5317,36 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("GetDiagnostics")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceAdminListBlobsHandler := connect.NewUnaryHandler(
+		CloudServiceAdminListBlobsProcedure,
+		svc.AdminListBlobs,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminListBlobs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminListBlobReferencesHandler := connect.NewUnaryHandler(
+		CloudServiceAdminListBlobReferencesProcedure,
+		svc.AdminListBlobReferences,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminListBlobReferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminCreateBlobDownloadHandler := connect.NewUnaryHandler(
+		CloudServiceAdminCreateBlobDownloadProcedure,
+		svc.AdminCreateBlobDownload,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminCreateBlobDownload")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminPreviewBlobDeletionHandler := connect.NewUnaryHandler(
+		CloudServiceAdminPreviewBlobDeletionProcedure,
+		svc.AdminPreviewBlobDeletion,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminPreviewBlobDeletion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminDeleteBlobsHandler := connect.NewUnaryHandler(
+		CloudServiceAdminDeleteBlobsProcedure,
+		svc.AdminDeleteBlobs,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminDeleteBlobs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceGetRuntimeSettingsHandler := connect.NewUnaryHandler(
 		CloudServiceGetRuntimeSettingsProcedure,
 		svc.GetRuntimeSettings,
@@ -5798,6 +5923,16 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceCheckWeChatHandler.ServeHTTP(w, r)
 		case CloudServiceGetDiagnosticsProcedure:
 			cloudServiceGetDiagnosticsHandler.ServeHTTP(w, r)
+		case CloudServiceAdminListBlobsProcedure:
+			cloudServiceAdminListBlobsHandler.ServeHTTP(w, r)
+		case CloudServiceAdminListBlobReferencesProcedure:
+			cloudServiceAdminListBlobReferencesHandler.ServeHTTP(w, r)
+		case CloudServiceAdminCreateBlobDownloadProcedure:
+			cloudServiceAdminCreateBlobDownloadHandler.ServeHTTP(w, r)
+		case CloudServiceAdminPreviewBlobDeletionProcedure:
+			cloudServiceAdminPreviewBlobDeletionHandler.ServeHTTP(w, r)
+		case CloudServiceAdminDeleteBlobsProcedure:
+			cloudServiceAdminDeleteBlobsHandler.ServeHTTP(w, r)
 		case CloudServiceGetRuntimeSettingsProcedure:
 			cloudServiceGetRuntimeSettingsHandler.ServeHTTP(w, r)
 		case CloudServiceUpdateRuntimeSettingsProcedure:
@@ -6553,6 +6688,26 @@ func (UnimplementedCloudServiceHandler) CheckWeChat(context.Context, *connect.Re
 
 func (UnimplementedCloudServiceHandler) GetDiagnostics(context.Context, *connect.Request[v1.GetDiagnosticsRequest]) (*connect.Response[v1.GetDiagnosticsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetDiagnostics is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminListBlobs(context.Context, *connect.Request[v1.AdminListBlobsRequest]) (*connect.Response[v1.AdminListBlobsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminListBlobs is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminListBlobReferences(context.Context, *connect.Request[v1.AdminListBlobReferencesRequest]) (*connect.Response[v1.AdminListBlobReferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminListBlobReferences is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminCreateBlobDownload(context.Context, *connect.Request[v1.AdminCreateBlobDownloadRequest]) (*connect.Response[v1.AdminCreateBlobDownloadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminCreateBlobDownload is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminPreviewBlobDeletion is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminDeleteBlobs is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) GetRuntimeSettings(context.Context, *connect.Request[v1.GetRuntimeSettingsRequest]) (*connect.Response[v1.GetRuntimeSettingsResponse], error) {

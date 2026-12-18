@@ -36,7 +36,7 @@ describe('direct page routes', () => {
   test('model feedback and logs share a section, audit belongs to system', () => {
     expect(adminNavGroups.map(group => group.items.map(([key]) => key))).toEqual([
       ['accounts'], ['channels', 'models', 'toolChannels', 'requests', 'feedback'],
-      ['subscriptions', 'balances', 'redemptionCodes', 'orders'], ['settings', 'backup', 'diagnostics', 'audit'],
+      ['subscriptions', 'balances', 'redemptionCodes', 'orders'], ['settings', 'blobs', 'backup', 'diagnostics', 'audit'],
     ])
     expect(adminNavGroups[1].items.map(([, label]) => label)).toEqual(['渠道管理', '模型管理', '工具管理', '请求日志', '回复评价'])
   })
@@ -57,6 +57,8 @@ describe('direct page routes', () => {
     expect(knowledgeRoute(knowledgePath({view: 'trash'}))).toEqual({view: 'trash'})
     expect(adminSection(adminPath('diagnostics') + '/')).toBe('diagnostics')
     expect(adminSection(adminPath('backup') + '/')).toBe('backup')
+    expect(adminSection('/admin/blobs')).toBe('blobs')
+    expect(isManagementPath('/admin/blobs')).toBe(true)
 
     for (const path of ['/', '/reminders/calendar', '/reminders/calendar/', '/admin', '/admin/diagnostics', '/admin/backup', '/spaces', page]) {
       expect(isAppPage(path)).toBe(true)

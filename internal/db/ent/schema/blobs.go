@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 )
 
 type Blob struct {
@@ -21,7 +22,16 @@ func (Blob) Fields() []ent.Field {
 		field.String("id").StorageKey("digest").NotEmpty(),
 		field.Int64("checksum"),
 		field.Int64("size"),
+		field.Int64("created_at").Default(0).Immutable(),
 		field.Int64("touched_at"),
+	}
+}
+
+func (Blob) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("created_at", "id"),
+		index.Fields("touched_at", "id"),
+		index.Fields("size", "id"),
 	}
 }
 

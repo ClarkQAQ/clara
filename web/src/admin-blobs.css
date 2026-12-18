@@ -1,0 +1,42 @@
+.admin-blob-file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-blob-file small {
+  font-family: var(--mono, monospace);
+  font-size: var(--code-size);
+}
+
+@container admin-list (min-width: 61rem) {
+  [data-admin='blobs'] td[data-column='文件'] { width: 34%; }
+  [data-admin='blobs'] td:not(:first-child) { white-space: nowrap; }
+}
+
+.work-dialog.admin-blob-references { width: min(640px, calc(100% - 28px)); }
+.admin-blob-references .dialog-content { overflow-wrap: anywhere; }
+.admin-blob-references .dialog-content > code { color: var(--muted); font-size: var(--code-size); }
+.admin-blob-references section {
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+.admin-blob-references section:first-of-type { margin-top: 16px; }
+.admin-blob-references section > header,
+.admin-blob-path {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.admin-blob-references section > header { justify-content: space-between; }
+.admin-blob-references section > header .subtle { flex: none; }
+.admin-blob-path { margin-top: 8px; }
+.admin-blob-path > code { min-width: 0; font-size: var(--code-size); }
+.admin-blob-path > :not(code) { flex: none; }
+.admin-blob-preview .file-image { display: block; max-width: 100%; max-height: 72dvh; margin: auto; object-fit: contain; }
+.admin-blob-preview .file-preview-body { overflow-wrap: anywhere; }
+.admin-blob-impact { display: grid; gap: 8px; }
+.admin-blob-confirm { display: inline-flex; align-items: center; gap: 8px; }
+:root:not([data-reduced-motion='true']) .admin-blob-confirm svg { animation: admin-blob-spin 900ms linear infinite; }
+@keyframes admin-blob-spin { to { transform: rotate(360deg); } }

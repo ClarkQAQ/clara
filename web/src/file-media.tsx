@@ -114,9 +114,10 @@ export function FileMediaContent({name, kind, source, onPreview, onError, onMeta
   return <img className="file-image" src={source.url} alt={name} decoding="async" onError={() => onError()} />
 }
 
-export function FileMedia({ nodeId, file, kind, grant, onPreview, onError, preventResume = false }: {
+export function FileMedia({ nodeId, file, kind, grant, onPreview, onError, renew, preventResume = false }: {
   nodeId?:string; file: PreviewFile; kind: MediaPreviewKind; grant: FilePreviewGrant; onError: () => void; preventResume?: boolean
   onPreview?: MediaPreviewAction
+  renew?: (signal: AbortSignal) => Promise<FilePreviewGrant>
 }) {
   const [renewed, setRenewed] = useState<{original: FilePreviewGrant; replacement: FilePreviewGrant}>()
   const active = renewed?.original === grant ? renewed.replacement : grant
@@ -136,7 +137,9 @@ export function FileMedia({ nodeId, file, kind, grant, onPreview, onError, preve
     if (renewal.current || resume.current?.replacingSource) return true
     const request = new AbortController()
     renewal.current = request
-    void (nodeId ? prepareDownload({kind:'library',entryId:nodeId},'preview',request.signal) : prepareFilePreview(file.path, request.signal)).then(next => {
+    const replacement = renew ? renew(request.signal) : nodeId
+      ? prepareDownload({kind:'library',entryId:nodeId},'preview',request.signal) : prepareFilePreview(file.path, request.signal)
+    void replacement.then(next => {
       if (request.signal.aborted) return
       if (next.revision !== active.revision || next.url === active.url || next.expiresAt <= Date.now() + grantRefreshLead) onError()
       else {
