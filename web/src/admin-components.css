@@ -18,7 +18,7 @@
 
 .panel-table .model-price-summary small + small { margin-top: 0; }
 
-:is([data-admin='accounts'], [data-admin='channels'], [data-admin='models']) > .workspace-table {
+:is([data-admin='accounts'], [data-admin='channels'], [data-admin='models'], [data-admin='blobs']) > .workspace-table {
   container: admin-list / inline-size;
 }
 

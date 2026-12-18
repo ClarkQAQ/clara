@@ -7,6 +7,7 @@ option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 import "cloud/v1/account_mfa.proto";
 import "cloud/v1/account_security.proto";
 import "cloud/v1/accounts.proto";
+import "cloud/v1/admin_blobs.proto";
 import "cloud/v1/billing.proto";
 import "cloud/v1/resident.proto";
 import "cloud/v1/preferences.proto";
@@ -399,6 +400,16 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc GetDiagnostics(GetDiagnosticsRequest) returns (GetDiagnosticsResponse);
+  // AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
+  rpc AdminListBlobs(AdminListBlobsRequest) returns (AdminListBlobsResponse);
+  // AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
+  rpc AdminListBlobReferences(AdminListBlobReferencesRequest) returns (AdminListBlobReferencesResponse);
+  // AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
+  rpc AdminCreateBlobDownload(AdminCreateBlobDownloadRequest) returns (AdminCreateBlobDownloadResponse);
+  // AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
+  rpc AdminPreviewBlobDeletion(AdminPreviewBlobDeletionRequest) returns (AdminPreviewBlobDeletionResponse);
+  // AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
+  rpc AdminDeleteBlobs(AdminDeleteBlobsRequest) returns (AdminDeleteBlobsResponse);
   // GetRuntimeSettings reads current runtime settings and their revision.
   //
   // Requires administrator privileges.

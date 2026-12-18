@@ -1,0 +1,98 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+import "cloud/v1/observability.proto";
+
+enum AdminBlobSort {
+  ADMIN_BLOB_SORT_TOUCHED_AT = 0;
+  ADMIN_BLOB_SORT_CREATED_AT = 1;
+  ADMIN_BLOB_SORT_SIZE = 2;
+}
+
+message AdminListBlobsRequest {
+  string digest_prefix = 1;
+  optional bool referenced = 2;
+  AdminBlobSort sort = 3;
+  bool ascending = 4;
+  string cursor = 5;
+}
+
+message AdminBlob {
+  string digest = 1;
+  string name = 2;
+  int64 size = 3;
+  // Unix milliseconds, or zero for objects written before creation tracking.
+  int64 created_at = 4;
+  // Updated by writes, reuse and reference release, in Unix milliseconds.
+  int64 touched_at = 5;
+  int64 accounts = 6;
+  int64 references = 7;
+}
+
+message AdminListBlobsResponse {
+  repeated AdminBlob blobs = 1;
+  string next_cursor = 2;
+}
+
+message AdminListBlobReferencesRequest {
+  string digest = 1;
+  string cursor = 2;
+}
+
+message AdminBlobReference {
+  AccountReference account = 1;
+  int64 account_references = 2;
+  string kind = 3;
+  string path = 4;
+  bool trashed = 5;
+}
+
+message AdminListBlobReferencesResponse {
+  repeated AdminBlobReference references = 1;
+  string next_cursor = 2;
+}
+
+message AdminCreateBlobDownloadRequest {
+  string digest = 1;
+  bool preview = 2;
+}
+
+message AdminCreateBlobDownloadResponse {
+  string url = 1;
+  int64 expires_at = 2;
+  string content_type = 3;
+  int64 size = 4;
+  string name = 5;
+}
+
+message AdminPreviewBlobDeletionRequest {
+  repeated string digests = 1;
+}
+
+message AdminPreviewBlobDeletionResponse {
+  string revision = 1;
+  int64 objects = 2;
+  int64 bytes = 3;
+  int64 accounts = 4;
+  int64 references = 5;
+  int64 additional_files = 6;
+  int64 pages = 7;
+  int64 space_resets = 8;
+  int64 skills = 9;
+}
+
+message AdminDeleteBlobsRequest {
+  repeated string digests = 1;
+  string revision = 2;
+  bool confirm_references = 3;
+}
+
+message AdminDeleteBlobsResponse {
+  // References have been removed. These objects require another collection attempt.
+  repeated string failed_digests = 1;
+  // New references were created after the confirmed references were removed.
+  repeated string reused_digests = 2;
+}

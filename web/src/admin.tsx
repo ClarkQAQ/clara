@@ -11,6 +11,7 @@ import { Switch } from './form-controls'
 import { adminNav, type AdminSection } from './admin-route'
 import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
 import { AdminBackup } from './admin-backup'
+import { AdminBlobs } from './admin-blobs'
 import { AdminFeedback } from './admin-feedback'
 import { AdminSubscriptions } from './admin-billing-settings'
 import { AdminBalances } from './admin-balances'
@@ -37,7 +38,7 @@ import { Dialog, formatBytes } from './workspace'
 
 const panels = {
   accounts: Accounts, channels: Channels, toolChannels: ToolChannels, models: Models, requests: Requests, feedback: AdminFeedback,
-  audit: Audit, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
+  audit: Audit, blobs: AdminBlobs, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
   balances: AdminBalances, redemptionCodes: AdminRedemptionCodes, orders: AdminOrders,
 }
 

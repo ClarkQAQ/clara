@@ -498,6 +498,17 @@ func (s *Store) purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, requi
 		Scan(ctx, &nodeIDs); err != nil {
 		return err
 	}
+	if err := purgeNodeLinks(ctx, tx, nodeIDs); err != nil {
+		return err
+	}
+	count, err := tx.TrashItem.Delete().Where(filters...).Exec(ctx)
+	if err == nil && required && count == 0 {
+		return fs.ErrNotExist
+	}
+	return err
+}
+
+func purgeNodeLinks(ctx context.Context, tx *ent.Tx, nodeIDs []int64) error {
 	for batch := range slices.Chunk(nodeIDs, fileBatchSize) {
 		if _, err := tx.ChatFileUpload.Delete().Where(chatfileupload.NodeIDIn(batch...)).Exec(ctx); err != nil {
 			return err
@@ -512,11 +523,7 @@ func (s *Store) purgeTrash(ctx context.Context, tx *ent.Tx, now time.Time, requi
 			return err
 		}
 	}
-	count, err := tx.TrashItem.Delete().Where(filters...).Exec(ctx)
-	if err == nil && required && count == 0 {
-		return fs.ErrNotExist
-	}
-	return err
+	return nil
 }
 
 func (s *ScopedStore) removeRootGrants(ctx context.Context, tx *ent.Tx, account string, entries []fileEntry) error {
@@ -548,9 +555,7 @@ func (s *Store) CleanUnreferenced(ctx context.Context, before time.Time) error {
 	defer s.mu.Unlock()
 	unreferenced := storedblob.And(
 		storedblob.TouchedAtLT(before.UnixMilli()),
-		storedblob.Not(storedblob.HasFiles()),
-		storedblob.Not(storedblob.HasSpecialFiles()),
-		storedblob.Not(storedblob.HasTrashFiles()),
+		unreferencedObject(),
 	)
 	keys, err := s.db.Blob.Query().Where(unreferenced).Limit(256).IDs(ctx)
 	if err != nil {
@@ -566,17 +571,25 @@ func (s *Store) CleanUnreferenced(ctx context.Context, before time.Time) error {
 		})
 	}
 	for _, key := range keys {
-		err := s.db.Write(ctx, func(tx *ent.Tx) error {
-			if err := s.db.LockInstallation(ctx, tx); err != nil {
-				return err
-			}
-			count, err := tx.Blob.Delete().Where(storedblob.IDEQ(key), unreferenced).Exec(ctx)
-			if count == 0 || err != nil {
-				return err
-			}
-			return s.removeBlob(ctx, key)
-		})
+		_, err := s.collectObject(ctx, key, unreferenced)
 		failures = errors.Join(failures, err)
 	}
 	return failures
+}
+
+// The caller holds mu. Check references under the upload lock immediately before removal.
+func (s *Store) collectObject(ctx context.Context, key string, eligible predicate.Blob) (bool, error) {
+	var removed bool
+	err := s.db.Write(ctx, func(tx *ent.Tx) error {
+		if err := s.db.LockInstallation(ctx, tx); err != nil {
+			return err
+		}
+		count, err := tx.Blob.Delete().Where(storedblob.IDEQ(key), eligible).Exec(ctx)
+		if count == 0 || err != nil {
+			return err
+		}
+		removed = true
+		return s.removeBlob(ctx, key)
+	})
+	return removed, err
 }

@@ -523,6 +523,10 @@ func init() {
 	billingwindow.DefaultCurrent = billingwindowDescCurrent.Default.(bool)
 	blobFields := schema.Blob{}.Fields()
 	_ = blobFields
+	// blobDescCreatedAt is the schema descriptor for created_at field.
+	blobDescCreatedAt := blobFields[3].Descriptor()
+	// blob.DefaultCreatedAt holds the default value on creation for the created_at field.
+	blob.DefaultCreatedAt = blobDescCreatedAt.Default.(int64)
 	// blobDescID is the schema descriptor for id field.
 	blobDescID := blobFields[0].Descriptor()
 	// blob.IDValidator is a validator for the "id" field. It is called by the builders before save.

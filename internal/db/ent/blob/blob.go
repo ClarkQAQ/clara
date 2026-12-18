@@ -16,6 +16,8 @@ const (
 	FieldChecksum = "checksum"
 	// FieldSize holds the string denoting the size field in the database.
 	FieldSize = "size"
+	// FieldCreatedAt holds the string denoting the created_at field in the database.
+	FieldCreatedAt = "created_at"
 	// FieldTouchedAt holds the string denoting the touched_at field in the database.
 	FieldTouchedAt = "touched_at"
 	// EdgeFiles holds the string denoting the files edge name in mutations.
@@ -71,6 +73,7 @@ var Columns = []string{
 	FieldID,
 	FieldChecksum,
 	FieldSize,
+	FieldCreatedAt,
 	FieldTouchedAt,
 }
 
@@ -85,6 +88,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
+	DefaultCreatedAt int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -105,6 +110,11 @@ func ByChecksum(opts ...sql.OrderTermOption) OrderOption {
 // BySize orders the results by the size field.
 func BySize(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSize, opts...).ToFunc()
+}
+
+// ByCreatedAt orders the results by the created_at field.
+func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
 }
 
 // ByTouchedAt orders the results by the touched_at field.

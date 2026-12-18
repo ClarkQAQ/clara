@@ -1,4 +1,4 @@
-import { BadgeCheck, ReceiptText, Ticket, Wallet, Wrench } from 'lucide-react'
+import { BadgeCheck, HardDrive, ReceiptText, Ticket, Wallet, Wrench } from 'lucide-react'
 import { adminPages, canonicalPagePath } from './app-routes'
 import { ApiKeysIcon, ArchiveIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, TerminalIcon, UsersIcon } from './openai-icons'
 
@@ -13,7 +13,7 @@ export const adminNavGroups=[
     ['subscriptions','订阅管理',BadgeCheck],['balances','余额管理',Wallet],['redemptionCodes','兑换码',Ticket],['orders','订单管理',ReceiptText],
   ]},
   {title:'系统', items:[
-    ['settings','运行设置',SettingsIcon],['backup','备份与恢复',ArchiveIcon],['diagnostics','部署诊断',TerminalIcon],['audit','审计记录',NotebookCheckIcon],
+    ['settings','运行设置',SettingsIcon],['blobs','Blob 文件管理',HardDrive],['backup','备份与恢复',ArchiveIcon],['diagnostics','部署诊断',TerminalIcon],['audit','审计记录',NotebookCheckIcon],
   ]},
 ] as const
 type AdminNavItem = typeof adminNavGroups[number]['items'][number]

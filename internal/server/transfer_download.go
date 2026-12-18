@@ -136,7 +136,15 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 		s.servePackZip(w, r, ticket.Account, ticket.Target, ticket.Hash)
 		return
 	}
-	content, err := s.resolveDownloadContent(r.Context(), ticket.Account, ticket.Target)
+	// Only the administrator RPC issues digest-based tickets. The ordinary
+	// transfer target resolver continues to require account file references.
+	var content blob.DownloadContent
+	var err error
+	if ticket.Target.Kind == "admin_blob" {
+		content, err = s.Blobs.AdminContent(r.Context(), ticket.Hash, ticket.Target.Name)
+	} else {
+		content, err = s.resolveDownloadContent(r.Context(), ticket.Account, ticket.Target)
+	}
 	if err != nil || content.Revision != ticket.Hash {
 		http.NotFound(w, r)
 		return
@@ -154,7 +162,7 @@ func (s *Server) serveDownloadTicket(w http.ResponseWriter, r *http.Request, tic
 		}
 		disposition = attachmentDisposition(ticket.Target.Name, name)
 	}
-	if ticket.Target.Kind != "shared" && ticket.Target.Kind != "library" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
+	if ticket.Target.Kind != "admin_blob" && ticket.Target.Kind != "shared" && ticket.Target.Kind != "library" && ticket.Target.Kind != "pack_sticker" && canRedirectDownload(r) {
 		public := ticket.Purpose == "download" && ticket.Target.Kind == "file"
 		location, err := s.Blobs.DownloadRedirect(r.Context(), content, contentType, disposition, expiresAt, public)
 		if err != nil {

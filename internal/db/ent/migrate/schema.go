@@ -845,6 +845,7 @@ var (
 		{Name: "digest", Type: field.TypeString},
 		{Name: "checksum", Type: field.TypeInt64},
 		{Name: "size", Type: field.TypeInt64},
+		{Name: "created_at", Type: field.TypeInt64, Default: 0},
 		{Name: "touched_at", Type: field.TypeInt64},
 	}
 	// BlobsTable holds the schema information for the "blobs" table.
@@ -852,6 +853,23 @@ var (
 		Name:       "blobs",
 		Columns:    BlobsColumns,
 		PrimaryKey: []*schema.Column{BlobsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "blob_created_at_digest",
+				Unique:  false,
+				Columns: []*schema.Column{BlobsColumns[3], BlobsColumns[0]},
+			},
+			{
+				Name:    "blob_touched_at_digest",
+				Unique:  false,
+				Columns: []*schema.Column{BlobsColumns[4], BlobsColumns[0]},
+			},
+			{
+				Name:    "blob_size_digest",
+				Unique:  false,
+				Columns: []*schema.Column{BlobsColumns[2], BlobsColumns[0]},
+			},
+		},
 	}
 	// BlobTransfersColumns holds the columns for the "blob_transfers" table.
 	BlobTransfersColumns = []*schema.Column{

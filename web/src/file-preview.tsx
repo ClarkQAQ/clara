@@ -99,6 +99,36 @@ function PreviewError({message, retry}: {message: string; retry: () => void}) {
   </div>
 }
 
+export function ReadOnlyFilePreview({file, load}: {
+  file: PreviewFile; load: (signal: AbortSignal) => Promise<FilePreviewGrant>
+}) {
+  const [content, setContent] = useState<PreviewContent>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const request = new AbortController()
+    setContent(undefined)
+    setFailed(false)
+    void load(request.signal).then(grant => readPreview(grant, request.signal)).then(result => {
+      if (!request.signal.aborted) setContent(result)
+    }).catch(() => {
+      if (!request.signal.aborted) setFailed(true)
+    })
+    return () => request.abort()
+  }, [load, attempt])
+  const retry = <PreviewError message="无法加载文件预览" retry={() => setAttempt(value => value + 1)} />
+  if (failed) return retry
+  if (!content) return <p role="status">正在加载预览…</p>
+  const kind = filePreviewKind(content.grant.contentType)
+  return <FilePreviewBoundary key={attempt} fallback={retry}>
+    {isMediaPreview(kind)
+      ? <FileMedia file={file} kind={kind} grant={content.grant} renew={load} onError={() => setFailed(true)} />
+      : kind && content.data ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
+          <FileFormatContent kind={kind} data={content.data} name={file.name} editable={false} onDraft={() => {}} />
+        </Suspense> : <p className="subtle" role="status">{content.error || '无法预览此文件'}</p>}
+  </FilePreviewBoundary>
+}
+
 export function FileAttachment({file, canvasId, report}: {file: PreviewFile; canvasId?: string; report: Report}) {
   const facts = useId()
   const container = useRef<HTMLDivElement>(null)

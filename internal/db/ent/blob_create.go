@@ -38,6 +38,20 @@ func (_c *BlobCreate) SetSize(v int64) *BlobCreate {
 	return _c
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (_c *BlobCreate) SetCreatedAt(v int64) *BlobCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *BlobCreate) SetNillableCreatedAt(v *int64) *BlobCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
 // SetTouchedAt sets the "touched_at" field.
 func (_c *BlobCreate) SetTouchedAt(v int64) *BlobCreate {
 	_c.mutation.SetTouchedAt(v)
@@ -121,6 +135,7 @@ func (_c *BlobCreate) Mutation() *BlobMutation {
 
 // Save creates the Blob in the database.
 func (_c *BlobCreate) Save(ctx context.Context) (*Blob, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -146,6 +161,14 @@ func (_c *BlobCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *BlobCreate) defaults() {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		v := blob.DefaultCreatedAt
+		_c.mutation.SetCreatedAt(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *BlobCreate) check() error {
 	if _, ok := _c.mutation.Checksum(); !ok {
@@ -153,6 +176,9 @@ func (_c *BlobCreate) check() error {
 	}
 	if _, ok := _c.mutation.Size(); !ok {
 		return &ValidationError{Name: "size", err: errors.New(`ent: missing required field "Blob.size"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Blob.created_at"`)}
 	}
 	if _, ok := _c.mutation.TouchedAt(); !ok {
 		return &ValidationError{Name: "touched_at", err: errors.New(`ent: missing required field "Blob.touched_at"`)}
@@ -205,6 +231,10 @@ func (_c *BlobCreate) createSpec() (*Blob, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Size(); ok {
 		_spec.SetField(blob.FieldSize, field.TypeInt64, value)
 		_node.Size = value
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(blob.FieldCreatedAt, field.TypeInt64, value)
+		_node.CreatedAt = value
 	}
 	if value, ok := _c.mutation.TouchedAt(); ok {
 		_spec.SetField(blob.FieldTouchedAt, field.TypeInt64, value)
@@ -397,6 +427,9 @@ func (u *BlobUpsertOne) UpdateNewValues() *BlobUpsertOne {
 		if _, exists := u.create.mutation.ID(); exists {
 			s.SetIgnore(blob.FieldID)
 		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(blob.FieldCreatedAt)
+		}
 	}))
 	return u
 }
@@ -548,6 +581,7 @@ func (_c *BlobCreateBulk) Save(ctx context.Context) ([]*Blob, error) {
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*BlobMutation)
 				if !ok {
@@ -672,6 +706,9 @@ func (u *BlobUpsertBulk) UpdateNewValues() *BlobUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.ID(); exists {
 				s.SetIgnore(blob.FieldID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(blob.FieldCreatedAt)
 			}
 		}
 	}))

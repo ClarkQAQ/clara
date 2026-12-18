@@ -488,6 +488,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/AdminCreateBlobDownload": {
+      "post": {
+        "summary": "AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.",
+        "operationId": "CloudService_AdminCreateBlobDownload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdminCreateBlobDownloadResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminCreateBlobDownloadRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/AdminCreateSSHKey": {
       "post": {
         "summary": "AdminCreateSSHKey creates an SSH key and returns its public key.",
@@ -508,6 +535,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1AdminCreateSSHKeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminDeleteBlobs": {
+      "post": {
+        "summary": "AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.",
+        "operationId": "CloudService_AdminDeleteBlobs",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdminDeleteBlobsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminDeleteBlobsRequest"
             }
           }
         ],
@@ -572,6 +626,60 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/AdminListBlobReferences": {
+      "post": {
+        "summary": "AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.",
+        "operationId": "CloudService_AdminListBlobReferences",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdminListBlobReferencesResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminListBlobReferencesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminListBlobs": {
+      "post": {
+        "summary": "AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.",
+        "operationId": "CloudService_AdminListBlobs",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdminListBlobsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminListBlobsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/AdminListDevices": {
       "post": {
         "summary": "AdminListDevices lists connections and public keys, including offline SSH configuration.",
@@ -592,6 +700,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1AdminListDevicesRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminPreviewBlobDeletion": {
+      "post": {
+        "summary": "AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.",
+        "operationId": "CloudService_AdminPreviewBlobDeletion",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1AdminPreviewBlobDeletionResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminPreviewBlobDeletionRequest"
             }
           }
         ],
@@ -7312,6 +7447,102 @@
         }
       }
     },
+    "v1AdminBlob": {
+      "type": "object",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds, or zero for objects written before creation tracking."
+        },
+        "touchedAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Updated by writes, reuse and reference release, in Unix milliseconds."
+        },
+        "accounts": {
+          "type": "string",
+          "format": "int64"
+        },
+        "references": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
+    },
+    "v1AdminBlobReference": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "$ref": "#/definitions/v1AccountReference"
+        },
+        "accountReferences": {
+          "type": "string",
+          "format": "int64"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "trashed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1AdminBlobSort": {
+      "type": "string",
+      "enum": [
+        "ADMIN_BLOB_SORT_TOUCHED_AT",
+        "ADMIN_BLOB_SORT_CREATED_AT",
+        "ADMIN_BLOB_SORT_SIZE"
+      ],
+      "default": "ADMIN_BLOB_SORT_TOUCHED_AT"
+    },
+    "v1AdminCreateBlobDownloadRequest": {
+      "type": "object",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "preview": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1AdminCreateBlobDownloadResponse": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "int64"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "size": {
+          "type": "string",
+          "format": "int64"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
     "v1AdminCreateSSHKeyRequest": {
       "type": "object",
       "properties": {
@@ -7320,6 +7551,42 @@
         },
         "name": {
           "type": "string"
+        }
+      }
+    },
+    "v1AdminDeleteBlobsRequest": {
+      "type": "object",
+      "properties": {
+        "digests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "revision": {
+          "type": "string"
+        },
+        "confirmReferences": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1AdminDeleteBlobsResponse": {
+      "type": "object",
+      "properties": {
+        "failedDigests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "References have been removed. These objects require another collection attempt."
+        },
+        "reusedDigests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "New references were created after the confirmed references were removed."
         }
       }
     },
@@ -7341,6 +7608,67 @@
           "type": "string"
         },
         "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminListBlobReferencesRequest": {
+      "type": "object",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminListBlobReferencesResponse": {
+      "type": "object",
+      "properties": {
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AdminBlobReference"
+          }
+        },
+        "nextCursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminListBlobsRequest": {
+      "type": "object",
+      "properties": {
+        "digestPrefix": {
+          "type": "string"
+        },
+        "referenced": {
+          "type": "boolean"
+        },
+        "sort": {
+          "$ref": "#/definitions/v1AdminBlobSort"
+        },
+        "ascending": {
+          "type": "boolean"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminListBlobsResponse": {
+      "type": "object",
+      "properties": {
+        "blobs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1AdminBlob"
+          }
+        },
+        "nextCursor": {
           "type": "string"
         }
       }
@@ -7405,6 +7733,57 @@
         }
       },
       "description": "AdminMessageFeedbackEntry records message or execution feedback visible to administrators."
+    },
+    "v1AdminPreviewBlobDeletionRequest": {
+      "type": "object",
+      "properties": {
+        "digests": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "v1AdminPreviewBlobDeletionResponse": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "objects": {
+          "type": "string",
+          "format": "int64"
+        },
+        "bytes": {
+          "type": "string",
+          "format": "int64"
+        },
+        "accounts": {
+          "type": "string",
+          "format": "int64"
+        },
+        "references": {
+          "type": "string",
+          "format": "int64"
+        },
+        "additionalFiles": {
+          "type": "string",
+          "format": "int64"
+        },
+        "pages": {
+          "type": "string",
+          "format": "int64"
+        },
+        "spaceResets": {
+          "type": "string",
+          "format": "int64"
+        },
+        "skills": {
+          "type": "string",
+          "format": "int64"
+        }
+      }
     },
     "v1AdminProbeDeviceRequest": {
       "type": "object",
