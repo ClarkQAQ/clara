@@ -264,7 +264,7 @@ func TestPDFTaskRechecksPageSource(t *testing.T) {
 	}
 }
 
-func TestPDFTaskToolLimits(t *testing.T) {
+func TestPDFTaskRepeatedRendersAndFileSizeLimit(t *testing.T) {
 	ctx := t.Context()
 	s := testService(t)
 	fixture := pdfTaskFixture(t)
@@ -273,19 +273,15 @@ func TestPDFTaskToolLimits(t *testing.T) {
 	}
 	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
 	views := newImageViewSession(files, nil, "", "")
-	var renders atomic.Int32
-	renders.Store(pdfRenderBudget - 1)
-	tools := views.pdfTools(&renders)
+	tools := views.pdfTools()
 	info := knowledgeFixtureTool(t, tools, "pdf_info")
 	page := knowledgeFixtureTool(t, tools, "pdf_page")
-	pageCall := model.ToolCall{ID: "render", Name: "pdf_page", Input: `{"path":"scan.pdf","page":1}`}
-	lastPage, err := page.Run(ctx, pageCall)
-	if err != nil || lastPage.IsError {
-		t.Fatalf("last render within budget failed: %+v, %v", lastPage, err)
-	}
-	budget, err := page.Run(ctx, pageCall)
-	if err != nil || !budget.IsError || !strings.Contains(budget.Content, "render budget") {
-		t.Fatalf("render beyond budget: %+v, %v", budget, err)
+	pageCall := model.ToolCall{ID: "render", Name: "pdf_page", Input: `{"path":"scan.pdf","page":1,"width":800}`}
+	for i := 1; i <= 21; i++ {
+		result, err := page.Run(ctx, pageCall)
+		if err != nil || result.IsError {
+			t.Fatalf("render %d failed: %+v, %v", i, result, err)
+		}
 	}
 	limits := runtimesettings.Defaults()
 	limits.Storage.MaxFileBytes = int64(len(fixture) - 1)

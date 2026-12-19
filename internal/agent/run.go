@@ -974,10 +974,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				taskTools = append(taskTools, tool.SendMessage(scope))
 			}
 			var privateTools []string
-			var pageRenders atomic.Int32
 			if childRole == pdfRole {
 				childImages.files.RemoteAllowed = j.remoteWorkspaceAllowed()
-				taskTools = append(taskTools, childImages.pdfTools(&pageRenders)...)
+				taskTools = append(taskTools, childImages.pdfTools()...)
 				privateTools = []string{pdfInfoToolName, pdfPageToolName}
 			} else {
 				taskTools = append(taskTools, s.searchTool(j.account, j.conversation), s.listStorageTrashTool(j))
@@ -1014,9 +1013,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				retryAttempt = 0
 				if len(privateTools) > 0 {
 					ctx = relay.WithPrivateResponseTool(ctx, privateTools...)
-				}
-				if childRole == pdfRole && step.StepNumber == 0 {
-					pageRenders.Store(0)
 				}
 				access, err := s.activeKnowledgeAccess(ctx, j)
 				if err != nil {
