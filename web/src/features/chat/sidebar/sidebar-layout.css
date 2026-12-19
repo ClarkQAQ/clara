@@ -1,0 +1,37 @@
+@media (hover: none), (pointer: coarse) {
+  .conversation-scrollbar { pointer-events: none; }
+}
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  .conversation-scrollbar { opacity: 1; }
+  .conversation-scrollbar-thumb {
+    background: color-mix(in srgb, var(--foreground) 15%, var(--base));
+  }
+  .recent-row:not(:hover, :has(:focus-visible), [data-open='true']) > .sidebar-row-trailing {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    pointer-events: none;
+  }
+  .recent-row:not(:hover, :has(:focus-visible), [data-open='true']) .sidebar-row-trailing .icon {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .recent-row:not(:hover, :has(:focus-visible), [data-open='true']):has(.sidebar-row-status) > .conversation-link {
+    padding-inline-end: 30px;
+  }
+  .recent-row:is(:hover, :has(:focus-visible), [data-open='true']) .sidebar-row-status {
+    opacity: 0;
+  }
+}
+@media (max-width: 760px), (hover: none), (pointer: coarse) {
+  .conversation-navigation .heading-actions,
+  .conversation-navigation .recent-row .icon {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sidebar-section-toggle svg { opacity: 1; }
+  .sidebar-row-status {
+    position: static;
+    margin-inline-end: 2px;
+  }
+}

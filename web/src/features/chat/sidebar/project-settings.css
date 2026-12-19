@@ -1,0 +1,129 @@
+.project-settings-form,
+.project-settings-field {
+  display: grid;
+}
+.project-settings-field { gap: 7px; }
+.project-settings-form > * + * {
+  margin-block-start: 16px;
+}
+.project-settings-form > .project-knowledge-sources {
+  margin-block-start: var(--settings-group-gap);
+}
+.project-settings-field textarea {
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--control);
+  font: inherit;
+  color: inherit;
+}
+.project-settings-dialog .project-name-control {
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--control);
+}
+.project-name-control:focus-within {
+  border-color: var(--accent);
+}
+.project-name-control > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 41px;
+  border-inline-end: 1px solid var(--edge);
+  border-radius: 9px 0 0 9px;
+}
+.project-name-control > button:is(:hover, [aria-expanded='true']) {
+  background: var(--raised);
+}
+.project-name-control > input:not([type]) {
+  flex: 1;
+  border: 0;
+  background: none;
+  outline: none;
+  padding-inline: 9px;
+}
+.project-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.project-settings-dialog select {
+  background-color: var(--control);
+  border-color: var(--edge);
+}
+.project-settings-dialog .danger {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-color: transparent;
+}
+.project-icon-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  padding: 8px;
+}
+.project-icon-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.project-icon-search:focus-within {
+  border-color: var(--accent);
+}
+.project-icon-search svg {
+  width: 15px;
+  height: 15px;
+}
+.project-icon-search > input:not([type]) {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 3px 0;
+  outline: none;
+}
+.project-color-options,
+.project-icon-options {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  row-gap: 4px;
+  padding: 3px 0;
+}
+.project-color-options > button {
+  width: min(22px, 80%);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+}
+.project-color-options > button[aria-pressed='true'] {
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
+}
+.project-icon-options > button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 31px;
+  padding: 4px 0;
+}
+.project-icon-options > button[aria-pressed='true'] {
+  background: var(--raised);
+}
+.project-icon-options svg {
+  width: 18px;
+  height: 18px;
+}
+.project-icon-options > p {
+  grid-column: 1 / -1;
+}

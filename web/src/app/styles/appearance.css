@@ -1,0 +1,10 @@
+@import './appearance-base.css';
+@import '../../features/settings/settings-content.css';
+@import '../../features/settings/telegram-pairing.css';
+@import '../../features/admin/admin-tables.css';
+@import '../../features/settings/appearance/appearance.css';
+@import '../../features/chat/appearance-messages.css';
+@import './appearance-layout.css';
+@import '../../features/chat/appearance-code.css';
+@import './appearance-sidebar.css';
+@import '../../features/settings/settings-mobile.css';

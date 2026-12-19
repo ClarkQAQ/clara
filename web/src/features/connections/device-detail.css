@@ -1,0 +1,78 @@
+.work-dialog.connection-dialog {
+  width: min(560px, calc(100% - 28px));
+}
+
+.connection-dialog[open] {
+  animation: connection-dialog-enter 160ms ease-out;
+}
+
+@keyframes connection-dialog-enter {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+.connection-dialog .dialog-content > header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.connection-detail {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.connection-detail > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.connection-detail > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.connection-detail dt {
+  color: var(--text-secondary);
+}
+
+.connection-detail dd {
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.connection-detail dd small {
+  display: block;
+  margin-top: 4px;
+}
+
+.connection-access {
+  margin-top: 16px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--base);
+}
+
+.connection-access .field-switch {
+  display: flex;
+  min-height: var(--action-height);
+}
+
+.connection-detail-actions {
+  margin-top: 16px;
+}
+
+.connection-detail-actions .plain.danger,
+.connection-error {
+  color: light-dark(#a1282f, #ff9b9c);
+}
+
+.connection-upstream-issue {
+  color: light-dark(#8d5620, #ffc279);
+}
+
+.connection-detail + .connection-error {
+  margin-top: 12px;
+}

@@ -1,0 +1,33 @@
+.admin-content .panel-table-scroll {
+  max-width: 100%;
+  overscroll-behavior-inline: contain;
+  line-height: calc(20 / 14);
+}
+.admin-content .panel-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-content .panel-table td :is(.chip, .primary) {
+  min-height: 32px;
+  padding-block: 5px;
+}
+.admin-content .panel-filters .date-time-field {
+  flex-basis: 176px;
+}
+.admin-content .panel-filters label {
+  gap: 6px;
+  font-size: 1rem;
+}
+.admin-content .panel-filters :is(input, select) {
+  padding-block: 6px;
+  line-height: calc(20 / 14);
+}
+.panel-actions > .primary:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-actions > :is(.chip, .primary) > svg,
+.admin-content .panel-filters > .chip > svg {
+  width: 16px;
+  height: 16px;
+}

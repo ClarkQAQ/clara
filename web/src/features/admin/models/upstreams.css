@@ -1,0 +1,39 @@
+@media(max-width:520px) {
+  .work-dialog.model-editor { --form-gutter:16px; }
+  .config-section { padding-block:12px; gap:12px; }
+  .config-heading { flex-wrap:wrap; }
+  .reasoning-mapping { gap:5px; }
+}
+
+.upstream-candidate { display:grid; align-items:center; min-width:0; gap:7px; padding:6px; }
+.credential-line {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) auto;
+  align-items:center;
+  min-width:0;
+  gap:8px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--line);
+}
+.credential-line input:not([type="checkbox"]) { min-height:36px; padding:8px; }
+.credential-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.9286rem; }
+.credential-line input.credential-value[readonly] { border-color:var(--line); background:var(--raised); text-overflow:ellipsis; }
+.credential-line input.credential-value:focus { text-overflow:clip; }
+.credential-actions { display:flex; align-items:center; gap:2px; }
+.credential-actions .icon,.config-heading>.icon { width:28px; height:30px; }
+.credential-actions .icon svg,.config-heading>.icon svg { width:15px; height:15px; }
+.credential-actions .field-switch { margin-right:3px; }
+.credential-line .credential-actions { gap:4px; }
+.credential-line .credential-actions .icon { width:36px; height:36px; }
+.credential-line .credential-actions .icon svg { width:16px; height:16px; }
+.upstream-candidates { border-top:1px solid var(--line); }
+.upstream-candidate { grid-template-columns:repeat(3,minmax(0,1fr)) auto; border-bottom:1px solid var(--line); }
+.upstream-candidates>.chip { margin:7px; }
+@media(max-width:520px) {
+  .credential-line { grid-template-columns:minmax(0,1fr) auto; }
+  .credential-line .credential-value { grid-column:1/-1; grid-row:2; }
+  .credential-actions { gap:0; }
+  .credential-actions .icon { width:25px; }
+  .upstream-candidate { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+  .upstream-candidate>.credential-actions { grid-column:1/-1; justify-self:end; }
+}

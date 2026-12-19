@@ -1,0 +1,86 @@
+.composer[data-compact='true'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "quote quote quote quote"
+    "attachments attachments attachments attachments"
+    "add input model send";
+  align-items: center;
+  gap: 0 4px;
+  min-height: 50px;
+  padding: 6px 8px;
+  border-radius: 26px;
+}
+.composer[data-compact='true'][hidden] {
+  display: none;
+}
+.composer[data-compact='true'] .composer-tools {
+  display: contents;
+}
+.composer[data-compact='true'] .composer-device-error {
+  grid-column: 1 / -1;
+  margin-block: 4px;
+}
+.composer[data-compact='true'] .composer-spacer {
+  display: none;
+}
+.composer[data-compact='true'] .quote-preview {
+  grid-area: quote;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.composer[data-compact='true'] .composer-attachments {
+  grid-area: attachments;
+  min-width: 0;
+  padding: 4px 6px 8px;
+}
+.composer[data-compact='true'] .cloud-composer-attachments {
+  --composer-file-size: clamp(56px, calc(var(--visible-height, 100dvh) * .23), 92px);
+}
+.composer[data-compact='true'] .composer-start-tools {
+  grid-area: add;
+  align-self: end;
+}
+.composer[data-compact='true'] .composer-field {
+  grid-area: input;
+  min-height: 24px;
+  padding: 0 3px;
+  line-height: 1.5;
+  max-height: min(320px, calc(var(--visible-height, 100dvh) * .4));
+}
+.composer[data-compact='true'][data-expanded='true'] {
+  grid-template-areas:
+    "quote quote quote quote"
+    "attachments attachments attachments attachments"
+    "input input input input"
+    "add . model send";
+  padding-top: 14px;
+}
+.composer[data-compact='true'][data-expanded='true'] .composer-field {
+  margin-bottom: 12px;
+}
+.composer[data-compact='true'] .composer-model-tools {
+  grid-area: model;
+  align-self: end;
+}
+.composer[data-compact='true'] .model-trigger {
+  min-height: 36px;
+  max-width: min(100%, 150px);
+  padding-inline: 6px;
+}
+.composer[data-compact='true'] .send {
+  grid-area: send;
+  align-self: end;
+}
+@media (max-width: 760px) {
+  .composer[data-compact='true'] {
+    --compact-model-max-width: min(90px, 24vw);
+  }
+  .clara-chat .composer[data-compact='true'] .model-anchor {
+    max-width: var(--compact-model-max-width);
+  }
+  .composer[data-compact='true'] .model-trigger {
+    max-width: min(100%, var(--compact-model-max-width));
+    gap: 3px;
+  }
+}

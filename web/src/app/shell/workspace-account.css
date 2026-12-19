@@ -1,0 +1,61 @@
+.shell .workspace-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+}
+.account-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 5px;
+  overflow: hidden;
+  text-align: start;
+  border-radius: 8px;
+}
+.account-trigger:hover {
+  background: var(--raised);
+}
+.account-trigger > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-trigger small {
+  display: block;
+}
+.account-trigger .avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.quota-ring {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  position: relative;
+  border-radius: 50%;
+  background: conic-gradient(var(--foreground) var(--quota), var(--edge) 0);
+  isolation: isolate;
+  font-size: 12px;
+}
+.quota-ring::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: inherit;
+  background: var(--base);
+  z-index: -1;
+}
+.quota-ring[data-balance] { background: var(--accent); }
+.quota-ring[data-balance]::before { content: none; }
+.shell .profile-menu {
+  bottom: 62px;
+  left: 8px;
+}
+.workspace-destinations {
+  margin-block: 0 16px;
+}

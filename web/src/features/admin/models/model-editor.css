@@ -1,0 +1,19 @@
+.work-dialog.model-editor { --form-gutter:24px; width:min(644px,calc(100% - 26px)); overflow:hidden; }
+.model-editor .dialog-content { display:flex; flex-direction:column; padding:0; max-height:calc(var(--visible-height,100dvh) - 30px); }
+.model-editor .dialog-content>header { flex:none; margin:0; padding:10px var(--form-gutter); border-bottom:1px solid var(--line); }
+.model-editor .panel-edit { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; gap:0; }
+.model-editor .panel-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:12px var(--form-gutter); }
+.model-editor .panel-edit > .error { padding:6px var(--form-gutter); }
+.model-editor .panel-edit > .panel-actions { flex:none; padding:8px var(--form-gutter); border-top:1px solid var(--line); }
+.config-section { display:grid; gap:12px; min-width:0; border-top:1px solid var(--line); padding:16px 0; }
+.config-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.config-heading h3 { margin:0; font-size:1rem; font-weight:650; }
+.config-section small,.mapping-labels { color:var(--muted); font-size:0.8571rem; }
+.config-section small { display:block; margin-top:3px; }
+.config-section .chip { justify-self:start; }
+.config-section .chip svg { width:14px; height:14px; }
+.config-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.reasoning-mapping { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px; align-items:center; gap:8px; }
+.reasoning-mapping .icon { width:32px; height:35px; }
+.reasoning-mapping .icon svg { width:15px; height:15px; }
+.model-editor .panel-edit > .panel-actions { justify-content:flex-end; }

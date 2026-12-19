@@ -1,0 +1,86 @@
+.shell[data-file-view] .main > .topbar {
+  visibility: hidden;
+}
+@media (max-width: 760px), (min-width: 761px) and (max-width: 1080px) {
+  .skill-editor {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+  .skill-content {
+    padding-inline: 10px;
+  }
+
+}
+@media (max-width: 760px) {
+  .node-controls { flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+  .node-tabs { order: 1; flex: 1 1 100%; flex-wrap: wrap; }
+  .node-tabs button { padding-inline: 6px; }
+  .node-list > li { grid-template-columns: 18px minmax(0, 1fr) 66px; gap: 5px; padding-inline: 2px; }
+  .node-list:not([data-layout='grid']) .node-owner { display: none; }
+  .node-list[data-layout='list'] .node-owner-mobile { display: block; }
+  .node-list:not([data-layout='grid']) .node-row-actions { grid-column: 3; }
+  .node-row-actions .icon { width: 32px; }
+  .node-list[data-layout='grid'] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .skill-editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(80px, 24%) 1fr;
+  }
+  .skill-editor > aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 6px 12px;
+  }
+  .skill-editor > aside header {
+    margin: 0;
+  }
+  .shell[data-file-view] .main > .topbar,
+  .shell.collapsed[data-file-view] .main > .topbar {
+    position: absolute;
+    inset: 6px auto auto 0;
+    z-index: 6;
+    display: block;
+    visibility: visible;
+    width: auto;
+    height: auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+  .shell[data-file-view] .main > .topbar > :not(.nav-open) {
+    display: none;
+  }
+  .document-topbar {
+    padding-inline-start: 40px;
+  }
+}
+@media (min-width: 761px) {
+  .shell.collapsed[data-file-view] .main > .topbar {
+    visibility: visible;
+    position: absolute;
+    z-index: 6;
+    inset: 8px auto auto 2px;
+    width: 36px;
+    padding: 0;
+  }
+  .shell.collapsed[data-file-view] .main > .topbar > :not(.nav-open) {
+    display: none;
+  }
+  .shell.collapsed .document-topbar {
+    padding-inline-start: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .document-topbar .node-action-label {
+    display: none;
+  }
+  .document-topbar .wiki-topbar-actions {
+    gap: 4px;
+  }
+  .document-topbar .chip:has(.node-action-label) {
+    padding-inline: 8px;
+  }
+  .document-topbar .primary,
+  .document-topbar .image-zoom,
+  .node-edit-actions .chip { padding-inline: 8px; }
+  .node-edit-actions { gap: 4px; }
+}

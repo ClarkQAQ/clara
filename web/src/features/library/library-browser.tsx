@@ -1,0 +1,183 @@
+import { LibraryDestination, type Relocation } from './browser/library-destination'
+import { LibraryResults } from './browser/library-results'
+import { LibraryToolbar } from './browser/library-toolbar'
+import { useLibraryNavigation } from './browser/use-library-navigation'
+import { useLibraryEntries } from './browser/use-library-entries'
+import { useEffect, useRef, useState } from 'react'
+import { Copy, FolderInput, Share2, Trash2, Unlink2 } from 'lucide-react'
+import { libraryRequest } from '../../shared/api/transfers'
+import { checkHttpResponse } from '../../shared/errors/errors'
+import { useComposerLibrary, type ComposerLibrarySelection } from '../chat/composer/attachments/composer-library'
+import { useErrorReporter } from '../../shared/errors/error-provider'
+import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
+import type { LibraryCategory } from './browser/library-filters'
+import { LibraryShareDialog, RemoveLibraryShareDialog, libraryShareLabel } from './library-share'
+import { CreateMemoryDialog } from './assets/memory-editor'
+import { SidebarMenu, type SidebarMenuItem } from '../../shared/ui/sidebar-menu'
+import { libraryJSON, libraryNodeTitle, mutation, nodeLabels, type LibraryNode } from './library-nodes'
+import type { KnowledgeRoute } from '../knowledge/knowledge-route'
+
+type ManagedNode = LibraryNode & { canCopy?: boolean; canMove?: boolean; canRename?: boolean; canDelete?: boolean }
+
+export function LibraryBrowser({
+  navigate,
+  trash,
+  openShared,
+  accountId,
+  initialCategory,
+  initialFolder = '',
+  startChat,
+}: {
+  navigate: (route: KnowledgeRoute) => void
+  trash: () => void
+  openShared: () => void
+  accountId?: string
+  initialCategory?: LibraryCategory
+  initialFolder?: string
+  startChat: (selection: ComposerLibrarySelection) => void
+}) {
+  const report = useErrorReporter()
+  const navigation = useLibraryNavigation({ accountId, initialCategory, initialFolder, navigate })
+  const { parent, open, query, restoringFolder, favorites } = navigation
+  const entries = useLibraryEntries(query, restoringFolder, favorites)
+  const { key, selection, refresh, selecting, clearSelection, selectedNodes, revision } = entries
+  const chat = useComposerLibrary(startChat, key)
+  const [rowMenu, setRowMenu] = useState<{ node: ManagedNode; anchor: HTMLButtonElement }>()
+  const [rename, setRename] = useState<LibraryNode>()
+  const [relocate, setRelocate] = useState<Relocation>()
+  const [removing, setRemoving] = useState<LibraryNode>()
+  const [leavingShare, setLeavingShare] = useState<LibraryNode>()
+  const menuRequest = useRef<AbortController | undefined>(undefined)
+  const [create, setCreate] = useState('')
+  const [sharing, setSharing] = useState<LibraryNode>()
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => () => menuRequest.current?.abort(), [initialFolder, initialCategory, accountId])
+  function showActions(node: LibraryNode, anchor: HTMLButtonElement) {
+    if (rowMenu?.anchor === anchor) {
+      setRowMenu(undefined)
+      return
+    }
+    menuRequest.current?.abort()
+    const controller = new AbortController()
+    menuRequest.current = controller
+    setRowMenu({ node, anchor })
+    void libraryJSON<ManagedNode>('entry', { id: node.id, actions: '1' }, { signal: controller.signal })
+      .then((item) => {
+        if (!controller.signal.aborted) setRowMenu((current) => current?.anchor === anchor ? { node: item, anchor } : current)
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) report(err)
+      })
+  }
+
+  async function submit(form: HTMLFormElement) {
+    const data = new FormData(form)
+    const name = String(data.get('name') || '').trim()
+    if (!name || busy) return
+    setBusy(true)
+    try {
+      if (rename) await libraryJSON('entry', { id: rename.id }, mutation('PATCH', { name }))
+      else if (create === 'skill' && parent)
+        open(await libraryJSON('skill', { packId: parent.id }, mutation('POST', { name })))
+      else await libraryJSON('entry', {}, mutation('POST', { kind: create, name, parentId: parent?.id || 'root' }))
+      setCreate('')
+      setRename(undefined)
+      refresh()
+    } catch (reason) {
+      report(reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function rowActions(node: ManagedNode, anchor: HTMLButtonElement): SidebarMenuItem[] {
+    const action = (run: () => void) => () => {
+      setRowMenu(undefined)
+      run()
+    }
+    const items: SidebarMenuItem[] = [{ id: 'open', label: '打开', action: action(() => open(node)) }]
+    if (node.canRename && !(node.kind === 'memory' && node.scope === 'index')) {
+      items.push({ id: 'rename', label: '重命名', action: action(() => setRename(node)) })
+    }
+    if (node.canCopy) items.push({ id: 'copy', label: '复制', icon: <Copy />, action: action(() => setRelocate({ mode: 'copy', node })) })
+    if (node.canMove) items.push({ id: 'move', label: '移动到', icon: <FolderInput />, action: action(() => setRelocate({ mode: 'move', node })) })
+    const shareLabel = libraryShareLabel(node)
+    if (shareLabel) items.push({ id: 'share', label: shareLabel, icon: <Share2 />, action: action(() => setSharing(node)) })
+    if (node.canDelete) items.push({
+      id: 'delete', label: '移到回收站', icon: <Trash2 />, danger: true, separated: true,
+      action: action(() => setRemoving(node)),
+    })
+    if (accountId && node.canRemoveShare) items.push({
+      id: 'remove-share', label: '移除共享', icon: <Unlink2 />, danger: true, separated: true,
+      action: action(() => {
+        anchor.focus({ preventScroll: true })
+        setLeavingShare(node)
+      }),
+    })
+    return items
+  }
+  return (
+    <section className="node-browser workspace-page" onKeyDown={event => {
+      if (!selecting || selection.busy || chat.busy || event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return
+      const target = event.target
+      if (!(target instanceof Element) || !event.currentTarget.contains(target) ||
+        target.closest('input:not([type="checkbox"]), textarea, [contenteditable], dialog, [role="menu"]')) return
+      event.preventDefault()
+      clearSelection()
+    }}>
+      <LibraryToolbar navigation={navigation} revision={revision} busy={busy} setBusy={setBusy}
+        refresh={refresh} setCreate={setCreate} openShared={openShared} trash={trash} />
+      <LibraryResults navigation={navigation} entries={entries} accountId={accountId}
+        menuId={rowMenu?.node.id} showActions={showActions} chat={chat}
+        move={() => setRelocate({mode: 'move-selection', nodes: selectedNodes})} />
+      {selection.status && <span className="library-file-deletion-status" role="status">{selection.status}</span>}
+      {selection.action && <ConfirmAction action={selection.action} close={selection.close} />}
+      {create === 'memory' && <CreateMemoryDialog parentId={parent?.id || 'root'} close={() => setCreate('')} created={node => {
+        setCreate('')
+        open(node)
+      }} />}
+      {((create && create !== 'memory') || rename) && (
+        <Dialog title={rename ? '重命名' : '新建' + nodeLabels[create]} close={() => { setCreate(''); setRename(undefined) }}>
+          <form className="work-form" onSubmit={(e) => { e.preventDefault(); void submit(e.currentTarget) }}>
+            <label>名称<input autoFocus name="name" required defaultValue={rename?.name || ''} /></label>
+            <button className="primary" disabled={busy}>保存</button>
+          </form>
+        </Dialog>
+      )}
+      {rowMenu && (
+        <SidebarMenu label={libraryNodeTitle(rowMenu.node)} anchor={rowMenu.anchor} align="end" clipWithin=".node-results" close={() => setRowMenu(undefined)}
+          items={rowActions(rowMenu.node, rowMenu.anchor)} />
+      )}
+      {relocate && (
+        <LibraryDestination
+          action={relocate}
+          close={() => setRelocate(undefined)}
+          saved={() => {
+            if (relocate.mode === 'move-selection') selection.clear()
+            setRelocate(undefined)
+            refresh()
+          }}
+        />
+      )}
+      {removing && (
+        <ConfirmAction
+          action={{
+            title: '移到回收站',
+            description: '将「' + libraryNodeTitle(removing) + '」移到回收站？',
+            label: '移到回收站',
+            danger: true,
+            run: async () => {
+              checkHttpResponse(await libraryRequest('entry', { id: removing.id }, { method: 'DELETE' }))
+              refresh()
+            },
+          }}
+          close={() => setRemoving(undefined)}
+        />
+      )}
+      {accountId && leavingShare && <RemoveLibraryShareDialog accountId={accountId}
+        entryId={leavingShare.id} name={libraryNodeTitle(leavingShare)} close={() => setLeavingShare(undefined)} />}
+      {sharing && <LibraryShareDialog node={sharing} close={() => setSharing(undefined)} />}
+    </section>
+  )
+}

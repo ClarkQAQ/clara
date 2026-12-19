@@ -1,0 +1,75 @@
+.settings-content {
+  --settings-content-max-width: 792px;
+  width: min(100%, var(--page-width-override, var(--settings-content-max-width)));
+  min-width: 0;
+  padding: 28px 32px 48px;
+  scrollbar-gutter: stable both-edges;
+}
+.settings-content.billing-page { --settings-content-max-width: 832px; }
+.settings-content.admin-content,
+.settings-content.billing-page:has(.billing-history) {
+  --settings-content-max-width: 1160px;
+}
+.settings-content.admin-content.admin-compact-content {
+  --settings-content-max-width: 824px;
+}
+.settings-content h1 {
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-line-height);
+  font-weight: 500;
+  margin-bottom: 32px;
+}
+.settings-content h2 {
+  font-size: calc(16rem / 14);
+  line-height: 1.5;
+  font-weight: 500;
+  margin: 32px 0 16px;
+}
+.settings-content small {
+  font-size: 0.93rem;
+  font-weight: 400;
+}
+.settings-content .setting-row {
+  min-height: 56px;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 9px 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: calc(20 / 14);
+}
+.settings-content .setting-row:has(> :first-child > small) {
+  min-height: 72px;
+  padding-block: 13px;
+}
+.settings-content .setting-row > :first-child:where(span, label) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-content .setting-row > :first-child > small {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: inherit;
+}
+.settings-content .setting-row > :is(.chip, .plain, .field-switch) {
+  flex: none;
+}
+.settings-content .setting-row > .inline {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.settings-content .setting-row :is(input, select, button:not(.primary)) {
+  font-weight: 400;
+}
+.settings-content .setting-row :is(select, .chip, .primary),
+.admin-content :is(.panel-actions, .panel-filters) > :is(.chip, .primary, button),
+.admin-content .panel-filters :is(input, select),
+.panel-edit .panel-actions > :is(.primary, .chip),
+.panel-edit :is(select, input:not([type='checkbox'], [type='radio'], [role='combobox'])) {
+  min-height: var(--action-height);
+}
+.settings-content .setting-row > input {
+  max-width: 100%;
+}

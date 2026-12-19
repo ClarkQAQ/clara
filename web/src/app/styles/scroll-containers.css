@@ -1,0 +1,4 @@
+html:has(.login),.nav-shortcuts,.nav-content,.timeline,.page-content,.model-list,
+.file-picker-list,.library-page,.wiki-space-screen,.wiki-page-screen,.model-editor .panel-scroll,.dropdown-items,textarea,.composer-field {
+  scrollbar-gutter:stable;
+}

@@ -1,0 +1,47 @@
+import { useEffect, useId, useState } from 'react'
+import { api } from '../../shared/api/api'
+import type { ErrorHandler } from '../../shared/errors/error-handler'
+import { PanelStatus, usePanel } from '../../shared/ui/forms/panels'
+import { SettingRow, SettingsGroup } from '../../shared/ui/forms/settings-components'
+
+export function VoiceSettings({report}: {report: ErrorHandler}) {
+  const id = useId()
+  const panel = usePanel(signal => api.getSpeech({}, {signal}))
+  const [voice, setVoice] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const speech = panel.data
+  const {refresh} = panel
+  useEffect(() => {
+    const reload = () => void refresh(true)
+    window.addEventListener('billing-changed', reload)
+    window.addEventListener('focus', reload)
+    return () => {
+      window.removeEventListener('billing-changed', reload)
+      window.removeEventListener('focus', reload)
+    }
+  }, [refresh])
+
+  async function changeVoice(selected: string) {
+    setSaving(true)
+    setVoice(selected)
+    try {
+      await api.setSpeech({voice: selected})
+    } catch (reason) {
+      report(reason)
+    } finally {
+      await refresh(true)
+      setVoice(undefined)
+      setSaving(false)
+    }
+  }
+
+  return <SettingsGroup title="语音">
+    <PanelStatus {...panel} />
+    {speech && (speech.voices.length ? <SettingRow label="默认语音" controlId={id}>
+      <select id={id} className="speech-voice-select" value={voice ?? speech.selected} disabled={saving}
+        onChange={event => void changeVoice(event.target.value)}>
+        {speech.voices.map(item => <option key={item}>{item}</option>)}
+      </select>
+    </SettingRow> : <SettingRow label="语音合成"><span className="subtle">未启用</span></SettingRow>)}
+  </SettingsGroup>
+}

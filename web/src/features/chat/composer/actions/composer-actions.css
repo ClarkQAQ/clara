@@ -1,0 +1,149 @@
+.composer[data-actions-open='true'] {
+  z-index: 16;
+}
+.add-anchor .icon {
+  border-radius: 50%;
+}
+.add-anchor .icon[aria-expanded='true'] {
+  background: var(--control);
+  color: var(--foreground);
+}
+.composer-actions {
+  position: absolute;
+  z-index: 20;
+  inset-inline: -1px;
+  top: calc(100% + 5px);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px #0003;
+  overflow: clip;
+  font-size: 1rem;
+}
+.composer-actions[data-above='true'] {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
+.composer-actions[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  display: none;
+  color: var(--foreground);
+}
+.composer-actions[popover]:popover-open {
+  display: grid;
+}
+.composer-actions[popover][data-above='true'] {
+  transform: translateY(-100%);
+}
+.composer-actions[data-expanded='true'] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.composer-action-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  padding-inline: 8px 12px;
+  min-height: 34px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.composer-action-back:hover {
+  background: var(--hover);
+}
+.composer-action-back svg {
+  width: 1.14rem;
+  height: 1.14rem;
+}
+@media (any-pointer: coarse) {
+  .composer-action-back { min-height: 40px; }
+}
+.composer-action-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.composer-action-list {
+  position: relative;
+}
+.composer-action-heading,
+.composer-action-hint,
+.composer-action {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  padding-inline: 8px;
+}
+.composer-action-heading,
+.composer-action-hint {
+  color: var(--muted);
+  font-size: .93rem;
+}
+.composer-action-heading {
+  font-weight: 500;
+}
+.composer-action {
+  gap: 8px;
+  text-align: left;
+  border-radius: 10px;
+}
+.composer-action[aria-selected='true'] {
+  background: var(--control);
+}
+.composer-action svg {
+  flex: none;
+  width: 1.14rem;
+  height: 1.14rem;
+  color: var(--foreground);
+}
+.composer-action-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-action-name:not(:last-child) {
+  max-width: 55%;
+  flex-shrink: 0;
+}
+.composer-action-description {
+  min-width: 0;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-action-status {
+  padding: 10px;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .home-greeting {
+    flex: 1;
+    min-height: 0;
+    gap: 20px;
+  }
+  .home-greeting .welcome-avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .composer-action {
+    gap: 9px;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 500px) and (max-width: 760px) {
+  .home-greeting {
+    gap: 8px;
+  }
+  .home-greeting .welcome-avatar {
+    width: 40px;
+    height: 40px;
+  }
+}

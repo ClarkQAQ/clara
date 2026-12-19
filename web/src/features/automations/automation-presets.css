@@ -1,0 +1,55 @@
+.schedule-empty {
+  max-width: 800px;
+  margin: clamp(36px, 7vh, 96px) auto;
+}
+
+.automation-empty-heading {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.automation-empty-heading h2 {
+  font-size: calc(18rem / 14);
+  line-height: calc(26 / 18);
+  font-weight: 400;
+}
+
+.schedule-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+  gap: 8px 12px;
+  margin-block-start: 32px;
+}
+
+.schedule-presets button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: start;
+}
+
+.schedule-presets button:is(:hover, :focus-visible) {
+  background: var(--raised);
+}
+
+.schedule-presets button > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.schedule-presets strong {
+  font-weight: 500;
+}
+
+.schedule-presets small {
+  display: block;
+  color: var(--muted);
+}

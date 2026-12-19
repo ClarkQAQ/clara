@@ -1,0 +1,106 @@
+.sidebar-section + .sidebar-section {
+  margin-block-start: 20px;
+}
+.conversation-navigation .sidebar-section-heading {
+  min-height: var(--action-height);
+  margin: 0 2px 5px var(--sidebar-row-inset);
+  font-size: 1rem;
+  line-height: var(--sidebar-group-line-height);
+}
+.sidebar-section-toggle {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  min-height: 36px;
+  padding: 3px 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+.sidebar-section-toggle svg {
+  width: 11px;
+  height: 11px;
+  opacity: 0;
+}
+.sidebar-section-heading:is(:hover, :focus-within) .sidebar-section-toggle svg,
+.sidebar-section-toggle[aria-expanded='false'] svg {
+  opacity: 1;
+}
+.sidebar-section-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sidebar-empty {
+  padding: 8px;
+  color: var(--muted);
+  opacity: .75;
+}
+.conversation-navigation .recent-row {
+  align-items: stretch;
+  min-height: 36px;
+  padding: 0;
+}
+.conversation-navigation .recent-row > .conversation-link {
+  display: flex;
+  align-items: center;
+  padding: 6px var(--sidebar-row-inset);
+}
+.sidebar-conversation-title {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-row-trailing {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-end: 4px;
+}
+.conversation-navigation .sidebar-row-trailing .icon {
+  width: 26px;
+  height: 28px;
+}
+.sidebar-row-trailing .icon svg,
+.sidebar-section-heading .icon svg {
+  width: 15px;
+  height: 15px;
+}
+.sidebar-row-status {
+  position: absolute;
+  inset: 0 6px 0 auto;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin-block: auto;
+  color: var(--muted);
+  pointer-events: none;
+}
+.sidebar-row-status svg {
+  width: 13px;
+  height: 13px;
+}
+.sidebar-row-status[data-status='running'] svg {
+  animation: sidebar-status-spin 1s linear infinite;
+}
+.sidebar-row-status:is([data-status='queued'], [data-status='unread'])::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.sidebar-row-status[data-status='queued']::before {
+  border: 1px solid var(--muted);
+  background: transparent;
+}
+@keyframes sidebar-status-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-row-status[data-status='running'] svg { animation: none; }
+}
+[data-reduced-motion='true'] .sidebar-row-status[data-status='running'] svg {
+  animation: none;
+}

@@ -1,0 +1,105 @@
+.work-dialog.automation-editor {
+  --automation-editor-gutter: clamp(16px, 3vw, 24px);
+  width: min(680px, calc(100% - 28px));
+}
+
+.work-dialog.automation-editor > .dialog-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.automation-editor .dialog-content > header {
+  flex: none;
+  margin: 0;
+  padding: 12px var(--automation-editor-gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+.automation-editor-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.automation-editor-scroll {
+  min-height: 0;
+  padding: 16px var(--automation-editor-gutter);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.automation-editor-scroll > fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.automation-editor-groups,
+.automation-editor-fields {
+  display: grid;
+  min-width: 0;
+}
+
+.automation-editor-groups {
+  gap: var(--settings-group-gap);
+}
+
+.automation-editor-fields {
+  gap: 13px;
+}
+
+.automation-editor .work-form .rounded-textarea {
+  resize: vertical;
+}
+
+.automation-editor .automation-editor-group {
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.automation-editor-group > label,
+.automation-editor-kind {
+  grid-template-columns: minmax(65px, auto) minmax(0, 1fr);
+  align-items: center;
+  min-height: 43px;
+}
+
+.automation-editor-kind {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.automation-editor-kind > :last-child {
+  padding-inline: 4px;
+  text-align: end;
+}
+
+.automation-editor-group > * + label {
+  border-top: 1px solid var(--line);
+}
+
+.automation-editor .automation-editor-group > label > :is(input, select) {
+  border: 0;
+  background-color: transparent;
+  text-align: end;
+}
+
+.automation-editor .automation-editor-group > label > input {
+  padding-inline: 4px;
+}
+
+.automation-advanced[open] > summary {
+  margin-bottom: 8px;
+}
+
+.automation-editor-actions {
+  flex: none;
+  padding: 12px var(--automation-editor-gutter);
+  border-top: 1px solid var(--line);
+}

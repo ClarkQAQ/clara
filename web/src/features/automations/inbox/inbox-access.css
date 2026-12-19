@@ -1,0 +1,129 @@
+.automation-address-actions,
+.automation-token-actions,
+.automation-inbox-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.automation-copy-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.automation-address-actions .automation-copy-field {
+  flex: 0 1 570px;
+  max-width: 100%;
+}
+
+.automation-copy-field input,
+.automation-token-field input {
+  min-block-size: var(--action-height);
+  min-width: 0;
+  width: 100%;
+}
+
+.automation-copy-field svg,
+.automation-token-actions .chip svg {
+  width: 16px;
+  height: 16px;
+}
+
+.automation-address-actions input,
+.automation-token-field input {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+.automation-token-field {
+  position: relative;
+  flex: 0 1 475px;
+  min-width: min(100%, 215px);
+}
+
+.automation-token-actions .automation-token-field input {
+  padding-inline-end: 40px;
+}
+
+.automation-token-field .icon {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--action-height);
+  height: var(--action-height);
+}
+
+.automation-token-field .icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.automation-api {
+  grid-column: 2;
+}
+
+.automation-api p {
+  margin-block: 8px;
+  color: var(--muted);
+}
+
+.automation-disclosure > summary,
+.automation-disclosure-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+  padding-block: 4px;
+}
+
+.automation-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.automation-disclosure > summary::marker {
+  content: "";
+}
+
+.automation-disclosure > summary svg {
+  width: 16px;
+  height: 16px;
+}
+
+.automation-disclosure[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.automation-chevron-up {
+  transform: rotate(180deg);
+}
+
+.automation-api pre,
+.automation-message-body pre {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--raised);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.automation-inbox {
+  container-type: inline-size;
+  margin-block-start: 32px;
+}
+
+.automation-message-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-block-end: 12px;
+}

@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { acceptBrowserSession, api } from '../../shared/api/api'
+import { tokenKey, pendingOIDCTokenKey, sessionToken, sessionTokenStorage } from '../../shared/api/browser-session'
+import { useErrorReporter } from '../../shared/errors/error-provider'
+import { DisplayError, errorMessage, errorReason, isCanceled, reasonMessage } from '../../shared/errors/errors'
+import type { Account } from '../../rpc/cloud/v1/accounts_pb'
+import type { SecurityReturn } from './account-security-auth'
+import { usePwaUpdateGuard } from '../../app/pwa/pwa-context'
+import { useServerStatus } from '../../shared/api/server-status'
+import { isConnectionFailure, useRetryOnReconnect } from './use-retry-on-reconnect'
+
+export type AppStartup = {
+  loginGrant: string | null
+  oidcToken: string | null
+  initialAuthError: string
+  initialSecurityReturn: SecurityReturn | undefined
+  initialMfaChallenge: string | null
+}
+
+export function useSession({loginGrant, oidcToken, initialAuthError, initialSecurityReturn, initialMfaChallenge}: AppStartup) {
+  const [account, setAccount] = useState<Account>()
+  const [securityReturn, setSecurityReturn] = useState(initialSecurityReturn)
+  const consumeSecurityReturn = useCallback(() => setSecurityReturn(undefined), [])
+  const [loading, setLoading] = useState(() => !initialMfaChallenge && (!!sessionToken() || !!loginGrant || !!oidcToken))
+  const report = useErrorReporter()
+  const {status: serverStatus, retry: probeServer} = useServerStatus()
+  const [attempt, setAttempt] = useState(0)
+  const [restoreFailure, setRestoreFailure] = useState<
+    'connection' | 'request' | 'nostr_admission_denied' | 'nostr_admission_unavailable' | 'nostr_disabled'
+  >()
+  const pendingGrant = useRef(loginGrant)
+  const pendingOIDC = useRef(oidcToken)
+  const pendingMfa = useRef(initialMfaChallenge)
+  const clearPendingOIDC = useCallback(() => {
+    pendingOIDC.current = null
+    sessionStorage.removeItem(pendingOIDCTokenKey)
+  }, [])
+  usePwaUpdateGuard({busy: loading, dirty: !!restoreFailure && !!(pendingGrant.current || pendingOIDC.current), autoBlocked: !account})
+  const [linkError,setLinkError]=useState(initialAuthError)
+  const disconnected = serverStatus === 'offline' || serverStatus === 'unreachable'
+  const restoreNotice = restoreFailure?.startsWith('nostr_') ? reasonMessage(restoreFailure) : undefined
+
+  const retryRestore = useCallback(() => {
+    setLoading(true)
+    setAttempt(value => value + 1)
+  }, [])
+
+  function switchAccount() {
+    try {
+      sessionStorage.removeItem(tokenKey)
+      localStorage.removeItem(tokenKey)
+      pendingGrant.current = null
+      clearPendingOIDC()
+      setLinkError('')
+      setRestoreFailure(undefined)
+    } catch (reason) {
+      report(reason)
+    }
+  }
+
+  useRetryOnReconnect(!loading && restoreFailure === 'connection' && !pendingGrant.current, retryRestore)
+  useEffect(() => {
+    if (!loading) return
+    const controller = new AbortController()
+    const grant = pendingGrant.current
+    const oidc = pendingOIDC.current
+    const storage = sessionTokenStorage()
+    const token = storage.getItem(tokenKey)
+    let superseded = false
+    function current() {
+      if (controller.signal.aborted) return false
+      if (sessionTokenStorage() !== storage || storage.getItem(tokenKey) !== token) {
+        superseded = true
+        pendingGrant.current = null
+        setAttempt(value => value + 1)
+        return false
+      }
+      return true
+    }
+    async function restore() {
+      try {
+        const options = {signal: controller.signal, timeoutMs: 15000}
+        if (oidc) {
+          const account = await acceptBrowserSession(oidc, controller.signal)
+          if (controller.signal.aborted) return
+          clearPendingOIDC()
+          setAccount(account)
+          setRestoreFailure(undefined)
+          return
+        }
+        const result = grant
+          ? await api.redeemLoginLink({grant}, options)
+          : await api.getAccount({}, options)
+        if (!current()) return
+        if (!result.account) throw new DisplayError('无法读取账号，请重试')
+        if ('token' in result) sessionStorage.setItem(tokenKey, result.token)
+        setAccount(result.account)
+        setRestoreFailure(undefined)
+      } catch (reason) {
+        if (oidc ? controller.signal.aborted : !current()) return
+        const code = errorReason(reason)
+        if (code === 'nostr_admission_denied' || code === 'nostr_admission_unavailable' || code === 'nostr_disabled') {
+          setRestoreFailure(code)
+        } else if (ConnectError.from(reason).code === Code.Unauthenticated) {
+          if (oidc) {
+            clearPendingOIDC()
+            const fallback = localStorage.getItem(tokenKey)
+            if (fallback && fallback !== oidc) {
+              superseded = true
+              setAttempt(value => value + 1)
+              return
+            }
+            setLinkError(reasonMessage('oidc_sign_in_failed') ?? '')
+          } else {
+            if (!grant) storage.removeItem(tokenKey)
+            setLinkError(grant ? '登录链接已使用、已过期或无效' : errorMessage(reason))
+          }
+          setRestoreFailure(undefined)
+        } else {
+          const connectionFailure = isConnectionFailure(reason)
+          setRestoreFailure(connectionFailure ? 'connection' : 'request')
+          if (connectionFailure) probeServer()
+          else if (!isCanceled(reason)) report(reason)
+        }
+      } finally {
+        if (!controller.signal.aborted && !superseded) setLoading(false)
+      }
+    }
+    void restore()
+    return () => controller.abort()
+  }, [attempt, clearPendingOIDC, probeServer, report])
+
+  function signedIn(value: Account) {
+    pendingMfa.current = null
+    setLinkError('')
+    setAccount(value)
+    consumeSecurityReturn()
+  }
+
+  return {
+    account, setAccount, securityReturn, consumeSecurityReturn, loading, restoreFailure, pendingGrant,
+    restoreNotice, disconnected, retryRestore, switchAccount, pendingMfa, linkError, setLinkError, signedIn,
+  }
+}

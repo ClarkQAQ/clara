@@ -1,0 +1,78 @@
+import { RotateCcw } from 'lucide-react'
+import { useState } from 'react'
+import { hexColor } from '../../../shared/preferences/appearance'
+
+export function ColorField({
+  label,
+  value,
+  change,
+  reset,
+}: {
+  label: string
+  value: string
+  change: (value: string) => void
+  reset?: () => void
+}) {
+  const [draft, setDraft] = useState<string>()
+  const shown = draft ?? value
+  return (
+    <div className="color-field">
+      <input
+        type="color"
+        aria-label={label + '取色'}
+        value={value}
+        onChange={(event) => {
+          setDraft(undefined)
+          change(event.target.value)
+        }}
+      />
+      <input
+        aria-label={label + '十六进制'}
+        spellCheck={false}
+        value={shown}
+        maxLength={7}
+        aria-invalid={!hexColor.test(shown)}
+        onChange={(event) => {
+          const text = event.target.value
+          setDraft(text)
+          if (hexColor.test(text)) change(text)
+        }}
+        onBlur={() => setDraft(undefined)}
+      />
+      {reset && (
+        <button
+          type="button"
+          aria-label={'重置' + label}
+          title={'重置' + label}
+          onClick={() => {
+            setDraft(undefined)
+            reset()
+          }}
+        >
+          <RotateCcw />
+        </button>
+      )}
+    </div>
+  )
+}
+export function Segments({
+  label,
+  value,
+  options,
+  change,
+}: {
+  label: string
+  value: string
+  options: [string, string][]
+  change: (value: string) => void
+}) {
+  return (
+    <div className="segments" role="group" aria-label={label}>
+      {options.map(([key, text]) => (
+        <button type="button" key={key} aria-pressed={value === key} onClick={() => change(key)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}

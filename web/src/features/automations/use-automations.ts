@@ -1,0 +1,104 @@
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AutomationSchema, type Automation } from '../../rpc/cloud/v1/integrations_pb'
+import { api } from '../../shared/api/api'
+import { useErrorReporter } from '../../shared/errors/error-provider'
+import { errorMessage } from '../../shared/errors/errors'
+import type { ConfirmActionOptions } from '../../shared/ui/dialog'
+
+export type AutomationInput = MessageInitShape<typeof AutomationSchema>
+
+export type AutomationDraft = Pick<Automation, 'title' | 'expression' | 'prompt'> &
+  Partial<Pick<Automation, 'id' | 'enabled'>> & { trigger?: AutomationInput['trigger'] }
+
+export type TriggerKind = NonNullable<Automation['trigger']['case']>
+export const triggerLabels: Record<TriggerKind, string> = { cron: '定时', inbox: '收件箱', imap: 'IMAP 邮件' }
+
+export function useAutomations(enabled: boolean, onDelete: (id: string) => void) {
+  const report = useErrorReporter()
+  const [items, setItems] = useState<Automation[]>([])
+  const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
+  const [latestRun, setLatestRun] = useState<{ rule: string; id: string }>()
+  const pending = useRef(false)
+  const runRequests = useRef(new Map<string, string>())
+  const revision = useRef(0)
+  const refresh = useCallback(async () => {
+    const current = ++revision.current
+    setLoadError('')
+    try {
+      const result = await api.listAutomations({})
+      if (current === revision.current) {
+        setItems(result.automations)
+        setLoaded(true)
+      }
+    } catch (error) {
+      if (current === revision.current) setLoadError(errorMessage(error))
+      throw error
+    }
+  }, [])
+  useEffect(() => {
+    if (enabled) void refresh().catch(report)
+  }, [enabled, refresh, report])
+
+  function put(item: Automation) {
+    revision.current++
+    setItems(previous => [...previous.filter(entry => entry.id !== item.id), item]
+      .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)))
+  }
+
+  async function perform(action: () => Promise<void>) {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    try {
+      await action()
+    } catch (reason) {
+      report(reason)
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  function toggle(item: Automation) {
+    return perform(async () => {
+      const result = await api.putAutomation({ automation: { ...item, enabled: !item.enabled } })
+      if (result.automation) put(result.automation)
+      void refresh().catch(report)
+    })
+  }
+
+  function run(item: Automation) {
+    return perform(async () => {
+      const requestId = runRequests.current.get(item.id) ?? crypto.randomUUID()
+      runRequests.current.set(item.id, requestId)
+      const result = await api.runAutomationNow({ automationId: item.id, requestId })
+      runRequests.current.delete(item.id)
+      setLatestRun({ rule: item.id, id: result.id })
+    })
+  }
+
+  function remove(item: Automation) {
+    setConfirmation({
+      title: '删除自动化',
+      description: `删除「${item.title}」后，这条规则将停止触发${item.trigger.case === 'inbox' || item.trigger.case === 'imap' ? '，收件箱里的消息也会删除。' : '。'}`,
+      label: '删除任务',
+      danger: true,
+      run: async () => {
+        await api.deleteAutomation({ id: item.id })
+        revision.current++
+        setItems(previous => previous.filter(entry => entry.id !== item.id))
+        runRequests.current.delete(item.id)
+        onDelete(item.id)
+        await refresh().catch(report)
+      },
+    })
+  }
+
+  return { items, loaded, loadError, refresh, put, remove, toggle, run, busy, latestRun, confirmation, setConfirmation }
+}
+
+export type AutomationStore = ReturnType<typeof useAutomations>

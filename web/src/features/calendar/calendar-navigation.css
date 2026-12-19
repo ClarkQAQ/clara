@@ -1,0 +1,59 @@
+.calendar-workspace {
+  --calendar-accent-text: color-mix(in srgb, var(--accent) 64%, var(--foreground));
+  --calendar-task: color-mix(in srgb, var(--accent) 22%, var(--base));
+  --calendar-today: color-mix(in srgb, var(--accent) 18%, var(--base));
+  container: calendar / inline-size;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-block-end: max(16px, env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+.calendar-workspace > .workspace-page-header { margin-block-end: 14px; }
+
+.calendar-navigation, .calendar-step {
+  display: flex;
+  align-items: center;
+}
+
+.calendar-step { gap: 4px; }
+.calendar-workspace .icon svg, .calendar-dialog .icon svg { width: 18px; height: 18px; }
+
+.calendar-navigation {
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.calendar-step, .calendar-segment { flex: none; }
+.calendar-step .chip { min-height: var(--action-height); padding-inline: 12px; }
+
+.calendar-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+}
+
+.calendar-segment button {
+  min-width: 38px;
+  min-height: calc(var(--action-height) - 8px);
+  padding: 3px 12px;
+  border-radius: inherit;
+  color: var(--text-secondary);
+}
+
+.calendar-segment button:is(:hover, [aria-pressed="true"]) {
+  background: var(--raised);
+  color: var(--foreground);
+}
+
+.reminder-filters { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.reminder-filters button { white-space: nowrap; }
+
+.calendar-status > p { margin: 0 0 8px; font-size: .86rem; }
+.calendar-status .panel-error { padding-block: 5px; margin-bottom: 8px; }

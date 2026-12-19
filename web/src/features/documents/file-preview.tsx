@@ -1,0 +1,186 @@
+import { Suspense, useContext, useEffect, useId, useRef, useState, type MouseEvent } from 'react'
+import {
+  Download, File, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation,
+} from 'lucide-react'
+import { download, prepareFilePreview, type FilePreviewGrant } from '../../shared/api/transfers'
+import { FileMedia } from './media/file-media'
+import {
+  filePreviewKind, fileTypeLabel, isHTMLFile, isMediaPreview, mediaPreviewHint, type FilePreviewKind,
+  type PreviewFile,
+} from './file-preview-types'
+import { HTMLCard } from '../chat/messages/content/html-card'
+import { ReplyControls } from '../chat/messages/reply-controls'
+import { TooltipButton } from '../../shared/ui/tooltip'
+import { formatBytes } from '../../shared/lib/format-bytes'
+import { openLibraryFilePath, openLibraryFolderPath } from '../library/library-nodes'
+import {
+  FileFormatContent, FilePreviewBoundary, PreviewError, readPreview, useHTMLSource,
+  type PreviewContent, type Report,
+} from './preview-content'
+
+function fileIcon(kind: FilePreviewKind | undefined) {
+  switch (kind) {
+    case 'image': return FileImage
+    case 'audio': return FileAudio
+    case 'video': return FileVideo
+    case 'csv': case 'tsv': case 'xlsx': return FileSpreadsheet
+    case 'text': case 'markdown': case 'docx': case 'pdf': return FileText
+    case 'pptx': return Presentation
+    default: return File
+  }
+}
+
+function FileFacts({file, grant, id}: {file: PreviewFile; grant?: FilePreviewGrant; id?: string}) {
+  const size = file.directory ? undefined : grant?.size ?? file.size
+  return <span id={id} className="file-preview-facts">
+    <span>{file.directory ? '文件夹' : fileTypeLabel(file.name, grant?.contentType ?? file.mime)}</span>
+    {size !== undefined && <span>{formatBytes(BigInt(size))}</span>}
+  </span>
+}
+
+function PreviewDownloadButton({name, run, report}: {name: string; run: () => Promise<void>; report: Report}) {
+  return <TooltipButton className="icon" label={'下载 ' + name} tooltip="下载" side="above"
+    onClick={() => void run().catch(report)}><Download aria-hidden="true" /></TooltipButton>
+}
+
+export function DownloadFileButton({file, report}: {file: PreviewFile; report: Report}) {
+  if (file.directory) return null
+  return <PreviewDownloadButton name={file.name} run={() => download(file.path, file.name)} report={report} />
+}
+
+export function ReadOnlyFilePreview({file, load}: {
+  file: PreviewFile; load: (signal: AbortSignal) => Promise<FilePreviewGrant>
+}) {
+  const [content, setContent] = useState<PreviewContent>()
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const request = new AbortController()
+    setContent(undefined)
+    setFailed(false)
+    void load(request.signal).then(grant => readPreview(grant, request.signal)).then(result => {
+      if (!request.signal.aborted) setContent(result)
+    }).catch(() => {
+      if (!request.signal.aborted) setFailed(true)
+    })
+    return () => request.abort()
+  }, [load, attempt])
+  const retry = <PreviewError message="无法加载文件预览" retry={() => setAttempt(value => value + 1)} />
+  if (failed) return retry
+  if (!content) return <p role="status">正在加载预览…</p>
+  const kind = filePreviewKind(content.grant.contentType)
+  return <FilePreviewBoundary key={attempt} fallback={retry}>
+    {isMediaPreview(kind)
+      ? <FileMedia file={file} kind={kind} grant={content.grant} renew={load} onError={() => setFailed(true)} />
+      : kind && content.data ? <Suspense fallback={<p role="status">正在打开文件…</p>}>
+          <FileFormatContent kind={kind} data={content.data} name={file.name} editable={false} onDraft={() => {}} />
+        </Suspense> : <p className="subtle" role="status">{content.error || '无法预览此文件'}</p>}
+  </FilePreviewBoundary>
+}
+
+export function FileAttachment({file, canvasId, report}: {file: PreviewFile; canvasId?: string; report: Report}) {
+  const facts = useId()
+  const container = useRef<HTMLDivElement>(null)
+  const controls = useContext(ReplyControls)
+  const expanded = !!canvasId && controls?.expanded === canvasId
+  const [visible, setVisible] = useState(false)
+  const [content, setContent] = useState<PreviewContent>()
+  const grant = content?.grant
+  const html = useHTMLSource(content?.data)
+  const [attempt, setAttempt] = useState(0)
+  const [grantFailed, setGrantFailed] = useState(false)
+  const [mediaFailed, setMediaFailed] = useState(false)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    const element = container.current
+    if (!element || file.directory || visible) return
+    if (expanded || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setVisible(true)
+        observer.disconnect()
+      }
+    }, {rootMargin: '160px'})
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [file.directory, expanded, visible])
+
+  useEffect(() => {
+    if (!visible || file.directory) return
+    const request = new AbortController()
+    void prepareFilePreview(file.path, request.signal).then(async grant => {
+      if (request.signal.aborted) return
+      const result = canvasId && isHTMLFile(file, grant.contentType)
+        ? await readPreview(grant, request.signal) : {grant}
+      if (!request.signal.aborted) setContent(result)
+    }).catch(() => {
+      if (!request.signal.aborted) setGrantFailed(true)
+    })
+    return () => request.abort()
+  }, [file.path, file.name, file.mime, file.directory, visible, canvasId, attempt])
+
+  if (canvasId) {
+    const status = grantFailed ? <PreviewError message="无法加载文件预览" retry={() => {
+      setGrantFailed(false)
+      setAttempt(value => value + 1)
+    }} /> : content && <span role="status">{content.error || (html === '' ? '空文件' : '无法预览此文件')}</span>
+    return <div className="message-html" ref={container}>
+      <HTMLCard title={file.name} source={html || undefined} status={status} report={report}
+        attachment={{id: canvasId, open: () => void openLibraryFilePath(file.path).catch(report),
+          download: <DownloadFileButton file={file} report={report} />}} />
+    </div>
+  }
+
+  const kind = file.directory ? undefined : filePreviewKind(grant?.contentType ?? '')
+  const Icon = file.directory ? Folder : fileIcon(kind ?? filePreviewKind(file.mime ?? ''))
+  const hint = !file.directory && (grant ? (isMediaPreview(kind) ? kind : undefined) : mediaPreviewHint(file.name, file.mime))
+  const image = hint === 'image'
+  function view(event: MouseEvent<HTMLButtonElement>) {
+    event.currentTarget.focus({preventScroll: true})
+    container.current?.querySelector<HTMLMediaElement>('audio, video')?.pause()
+    setOpen(true)
+  }
+  const fileDetails = <>
+    <Icon aria-hidden="true" />
+    <span className="message-file-details"><span className="file-preview-name">{file.name}</span><FileFacts file={file} grant={grant} id={facts} /></span>
+  </>
+  const fileCard = <div className="message-file-card">
+    <button type="button" className="message-file-details-row" aria-label={(file.directory ? '打开文件夹 ' : '预览 ') + file.name}
+      aria-describedby={facts} title={file.name} onClick={view}>{fileDetails}</button>
+  </div>
+
+  return <div className="message-file" ref={container}>
+    {image ? (
+      <button type="button" className="file-image-open" aria-label={'预览 ' + file.name} onClick={view}>
+        {grant && !mediaFailed ? <FileMedia file={file} kind="image" grant={grant} onError={() => setMediaFailed(true)} /> :
+          <span className="file-image-placeholder">
+            <FileImage aria-hidden="true" />{mediaFailed || grantFailed ? '无法预览图片' : '预览图片'}
+          </span>}
+      </button>
+    ) : grant && isMediaPreview(kind) && !mediaFailed ?
+      <FilePreviewBoundary key={file.path} fallback={fileCard}>
+        <FileMedia file={file} kind={kind} grant={grant} onPreview={view} preventResume={open} onError={() => setMediaFailed(true)} />
+      </FilePreviewBoundary> : fileCard}
+    {open && <OpenFilePreview file={file} close={() => setOpen(false)} report={report} />}
+  </div>
+}
+
+export function OpenFilePreview({file,close,report}: {
+  file: PreviewFile; close:()=>void; report:Report
+}) {
+  const callbacks = useRef({close,report})
+  callbacks.current = {close,report}
+  useEffect(()=>{
+    const controller = new AbortController()
+    const open = file.directory ? openLibraryFolderPath : openLibraryFilePath
+    void open(file.path,controller.signal).catch(e=>{
+      if(!controller.signal.aborted)callbacks.current.report(e)
+    }).finally(()=>{if(!controller.signal.aborted)callbacks.current.close()})
+    return ()=>controller.abort()
+  },[file.path,file.directory])
+  return null
+}

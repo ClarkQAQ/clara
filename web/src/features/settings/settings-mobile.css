@@ -1,0 +1,38 @@
+@media (max-width: 760px) {
+  .settings-content,
+  .settings-content.admin-content {
+    padding: 24px 16px 36px;
+  }
+  .settings-content h1 {
+    margin-bottom: 28px;
+  }
+  .settings-content .setting-row:has(> :is(.inline, .appearance-controls, .theme-choices, .segments, input)) {
+    flex-wrap: wrap;
+  }
+  .settings-content .setting-row:has(> :is(.inline, .appearance-controls, .theme-choices, .segments)) > :first-child {
+    flex: 1 1 8rem;
+  }
+  .settings-content .setting-row > :is(.inline, .appearance-controls, .theme-choices, .segments, input) {
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+  .settings-content .theme-choices {
+    justify-content: flex-end;
+  }
+  .theme-choices {
+    gap: 5px;
+  }
+  .theme-miniature {
+    width: 56px;
+    height: 38px;
+    padding: 4px;
+  }
+  .theme-choice {
+    padding: 3px;
+  }
+}
+@media (max-width: 520px) {
+  .settings-content .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

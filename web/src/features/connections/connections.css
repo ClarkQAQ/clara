@@ -1,0 +1,19 @@
+@import './device-list.css';
+@import './device-detail.css';
+@import './device-form.css';
+
+@media (max-width: 760px) {
+  .connection-row .settings-row-controls {
+    column-gap: 8px;
+  }
+
+  .connection-desktop,
+  .connection-row-button {
+    gap: 8px;
+  }
+
+  .account-connections-dialog .dialog-content,
+  .connection-dialog .dialog-content {
+    padding: 16px;
+  }
+}

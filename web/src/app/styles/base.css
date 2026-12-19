@@ -1,0 +1,87 @@
+:root {
+  color-scheme: dark;
+  color: var(--foreground);
+  background: var(--base);
+  --base: #0e0e0e;
+  --foreground: #ededed;
+  --chrome: #000;
+  --panel: #212121;
+  --raised: #272727;
+  --control: #303030;
+  --edge: #3e3e3e;
+  --hover: #292929;
+  --line: #313131;
+  --text-secondary: #ccc;
+  --muted: #afafaf;
+  --cyan: #0ab5f4;
+  --accent: #9d527a;
+  --side: 288px;
+  --content: 770px;
+  --action-height: 36px;
+  --page-title-size: calc(24rem / 14);
+  --page-title-line-height: calc(29 / 24);
+  --scrollbar-thumb:color-mix(in srgb,var(--foreground) 22%,var(--base));
+  --scrollbar-hover:color-mix(in srgb,var(--foreground) 32%,var(--base));
+}
+@media (any-pointer: coarse) {
+  :root { touch-action: pan-x pan-y; }
+}
+* { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:var(--scrollbar-thumb) transparent; }
+@supports selector(::-webkit-scrollbar) {
+  * { scrollbar-width:auto; scrollbar-color:auto; }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner { background:transparent; }
+  ::-webkit-scrollbar-button { display:none; }
+  ::-webkit-scrollbar-thumb {
+    background:var(--scrollbar-thumb); border:1px solid transparent; border-radius:8px; background-clip:padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color:var(--scrollbar-hover); }
+}
+body { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+button:disabled { cursor: default; opacity: .5; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(textarea, input:not(
+  [type=button], [type=checkbox], [type=color], [type=file], [type=image],
+  [type=radio], [type=range], [type=reset], [type=submit]
+)):focus-visible { outline: none; }
+input:not([type=checkbox]), select {
+  min-width: 0; border: 1px solid var(--edge); background: var(--raised); border-radius: 9px; padding: 8px 11px;
+}
+@media (forced-colors: none) {
+  select:not([multiple], [size]:not([size="1"])) {
+    appearance: none;
+    min-height: var(--action-height);
+    padding-inline: 12px 34px;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888888' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M.75.75 5 5l4.25-4.25'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+  }
+}
+a { color: color-mix(in srgb, var(--accent) 65%, var(--foreground)); }
+svg { flex: none; width: 19px; height: 19px; stroke-width: 1.7; }
+h1,h2,h3,p { margin: 0; }
+h1 { font-size: 1.57rem; line-height: 1.25; font-weight: 620; }
+h2 { font-size: 1.14rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 550; }
+small, .subtle { color: var(--muted); }
+.centered { text-align: center; }
+.error { color: #ff9b9c; overflow-wrap: anywhere; }
+.danger { color: #ff9b9c; }
+.inline, .plain, .chip { display: inline-flex; align-items: center; gap: 8px; }
+.plain { padding: 4px; text-align: left; }
+.plain:hover { color: var(--foreground); }
+.chip, .primary { padding: 7px 14px; border-radius: 20px; white-space: nowrap; }
+.chip { background: var(--panel); border: 1px solid var(--edge); }
+.chip:hover { background: var(--hover); }
+.primary { background: var(--foreground); color: var(--base); font-weight: 650; }
+.icon { display: inline-grid; place-items: center; width: var(--action-height); height: var(--action-height); border-radius: 8px; color: var(--muted); flex: none; }
+.icon:hover { background: var(--hover); color: var(--foreground); }
+.icon[aria-pressed="true"] { background:var(--raised); color:var(--foreground); }
+.clara-mark { background: var(--cyan); border-radius: 50%; display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; }
+.clara-mark::after { content: ""; background: #12202a; border-radius: 50%; width: 40%; height: 40%; }
+.clara-mark.large { width: 57px; height: 57px; }
+.clara-brand-mark { width: 57px; height: 57px; }
