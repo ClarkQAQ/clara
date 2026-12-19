@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"clara/internal/agentfs"
@@ -21,7 +20,6 @@ const (
 	pdfInfoToolName   = "pdf_info"
 	pdfPageToolName   = "pdf_page"
 	maxPDFSourceBytes = 32 << 20
-	pdfRenderBudget   = 20
 	pdfDefaultWidth   = 1200
 	pdfMinWidth       = 800
 )
@@ -69,7 +67,7 @@ func (v *imageViewSession) pdfReadTool(tasks *tool.TaskScope) tool.Tool {
 	})
 }
 
-func (v *imageViewSession) pdfTools(pageRenders *atomic.Int32) []tool.Tool {
+func (v *imageViewSession) pdfTools() []tool.Tool {
 	type infoInput struct {
 		Path string `json:"path" description:"Path of the PDF in the Cloud workspace."`
 	}
@@ -106,13 +104,8 @@ func (v *imageViewSession) pdfTools(pageRenders *atomic.Int32) []tool.Tool {
 		if width < pdfMinWidth || width > pdfrender.MaxDimension {
 			return tool.ErrorResult(fmt.Sprintf("PDF render width must be between %d and %d pixels.", pdfMinWidth, pdfrender.MaxDimension)), nil
 		}
-		if pageRenders.Add(1) > pdfRenderBudget {
-			pageRenders.Add(-1)
-			return tool.ErrorResult(fmt.Sprintf("The PDF page render budget for this run is exhausted (%d pages).", pdfRenderBudget)), nil
-		}
 		source, err := v.readPDFSource(ctx, in.Path)
 		if err != nil {
-			pageRenders.Add(-1)
 			return pdfToolError(ctx, err)
 		}
 		return v.renderPDFPage(ctx, source, in.Page, width)
